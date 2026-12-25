@@ -11,12 +11,22 @@ struct Light {
     vec4 position_range;
     vec4 direction_type;
     vec4 color;
-    vec4 cone;  // cosines of the inner and outer angle
+    vec4 cone;    // cosines of the inner and outer angle
+    vec4 shadow;  // size of the light, first shadow view, number of shadow views
+};
+struct ShadowView {
+    mat4 view_projection;
+    vec4 scale;
 };
 layout(set = 0, binding = 0) uniform texture2D albedo_metallic;
 layout(set = 0, binding = 1) uniform texture2D normal_roughness;
 layout(set = 0, binding = 2) uniform texture2D depth_buffer;
 layout(set = 0, binding = 3, std430) readonly buffer Lights { Light lights[]; };
+layout(set = 0, binding = 4) uniform texture2DArray shadow_maps;
+layout(set = 0, binding = 5, std430) readonly buffer ShadowViews { ShadowView shadow_views[]; };
+layout(set = 0, binding = 128) uniform samplerShadow shadow_sampler;
+
+#include "shadows.glsl"
 
 layout(location = 0) out vec4 out_radiance;
 
@@ -77,9 +87,19 @@ void main() {
 
     for (uint i = 0; i < frame.light_count; ++i) {
         vec3 to_light;
-        const vec3 light = incoming_light(lights[i], position, to_light);
+        vec3 light = incoming_light(lights[i], position, to_light);
         const float n_dot_l = dot(surface.normal, to_light);
-        if (n_dot_l <= 0.0) continue;
+        if (n_dot_l <= 0.0 || light == vec3(0.0)) continue;
+        const vec4 shadow = lights[i].shadow;
+        if (shadow.z > 0.0) {
+            const bool directional = uint(lights[i].direction_type.w) == kDirectional;
+            const vec3 light_position = lights[i].position_range.xyz;
+            const ShadowReceiver receiver = ShadowReceiver(
+                position, surface.normal, to_light, light_position,
+                directional ? 0.0 : distance(light_position, position), uint(shadow.y),
+                uint(shadow.z));
+            light *= light_visibility(receiver, shadow.x, gl_FragCoord.xy);
+        }
         const vec3 half_vector = normalize(to_light + view);
         const float n_dot_h = clamp(dot(surface.normal, half_vector), 0.0, 1.0);
         const float l_dot_h = clamp(dot(to_light, half_vector), 0.0, 1.0);

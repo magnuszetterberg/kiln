@@ -3,10 +3,13 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
+#include <glm/gtc/matrix_transform.hpp>
 #include <string>
 
 #include "kiln/render/image_io.h"
+#include "kiln/render/shadows.h"
 
 namespace {
 
@@ -187,8 +190,176 @@ TEST_CASE_FIXTURE(Fixture, "UI blends over the scene and leaves the image opaque
 
 TEST_CASE_FIXTURE(Fixture, "timings cover every pass, and unknown targets give a suggestion") {
     renderer->render(scene);
-    CHECK(renderer->timings().size() == 4);
+    CHECK(renderer->timings().size() == 5);
     const auto image = renderer->capture("dept");
     REQUIRE_FALSE(image.ok());
     CHECK(image.error().hint == "did you mean \"depth\"?");
+}
+
+namespace {
+
+// A small cube floats in front of a wall. Light comes from the right, so the cube's shadow falls to
+// the left of the cube, at kShadow on the wall. kLit is on the wall at the same height.
+constexpr glm::vec3 kShadow(-0.45f, 0.0f, -0.95f);
+constexpr glm::vec3 kLit(-1.5f, 0.0f, -0.95f);
+
+void add_shadow_scene(kiln::RenderScene& scene) {
+    const glm::mat4 one(1.0f);
+    scene.instances.push_back(
+        {glm::scale(glm::translate(one, glm::vec3(0, 0, -1)), glm::vec3(10, 10, 0.1f)), kCube, 0});
+    scene.instances.push_back(
+        {glm::scale(glm::translate(one, glm::vec3(0.5f, 0, 0)), glm::vec3(0.4f)), kCube, 0});
+}
+
+kiln::RenderScene::LightSource shadow_light(kiln::LightType type) {
+    kiln::Light light;
+    light.type = type;
+    light.outer_angle = 50.0f;
+    light.range = 30.0f;
+    return {light, glm::vec3(1.5f, 0, 1), glm::normalize(glm::vec3(-1, 0, -1))};
+}
+
+// Brightness at a point on the wall, for the fixture's camera.
+float at(const kiln::FloatImage& image, glm::vec3 point) {
+    const float half_height = (3.0f - point.z) * std::tan(glm::radians(30.0f));
+    const glm::vec2 place = glm::vec2(point.x, -point.y) / half_height * 0.5f + 0.5f;
+    return image.at(static_cast<uint32_t>(place.x * kSize), static_cast<uint32_t>(place.y * kSize),
+                    0);
+}
+
+}  // namespace
+
+TEST_CASE_FIXTURE(Fixture, "every kind of light casts shadows, in every direction") {
+    add_shadow_scene(scene);
+    const kiln::RenderScene original = scene;
+    for (const auto type :
+         {kiln::LightType::kDirectional, kiln::LightType::kPoint, kiln::LightType::kSpot}) {
+        for (const glm::vec3 angles :
+             {glm::vec3(0), glm::vec3(0, 90, 0), glm::vec3(0, 180, 0), glm::vec3(0, 270, 0),
+              glm::vec3(90, 0, 0), glm::vec3(-90, 0, 0), glm::vec3(20, 30, 40)}) {
+            CAPTURE(static_cast<int>(type));
+            CAPTURE(angles.x);
+            CAPTURE(angles.y);
+            glm::mat4 turn = glm::rotate(glm::mat4(1.0f), glm::radians(angles.x), {1, 0, 0});
+            turn = glm::rotate(turn, glm::radians(angles.y), {0, 1, 0});
+            turn = glm::rotate(turn, glm::radians(angles.z), {0, 0, 1});
+            scene.camera_world = turn * original.camera_world;
+            for (size_t i = 0; i < scene.instances.size(); ++i) {
+                scene.instances[i].world = turn * original.instances[i].world;
+            }
+            auto light = shadow_light(type);
+            light.position = glm::vec3(turn * glm::vec4(light.position, 1.0f));
+            light.direction = glm::mat3(turn) * light.direction;
+            scene.lights = {light};
+            const kiln::FloatImage shadowed = draw("hdr");
+            scene.lights[0].light.shadows = false;
+            const kiln::FloatImage open = draw("hdr");
+            CHECK(at(open, kShadow) > 0.01f);
+            CHECK(at(shadowed, kShadow) == 0.0f);
+            CHECK(at(shadowed, kLit) == doctest::Approx(at(open, kLit)).epsilon(0.001));
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "a mesh can be left out of shadows") {
+    add_shadow_scene(scene);
+    scene.lights = {shadow_light(kiln::LightType::kDirectional)};
+    CHECK(at(draw("hdr"), kShadow) == 0.0f);
+    scene.instances[1].casts_shadows = false;
+    CHECK(at(draw("hdr"), kShadow) > 0.01f);
+    CHECK(draw("depth").at(39, kCenter, 0) < 3.1f);
+}
+
+TEST_CASE_FIXTURE(Fixture, "surfaces do not shadow themselves") {
+    for (const auto type :
+         {kiln::LightType::kDirectional, kiln::LightType::kPoint, kiln::LightType::kSpot}) {
+        for (const float size : {0.0f, 1.0f}) {
+            for (const float tilt : {0.0f, 40.0f, 75.0f}) {
+                CAPTURE(static_cast<int>(type));
+                CAPTURE(size);
+                CAPTURE(tilt);
+                const glm::mat4 turn =
+                    glm::rotate(glm::mat4(1.0f), glm::radians(tilt), glm::vec3(1, 0, 0));
+                scene.instances = {{glm::scale(turn, glm::vec3(1.5f, 1.5f, 0.1f)), kCube, 0}};
+                if (tilt == 0.0f) scene.instances = {{glm::mat4(1.5f), kSphere, 0}};
+                scene.instances[0].world[3] = glm::vec4(0, 0, 0, 1);
+                auto light = shadow_light(type);
+                light.position = {0, 0.5f, 2.9f};
+                light.direction = {0, 0, -1};
+                light.light.radius = size * 0.5f;
+                light.light.angle = size * 10.0f;
+                scene.lights = {light};
+                const kiln::FloatImage shadowed = draw("hdr");
+                scene.lights[0].light.shadows = false;
+                const kiln::FloatImage open = draw("hdr");
+                float worst = 1.0f;
+                float brightest = 0.0f;
+                for (const float value : open.values) brightest = std::max(brightest, value);
+                for (size_t i = 0; i < open.values.size(); i += 4) {
+                    // Where light only grazes the surface, a little darkening cannot be seen.
+                    if (open.values[i] < 0.2f * brightest) continue;
+                    worst = std::min(worst, shadowed.values[i] / open.values[i]);
+                }
+                CHECK(worst > 0.99f);
+            }
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "larger lights cast softer shadows") {
+    add_shadow_scene(scene);
+    const auto soft_pixels = [&](kiln::LightType type, float size) {
+        scene.lights = {shadow_light(type)};
+        scene.lights[0].light.angle = size * 20.0f;
+        scene.lights[0].light.radius = size;
+        const kiln::FloatImage shadowed = draw("hdr");
+        scene.lights[0].light.shadows = false;
+        const kiln::FloatImage open = draw("hdr");
+        int count = 0;
+        for (uint32_t x = 0; x < kCenter; ++x) {
+            const float ratio = shadowed.at(x, kCenter, 0) / open.at(x, kCenter, 0);
+            if (ratio > 0.02f && ratio < 0.98f) ++count;
+        }
+        return count;
+    };
+    for (const auto type : {kiln::LightType::kDirectional, kiln::LightType::kPoint}) {
+        CAPTURE(static_cast<int>(type));
+        CHECK(soft_pixels(type, 0.0f) <= 2);
+        CHECK(soft_pixels(type, 0.5f) >= 4);
+    }
+}
+
+TEST_CASE("shadow cascades keep their size and move by whole texels") {
+    kiln::RenderScene scene;
+    scene.lights.push_back(
+        {kiln::Light{}, glm::vec3(0.0f), glm::normalize(glm::vec3(1, -2, 0.5f))});
+    const kiln::Bounds casters{glm::vec3(-50), glm::vec3(50)};
+    const auto before = kiln::plan_shadows(scene, 1.5f, casters);
+    REQUIRE(before.views.size() == kiln::kShadowCascades);
+    scene.camera_world =
+        glm::rotate(glm::translate(glm::mat4(1.0f), glm::vec3(1.37f, 0.21f, -0.6f)), 0.7f,
+                    glm::vec3(0.3f, 0.9f, 0.1f));
+    const auto after = kiln::plan_shadows(scene, 1.5f, casters);
+    for (size_t i = 0; i < before.views.size(); ++i) {
+        CAPTURE(i);
+        CHECK(before.views[i].scale == after.views[i].scale);
+        const glm::vec4 moved =
+            (after.views[i].view_projection[3] - before.views[i].view_projection[3]) * 0.5f *
+            static_cast<float>(kiln::kShadowMapSize);
+        CHECK(std::abs(moved.x - std::round(moved.x)) < 0.05f);
+        CHECK(std::abs(moved.y - std::round(moved.y)) < 0.05f);
+    }
+}
+
+TEST_CASE("the closest lights get shadows when there are too many") {
+    kiln::RenderScene scene;
+    kiln::Light light;
+    light.type = kiln::LightType::kPoint;
+    for (int i = 0; i < 10; ++i) {
+        scene.lights.push_back({light, glm::vec3(0, 0, 10 - i), glm::vec3(0, 0, -1)});
+    }
+    const auto plan = kiln::plan_shadows(scene, 1.0f, {glm::vec3(-50), glm::vec3(50)});
+    CHECK(plan.views.size() == 30);
+    CHECK(plan.lights.front().count == 0);
+    CHECK(plan.lights.back().count == 6);
 }

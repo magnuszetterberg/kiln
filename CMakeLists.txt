@@ -25,7 +25,8 @@ find_program(KILN_GLSLANG NAMES glslangValidator glslang REQUIRED
     DOC "Shader compiler, from the glslang-tools package or the Vulkan SDK")
 set(KILN_SHADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src/kiln/render/shaders)
 set(KILN_SHADER_HEADERS)
-foreach(shader gbuffer.vert gbuffer.frag fullscreen.vert lighting.frag present.frag tonemap.frag ui.vert ui.frag)
+foreach(shader gbuffer.vert gbuffer.frag fullscreen.vert lighting.frag present.frag
+        shadow.vert tonemap.frag ui.vert ui.frag)
     set(header ${CMAKE_CURRENT_BINARY_DIR}/generated/shaders/${shader}.h)
     string(REPLACE "." "_" variable k_${shader})
     add_custom_command(
@@ -69,6 +70,7 @@ add_library(kiln STATIC
     src/kiln/render/render_scene.cpp
     src/kiln/render/renderer.cpp
     src/kiln/render/shaders.cpp
+    src/kiln/render/shadows.cpp
     src/kiln/render/vulkan_dispatcher.cpp
     src/kiln/runtime/window_loop.cpp
     src/kiln/scene/components.cpp

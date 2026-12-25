@@ -18,6 +18,7 @@ struct RenderScene {
         glm::mat4 world{1.0f};
         uint32_t mesh = 0;      // index into builtin_meshes()
         uint32_t material = 0;  // index into materials
+        bool casts_shadows = true;
     };
     struct LightSource {
         Light light;

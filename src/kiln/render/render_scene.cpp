@@ -37,7 +37,8 @@ RenderScene extract_render_scene(const World& world, const std::filesystem::path
             mesh.material, static_cast<uint32_t>(scene.materials.size()));
         if (added) scene.materials.push_back(load_material(root / mesh.material, errors));
         scene.instances.push_back({world.world_matrix(entity),
-                                   static_cast<uint32_t>(found - names.begin()), material->second});
+                                   static_cast<uint32_t>(found - names.begin()), material->second,
+                                   mesh.casts_shadows});
     }
 
     for (const Entity entity : world.with<Light>()) {

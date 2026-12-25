@@ -80,6 +80,15 @@ end
 * `kinematic` bodies are moved by your script through `transform`, and push others
 * A collider with `"sensor": true` reports collisions without blocking, which suits pickups and goals
 
+## Shadows
+
+Every light casts shadows unless its `shadows` is false, and every mesh blocks light unless its `casts_shadows` is false.
+
+* Softness comes from the size of the light: `angle` for directional lights, `radius` for the others
+* Set `casts_shadows` to false on a mesh that a light sits inside, such as a lamp
+* If shadows look coarse, lower the directional light's `shadow_distance`
+* There is room for 32 shadow maps. A directional light uses 4, a point light 6, and a spot light 1, or 6 if `outer_angle` is over 60. Beyond that, the lights farthest from the camera cast no shadows
+
 ## Screen UI
 
 UI elements are entities with a `ui` component, plus `text` or `button`. Nest them with `parent`:
@@ -113,4 +122,4 @@ end
 
 ## Not available yet
 
-UI images, sliders, toggles, text input, scrolling lists, shared styles, custom fonts, UI in the 3D world, and choosing buttons with the keyboard or a gamepad. Sound, importing mesh files, textures, shadows, prefabs, loading another scene from a script, and export.
+UI images, sliders, toggles, text input, scrolling lists, shared styles, custom fonts, UI in the 3D world, and choosing buttons with the keyboard or a gamepad. Sound, importing mesh files, textures, prefabs, loading another scene from a script, and export.

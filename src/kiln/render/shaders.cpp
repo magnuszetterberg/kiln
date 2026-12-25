@@ -5,6 +5,7 @@
 #include "shaders/gbuffer.vert.h"
 #include "shaders/lighting.frag.h"
 #include "shaders/present.frag.h"
+#include "shaders/shadow.vert.h"
 #include "shaders/tonemap.frag.h"
 #include "shaders/ui.frag.h"
 #include "shaders/ui.vert.h"
@@ -28,6 +29,9 @@ ShaderCode present_frag() {
 }
 ShaderCode tonemap_frag() {
     return {"tonemap.frag", k_tonemap_frag, sizeof(k_tonemap_frag)};
+}
+ShaderCode shadow_vert() {
+    return {"shadow.vert", k_shadow_vert, sizeof(k_shadow_vert)};
 }
 ShaderCode ui_vert() {
     return {"ui.vert", k_ui_vert, sizeof(k_ui_vert)};

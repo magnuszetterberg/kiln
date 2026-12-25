@@ -37,6 +37,7 @@ std::vector<ComponentType> make_component_types() {
                                    {.required = true})
                             .field(&Mesh::material, "material",
                                    "Path of a .material.json file. Empty uses the default material")
+                            .field(&Mesh::casts_shadows, "casts_shadows", "Whether it blocks light")
                             .build()));
     types.push_back(component<Light>(
         StructBuilder<Light>("light",
@@ -55,6 +56,19 @@ std::vector<ComponentType> make_component_types() {
             .field(&Light::outer_angle, "outer_angle",
                    "Spot light: degrees from the center to where it ends",
                    {.min = 0.1f, .max = 89.0f})
+            .field(&Light::shadows, "shadows", "Whether objects block this light")
+            .field(&Light::angle, "angle",
+                   "Directional light: how wide it looks in the sky, in degrees. The sun is 0.5. "
+                   "Larger is softer",
+                   {.min = 0.0f, .max = 20.0f})
+            .field(&Light::radius, "radius",
+                   "Point and spot light: size of the glowing part in meters. Larger is softer",
+                   {.min = 0.0f})
+            .field(
+                &Light::shadow_distance, "shadow_distance",
+                "Directional light: how far from the camera shadows reach, in meters. Shorter is "
+                "sharper",
+                {.min = 1.0f})
             .build()));
     types.push_back(component<Environment>(
         StructBuilder<Environment>("environment",

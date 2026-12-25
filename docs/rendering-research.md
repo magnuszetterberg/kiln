@@ -30,6 +30,15 @@ For each feature: what was considered, what was chosen and why, and its known li
 
 * **Chosen:** inverse square, faded to zero at the light's range ([Karis 2013](https://blog.selfshadow.com/publications/s2013-shading-course/karis/s2013_pbs_epic_notes_v2.pdf))
 
+## Shadows
+
+* **Considered:** cascaded shadow maps ([Microsoft](https://learn.microsoft.com/en-us/windows/win32/dxtecharts/cascaded-shadow-maps), [survey by Pettineo](https://therealmjp.github.io/posts/shadow-maps)) and virtual shadow maps ([Unreal documentation](https://dev.epicgames.com/documentation/en-us/unreal-engine/virtual-shadow-maps-in-unreal-engine)), which Epic recommends only together with Nanite
+* **Chosen:** four cascades for directional lights, one map for spot lights, and six for point lights. Each cascade is fitted to a sphere and moves by whole texels, so edges do not crawl when the camera moves
+* **Soft edges:** percentage-closer soft shadows ([Fernando, NVIDIA](https://developer.download.nvidia.com/shaderlibrary/docs/shadow_PCSS.pdf)) with samples on a Vogel disk, rotated by noise in each pixel ([overview](https://gamedev.net/tutorials/programming/graphics/contact-hardening-soft-shadows-made-fast-r4906))
+* **Our additions:** filter samples are placed on the receiver's own plane, taken from the G-buffer normal, so that wide filters do not make surfaces shadow themselves. Blockers only count if they are close enough to the center to cover part of the light
+* **Limits:** wide soft edges are slightly grainy until there is temporal anti-aliasing. Every caster is drawn into every map, because there is no culling yet. Slow on integrated GPUs, see Measurements
+* **Revisit:** virtual shadow maps, once there is dense geometry
+
 ## Tonemapping
 
 * **Considered:** Khronos PBR Neutral ([specification](https://github.com/KhronosGroup/ToneMapping)), AgX, and GT7 ([SIGGRAPH 2025 course](https://blog.selfshadow.com/publications/s2025-shading-course/pdi/s2025_pbs_pdi_slides.pdf))
@@ -50,3 +59,10 @@ First renderer, 6-object scene with 2 lights at 960x540, one frame, GPU time in 
 |---|---|---|---|
 | GeForce GTX 1080 | 0.036 | 0.042 | 0.014 |
 | UHD Graphics 770 | 0.43 | 0.81 | 0.21 |
+
+Shadows, 11-object scene with one directional light, one frame, GPU time in milliseconds. These are single captures, so the GPU may not have been running at full speed:
+
+| GPU | Size | Shadow maps | Lighting |
+|---|---|---|---|
+| GeForce GTX 1080 | 900x560 | 0.12 | 0.68 |
+| UHD Graphics 770 | 960x540 | 9.2 | 13.1 |

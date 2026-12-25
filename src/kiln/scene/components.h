@@ -31,6 +31,7 @@ struct Camera {
 struct Mesh {
     std::string source;
     std::string material;
+    bool casts_shadows = true;
 };
 
 enum class LightType { kDirectional, kPoint, kSpot };
@@ -42,6 +43,10 @@ struct Light {
     float range = 10.0f;
     float inner_angle = 20.0f;
     float outer_angle = 30.0f;
+    bool shadows = true;
+    float angle = 0.5f;
+    float radius = 0.05f;
+    float shadow_distance = 100.0f;
 };
 
 // Light that arrives equally from every direction, and fills the background.

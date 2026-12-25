@@ -4,11 +4,13 @@
 #include <cmath>
 #include <cstring>
 #include <glm/gtc/matrix_transform.hpp>
+#include <tuple>
 #include <utility>
 
 #include "kiln/core/text.h"
 #include "kiln/render/geometry.h"
 #include "kiln/render/shaders.h"
+#include "kiln/render/shadows.h"
 
 namespace kiln {
 namespace {
@@ -35,12 +37,14 @@ struct GpuLight {
     glm::vec4 direction_type;
     glm::vec4 color;
     glm::vec4 cone;
+    glm::vec4 shadow;
 };
 
 struct MeshRange {
     uint32_t index_count;
     uint32_t first_index;
     int32_t first_vertex;
+    Bounds bounds;
 };
 
 // A structured buffer that grows as needed.
@@ -80,8 +84,8 @@ struct Pass {
     nvrhi::TimerQueryHandle timer;
 };
 
-enum PassIndex { kGbuffer, kLighting, kTonemap, kUi, kPassCount };
-constexpr const char* kPassNames[kPassCount] = {"gbuffer", "lighting", "tonemap", "ui"};
+enum PassIndex { kGbuffer, kShadows, kLighting, kTonemap, kUi, kPassCount };
+constexpr const char* kPassNames[kPassCount] = {"gbuffer", "shadows", "lighting", "tonemap", "ui"};
 
 }  // namespace
 
@@ -98,6 +102,8 @@ struct Renderer::Impl {
     void bind();
     FrameConstants frame_constants(const RenderScene& scene);
     void upload_scene(const RenderScene& scene);
+    void make_shadow_maps(uint32_t count);
+    void draw_shadows();
     void draw_meshes();
     void draw_fullscreen(PassIndex index);
     void upload_glyphs(const GlyphAtlas& atlas);
@@ -123,6 +129,11 @@ struct Renderer::Impl {
     GrowingBuffer instances{structured_buffer("instances", sizeof(GpuInstance)), {}};
     GrowingBuffer materials{structured_buffer("materials", sizeof(GpuMaterial)), {}};
     GrowingBuffer lights{structured_buffer("lights", sizeof(GpuLight)), {}};
+    GrowingBuffer shadow_views{structured_buffer("shadow views", sizeof(ShadowView)), {}};
+    nvrhi::TextureHandle shadow_maps;
+    std::vector<nvrhi::FramebufferHandle> shadow_framebuffers;  // one per layer
+    nvrhi::SamplerHandle shadow_sampler;
+    uint32_t shadow_view_count = 0;
     GrowingBuffer draws;
     GrowingBuffer quads{structured_buffer("ui", sizeof(UiQuad)), {}};
     nvrhi::TextureHandle glyphs;
@@ -133,6 +144,7 @@ struct Renderer::Impl {
     nvrhi::GraphicsPipelineHandle mirrored_pipeline;
     uint32_t draw_count = 0;
     uint32_t mirrored_draw_count = 0;
+    uint32_t shadow_draw_count = 0;
     Camera camera;
 };
 
@@ -168,7 +180,33 @@ nvrhi::TextureHandle Renderer::Impl::make_glyph_texture(uint32_t rows) const {
     return rhi->createTexture(desc);
 }
 
+void Renderer::Impl::make_shadow_maps(uint32_t count) {
+    nvrhi::TextureDesc desc;
+    desc.dimension = nvrhi::TextureDimension::Texture2DArray;
+    desc.width = kShadowMapSize;
+    desc.height = kShadowMapSize;
+    desc.arraySize = count;
+    desc.format = nvrhi::Format::D32;
+    desc.isRenderTarget = true;
+    desc.debugName = "shadow maps";
+    desc.initialState = nvrhi::ResourceStates::ShaderResource;
+    desc.keepInitialState = true;
+    shadow_maps = rhi->createTexture(desc);
+    shadow_framebuffers.clear();
+    for (uint32_t layer = 0; layer < count; ++layer) {
+        shadow_framebuffers.push_back(
+            rhi->createFramebuffer(nvrhi::FramebufferDesc().setDepthAttachment(
+                shadow_maps, nvrhi::TextureSubresourceSet(0, 1, layer, 1))));
+    }
+}
+
 void Renderer::Impl::make_targets() {
+    make_shadow_maps(1);
+    nvrhi::SamplerDesc sampler;
+    sampler.setAllFilters(true);
+    sampler.setAllAddressModes(nvrhi::SamplerAddressMode::Clamp);
+    sampler.reductionType = nvrhi::SamplerReductionType::Comparison;
+    shadow_sampler = rhi->createSampler(sampler);
     glyphs = make_glyph_texture(1);
     albedo = make_target("albedo", nvrhi::Format::SRGBA8_UNORM);
     normal = make_target("normal", nvrhi::Format::RGBA16_SNORM);
@@ -181,9 +219,14 @@ void Renderer::Impl::upload_meshes() {
     Geometry all;
     for (const std::string& name : builtin_meshes()) {
         const Geometry mesh = make_builtin_mesh(name);
+        Bounds bounds{glm::vec3(INFINITY), glm::vec3(-INFINITY)};
+        for (const Vertex& vertex : mesh.vertices) {
+            bounds.low = glm::min(bounds.low, vertex.position);
+            bounds.high = glm::max(bounds.high, vertex.position);
+        }
         meshes.push_back({static_cast<uint32_t>(mesh.indices.size()),
                           static_cast<uint32_t>(all.indices.size()),
-                          static_cast<int32_t>(all.vertices.size())});
+                          static_cast<int32_t>(all.vertices.size()), bounds});
         all.vertices.insert(all.vertices.end(), mesh.vertices.begin(), mesh.vertices.end());
         all.indices.insert(all.indices.end(), mesh.indices.begin(), mesh.indices.end());
     }
@@ -223,8 +266,11 @@ void Renderer::Impl::make_passes() {
     const std::vector<Item> inputs[kPassCount] = {
         {Item::VolatileConstantBuffer(0), Item::StructuredBuffer_SRV(0),
          Item::StructuredBuffer_SRV(1), Item::StructuredBuffer_SRV(2)},
+        {Item::PushConstants(0, sizeof(uint32_t)), Item::StructuredBuffer_SRV(0),
+         Item::StructuredBuffer_SRV(1), Item::StructuredBuffer_SRV(2)},
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1),
-         Item::Texture_SRV(2), Item::StructuredBuffer_SRV(3)},
+         Item::Texture_SRV(2), Item::StructuredBuffer_SRV(3), Item::Texture_SRV(4),
+         Item::StructuredBuffer_SRV(5), Item::Sampler(0)},
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0)},
         {Item::VolatileConstantBuffer(0), Item::StructuredBuffer_SRV(0), Item::Texture_SRV(1)},
     };
@@ -234,14 +280,17 @@ void Renderer::Impl::make_passes() {
             .addColorAttachment(normal)
             .addColorAttachment(hdr)
             .setDepthAttachment(depth),
+        shadow_framebuffers[0]->getDesc(),
         nvrhi::FramebufferDesc().addColorAttachment(hdr),
         nvrhi::FramebufferDesc().addColorAttachment(final),
         nvrhi::FramebufferDesc().addColorAttachment(final),
     };
-    const ShaderCode vertex_code[kPassCount] = {shaders::gbuffer_vert(), shaders::fullscreen_vert(),
+    const ShaderCode vertex_code[kPassCount] = {shaders::gbuffer_vert(), shaders::shadow_vert(),
+                                                shaders::fullscreen_vert(),
                                                 shaders::fullscreen_vert(), shaders::ui_vert()};
-    const ShaderCode pixel_code[kPassCount] = {shaders::gbuffer_frag(), shaders::lighting_frag(),
-                                               shaders::tonemap_frag(), shaders::ui_frag()};
+    const ShaderCode pixel_code[kPassCount] = {shaders::gbuffer_frag(), ShaderCode{},
+                                               shaders::lighting_frag(), shaders::tonemap_frag(),
+                                               shaders::ui_frag()};
 
     for (int i = 0; i < kPassCount; ++i) {
         Pass& pass = passes[i];
@@ -254,18 +303,23 @@ void Renderer::Impl::make_passes() {
 
         nvrhi::GraphicsPipelineDesc desc;
         desc.VS = make_shader(vertex_code[i], nvrhi::ShaderType::Vertex);
-        desc.PS = make_shader(pixel_code[i], nvrhi::ShaderType::Pixel);
+        if (pixel_code[i].size > 0) {
+            desc.PS = make_shader(pixel_code[i], nvrhi::ShaderType::Pixel);
+        }
         desc.bindingLayouts = {pass.layout};
         nvrhi::RenderState& state = desc.renderState;
         state.rasterState.cullMode = nvrhi::RasterCullMode::None;
         state.depthStencilState.depthTestEnable = false;
         state.depthStencilState.depthWriteEnable = false;
-        if (i == kGbuffer) {
+        if (i == kGbuffer || i == kShadows) {
             // Depth runs from 1 at the near plane to 0 at the far plane, which keeps float
             // precision even over distance.
             state.depthStencilState.depthTestEnable = true;
             state.depthStencilState.depthWriteEnable = true;
             state.depthStencilState.depthFunc = nvrhi::ComparisonFunc::Greater;
+        }
+        // Shadow maps keep both sides of a mesh, so that thin, one-sided meshes block light too.
+        if (i == kGbuffer) {
             state.rasterState.cullMode = nvrhi::RasterCullMode::Back;
             state.rasterState.frontCounterClockwise = true;
         }
@@ -298,9 +352,13 @@ void Renderer::Impl::bind() {
         {Item::ConstantBuffer(0, frame_buffer), Item::StructuredBuffer_SRV(0, vertices),
          Item::StructuredBuffer_SRV(1, instances.handle),
          Item::StructuredBuffer_SRV(2, materials.handle)},
+        {Item::PushConstants(0, sizeof(uint32_t)), Item::StructuredBuffer_SRV(0, vertices),
+         Item::StructuredBuffer_SRV(1, instances.handle),
+         Item::StructuredBuffer_SRV(2, shadow_views.handle)},
         {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, albedo),
          Item::Texture_SRV(1, normal), Item::Texture_SRV(2, depth),
-         Item::StructuredBuffer_SRV(3, lights.handle)},
+         Item::StructuredBuffer_SRV(3, lights.handle), Item::Texture_SRV(4, shadow_maps),
+         Item::StructuredBuffer_SRV(5, shadow_views.handle), Item::Sampler(0, shadow_sampler)},
         {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, hdr)},
         {Item::ConstantBuffer(0, frame_buffer), Item::StructuredBuffer_SRV(0, quads.handle),
          Item::Texture_SRV(1, glyphs)},
@@ -333,11 +391,13 @@ void Renderer::Impl::upload_scene(const RenderScene& scene) {
     const auto mirrored = [](const RenderScene::Instance& instance) {
         return glm::determinant(glm::mat3(instance.world)) < 0.0f;
     };
-    // Group by winding and mesh, so each group becomes one indirect draw.
+    // Group by winding, mesh, and shadows, so each group becomes one indirect draw.
+    const auto group = [&](const RenderScene::Instance& instance) {
+        return std::tuple(mirrored(instance), instance.mesh, instance.casts_shadows);
+    };
     std::vector<RenderScene::Instance> sorted = scene.instances;
-    std::stable_sort(sorted.begin(), sorted.end(), [&](const auto& a, const auto& b) {
-        return std::pair(mirrored(a), a.mesh) < std::pair(mirrored(b), b.mesh);
-    });
+    std::stable_sort(sorted.begin(), sorted.end(),
+                     [&](const auto& a, const auto& b) { return group(a) < group(b); });
 
     std::vector<GpuInstance> gpu_instances;
     std::vector<nvrhi::DrawIndexedIndirectArguments> arguments;
@@ -345,8 +405,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene) {
     mirrored_draw_count = 0;
     for (size_t i = 0; i < sorted.size(); ++i) {
         const RenderScene::Instance& instance = sorted[i];
-        const bool flip = mirrored(instance);
-        if (i == 0 || sorted[i - 1].mesh != instance.mesh || mirrored(sorted[i - 1]) != flip) {
+        if (i == 0 || group(sorted[i - 1]) != group(instance)) {
             const MeshRange& mesh = meshes[instance.mesh];
             nvrhi::DrawIndexedIndirectArguments draw;
             draw.indexCount = mesh.index_count;
@@ -355,11 +414,38 @@ void Renderer::Impl::upload_scene(const RenderScene& scene) {
             draw.baseVertexLocation = mesh.first_vertex;
             draw.startInstanceLocation = static_cast<uint32_t>(i);
             arguments.push_back(draw);
-            ++(flip ? mirrored_draw_count : draw_count);
+            ++(mirrored(instance) ? mirrored_draw_count : draw_count);
         }
         ++arguments.back().instanceCount;
         gpu_instances.push_back({instance.world, glm::uvec4(instance.material, 0, 0, 0)});
     }
+
+    // Shadow draws are the groups that cast shadows, repeated after the others.
+    Bounds casters{glm::vec3(INFINITY), glm::vec3(-INFINITY)};
+    for (const RenderScene::Instance& instance : sorted) {
+        if (!instance.casts_shadows) continue;
+        const Bounds& bounds = meshes[instance.mesh].bounds;
+        const glm::vec3 center(instance.world * glm::vec4((bounds.low + bounds.high) * 0.5f, 1.0f));
+        const glm::vec3 half_size = (bounds.high - bounds.low) * 0.5f;
+        const glm::vec3 reach = glm::abs(glm::vec3(instance.world[0])) * half_size.x +
+                                glm::abs(glm::vec3(instance.world[1])) * half_size.y +
+                                glm::abs(glm::vec3(instance.world[2])) * half_size.z;
+        casters.low = glm::min(casters.low, center - reach);
+        casters.high = glm::max(casters.high, center + reach);
+    }
+    const size_t visible_draws = arguments.size();
+    for (size_t i = 0; i < visible_draws; ++i) {
+        const nvrhi::DrawIndexedIndirectArguments draw = arguments[i];
+        if (sorted[draw.startInstanceLocation].casts_shadows) arguments.push_back(draw);
+    }
+    shadow_draw_count = static_cast<uint32_t>(arguments.size() - visible_draws);
+    ShadowPlan shadows;
+    shadows.lights.resize(scene.lights.size());
+    if (shadow_draw_count > 0) {
+        shadows =
+            plan_shadows(scene, static_cast<float>(width) / static_cast<float>(height), casters);
+    }
+    shadow_view_count = static_cast<uint32_t>(shadows.views.size());
 
     std::vector<GpuMaterial> gpu_materials;
     for (const Material& material : scene.materials) {
@@ -367,12 +453,17 @@ void Renderer::Impl::upload_scene(const RenderScene& scene) {
                                  glm::vec4(material.emissive, material.roughness)});
     }
     std::vector<GpuLight> gpu_lights;
-    for (const auto& [light, position, direction] : scene.lights) {
-        gpu_lights.push_back({glm::vec4(position, light.range),
-                              glm::vec4(direction, static_cast<float>(light.type)),
-                              glm::vec4(light.color * light.intensity, 0.0f),
-                              glm::vec4(std::cos(glm::radians(light.inner_angle)),
-                                        std::cos(glm::radians(light.outer_angle)), 0.0f, 0.0f)});
+    for (size_t i = 0; i < scene.lights.size(); ++i) {
+        const auto& [light, position, direction] = scene.lights[i];
+        const float light_size = light.type == LightType::kDirectional
+                                     ? std::tan(glm::radians(light.angle) * 0.5f)
+                                     : light.radius;
+        gpu_lights.push_back(
+            {glm::vec4(position, light.range), glm::vec4(direction, static_cast<float>(light.type)),
+             glm::vec4(light.color * light.intensity, 0.0f),
+             glm::vec4(std::cos(glm::radians(light.inner_angle)),
+                       std::cos(glm::radians(light.outer_angle)), 0.0f, 0.0f),
+             glm::vec4(light_size, shadows.lights[i].first, shadows.lights[i].count, 0.0f)});
     }
 
     draws.upload(rhi, commands, arguments);
@@ -380,6 +471,11 @@ void Renderer::Impl::upload_scene(const RenderScene& scene) {
     replaced = materials.upload(rhi, commands, gpu_materials) || replaced;
     replaced = lights.upload(rhi, commands, gpu_lights) || replaced;
     replaced = quads.upload(rhi, commands, scene.ui) || replaced;
+    replaced = shadow_views.upload(rhi, commands, shadows.views) || replaced;
+    if (shadow_view_count > shadow_framebuffers.size()) {
+        make_shadow_maps(shadow_view_count);
+        replaced = true;
+    }
     quad_count = static_cast<uint32_t>(scene.ui.size());
     const nvrhi::TextureHandle old_glyphs = glyphs;
     if (scene.glyphs != nullptr) upload_glyphs(*scene.glyphs);
@@ -395,6 +491,26 @@ nvrhi::GraphicsState Renderer::Impl::pass_state(PassIndex index) const {
     state.viewport.addViewportAndScissorRect(
         nvrhi::Viewport(static_cast<float>(width), static_cast<float>(height)));
     return state;
+}
+
+void Renderer::Impl::draw_shadows() {
+    if (shadow_view_count == 0) return;
+    const nvrhi::TextureSubresourceSet used(0, 1, 0, shadow_view_count);
+    commands->clearDepthStencilTexture(shadow_maps, used, true, 0.0f, false, 0);
+    nvrhi::GraphicsState state = pass_state(kShadows);
+    state.viewport = {};
+    state.viewport.addViewportAndScissorRect(nvrhi::Viewport(kShadowMapSize, kShadowMapSize));
+    state.indexBuffer = {indices, nvrhi::Format::R32_UINT, 0};
+    state.indirectParams = draws.handle;
+    const uint32_t first_draw = draw_count + mirrored_draw_count;
+    for (uint32_t view = 0; view < shadow_view_count; ++view) {
+        state.framebuffer = shadow_framebuffers[view];
+        commands->setGraphicsState(state);
+        commands->setPushConstants(&view, sizeof(view));
+        commands->drawIndexedIndirect(
+            first_draw * static_cast<uint32_t>(sizeof(nvrhi::DrawIndexedIndirectArguments)),
+            shadow_draw_count);
+    }
 }
 
 void Renderer::Impl::draw_meshes() {
@@ -486,6 +602,8 @@ void Renderer::render(const RenderScene& scene) {
         r.commands->beginTimerQuery(r.passes[i].timer);
         if (index == kGbuffer) {
             r.draw_meshes();
+        } else if (index == kShadows) {
+            r.draw_shadows();
         } else if (index == kUi) {
             r.draw_ui();
         } else {
