@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <sstream>
 
+#include "kiln/audio/mixer.h"
 #include "kiln/core/json.h"
 #include "kiln/core/text.h"
 #include "kiln/scene/components.h"
@@ -149,6 +150,35 @@ TEST_CASE("run simulates, prints an entity, and reports script errors") {
     write("a.lua", "function update(");
     CHECK(project.kiln({"validate"}).err.starts_with("a.lua:1: error:"));
     CHECK(project.kiln({"run", "--headless", "--frames", "x"}).code == 1);
+}
+
+TEST_CASE("sounds are checked, listed, and recorded") {
+    const Project project;
+    const auto write_scene = [&](const std::string& source) {
+        const std::string scene = R"({"entities": {"a": {"audio_source": )" + source + "}}}";
+        REQUIRE_FALSE(kiln::write_file(project.root / "scenes/main.scene.json", scene).has_value());
+        return project.kiln({"validate"}).err;
+    };
+    const std::string beep = (project.root / "beep.wav").string();
+    REQUIRE_FALSE(kiln::write_wav(beep, std::vector<float>(96000, 0.5f)).has_value());
+    CHECK(write_scene(R"({"clip": "bep.wav"})").find("beep.wav") != std::string::npos);
+    CHECK(write_scene(R"({"clip": "beep.wav", "group": "music"})").find("audio_groups") !=
+          std::string::npos);
+    CHECK(write_scene(R"({"clip": "beep.wav", "max_distance": 1})").find("max_distance") !=
+          std::string::npos);
+    CHECK(write_scene(R"({"clip": "beep.wav", "volume": 0.5})").empty());
+
+    const std::string mix = (project.root / "mix.wav").string();
+    const Output played = project.kiln(
+        {"run", "--headless", "--frames", "30", "--sounds", "--record", mix, "--json"});
+    REQUIRE_MESSAGE(played.code == 0, played.out);
+    CHECK(kiln::Json::parse(played.out)["sounds"][0]["entity"] == "a");
+    const Output inspected = project.kiln({"inspect", "mix.wav"});
+    REQUIRE(inspected.code == 0);
+    CHECK(kiln::Json::parse(inspected.out)["seconds"] == 0.5);
+    CHECK(kiln::Json::parse(inspected.out)["peak"].get<float>() ==
+          doctest::Approx(0.25f).epsilon(0.001));
+    CHECK(project.kiln({"run", "--record", mix}).err.find("--headless") != std::string::npos);
 }
 
 TEST_CASE("test runs each test on a fresh scene and reports failures") {

@@ -123,6 +123,23 @@ Every light casts shadows unless its `shadows` is false, and every mesh blocks l
 
 Creases and contact points also darken by themselves, because they see less of the `environment` light. Set its `occlusion_radius` to about the size of the objects in the scene, or to 0 to turn this off. `kiln capture out.png --target occlusion` shows only this effect.
 
+## Sound
+
+`"audio_source": {"clip": "sounds/rain.ogg", "loop": true}` plays a `.wav`, `.ogg`, `.mp3`, or `.flac` file as soon as the entity exists. Set `play_on_start` to false to start it from a script instead.
+
+```lua
+audio.play(world.find("music"), 2)                              -- fade in over 2 seconds
+audio.play_once("sounds/hit.wav", {volume = 0.6, pitch = 0.9 + math.random() * 0.2})
+audio.play_once("sounds/boom.wav", {position = entity.world_position, max_distance = 80})
+audio.stop(world.find("music"), 2)
+```
+
+* `"spatial": true` makes a source come from its entity's position. It is heard from the entity with an `audio_listener`, or else from the camera
+* For volume settings, define groups in `project.json`, such as `"audio_groups": {"music": 0.5, "effects": 1}`. Give each source a `group`, and call `audio.set_group_volume("music", 0.2)`
+* To crossfade, stop one source with a fade and play another
+* You cannot hear the game, so check it in numbers. `kiln run --headless --sounds` lists what is playing and how loud each ear hears it, `audio.playing("sounds/hit.wav")` works in tests, and `--record mix.wav` with `kiln inspect mix.wav` gives length, peak, and average level
+* If you make sounds with a program of your own, keep it next to them. Peaks near 0.5 leave room for several sounds at once
+
 ## Screen UI
 
 UI elements are entities with a `ui` component, plus `text` or `button`. Nest them with `parent`:
@@ -156,4 +173,4 @@ end
 
 ## Not available yet
 
-UI images, sliders, toggles, text input, scrolling lists, shared styles, custom fonts, UI in the 3D world, and choosing buttons with the keyboard or a gamepad. Sound, transparency, prefabs, loading another scene from a script, and export.
+UI images, sliders, toggles, text input, scrolling lists, shared styles, custom fonts, UI in the 3D world, and choosing buttons with the keyboard or a gamepad. Transparency, prefabs, loading another scene from a script, and export.

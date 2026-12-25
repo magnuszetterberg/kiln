@@ -3,6 +3,7 @@
 #include <ostream>
 #include <utility>
 
+#include "kiln/audio/mixer.h"
 #include "kiln/cli/command.h"
 #include "kiln/core/text.h"
 #include "kiln/render/image_io.h"
@@ -106,8 +107,11 @@ int run_game(Context& context) {
     uint32_t seed = 1;
     read_number(context, "--frames", frames, errors);
     read_number(context, "--seed", seed, errors);
-    if (!headless && !context.option("--input").empty()) {
-        errors.push_back({"--input only works without a window", "add --headless"});
+    for (const char* option : {"--input", "--record"}) {
+        if (!headless && !context.option(option).empty()) {
+            errors.push_back(
+                {std::string(option) + " only works without a window", "add --headless"});
+        }
     }
     InputScript keys;
     if (const std::string file = context.option("--input"); !file.empty()) {
@@ -131,11 +135,25 @@ int run_game(Context& context) {
             context.out << line << std::endl;
         }
     };
+    const std::string recording = context.option("--record");
     if (headless) {
+        Mixer mixer;
+        std::vector<float> samples;
         for (uint32_t frame = 0; frame < frames && errors.empty(); ++frame) {
             keys.apply(simulation.tick(), simulation.input());
             simulation.step(errors);
-            for (const std::string& line : simulation.scripts().take_log()) write_log(line);
+            for (const std::string& line : simulation.take_log()) write_log(line);
+            if (recording.empty()) continue;
+            mixer.sync(simulation.audio());
+            // Counted from the start, because a tick need not be a whole number of samples.
+            const size_t end = static_cast<size_t>(
+                simulation.tick() * kSampleRate / static_cast<uint64_t>(loaded.settings.tick_rate));
+            const size_t start = samples.size();
+            samples.resize(end * 2);
+            mixer.mix(samples.data() + start, end - start / 2);
+        }
+        if (!recording.empty() && errors.empty()) {
+            if (const auto error = write_wav(recording, samples)) errors.push_back(*error);
         }
     } else {
         run_in_window(simulation, loaded.settings, context.project,
@@ -158,6 +176,10 @@ int run_game(Context& context) {
     if (!context.option("--ui").empty()) {
         result["ui"] = simulation.ui().describe(simulation.world());
         if (!context.json) print(context, result["ui"]);
+    }
+    if (!context.option("--sounds").empty()) {
+        result["sounds"] = simulation.audio().describe(simulation.world());
+        if (!context.json) print(context, result["sounds"]);
     }
     if (const std::string file = context.option("--capture"); !file.empty()) {
         result["capture"] =

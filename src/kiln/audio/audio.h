@@ -1,0 +1,91 @@
+#pragma once
+
+#include <cstdint>
+#include <filesystem>
+#include <map>
+#include <memory>
+#include <optional>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "kiln/assets/asset_cache.h"
+#include "kiln/assets/clip.h"
+#include "kiln/core/json.h"
+#include "kiln/scene/world.h"
+
+namespace kiln {
+
+// A sound that is playing or paused.
+struct Sound {
+    uint64_t id = 0;
+    std::shared_ptr<const Clip> clip;
+    // The component it plays, or a copy that is no longer tied to an entity.
+    AudioSource settings;
+    Entity source;  // not alive if it plays by itself
+    glm::vec3 position{0.0f};
+    double time = 0.0;  // seconds into the clip
+    bool paused = false;
+    // Fades in when it starts, and out when it is stopped slowly.
+    float fade = 1.0f;
+    float fade_per_second = 0.0f;
+    // How loud it is for the listener.
+    float volume = 0.0f;
+    float left = 0.0f;
+    float right = 0.0f;
+};
+
+// Keeps track of every sound in the game. It moves with the game's ticks and makes no sound itself,
+// so that a game behaves the same with and without speakers. Mixer makes the samples.
+class Audio {
+public:
+    Audio(std::filesystem::path root, std::map<std::string, float> groups);
+
+    // Moves all sounds forward. Runs before scripts, so sounds they start begin at the beginning.
+    void advance(World& world, float dt);
+    // Starts new audio sources, and follows changes to the world.
+    void update(const World& world, Errors& errors);
+
+    // Plays the entity's audio source from the start.
+    std::optional<Error> play(const World& world, Entity entity, float fade_seconds);
+    // Plays a clip once. Without a position it is equally loud everywhere.
+    std::optional<Error> play_once(const AudioSource& settings, std::optional<glm::vec3> position);
+    void stop(Entity entity, float fade_seconds);
+    void set_paused(Entity entity, bool paused);
+    // Moves the volume of an audio source to a new value.
+    void fade(Entity entity, float volume, float seconds);
+    bool playing(Entity entity) const;
+    bool playing(const std::string& clip) const;
+
+    std::map<std::string, float>& groups() { return groups_; }
+    const std::vector<Sound>& sounds() const { return sounds_; }
+    // Sounds that were cut off since the last advance, and did not reach their end.
+    const std::vector<uint64_t>& stopped() const { return stopped_; }
+
+    // Clip, entity, state, volume, and time of every sound.
+    Json describe(const World& world) const;
+    std::vector<std::string> take_messages() { return assets_.take_messages(); }
+
+private:
+    struct Fade {
+        Entity entity;
+        float target = 0.0f;
+        float per_second = 0.0f;
+        float last = 0.0f;
+    };
+
+    std::optional<Error> start(Sound sound);
+    Sound* find(Entity entity);
+    const Sound* find(Entity entity) const;
+
+    std::filesystem::path root_;
+    AssetCache assets_;
+    std::map<std::string, float> groups_;
+    std::vector<Sound> sounds_;
+    std::vector<Fade> fades_;
+    std::vector<uint64_t> stopped_;
+    std::set<Entity> known_;  // audio sources that had their chance to play on start
+    uint64_t next_id_ = 1;
+};
+
+}  // namespace kiln

@@ -1,0 +1,245 @@
+#include "kiln/audio/audio.h"
+
+#include <algorithm>
+#include <cmath>
+#include <glm/gtc/constants.hpp>
+#include <utility>
+
+#include "kiln/core/text.h"
+#include "kiln/scene/project.h"
+
+namespace kiln {
+namespace {
+
+// How far a sound moves toward one ear. Below 1, because complete silence in the other ear is
+// unpleasant with headphones.
+constexpr float kPanWidth = 0.8f;
+
+struct Listener {
+    glm::vec3 position{0.0f};
+    glm::vec3 right{1.0f, 0.0f, 0.0f};
+    float volume = 1.0f;
+};
+
+Listener find_listener(const World& world) {
+    Listener listener;
+    const std::vector<Entity> listeners = world.with<AudioListener>();
+    const std::vector<Entity> cameras = world.with<Camera>();
+    if (listeners.empty() && cameras.empty()) return listener;
+    const Entity entity = listeners.empty() ? cameras.front() : listeners.front();
+    if (!listeners.empty()) listener.volume = world.get<AudioListener>(entity)->volume;
+    const glm::mat4 matrix = world.world_matrix(entity);
+    listener.position = glm::vec3(matrix[3]);
+    const glm::vec3 right(matrix[0]);
+    if (glm::length(right) > 0.0f) listener.right = glm::normalize(right);
+    return listener;
+}
+
+// Loses half its volume for every doubling of the distance, and reaches zero at max_distance.
+float attenuation(const AudioSource& source, float distance) {
+    const float near = std::max(source.min_distance, 0.001f);
+    const float ratio = std::min(distance / std::max(source.max_distance, 0.001f), 1.0f);
+    const float window = 1.0f - ratio * ratio * ratio * ratio;
+    return near / std::max(distance, near) * window * window;
+}
+
+void set_loudness(Sound& sound, const Listener& listener, float group) {
+    const AudioSource& source = sound.settings;
+    sound.volume = source.volume * sound.fade * group * listener.volume;
+    sound.left = sound.right = sound.volume;
+    if (!source.spatial) return;
+    const glm::vec3 offset = sound.position - listener.position;
+    const float distance = glm::length(offset);
+    sound.volume *= attenuation(source, distance);
+    // Sounds closer than min_distance move to the middle, so that they do not jump between the
+    // ears.
+    const float side =
+        glm::dot(offset, listener.right) / std::max({distance, source.min_distance, 0.001f});
+    const float angle = (side * kPanWidth + 1.0f) * glm::quarter_pi<float>();
+    sound.left = sound.volume * std::cos(angle);
+    sound.right = sound.volume * std::sin(angle);
+}
+
+}  // namespace
+
+Audio::Audio(std::filesystem::path root, std::map<std::string, float> groups)
+    : root_(std::move(root)), assets_(root_), groups_(std::move(groups)) {}
+
+Sound* Audio::find(Entity entity) {
+    return const_cast<Sound*>(std::as_const(*this).find(entity));
+}
+
+const Sound* Audio::find(Entity entity) const {
+    if (entity == Entity{}) return nullptr;
+    const auto found = std::find_if(sounds_.begin(), sounds_.end(),
+                                    [&](const Sound& sound) { return sound.source == entity; });
+    return found != sounds_.end() ? &*found : nullptr;
+}
+
+std::optional<Error> Audio::start(Sound sound) {
+    const std::string& group = sound.settings.group;
+    if (!group.empty() && !groups_.contains(group)) {
+        std::vector<std::string> names;
+        for (const auto& [name, volume] : groups_) names.push_back(name);
+        return Error{
+            "there is no audio group \"" + group + "\"",
+            names.empty() ? "add it to audio_groups in project.json" : suggest(group, names)};
+    }
+    const std::string& path = sound.settings.clip;
+    if (!is_clip_file(path) || !std::filesystem::is_regular_file(root_ / path)) {
+        return Error{"there is no sound file \"" + path + "\"",
+                     suggest(path, files_with_suffix(root_, clip_suffixes()))};
+    }
+    Errors errors;
+    sound.clip = assets_.clip(path, errors);
+    if (!errors.empty()) return errors.front();
+    sound.id = next_id_++;
+    sounds_.push_back(std::move(sound));
+    return std::nullopt;
+}
+
+std::optional<Error> Audio::play(const World& world, Entity entity, float fade_seconds) {
+    const AudioSource* source = world.get<AudioSource>(entity);
+    if (source == nullptr) return Error{"this entity has no audio_source", "add the component"};
+    known_.insert(entity);
+    stop(entity, 0.0f);
+    Sound sound;
+    sound.settings = *source;
+    sound.source = entity;
+    if (fade_seconds > 0.0f) {
+        sound.fade = 0.0f;
+        sound.fade_per_second = 1.0f / fade_seconds;
+    }
+    return start(std::move(sound));
+}
+
+std::optional<Error> Audio::play_once(const AudioSource& settings,
+                                      std::optional<glm::vec3> position) {
+    Sound sound;
+    sound.settings = settings;
+    sound.settings.loop = false;
+    sound.settings.spatial = position.has_value();
+    sound.position = position.value_or(glm::vec3(0.0f));
+    return start(std::move(sound));
+}
+
+void Audio::stop(Entity entity, float fade_seconds) {
+    Sound* sound = find(entity);
+    if (sound == nullptr) return;
+    if (fade_seconds > 0.0f && !sound->paused) {
+        // It fades out by itself, so the entity can already play something else.
+        sound->source = {};
+        sound->fade_per_second = -std::max(sound->fade, 0.001f) / fade_seconds;
+        return;
+    }
+    stopped_.push_back(sound->id);
+    sounds_.erase(sounds_.begin() + (sound - sounds_.data()));
+}
+
+void Audio::set_paused(Entity entity, bool paused) {
+    if (Sound* sound = find(entity)) sound->paused = paused;
+}
+
+void Audio::fade(Entity entity, float volume, float seconds) {
+    std::erase_if(fades_, [&](const Fade& fade) { return fade.entity == entity; });
+    fades_.push_back({entity, volume, seconds > 0.0f ? 1.0f / seconds : 0.0f, -1.0f});
+}
+
+bool Audio::playing(Entity entity) const {
+    const Sound* sound = find(entity);
+    return sound != nullptr && !sound->paused;
+}
+
+bool Audio::playing(const std::string& clip) const {
+    return std::any_of(sounds_.begin(), sounds_.end(), [&](const Sound& sound) {
+        return !sound.paused && sound.settings.clip == clip;
+    });
+}
+
+void Audio::advance(World& world, float dt) {
+    stopped_.clear();
+    for (Fade& fade : fades_) {
+        AudioSource* source = world.get<AudioSource>(fade.entity);
+        const bool first = fade.last < 0.0f;
+        // Assigning the volume in a script ends the fade.
+        if (source == nullptr || (!first && source->volume != fade.last)) {
+            fade.entity = {};
+            continue;
+        }
+        const float left = fade.target - source->volume;
+        if (first) fade.per_second *= std::abs(left);
+        const float step = fade.per_second * dt;
+        const bool done = fade.per_second == 0.0f || std::abs(left) <= step * 1.001f;
+        source->volume = done ? fade.target : source->volume + std::copysign(step, left);
+        fade.last = source->volume;
+        if (done) fade.entity = {};
+    }
+    std::erase_if(fades_, [](const Fade& fade) { return fade.entity == Entity{}; });
+
+    std::erase_if(sounds_, [&](Sound& sound) {
+        if (sound.paused) return false;
+        sound.time += static_cast<double>(dt * sound.settings.pitch);
+        sound.fade = std::min(sound.fade + sound.fade_per_second * dt, 1.0f);
+        if (sound.fade <= 0.0f && sound.fade_per_second < 0.0f) {
+            stopped_.push_back(sound.id);
+            return true;
+        }
+        const double length = sound.clip->seconds();
+        if (sound.settings.loop) sound.time = std::fmod(sound.time, length);
+        return sound.time >= length;
+    });
+}
+
+void Audio::update(const World& world, Errors& errors) {
+    std::erase_if(known_, [&](Entity entity) { return world.get<AudioSource>(entity) == nullptr; });
+    for (const Entity entity : world.with<AudioSource>()) {
+        if (!known_.insert(entity).second || !world.get<AudioSource>(entity)->play_on_start) {
+            continue;
+        }
+        if (auto error = play(world, entity, 0.0f)) {
+            error->message = "\"" + world.name(entity) + "\" cannot play: " + error->message;
+            errors.push_back(std::move(*error));
+        }
+    }
+
+    const Listener listener = find_listener(world);
+    std::erase_if(sounds_, [&](Sound& sound) {
+        if (!(sound.source == Entity{})) {
+            const AudioSource* source = world.get<AudioSource>(sound.source);
+            if (source == nullptr) {
+                stopped_.push_back(sound.id);
+                return true;
+            }
+            // The clip and group only change when the sound is played again.
+            const std::string clip = std::move(sound.settings.clip);
+            const std::string group = std::move(sound.settings.group);
+            sound.settings = *source;
+            sound.settings.clip = clip;
+            sound.settings.group = group;
+            sound.position = glm::vec3(world.world_matrix(sound.source)[3]);
+        }
+        const auto group = groups_.find(sound.settings.group);
+        set_loudness(sound, listener, group != groups_.end() ? group->second : 1.0f);
+        return false;
+    });
+}
+
+Json Audio::describe(const World& world) const {
+    Json list = Json::array();
+    for (const Sound& sound : sounds_) {
+        Json entry = {{"clip", sound.settings.clip}};
+        if (world.alive(sound.source)) entry["entity"] = world.name(sound.source);
+        entry["state"] = sound.paused                   ? "paused"
+                         : sound.fade_per_second < 0.0f ? "stopping"
+                                                        : "playing";
+        entry["volume"] = number_to_json(sound.volume);
+        entry["left"] = number_to_json(sound.left);
+        entry["right"] = number_to_json(sound.right);
+        entry["seconds"] = number_to_json(static_cast<float>(sound.time));
+        entry["length"] = number_to_json(static_cast<float>(sound.clip->seconds()));
+        list.push_back(std::move(entry));
+    }
+    return list;
+}
+
+}  // namespace kiln

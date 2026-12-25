@@ -1,5 +1,6 @@
 #pragma once
 
+#include <compare>
 #include <cstdint>
 #include <glm/glm.hpp>
 #include <map>
@@ -20,7 +21,7 @@ struct Entity {
     uint32_t index = UINT32_MAX;
     uint32_t generation = 0;
 
-    bool operator==(const Entity&) const = default;
+    auto operator<=>(const Entity&) const = default;
 };
 
 // All entities and their components. Component pointers are valid until a component of the same

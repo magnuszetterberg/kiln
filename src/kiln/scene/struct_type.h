@@ -2,6 +2,7 @@
 
 #include <functional>
 #include <glm/glm.hpp>
+#include <map>
 #include <optional>
 #include <string>
 #include <utility>
@@ -48,6 +49,8 @@ Json write_struct(const StructType& type, const void* object);
 
 Json struct_schema(const StructType& type);
 
+using NumbersByName = std::map<std::string, float>;
+
 // Conversions between C++ values and JSON. read returns a problem or an empty string.
 template <typename T>
 struct ValueTraits;
@@ -64,6 +67,7 @@ KILN_DECLARE_VALUE(int, "int");
 KILN_DECLARE_VALUE(float, "number");
 KILN_DECLARE_VALUE(glm::vec3, "[x, y, z]");
 KILN_DECLARE_VALUE(std::string, "string");
+KILN_DECLARE_VALUE(NumbersByName, "{name: number}");
 #undef KILN_DECLARE_VALUE
 
 template <typename Struct>

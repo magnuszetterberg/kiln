@@ -23,6 +23,7 @@ struct ProjectSettings {
     int width = 1280;
     int height = 720;
     int tick_rate = 60;
+    NumbersByName audio_groups;
 };
 
 struct Material {
@@ -52,11 +53,13 @@ std::unique_ptr<World> load_scene(const std::filesystem::path& root,
 // folders.
 std::vector<std::string> files_with_suffix(const std::filesystem::path& root,
                                            std::string_view suffix);
+std::vector<std::string> files_with_suffix(const std::filesystem::path& root,
+                                           const std::vector<std::string>& suffixes);
 
 Json scene_to_json(const World& world);
 Json entity_to_json(const World& world, Entity entity);
 
-// Checks project.json and every scene, material, and mesh file below the root.
+// Checks project.json and every scene, material, mesh, image, and sound file below the root.
 Errors validate_project(const std::filesystem::path& root);
 
 }  // namespace kiln

@@ -158,4 +158,21 @@ Json ValueTraits<std::string>::write(const std::string& value) {
     return value;
 }
 
+std::string ValueTraits<NumbersByName>::read(const Json& json, const FieldRules& rules,
+                                             NumbersByName& out) {
+    if (!json.is_object()) return "must be an object of names and numbers";
+    NumbersByName values;
+    for (const auto& item : json.items()) {
+        const std::string problem = read_number(item.value(), rules, values[item.key()]);
+        if (!problem.empty()) return "\"" + item.key() + "\" " + problem;
+    }
+    out = std::move(values);
+    return {};
+}
+Json ValueTraits<NumbersByName>::write(const NumbersByName& value) {
+    Json json = Json::object();
+    for (const auto& [name, number] : value) json[name] = number_to_json(number);
+    return json;
+}
+
 }  // namespace kiln

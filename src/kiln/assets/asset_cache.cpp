@@ -87,6 +87,19 @@ const AssetCache::LoadedModel* AssetCache::model(const std::string& path, Errors
     return entry.value.get();
 }
 
+std::shared_ptr<const Clip> AssetCache::clip(const std::string& path, Errors& errors) {
+    Entry<std::shared_ptr<const Clip>>& entry = clips_[path];
+    if (outdated(path, entry)) {
+        const auto loaded = load_clip(root_ / path);
+        if (loaded.ok()) {
+            entry.value = std::make_unique<std::shared_ptr<const Clip>>(loaded.value());
+        } else {
+            report({loaded.error()}, entry.value != nullptr, errors);
+        }
+    }
+    return entry.value ? *entry.value : nullptr;
+}
+
 std::vector<std::string> AssetCache::take_messages() {
     return std::exchange(messages_, {});
 }

@@ -5,6 +5,8 @@
 #include <memory>
 #include <thread>
 
+#include "kiln/audio/mixer.h"
+#include "kiln/core/text.h"
 #include "kiln/platform/window.h"
 #include "kiln/render/presenter.h"
 #include "kiln/render/renderer.h"
@@ -27,6 +29,10 @@ void run_in_window(Simulation& simulation, const ProjectSettings& settings,
     const auto presenter = Presenter::create(*device.value(), *window.value());
     if (!presenter.ok()) return errors.push_back(presenter.error());
 
+    Mixer mixer;
+    const auto speakers = Speakers::open(mixer);
+    if (!speakers.ok()) log(to_string(speakers.error()));
+
     AssetCache assets(root);
     std::unique_ptr<Renderer> renderer;
     Window::Size rendered_size;
@@ -43,9 +49,10 @@ void run_in_window(Simulation& simulation, const ProjectSettings& settings,
         last = now;
         for (; pending >= tick_length && !finished && errors.empty(); pending -= tick_length) {
             simulation.step(errors);
+            mixer.sync(simulation.audio());
             finished = options.max_ticks > 0 && simulation.tick() >= options.max_ticks;
         }
-        for (const std::string& line : simulation.scripts().take_log()) log(line);
+        for (const std::string& line : simulation.take_log()) log(line);
         if (!errors.empty()) break;
 
         const Window::Size size = window.value()->size();

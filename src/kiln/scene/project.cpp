@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <string_view>
 
+#include "kiln/assets/clip.h"
 #include "kiln/assets/model.h"
 #include "kiln/assets/texture.h"
 #include "kiln/core/text.h"
@@ -31,10 +32,8 @@ void check_components(const fs::path& root, const World& world, Entity entity, c
         if (!mesh->source.empty() && !is_builtin_mesh(mesh->source) &&
             (!is_model_file(mesh->source) || !fs::is_regular_file(root / mesh->source))) {
             std::vector<std::string> names = builtin_meshes();
-            for (const std::string& suffix : model_suffixes()) {
-                const std::vector<std::string> found = files_with_suffix(root, suffix);
-                names.insert(names.end(), found.begin(), found.end());
-            }
+            const std::vector<std::string> files = files_with_suffix(root, model_suffixes());
+            names.insert(names.end(), files.begin(), files.end());
             errors.push_back(document.error(at, "there is no mesh \"" + mesh->source + "\"",
                                             suggest(mesh->source, names)));
         }
@@ -49,6 +48,19 @@ void check_components(const fs::path& root, const World& world, Entity entity, c
             errors.push_back(
                 document.error(json["script"], "script \"" + script->source + "\" does not exist",
                                suggest(script->source, files_with_suffix(root, ".lua"))));
+        }
+    }
+    if (const AudioSource* source = world.get<AudioSource>(entity)) {
+        if (!source->clip.empty() &&
+            (!is_clip_file(source->clip) || !fs::is_regular_file(root / source->clip))) {
+            errors.push_back(document.error(
+                json["audio_source"], "there is no sound file \"" + source->clip + "\"",
+                suggest(source->clip, files_with_suffix(root, clip_suffixes()))));
+        }
+        if (source->max_distance <= source->min_distance) {
+            errors.push_back(document.error(
+                json["audio_source"], "audio_source.max_distance must be larger than min_distance",
+                "increase max_distance or decrease min_distance"));
         }
     }
     for (const char* name : {"text", "button"}) {
@@ -131,6 +143,16 @@ std::vector<std::string> files_with_suffix(const fs::path& root, std::string_vie
     return found;
 }
 
+std::vector<std::string> files_with_suffix(const fs::path& root,
+                                           const std::vector<std::string>& suffixes) {
+    std::vector<std::string> found;
+    for (const std::string& suffix : suffixes) {
+        const std::vector<std::string> files = files_with_suffix(root, std::string_view(suffix));
+        found.insert(found.end(), files.begin(), files.end());
+    }
+    return found;
+}
+
 const StructType& project_type() {
     static const StructType type =
         StructBuilder<ProjectSettings>("project", "Project settings, stored in project.json")
@@ -143,6 +165,9 @@ const StructType& project_type() {
                    {.min = 1.0f, .max = 16384.0f})
             .field(&ProjectSettings::tick_rate, "tick_rate", "Fixed simulation steps per second",
                    {.min = 1.0f, .max = 1000.0f})
+            .field(&ProjectSettings::audio_groups, "audio_groups",
+                   "Volume of each group of sounds, for example {\"music\": 0.5, \"effects\": 1}",
+                   {.min = 0.0f, .max = 10.0f})
             .build();
     return type;
 }
@@ -261,7 +286,7 @@ Json scene_to_json(const World& world) {
 
 Errors validate_project(const fs::path& root) {
     Errors errors;
-    load_project(root, errors);
+    const ProjectSettings settings = load_project(root, errors);
     for (const std::string& path : files_with_suffix(root, kMaterialSuffix)) {
         const Material material = load_material(root / path, errors);
         for (const std::string& texture :
@@ -269,27 +294,36 @@ Errors validate_project(const fs::path& root) {
               material.normal_texture, material.emissive_texture}) {
             if (texture.empty()) continue;
             if (!fs::is_regular_file(root / texture)) {
-                std::vector<std::string> names;
-                for (const std::string& suffix : texture_suffixes()) {
-                    const std::vector<std::string> found = files_with_suffix(root, suffix);
-                    names.insert(names.end(), found.begin(), found.end());
-                }
                 errors.push_back({"image \"" + texture + "\" does not exist",
-                                  suggest(texture, names), (root / path).generic_string()});
+                                  suggest(texture, files_with_suffix(root, texture_suffixes())),
+                                  (root / path).generic_string()});
                 continue;
             }
             const auto loaded = load_texture(root / texture, TextureUse::kData);
             if (!loaded.ok()) errors.push_back(loaded.error());
         }
     }
-    for (const std::string& suffix : model_suffixes()) {
-        for (const std::string& path : files_with_suffix(root, suffix)) {
-            const Result<Model> model = load_model(root / path);
-            if (!model.ok()) errors.push_back(model.error());
-        }
+    for (const std::string& path : files_with_suffix(root, model_suffixes())) {
+        const Result<Model> model = load_model(root / path);
+        if (!model.ok()) errors.push_back(model.error());
     }
+    for (const std::string& path : files_with_suffix(root, clip_suffixes())) {
+        const auto clip = load_clip(root / path);
+        if (!clip.ok()) errors.push_back(clip.error());
+    }
+    std::vector<std::string> groups;
+    for (const auto& [name, volume] : settings.audio_groups) groups.push_back(name);
     for (const std::string& path : files_with_suffix(root, kSceneSuffix)) {
-        load_scene(root, root / path, errors);
+        const auto world = load_scene(root, root / path, errors);
+        for (const Entity entity : world->with<AudioSource>()) {
+            const std::string& group = world->get<AudioSource>(entity)->group;
+            if (group.empty() || settings.audio_groups.contains(group)) continue;
+            errors.push_back(
+                {"\"" + world->name(entity) + "\" uses the audio group \"" + group +
+                     "\", which does not exist",
+                 groups.empty() ? "add it to audio_groups in project.json" : suggest(group, groups),
+                 (root / path).generic_string()});
+        }
     }
     return errors;
 }

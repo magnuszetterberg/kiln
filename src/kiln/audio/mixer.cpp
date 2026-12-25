@@ -1,0 +1,257 @@
+#include "kiln/audio/mixer.h"
+
+#include <miniaudio.h>
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+#include "kiln/core/text.h"
+
+namespace kiln {
+namespace {
+
+// Beyond this many, only the loudest sounds are heard.
+constexpr size_t kMaxVoices = 64;
+// Volume changes are spread over this many frames, because sudden ones are heard as clicks.
+constexpr int kRampFrames = 800;
+constexpr size_t kBlockFrames = 512;
+constexpr float kLimiterRecoverySeconds = 0.2f;
+
+// Smooth curve through b and c, at t from 0 to 1 between them (Catmull-Rom).
+float interpolate(float a, float b, float c, float d, float t) {
+    return b +
+           0.5f * t *
+               (c - a + t * (2.0f * a - 5.0f * b + 4.0f * c - d + t * (3.0f * (b - c) + d - a)));
+}
+
+}  // namespace
+
+struct Mixer::Voice {
+    Voice(const Sound& sound, bool from_start)
+        : id(sound.id), channels(sound.clip->channels), reader(sound.clip) {
+        if (!from_start) reader.seek(static_cast<uint64_t>(sound.time * kSampleRate));
+        loop = sound.settings.loop;
+        fill();
+        // Puts the first frame in the middle of the window.
+        for (int i = 0; i < 3; ++i) advance();
+    }
+
+    void fill() {
+        buffered = reader.read(buffer, kBlockFrames);
+        next = 0;
+        if (buffered > 0 || !loop) return;
+        reader.seek(0);
+        buffered = reader.read(buffer, kBlockFrames);
+    }
+
+    // Moves the window of four frames one frame ahead.
+    void advance() {
+        for (int i = 0; i < 3; ++i) window[i] = window[i + 1];
+        if (next == buffered) fill();
+        if (buffered == 0) {
+            window[3] = glm::vec2(0.0f);
+            // The last real frame has to leave the middle of the window first.
+            if (++frames_after_end > 2) finished = true;
+            return;
+        }
+        const float left = buffer[next * channels];
+        window[3] = {left, channels == 2 ? buffer[next * channels + 1] : left};
+        ++next;
+    }
+
+    void set_volume(glm::vec2 volume) {
+        if (volume == target) return;
+        target = volume;
+        ramp = kRampFrames;
+    }
+
+    void mix(float* out, size_t count) {
+        const bool silent = paused && ramp == 0;
+        for (size_t i = 0; i < count && !finished && !silent; ++i) {
+            if (ramp > 0) {
+                gain += (target - gain) / static_cast<float>(ramp);
+                if (--ramp == 0 && (stopping || paused)) {
+                    finished = stopping;
+                    return;
+                }
+            }
+            glm::vec2 value;
+            for (int side = 0; side < 2; ++side) {
+                value[side] = interpolate(window[0][side], window[1][side], window[2][side],
+                                          window[3][side], fraction);
+            }
+            // A sound with a place in the world comes from one point.
+            if (spatial) value = glm::vec2((value.x + value.y) * 0.5f);
+            out[i * 2] += value.x * gain.x;
+            out[i * 2 + 1] += value.y * gain.y;
+            for (fraction += pitch; fraction >= 1.0f; fraction -= 1.0f) advance();
+        }
+    }
+
+    uint64_t id;
+    uint32_t channels;
+    ClipReader reader;
+    float buffer[kBlockFrames * 2] = {};
+    size_t buffered = 0;
+    size_t next = 0;
+    glm::vec2 window[4] = {};
+    int frames_after_end = 0;
+    float fraction = 0.0f;
+    float pitch = 1.0f;
+    glm::vec2 gain{0.0f};
+    glm::vec2 target{0.0f};
+    int ramp = 0;
+    bool loop = false;
+    bool spatial = false;
+    bool paused = false;
+    bool stopping = false;
+    bool finished = false;
+};
+
+Mixer::Mixer() = default;
+Mixer::~Mixer() = default;
+
+void Mixer::sync(const Audio& audio) {
+    std::vector<const Sound*> wanted;
+    for (const Sound& sound : audio.sounds()) wanted.push_back(&sound);
+    std::stable_sort(wanted.begin(), wanted.end(), [](const Sound* a, const Sound* b) {
+        return (a->paused ? 0.0f : a->volume) > (b->paused ? 0.0f : b->volume);
+    });
+    std::vector<uint64_t> stopped = audio.stopped();
+    for (size_t i = kMaxVoices; i < wanted.size(); ++i) stopped.push_back(wanted[i]->id);
+    wanted.resize(std::min(wanted.size(), kMaxVoices));
+
+    // Opening and closing files is slow, so it happens before and after holding the lock. Only this
+    // function changes the list, so it can be read without it.
+    std::vector<std::unique_ptr<Voice>> added;
+    for (const Sound* sound : wanted) {
+        const bool exists = std::any_of(voices_.begin(), voices_.end(), [&](const auto& voice) {
+            return voice->id == sound->id && !voice->stopping;
+        });
+        if (exists || sound->paused) continue;
+        const bool from_start = sound->time == 0.0;
+        added.push_back(std::make_unique<Voice>(*sound, from_start));
+        // The first moment of a sound should not be softened.
+        if (from_start) added.back()->gain = {sound->left, sound->right};
+        added.back()->target = added.back()->gain;
+    }
+    std::vector<std::unique_ptr<Voice>> removed;
+    {
+        const std::lock_guard lock(mutex_);
+        for (auto& voice : voices_) {
+            if (voice->finished) removed.push_back(std::move(voice));
+        }
+        std::erase(voices_, nullptr);
+        for (auto& voice : added) voices_.push_back(std::move(voice));
+        for (const auto& voice : voices_) {
+            if (voice->stopping) continue;
+            // Sounds that reached their end are in neither list, and play their last moments.
+            if (std::find(stopped.begin(), stopped.end(), voice->id) != stopped.end()) {
+                voice->stopping = true;
+                voice->target = glm::vec2(0.0f);
+                voice->ramp = kRampFrames;
+                continue;
+            }
+            const auto sound = std::find_if(wanted.begin(), wanted.end(), [&](const Sound* other) {
+                return other->id == voice->id;
+            });
+            if (sound == wanted.end()) continue;
+            const AudioSource& settings = (*sound)->settings;
+            voice->pitch = settings.pitch;
+            voice->loop = settings.loop;
+            voice->spatial = settings.spatial;
+            voice->paused = (*sound)->paused;
+            voice->set_volume(voice->paused ? glm::vec2(0.0f)
+                                            : glm::vec2((*sound)->left, (*sound)->right));
+        }
+    }
+}
+
+void Mixer::mix(float* samples, size_t frames) {
+    std::fill_n(samples, frames * 2, 0.0f);
+    const std::lock_guard lock(mutex_);
+    for (const auto& voice : voices_) voice->mix(samples, frames);
+
+    // When many sounds add up to more than the output can hold, everything gets quieter for a
+    // moment instead of being distorted.
+    const float recovery = 1.0f / (kLimiterRecoverySeconds * static_cast<float>(kSampleRate));
+    for (size_t i = 0; i < frames; ++i) {
+        const float peak = std::max(std::abs(samples[i * 2]), std::abs(samples[i * 2 + 1]));
+        limiter_ = std::min(limiter_ + recovery, 1.0f);
+        if (peak * limiter_ > 1.0f) limiter_ = 1.0f / peak;
+        samples[i * 2] *= limiter_;
+        samples[i * 2 + 1] *= limiter_;
+    }
+}
+
+struct Speakers::Device {
+    ma_context context{};
+    ma_device device{};
+    bool has_context = false;
+    bool has_device = false;
+
+    ~Device() {
+        if (has_device) ma_device_uninit(&device);
+        if (has_context) ma_context_uninit(&context);
+    }
+};
+
+Speakers::Speakers(std::unique_ptr<Device> device) : device_(std::move(device)) {}
+Speakers::~Speakers() = default;
+
+Result<std::unique_ptr<Speakers>> Speakers::open(Mixer& mixer) {
+    const Error failure{"there is no working sound output, so the game is silent",
+                        "connect or enable one"};
+    // Leaves out the null backend, which would hide that nothing can be heard.
+    std::vector<ma_backend> backends(MA_BACKEND_COUNT);
+    size_t count = 0;
+    ma_get_enabled_backends(backends.data(), backends.size(), &count);
+    backends.resize(count);
+    std::erase(backends, ma_backend_null);
+
+    auto device = std::make_unique<Device>();
+    device->has_context = ma_context_init(backends.data(), static_cast<ma_uint32>(backends.size()),
+                                          nullptr, &device->context) == MA_SUCCESS;
+    if (!device->has_context) return failure;
+    ma_device_config config = ma_device_config_init(ma_device_type_playback);
+    config.playback.format = ma_format_f32;
+    config.playback.channels = 2;
+    config.sampleRate = kSampleRate;
+    config.pUserData = &mixer;
+    config.dataCallback = [](ma_device* output, void* samples, const void*, ma_uint32 frames) {
+        static_cast<Mixer*>(output->pUserData)->mix(static_cast<float*>(samples), frames);
+    };
+    device->has_device = ma_device_init(&device->context, &config, &device->device) == MA_SUCCESS;
+    if (!device->has_device || ma_device_start(&device->device) != MA_SUCCESS) return failure;
+    return std::unique_ptr<Speakers>(new Speakers(std::move(device)));
+}
+
+std::optional<Error> write_wav(const std::filesystem::path& path,
+                               const std::vector<float>& samples) {
+    std::string file;
+    const auto number = [&](uint32_t value, int bytes) {
+        for (int i = 0; i < bytes; ++i) file += static_cast<char>(value >> (8 * i) & 0xFF);
+    };
+    constexpr uint32_t kFrameBytes = 4;
+    const uint32_t size = static_cast<uint32_t>(samples.size() * 2);
+    file += "RIFF";
+    number(36 + size, 4);
+    file += "WAVEfmt ";
+    number(16, 4);
+    number(1, 2);  // plain samples
+    number(2, 2);  // channels
+    number(kSampleRate, 4);
+    number(kSampleRate * kFrameBytes, 4);
+    number(kFrameBytes, 2);
+    number(16, 2);  // bits per sample
+    file += "data";
+    number(size, 4);
+    for (const float sample : samples) {
+        const float scaled = std::round(std::clamp(sample, -1.0f, 1.0f) * 32767.0f);
+        number(static_cast<uint32_t>(static_cast<int32_t>(scaled)), 2);
+    }
+    return write_file(path, file);
+}
+
+}  // namespace kiln

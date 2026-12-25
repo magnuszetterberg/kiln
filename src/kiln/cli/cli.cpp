@@ -8,6 +8,7 @@
 #include <ostream>
 #include <sstream>
 
+#include "kiln/assets/clip.h"
 #include "kiln/assets/model.h"
 #include "kiln/cli/command.h"
 #include "kiln/core/text.h"
@@ -94,9 +95,36 @@ int inspect_model(Context& context, const std::string& path) {
     return 0;
 }
 
+// Length and loudness of a sound file.
+int inspect_clip(Context& context, const std::string& path) {
+    const auto clip = load_clip(context.project / path);
+    if (!clip.ok()) return report(context, {clip.error()});
+    ClipReader reader(clip.value());
+    std::vector<float> samples(size_t{4096} * clip.value()->channels);
+    float peak = 0.0f;
+    double energy = 0.0;
+    uint64_t count = 0;
+    while (const size_t frames = reader.read(samples.data(), 4096)) {
+        for (size_t i = 0; i < frames * clip.value()->channels; ++i) {
+            peak = std::max(peak, std::abs(samples[i]));
+            energy += static_cast<double>(samples[i] * samples[i]);
+            ++count;
+        }
+    }
+    const double average = std::sqrt(energy / static_cast<double>(std::max<uint64_t>(count, 1)));
+    print(context, {{"seconds", number_to_json(static_cast<float>(clip.value()->seconds()))},
+                    {"channels", clip.value()->channels},
+                    {"peak", number_to_json(peak)},
+                    {"average", number_to_json(static_cast<float>(average))}});
+    return 0;
+}
+
 int run_inspect(Context& context) {
     if (!context.arguments.empty() && is_model_file(context.arguments[0])) {
         return inspect_model(context, context.arguments[0]);
+    }
+    if (!context.arguments.empty() && is_clip_file(context.arguments[0])) {
+        return inspect_clip(context, context.arguments[0]);
     }
     Errors errors;
     std::vector<std::string> arguments = context.arguments;
@@ -236,11 +264,11 @@ int run_batch(Context& context) {
 const std::vector<Command>& commands() {
     static const std::vector<Command> list = {
         {"new", "kiln new <folder>", "Create a project with a small example scene", 1, 1, run_new},
-        {"validate", "kiln validate", "Check the project, its scenes, materials, and scripts", 0, 0,
-         run_validate},
-        {"inspect", "kiln inspect [scene|mesh file] [entity] [component]",
+        {"validate", "kiln validate", "Check every file of the project", 0, 0, run_validate},
+        {"inspect", "kiln inspect [scene|mesh file|sound file] [entity] [component]",
          "List entities, or print one entity or component. Uses the main scene by default. "
-         "Given a mesh file instead, print its size, triangles, and materials",
+         "Given a mesh file instead, print its size, triangles, and materials. Given a sound file, "
+         "print its length and loudness",
          0, 3, run_inspect},
         {"capture",
          "kiln capture <file.png|file.exr> [scene] [--target <name>] [--size <WxH>] [--gpu <name>]",
@@ -251,18 +279,19 @@ const std::vector<Command>& commands() {
          {"--target", "--size", "--gpu"}},
         {"run",
          "kiln run [scene] [--headless] [--frames <n>] [--input <file>] [--seed <n>] "
-         "[--inspect <entity>] [--ui] [--capture <file>] [--target <name>] [--size <WxH>] [--gpu "
-         "<name>]",
+         "[--inspect <entity>] [--ui] [--sounds] [--record <file.wav>] [--capture <file>] "
+         "[--target <name>] [--size <WxH>] [--gpu <name>]",
          "Play a scene in a window until it is closed. With --headless, simulate --frames ticks "
          "(default 60) without a window as fast as possible. --input names a file with lines like "
          "\"30 press left\", \"40 mouse 640 360\", or \"50 click play_button\". Afterwards, "
-         "--inspect prints an entity, --ui lists visible UI with text and bounds, and --capture "
-         "saves an image",
+         "--inspect prints an entity, --ui lists visible UI with text and bounds, --sounds lists "
+         "sounds with their state and volume, and --capture saves an image. --record saves "
+         "everything that was heard",
          0,
          1,
          run_game,
-         {"--headless", "--ui", "--frames", "--input", "--seed", "--inspect", "--capture",
-          "--target", "--size", "--gpu"}},
+         {"--headless", "--ui", "--sounds", "--record", "--frames", "--input", "--seed",
+          "--inspect", "--capture", "--target", "--size", "--gpu"}},
         {"test", "kiln test [name]",
          "Run the test_* functions in every .test.lua file, or only those whose name contains the "
          "given text",
@@ -302,7 +331,7 @@ int run_cli(const std::vector<std::string>& arguments, std::istream& in, std::os
             } else {
                 context.project = arguments[++i];
             }
-        } else if (argument == "--headless" || argument == "--ui") {
+        } else if (argument == "--headless" || argument == "--ui" || argument == "--sounds") {
             context.options[argument] = "true";
         } else if (argument.starts_with("--")) {
             // Which options are valid depends on the command, so that is checked below.

@@ -81,6 +81,22 @@ struct RigidBody {
     bool operator==(const RigidBody&) const = default;
 };
 
+struct AudioSource {
+    std::string clip;
+    float volume = 1.0f;
+    float pitch = 1.0f;
+    bool loop = false;
+    bool play_on_start = true;
+    std::string group;
+    bool spatial = false;
+    float min_distance = 1.0f;
+    float max_distance = 50.0f;
+};
+
+struct AudioListener {
+    float volume = 1.0f;
+};
+
 struct Script {
     std::string source;
 };

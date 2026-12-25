@@ -25,6 +25,7 @@ constexpr int kMaxDepth = 16;
 struct Host {
     World* world = nullptr;
     Physics* physics = nullptr;
+    Audio* audio = nullptr;
     const Input* input = nullptr;
     std::map<uint64_t, int> environments;  // registry references, by packed entity
     std::vector<std::string> log;
@@ -418,6 +419,121 @@ constexpr ScriptFunction kPhysicsFunctions[] = {
      "Find the nearest collider along a ray", physics_raycast},
 };
 
+Entity check_audio_source(lua_State* lua) {
+    const Entity entity = check_entity(lua, 1);
+    if (host(lua).world->get<AudioSource>(entity) == nullptr) {
+        fail(lua, "\"" + host(lua).world->name(entity) + "\" has no audio_source component");
+    }
+    return entity;
+}
+// An optional number that must not be negative.
+float check_amount(lua_State* lua, int index, const char* name) {
+    const float value = static_cast<float>(luaL_optnumber(lua, index, 0.0));
+    if (!(value >= 0.0f)) fail(lua, std::string(name) + " must not be negative");
+    return value;
+}
+void check_audio(lua_State* lua, const std::optional<Error>& error) {
+    if (error) fail(lua, error->message + " (" + error->hint + ")");
+}
+int audio_play(lua_State* lua) {
+    const Entity entity = check_audio_source(lua);
+    check_audio(
+        lua, host(lua).audio->play(*host(lua).world, entity, check_amount(lua, 2, "fade_seconds")));
+    return 0;
+}
+int audio_play_once(lua_State* lua) {
+    const ComponentType& type = *find_component_type("audio_source");
+    AudioSource settings;
+    std::optional<glm::vec3> position;
+    const Json options = lua_isnoneornil(lua, 2) ? Json::object() : to_json(lua, 2);
+    const std::vector<std::string> names = {"volume",       "pitch",        "group",
+                                            "min_distance", "max_distance", "position"};
+    for (const auto& item : options.items()) {
+        if (std::find(names.begin(), names.end(), item.key()) == names.end()) {
+            fail(lua, "play_once has no option \"" + item.key() + "\" (" +
+                          suggest(item.key(), names) + ")");
+        }
+        if (item.key() != "position") {
+            set_field(lua, type, &settings, item.key(), item.value());
+            continue;
+        }
+        const std::string problem =
+            ValueTraits<glm::vec3>::read(item.value(), {}, position.emplace());
+        if (!problem.empty()) fail(lua, "position " + problem);
+    }
+    settings.clip = luaL_checkstring(lua, 1);
+    check_audio(lua, host(lua).audio->play_once(settings, position));
+    return 0;
+}
+int audio_stop(lua_State* lua) {
+    const Entity entity = check_audio_source(lua);
+    host(lua).audio->stop(entity, check_amount(lua, 2, "fade_seconds"));
+    return 0;
+}
+int audio_pause(lua_State* lua) {
+    host(lua).audio->set_paused(check_audio_source(lua), true);
+    return 0;
+}
+int audio_resume(lua_State* lua) {
+    host(lua).audio->set_paused(check_audio_source(lua), false);
+    return 0;
+}
+int audio_fade(lua_State* lua) {
+    const Entity entity = check_audio_source(lua);
+    luaL_checknumber(lua, 2);
+    host(lua).audio->fade(entity, check_amount(lua, 2, "volume"), check_amount(lua, 3, "seconds"));
+    return 0;
+}
+int audio_playing(lua_State* lua) {
+    const bool playing = lua_type(lua, 1) == LUA_TSTRING
+                             ? host(lua).audio->playing(std::string(lua_tostring(lua, 1)))
+                             : host(lua).audio->playing(check_audio_source(lua));
+    lua_pushboolean(lua, playing);
+    return 1;
+}
+float& check_group(lua_State* lua) {
+    const std::string name = luaL_checkstring(lua, 1);
+    std::map<std::string, float>& groups = host(lua).audio->groups();
+    const auto found = groups.find(name);
+    if (found != groups.end()) return found->second;
+    std::vector<std::string> names;
+    for (const auto& [group, volume] : groups) names.push_back(group);
+    fail(lua,
+         "there is no audio group \"" + name + "\" (" +
+             (names.empty() ? "add it to audio_groups in project.json" : suggest(name, names)) +
+             ")");
+}
+int audio_group_volume(lua_State* lua) {
+    lua_pushnumber(lua, static_cast<lua_Number>(check_group(lua)));
+    return 1;
+}
+int audio_set_group_volume(lua_State* lua) {
+    float& volume = check_group(lua);
+    luaL_checknumber(lua, 2);
+    volume = check_amount(lua, 2, "volume");
+    return 0;
+}
+constexpr ScriptFunction kAudioFunctions[] = {
+    {"play", "audio.play(entity, fade_seconds)",
+     "Play the entity's audio_source from the start, at once or fading in", audio_play},
+    {"play_once", "audio.play_once(clip, {volume, pitch, group, position})",
+     "Play a sound file once, without an entity. With a position it comes from there, and "
+     "min_distance and max_distance can be set as in audio_source",
+     audio_play_once},
+    {"stop", "audio.stop(entity, fade_seconds)", "Stop at once, or fade out first", audio_stop},
+    {"pause", "audio.pause(entity)", "Hold the sound where it is", audio_pause},
+    {"resume", "audio.resume(entity)", "Continue a paused sound", audio_resume},
+    {"fade", "audio.fade(entity, volume, seconds)",
+     "Move the volume of the audio_source to a new value over time", audio_fade},
+    {"playing", "audio.playing(entity or clip) -> bool",
+     "Whether the entity's sound, or any sound with this file, is playing. False while paused",
+     audio_playing},
+    {"group_volume", "audio.group_volume(group) -> number", "Volume of an audio group",
+     audio_group_volume},
+    {"set_group_volume", "audio.set_group_volume(group, volume)",
+     "Change the volume of all sounds in an audio group", audio_set_group_volume},
+};
+
 int write_log(lua_State* lua) {
     std::string line;
     for (int i = 1; i <= lua_gettop(lua); ++i) {
@@ -528,6 +644,7 @@ int open_libraries(lua_State* lua) {
     register_library(lua, "world", kWorldFunctions);
     register_library(lua, "input", kInputFunctions);
     register_library(lua, "physics", kPhysicsFunctions);
+    register_library(lua, "audio", kAudioFunctions);
     lua_pushcfunction(lua, write_log);
     lua_setglobal(lua, "log");
     lua_newtable(lua);
@@ -671,11 +788,12 @@ void Scripts::Impl::stop_removed() {
     }
 }
 
-Scripts::Scripts(World& world, Physics& physics, const Input& input, std::filesystem::path root,
-                 uint32_t seed)
+Scripts::Scripts(World& world, Physics& physics, Audio& audio, const Input& input,
+                 std::filesystem::path root, uint32_t seed)
     : impl_(std::make_unique<Impl>()) {
     impl_->host.world = &world;
     impl_->host.physics = &physics;
+    impl_->host.audio = &audio;
     impl_->host.input = &input;
     impl_->root = std::move(root);
     // A fixed hash seed keeps table order the same on every run.
@@ -827,6 +945,7 @@ Json scripting_schema() {
     describe(functions, kWorldFunctions);
     describe(functions, kInputFunctions);
     describe(functions, kPhysicsFunctions);
+    describe(functions, kAudioFunctions);
     describe(functions, kEntityMethods);
     Json test_functions = Json::object();
     describe(test_functions, kTestFunctions);

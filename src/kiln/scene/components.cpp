@@ -106,6 +106,37 @@ std::vector<ComponentType> make_component_types() {
             .field(&RigidBody::gravity, "gravity", "How strongly gravity pulls: 0 floats")
             .field(&RigidBody::lock_rotation, "lock_rotation", "Keeps the body from turning")
             .build()));
+    types.push_back(component<AudioSource>(
+        StructBuilder<AudioSource>(
+            "audio_source", "Plays a sound. Control it from scripts with the audio functions")
+            .field(&AudioSource::clip, "clip",
+                   "Path of a .wav, .ogg, .mp3, or .flac file. A change is heard the next time it "
+                   "plays",
+                   {.required = true})
+            .field(&AudioSource::volume, "volume", "1 is as loud as the file, 0 is silent",
+                   {.min = 0.0f, .max = 10.0f})
+            .field(&AudioSource::pitch, "pitch", "Speed: 2 is twice as fast and an octave higher",
+                   {.min = 0.05f, .max = 20.0f})
+            .field(&AudioSource::loop, "loop", "Start again at the end, without a gap")
+            .field(&AudioSource::play_on_start, "play_on_start",
+                   "Play as soon as the entity exists, instead of waiting for audio.play")
+            .field(&AudioSource::group, "group",
+                   "Name from audio_groups in project.json, whose volume also applies")
+            .field(&AudioSource::spatial, "spatial",
+                   "Comes from the entity's position: quieter with distance, and from its side")
+            .field(&AudioSource::min_distance, "min_distance",
+                   "Spatial: full volume within this many meters. Halves with every doubling of it",
+                   {.min = 0.001f})
+            .field(&AudioSource::max_distance, "max_distance",
+                   "Spatial: silent beyond this many meters", {.min = 0.001f})
+            .build()));
+    types.push_back(component<AudioListener>(
+        StructBuilder<AudioListener>("audio_listener",
+                                     "Where spatial sounds are heard from. Without one, that is "
+                                     "the camera")
+            .field(&AudioListener::volume, "volume", "Volume of the whole game",
+                   {.min = 0.0f, .max = 10.0f})
+            .build()));
     types.push_back(component<Script>(
         StructBuilder<Script>("script", "Runs a Lua script for this entity")
             .field(&Script::source, "source", "Path of a .lua file", {.required = true})

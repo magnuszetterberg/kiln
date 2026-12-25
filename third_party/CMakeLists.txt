@@ -36,7 +36,10 @@ if(UNIX)
     target_compile_definitions(lua PRIVATE LUA_USE_POSIX)
 endif()
 
-add_library(miniaudio_impl STATIC EXCLUDE_FROM_ALL miniaudio/miniaudio.c)
+add_library(miniaudio_impl STATIC EXCLUDE_FROM_ALL miniaudio/miniaudio_impl.c)
+# Kiln has its own mixer, and only needs files, conversion, and the sound output.
+target_compile_definitions(miniaudio_impl PUBLIC
+    MA_NO_ENGINE MA_NO_NODE_GRAPH MA_NO_RESOURCE_MANAGER MA_NO_ENCODING MA_NO_GENERATION)
 target_include_directories(miniaudio_impl SYSTEM PUBLIC miniaudio)
 if(UNIX)
     find_package(Threads REQUIRED)

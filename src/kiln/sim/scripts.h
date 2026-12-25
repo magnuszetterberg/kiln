@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "kiln/audio/audio.h"
 #include "kiln/core/json.h"
 #include "kiln/scene/world.h"
 #include "kiln/sim/input.h"
@@ -18,8 +19,8 @@ namespace kiln {
 class Scripts {
 public:
     // Everything passed in must outlive this object.
-    Scripts(World& world, Physics& physics, const Input& input, std::filesystem::path root,
-            uint32_t seed);
+    Scripts(World& world, Physics& physics, Audio& audio, const Input& input,
+            std::filesystem::path root, uint32_t seed);
     ~Scripts();
 
     Scripts(const Scripts&) = delete;

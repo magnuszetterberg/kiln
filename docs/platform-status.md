@@ -16,3 +16,4 @@ A feature is done when `scripts/ci` passes on both platforms.
 | Ambient occlusion | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
 | Mesh files (.glb, .gltf, .fbx, .obj) and reloading of changed meshes and materials | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
 | Material images and normal maps | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
+| Sound: files, 3D placement, groups, fades, and recording | passes (GCC 13, Clang 18) | unverified on Windows |
