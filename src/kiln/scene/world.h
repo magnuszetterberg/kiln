@@ -1,0 +1,93 @@
+#pragma once
+
+#include <cstdint>
+#include <glm/glm.hpp>
+#include <map>
+#include <memory>
+#include <string>
+#include <typeindex>
+#include <unordered_map>
+#include <vector>
+
+#include "kiln/core/result.h"
+#include "kiln/scene/component_storage.h"
+#include "kiln/scene/components.h"
+
+namespace kiln {
+
+// Refers to an entity. Stays safe to use after the entity is destroyed.
+struct Entity {
+    uint32_t index = UINT32_MAX;
+    uint32_t generation = 0;
+
+    bool operator==(const Entity&) const = default;
+};
+
+// All entities and their components. Component pointers are valid until a component of the same
+// type is added or removed.
+class World {
+public:
+    World();
+
+    // Names are unique within a world.
+    Result<Entity> create(const std::string& name);
+    // Also destroys the entity's children.
+    void destroy(Entity entity);
+    bool alive(Entity entity) const;
+
+    // An entity that is not alive if there is no such name.
+    Entity find(const std::string& name) const;
+    const std::string& name(Entity entity) const;
+    std::vector<std::string> names() const;
+    // In creation order.
+    std::vector<Entity> entities() const;
+
+    // Fails if the parent is the entity itself or one of its descendants.
+    bool set_parent(Entity child, Entity parent);
+    Entity parent(Entity entity) const;
+    glm::mat4 world_matrix(Entity entity) const;
+
+    void* add(const ComponentType& type, Entity entity);
+    void* get(const ComponentType& type, Entity entity) const;
+    void remove(const ComponentType& type, Entity entity);
+
+    template <typename T>
+    T& add(Entity entity) {
+        return *static_cast<T*>(storage<T>().add(entity.index));
+    }
+    template <typename T>
+    T* get(Entity entity) const {
+        return alive(entity) ? static_cast<T*>(storage<T>().get(entity.index)) : nullptr;
+    }
+    // Entities that have this component.
+    template <typename T>
+    std::vector<Entity> with() const {
+        std::vector<Entity> found;
+        for (uint32_t index : storage<T>().owners()) {
+            found.push_back({index, slots_[index].generation});
+        }
+        return found;
+    }
+
+private:
+    struct Slot {
+        uint32_t generation = 0;
+        bool alive = false;
+        uint64_t order = 0;
+        std::string name;
+        Entity parent;
+    };
+
+    template <typename T>
+    ComponentStorage<T>& storage() const {
+        return static_cast<ComponentStorage<T>&>(*storages_.at(typeid(T)));
+    }
+
+    std::vector<Slot> slots_;
+    std::vector<uint32_t> free_;
+    uint64_t next_order_ = 0;
+    std::map<std::string, Entity> by_name_;
+    std::unordered_map<std::type_index, std::unique_ptr<ComponentStorageBase>> storages_;
+};
+
+}  // namespace kiln

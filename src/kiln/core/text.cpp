@@ -1,0 +1,79 @@
+#include "kiln/core/text.h"
+
+#include <algorithm>
+#include <fstream>
+#include <iterator>
+#include <numeric>
+
+namespace kiln {
+namespace {
+
+size_t edit_distance(std::string_view a, std::string_view b) {
+    std::vector<size_t> row(b.size() + 1);
+    std::iota(row.begin(), row.end(), size_t{0});
+    for (size_t i = 1; i <= a.size(); ++i) {
+        size_t diagonal = row[0];
+        row[0] = i;
+        for (size_t j = 1; j <= b.size(); ++j) {
+            const size_t substitute = diagonal + (a[i - 1] == b[j - 1] ? 0 : 1);
+            diagonal = row[j];
+            row[j] = std::min({row[j] + 1, row[j - 1] + 1, substitute});
+        }
+    }
+    return row[b.size()];
+}
+
+}  // namespace
+
+Result<std::string> read_file(const std::filesystem::path& path) {
+    std::ifstream stream(path, std::ios::binary);
+    if (!stream || std::filesystem::is_directory(path)) {
+        return Error{"cannot read file", "check that the path exists", path.generic_string()};
+    }
+    return std::string(std::istreambuf_iterator<char>(stream), {});
+}
+
+std::optional<Error> write_file(const std::filesystem::path& path, std::string_view text) {
+    std::error_code ignored;
+    if (path.has_parent_path()) std::filesystem::create_directories(path.parent_path(), ignored);
+    std::ofstream stream(path, std::ios::binary | std::ios::trunc);
+    stream.write(text.data(), static_cast<std::streamsize>(text.size()));
+    stream.close();
+    if (stream.fail()) {
+        return Error{"cannot write file", "check that the folder is writable",
+                     path.generic_string()};
+    }
+    return std::nullopt;
+}
+
+std::string closest_match(std::string_view name, const std::vector<std::string>& candidates) {
+    std::string best;
+    size_t best_distance = std::max<size_t>(1, name.size() / 3) + 1;
+    for (const std::string& candidate : candidates) {
+        const size_t distance = edit_distance(name, candidate);
+        if (distance < best_distance) {
+            best_distance = distance;
+            best = candidate;
+        }
+    }
+    return best;
+}
+
+std::string suggest(std::string_view name, const std::vector<std::string>& candidates) {
+    const std::string match = closest_match(name, candidates);
+    if (!match.empty()) return "did you mean \"" + match + "\"?";
+    if (candidates.empty()) return "there are none to choose from";
+    std::string list = "valid names: ";
+    constexpr size_t kMaxListed = 20;
+    for (size_t i = 0; i < std::min(candidates.size(), kMaxListed); ++i) {
+        list += (i == 0 ? "" : ", ") + candidates[i];
+    }
+    return candidates.size() > kMaxListed ? list + ", ..." : list;
+}
+
+int line_at(std::string_view text, size_t offset) {
+    const std::string_view before = text.substr(0, std::min(offset, text.size()));
+    return 1 + static_cast<int>(std::count(before.begin(), before.end(), '\n'));
+}
+
+}  // namespace kiln

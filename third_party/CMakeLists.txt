@@ -48,3 +48,5 @@ target_include_directories(doctest SYSTEM INTERFACE doctest)
 
 add_library(json INTERFACE)
 target_include_directories(json SYSTEM INTERFACE json/single_include)
+# Lets errors point at the line a value came from.
+target_compile_definitions(json INTERFACE JSON_DIAGNOSTIC_POSITIONS=1)

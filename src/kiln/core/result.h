@@ -3,14 +3,19 @@
 #include <string>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace kiln {
 
-// A failure an agent can act on: what went wrong, and how to fix it.
+// A failure an agent can act on: what went wrong, how to fix it, and where it is.
 struct Error {
     std::string message;
-    std::string hint;
+    std::string hint = {};
+    std::string file = {};
+    int line = 0;
 };
+
+using Errors = std::vector<Error>;
 
 // Holds either a value or an Error. Check ok() before calling value() or error().
 template <typename T>

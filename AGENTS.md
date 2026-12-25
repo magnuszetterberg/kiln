@@ -15,11 +15,15 @@ On Linux, `format` and `ci` run in the Ubuntu 24.04 container from `tools/ci` (n
 
 Test settings: `KILN_TEST_DEVICE=<part of name>` picks the GPU, and `KILN_TEST_VALIDATION=0` allows running without the Vulkan validation layers.
 
+`build/local/kiln schema` prints every component, file format, and command. `kiln --help` lists the commands.
+
 ## Layout
 
 * `src/kiln/core`: types used everywhere
 * `src/kiln/platform`: the only place for platform-specific code, one file per platform
 * `src/kiln/render`: Vulkan and NVRHI
+* `src/kiln/scene`: entities, components, and the project, scene, and material formats. Each format and component is described once in a `StructType`, which drives parsing, saving, validation, and `kiln schema`
+* `src/kiln/cli`: the `kiln` command
 * `tests`: unit tests, one file per source module
 * `third_party`: pinned snapshots; never edit them
 

@@ -1,0 +1,119 @@
+#include <doctest/doctest.h>
+
+#include <filesystem>
+
+#include "kiln/core/text.h"
+#include "kiln/scene/project.h"
+
+namespace fs = std::filesystem;
+
+namespace {
+
+struct TempFolder {
+    TempFolder() {
+        static int count = 0;
+        path = fs::temp_directory_path() / ("kiln_scene_test_" + std::to_string(++count));
+        fs::remove_all(path);
+        fs::create_directories(path);
+    }
+    ~TempFolder() { fs::remove_all(path); }
+    TempFolder(const TempFolder&) = delete;
+    TempFolder& operator=(const TempFolder&) = delete;
+
+    fs::path path;
+};
+
+std::unique_ptr<kiln::World> load(const std::string& text, kiln::Errors& errors) {
+    const TempFolder folder;
+    REQUIRE_FALSE(kiln::write_file(folder.path / "a.scene.json", text).has_value());
+    return kiln::load_scene(folder.path, folder.path / "a.scene.json", errors);
+}
+
+kiln::Error single_error(const std::string& text) {
+    kiln::Errors errors;
+    load(text, errors);
+    REQUIRE(errors.size() == 1);
+    return errors[0];
+}
+
+}  // namespace
+
+TEST_CASE("a scene survives saving and loading, with defaults omitted") {
+    const std::string text = R"({
+  "entities": {
+    "arm": {
+      "parent": "body",
+      "transform": {"position": [0.1, 2, -3.5]}
+    },
+    "body": {"transform": {}, "light": {"type": "spot", "intensity": 5}}
+  }
+}
+)";
+    kiln::Errors errors;
+    const auto world = load(text, errors);
+    CHECK(errors.empty());
+    CHECK(kiln::format_json(kiln::scene_to_json(*world)) == text);
+}
+
+TEST_CASE("scene errors give the line and a suggestion") {
+    const kiln::Error field =
+        single_error("{\"entities\": {\"a\": {\n\"transform\": {\n\"postion\": [0, 0, 0]}}}}");
+    CHECK(field.line == 3);
+    CHECK(field.hint == "did you mean \"position\"?");
+
+    const kiln::Error component = single_error("{\"entities\": {\"a\": {\n\"camra\": {}}}}");
+    CHECK(component.line == 2);
+    CHECK(component.hint == "did you mean \"camera\"?");
+
+    CHECK(single_error("{\"entities\": {\n\"a\": {},\n\"a\": {}}}").line == 3);
+    CHECK(single_error("{\"entities\": {\n\"a\": {},,\n}}").line == 2);
+    CHECK(single_error(R"({"entities": {"a": {"camera": {"fov": 500}}}})").message ==
+          "camera.fov must be at most 179, got 500");
+    CHECK(single_error(R"({"entities": {"a": {"mesh": {"source": "cub"}}}})").hint ==
+          "did you mean \"cube\"?");
+    CHECK(single_error(R"({"entities": {"a": {"mesh": {}}}})").message == "mesh.source is missing");
+}
+
+TEST_CASE("every problem in a scene is reported at once") {
+    kiln::Errors errors;
+    load(R"({"entities": {"a": {"parent": "x", "camera": {"fov": "wide"}, "nope": 1}}})", errors);
+    CHECK(errors.size() == 3);
+}
+
+TEST_CASE("a parent loop is an error") {
+    CHECK(single_error(R"({"entities": {"a": {"parent": "b"}, "b": {"parent": "a"}}})")
+              .message.find("below itself") != std::string::npos);
+}
+
+TEST_CASE("world transforms combine parent and child") {
+    kiln::World world;
+    const kiln::Entity parent = world.create("parent").value();
+    const kiln::Entity child = world.create("child").value();
+    world.add<kiln::Transform>(parent) = {{1, 0, 0}, {0, 90, 0}, {2, 2, 2}};
+    world.add<kiln::Transform>(child).position = {0, 0, -1};
+    REQUIRE(world.set_parent(child, parent));
+    const glm::vec4 origin = world.world_matrix(child) * glm::vec4(0, 0, 0, 1);
+    CHECK(origin.x == doctest::Approx(-1.0));
+    CHECK(origin.y == doctest::Approx(0.0));
+    CHECK(origin.z == doctest::Approx(0.0).epsilon(0.001));
+}
+
+TEST_CASE("destroying an entity removes its children and invalidates old references") {
+    kiln::World world;
+    const kiln::Entity parent = world.create("parent").value();
+    const kiln::Entity child = world.create("child").value();
+    const kiln::Entity other = world.create("other").value();
+    world.add<kiln::Camera>(parent);
+    world.add<kiln::Camera>(child);
+    world.add<kiln::Camera>(other).fov = 42.0f;
+    world.set_parent(child, parent);
+    world.destroy(parent);
+    CHECK_FALSE(world.alive(child));
+    REQUIRE(world.with<kiln::Camera>().size() == 1);
+    CHECK(world.get<kiln::Camera>(other)->fov == 42.0f);
+
+    const kiln::Entity reused = world.create("parent").value();
+    CHECK_FALSE(world.alive(parent));
+    CHECK(world.get<kiln::Camera>(reused) == nullptr);
+    CHECK_FALSE(world.create("parent").ok());
+}

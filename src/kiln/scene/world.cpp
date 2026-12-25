@@ -1,0 +1,114 @@
+#include "kiln/scene/world.h"
+
+#include <algorithm>
+
+namespace kiln {
+
+World::World() {
+    for (const ComponentType& type : component_types()) {
+        storages_.emplace(type.id, type.make_storage());
+    }
+}
+
+Result<Entity> World::create(const std::string& name) {
+    if (name.empty()) return Error{"an entity needs a name", "choose a unique name"};
+    if (by_name_.contains(name)) {
+        return Error{"an entity named \"" + name + "\" already exists", "choose a unique name"};
+    }
+    uint32_t index = static_cast<uint32_t>(slots_.size());
+    if (free_.empty()) {
+        slots_.emplace_back();
+    } else {
+        index = free_.back();
+        free_.pop_back();
+    }
+    Slot& slot = slots_[index];
+    slot.alive = true;
+    slot.order = next_order_++;
+    slot.name = name;
+    slot.parent = {};
+    const Entity entity{index, slot.generation};
+    by_name_.emplace(name, entity);
+    return entity;
+}
+
+void World::destroy(Entity entity) {
+    if (!alive(entity)) return;
+    for (const Entity other : entities()) {
+        if (parent(other) == entity) destroy(other);
+    }
+    for (auto& [type, components] : storages_) components->remove(entity.index);
+    Slot& slot = slots_[entity.index];
+    by_name_.erase(slot.name);
+    slot.alive = false;
+    ++slot.generation;
+    free_.push_back(entity.index);
+}
+
+bool World::alive(Entity entity) const {
+    return entity.index < slots_.size() && slots_[entity.index].alive &&
+           slots_[entity.index].generation == entity.generation;
+}
+
+Entity World::find(const std::string& name) const {
+    const auto found = by_name_.find(name);
+    return found != by_name_.end() ? found->second : Entity{};
+}
+
+const std::string& World::name(Entity entity) const {
+    static const std::string none;
+    return alive(entity) ? slots_[entity.index].name : none;
+}
+
+std::vector<std::string> World::names() const {
+    std::vector<std::string> all;
+    for (const Entity entity : entities()) all.push_back(name(entity));
+    return all;
+}
+
+std::vector<Entity> World::entities() const {
+    std::vector<Entity> all;
+    for (uint32_t index = 0; index < slots_.size(); ++index) {
+        if (slots_[index].alive) all.push_back({index, slots_[index].generation});
+    }
+    std::sort(all.begin(), all.end(),
+              [this](Entity a, Entity b) { return slots_[a.index].order < slots_[b.index].order; });
+    return all;
+}
+
+bool World::set_parent(Entity child, Entity new_parent) {
+    if (!alive(child)) return false;
+    for (Entity above = new_parent; alive(above); above = parent(above)) {
+        if (above == child) return false;
+    }
+    slots_[child.index].parent = new_parent;
+    return true;
+}
+
+Entity World::parent(Entity entity) const {
+    return alive(entity) ? slots_[entity.index].parent : Entity{};
+}
+
+glm::mat4 World::world_matrix(Entity entity) const {
+    glm::mat4 matrix(1.0f);
+    for (; alive(entity); entity = parent(entity)) {
+        if (const Transform* transform = get<Transform>(entity)) {
+            matrix = transform->matrix() * matrix;
+        }
+    }
+    return matrix;
+}
+
+void* World::add(const ComponentType& type, Entity entity) {
+    return alive(entity) ? storages_.at(type.id)->add(entity.index) : nullptr;
+}
+
+void* World::get(const ComponentType& type, Entity entity) const {
+    return alive(entity) ? storages_.at(type.id)->get(entity.index) : nullptr;
+}
+
+void World::remove(const ComponentType& type, Entity entity) {
+    if (alive(entity)) storages_.at(type.id)->remove(entity.index);
+}
+
+}  // namespace kiln

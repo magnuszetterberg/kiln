@@ -1,0 +1,120 @@
+#include "kiln/cli/cli.h"
+
+#include <doctest/doctest.h>
+
+#include <filesystem>
+#include <sstream>
+
+#include "kiln/core/json.h"
+#include "kiln/core/text.h"
+#include "kiln/scene/components.h"
+
+namespace fs = std::filesystem;
+
+namespace {
+
+struct Output {
+    int code;
+    std::string out;
+    std::string err;
+};
+
+Output run(std::vector<std::string> arguments, const std::string& input = "") {
+    std::istringstream in(input);
+    std::ostringstream out;
+    std::ostringstream err;
+    const int code = kiln::run_cli(arguments, in, out, err);
+    return {code, out.str(), err.str()};
+}
+
+// A fresh project made by `kiln new`.
+struct Project {
+    Project() {
+        fs::remove_all(root);
+        REQUIRE(run({"new", root.string()}).code == 0);
+    }
+    ~Project() { fs::remove_all(root); }
+    Project(const Project&) = delete;
+    Project& operator=(const Project&) = delete;
+
+    Output kiln(std::vector<std::string> arguments, const std::string& input = "") const {
+        arguments.insert(arguments.end(), {"--project", root.string()});
+        return run(arguments, input);
+    }
+
+    fs::path root = fs::temp_directory_path() / "kiln_cli_test";
+};
+
+}  // namespace
+
+TEST_CASE("a new project is valid and already formatted") {
+    const Project project;
+    CHECK(project.kiln({"validate"}).out == "ok\n");
+    for (const char* file :
+         {"project.json", "scenes/main.scene.json", "materials/clay.material.json"}) {
+        const std::string before = kiln::read_file(project.root / file).value();
+        CHECK(project.kiln({"format", file}).code == 0);
+        CHECK(kiln::read_file(project.root / file).value() == before);
+    }
+    CHECK(run({"new", project.root.string()}).code == 1);
+}
+
+TEST_CASE("inspect lists entities and prints components with defaults") {
+    const Project project;
+    CHECK(project.kiln({"inspect"}).out.find("box: transform mesh\n") != std::string::npos);
+    const Output camera = project.kiln({"inspect", "camera", "camera", "--json"});
+    CHECK(camera.out == "{\"fov\":60,\"near\":0.1,\"far\":1000}\n");
+    const Output typo = project.kiln({"inspect", "bx"});
+    CHECK(typo.code == 1);
+    CHECK(typo.err.find("did you mean \"box\"?") != std::string::npos);
+}
+
+TEST_CASE("validate reports a missing material as text and as JSON") {
+    const Project project;
+    fs::remove(project.root / "materials/clay.material.json");
+    const Output text = project.kiln({"validate"});
+    CHECK(text.code == 1);
+    CHECK(text.err.find("main.scene.json:") != std::string::npos);
+    const Output json = project.kiln({"validate", "--json"});
+    CHECK(json.code == 1);
+    const kiln::Json result = kiln::Json::parse(json.out);
+    CHECK(result["ok"] == false);
+    CHECK(result["errors"][0]["line"].get<int>() > 1);
+}
+
+TEST_CASE("format leaves a broken file untouched") {
+    const Project project;
+    const std::string broken = R"({"metalic": 1})";
+    REQUIRE_FALSE(kiln::write_file(project.root / "x.material.json", broken).has_value());
+    CHECK(project.kiln({"format", "x.material.json"}).code == 1);
+    CHECK(kiln::read_file(project.root / "x.material.json").value() == broken);
+}
+
+TEST_CASE("schema covers every component and documents every field") {
+    const kiln::Json schema = kiln::Json::parse(run({"schema", "--json"}).out);
+    for (const std::string& name : kiln::component_names()) {
+        REQUIRE(schema["components"].contains(name));
+        for (const auto& field : schema["components"][name]["fields"]) {
+            CHECK_FALSE(field["doc"].get<std::string>().empty());
+        }
+    }
+    CHECK(schema["commands"].contains("validate"));
+}
+
+TEST_CASE("batch runs every line and fails if any line fails") {
+    const Project project;
+    const Output good = project.kiln({"batch"}, "validate\n\ninspect box transform\n");
+    CHECK(good.code == 0);
+    CHECK(good.out.starts_with("ok\n{\"position\": [0, 0.5, 0]"));
+    const Output bad = project.kiln({"batch"}, "inspekt\nvalidate\n");
+    CHECK(bad.code == 1);
+    CHECK(bad.out == "ok\n");
+    CHECK(bad.err.find("did you mean \"inspect\"?") != std::string::npos);
+}
+
+TEST_CASE("bad usage fails with help") {
+    CHECK(run({}).code == 1);
+    CHECK(run({"--help"}).code == 0);
+    CHECK(run({"validate", "--jsn"}).err.find("--json") != std::string::npos);
+    CHECK(run({"new"}).err.find("usage: kiln new <folder>") != std::string::npos);
+}
