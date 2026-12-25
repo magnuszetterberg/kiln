@@ -1,77 +1,23 @@
 #include "kiln/cli/cli.h"
 
 #include <algorithm>
-#include <charconv>
 #include <filesystem>
-#include <functional>
 #include <iomanip>
 #include <istream>
-#include <map>
 #include <ostream>
 #include <sstream>
 
+#include "kiln/cli/command.h"
 #include "kiln/core/text.h"
-#include "kiln/render/image_io.h"
-#include "kiln/render/renderer.h"
 #include "kiln/scene/project.h"
+#include "kiln/sim/scripts.h"
 
 namespace kiln {
 namespace {
 
 namespace fs = std::filesystem;
 
-struct Context {
-    std::vector<std::string> arguments;
-    std::map<std::string, std::string> options;
-    fs::path project = ".";
-    bool json = false;
-    std::istream& in;
-    std::ostream& out;
-    std::ostream& err;
-};
-
-struct Command {
-    std::string name;
-    std::string usage;
-    std::string doc;
-    size_t min_arguments;
-    size_t max_arguments;
-    std::function<int(Context&)> run;
-    std::vector<std::string> options = {};
-};
-
 const std::vector<Command>& commands();
-
-int report(Context& context, const Errors& errors) {
-    if (context.json) {
-        Json list = Json::array();
-        for (const Error& error : errors) {
-            Json entry = Json::object();
-            if (!error.file.empty()) entry["file"] = error.file;
-            if (error.line > 0) entry["line"] = error.line;
-            entry["message"] = error.message;
-            if (!error.hint.empty()) entry["hint"] = error.hint;
-            list.push_back(std::move(entry));
-        }
-        context.out << Json{{"ok", errors.empty()}, {"errors", std::move(list)}}.dump() << "\n";
-        return errors.empty() ? 0 : 1;
-    }
-    for (const Error& error : errors) {
-        if (!error.file.empty()) {
-            context.err << error.file;
-            if (error.line > 0) context.err << ":" << error.line;
-            context.err << ": ";
-        }
-        context.err << "error: " << error.message;
-        if (!error.hint.empty()) context.err << " (" << error.hint << ")";
-        context.err << "\n";
-    }
-    return errors.empty() ? 0 : 1;
-}
-
-void print(Context& context, const Json& value) {
-    context.out << (context.json ? value.dump() + "\n" : format_json(value));
-}
 
 int run_new(Context& context) {
     const fs::path root = context.arguments[0];
@@ -105,7 +51,10 @@ int run_new(Context& context) {
 }
 
 int run_validate(Context& context) {
-    const Errors errors = validate_project(context.project);
+    Errors errors = validate_project(context.project);
+    for (const std::string& path : files_with_suffix(context.project, ".lua")) {
+        check_script(context.project, path, errors);
+    }
     if (errors.empty() && !context.json) context.out << "ok\n";
     return report(context, errors);
 }
@@ -170,58 +119,6 @@ int run_inspect(Context& context) {
     return 0;
 }
 
-// Parses "1280x720".
-bool parse_size(const std::string& text, uint32_t& width, uint32_t& height) {
-    const char* end = text.data() + text.size();
-    const auto first = std::from_chars(text.data(), end, width);
-    if (first.ec != std::errc() || first.ptr == end || *first.ptr != 'x') return false;
-    const auto second = std::from_chars(first.ptr + 1, end, height);
-    return second.ec == std::errc() && second.ptr == end;
-}
-
-int run_capture(Context& context) {
-    Errors errors;
-    const ProjectSettings settings = load_project(context.project, errors);
-    if (!errors.empty()) return report(context, errors);
-    const std::string scene_path =
-        context.arguments.size() > 1 ? context.arguments[1] : settings.main_scene;
-    uint32_t width = static_cast<uint32_t>(settings.width);
-    uint32_t height = static_cast<uint32_t>(settings.height);
-    if (context.options.contains("--size") &&
-        !parse_size(context.options["--size"], width, height)) {
-        return report(context, {{"invalid size \"" + context.options["--size"] + "\"",
-                                 "write it as WIDTHxHEIGHT, for example 640x360"}});
-    }
-    const std::string target =
-        context.options.contains("--target") ? context.options["--target"] : "final";
-
-    const auto world = load_scene(context.project, context.project / scene_path, errors);
-    if (!errors.empty()) return report(context, errors);
-    const RenderScene scene = extract_render_scene(*world, context.project, errors);
-    if (!errors.empty()) return report(context, errors);
-
-    const auto device = GpuDevice::create({context.options["--gpu"], false});
-    if (!device.ok()) return report(context, {device.error()});
-    const auto renderer = Renderer::create(*device.value(), width, height);
-    if (!renderer.ok()) return report(context, {renderer.error()});
-    renderer.value()->render(scene);
-    const Result<Image> image = renderer.value()->capture(target);
-    if (!image.ok()) return report(context, {image.error()});
-    if (auto error = write_image(context.arguments[0], image.value())) {
-        return report(context, {*error});
-    }
-    if (!context.json) return 0;
-    Json passes = Json::object();
-    for (const PassTiming& timing : renderer.value()->timings()) {
-        passes[timing.pass] = {{"gpu_ms", number_to_json(timing.gpu_ms)}};
-    }
-    print(context, {{"ok", true},
-                    {"file", context.arguments[0]},
-                    {"gpu", device.value()->info().name},
-                    {"passes", std::move(passes)}});
-    return 0;
-}
-
 int run_format(Context& context) {
     Errors errors;
     for (const std::string& argument : context.arguments) {
@@ -272,6 +169,7 @@ int run_schema(Context& context) {
                      {{"project", struct_schema(project_type())},
                       {"scene", scene},
                       {"material", struct_schema(material_type())}}},
+                    {"scripting", scripting_schema()},
                     {"commands", std::move(command_list)}});
     return 0;
 }
@@ -300,7 +198,7 @@ int run_batch(Context& context) {
 const std::vector<Command>& commands() {
     static const std::vector<Command> list = {
         {"new", "kiln new <folder>", "Create a project with a small example scene", 1, 1, run_new},
-        {"validate", "kiln validate", "Check the project, its scenes, and its materials", 0, 0,
+        {"validate", "kiln validate", "Check the project, its scenes, materials, and scripts", 0, 0,
          run_validate},
         {"inspect", "kiln inspect [scene] [entity] [component]",
          "List entities, or print one entity or component. Uses the main scene by default", 0, 3,
@@ -312,6 +210,23 @@ const std::vector<Command>& commands() {
          2,
          run_capture,
          {"--target", "--size", "--gpu"}},
+        {"run",
+         "kiln run --headless [scene] [--frames <n>] [--input <file>] [--seed <n>] "
+         "[--inspect <entity>] [--capture <file>] [--target <name>] [--size <WxH>] [--gpu <name>]",
+         "Simulate a scene for a number of ticks (default 60). --input plays key presses from a "
+         "file "
+         "with lines like \"30 press left\". --inspect prints an entity and --capture saves an "
+         "image "
+         "afterwards",
+         0,
+         1,
+         run_game,
+         {"--headless", "--frames", "--input", "--seed", "--inspect", "--capture", "--target",
+          "--size", "--gpu"}},
+        {"test", "kiln test [name]",
+         "Run the test_* functions in every .test.lua file, or only those whose name contains the "
+         "given text",
+         0, 1, run_tests},
         {"format", "kiln format <file>...", "Rewrite files in Kiln's canonical layout", 1, SIZE_MAX,
          run_format},
         {"schema", "kiln schema", "Print all components, file formats, and commands as JSON", 0, 0,
@@ -347,6 +262,8 @@ int run_cli(const std::vector<std::string>& arguments, std::istream& in, std::os
             } else {
                 context.project = arguments[++i];
             }
+        } else if (argument == "--headless") {
+            context.options[argument] = "true";
         } else if (argument.starts_with("--")) {
             // Which options are valid depends on the command, so that is checked below.
             const bool has_value = i + 1 < arguments.size();

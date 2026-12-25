@@ -23,7 +23,10 @@ Test settings: `KILN_TEST_DEVICE=<part of name>` picks the GPU, and `KILN_TEST_V
 * `src/kiln/platform`: the only place for platform-specific code, one file per platform
 * `src/kiln/render`: Vulkan and NVRHI
 * `src/kiln/scene`: entities, components, and the project, scene, and material formats. Each format and component is described once in a `StructType`, which drives parsing, saving, validation, and `kiln schema`
+* `src/kiln/sim`: the fixed-tick simulation: Lua scripts, physics, and input
 * `src/kiln/cli`: the `kiln` command
+* `games`: complete sample games. Their tests are part of `scripts/ci`
+* `docs/building-games.md`: how to make a game. Read it before working in `games`, and keep its list of missing features current
 * `tests`: unit tests, one file per source module
 * `third_party`: pinned snapshots; never edit them
 

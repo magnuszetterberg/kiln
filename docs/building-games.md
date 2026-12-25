@@ -1,0 +1,95 @@
+# How to build a game with Kiln
+
+This guide is for an LLM agent. A Kiln game is a folder of text files, and `kiln` is the only tool you need. `games/blocks` is a complete example.
+
+## Start
+
+```
+kiln new mygame
+cd mygame
+kiln validate
+kiln capture shot.png --size 640x360
+```
+
+Run `kiln schema` once at the start. It prints every component, file format, command, and script function, so you never have to guess a name.
+
+## Files
+
+| File | Contents |
+|---|---|
+| `project.json` | Name, main scene, window size, tick rate |
+| `*.scene.json` | Entities by unique name, each with its components |
+| `*.material.json` | Surface appearance |
+| `*.lua` | Behavior |
+| `*.test.lua` | Tests |
+
+Paths inside files are relative to the project folder. Leave out fields that have their default value. `kiln format <file>` rewrites a file in the standard layout.
+
+## Work loop
+
+1. Edit files
+2. `kiln validate` finds wrong names, bad values, missing files, and Lua syntax errors, with file and line
+3. `kiln test` runs the tests
+4. `kiln run --headless --frames 120 --input keys.txt --inspect player` plays the game with scripted keys and prints an entity afterwards
+5. `kiln capture shot.png`, or `--capture shot.png` on `run`, when you need to look. Use a small `--size`
+
+Prefer tests and `--inspect` over images: they are exact and cost less to read. Every command accepts `--json`, and fails with a non-zero exit code. `kiln batch` runs one command per line from standard input.
+
+An input file has one key event per line, by tick (60 per second by default):
+
+```
+10 press right
+40 release right
+45 tap space
+```
+
+## Scripts
+
+Attach a script with `"script": {"source": "scripts/player.lua"}`.
+
+```lua
+function start()
+    speed = 5
+end
+
+function update(dt)
+    local x = 0
+    if input.down("left") then x = x - 1 end
+    if input.down("right") then x = x + 1 end
+    entity.transform.position = entity.transform.position + vec3(x * speed * dt, 0, 0)
+end
+
+function on_collision(other)
+    if other.name == "coin" then other:destroy() end
+end
+```
+
+* Global variables belong to one entity. Use `shared` for data that several scripts need, or `other:call("function_name", ...)`
+* `vec3` values cannot be changed. Assign a whole new one: `position = vec3(1, p.y, p.z)`
+* `entity.light` is nil if the entity has no light
+* A destroyed entity raises an error when used. Check `other.alive` if you kept a reference
+* `pairs` has no meaningful order. Use `ipairs` when order matters
+* `math.random` is seeded, so a run can be repeated exactly. Change it with `--seed`
+
+## Physics
+
+* A `collider` alone is a fixed obstacle. Add a `rigid_body` to make it move
+* `dynamic` bodies are moved by forces: use `entity:push` and `entity:set_velocity`
+* `kinematic` bodies are moved by your script through `transform`, and push others
+* A collider with `"sensor": true` reports collisions without blocking, which suits pickups and goals
+
+## Tests
+
+`kiln test` runs each `test_*` function on a freshly loaded main scene:
+
+```lua
+function test_player_moves_right()
+    press("right")
+    step(60)
+    expect(world.find("player").transform.position.x > 4)
+end
+```
+
+## Not available yet
+
+A game window, on-screen text and UI, sound, importing mesh files, textures, shadows, prefabs, loading another scene from a script, and export.

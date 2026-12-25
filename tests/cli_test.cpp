@@ -122,6 +122,55 @@ TEST_CASE("capture writes an image of the main scene") {
     CHECK(project.kiln({"validate", "--size", "1x1"}).code == 1);
 }
 
+TEST_CASE("run simulates, prints an entity, and reports script errors") {
+    const Project project;
+    const auto write = [&](const char* file, const std::string& text) {
+        REQUIRE_FALSE(kiln::write_file(project.root / file, text).has_value());
+    };
+    write("scenes/main.scene.json",
+          R"({"entities": {"a": {"transform": {}, "script": {"source": "a.lua"}}}})");
+    write("a.lua",
+          "function update()\nif input.down('right') then log('go')\n"
+          "entity.transform.position = vec3(time.tick, 0, 0) end end");
+    write("keys.txt", "4 tap right\n");
+    const std::string keys = (project.root / "keys.txt").string();
+    const Output good =
+        project.kiln({"run", "--headless", "--frames", "10", "--input", keys, "--inspect", "a"});
+    CHECK(good.code == 0);
+    CHECK(good.out.starts_with("go\n"));
+    CHECK(good.out.find("\"position\": [4, 0, 0]") != std::string::npos);
+
+    write("a.lua", "function update()\nnope() end");
+    CHECK(project.kiln({"validate"}).code == 0);
+    const Output bad = project.kiln({"run", "--headless"});
+    CHECK(bad.code == 1);
+    CHECK(bad.err.starts_with("a.lua:2: error:"));
+
+    write("a.lua", "function update(");
+    CHECK(project.kiln({"validate"}).err.starts_with("a.lua:1: error:"));
+    CHECK(project.kiln({"run", "--headless", "--frames", "x"}).code == 1);
+}
+
+TEST_CASE("test runs each test on a fresh scene and reports failures") {
+    const Project project;
+    const auto write = [&](const char* file, const std::string& text) {
+        REQUIRE_FALSE(kiln::write_file(project.root / file, text).has_value());
+    };
+    CHECK(project.kiln({"test"}).err.find("has no tests") != std::string::npos);
+    write("a.test.lua", R"(
+        function test_moves() world.find("box").transform.position = vec3(9, 9, 9); step(2)
+            expect(time.tick == 1) end
+        function test_starts_fresh() expect(world.find("box").transform.position.y == 0.5) end
+        function helper() expect(false) end)");
+    CHECK(project.kiln({"test"}).out == "2 passed, 0 failed\n");
+    write("b.test.lua", "function test_bad()\nexpect(1 == 2, 'one is not two') end");
+    const Output bad = project.kiln({"test"});
+    CHECK(bad.code == 1);
+    CHECK(bad.out == "2 passed, 1 failed\n");
+    CHECK(bad.err == "b.test.lua:2: error: one is not two (in test_bad)\n");
+    CHECK(project.kiln({"test", "moves"}).out == "1 passed, 0 failed\n");
+}
+
 TEST_CASE("bad usage fails with help") {
     CHECK(run({}).code == 1);
     CHECK(run({"--help"}).code == 0);

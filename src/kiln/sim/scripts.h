@@ -1,0 +1,56 @@
+#pragma once
+
+#include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "kiln/core/json.h"
+#include "kiln/scene/world.h"
+#include "kiln/sim/input.h"
+#include "kiln/sim/physics.h"
+
+namespace kiln {
+
+// Runs the Lua script of every entity that has one. Each entity gets its own global variables.
+class Scripts {
+public:
+    // Everything passed in must outlive this object.
+    Scripts(World& world, Physics& physics, const Input& input, std::filesystem::path root,
+            uint32_t seed);
+    ~Scripts();
+
+    Scripts(const Scripts&) = delete;
+    Scripts& operator=(const Scripts&) = delete;
+
+    // Starts scripts that are new, then calls update(dt) on all of them.
+    void update(uint64_t tick, float dt, Errors& errors);
+    // Calls on_collision(other) on both entities.
+    void collide(Entity a, Entity b, Errors& errors);
+
+    // Calls one function of a test file. Tests can use everything scripts can, plus step, press,
+    // release, tap, and expect. step advances the game by one tick.
+    void run_test(const std::string& path, const std::string& function,
+                  const std::function<void(Errors&)>& step, Input& keys, Errors& errors);
+
+    // Returns what scripts passed to log() since the last call.
+    std::vector<std::string> take_log();
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
+// Finds syntax errors without running the script.
+void check_script(const std::filesystem::path& root, const std::string& path, Errors& errors);
+
+// The functions of a test file whose names start with test_, in alphabetical order.
+std::vector<std::string> find_tests(const std::filesystem::path& root, const std::string& path,
+                                    Errors& errors);
+
+// Describes every function and value available to scripts.
+Json scripting_schema();
+
+}  // namespace kiln

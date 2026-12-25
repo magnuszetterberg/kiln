@@ -13,6 +13,7 @@ add_subdirectory(glm EXCLUDE_FROM_ALL SYSTEM)
 
 # Identical simulation results across compilers and platforms.
 set(CROSS_PLATFORM_DETERMINISTIC ON CACHE BOOL "" FORCE)
+set(CPP_RTTI_ENABLED ON CACHE BOOL "" FORCE)
 set(OVERRIDE_CXX_FLAGS OFF CACHE BOOL "" FORCE)
 set(INTERPROCEDURAL_OPTIMIZATION OFF CACHE BOOL "" FORCE)
 set(ENABLE_ALL_WARNINGS OFF CACHE BOOL "" FORCE)
@@ -27,6 +28,8 @@ add_subdirectory(nvrhi EXCLUDE_FROM_ALL SYSTEM)
 target_link_libraries(nvrhi_vk PUBLIC nvrhi)
 
 file(GLOB KILN_LUA_SOURCES CONFIGURE_DEPENDS lua/*.c)
+# As C++, Lua raises errors with exceptions, so destructors in Kiln's functions run.
+set_source_files_properties(${KILN_LUA_SOURCES} PROPERTIES LANGUAGE CXX)
 add_library(lua STATIC EXCLUDE_FROM_ALL ${KILN_LUA_SOURCES})
 target_include_directories(lua SYSTEM PUBLIC lua)
 if(UNIX)

@@ -63,6 +63,33 @@ std::vector<ComponentType> make_component_types() {
                    {.min = 0.0f, .max = 1.0f})
             .field(&Environment::intensity, "intensity", "Brightness in nits", {.min = 0.0f})
             .build()));
+    types.push_back(component<Collider>(
+        StructBuilder<Collider>("collider",
+                                "Physical shape, scaled by the transform. Does not move unless the "
+                                "entity also has a rigid_body")
+            .choice(&Collider::shape, "shape", {"box", "sphere", "capsule"}, "Kind of shape")
+            .field(&Collider::size, "size", "Box: full size in meters", {.min = 0.0f})
+            .field(&Collider::radius, "radius", "Sphere and capsule: radius in meters",
+                   {.min = 0.001f})
+            .field(&Collider::height, "height", "Capsule: full height in meters, along Y",
+                   {.min = 0.001f})
+            .field(&Collider::friction, "friction", "0 slides freely, 1 grips", {.min = 0.0f})
+            .field(&Collider::bounce, "bounce", "0 does not bounce, 1 keeps all speed",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&Collider::sensor, "sensor", "Reports collisions without blocking anything")
+            .build()));
+    types.push_back(component<RigidBody>(
+        StructBuilder<RigidBody>("rigid_body", "Makes an entity with a collider move")
+            .choice(&RigidBody::type, "type", {"dynamic", "kinematic", "static"},
+                    "dynamic: moved by forces. kinematic: moved by scripts, pushes others")
+            .field(&RigidBody::mass, "mass", "Mass in kilograms", {.min = 0.001f})
+            .field(&RigidBody::gravity, "gravity", "How strongly gravity pulls: 0 floats")
+            .field(&RigidBody::lock_rotation, "lock_rotation", "Keeps the body from turning")
+            .build()));
+    types.push_back(component<Script>(
+        StructBuilder<Script>("script", "Runs a Lua script for this entity")
+            .field(&Script::source, "source", "Path of a .lua file", {.required = true})
+            .build()));
     return types;
 }
 

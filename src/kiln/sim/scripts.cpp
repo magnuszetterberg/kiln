@@ -1,0 +1,829 @@
+#include "kiln/sim/scripts.h"
+
+#include <lauxlib.h>
+#include <lua.h>
+#include <lualib.h>
+
+#include <algorithm>
+#include <cstdlib>
+#include <map>
+#include <new>
+#include <utility>
+
+#include "kiln/core/text.h"
+#include "kiln/sim/lua_vec3.h"
+
+namespace kiln {
+namespace {
+
+constexpr const char* kEntityType = "entity";
+constexpr const char* kComponentType = "component";
+constexpr const char* kEntityCache = "kiln.entities";
+constexpr int kMaxInstructions = 50'000'000;
+constexpr int kMaxDepth = 16;
+
+struct Host {
+    World* world = nullptr;
+    Physics* physics = nullptr;
+    const Input* input = nullptr;
+    std::map<uint64_t, int> environments;  // registry references, by packed entity
+    std::vector<std::string> log;
+    // Only set while a test runs.
+    const std::function<void(Errors&)>* step = nullptr;
+    Input* keys = nullptr;
+};
+
+struct ComponentRef {
+    Entity entity;
+    const ComponentType* type;
+};
+
+struct ScriptFunction {
+    const char* name;
+    const char* usage;
+    const char* doc;
+    lua_CFunction function;
+};
+
+uint64_t pack(Entity entity) {
+    return uint64_t{entity.generation} << 32 | entity.index;
+}
+
+Host& host(lua_State* lua) {
+    return **static_cast<Host**>(lua_getextraspace(lua));
+}
+
+void* allocate(void*, void* block, size_t, size_t size) {
+    if (size == 0) {
+        std::free(block);
+        return nullptr;
+    }
+    return std::realloc(block, size);
+}
+
+// Lua is compiled as C++, so lua_error throws and destructors run.
+// The error points at the running script: level 1 from a C function, and level 0 from a hook.
+[[noreturn]] void fail(lua_State* lua, const std::string& message, int level = 1) {
+    luaL_where(lua, level);
+    lua_pushlstring(lua, message.data(), message.size());
+    lua_concat(lua, 2);
+    lua_error(lua);
+    std::abort();
+}
+
+void push_entity(lua_State* lua, Entity entity) {
+    // The same entity is always the same Lua value, so it can be compared and used as a table key.
+    luaL_getsubtable(lua, LUA_REGISTRYINDEX, kEntityCache);
+    const lua_Integer key = static_cast<lua_Integer>(pack(entity));
+    if (lua_rawgeti(lua, -1, key) == LUA_TNIL) {
+        lua_pop(lua, 1);
+        new (lua_newuserdatauv(lua, sizeof(Entity), 0)) Entity(entity);
+        luaL_setmetatable(lua, kEntityType);
+        lua_pushvalue(lua, -1);
+        lua_rawseti(lua, -3, key);
+    }
+    lua_remove(lua, -2);
+}
+
+Entity check_entity(lua_State* lua, int index) {
+    const Entity entity = *static_cast<Entity*>(luaL_checkudata(lua, index, kEntityType));
+    if (!host(lua).world->alive(entity)) {
+        fail(lua, "this entity was destroyed (check entity.alive first)");
+    }
+    return entity;
+}
+
+void push_json(lua_State* lua, const Json& value, bool vector) {
+    if (vector) {
+        push_vec3(lua, {value[0].get<float>(), value[1].get<float>(), value[2].get<float>()});
+    } else if (value.is_boolean()) {
+        lua_pushboolean(lua, value.get<bool>());
+    } else if (value.is_number_integer()) {
+        lua_pushinteger(lua, value.get<lua_Integer>());
+    } else if (value.is_number()) {
+        lua_pushnumber(lua, value.get<lua_Number>());
+    } else {
+        const std::string& text = value.get_ref<const std::string&>();
+        lua_pushlstring(lua, text.data(), text.size());
+    }
+}
+
+Json to_json(lua_State* lua, int index, int depth = 0) {
+    index = lua_absindex(lua, index);
+    if (depth > kMaxDepth) fail(lua, "this table is nested too deeply");
+    if (const glm::vec3* vector = to_vec3(lua, index))
+        return ValueTraits<glm::vec3>::write(*vector);
+    switch (lua_type(lua, index)) {
+        case LUA_TBOOLEAN:
+            return lua_toboolean(lua, index) != 0;
+        case LUA_TNUMBER:
+            if (lua_isinteger(lua, index)) return lua_tointeger(lua, index);
+            return lua_tonumber(lua, index);
+        case LUA_TSTRING:
+            return lua_tostring(lua, index);
+        case LUA_TTABLE:
+            break;
+        default:
+            fail(lua,
+                 std::string("cannot use a ") + luaL_typename(lua, index) + " as a value here");
+    }
+    if (lua_rawlen(lua, index) > 0) {
+        Json array = Json::array();
+        for (lua_Integer i = 1; lua_rawgeti(lua, index, i) != LUA_TNIL; ++i) {
+            array.push_back(to_json(lua, -1, depth + 1));
+            lua_pop(lua, 1);
+        }
+        lua_pop(lua, 1);
+        return array;
+    }
+    std::map<std::string, Json> sorted;
+    for (lua_pushnil(lua); lua_next(lua, index) != 0; lua_pop(lua, 1)) {
+        if (lua_type(lua, -2) != LUA_TSTRING) fail(lua, "table keys must be strings here");
+        sorted[lua_tostring(lua, -2)] = to_json(lua, -1, depth + 1);
+    }
+    Json object = Json::object();
+    for (auto& [key, value] : sorted) object[key] = std::move(value);
+    return object;
+}
+
+void set_field(lua_State* lua, const ComponentType& type, void* component, const std::string& name,
+               const Json& value) {
+    const Field* field = type.layout.find(name);
+    if (field == nullptr) {
+        fail(lua, type.layout.name + " has no field \"" + name + "\" (" +
+                      suggest(name, type.layout.field_names()) + ")");
+    }
+    const std::string problem = field->read(component, value);
+    if (!problem.empty()) {
+        fail(lua, type.layout.name + "." + name + " " + problem + ", got " + value.dump());
+    }
+}
+
+const ComponentType& check_component(lua_State* lua, const std::string& name) {
+    const ComponentType* type = find_component_type(name);
+    if (type == nullptr) {
+        fail(lua,
+             "there is no component \"" + name + "\" (" + suggest(name, component_names()) + ")");
+    }
+    return *type;
+}
+
+void add_component(lua_State* lua, Entity entity, const std::string& name, const Json& fields) {
+    const ComponentType& type = check_component(lua, name);
+    if (!fields.is_object() && !(fields.is_array() && fields.empty())) {
+        fail(lua, name + " needs a table of fields, for example {}");
+    }
+    void* component = host(lua).world->add(type, entity);
+    for (const auto& item : fields.items())
+        set_field(lua, type, component, item.key(), item.value());
+}
+
+// Entity methods.
+
+int entity_destroy(lua_State* lua) {
+    host(lua).world->destroy(check_entity(lua, 1));
+    return 0;
+}
+int entity_add(lua_State* lua) {
+    const Entity entity = check_entity(lua, 1);
+    const std::string name = luaL_checkstring(lua, 2);
+    add_component(lua, entity, name, lua_isnoneornil(lua, 3) ? Json::object() : to_json(lua, 3));
+    return 0;
+}
+int entity_remove(lua_State* lua) {
+    const Entity entity = check_entity(lua, 1);
+    host(lua).world->remove(check_component(lua, luaL_checkstring(lua, 2)), entity);
+    return 0;
+}
+int entity_velocity(lua_State* lua) {
+    push_vec3(lua, host(lua).physics->velocity(check_entity(lua, 1)));
+    return 1;
+}
+int entity_set_velocity(lua_State* lua) {
+    host(lua).physics->set_velocity(check_entity(lua, 1), check_vec3(lua, 2));
+    return 0;
+}
+int entity_push(lua_State* lua) {
+    host(lua).physics->push(check_entity(lua, 1), check_vec3(lua, 2));
+    return 0;
+}
+int entity_call(lua_State* lua) {
+    const Entity entity = check_entity(lua, 1);
+    const std::string name = luaL_checkstring(lua, 2);
+    const auto found = host(lua).environments.find(pack(entity));
+    if (found == host(lua).environments.end()) {
+        fail(lua, "\"" + host(lua).world->name(entity) + "\" has no running script");
+    }
+    lua_rawgeti(lua, LUA_REGISTRYINDEX, found->second);
+    if (lua_getfield(lua, -1, name.c_str()) != LUA_TFUNCTION) {
+        fail(lua, "the script of \"" + host(lua).world->name(entity) + "\" has no function \"" +
+                      name + "\"");
+    }
+    lua_replace(lua, 2);
+    lua_pop(lua, 1);
+    lua_call(lua, lua_gettop(lua) - 2, LUA_MULTRET);
+    return lua_gettop(lua) - 1;
+}
+
+constexpr ScriptFunction kEntityMethods[] = {
+    {"destroy", "entity:destroy()", "Remove the entity and its children", entity_destroy},
+    {"add", "entity:add(component, {fields})",
+     "Add a component, or change the given fields if it exists", entity_add},
+    {"remove", "entity:remove(component)", "Remove a component", entity_remove},
+    {"velocity", "entity:velocity() -> vec3", "Speed of a moving body in meters per second",
+     entity_velocity},
+    {"set_velocity", "entity:set_velocity(vec3)", "Set the speed of a moving body",
+     entity_set_velocity},
+    {"push", "entity:push(vec3)", "Apply an impulse in newton-seconds to a dynamic body",
+     entity_push},
+    {"call", "entity:call(function_name, ...) -> results",
+     "Call a function defined in another entity's script", entity_call},
+};
+
+int entity_index(lua_State* lua) {
+    const Entity entity = *static_cast<Entity*>(luaL_checkudata(lua, 1, kEntityType));
+    const std::string key = luaL_checkstring(lua, 2);
+    World& world = *host(lua).world;
+    if (key == "alive") {
+        lua_pushboolean(lua, world.alive(entity));
+        return 1;
+    }
+    check_entity(lua, 1);
+    if (key == "name") {
+        lua_pushstring(lua, world.name(entity).c_str());
+        return 1;
+    }
+    if (key == "parent") {
+        const Entity parent = world.parent(entity);
+        if (!world.alive(parent)) return 0;
+        push_entity(lua, parent);
+        return 1;
+    }
+    if (key == "world_position") {
+        push_vec3(lua, glm::vec3(world.world_matrix(entity)[3]));
+        return 1;
+    }
+    std::vector<std::string> names = {"name", "parent", "alive", "world_position"};
+    for (const ScriptFunction& method : kEntityMethods) {
+        names.emplace_back(method.name);
+        if (key == method.name) {
+            lua_pushcfunction(lua, method.function);
+            return 1;
+        }
+    }
+    const ComponentType* type = find_component_type(key);
+    if (type == nullptr) {
+        const std::vector<std::string> components = component_names();
+        names.insert(names.end(), components.begin(), components.end());
+        fail(lua, "entities have no \"" + key + "\" (" + suggest(key, names) + ")");
+    }
+    if (world.get(*type, entity) == nullptr) return 0;
+    new (lua_newuserdatauv(lua, sizeof(ComponentRef), 0)) ComponentRef{entity, type};
+    luaL_setmetatable(lua, kComponentType);
+    return 1;
+}
+
+int entity_new_index(lua_State* lua) {
+    const Entity entity = check_entity(lua, 1);
+    const std::string key = luaL_checkstring(lua, 2);
+    if (key != "parent") {
+        fail(lua, "cannot assign entity." + key +
+                      " (set a component's field instead, or use entity:add)");
+    }
+    const Entity parent = lua_isnil(lua, 3) ? Entity{} : check_entity(lua, 3);
+    if (!host(lua).world->set_parent(entity, parent)) {
+        fail(lua, "an entity cannot be below itself in the hierarchy");
+    }
+    return 0;
+}
+
+int entity_to_string(lua_State* lua) {
+    const Entity entity = *static_cast<Entity*>(luaL_checkudata(lua, 1, kEntityType));
+    const World& world = *host(lua).world;
+    const std::string text =
+        world.alive(entity) ? "entity \"" + world.name(entity) + "\"" : "destroyed entity";
+    lua_pushstring(lua, text.c_str());
+    return 1;
+}
+
+// Components.
+
+void* check_component_ref(lua_State* lua, const ComponentRef*& ref) {
+    ref = static_cast<ComponentRef*>(luaL_checkudata(lua, 1, kComponentType));
+    void* component = host(lua).world->get(*ref->type, ref->entity);
+    if (component == nullptr) fail(lua, "this " + ref->type->layout.name + " no longer exists");
+    return component;
+}
+
+int component_index(lua_State* lua) {
+    const ComponentRef* ref = nullptr;
+    const void* component = check_component_ref(lua, ref);
+    const std::string key = luaL_checkstring(lua, 2);
+    const Field* field = ref->type->layout.find(key);
+    if (field == nullptr) {
+        fail(lua, ref->type->layout.name + " has no field \"" + key + "\" (" +
+                      suggest(key, ref->type->layout.field_names()) + ")");
+    }
+    push_json(lua, field->write(component), field->type == ValueTraits<glm::vec3>::kName);
+    return 1;
+}
+
+int component_new_index(lua_State* lua) {
+    const ComponentRef* ref = nullptr;
+    void* component = check_component_ref(lua, ref);
+    set_field(lua, *ref->type, component, luaL_checkstring(lua, 2), to_json(lua, 3));
+    return 0;
+}
+
+// Global functions.
+
+int world_find(lua_State* lua) {
+    const Entity entity = host(lua).world->find(luaL_checkstring(lua, 1));
+    if (!host(lua).world->alive(entity)) {
+        lua_pushnil(lua);
+        return 1;
+    }
+    push_entity(lua, entity);
+    return 1;
+}
+int world_spawn(lua_State* lua) {
+    const std::string name = luaL_checkstring(lua, 1);
+    const Json components = lua_isnoneornil(lua, 2) ? Json::object() : to_json(lua, 2);
+    const Result<Entity> entity = host(lua).world->create(name);
+    if (!entity.ok()) fail(lua, entity.error().message);
+    for (const auto& item : components.items()) {
+        add_component(lua, entity.value(), item.key(), item.value());
+    }
+    push_entity(lua, entity.value());
+    return 1;
+}
+constexpr ScriptFunction kWorldFunctions[] = {
+    {"find", "world.find(name) -> entity or nil", "Find an entity by name", world_find},
+    {"spawn", "world.spawn(name, {component = {fields}}) -> entity",
+     "Create an entity. The name must be unused", world_spawn},
+};
+
+std::string check_key(lua_State* lua) {
+    const std::string key = luaL_checkstring(lua, 1);
+    if (std::find(key_names().begin(), key_names().end(), key) == key_names().end()) {
+        fail(lua, "there is no key \"" + key + "\" (" + suggest(key, key_names()) + ")");
+    }
+    return key;
+}
+int input_down(lua_State* lua) {
+    lua_pushboolean(lua, host(lua).input->down(check_key(lua)));
+    return 1;
+}
+int input_pressed(lua_State* lua) {
+    lua_pushboolean(lua, host(lua).input->pressed(check_key(lua)));
+    return 1;
+}
+int input_released(lua_State* lua) {
+    lua_pushboolean(lua, host(lua).input->released(check_key(lua)));
+    return 1;
+}
+constexpr ScriptFunction kInputFunctions[] = {
+    {"down", "input.down(key) -> bool", "Whether a key is held", input_down},
+    {"pressed", "input.pressed(key) -> bool", "Whether a key went down this tick", input_pressed},
+    {"released", "input.released(key) -> bool", "Whether a key went up this tick", input_released},
+};
+
+int physics_raycast(lua_State* lua) {
+    const float distance = static_cast<float>(luaL_optnumber(lua, 3, 1000.0));
+    const auto hit = host(lua).physics->raycast(check_vec3(lua, 1), check_vec3(lua, 2), distance);
+    if (!hit || !host(lua).world->alive(hit->entity)) {
+        lua_pushnil(lua);
+        return 1;
+    }
+    lua_createtable(lua, 0, 3);
+    push_entity(lua, hit->entity);
+    lua_setfield(lua, -2, "entity");
+    push_vec3(lua, hit->point);
+    lua_setfield(lua, -2, "point");
+    lua_pushnumber(lua, static_cast<lua_Number>(hit->distance));
+    lua_setfield(lua, -2, "distance");
+    return 1;
+}
+constexpr ScriptFunction kPhysicsFunctions[] = {
+    {"raycast",
+     "physics.raycast(origin, direction, max_distance) -> {entity, point, distance} or nil",
+     "Find the nearest collider along a ray", physics_raycast},
+};
+
+int write_log(lua_State* lua) {
+    std::string line;
+    for (int i = 1; i <= lua_gettop(lua); ++i) {
+        size_t size = 0;
+        const char* text = luaL_tolstring(lua, i, &size);
+        line += (i > 1 ? " " : "") + std::string(text, size);
+        lua_pop(lua, 1);
+    }
+    host(lua).log.push_back(std::move(line));
+    return 0;
+}
+
+// Functions for test files.
+
+int test_step(lua_State* lua) {
+    const lua_Integer count = luaL_optinteger(lua, 1, 1);
+    for (lua_Integer i = 0; i < count; ++i) {
+        Errors errors;
+        (*host(lua).step)(errors);
+        if (!errors.empty()) {
+            const Error& error = errors.front();
+            fail(lua, "the game failed at " + error.file + ":" + std::to_string(error.line) + ": " +
+                          error.message);
+        }
+    }
+    return 0;
+}
+int test_press(lua_State* lua) {
+    host(lua).keys->press(check_key(lua));
+    return 0;
+}
+int test_release(lua_State* lua) {
+    host(lua).keys->release(check_key(lua));
+    return 0;
+}
+int test_tap(lua_State* lua) {
+    const std::string key = check_key(lua);
+    const lua_Integer count = luaL_optinteger(lua, 2, 1);
+    lua_settop(lua, 0);
+    for (lua_Integer i = 0; i < count; ++i) {
+        host(lua).keys->press(key);
+        test_step(lua);
+        host(lua).keys->release(key);
+        test_step(lua);
+    }
+    return 0;
+}
+int test_expect(lua_State* lua) {
+    if (lua_toboolean(lua, 1) == 0) fail(lua, luaL_optstring(lua, 2, "expectation failed"));
+    return 0;
+}
+constexpr ScriptFunction kTestFunctions[] = {
+    {"step", "step(n)", "Advance the game by n ticks (default 1)", test_step},
+    {"press", "press(key)", "Hold a key down", test_press},
+    {"release", "release(key)", "Let go of a key", test_release},
+    {"tap", "tap(key, n)", "Press and release a key n times (default 1), taking 2 ticks each",
+     test_tap},
+    {"expect", "expect(condition, message)", "Fail the test if the condition is false or nil",
+     test_expect},
+};
+
+template <size_t N>
+void register_library(lua_State* lua, const char* name, const ScriptFunction (&functions)[N]) {
+    lua_createtable(lua, 0, static_cast<int>(N));
+    for (const ScriptFunction& function : functions) {
+        lua_pushcfunction(lua, function.function);
+        lua_setfield(lua, -2, function.name);
+    }
+    lua_setglobal(lua, name);
+}
+
+void register_type(lua_State* lua, const char* name, lua_CFunction index, lua_CFunction new_index) {
+    luaL_newmetatable(lua, name);
+    lua_pushcfunction(lua, index);
+    lua_setfield(lua, -2, "__index");
+    lua_pushcfunction(lua, new_index);
+    lua_setfield(lua, -2, "__newindex");
+    lua_pop(lua, 1);
+}
+
+int open_libraries(lua_State* lua) {
+    luaL_openselectedlibs(lua, LUA_GLIBK | LUA_MATHLIBK | LUA_STRLIBK | LUA_TABLIBK | LUA_UTF8LIBK,
+                          0);
+    // Scripts must not reach files or load code that validation has not seen.
+    for (const char* name : {"dofile", "loadfile", "load", "print", "collectgarbage"}) {
+        lua_pushnil(lua);
+        lua_setglobal(lua, name);
+    }
+    register_vec3(lua);
+    register_type(lua, kEntityType, entity_index, entity_new_index);
+    luaL_getmetatable(lua, kEntityType);
+    lua_pushcfunction(lua, entity_to_string);
+    lua_setfield(lua, -2, "__tostring");
+    register_type(lua, kComponentType, component_index, component_new_index);
+    luaL_getsubtable(lua, LUA_REGISTRYINDEX, kEntityCache);
+    lua_createtable(lua, 0, 1);
+    lua_pushstring(lua, "v");
+    lua_setfield(lua, -2, "__mode");
+    lua_setmetatable(lua, -2);
+
+    register_library(lua, "world", kWorldFunctions);
+    register_library(lua, "input", kInputFunctions);
+    register_library(lua, "physics", kPhysicsFunctions);
+    lua_pushcfunction(lua, write_log);
+    lua_setglobal(lua, "log");
+    lua_newtable(lua);
+    lua_setglobal(lua, "time");
+    lua_newtable(lua);
+    lua_setglobal(lua, "shared");
+    return 0;
+}
+
+void stop_long_script(lua_State* lua, lua_Debug*) {
+    fail(lua, "the script ran for too long (is there an endless loop?)", 0);
+}
+
+// Turns "scripts/a.lua:12: message" into an Error with a file and line.
+Error script_error(const std::string& text, const std::string& hint) {
+    const size_t file_end = text.find(".lua:");
+    if (file_end != std::string::npos) {
+        const size_t digits = file_end + 5;
+        const size_t line_end = text.find(':', digits);
+        if (line_end != std::string::npos && line_end + 2 <= text.size()) {
+            const int line = std::atoi(text.substr(digits, line_end - digits).c_str());
+            if (line > 0)
+                return {text.substr(line_end + 2), hint, text.substr(0, file_end + 4), line};
+        }
+    }
+    return {text, hint};
+}
+
+bool load_chunk(lua_State* lua, const std::filesystem::path& root, const std::string& path,
+                Errors& errors) {
+    const Result<std::string> source = read_file(root / path);
+    if (!source.ok()) {
+        errors.push_back(source.error());
+        return false;
+    }
+    const std::string& text = source.value();
+    // Mode "t" rejects precompiled bytecode, which could crash the interpreter.
+    if (luaL_loadbufferx(lua, text.data(), text.size(), ("@" + path).c_str(), "t") != LUA_OK) {
+        errors.push_back(script_error(lua_tostring(lua, -1), "fix the Lua syntax"));
+        lua_pop(lua, 1);
+        return false;
+    }
+    return true;
+}
+
+// A script's globals live in their own table and fall back to the shared ones.
+void push_environment(lua_State* lua) {
+    lua_newtable(lua);
+    lua_createtable(lua, 0, 1);
+    lua_pushglobaltable(lua);
+    lua_setfield(lua, -2, "__index");
+    lua_setmetatable(lua, -2);
+}
+
+template <size_t N>
+void describe(Json& out, const ScriptFunction (&functions)[N]) {
+    for (const ScriptFunction& function : functions) out[function.usage] = function.doc;
+}
+
+}  // namespace
+
+struct Scripts::Impl {
+    struct Instance {
+        Entity entity;
+        std::string source;
+        bool failed = false;
+    };
+
+    bool protected_call(int arguments, const std::string& entity, Errors& errors);
+    void call(Entity entity, const char* function, int arguments, Errors& errors);
+    void start(Entity entity, const std::string& source, Errors& errors);
+    void stop_removed();
+
+    Host host;
+    std::filesystem::path root;
+    lua_State* lua = nullptr;
+    std::map<uint64_t, Instance> instances;
+};
+
+bool Scripts::Impl::protected_call(int arguments, const std::string& entity, Errors& errors) {
+    lua_sethook(lua, stop_long_script, LUA_MASKCOUNT, kMaxInstructions);
+    const int status = lua_pcall(lua, arguments, 0, 0);
+    if (status == LUA_OK) return true;
+    const char* text = lua_tostring(lua, -1);
+    errors.push_back(script_error(text != nullptr ? text : "the script raised an error",
+                                  "while running the script of \"" + entity + "\""));
+    lua_pop(lua, 1);
+    return false;
+}
+
+// Expects the arguments on the stack. Does nothing if the script does not define the function.
+void Scripts::Impl::call(Entity entity, const char* function, int arguments, Errors& errors) {
+    const uint64_t key = pack(entity);
+    const auto environment = host.environments.find(key);
+    if (environment == host.environments.end() || instances[key].failed) {
+        lua_pop(lua, arguments);
+        return;
+    }
+    lua_rawgeti(lua, LUA_REGISTRYINDEX, environment->second);
+    lua_pushstring(lua, function);
+    const int type = lua_rawget(lua, -2);
+    lua_remove(lua, -2);
+    if (type != LUA_TFUNCTION) {
+        lua_pop(lua, arguments + 1);
+        return;
+    }
+    lua_insert(lua, -1 - arguments);
+    // A failing script would fail again every tick, so it is reported once and stopped.
+    if (!protected_call(arguments, host.world->name(entity), errors)) instances[key].failed = true;
+}
+
+void Scripts::Impl::start(Entity entity, const std::string& source, Errors& errors) {
+    const uint64_t key = pack(entity);
+    Instance& instance = instances[key];
+    instance = {entity, source, true};
+    if (!load_chunk(lua, root, source, errors)) return;
+
+    push_environment(lua);
+    push_entity(lua, entity);
+    lua_setfield(lua, -2, "entity");
+    lua_pushvalue(lua, -1);
+    host.environments[key] = luaL_ref(lua, LUA_REGISTRYINDEX);
+    lua_setupvalue(lua, -2, 1);
+    instance.failed = !protected_call(0, host.world->name(entity), errors);
+    call(entity, "start", 0, errors);
+}
+
+void Scripts::Impl::stop_removed() {
+    for (auto it = instances.begin(); it != instances.end();) {
+        const Script* script = host.world->get<Script>(it->second.entity);
+        if (script != nullptr && script->source == it->second.source) {
+            ++it;
+            continue;
+        }
+        const auto environment = host.environments.find(it->first);
+        if (environment != host.environments.end()) {
+            luaL_unref(lua, LUA_REGISTRYINDEX, environment->second);
+            host.environments.erase(environment);
+        }
+        it = instances.erase(it);
+    }
+}
+
+Scripts::Scripts(World& world, Physics& physics, const Input& input, std::filesystem::path root,
+                 uint32_t seed)
+    : impl_(std::make_unique<Impl>()) {
+    impl_->host.world = &world;
+    impl_->host.physics = &physics;
+    impl_->host.input = &input;
+    impl_->root = std::move(root);
+    // A fixed hash seed keeps table order the same on every run.
+    impl_->lua = lua_newstate(allocate, nullptr, 1);
+    if (impl_->lua == nullptr) throw std::bad_alloc();
+    *static_cast<Host**>(lua_getextraspace(impl_->lua)) = &impl_->host;
+    lua_pushcfunction(impl_->lua, open_libraries);
+    if (lua_pcall(impl_->lua, 0, 0, 0) != LUA_OK) throw std::bad_alloc();
+
+    lua_getglobal(impl_->lua, "math");
+    lua_getfield(impl_->lua, -1, "randomseed");
+    lua_pushinteger(impl_->lua, static_cast<lua_Integer>(seed));
+    lua_call(impl_->lua, 1, 0);
+    lua_pop(impl_->lua, 1);
+}
+
+Scripts::~Scripts() {
+    lua_close(impl_->lua);
+}
+
+void Scripts::update(uint64_t tick, float dt, Errors& errors) {
+    lua_State* lua = impl_->lua;
+    World& world = *impl_->host.world;
+    lua_getglobal(lua, "time");
+    lua_pushinteger(lua, static_cast<lua_Integer>(tick));
+    lua_setfield(lua, -2, "tick");
+    lua_pushnumber(lua, static_cast<lua_Number>(dt));
+    lua_setfield(lua, -2, "dt");
+    lua_pushnumber(lua, static_cast<lua_Number>(tick) * static_cast<lua_Number>(dt));
+    lua_setfield(lua, -2, "seconds");
+    lua_pop(lua, 1);
+
+    impl_->stop_removed();
+    std::vector<Entity> scripted;
+    for (const Entity entity : world.entities()) {
+        if (world.get<Script>(entity) != nullptr) scripted.push_back(entity);
+    }
+    // Every script starts before any of them updates, so they can rely on each other.
+    for (const Entity entity : scripted) {
+        const Script* script = world.get<Script>(entity);
+        if (script != nullptr && !impl_->instances.contains(pack(entity))) {
+            impl_->start(entity, std::string(script->source), errors);
+        }
+    }
+    for (const Entity entity : scripted) {
+        if (!world.alive(entity)) continue;
+        lua_pushnumber(lua, static_cast<lua_Number>(dt));
+        impl_->call(entity, "update", 1, errors);
+    }
+}
+
+void Scripts::collide(Entity a, Entity b, Errors& errors) {
+    for (const auto& [self, other] : {std::pair(a, b), std::pair(b, a)}) {
+        // An earlier collision handler may have destroyed either one.
+        if (!impl_->host.world->alive(a) || !impl_->host.world->alive(b)) return;
+        push_entity(impl_->lua, other);
+        impl_->call(self, "on_collision", 1, errors);
+    }
+}
+
+void Scripts::run_test(const std::string& path, const std::string& function,
+                       const std::function<void(Errors&)>& step, Input& keys, Errors& errors) {
+    lua_State* lua = impl_->lua;
+    if (!load_chunk(lua, impl_->root, path, errors)) return;
+    impl_->host.step = &step;
+    impl_->host.keys = &keys;
+    push_environment(lua);
+    for (const ScriptFunction& available : kTestFunctions) {
+        lua_pushcfunction(lua, available.function);
+        lua_setfield(lua, -2, available.name);
+    }
+    lua_pushvalue(lua, -1);
+    lua_insert(lua, 1);
+    lua_setupvalue(lua, -2, 1);
+    if (impl_->protected_call(0, function, errors)) {
+        lua_getfield(lua, 1, function.c_str());
+        impl_->protected_call(0, function, errors);
+    }
+    lua_settop(lua, 0);
+    impl_->host.step = nullptr;
+    impl_->host.keys = nullptr;
+}
+
+std::vector<std::string> Scripts::take_log() {
+    return std::exchange(impl_->host.log, {});
+}
+
+void check_script(const std::filesystem::path& root, const std::string& path, Errors& errors) {
+    lua_State* lua = lua_newstate(allocate, nullptr, 1);
+    if (lua == nullptr) throw std::bad_alloc();
+    load_chunk(lua, root, path, errors);
+    lua_close(lua);
+}
+
+std::vector<std::string> find_tests(const std::filesystem::path& root, const std::string& path,
+                                    Errors& errors) {
+    std::vector<std::string> names;
+    lua_State* lua = lua_newstate(allocate, nullptr, 1);
+    if (lua == nullptr) throw std::bad_alloc();
+    // The file only defines functions, so it runs here without a game.
+    Host none;
+    *static_cast<Host**>(lua_getextraspace(lua)) = &none;
+    lua_pushcfunction(lua, open_libraries);
+    if (lua_pcall(lua, 0, 0, 0) == LUA_OK && load_chunk(lua, root, path, errors)) {
+        push_environment(lua);
+        lua_pushvalue(lua, -1);
+        lua_insert(lua, 1);
+        lua_setupvalue(lua, -2, 1);
+        lua_sethook(lua, stop_long_script, LUA_MASKCOUNT, kMaxInstructions);
+        if (lua_pcall(lua, 0, 0, 0) != LUA_OK) {
+            errors.push_back(script_error(lua_tostring(lua, -1),
+                                          "outside of test functions, only define values"));
+        } else {
+            for (lua_pushnil(lua); lua_next(lua, 1) != 0; lua_pop(lua, 1)) {
+                if (lua_type(lua, -2) != LUA_TSTRING || !lua_isfunction(lua, -1)) continue;
+                const std::string name = lua_tostring(lua, -2);
+                if (name.starts_with("test_")) names.push_back(name);
+            }
+        }
+    }
+    lua_close(lua);
+    std::sort(names.begin(), names.end());
+    return names;
+}
+
+Json scripting_schema() {
+    Json functions = Json::object();
+    functions["log(...)"] = "Print values";
+    functions["vec3(x, y, z) -> vec3"] =
+        "Create a vector. Has x, y, z, the operators + - * / ==, and the methods length(), "
+        "normalized(), dot(v), and cross(v). Cannot be changed after creation";
+    describe(functions, kWorldFunctions);
+    describe(functions, kInputFunctions);
+    describe(functions, kPhysicsFunctions);
+    describe(functions, kEntityMethods);
+    Json test_functions = Json::object();
+    describe(test_functions, kTestFunctions);
+    return {
+        {"doc",
+         "Lua 5.5. A script is attached with the script component, and its global variables belong "
+         "to that entity"},
+        {"callbacks",
+         {{"start()", "Called once, before the first update"},
+          {"update(dt)", "Called every tick, before physics. dt is in seconds"},
+          {"on_collision(other)", "Called when this entity's collider starts touching another"}}},
+        {"values",
+         {{"entity", "The entity this script belongs to"},
+          {"entity.<component>.<field>",
+           "Read or assign any component field, for example entity.transform.position. "
+           "entity.<component> is nil if the entity does not have it"},
+          {"entity.name, entity.parent, entity.alive, entity.world_position",
+           "Only parent can be assigned"},
+          {"time.tick, time.dt, time.seconds", "Current tick, tick length, and simulated time"},
+          {"shared", "A table that all scripts can use to share data"}}},
+        {"functions", std::move(functions)},
+        {"tests",
+         {{"doc",
+           "`kiln test` runs every function named test_* in files ending in .test.lua. Each one "
+           "gets "
+           "a freshly loaded main scene and can use everything scripts can, plus these functions"},
+          {"functions", std::move(test_functions)}}},
+        {"libraries", "math, string, table, and utf8 from standard Lua. math.random is seeded"},
+        {"keys", key_names()}};
+}
+
+}  // namespace kiln

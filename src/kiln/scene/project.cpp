@@ -22,23 +22,6 @@ T load_struct(const fs::path& path, const StructType& type, Errors& errors) {
     return value;
 }
 
-// Files below the root with this suffix, as sorted paths relative to it.
-std::vector<std::string> files_with_suffix(const fs::path& root, std::string_view suffix) {
-    std::vector<std::string> found;
-    std::error_code error;
-    for (auto it = fs::recursive_directory_iterator(root, error);
-         !error && it != fs::recursive_directory_iterator(); it.increment(error)) {
-        const std::string name = it->path().filename().string();
-        if (it->is_directory() && name.starts_with('.')) {
-            it.disable_recursion_pending();
-        } else if (it->is_regular_file() && name.ends_with(suffix)) {
-            found.push_back(it->path().lexically_relative(root).generic_string());
-        }
-    }
-    std::sort(found.begin(), found.end());
-    return found;
-}
-
 void check_components(const fs::path& root, const World& world, Entity entity, const Json& json,
                       const JsonDocument& document, Errors& errors) {
     if (const Mesh* mesh = world.get<Mesh>(entity)) {
@@ -54,6 +37,17 @@ void check_components(const fs::path& root, const World& world, Entity entity, c
                 document.error(at, "material \"" + mesh->material + "\" does not exist",
                                suggest(mesh->material, files_with_suffix(root, kMaterialSuffix))));
         }
+    }
+    if (const Script* script = world.get<Script>(entity)) {
+        if (!script->source.empty() && !fs::is_regular_file(root / script->source)) {
+            errors.push_back(
+                document.error(json["script"], "script \"" + script->source + "\" does not exist",
+                               suggest(script->source, files_with_suffix(root, ".lua"))));
+        }
+    }
+    if (world.get<RigidBody>(entity) != nullptr && world.get<Collider>(entity) == nullptr) {
+        errors.push_back(document.error(json["rigid_body"], "a rigid_body needs a collider",
+                                        "add a collider component to this entity"));
     }
     if (const Camera* camera = world.get<Camera>(entity)) {
         if (camera->far_plane <= camera->near_plane) {
@@ -108,6 +102,22 @@ void read_parent(World& world, Entity entity, const Json& json, const JsonDocume
 }
 
 }  // namespace
+
+std::vector<std::string> files_with_suffix(const fs::path& root, std::string_view suffix) {
+    std::vector<std::string> found;
+    std::error_code error;
+    for (auto it = fs::recursive_directory_iterator(root, error);
+         !error && it != fs::recursive_directory_iterator(); it.increment(error)) {
+        const std::string name = it->path().filename().string();
+        if (it->is_directory() && name.starts_with('.')) {
+            it.disable_recursion_pending();
+        } else if (it->is_regular_file() && name.ends_with(suffix)) {
+            found.push_back(it->path().lexically_relative(root).generic_string());
+        }
+    }
+    std::sort(found.begin(), found.end());
+    return found;
+}
 
 const StructType& project_type() {
     static const StructType type =

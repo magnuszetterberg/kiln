@@ -17,6 +17,7 @@ struct Transform {
     glm::vec3 rotation{0.0f};
     glm::vec3 scale{1.0f};
 
+    bool operator==(const Transform&) const = default;
     glm::mat4 matrix() const;
 };
 
@@ -47,6 +48,35 @@ struct Light {
 struct Environment {
     glm::vec3 color{1.0f};
     float intensity = 1.0f;
+};
+
+enum class ColliderShape { kBox, kSphere, kCapsule };
+
+struct Collider {
+    ColliderShape shape = ColliderShape::kBox;
+    glm::vec3 size{1.0f};
+    float radius = 0.5f;
+    float height = 2.0f;
+    float friction = 0.5f;
+    float bounce = 0.0f;
+    bool sensor = false;
+
+    bool operator==(const Collider&) const = default;
+};
+
+enum class BodyType { kDynamic, kKinematic, kStatic };
+
+struct RigidBody {
+    BodyType type = BodyType::kDynamic;
+    float mass = 1.0f;
+    float gravity = 1.0f;
+    bool lock_rotation = false;
+
+    bool operator==(const RigidBody&) const = default;
+};
+
+struct Script {
+    std::string source;
 };
 
 struct ComponentType {

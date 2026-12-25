@@ -42,6 +42,8 @@ endforeach()
 add_library(kiln STATIC
     ${KILN_SHADER_HEADERS}
     src/kiln/cli/cli.cpp
+    src/kiln/cli/command.cpp
+    src/kiln/cli/render_commands.cpp
     src/kiln/core/json.cpp
     src/kiln/core/text.cpp
     src/kiln/render/geometry.cpp
@@ -55,10 +57,15 @@ add_library(kiln STATIC
     src/kiln/scene/project.cpp
     src/kiln/scene/struct_type.cpp
     src/kiln/scene/world.cpp
+    src/kiln/sim/input.cpp
+    src/kiln/sim/lua_vec3.cpp
+    src/kiln/sim/physics.cpp
+    src/kiln/sim/scripts.cpp
+    src/kiln/sim/simulation.cpp
     $<IF:$<BOOL:${WIN32}>,src/kiln/platform/dynamic_library_windows.cpp,src/kiln/platform/dynamic_library_posix.cpp>)
 target_include_directories(kiln PUBLIC src PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_compile_definitions(kiln PUBLIC GLM_FORCE_DEPTH_ZERO_TO_ONE)
-target_link_libraries(kiln PUBLIC nvrhi glm::glm json PRIVATE nvrhi_vk stb Vulkan::Headers kiln_warnings ${CMAKE_DL_LIBS})
+target_link_libraries(kiln PUBLIC nvrhi glm::glm json PRIVATE nvrhi_vk stb Jolt lua Vulkan::Headers kiln_warnings ${CMAKE_DL_LIBS})
 if(WIN32)
     target_compile_definitions(kiln PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 endif()
@@ -73,10 +80,18 @@ add_executable(kiln_tests
     tests/cli_test.cpp
     tests/gpu_device_test.cpp
     tests/renderer_test.cpp
-    tests/scene_test.cpp)
+    tests/scene_test.cpp
+    tests/simulation_test.cpp)
 target_link_libraries(kiln_tests PRIVATE kiln doctest Vulkan::Headers kiln_warnings)
 # One ctest entry per file, so they run in parallel.
-foreach(name cli gpu_device renderer scene)
+foreach(name cli gpu_device renderer scene simulation)
     add_test(NAME ${name} COMMAND kiln_tests --source-file=*${name}_test.cpp)
     set_tests_properties(${name} PROPERTIES TIMEOUT 120 FAIL_REGULAR_EXPRESSION "test cases: +0 ")
+endforeach()
+
+# The sample games are tested through the same command that agents use.
+foreach(game blocks)
+    add_test(NAME game_${game}
+        COMMAND kiln_cli test --project ${CMAKE_CURRENT_SOURCE_DIR}/games/${game})
+    set_tests_properties(game_${game} PROPERTIES TIMEOUT 120)
 endforeach()

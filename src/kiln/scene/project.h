@@ -4,6 +4,8 @@
 #include <glm/glm.hpp>
 #include <memory>
 #include <string>
+#include <string_view>
+#include <vector>
 
 #include "kiln/core/json.h"
 #include "kiln/scene/struct_type.h"
@@ -39,6 +41,11 @@ ProjectSettings load_project(const std::filesystem::path& root, Errors& errors);
 Material load_material(const std::filesystem::path& path, Errors& errors);
 std::unique_ptr<World> load_scene(const std::filesystem::path& root,
                                   const std::filesystem::path& path, Errors& errors);
+
+// Files below the root whose names end like this, as sorted paths relative to it. Skips hidden
+// folders.
+std::vector<std::string> files_with_suffix(const std::filesystem::path& root,
+                                           std::string_view suffix);
 
 Json scene_to_json(const World& world);
 Json entity_to_json(const World& world, Entity entity);
