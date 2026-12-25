@@ -1,0 +1,76 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "cube.glsl"
+
+// Averages a cube map the way a surface does. Each sample reads a smaller version of the map that
+// covers about as much of the sky as the sample stands for (Colbert and Krivanek 2007).
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform textureCube source;
+layout(set = 0, binding = 128) uniform sampler source_sampler;
+layout(set = 0, binding = 384, rgba16f) writeonly uniform image2DArray result;
+layout(push_constant) uniform Settings {
+    uint kind;
+    float roughness;    // for reflections
+    float source_size;  // width of the largest version of the source
+    float level;        // for copies
+} settings;
+
+const uint kCopy = 0;
+const uint kReflection = 1;
+const uint kSamples = 256;
+const float kPi = 3.14159265359;
+
+// Evenly spread points (Hammersley).
+vec2 sample_point(uint i) {
+    return vec2((float(i) + 0.5) / float(kSamples), float(bitfieldReverse(i)) * 2.3283064365e-10);
+}
+
+void main() {
+    const ivec3 texel = ivec3(gl_GlobalInvocationID);
+    const ivec2 size = imageSize(result).xy;
+    if (any(greaterThanEqual(texel.xy, size))) return;
+    const vec3 normal = cube_direction(vec2(texel.xy) + 0.5, texel.z, float(size.x));
+    if (settings.kind == kCopy) {
+        // One level down, the center of a texel lies between four others, so this averages them.
+        const vec3 value =
+            textureLod(samplerCube(source, source_sampler), normal, settings.level).rgb;
+        imageStore(result, texel, vec4(value, 1.0));
+        return;
+    }
+
+    const vec3 helper = abs(normal.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+    const vec3 tangent = normalize(cross(helper, normal));
+    const vec3 bitangent = cross(normal, tangent);
+    const float texel_angle = 4.0 * kPi / (6.0 * settings.source_size * settings.source_size);
+    const float alpha = max(settings.roughness * settings.roughness, 0.002);
+    vec3 sum = vec3(0.0);
+    float weights = 0.0;
+    for (uint i = 0; i < kSamples; ++i) {
+        const vec2 point = sample_point(i);
+        const float angle = 2.0 * kPi * point.y;
+        float cosine;
+        float density;
+        float weight = 1.0;
+        if (settings.kind == kReflection) {
+            // Directions of GGX microfacets, seen straight on, and what they reflect.
+            const float a2 = alpha * alpha;
+            const float half2 = (1.0 - point.x) / (1.0 + (a2 - 1.0) * point.x);
+            const float d = half2 * (a2 - 1.0) + 1.0;
+            cosine = 2.0 * half2 - 1.0;
+            density = a2 / (kPi * d * d) / 4.0;
+            weight = cosine;
+        } else {
+            cosine = sqrt(1.0 - point.x);
+            density = cosine / kPi;
+        }
+        if (cosine <= 0.0) continue;
+        const float sine = sqrt(max(1.0 - cosine * cosine, 0.0));
+        const vec3 direction = tangent * (sine * cos(angle)) + bitangent * (sine * sin(angle)) +
+                               normal * cosine;
+        const float sample_angle = 1.0 / (float(kSamples) * density);
+        const float level = max(0.5 * log2(sample_angle / texel_angle) + 1.0, 0.0);
+        sum += textureLod(samplerCube(source, source_sampler), direction, level).rgb * weight;
+        weights += weight;
+    }
+    imageStore(result, texel, vec4(sum / weights, 1.0));
+}

@@ -1,6 +1,7 @@
 #include "kiln/render/render_scene.h"
 
 #include <algorithm>
+#include <glm/gtc/matrix_transform.hpp>
 #include <map>
 
 namespace kiln {
@@ -16,10 +17,25 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
     scene.camera = *world.get<Camera>(cameras.front());
     scene.camera_world = world.world_matrix(cameras.front());
 
-    for (const Entity entity : world.with<Environment>()) {
-        const Environment& environment = *world.get<Environment>(entity);
-        scene.environment += environment.color * environment.intensity;
-        scene.occlusion_radius = std::max(scene.occlusion_radius, environment.occlusion_radius);
+    if (const std::vector<Entity> found = world.with<Environment>(); !found.empty()) {
+        const Environment& environment = *world.get<Environment>(found.front());
+        scene.environment = environment.color * environment.intensity;
+        scene.occlusion_radius = environment.occlusion_radius;
+        if (!environment.image.empty()) {
+            scene.sky = assets.sky(environment.image, environment.sun, errors);
+            scene.sky_rotation = environment.rotation;
+        }
+        if (scene.sky != nullptr && scene.sky->sun) {
+            const Sky::Sun& sun = *scene.sky->sun;
+            Light light;
+            light.color = sun.color * scene.environment;
+            light.angle = sun.angle;
+            light.shadow_distance = environment.sun_shadow_distance;
+            const glm::mat4 turn = glm::rotate(glm::mat4(1.0f), glm::radians(scene.sky_rotation),
+                                               glm::vec3(0.0f, 1.0f, 0.0f));
+            scene.lights.push_back(
+                {light, glm::vec3(0.0f), -glm::vec3(turn * glm::vec4(sun.direction, 0.0f))});
+        }
     }
 
     scene.materials.emplace_back();

@@ -82,6 +82,18 @@ std::vector<ComponentType> make_component_types() {
             .field(&Environment::occlusion_radius, "occlusion_radius",
                    "Surfaces closer than this many meters darken each other. 0 turns this off",
                    {.min = 0.0f})
+            .field(
+                &Environment::image, "image",
+                "Path of an .hdr panorama, such as those from polyhaven.com. Multiplied by color "
+                "and intensity. Its middle is toward -Z")
+            .field(&Environment::rotation, "rotation",
+                   "Turns the image around the vertical axis, in degrees")
+            .field(
+                &Environment::sun, "sun",
+                "If the image shows a sun, replace it with a directional light, so that it casts "
+                "shadows")
+            .field(&Environment::sun_shadow_distance, "sun_shadow_distance",
+                   "How far from the camera the sun's shadows reach, in meters", {.min = 1.0f})
             .build()));
     types.push_back(component<Collider>(
         StructBuilder<Collider>("collider",

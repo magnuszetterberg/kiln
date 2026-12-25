@@ -9,12 +9,13 @@
 
 #include "kiln/assets/clip.h"
 #include "kiln/assets/model.h"
+#include "kiln/assets/sky.h"
 #include "kiln/core/result.h"
 
 namespace kiln {
 
-// Keeps the materials, images, models, and sounds of a project in memory, and loads a file again
-// when it changes.
+// Keeps the materials, images, models, sounds, and skies of a project in memory, and loads a file
+// again when it changes.
 class AssetCache {
 public:
     struct LoadedModel {
@@ -33,6 +34,9 @@ public:
     // Null if the file cannot be loaded.
     std::shared_ptr<const Clip> clip(const std::string& path, Errors& errors);
 
+    // Null if the file cannot be loaded.
+    std::shared_ptr<const Sky> sky(const std::string& path, bool separate_sun, Errors& errors);
+
     // The parts of every loaded model. Only changes when a model is loaded.
     const std::vector<std::shared_ptr<const Geometry>>& meshes() const { return meshes_; }
 
@@ -49,6 +53,10 @@ private:
     template <typename T>
     bool outdated(const std::string& path, Entry<T>& entry) const;
     std::shared_ptr<const Texture> texture(const std::string& path, TextureUse use, Errors& errors);
+    // Loads the file if needed, and returns the newest version that worked, or null.
+    template <typename T, typename Load>
+    std::shared_ptr<const T> shared(const std::string& path, Entry<std::shared_ptr<const T>>& entry,
+                                    Load load, Errors& errors);
     void report(const Errors& found, bool has_working_version, Errors& errors);
 
     std::filesystem::path root_;
@@ -56,6 +64,7 @@ private:
     std::map<std::pair<std::string, TextureUse>, Entry<std::shared_ptr<const Texture>>> textures_;
     std::map<std::string, Entry<LoadedModel>> models_;
     std::map<std::string, Entry<std::shared_ptr<const Clip>>> clips_;
+    std::map<std::pair<std::string, bool>, Entry<std::shared_ptr<const Sky>>> skies_;
     std::vector<std::shared_ptr<const Geometry>> meshes_;
     std::vector<std::string> messages_;
 };

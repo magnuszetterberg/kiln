@@ -23,6 +23,8 @@ ShaderCode tonemap_frag();
 ShaderCode occlusion_frag();
 ShaderCode occlusion_blur_frag();
 ShaderCode shadow_vert();
+ShaderCode sky_project_comp();
+ShaderCode sky_filter_comp();
 ShaderCode ui_vert();
 ShaderCode ui_frag();
 

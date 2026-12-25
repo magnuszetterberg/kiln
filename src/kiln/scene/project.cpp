@@ -5,6 +5,7 @@
 
 #include "kiln/assets/clip.h"
 #include "kiln/assets/model.h"
+#include "kiln/assets/sky.h"
 #include "kiln/assets/texture.h"
 #include "kiln/core/text.h"
 
@@ -48,6 +49,14 @@ void check_components(const fs::path& root, const World& world, Entity entity, c
             errors.push_back(
                 document.error(json["script"], "script \"" + script->source + "\" does not exist",
                                suggest(script->source, files_with_suffix(root, ".lua"))));
+        }
+    }
+    if (const Environment* environment = world.get<Environment>(entity)) {
+        if (!environment->image.empty() &&
+            (!is_sky_file(environment->image) || !fs::is_regular_file(root / environment->image))) {
+            errors.push_back(document.error(
+                json["environment"], "there is no .hdr file \"" + environment->image + "\"",
+                suggest(environment->image, files_with_suffix(root, sky_suffixes()))));
         }
     }
     if (const AudioSource* source = world.get<AudioSource>(entity)) {
@@ -310,6 +319,10 @@ Errors validate_project(const fs::path& root) {
     for (const std::string& path : files_with_suffix(root, clip_suffixes())) {
         const auto clip = load_clip(root / path);
         if (!clip.ok()) errors.push_back(clip.error());
+    }
+    for (const std::string& path : files_with_suffix(root, sky_suffixes())) {
+        const auto sky = load_sky(root / path, false);
+        if (!sky.ok()) errors.push_back(sky.error());
     }
     std::vector<std::string> groups;
     for (const auto& [name, volume] : settings.audio_groups) groups.push_back(name);

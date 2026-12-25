@@ -49,11 +49,15 @@ struct Light {
     float shadow_distance = 100.0f;
 };
 
-// Light that arrives equally from every direction, and fills the background.
+// Light that arrives from every direction, and fills the background.
 struct Environment {
     glm::vec3 color{1.0f};
     float intensity = 1.0f;
     float occlusion_radius = 1.0f;
+    std::string image;
+    float rotation = 0.0f;
+    bool sun = true;
+    float sun_shadow_distance = 100.0f;
 };
 
 enum class ColliderShape { kBox, kSphere, kCapsule };

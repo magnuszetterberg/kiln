@@ -14,6 +14,7 @@
 #include "kiln/core/text.h"
 #include "kiln/render/shaders.h"
 #include "kiln/render/shadows.h"
+#include "kiln/render/sky_maps.h"
 
 namespace kiln {
 namespace {
@@ -28,6 +29,7 @@ struct FrameConstants {
     glm::vec2 target_size;
     glm::vec4 camera_right_occlusion_radius;
     glm::vec4 camera_up_pixel_scale;
+    glm::vec4 sky;
 };
 struct GpuInstance {
     glm::mat4 world;
@@ -111,7 +113,11 @@ constexpr const char* kPassNames[kPassCount] = {
 
 struct Renderer::Impl {
     Impl(GpuDevice& gpu_device, uint32_t target_width, uint32_t target_height)
-        : gpu(gpu_device), rhi(gpu_device.rhi()), width(target_width), height(target_height) {}
+        : gpu(gpu_device),
+          rhi(gpu_device.rhi()),
+          width(target_width),
+          height(target_height),
+          sky_maps(rhi) {}
 
     nvrhi::TextureHandle make_target(const char* name, nvrhi::Format format) const;
     nvrhi::ShaderHandle make_shader(const ShaderCode& code, nvrhi::ShaderType type) const;
@@ -124,7 +130,7 @@ struct Renderer::Impl {
     void make_passes();
     void bind();
     FrameConstants frame_constants(const RenderScene& scene);
-    void upload_scene(const RenderScene& scene);
+    void upload_scene(const RenderScene& scene, bool sky_changed);
     void make_shadow_maps(uint32_t count);
     void draw_shadows();
     void draw_meshes();
@@ -175,6 +181,7 @@ struct Renderer::Impl {
     nvrhi::TextureHandle shadow_maps;
     std::vector<nvrhi::FramebufferHandle> shadow_framebuffers;  // one per layer
     nvrhi::SamplerHandle shadow_sampler;
+    SkyMaps sky_maps;
     uint32_t shadow_view_count = 0;
     GrowingBuffer draws;
     GrowingBuffer quads{structured_buffer("ui", sizeof(UiQuad)), {}};
@@ -383,7 +390,8 @@ void Renderer::Impl::make_passes() {
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1),
          Item::Texture_SRV(2), Item::StructuredBuffer_SRV(3), Item::Texture_SRV(4),
          Item::StructuredBuffer_SRV(5), Item::Texture_SRV(6), Item::Texture_SRV(7),
-         Item::Sampler(0)},
+         Item::Texture_SRV(8), Item::Texture_SRV(9), Item::Texture_SRV(10), Item::Sampler(0),
+         Item::Sampler(1)},
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0)},
         {Item::VolatileConstantBuffer(0), Item::StructuredBuffer_SRV(0), Item::Texture_SRV(1)},
     };
@@ -483,7 +491,9 @@ void Renderer::Impl::bind() {
          Item::Texture_SRV(1, normal), Item::Texture_SRV(2, depth),
          Item::StructuredBuffer_SRV(3, lights.handle), Item::Texture_SRV(4, shadow_maps),
          Item::StructuredBuffer_SRV(5, shadow_views.handle), Item::Texture_SRV(6, occlusion),
-         Item::Texture_SRV(7, surface_normal), Item::Sampler(0, shadow_sampler)},
+         Item::Texture_SRV(7, surface_normal), Item::Texture_SRV(8, sky_maps.background()),
+         Item::Texture_SRV(9, sky_maps.reflection()), Item::Texture_SRV(10, sky_maps.diffuse()),
+         Item::Sampler(0, shadow_sampler), Item::Sampler(1, sky_maps.sampler())},
         {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, hdr)},
         {Item::ConstantBuffer(0, frame_buffer), Item::StructuredBuffer_SRV(0, quads.handle),
          Item::Texture_SRV(1, glyphs)},
@@ -516,11 +526,13 @@ FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
         glm::vec4(glm::normalize(glm::vec3(scene.camera_world[0])), occlusion_radius);
     frame.camera_up_pixel_scale = glm::vec4(glm::normalize(glm::vec3(scene.camera_world[1])),
                                             0.5f * static_cast<float>(height) * projection[1][1]);
+    const float rotation = glm::radians(scene.sky_rotation);
+    frame.sky = {std::cos(rotation), std::sin(rotation), sky_maps.reflection_levels(), 0.0f};
     return frame;
 }
 
-void Renderer::Impl::upload_scene(const RenderScene& scene) {
-    bool replaced = false;
+void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
+    bool replaced = sky_changed;
     if (meshes.empty() || uploaded_meshes != scene.meshes) {
         upload_meshes(scene.meshes);
         replaced = true;
@@ -726,11 +738,11 @@ Result<std::unique_ptr<Renderer>> Renderer::create(GpuDevice& device, uint32_t w
     impl->make_targets();
     impl->make_texture_table();
     impl->make_passes();
-    for (const Pass& pass : impl->passes) {
-        if (!pass.pipeline) {
-            return Error{"cannot create a render pipeline on " + device.info().name,
-                         "update the GPU driver"};
-        }
+    const bool complete = std::all_of(std::begin(impl->passes), std::end(impl->passes),
+                                      [](const Pass& pass) { return pass.pipeline != nullptr; });
+    if (!complete || !impl->sky_maps.ready()) {
+        return Error{"cannot create a render pipeline on " + device.info().name,
+                     "update the GPU driver"};
     }
     return std::unique_ptr<Renderer>(new Renderer(std::move(impl)));
 }
@@ -742,9 +754,10 @@ void Renderer::render(const RenderScene& scene) {
     r.rhi->waitEventQuery(finished);
     r.rhi->resetEventQuery(finished);
     r.commands->open();
+    const bool sky_changed = r.sky_maps.update(r.commands, scene.sky);
     const FrameConstants frame = r.frame_constants(scene);
     r.commands->writeBuffer(r.frame_buffer, &frame, sizeof(frame));
-    r.upload_scene(scene);
+    r.upload_scene(scene, sky_changed);
     for (int i = 0; i < kPassCount; ++i) {
         const PassIndex index = static_cast<PassIndex>(i);
         r.rhi->resetTimerQuery(r.passes[i].timer);

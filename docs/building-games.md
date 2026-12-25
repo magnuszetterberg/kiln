@@ -112,6 +112,14 @@ A material can use `.png`, `.jpg`, `.tga`, and `.bmp` files:
 * The built-in meshes have UVs. In Sculta, add `| unwrap()` to a part that uses images
 * Images inside `.glb` files load by themselves
 
+## Sky
+
+`"environment": {"image": "sky.hdr"}` lights the scene with a panorama, which also shows as the background and in reflections. [Poly Haven](https://polyhaven.com/hdris) has free ones: download the `.hdr` version at 2K or 4K, not `.exr`.
+
+* If the image shows a sun, it becomes a directional light with shadows, so do not add another light for it. Set `sun` to false to turn this off
+* `rotation` turns the image, `intensity` changes its brightness, and `color` tints it
+* A scene uses only one `environment`
+
 ## Shadows
 
 Every light casts shadows unless its `shadows` is false, and every mesh blocks light unless its `casts_shadows` is false.

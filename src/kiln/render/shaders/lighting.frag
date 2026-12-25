@@ -27,7 +27,11 @@ layout(set = 0, binding = 4) uniform texture2DArray shadow_maps;
 layout(set = 0, binding = 5, std430) readonly buffer ShadowViews { ShadowView shadow_views[]; };
 layout(set = 0, binding = 6) uniform texture2D occlusion;
 layout(set = 0, binding = 7) uniform texture2D surface_normals;
+layout(set = 0, binding = 8) uniform textureCube sky_background;
+layout(set = 0, binding = 9) uniform textureCube sky_reflection;
+layout(set = 0, binding = 10) uniform textureCube sky_diffuse;
 layout(set = 0, binding = 128) uniform samplerShadow shadow_sampler;
+layout(set = 0, binding = 129) uniform sampler sky_sampler;
 
 #include "shadows.glsl"
 
@@ -72,11 +76,26 @@ float specular_visibility(float visibility, float roughness, float n_dot_v) {
     return clamp(pow(n_dot_v + visibility, power) - 1.0 + visibility, 0.0, 1.0);
 }
 
+vec3 sky_light(textureCube map, vec3 direction, float level) {
+    const vec3 turned = vec3(frame.sky.x * direction.x - frame.sky.y * direction.z, direction.y,
+                             frame.sky.y * direction.x + frame.sky.x * direction.z);
+    return frame.environment.rgb * textureLod(samplerCube(map, sky_sampler), turned, level).rgb;
+}
+
+// Rough surfaces reflect more from the side they face than a mirror would (Lagarde and de Rousiers
+// 2014).
+vec3 reflection_direction(vec3 normal, vec3 view, float roughness) {
+    const float smoothness = 1.0 - roughness * roughness;
+    const float mirror = smoothness * (sqrt(smoothness) + roughness * roughness);
+    return mix(normal, reflect(-view, normal), mirror);
+}
+
 void main() {
     const ivec2 pixel = ivec2(gl_FragCoord.xy);
     const float depth = texelFetch(depth_buffer, pixel, 0).r;
     if (depth == 0.0) {
-        out_radiance = vec4(frame.environment.rgb, 0.0);
+        const vec3 direction = world_position(gl_FragCoord.xy, 0.5) - frame.camera_position.xyz;
+        out_radiance = vec4(sky_light(sky_background, direction, 0.0), 0.0);
         return;
     }
     const vec3 position = world_position(gl_FragCoord.xy, depth);
@@ -97,13 +116,16 @@ void main() {
     const vec3 specular_scale =
         multiscatter_scale(surface.f0, specular_albedo_terms(surface.roughness, n_dot_v));
 
-    // The environment has the same radiance in every direction, so without occlusion this is exact.
     const float visibility = texelFetch(occlusion, pixel, 0).r;
     const vec3 diffuse_share =
         (1.0 - specular_share) * eon_albedo(surface.diffuse_color, surface.roughness, n_dot_v);
-    vec3 radiance = frame.environment.rgb *
-                    (specular_share * specular_visibility(visibility, surface.roughness, n_dot_v) +
-                     diffuse_share * bounced_visibility(visibility, surface.diffuse_color));
+    const vec3 reflected =
+        sky_light(sky_reflection, reflection_direction(surface.normal, view, surface.roughness),
+                  surface.roughness * (frame.sky.z - 1.0));
+    vec3 radiance = reflected * specular_share *
+                        specular_visibility(visibility, surface.roughness, n_dot_v) +
+                    sky_light(sky_diffuse, surface.normal, 0.0) * diffuse_share *
+                        bounced_visibility(visibility, surface.diffuse_color);
 
     for (uint i = 0; i < frame.light_count; ++i) {
         vec3 to_light;

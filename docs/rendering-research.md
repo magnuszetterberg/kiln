@@ -58,6 +58,14 @@ For each feature: what was considered, what was chosen and why, and its known li
 * **Two normals:** the G-buffer also stores the normal without bumps. Shadows and ambient occlusion use that one, because they need the real shape of the surface
 * **Limits:** images are not compressed on the GPU, so they take 4 to 8 times more memory than needed. At most 4096 at once. Only the first UV set is used, and glTF texture transforms are ignored. In .fbx files, metallic and roughness images are ignored
 
+## Light from a sky image
+
+* **Considered:** reading the image many times for every pixel, spherical harmonics ([GPU Gems 3](https://developer.nvidia.com/gpugems/GPUGems3/gpugems3_ch20.html)), and cube maps filtered in advance for each roughness ([Karis 2013](https://blog.selfshadow.com/publications/s2013-shading-course/karis/s2013_pbs_epic_notes_v2.pdf), [Manson and Sloan 2016](https://www.activision.com/cdn/research/paper_egsr.pdf))
+* **Chosen:** filtered cube maps, for both reflections and diffuse light. They cost two texture reads per pixel, and unlike spherical harmonics they do not ring around bright spots. The GPU makes them once, with 256 samples per texel that read smaller versions of the image ([Colbert and Krivanek 2007](https://history.siggraph.org/learning/real-time-shading-with-filtered-importance-sampling-by-colbert-and-krivanek))
+* **Our addition:** a sun in the image is found when loading, taken out, and added as a directional light with the same total light and size. An image alone cannot cast sharp shadows, and a tiny spot thousands of times brighter than the rest causes noise when filtering
+* **Verified:** against exact answers for a sky that changes linearly along each axis, and an even sky image gives the same result as a plain color
+* **Limits:** reflections assume a surface seen straight on, so they do not stretch at flat angles. Light from the sky enters closed rooms, apart from what ambient occlusion removes, until there is global illumination
+
 ## Tonemapping
 
 * **Considered:** Khronos PBR Neutral ([specification](https://github.com/KhronosGroup/ToneMapping)), AgX, and GT7 ([SIGGRAPH 2025 course](https://blog.selfshadow.com/publications/s2025-shading-course/pdi/s2025_pbs_pdi_slides.pdf))

@@ -1,12 +1,16 @@
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
+#include <functional>
+#include <numbers>
 #include <string>
 
 #include "kiln/assets/asset_cache.h"
 #include "kiln/assets/model.h"
+#include "kiln/assets/sky.h"
 #include "kiln/assets/tangents.h"
 #include "kiln/assets/texture.h"
 #include "kiln/core/text.h"
@@ -245,4 +249,73 @@ TEST_CASE("normal maps are the right way up on imported meshes") {
         CHECK(glm::dot(tangent, right) > 0.0f);
         CHECK(glm::dot(glm::cross(a.normal, tangent) * a.tangent.w, down) < 0.0f);
     }
+}
+
+namespace {
+
+// Writes a panorama in the .hdr format.
+void write_hdr(const std::filesystem::path& path, uint32_t width,
+               const std::function<glm::vec3(glm::vec3 direction)>& color) {
+    const uint32_t height = width / 2;
+    std::string file = "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y " + std::to_string(height) +
+                       " +X " + std::to_string(width) + "\n";
+    for (uint32_t y = 0; y < height; ++y) {
+        for (uint32_t x = 0; x < width; ++x) {
+            const glm::vec3 value = color(
+                kiln::sky_direction((static_cast<float>(x) + 0.5f) / static_cast<float>(width),
+                                    (static_cast<float>(y) + 0.5f) / static_cast<float>(height)));
+            int exponent = 0;
+            std::frexp(std::max({value.x, value.y, value.z}), &exponent);
+            for (int c = 0; c < 3; ++c) {
+                file += static_cast<char>(static_cast<int>(std::ldexp(value[c], 8 - exponent)));
+            }
+            file += static_cast<char>(exponent + 128);
+        }
+    }
+    REQUIRE_FALSE(kiln::write_file(path, file).has_value());
+}
+
+}  // namespace
+
+TEST_CASE("the sun is taken out of a sky, and nothing else is") {
+    const TempFolder folder;
+    const std::filesystem::path path = folder.path / "sky.hdr";
+    const glm::vec3 to_sun = glm::normalize(glm::vec3(1, 1, -1));
+    // 3 degrees wide, so that it covers a few pixels.
+    const float edge = std::cos(glm::radians(1.5f));
+    write_hdr(path, 1024, [&](glm::vec3 direction) {
+        return glm::dot(direction, to_sun) > edge ? glm::vec3(2000, 1600, 1000) : glm::vec3(0.5f);
+    });
+    const auto sky = kiln::load_sky(path, true);
+    REQUIRE_MESSAGE(sky.ok(), sky.error().message);
+    REQUIRE(sky.value()->sun.has_value());
+    const kiln::Sky::Sun& sun = *sky.value()->sun;
+    CHECK(glm::dot(sun.direction, to_sun) > std::cos(glm::radians(0.3f)));
+    CHECK(sun.angle == doctest::Approx(3.0f).epsilon(0.05));
+    const float solid_angle = 2.0f * std::numbers::pi_v<float> * (1.0f - edge);
+    CHECK(sun.color.x == doctest::Approx(2000.0f * solid_angle).epsilon(0.05));
+    CHECK(sun.color.z == doctest::Approx(1000.0f * solid_angle).epsilon(0.05));
+    float brightest = 0.0f;
+    for (const glm::vec3& pixel : sky.value()->pixels) brightest = std::max(brightest, pixel.x);
+    CHECK(brightest < 10.0f);
+
+    CHECK_FALSE(kiln::load_sky(path, false).value()->sun.has_value());
+    // A studio light is too large to be a sun.
+    write_hdr(path, 256, [&](glm::vec3 direction) {
+        return glm::vec3(glm::dot(direction, to_sun) > 0.9f ? 500.0f : 0.5f);
+    });
+    CHECK_FALSE(kiln::load_sky(path, true).value()->sun.has_value());
+}
+
+TEST_CASE("only panoramas can be used as a sky") {
+    const TempFolder folder;
+    REQUIRE_FALSE(kiln::write_file(folder.path / "a.hdr", "nothing").has_value());
+    CHECK_FALSE(kiln::load_sky(folder.path / "a.hdr", true).ok());
+    REQUIRE_FALSE(kiln::write_file(
+                      folder.path / "b.hdr",
+                      "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 2 +X 2\n" + std::string(16, '\x40'))
+                      .has_value());
+    const auto square = kiln::load_sky(folder.path / "b.hdr", true);
+    REQUIRE_FALSE(square.ok());
+    CHECK(square.error().hint.find("twice") != std::string::npos);
 }

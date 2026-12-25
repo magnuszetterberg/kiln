@@ -30,7 +30,10 @@ struct RenderScene {
 
     Camera camera;
     glm::mat4 camera_world{1.0f};
+    // Light from every direction, multiplied by the sky if there is one.
     glm::vec3 environment{0.0f};
+    std::shared_ptr<const Sky> sky;
+    float sky_rotation = 0.0f;  // degrees around Y
     float occlusion_radius = 0.0f;
     std::vector<Instance> instances;
     std::vector<std::shared_ptr<const Geometry>> meshes;

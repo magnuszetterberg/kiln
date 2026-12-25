@@ -1,0 +1,29 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "cube.glsl"
+
+// Turns a panorama into a cube map.
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform texture2D panorama;
+layout(set = 0, binding = 128) uniform sampler panorama_sampler;
+layout(set = 0, binding = 384, rgba16f) writeonly uniform image2DArray cube;
+
+const float kPi = 3.14159265359;
+const int kSamples = 4;  // in each direction
+
+void main() {
+    const ivec3 texel = ivec3(gl_GlobalInvocationID);
+    const ivec2 size = imageSize(cube).xy;
+    if (any(greaterThanEqual(texel.xy, size))) return;
+    vec3 sum = vec3(0.0);
+    for (int y = 0; y < kSamples; ++y) {
+        for (int x = 0; x < kSamples; ++x) {
+            const vec2 place = vec2(texel.xy) + (vec2(x, y) + 0.5) / float(kSamples);
+            const vec3 direction = cube_direction(place, texel.z, float(size.x));
+            const vec2 uv = vec2(atan(direction.x, -direction.z) / (2.0 * kPi) + 0.5,
+                                 acos(clamp(direction.y, -1.0, 1.0)) / kPi);
+            sum += textureLod(sampler2D(panorama, panorama_sampler), uv, 0.0).rgb;
+        }
+    }
+    imageStore(cube, texel, vec4(sum / float(kSamples * kSamples), 1.0));
+}

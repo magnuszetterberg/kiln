@@ -8,6 +8,8 @@
 #include "shaders/occlusion_blur.frag.h"
 #include "shaders/present.frag.h"
 #include "shaders/shadow.vert.h"
+#include "shaders/sky_filter.comp.h"
+#include "shaders/sky_project.comp.h"
 #include "shaders/tonemap.frag.h"
 #include "shaders/ui.frag.h"
 #include "shaders/ui.vert.h"
@@ -40,6 +42,12 @@ ShaderCode occlusion_blur_frag() {
 }
 ShaderCode shadow_vert() {
     return {"shadow.vert", k_shadow_vert, sizeof(k_shadow_vert)};
+}
+ShaderCode sky_project_comp() {
+    return {"sky_project.comp", k_sky_project_comp, sizeof(k_sky_project_comp)};
+}
+ShaderCode sky_filter_comp() {
+    return {"sky_filter.comp", k_sky_filter_comp, sizeof(k_sky_filter_comp)};
 }
 ShaderCode ui_vert() {
     return {"ui.vert", k_ui_vert, sizeof(k_ui_vert)};

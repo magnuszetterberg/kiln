@@ -529,3 +529,80 @@ TEST_CASE_FIXTURE(Fixture, "images can be swapped every frame") {
         }
     }
 }
+
+namespace {
+
+std::shared_ptr<kiln::Sky> make_sky(uint32_t width, glm::vec3 (*color)(glm::vec3 direction)) {
+    auto sky = std::make_shared<kiln::Sky>();
+    sky->width = width;
+    sky->height = width / 2;
+    for (uint32_t y = 0; y < sky->height; ++y) {
+        for (uint32_t x = 0; x < width; ++x) {
+            const float u = (static_cast<float>(x) + 0.5f) / static_cast<float>(width);
+            const float v = (static_cast<float>(y) + 0.5f) / static_cast<float>(sky->height);
+            sky->pixels.push_back(color(kiln::sky_direction(u, v)));
+        }
+    }
+    return sky;
+}
+
+}  // namespace
+
+// Each channel grows along one axis, which has known answers for backgrounds and surfaces.
+TEST_CASE_FIXTURE(Fixture, "a sky lights surfaces from the right directions") {
+    scene.environment = glm::vec3(1.0f);
+    scene.sky = make_sky(256, [](glm::vec3 direction) { return 1.0f + direction; });
+    const auto pixel = [](const kiln::FloatImage& image, uint32_t x, uint32_t y) {
+        return glm::vec3(image.at(x, y, 0), image.at(x, y, 1), image.at(x, y, 2));
+    };
+    const auto check = [](glm::vec3 value, glm::vec3 expected) {
+        for (int c = 0; c < 3; ++c)
+            CHECK(value[c] == doctest::Approx(expected[c]).epsilon(0.02).scale(1.0));
+    };
+    const kiln::FloatImage background = draw("hdr");
+    check(pixel(background, kCenter, kCenter), {1.0f, 1.0f, 0.0f});
+    const glm::vec3 corner = glm::normalize(glm::vec3(0.577f, 0.577f, -1.0f)) * 0.984f;
+    check(pixel(background, kSize - 1, 0), 1.0f + corner);
+
+    // A white cube turned to face the camera with its side toward +X and +Z.
+    scene.instances.push_back(
+        {glm::rotate(glm::mat4(2.0f), glm::radians(45.0f), glm::vec3(0, 1, 0)), kCube, 0});
+    scene.instances[0].world[3] = glm::vec4(-0.7f, 0, 0, 1);
+    kiln::TexturedMaterial& material = scene.materials[0];
+    material.base_color = glm::vec3(1.0f);
+    material.metallic = 0.0f;
+    material.roughness = 1.0f;
+    const float side = std::sqrt(0.5f);
+    // Light that arrives over a half-sphere follows the direction by two thirds.
+    const glm::vec3 diffuse = 1.0f + glm::vec3(side, 0, side) * 2.0f / 3.0f;
+    const glm::vec3 seen = pixel(draw("hdr"), kCenter, kCenter);
+    CHECK(seen.x == doctest::Approx(diffuse.x).epsilon(0.05));
+    CHECK(seen.y == doctest::Approx(1.0f).epsilon(0.05));
+
+    // A mirror at 45 degrees shows what is to the right.
+    material.metallic = 1.0f;
+    material.roughness = 0.0f;
+    scene.instances[0].world =
+        glm::rotate(glm::mat4(1.0f), glm::radians(45.0f), glm::vec3(0, 1, 0));
+    scene.instances[0].world[3] = glm::vec4(-0.3f, 0, 0, 1);
+    check(pixel(draw("hdr"), kCenter, kCenter), {2.0f, 1.0f, 1.0f});
+
+    // Turning the sky a quarter to the left moves +X to -Z.
+    scene.instances.clear();
+    scene.sky_rotation = 90.0f;
+    check(pixel(draw("hdr"), kCenter, kCenter), {2.0f, 1.0f, 1.0f});
+}
+
+TEST_CASE_FIXTURE(Fixture, "an even sky image is the same as a plain color") {
+    scene.environment = glm::vec3(0.5f);
+    scene.sky = make_sky(64, [](glm::vec3) { return glm::vec3(1.0f); });
+    scene.instances.push_back({glm::mat4(1.0f), kSphere, 0});
+    scene.materials[0].base_color = glm::vec3(1.0f);
+    for (const float roughness : {0.0f, 0.5f, 1.0f}) {
+        scene.materials[0].roughness = roughness;
+        const kiln::FloatImage hdr = draw("hdr");
+        for (uint32_t x = 0; x < kSize; ++x) {
+            REQUIRE(hdr.at(x, kCenter, 0) == doctest::Approx(0.5).epsilon(0.01));
+        }
+    }
+}
