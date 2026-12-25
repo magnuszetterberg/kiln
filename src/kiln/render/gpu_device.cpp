@@ -408,9 +408,9 @@ std::vector<std::string> GpuDevice::messages() const {
 Result<Image> GpuDevice::read_texture(nvrhi::ITexture* texture) {
     const nvrhi::TextureDesc& source = texture->getDesc();
     const nvrhi::FormatInfo& format = nvrhi::getFormatInfo(source.format);
-    if (format.blockSize != 1 || format.hasDepth || format.hasStencil) {
+    if (format.blockSize != 1 || format.hasStencil) {
         return Error{std::string("cannot read back texture format ") + format.name,
-                     "copy it to an uncompressed color texture first"};
+                     "copy it to an uncompressed texture without stencil first"};
     }
 
     nvrhi::TextureDesc desc;

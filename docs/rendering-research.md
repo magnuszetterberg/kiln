@@ -1,0 +1,46 @@
+# Rendering research log
+
+For each feature: what was considered, what was chosen and why, and its known limits.
+
+## Shading architecture
+
+* **Considered:** visibility buffer ([Engel, Triangle Visibility Buffer](https://de.slideshare.net/WolfgangEngel/triangle-visibility-buffer)), deferred, and clustered forward ([Khronos comparison](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Advanced_Topics/Forward_ForwardPlus_Deferred.html))
+* **Chosen:** deferred shading. Meshes are drawn with vertex pulling and indirect draws, grouped by mesh
+* **Why:** shading cost does not depend on scene complexity, and depth, normals, and albedo exist as targets that agents can capture and later passes (ambient occlusion, reflections) need. A visibility buffer mainly wins with very dense geometry, which Kiln cannot import yet
+* **Limits:** no GPU culling yet. Every light is evaluated for every pixel, so many lights are slow until lights are clustered. Transparency needs a separate forward pass
+* **Revisit:** compare against a visibility buffer, with measurements, once mesh import exists
+
+## Depth
+
+* **Chosen:** 32-bit float depth, with 1 at the near plane and 0 at the far plane. This spreads float precision evenly over distance
+
+## Diffuse reflection
+
+* **Considered:** Lambert, Oren-Nayar, and EON ([Portsmouth, Kutz, and Hill 2025](https://arxiv.org/abs/2410.18026))
+* **Chosen:** EON. It handles rough surfaces, conserves energy, and has a cheap closed form
+* **Limits:** uses the material's one roughness value for both diffuse and specular
+
+## Specular reflection
+
+* **Chosen:** GGX with height-correlated Smith visibility, plus energy compensation ([Turquin 2019](https://blog.selfshadow.com/publications/turquin/ms_comp_final.pdf)). The reflected share is approximated without a lookup texture ([Karis 2014](https://www.unrealengine.com/en-US/blog/physically-based-shading-on-mobile))
+* **Verified:** a white sphere in uniform light stays within 1% of the background at all tested roughness values, for metals and non-metals
+* **Limits:** the closed-form approximation is less exact than a lookup texture for individual directional lights
+
+## Light falloff
+
+* **Chosen:** inverse square, faded to zero at the light's range ([Karis 2013](https://blog.selfshadow.com/publications/s2013-shading-course/karis/s2013_pbs_epic_notes_v2.pdf))
+
+## Tonemapping
+
+* **Considered:** Khronos PBR Neutral ([specification](https://github.com/KhronosGroup/ToneMapping)), AgX, and GT7 ([SIGGRAPH 2025 course](https://blog.selfshadow.com/publications/s2025-shading-course/pdi/s2025_pbs_pdi_slides.pdf))
+* **Chosen:** PBR Neutral. Colors come out as authored, so an agent can predict what a material value will look like
+* **Limits:** very bright saturated colors fade less gracefully than with AgX or GT7
+
+## Measurements
+
+First renderer, 6-object scene with 2 lights at 960x540, one frame, GPU time in milliseconds:
+
+| GPU | G-buffer | Lighting | Tonemap |
+|---|---|---|---|
+| GeForce GTX 1080 | 0.036 | 0.042 | 0.014 |
+| UHD Graphics 770 | 0.43 | 0.81 | 0.21 |

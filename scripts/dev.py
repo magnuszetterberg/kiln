@@ -33,7 +33,7 @@ def build(name, compiler=None, jobs=None, log=None):
 
 
 def test(name, log=None):
-    return run(["ctest", "--test-dir", str(BUILD / name), "--output-on-failure"], log)
+    return run(["ctest", "--test-dir", str(BUILD / name), "--output-on-failure", "-j", "4"], log)
 
 
 def sources():

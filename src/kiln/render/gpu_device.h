@@ -46,7 +46,7 @@ public:
     nvrhi::IDevice* rhi() const;
     const GpuInfo& info() const;
 
-    // Copies mip 0 of a color texture to the CPU. Waits for the GPU.
+    // Copies mip 0 of a texture to the CPU. Waits for the GPU.
     Result<Image> read_texture(nvrhi::ITexture* texture);
 
     // Errors and warnings reported by Vulkan and NVRHI since creation.

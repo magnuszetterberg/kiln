@@ -32,6 +32,7 @@ Test settings: `KILN_TEST_DEVICE=<part of name>` picks the GPU, and `KILN_TEST_V
 * C++20, no compiler extensions, warnings are errors
 * Types are `PascalCase`; functions and variables are `snake_case`; constants are `kPascalCase`; private members end in `_`
 * Formatting is defined by `.clang-format`
+* Shaders are GLSL in `src/kiln/render/shaders`, compiled into the library at build time. Record rendering choices in `docs/rendering-research.md`
 * Functions that can fail return `Result<T>`. An `Error` says what failed and how to fix it. Kiln code does not throw
 * Comments explain why, not what
 * Rendering tests must end with no validation messages

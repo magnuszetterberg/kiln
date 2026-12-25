@@ -1,0 +1,24 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+
+namespace kiln {
+
+// SPIR-V compiled from src/kiln/render/shaders at build time.
+struct ShaderCode {
+    const char* name;
+    const uint32_t* words;
+    size_t size;  // in bytes
+};
+
+namespace shaders {
+
+ShaderCode gbuffer_vert();
+ShaderCode gbuffer_frag();
+ShaderCode fullscreen_vert();
+ShaderCode lighting_frag();
+ShaderCode tonemap_frag();
+
+}  // namespace shaders
+}  // namespace kiln

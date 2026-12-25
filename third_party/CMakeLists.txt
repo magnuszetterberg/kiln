@@ -50,3 +50,9 @@ add_library(json INTERFACE)
 target_include_directories(json SYSTEM INTERFACE json/single_include)
 # Lets errors point at the line a value came from.
 target_compile_definitions(json INTERFACE JSON_DIAGNOSTIC_POSITIONS=1)
+
+add_library(stb STATIC EXCLUDE_FROM_ALL stb/stb_impl.c)
+target_include_directories(stb SYSTEM PUBLIC stb)
+if(UNIX)
+    target_link_libraries(stb PUBLIC m)
+endif()

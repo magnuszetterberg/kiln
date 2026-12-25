@@ -96,9 +96,9 @@ TEST_CASE("HDR values above one survive readback") {
     check_no_messages(*device);
 }
 
-TEST_CASE("reading a depth texture fails with a hint") {
+TEST_CASE("reading a stencil texture fails with a hint") {
     auto device = make_device();
-    auto target = make_target(*device, 4, 4, nvrhi::Format::D32);
+    auto target = make_target(*device, 4, 4, nvrhi::Format::D32S8);
     auto image = device->read_texture(target);
     REQUIRE_FALSE(image.ok());
     CHECK(image.error().message.find("D32") != std::string::npos);

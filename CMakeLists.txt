@@ -21,20 +21,44 @@ else()
     target_compile_options(kiln_warnings INTERFACE -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Werror)
 endif()
 
+find_program(KILN_GLSLANG NAMES glslangValidator glslang REQUIRED
+    DOC "Shader compiler, from the glslang-tools package or the Vulkan SDK")
+set(KILN_SHADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src/kiln/render/shaders)
+set(KILN_SHADER_HEADERS)
+foreach(shader gbuffer.vert gbuffer.frag fullscreen.vert lighting.frag tonemap.frag)
+    set(header ${CMAKE_CURRENT_BINARY_DIR}/generated/shaders/${shader}.h)
+    string(REPLACE "." "_" variable k_${shader})
+    add_custom_command(
+        OUTPUT ${header}
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/generated/shaders
+        COMMAND ${KILN_GLSLANG} -V --target-env vulkan1.3 -I${KILN_SHADER_DIR}
+                --vn ${variable} --depfile ${header}.d -o ${header} ${KILN_SHADER_DIR}/${shader}
+        DEPENDS ${KILN_SHADER_DIR}/${shader}
+        DEPFILE ${header}.d
+        VERBATIM)
+    list(APPEND KILN_SHADER_HEADERS ${header})
+endforeach()
+
 add_library(kiln STATIC
+    ${KILN_SHADER_HEADERS}
     src/kiln/cli/cli.cpp
     src/kiln/core/json.cpp
     src/kiln/core/text.cpp
+    src/kiln/render/geometry.cpp
     src/kiln/render/gpu_device.cpp
+    src/kiln/render/image_io.cpp
+    src/kiln/render/render_scene.cpp
+    src/kiln/render/renderer.cpp
+    src/kiln/render/shaders.cpp
     src/kiln/render/vulkan_dispatcher.cpp
     src/kiln/scene/components.cpp
     src/kiln/scene/project.cpp
     src/kiln/scene/struct_type.cpp
     src/kiln/scene/world.cpp
     $<IF:$<BOOL:${WIN32}>,src/kiln/platform/dynamic_library_windows.cpp,src/kiln/platform/dynamic_library_posix.cpp>)
-target_include_directories(kiln PUBLIC src)
+target_include_directories(kiln PUBLIC src PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_compile_definitions(kiln PUBLIC GLM_FORCE_DEPTH_ZERO_TO_ONE)
-target_link_libraries(kiln PUBLIC nvrhi glm::glm json PRIVATE nvrhi_vk Vulkan::Headers kiln_warnings ${CMAKE_DL_LIBS})
+target_link_libraries(kiln PUBLIC nvrhi glm::glm json PRIVATE nvrhi_vk stb Vulkan::Headers kiln_warnings ${CMAKE_DL_LIBS})
 if(WIN32)
     target_compile_definitions(kiln PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 endif()
@@ -48,7 +72,11 @@ add_executable(kiln_tests
     tests/main.cpp
     tests/cli_test.cpp
     tests/gpu_device_test.cpp
+    tests/renderer_test.cpp
     tests/scene_test.cpp)
 target_link_libraries(kiln_tests PRIVATE kiln doctest Vulkan::Headers kiln_warnings)
-add_test(NAME kiln_tests COMMAND kiln_tests)
-set_tests_properties(kiln_tests PROPERTIES TIMEOUT 120)
+# One ctest entry per file, so they run in parallel.
+foreach(name cli gpu_device renderer scene)
+    add_test(NAME ${name} COMMAND kiln_tests --source-file=*${name}_test.cpp)
+    set_tests_properties(${name} PROPERTIES TIMEOUT 120 FAIL_REGULAR_EXPRESSION "test cases: +0 ")
+endforeach()

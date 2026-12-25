@@ -24,6 +24,7 @@ struct Camera {
     float fov = 60.0f;
     float near_plane = 0.1f;
     float far_plane = 1000.0f;
+    float exposure = 0.0f;
 };
 
 struct Mesh {
@@ -40,6 +41,12 @@ struct Light {
     float range = 10.0f;
     float inner_angle = 20.0f;
     float outer_angle = 30.0f;
+};
+
+// Light that arrives equally from every direction, and fills the background.
+struct Environment {
+    glm::vec3 color{1.0f};
+    float intensity = 1.0f;
 };
 
 struct ComponentType {

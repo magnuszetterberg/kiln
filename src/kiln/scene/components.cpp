@@ -28,6 +28,8 @@ std::vector<ComponentType> make_component_types() {
             .field(&Camera::near_plane, "near", "Closest visible distance in meters",
                    {.min = 0.001f})
             .field(&Camera::far_plane, "far", "Farthest visible distance in meters", {.min = 0.01f})
+            .field(&Camera::exposure, "exposure", "Brightness in stops: 1 doubles it, -1 halves it",
+                   {.min = -20.0f, .max = 20.0f})
             .build()));
     types.push_back(
         component<Mesh>(StructBuilder<Mesh>("mesh", "Draws a mesh at the entity's transform")
@@ -53,6 +55,13 @@ std::vector<ComponentType> make_component_types() {
             .field(&Light::outer_angle, "outer_angle",
                    "Spot light: degrees from the center to where it ends",
                    {.min = 0.1f, .max = 89.0f})
+            .build()));
+    types.push_back(component<Environment>(
+        StructBuilder<Environment>("environment",
+                                   "Light from every direction, also shown as the background")
+            .field(&Environment::color, "color", "Linear RGB color, each 0 to 1",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&Environment::intensity, "intensity", "Brightness in nits", {.min = 0.0f})
             .build()));
     return types;
 }

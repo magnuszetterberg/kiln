@@ -1,13 +1,18 @@
 #include "kiln/cli/cli.h"
 
+#include <algorithm>
+#include <charconv>
 #include <filesystem>
 #include <functional>
 #include <iomanip>
 #include <istream>
+#include <map>
 #include <ostream>
 #include <sstream>
 
 #include "kiln/core/text.h"
+#include "kiln/render/image_io.h"
+#include "kiln/render/renderer.h"
 #include "kiln/scene/project.h"
 
 namespace kiln {
@@ -17,6 +22,7 @@ namespace fs = std::filesystem;
 
 struct Context {
     std::vector<std::string> arguments;
+    std::map<std::string, std::string> options;
     fs::path project = ".";
     bool json = false;
     std::istream& in;
@@ -31,6 +37,7 @@ struct Command {
     size_t min_arguments;
     size_t max_arguments;
     std::function<int(Context&)> run;
+    std::vector<std::string> options = {};
 };
 
 const std::vector<Command>& commands();
@@ -81,7 +88,8 @@ int run_new(Context& context) {
          {{"camera",
            {{"transform", {{"position", {0, 2, 5}}, {"rotation", {-15, 0, 0}}}},
             {"camera", Json::object()}}},
-          {"sun", {{"transform", {{"rotation", {-50, 30, 0}}}}, {"light", {{"intensity", 3}}}}},
+          {"sky", {{"environment", {{"color", {0.4, 0.55, 0.8}}, {"intensity", 0.5}}}}},
+          {"sun", {{"transform", {{"rotation", {-50, 30, 0}}}}, {"light", {{"intensity", 2}}}}},
           {"ground", {{"transform", {{"scale", {10, 1, 10}}}}, {"mesh", {{"source", "plane"}}}}},
           {"box",
            {{"transform", {{"position", {0, 0.5, 0}}}},
@@ -159,6 +167,58 @@ int run_inspect(Context& context) {
     Json fields = Json::object();
     for (const Field& field : type->layout.fields) fields[field.name] = field.write(data);
     print(context, fields);
+    return 0;
+}
+
+// Parses "1280x720".
+bool parse_size(const std::string& text, uint32_t& width, uint32_t& height) {
+    const char* end = text.data() + text.size();
+    const auto first = std::from_chars(text.data(), end, width);
+    if (first.ec != std::errc() || first.ptr == end || *first.ptr != 'x') return false;
+    const auto second = std::from_chars(first.ptr + 1, end, height);
+    return second.ec == std::errc() && second.ptr == end;
+}
+
+int run_capture(Context& context) {
+    Errors errors;
+    const ProjectSettings settings = load_project(context.project, errors);
+    if (!errors.empty()) return report(context, errors);
+    const std::string scene_path =
+        context.arguments.size() > 1 ? context.arguments[1] : settings.main_scene;
+    uint32_t width = static_cast<uint32_t>(settings.width);
+    uint32_t height = static_cast<uint32_t>(settings.height);
+    if (context.options.contains("--size") &&
+        !parse_size(context.options["--size"], width, height)) {
+        return report(context, {{"invalid size \"" + context.options["--size"] + "\"",
+                                 "write it as WIDTHxHEIGHT, for example 640x360"}});
+    }
+    const std::string target =
+        context.options.contains("--target") ? context.options["--target"] : "final";
+
+    const auto world = load_scene(context.project, context.project / scene_path, errors);
+    if (!errors.empty()) return report(context, errors);
+    const RenderScene scene = extract_render_scene(*world, context.project, errors);
+    if (!errors.empty()) return report(context, errors);
+
+    const auto device = GpuDevice::create({context.options["--gpu"], false});
+    if (!device.ok()) return report(context, {device.error()});
+    const auto renderer = Renderer::create(*device.value(), width, height);
+    if (!renderer.ok()) return report(context, {renderer.error()});
+    renderer.value()->render(scene);
+    const Result<Image> image = renderer.value()->capture(target);
+    if (!image.ok()) return report(context, {image.error()});
+    if (auto error = write_image(context.arguments[0], image.value())) {
+        return report(context, {*error});
+    }
+    if (!context.json) return 0;
+    Json passes = Json::object();
+    for (const PassTiming& timing : renderer.value()->timings()) {
+        passes[timing.pass] = {{"gpu_ms", number_to_json(timing.gpu_ms)}};
+    }
+    print(context, {{"ok", true},
+                    {"file", context.arguments[0]},
+                    {"gpu", device.value()->info().name},
+                    {"passes", std::move(passes)}});
     return 0;
 }
 
@@ -245,6 +305,13 @@ const std::vector<Command>& commands() {
         {"inspect", "kiln inspect [scene] [entity] [component]",
          "List entities, or print one entity or component. Uses the main scene by default", 0, 3,
          run_inspect},
+        {"capture",
+         "kiln capture <file.png|file.exr> [scene] [--target <name>] [--size <WxH>] [--gpu <name>]",
+         "Render a scene without a window. Targets: final, hdr, albedo, normal, depth",
+         1,
+         2,
+         run_capture,
+         {"--target", "--size", "--gpu"}},
         {"format", "kiln format <file>...", "Rewrite files in Kiln's canonical layout", 1, SIZE_MAX,
          run_format},
         {"schema", "kiln schema", "Print all components, file formats, and commands as JSON", 0, 0,
@@ -265,7 +332,7 @@ void print_help(std::ostream& out) {
 
 int run_cli(const std::vector<std::string>& arguments, std::istream& in, std::ostream& out,
             std::ostream& err) {
-    Context context{{}, ".", false, in, out, err};
+    Context context{{}, {}, ".", false, in, out, err};
     bool help = false;
     Errors errors;
     for (size_t i = 0; i < arguments.size(); ++i) {
@@ -281,8 +348,9 @@ int run_cli(const std::vector<std::string>& arguments, std::istream& in, std::os
                 context.project = arguments[++i];
             }
         } else if (argument.starts_with("--")) {
-            errors.push_back({"unknown option " + argument,
-                              suggest(argument, {"--project", "--json", "--help"})});
+            // Which options are valid depends on the command, so that is checked below.
+            const bool has_value = i + 1 < arguments.size();
+            context.options[argument] = has_value ? arguments[++i] : "";
         } else {
             context.arguments.push_back(argument);
         }
@@ -303,6 +371,17 @@ int run_cli(const std::vector<std::string>& arguments, std::istream& in, std::os
             out << "usage: " << command.usage << "\n" << command.doc << "\n";
             return 0;
         }
+        for (const auto& [option, value] : context.options) {
+            std::vector<std::string> valid = command.options;
+            const bool known = std::find(valid.begin(), valid.end(), option) != valid.end();
+            valid.insert(valid.end(), {"--project", "--json", "--help"});
+            if (!known) {
+                errors.push_back({"unknown option " + option, suggest(option, valid)});
+            } else if (value.empty()) {
+                errors.push_back({option + " needs a value", "usage: " + command.usage});
+            }
+        }
+        if (!errors.empty()) return report(context, errors);
         const size_t count = context.arguments.size();
         if (count < command.min_arguments || count > command.max_arguments) {
             return report(context, {{"wrong number of arguments", "usage: " + command.usage}});

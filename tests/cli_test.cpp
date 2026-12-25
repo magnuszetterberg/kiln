@@ -8,6 +8,7 @@
 #include "kiln/core/json.h"
 #include "kiln/core/text.h"
 #include "kiln/scene/components.h"
+#include "temp_folder.h"
 
 namespace fs = std::filesystem;
 
@@ -29,20 +30,15 @@ Output run(std::vector<std::string> arguments, const std::string& input = "") {
 
 // A fresh project made by `kiln new`.
 struct Project {
-    Project() {
-        fs::remove_all(root);
-        REQUIRE(run({"new", root.string()}).code == 0);
-    }
-    ~Project() { fs::remove_all(root); }
-    Project(const Project&) = delete;
-    Project& operator=(const Project&) = delete;
+    Project() { REQUIRE(run({"new", root.string()}).code == 0); }
 
     Output kiln(std::vector<std::string> arguments, const std::string& input = "") const {
         arguments.insert(arguments.end(), {"--project", root.string()});
         return run(arguments, input);
     }
 
-    fs::path root = fs::temp_directory_path() / "kiln_cli_test";
+    TempFolder folder;
+    fs::path root = folder.path / "game";
 };
 
 }  // namespace
@@ -63,7 +59,7 @@ TEST_CASE("inspect lists entities and prints components with defaults") {
     const Project project;
     CHECK(project.kiln({"inspect"}).out.find("box: transform mesh\n") != std::string::npos);
     const Output camera = project.kiln({"inspect", "camera", "camera", "--json"});
-    CHECK(camera.out == "{\"fov\":60,\"near\":0.1,\"far\":1000}\n");
+    CHECK(camera.out == "{\"fov\":60,\"near\":0.1,\"far\":1000,\"exposure\":0}\n");
     const Output typo = project.kiln({"inspect", "bx"});
     CHECK(typo.code == 1);
     CHECK(typo.err.find("did you mean \"box\"?") != std::string::npos);
@@ -110,6 +106,20 @@ TEST_CASE("batch runs every line and fails if any line fails") {
     CHECK(bad.code == 1);
     CHECK(bad.out == "ok\n");
     CHECK(bad.err.find("did you mean \"inspect\"?") != std::string::npos);
+}
+
+TEST_CASE("capture writes an image of the main scene") {
+    const Project project;
+    const std::string png = (project.root / "shot.png").string();
+    const Output good = project.kiln({"capture", png, "--size", "64x32", "--json"});
+    CHECK_MESSAGE(good.code == 0, good.out);
+    CHECK(kiln::read_file(png).value().starts_with("\x89PNG"));
+    CHECK(kiln::Json::parse(good.out)["passes"].contains("gbuffer"));
+    CHECK(project.kiln({"capture", png, "--target", "depth"}).err.find(".exr") !=
+          std::string::npos);
+    CHECK(project.kiln({"capture", png, "--size", "64"}).err.find("WIDTHxHEIGHT") !=
+          std::string::npos);
+    CHECK(project.kiln({"validate", "--size", "1x1"}).code == 1);
 }
 
 TEST_CASE("bad usage fails with help") {

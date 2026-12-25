@@ -1,0 +1,47 @@
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "kiln/render/gpu_device.h"
+#include "kiln/render/render_scene.h"
+
+namespace kiln {
+
+struct PassTiming {
+    std::string pass;
+    float gpu_ms = 0.0f;
+};
+
+// Draws scenes into offscreen targets. The device must outlive the renderer.
+class Renderer {
+public:
+    static Result<std::unique_ptr<Renderer>> create(GpuDevice& device, uint32_t width,
+                                                    uint32_t height);
+    ~Renderer();
+
+    Renderer(const Renderer&) = delete;
+    Renderer& operator=(const Renderer&) = delete;
+
+    void render(const RenderScene& scene);
+
+    // Names that capture() accepts.
+    static std::vector<std::string> target_names();
+    // Reads back a target of the last rendered frame. Depth is in meters from the camera plane, and
+    // 0 where there is no surface.
+    Result<Image> capture(const std::string& target);
+
+    // GPU time of each pass in the last rendered frame. Waits for the GPU.
+    std::vector<PassTiming> timings();
+
+private:
+    struct Impl;
+    explicit Renderer(std::unique_ptr<Impl> impl);
+
+    std::unique_ptr<Impl> impl_;
+};
+
+}  // namespace kiln

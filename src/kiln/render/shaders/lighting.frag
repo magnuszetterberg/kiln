@@ -1,0 +1,93 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_samplerless_texture_functions : require
+#include "frame.glsl"
+#include "brdf.glsl"
+
+const uint kDirectional = 0;
+const uint kSpot = 2;
+
+struct Light {
+    vec4 position_range;
+    vec4 direction_type;
+    vec4 color;
+    vec4 cone;  // cosines of the inner and outer angle
+};
+layout(set = 0, binding = 0) uniform texture2D albedo_metallic;
+layout(set = 0, binding = 1) uniform texture2D normal_roughness;
+layout(set = 0, binding = 2) uniform texture2D depth_buffer;
+layout(set = 0, binding = 3, std430) readonly buffer Lights { Light lights[]; };
+
+layout(location = 0) out vec4 out_radiance;
+
+// Light arriving at a point, and the direction it comes from.
+vec3 incoming_light(Light light, vec3 position, out vec3 to_light) {
+    const uint type = uint(light.direction_type.w);
+    if (type == kDirectional) {
+        to_light = -light.direction_type.xyz;
+        return light.color.rgb;
+    }
+    const vec3 offset = light.position_range.xyz - position;
+    const float distance2 = max(dot(offset, offset), 1e-4);
+    to_light = offset / sqrt(distance2);
+    // Inverse square, faded smoothly to zero at the light's range (Karis 2013).
+    const float range2 = light.position_range.w * light.position_range.w;
+    const float ratio = distance2 / range2;
+    const float window = clamp(1.0 - ratio * ratio, 0.0, 1.0);
+    float strength = window * window / distance2;
+    if (type == kSpot) {
+        const float angle = dot(-to_light, light.direction_type.xyz);
+        const float fade = clamp((angle - light.cone.y) / max(light.cone.x - light.cone.y, 1e-4),
+                                 0.0, 1.0);
+        strength *= fade * fade;
+    }
+    return light.color.rgb * strength;
+}
+
+void main() {
+    const ivec2 pixel = ivec2(gl_FragCoord.xy);
+    const float depth = texelFetch(depth_buffer, pixel, 0).r;
+    if (depth == 0.0) {
+        out_radiance = vec4(frame.environment.rgb, 0.0);
+        return;
+    }
+    const vec2 uv = gl_FragCoord.xy / vec2(textureSize(depth_buffer, 0));
+    const vec4 clip = vec4(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth, 1.0);
+    const vec4 world = frame.inverse_view_projection * clip;
+    const vec3 position = world.xyz / world.w;
+
+    const vec4 albedo = texelFetch(albedo_metallic, pixel, 0);
+    const vec4 normal = texelFetch(normal_roughness, pixel, 0);
+    Surface surface;
+    surface.normal = normalize(normal.xyz);
+    surface.roughness = normal.w;
+    surface.diffuse_color = albedo.rgb * (1.0 - albedo.a);
+    surface.f0 = mix(vec3(0.04), albedo.rgb, albedo.a);
+
+    const vec3 view = normalize(frame.camera_position.xyz - position);
+    const float n_dot_v = clamp(dot(surface.normal, view), 1e-4, 1.0);
+    const vec3 specular_share = specular_albedo(surface, n_dot_v);
+    const vec3 specular_scale =
+        multiscatter_scale(surface.f0, specular_albedo_terms(surface.roughness, n_dot_v));
+
+    // The environment has the same radiance in every direction, so its reflection is exact.
+    vec3 radiance = frame.environment.rgb *
+                    (specular_share + (1.0 - specular_share) *
+                                          eon_albedo(surface.diffuse_color, surface.roughness, n_dot_v));
+
+    for (uint i = 0; i < frame.light_count; ++i) {
+        vec3 to_light;
+        const vec3 light = incoming_light(lights[i], position, to_light);
+        const float n_dot_l = dot(surface.normal, to_light);
+        if (n_dot_l <= 0.0) continue;
+        const vec3 half_vector = normalize(to_light + view);
+        const float n_dot_h = clamp(dot(surface.normal, half_vector), 0.0, 1.0);
+        const float l_dot_h = clamp(dot(to_light, half_vector), 0.0, 1.0);
+        const vec3 specular =
+            ggx_specular(surface, n_dot_l, n_dot_v, n_dot_h, l_dot_h) * specular_scale;
+        const vec3 diffuse = eon_diffuse(surface.diffuse_color, surface.roughness, n_dot_l, n_dot_v,
+                                         dot(to_light, view));
+        radiance += light * n_dot_l * (specular + (1.0 - specular_share) * diffuse);
+    }
+    out_radiance = vec4(radiance, 0.0);
+}

@@ -1,27 +1,10 @@
 #include <doctest/doctest.h>
 
-#include <filesystem>
-
 #include "kiln/core/text.h"
 #include "kiln/scene/project.h"
-
-namespace fs = std::filesystem;
+#include "temp_folder.h"
 
 namespace {
-
-struct TempFolder {
-    TempFolder() {
-        static int count = 0;
-        path = fs::temp_directory_path() / ("kiln_scene_test_" + std::to_string(++count));
-        fs::remove_all(path);
-        fs::create_directories(path);
-    }
-    ~TempFolder() { fs::remove_all(path); }
-    TempFolder(const TempFolder&) = delete;
-    TempFolder& operator=(const TempFolder&) = delete;
-
-    fs::path path;
-};
 
 std::unique_ptr<kiln::World> load(const std::string& text, kiln::Errors& errors) {
     const TempFolder folder;

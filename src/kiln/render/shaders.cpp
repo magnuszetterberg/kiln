@@ -1,0 +1,27 @@
+#include "kiln/render/shaders.h"
+
+#include "shaders/fullscreen.vert.h"
+#include "shaders/gbuffer.frag.h"
+#include "shaders/gbuffer.vert.h"
+#include "shaders/lighting.frag.h"
+#include "shaders/tonemap.frag.h"
+
+namespace kiln::shaders {
+
+ShaderCode gbuffer_vert() {
+    return {"gbuffer.vert", k_gbuffer_vert, sizeof(k_gbuffer_vert)};
+}
+ShaderCode gbuffer_frag() {
+    return {"gbuffer.frag", k_gbuffer_frag, sizeof(k_gbuffer_frag)};
+}
+ShaderCode fullscreen_vert() {
+    return {"fullscreen.vert", k_fullscreen_vert, sizeof(k_fullscreen_vert)};
+}
+ShaderCode lighting_frag() {
+    return {"lighting.frag", k_lighting_frag, sizeof(k_lighting_frag)};
+}
+ShaderCode tonemap_frag() {
+    return {"tonemap.frag", k_tonemap_frag, sizeof(k_tonemap_frag)};
+}
+
+}  // namespace kiln::shaders
