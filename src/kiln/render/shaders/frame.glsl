@@ -6,6 +6,7 @@ layout(set = 0, binding = 256, std140) uniform Frame {
     vec4 environment;
     uint light_count;
     float exposure;
+    vec2 target_size;
 } frame;
 
 const float kPi = 3.14159265359;

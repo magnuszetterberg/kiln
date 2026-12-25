@@ -212,16 +212,18 @@ const std::vector<Command>& commands() {
          {"--target", "--size", "--gpu"}},
         {"run",
          "kiln run [scene] [--headless] [--frames <n>] [--input <file>] [--seed <n>] "
-         "[--inspect <entity>] [--capture <file>] [--target <name>] [--size <WxH>] [--gpu <name>]",
+         "[--inspect <entity>] [--ui] [--capture <file>] [--target <name>] [--size <WxH>] [--gpu "
+         "<name>]",
          "Play a scene in a window until it is closed. With --headless, simulate --frames ticks "
-         "(default 60) without a window as fast as possible, with key presses from an --input file "
-         "that has lines like \"30 press left\". --inspect prints an entity and --capture saves an "
-         "image afterwards",
+         "(default 60) without a window as fast as possible. --input names a file with lines like "
+         "\"30 press left\", \"40 mouse 640 360\", or \"50 click play_button\". Afterwards, "
+         "--inspect prints an entity, --ui lists visible UI with text and bounds, and --capture "
+         "saves an image",
          0,
          1,
          run_game,
-         {"--headless", "--frames", "--input", "--seed", "--inspect", "--capture", "--target",
-          "--size", "--gpu"}},
+         {"--headless", "--ui", "--frames", "--input", "--seed", "--inspect", "--capture",
+          "--target", "--size", "--gpu"}},
         {"test", "kiln test [name]",
          "Run the test_* functions in every .test.lua file, or only those whose name contains the "
          "given text",
@@ -261,7 +263,7 @@ int run_cli(const std::vector<std::string>& arguments, std::istream& in, std::os
             } else {
                 context.project = arguments[++i];
             }
-        } else if (argument == "--headless") {
+        } else if (argument == "--headless" || argument == "--ui") {
             context.options[argument] = "true";
         } else if (argument.starts_with("--")) {
             // Which options are valid depends on the command, so that is checked below.

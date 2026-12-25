@@ -20,6 +20,8 @@ ShaderCode fullscreen_vert();
 ShaderCode lighting_frag();
 ShaderCode present_frag();
 ShaderCode tonemap_frag();
+ShaderCode ui_vert();
+ShaderCode ui_frag();
 
 }  // namespace shaders
 }  // namespace kiln

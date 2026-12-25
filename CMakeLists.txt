@@ -25,7 +25,7 @@ find_program(KILN_GLSLANG NAMES glslangValidator glslang REQUIRED
     DOC "Shader compiler, from the glslang-tools package or the Vulkan SDK")
 set(KILN_SHADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src/kiln/render/shaders)
 set(KILN_SHADER_HEADERS)
-foreach(shader gbuffer.vert gbuffer.frag fullscreen.vert lighting.frag present.frag tonemap.frag)
+foreach(shader gbuffer.vert gbuffer.frag fullscreen.vert lighting.frag present.frag tonemap.frag ui.vert ui.frag)
     set(header ${CMAKE_CURRENT_BINARY_DIR}/generated/shaders/${shader}.h)
     string(REPLACE "." "_" variable k_${shader})
     add_custom_command(
@@ -39,8 +39,23 @@ foreach(shader gbuffer.vert gbuffer.frag fullscreen.vert lighting.frag present.f
     list(APPEND KILN_SHADER_HEADERS ${header})
 endforeach()
 
+set(KILN_FONT_HEADERS)
+foreach(weight Regular Bold)
+    string(TOLOWER ${weight} name)
+    set(header ${CMAKE_CURRENT_BINARY_DIR}/generated/fonts/${name}.h)
+    set(font ${CMAKE_CURRENT_SOURCE_DIR}/third_party/noto/NotoSans-${weight}.ttf)
+    add_custom_command(
+        OUTPUT ${header}
+        COMMAND ${CMAKE_COMMAND} -DINPUT=${font} -DOUTPUT=${header} -DNAME=k_font_${name}
+                -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake
+        DEPENDS ${font} cmake/embed.cmake
+        VERBATIM)
+    list(APPEND KILN_FONT_HEADERS ${header})
+endforeach()
+
 add_library(kiln STATIC
     ${KILN_SHADER_HEADERS}
+    ${KILN_FONT_HEADERS}
     src/kiln/cli/cli.cpp
     src/kiln/cli/command.cpp
     src/kiln/cli/render_commands.cpp
@@ -65,6 +80,8 @@ add_library(kiln STATIC
     src/kiln/sim/physics.cpp
     src/kiln/sim/scripts.cpp
     src/kiln/sim/simulation.cpp
+    src/kiln/ui/glyph_atlas.cpp
+    src/kiln/ui/ui.cpp
     $<IF:$<BOOL:${WIN32}>,src/kiln/platform/dynamic_library_windows.cpp,src/kiln/platform/dynamic_library_posix.cpp>)
 target_include_directories(kiln PUBLIC src PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_compile_definitions(kiln PUBLIC GLM_FORCE_DEPTH_ZERO_TO_ONE)
@@ -85,10 +102,11 @@ add_executable(kiln_tests
     tests/renderer_test.cpp
     tests/scene_test.cpp
     tests/simulation_test.cpp
+    tests/ui_test.cpp
     tests/window_test.cpp)
 target_link_libraries(kiln_tests PRIVATE kiln doctest Vulkan::Headers kiln_warnings)
 # One ctest entry per file, so they run in parallel.
-foreach(name cli gpu_device renderer scene simulation)
+foreach(name cli gpu_device renderer scene simulation ui)
     add_test(NAME ${name} COMMAND kiln_tests --source-file=*${name}_test.cpp)
     set_tests_properties(${name} PROPERTIES TIMEOUT 120 FAIL_REGULAR_EXPRESSION "test cases: +0 ")
 endforeach()

@@ -104,6 +104,18 @@ Result<std::unique_ptr<Window>> Window::create(const std::string& title, uint32_
 
 void Window::poll(Input& input) {
     glfwPollEvents();
+    double x = 0.0;
+    double y = 0.0;
+    int window_width = 0;
+    int window_height = 0;
+    glfwGetCursorPos(impl_->window, &x, &y);
+    glfwGetWindowSize(impl_->window, &window_width, &window_height);
+    if (window_width > 0 && window_height > 0) {
+        // The cursor is in window units, which differ from pixels on high-density displays.
+        const Size pixels = size();
+        input.move_mouse({static_cast<float>(x * pixels.width / window_width),
+                          static_cast<float>(y * pixels.height / window_height)});
+    }
     for (const Impl::Change& change : std::exchange(impl_->changes, {})) {
         if (change.press) {
             input.press(change.key);

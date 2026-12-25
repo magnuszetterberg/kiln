@@ -59,7 +59,9 @@ void run_in_window(Simulation& simulation, const ProjectSettings& settings,
             renderer = std::move(created.value());
             rendered_size = size;
         }
-        const RenderScene scene = extract_render_scene(simulation.world(), root, errors);
+        const RenderScene scene = extract_render_scene(
+            simulation.world(), root, simulation.ui(),
+            {static_cast<float>(size.width), static_cast<float>(size.height)}, errors);
         if (!errors.empty()) break;
         renderer->render(scene);
         if (auto error = presenter.value()->present(renderer->final_image())) {

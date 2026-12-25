@@ -79,6 +79,53 @@ struct Script {
     std::string source;
 };
 
+// In reading order, so that column = index % 3 and row = index / 3.
+enum class UiAnchor {
+    kTopLeft,
+    kTop,
+    kTopRight,
+    kLeft,
+    kCenter,
+    kRight,
+    kBottomLeft,
+    kBottom,
+    kBottomRight
+};
+enum class UiStack { kNone, kRow, kColumn };
+
+struct UiBox {
+    UiAnchor anchor = UiAnchor::kTopLeft;
+    float x = 0.0f;
+    float y = 0.0f;
+    float width = 0.0f;
+    float height = 0.0f;
+    bool fill_x = false;
+    bool fill_y = false;
+    UiStack stack = UiStack::kNone;
+    float gap = 0.0f;
+    float padding = 0.0f;
+    glm::vec3 color{0.0f};
+    float opacity = 0.0f;
+    float corner_radius = 0.0f;
+    bool visible = true;
+};
+
+enum class TextAlign { kLeft, kCenter, kRight };
+
+struct Text {
+    std::string value;
+    float size = 24.0f;
+    glm::vec3 color{1.0f};
+    bool bold = false;
+    TextAlign align = TextAlign::kLeft;
+};
+
+struct Button {
+    glm::vec3 hover_color{0.25f};
+    glm::vec3 pressed_color{0.1f};
+    bool enabled = true;
+};
+
 struct ComponentType {
     StructType layout;
     std::type_index id;

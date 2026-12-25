@@ -2,6 +2,7 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <string>
 
@@ -152,9 +153,41 @@ TEST_CASE_FIXTURE(Fixture, "an empty scene shows the environment, and buffers ca
     CHECK(draw("depth").at(kCenter, kCenter, 0) == doctest::Approx(2.5).epsilon(0.001));
 }
 
+TEST_CASE_FIXTURE(Fixture, "UI blends over the scene and leaves the image opaque") {
+    kiln::GlyphAtlas atlas;
+    const auto letter = atlas.glyph(false, 32, U'o');
+    scene.glyphs = &atlas;
+    const glm::vec4 white(1.0f);
+    scene.ui.push_back({glm::vec4(0, 0, 32, 32), white, glm::vec2(0.0f), 12.0f, 0.0f});
+    scene.ui.push_back(
+        {glm::vec4(32, 0, 32, 32), glm::vec4(1, 1, 1, 0.5f), glm::vec2(0.0f), 0.0f, 0.0f});
+    scene.ui.push_back({glm::vec4(0, 32, letter.width, letter.height), white,
+                        glm::vec2(letter.x, letter.y), 0.0f, 1.0f});
+    const kiln::FloatImage image = draw("final");
+    const float background = image.at(60, 60, 0);
+    CHECK(background < 0.1f);
+    CHECK(image.at(16, 16, 0) == doctest::Approx(1.0));
+    CHECK(image.at(0, 0, 0) == doctest::Approx(background));
+    CHECK(image.at(48, 16, 0) > background);
+    CHECK(image.at(48, 16, 0) < 0.95f);
+    // The hole in the letter shows the scene.
+    CHECK(image.at(letter.width / 2, 32 + letter.height / 2, 0) == doctest::Approx(background));
+    float brightest = 0.0f;
+    for (uint32_t x = 0; x < letter.width; ++x) {
+        brightest = std::max(brightest, image.at(x, 32 + letter.height / 2, 0));
+    }
+    CHECK(brightest > 0.9f);
+    float lowest_alpha = 1.0f;
+    for (uint32_t y = 0; y < kSize; ++y) {
+        for (uint32_t x = 0; x < kSize; ++x)
+            lowest_alpha = std::min(lowest_alpha, image.at(x, y, 3));
+    }
+    CHECK(lowest_alpha == 1.0f);
+}
+
 TEST_CASE_FIXTURE(Fixture, "timings cover every pass, and unknown targets give a suggestion") {
     renderer->render(scene);
-    CHECK(renderer->timings().size() == 3);
+    CHECK(renderer->timings().size() == 4);
     const auto image = renderer->capture("dept");
     REQUIRE_FALSE(image.ok());
     CHECK(image.error().hint == "did you mean \"depth\"?");

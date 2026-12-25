@@ -30,7 +30,7 @@ void read_number(const Context& context, const std::string& name, uint32_t& valu
 }
 
 // Renders the world and saves one target. Returns details for --json.
-Json capture(const Context& context, const ProjectSettings& settings, const World& world,
+Json capture(const Context& context, const ProjectSettings& settings, const World& world, Ui& ui,
              const std::string& file, Errors& errors) {
     uint32_t width = static_cast<uint32_t>(settings.width);
     uint32_t height = static_cast<uint32_t>(settings.height);
@@ -43,7 +43,9 @@ Json capture(const Context& context, const ProjectSettings& settings, const Worl
             {"invalid size \"" + size + "\"", "write it as WIDTHxHEIGHT, for example 640x360"});
         return {};
     }
-    const RenderScene scene = extract_render_scene(world, context.project, errors);
+    const RenderScene scene =
+        extract_render_scene(world, context.project, ui,
+                             {static_cast<float>(width), static_cast<float>(height)}, errors);
     if (!errors.empty()) return {};
     const auto fail = [&](const Error& error) {
         errors.push_back(error);
@@ -88,8 +90,9 @@ int run_capture(Context& context) {
     const LoadedScene loaded = load(context, 1, errors);
     if (!errors.empty()) return report(context, errors);
     Json result = {{"ok", true}};
+    Ui ui(loaded.settings.width, loaded.settings.height);
     const Json details =
-        capture(context, loaded.settings, *loaded.world, context.arguments[0], errors);
+        capture(context, loaded.settings, *loaded.world, ui, context.arguments[0], errors);
     if (!errors.empty()) return report(context, errors);
     result.update(details);
     if (context.json) print(context, result);
@@ -119,8 +122,7 @@ int run_game(Context& context) {
     LoadedScene loaded = load(context, 0, errors);
     if (!errors.empty()) return report(context, errors);
 
-    Simulation simulation(std::move(loaded.world), context.project, loaded.settings.tick_rate,
-                          seed);
+    Simulation simulation(std::move(loaded.world), context.project, loaded.settings, seed);
     Json log = Json::array();
     const auto write_log = [&](const std::string& line) {
         if (context.json) {
@@ -153,8 +155,13 @@ int run_game(Context& context) {
         result["entity"] = entity_to_json(world, entity);
         if (!context.json) print(context, result["entity"]);
     }
+    if (!context.option("--ui").empty()) {
+        result["ui"] = simulation.ui().describe(simulation.world());
+        if (!context.json) print(context, result["ui"]);
+    }
     if (const std::string file = context.option("--capture"); !file.empty()) {
-        result["capture"] = capture(context, loaded.settings, simulation.world(), file, errors);
+        result["capture"] =
+            capture(context, loaded.settings, simulation.world(), simulation.ui(), file, errors);
         if (!errors.empty()) return report(context, errors);
     }
     if (context.json) print(context, result);
@@ -184,8 +191,7 @@ int run_tests(Context& context) {
     for (const auto& [path, name] : tests) {
         Errors problems;
         LoadedScene loaded = load(context, 1, problems);
-        Simulation simulation(std::move(loaded.world), context.project, loaded.settings.tick_rate,
-                              1);
+        Simulation simulation(std::move(loaded.world), context.project, loaded.settings, 1);
         simulation.scripts().run_test(
             path, name, [&](Errors& step_errors) { simulation.step(step_errors); },
             simulation.input(), problems);

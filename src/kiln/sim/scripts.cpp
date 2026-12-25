@@ -382,7 +382,15 @@ int input_released(lua_State* lua) {
     lua_pushboolean(lua, host(lua).input->released(check_key(lua)));
     return 1;
 }
+int input_mouse(lua_State* lua) {
+    const glm::vec2 mouse = host(lua).input->mouse();
+    lua_pushnumber(lua, static_cast<lua_Number>(mouse.x));
+    lua_pushnumber(lua, static_cast<lua_Number>(mouse.y));
+    return 2;
+}
 constexpr ScriptFunction kInputFunctions[] = {
+    {"mouse", "input.mouse() -> x, y", "Mouse position in screen pixels from the top left corner",
+     input_mouse},
     {"down", "input.down(key) -> bool", "Whether a key is held", input_down},
     {"pressed", "input.pressed(key) -> bool", "Whether a key went down this tick", input_pressed},
     {"released", "input.released(key) -> bool", "Whether a key went up this tick", input_released},
@@ -457,6 +465,11 @@ int test_tap(lua_State* lua) {
     }
     return 0;
 }
+int test_click(lua_State* lua) {
+    host(lua).keys->click(luaL_checkstring(lua, 1));
+    lua_settop(lua, 0);
+    return test_step(lua);
+}
 int test_expect(lua_State* lua) {
     if (lua_toboolean(lua, 1) == 0) fail(lua, luaL_optstring(lua, 2, "expectation failed"));
     return 0;
@@ -467,6 +480,8 @@ constexpr ScriptFunction kTestFunctions[] = {
     {"release", "release(key)", "Let go of a key", test_release},
     {"tap", "tap(key, n)", "Press and release a key n times (default 1), taking 2 ticks each",
      test_tap},
+    {"click", "click(name)", "Click the visible UI button of this entity, and advance one tick",
+     test_click},
     {"expect", "expect(condition, message)", "Fail the test if the condition is false or nil",
      test_expect},
 };
@@ -721,6 +736,23 @@ void Scripts::collide(Entity a, Entity b, Errors& errors) {
     }
 }
 
+void Scripts::click(Entity button, Errors& errors) {
+    lua_State* lua = impl_->lua;
+    const World& world = *impl_->host.world;
+    for (Entity entity = button; world.alive(entity); entity = world.parent(entity)) {
+        const auto environment = impl_->host.environments.find(pack(entity));
+        if (environment == impl_->host.environments.end()) continue;
+        lua_rawgeti(lua, LUA_REGISTRYINDEX, environment->second);
+        lua_pushstring(lua, "on_click");
+        const bool handles = lua_rawget(lua, -2) == LUA_TFUNCTION;
+        lua_pop(lua, 2);
+        if (!handles) continue;
+        push_entity(lua, button);
+        impl_->call(entity, "on_click", 1, errors);
+        return;
+    }
+}
+
 void Scripts::run_test(const std::string& path, const std::string& function,
                        const std::function<void(Errors&)>& step, Input& keys, Errors& errors) {
     lua_State* lua = impl_->lua;
@@ -805,7 +837,10 @@ Json scripting_schema() {
         {"callbacks",
          {{"start()", "Called once, before the first update"},
           {"update(dt)", "Called every tick, before physics. dt is in seconds"},
-          {"on_collision(other)", "Called when this entity's collider starts touching another"}}},
+          {"on_collision(other)", "Called when this entity's collider starts touching another"},
+          {"on_click(button)",
+           "Called when this entity's button is clicked, or a button below it whose "
+           "own script does not handle clicks"}}},
         {"values",
          {{"entity", "The entity this script belongs to"},
           {"entity.<component>.<field>",

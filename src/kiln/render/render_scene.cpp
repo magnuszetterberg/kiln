@@ -5,8 +5,8 @@
 
 namespace kiln {
 
-RenderScene extract_render_scene(const World& world, const std::filesystem::path& root,
-                                 Errors& errors) {
+RenderScene extract_render_scene(const World& world, const std::filesystem::path& root, Ui& ui,
+                                 glm::vec2 screen, Errors& errors) {
     RenderScene scene;
     const std::vector<Entity> cameras = world.with<Camera>();
     if (cameras.empty()) {
@@ -45,6 +45,9 @@ RenderScene extract_render_scene(const World& world, const std::filesystem::path
         scene.lights.push_back({*world.get<Light>(entity), glm::vec3(matrix[3]),
                                 -glm::normalize(glm::vec3(matrix[2]))});
     }
+    ui.set_screen(screen);
+    scene.ui = ui.draw(world);
+    scene.glyphs = &ui.atlas();
     return scene;
 }
 

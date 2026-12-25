@@ -20,7 +20,7 @@ struct FrameConstants {
     glm::vec4 environment;
     uint32_t light_count;
     float exposure;
-    float padding[2];
+    glm::vec2 target_size;
 };
 struct GpuInstance {
     glm::mat4 world;
@@ -80,8 +80,8 @@ struct Pass {
     nvrhi::TimerQueryHandle timer;
 };
 
-enum PassIndex { kGbuffer, kLighting, kTonemap, kPassCount };
-constexpr const char* kPassNames[kPassCount] = {"gbuffer", "lighting", "tonemap"};
+enum PassIndex { kGbuffer, kLighting, kTonemap, kUi, kPassCount };
+constexpr const char* kPassNames[kPassCount] = {"gbuffer", "lighting", "tonemap", "ui"};
 
 }  // namespace
 
@@ -91,6 +91,7 @@ struct Renderer::Impl {
 
     nvrhi::TextureHandle make_target(const char* name, nvrhi::Format format) const;
     nvrhi::ShaderHandle make_shader(const ShaderCode& code, nvrhi::ShaderType type) const;
+    nvrhi::TextureHandle make_glyph_texture(uint32_t rows) const;
     void make_targets();
     void upload_meshes();
     void make_passes();
@@ -99,6 +100,8 @@ struct Renderer::Impl {
     void upload_scene(const RenderScene& scene);
     void draw_meshes();
     void draw_fullscreen(PassIndex index);
+    void upload_glyphs(const GlyphAtlas& atlas);
+    void draw_ui();
     nvrhi::GraphicsState pass_state(PassIndex index) const;
 
     GpuDevice& gpu;
@@ -121,6 +124,10 @@ struct Renderer::Impl {
     GrowingBuffer materials{structured_buffer("materials", sizeof(GpuMaterial)), {}};
     GrowingBuffer lights{structured_buffer("lights", sizeof(GpuLight)), {}};
     GrowingBuffer draws;
+    GrowingBuffer quads{structured_buffer("ui", sizeof(UiQuad)), {}};
+    nvrhi::TextureHandle glyphs;
+    uint64_t glyph_version = 0;  // of the uploaded atlas, plus one; 0 before the first upload
+    uint32_t quad_count = 0;
 
     Pass passes[kPassCount];
     nvrhi::GraphicsPipelineHandle mirrored_pipeline;
@@ -150,7 +157,19 @@ nvrhi::ShaderHandle Renderer::Impl::make_shader(const ShaderCode& code,
     return rhi->createShader(desc, code.words, code.size);
 }
 
+nvrhi::TextureHandle Renderer::Impl::make_glyph_texture(uint32_t rows) const {
+    nvrhi::TextureDesc desc;
+    desc.width = GlyphAtlas::kWidth;
+    desc.height = rows;
+    desc.format = nvrhi::Format::R8_UNORM;
+    desc.debugName = "glyphs";
+    desc.initialState = nvrhi::ResourceStates::ShaderResource;
+    desc.keepInitialState = true;
+    return rhi->createTexture(desc);
+}
+
 void Renderer::Impl::make_targets() {
+    glyphs = make_glyph_texture(1);
     albedo = make_target("albedo", nvrhi::Format::SRGBA8_UNORM);
     normal = make_target("normal", nvrhi::Format::RGBA16_SNORM);
     depth = make_target("depth", nvrhi::Format::D32);
@@ -207,6 +226,7 @@ void Renderer::Impl::make_passes() {
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1),
          Item::Texture_SRV(2), Item::StructuredBuffer_SRV(3)},
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0)},
+        {Item::VolatileConstantBuffer(0), Item::StructuredBuffer_SRV(0), Item::Texture_SRV(1)},
     };
     const nvrhi::FramebufferDesc outputs[kPassCount] = {
         nvrhi::FramebufferDesc()
@@ -216,11 +236,12 @@ void Renderer::Impl::make_passes() {
             .setDepthAttachment(depth),
         nvrhi::FramebufferDesc().addColorAttachment(hdr),
         nvrhi::FramebufferDesc().addColorAttachment(final),
+        nvrhi::FramebufferDesc().addColorAttachment(final),
     };
     const ShaderCode vertex_code[kPassCount] = {shaders::gbuffer_vert(), shaders::fullscreen_vert(),
-                                                shaders::fullscreen_vert()};
+                                                shaders::fullscreen_vert(), shaders::ui_vert()};
     const ShaderCode pixel_code[kPassCount] = {shaders::gbuffer_frag(), shaders::lighting_frag(),
-                                               shaders::tonemap_frag()};
+                                               shaders::tonemap_frag(), shaders::ui_frag()};
 
     for (int i = 0; i < kPassCount; ++i) {
         Pass& pass = passes[i];
@@ -248,6 +269,14 @@ void Renderer::Impl::make_passes() {
             state.rasterState.cullMode = nvrhi::RasterCullMode::Back;
             state.rasterState.frontCounterClockwise = true;
         }
+        if (i == kUi) {
+            // Colors arrive multiplied by their opacity.
+            state.blendState.targets[0].blendEnable = true;
+            state.blendState.targets[0].srcBlend = nvrhi::BlendFactor::One;
+            state.blendState.targets[0].destBlend = nvrhi::BlendFactor::InvSrcAlpha;
+            // Keeps the image opaque where the UI is see-through.
+            state.blendState.targets[0].destBlendAlpha = nvrhi::BlendFactor::InvSrcAlpha;
+        }
         if (i == kLighting) {
             // The G-buffer pass already wrote emitted light into this target.
             state.blendState.targets[0].blendEnable = true;
@@ -273,6 +302,8 @@ void Renderer::Impl::bind() {
          Item::Texture_SRV(1, normal), Item::Texture_SRV(2, depth),
          Item::StructuredBuffer_SRV(3, lights.handle)},
         {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, hdr)},
+        {Item::ConstantBuffer(0, frame_buffer), Item::StructuredBuffer_SRV(0, quads.handle),
+         Item::Texture_SRV(1, glyphs)},
     };
     for (int i = 0; i < kPassCount; ++i) {
         nvrhi::BindingSetDesc desc;
@@ -294,6 +325,7 @@ FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
     frame.environment = glm::vec4(scene.environment, 0.0f);
     frame.light_count = static_cast<uint32_t>(scene.lights.size());
     frame.exposure = std::exp2(camera.exposure);
+    frame.target_size = {static_cast<float>(width), static_cast<float>(height)};
     return frame;
 }
 
@@ -347,7 +379,11 @@ void Renderer::Impl::upload_scene(const RenderScene& scene) {
     bool replaced = instances.upload(rhi, commands, gpu_instances);
     replaced = materials.upload(rhi, commands, gpu_materials) || replaced;
     replaced = lights.upload(rhi, commands, gpu_lights) || replaced;
-    if (replaced) bind();
+    replaced = quads.upload(rhi, commands, scene.ui) || replaced;
+    quad_count = static_cast<uint32_t>(scene.ui.size());
+    const nvrhi::TextureHandle old_glyphs = glyphs;
+    if (scene.glyphs != nullptr) upload_glyphs(*scene.glyphs);
+    if (replaced || glyphs != old_glyphs) bind();
 }
 
 nvrhi::GraphicsState Renderer::Impl::pass_state(PassIndex index) const {
@@ -391,6 +427,25 @@ void Renderer::Impl::draw_fullscreen(PassIndex index) {
     commands->draw(triangle);
 }
 
+void Renderer::Impl::upload_glyphs(const GlyphAtlas& atlas) {
+    if (glyphs->getDesc().height != atlas.height()) {
+        glyphs = make_glyph_texture(atlas.height());
+        glyph_version = 0;
+    }
+    if (glyph_version == atlas.version() + 1) return;
+    commands->writeTexture(glyphs, 0, 0, atlas.pixels().data(), GlyphAtlas::kWidth);
+    glyph_version = atlas.version() + 1;
+}
+
+void Renderer::Impl::draw_ui() {
+    if (quad_count == 0) return;
+    commands->setGraphicsState(pass_state(kUi));
+    nvrhi::DrawArguments arguments;
+    arguments.vertexCount = 6;
+    arguments.instanceCount = quad_count;
+    commands->draw(arguments);
+}
+
 Renderer::Renderer(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
 
 Renderer::~Renderer() {
@@ -431,6 +486,8 @@ void Renderer::render(const RenderScene& scene) {
         r.commands->beginTimerQuery(r.passes[i].timer);
         if (index == kGbuffer) {
             r.draw_meshes();
+        } else if (index == kUi) {
+            r.draw_ui();
         } else {
             r.draw_fullscreen(index);
         }

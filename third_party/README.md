@@ -11,6 +11,7 @@ Vendored snapshots, trimmed to what Kiln builds. Do not edit them. To upgrade, r
 | json | v3.12.0 | `55f93686c01528224f448c19128836e7df245f72` | https://github.com/nlohmann/json |
 | lua | v5.5.1 | `7579fc9d7ed90240487251dfb69168f8e64e9294` | https://github.com/lua/lua |
 | miniaudio | 0.11.26 | `877ea4a7c2601c7b0f2a44e83dfac42e6470fea6` | https://github.com/mackron/miniaudio |
+| noto (Noto Sans fonts) | untagged (main) | `1409e184a48efb0d93ce4513f9ae5b4e07716afd` | https://github.com/notofonts/notofonts.github.io |
 | nvrhi | untagged (main) | `648f745142a929a1a61c91799a3be1f6969bbcf8` | https://github.com/NVIDIA-RTX/NVRHI |
 | stb | untagged (master) | `21866938dc8288aec83f31bb02e655a0d3847cd7` | https://github.com/nothings/stb |
 | ufbx | v0.25.0 | `29903ab594e6c569e41ec1bf683aff23a5356116` | https://github.com/ufbx/ufbx |

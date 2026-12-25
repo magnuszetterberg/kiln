@@ -80,6 +80,25 @@ end
 * `kinematic` bodies are moved by your script through `transform`, and push others
 * A collider with `"sensor": true` reports collisions without blocking, which suits pickups and goals
 
+## Screen UI
+
+UI elements are entities with a `ui` component, plus `text` or `button`. Nest them with `parent`:
+
+```json
+"menu": {"ui": {"anchor": "center", "stack": "column", "gap": 12, "padding": 24, "opacity": 0.9, "corner_radius": 12},
+         "script": {"source": "scripts/menu.lua"}},
+"title": {"parent": "menu", "ui": {}, "text": {"value": "My game", "size": 40, "bold": true}},
+"play": {"parent": "menu", "ui": {"fill_x": true, "padding": 10, "color": [0.05, 0.25, 0.6], "opacity": 1},
+         "text": {"value": "Play", "align": "center"}, "button": {}}
+```
+
+* Sizes are pixels at the project's `width` and `height`, and scale with the window
+* Leave out `width` and `height` to fit the content
+* Clicking a button calls `on_click(button)` in its own script, or in the nearest parent's script that has that function
+* Change text with `world.find("score").text.value = tostring(points)`, and show or hide with `.ui.visible`
+* `kiln run --headless --ui` lists visible elements with their text and bounds as `[x, y, width, height]`, so you do not need an image
+* Click by name with `50 click play` in an input file, or `click("play")` in a test
+
 ## Tests
 
 `kiln test` runs each `test_*` function on a freshly loaded main scene:
@@ -94,4 +113,4 @@ end
 
 ## Not available yet
 
-On-screen text and UI, sound, importing mesh files, textures, shadows, prefabs, loading another scene from a script, and export.
+UI images, sliders, toggles, text input, scrolling lists, shared styles, custom fonts, UI in the 3D world, and choosing buttons with the keyboard or a gamepad. Sound, importing mesh files, textures, shadows, prefabs, loading another scene from a script, and export.

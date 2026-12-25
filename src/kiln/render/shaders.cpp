@@ -6,6 +6,8 @@
 #include "shaders/lighting.frag.h"
 #include "shaders/present.frag.h"
 #include "shaders/tonemap.frag.h"
+#include "shaders/ui.frag.h"
+#include "shaders/ui.vert.h"
 
 namespace kiln::shaders {
 
@@ -26,6 +28,12 @@ ShaderCode present_frag() {
 }
 ShaderCode tonemap_frag() {
     return {"tonemap.frag", k_tonemap_frag, sizeof(k_tonemap_frag)};
+}
+ShaderCode ui_vert() {
+    return {"ui.vert", k_ui_vert, sizeof(k_ui_vert)};
+}
+ShaderCode ui_frag() {
+    return {"ui.frag", k_ui_frag, sizeof(k_ui_frag)};
 }
 
 }  // namespace kiln::shaders

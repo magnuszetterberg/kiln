@@ -5,3 +5,4 @@
 *.glb binary
 *.fbx binary
 *.cmd eol=crlf
+*.ttf binary

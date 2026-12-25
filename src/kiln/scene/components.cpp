@@ -90,6 +90,54 @@ std::vector<ComponentType> make_component_types() {
         StructBuilder<Script>("script", "Runs a Lua script for this entity")
             .field(&Script::source, "source", "Path of a .lua file", {.required = true})
             .build()));
+    types.push_back(component<UiBox>(
+        StructBuilder<UiBox>(
+            "ui",
+            "A rectangle on the screen, inside the parent's ui if it has one. Sizes "
+            "are pixels at the project's width and height, and scale with the window")
+            .choice(&UiBox::anchor, "anchor",
+                    {"top_left", "top", "top_right", "left", "center", "right", "bottom_left",
+                     "bottom", "bottom_right"},
+                    "Point of the parent that the same point of this element is placed on")
+            .field(&UiBox::x, "x", "Moves right from the anchor")
+            .field(&UiBox::y, "y", "Moves down from the anchor")
+            .field(&UiBox::width, "width", "0 fits the content. Text wraps at this width",
+                   {.min = 0.0f})
+            .field(&UiBox::height, "height", "0 fits the content", {.min = 0.0f})
+            .field(&UiBox::fill_x, "fill_x", "Take the parent's full width")
+            .field(&UiBox::fill_y, "fill_y", "Take the parent's full height")
+            .choice(&UiBox::stack, "stack", {"none", "row", "column"},
+                    "Place children one after another instead of by their anchors")
+            .field(&UiBox::gap, "gap", "Space between stacked children", {.min = 0.0f})
+            .field(&UiBox::padding, "padding", "Space between the edge and the content",
+                   {.min = 0.0f})
+            .field(&UiBox::color, "color", "Linear RGB background color, each 0 to 1",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&UiBox::opacity, "opacity", "Background opacity: 0 shows no background",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&UiBox::corner_radius, "corner_radius", "Rounds the corners", {.min = 0.0f})
+            .field(&UiBox::visible, "visible", "false hides this element and its children")
+            .build()));
+    types.push_back(component<Text>(
+        StructBuilder<Text>("text", "Text inside the entity's ui rectangle")
+            .field(&Text::value, "value", "The text. Use \\n for a new line")
+            .field(&Text::size, "size", "Font size in pixels", {.min = 1.0f, .max = 512.0f})
+            .field(&Text::color, "color", "Linear RGB color, each 0 to 1",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&Text::bold, "bold", "Use the bold font")
+            .choice(&Text::align, "align", {"left", "center", "right"}, "Horizontal alignment")
+            .build()));
+    types.push_back(component<Button>(
+        StructBuilder<Button>(
+            "button",
+            "Makes the entity's ui clickable. Calls on_click(button) in its script, "
+            "or in the nearest parent's script that has that function")
+            .field(&Button::hover_color, "hover_color", "Background while the mouse is over it",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&Button::pressed_color, "pressed_color", "Background while it is held down",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&Button::enabled, "enabled", "false ignores clicks")
+            .build()));
     return types;
 }
 

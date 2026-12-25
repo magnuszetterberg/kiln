@@ -45,6 +45,12 @@ void check_components(const fs::path& root, const World& world, Entity entity, c
                                suggest(script->source, files_with_suffix(root, ".lua"))));
         }
     }
+    for (const char* name : {"text", "button"}) {
+        if (json.contains(name) && !json.contains("ui")) {
+            errors.push_back(document.error(json[name], std::string(name) + " needs a ui component",
+                                            "add \"ui\": {} to this entity"));
+        }
+    }
     if (world.get<RigidBody>(entity) != nullptr && world.get<Collider>(entity) == nullptr) {
         errors.push_back(document.error(json["rigid_body"], "a rigid_body needs a collider",
                                         "add a collider component to this entity"));

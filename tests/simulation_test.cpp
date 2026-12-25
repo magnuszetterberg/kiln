@@ -21,7 +21,8 @@ struct Game {
         kiln::Errors problems;
         auto world = kiln::load_scene(folder.path, folder.path / "a.scene.json", problems);
         for (const kiln::Error& error : problems) FAIL(error.message);
-        simulation = std::make_unique<kiln::Simulation>(std::move(world), folder.path, 60, seed);
+        simulation = std::make_unique<kiln::Simulation>(std::move(world), folder.path,
+                                                        kiln::ProjectSettings{}, seed);
     }
 
     void run(int ticks) {

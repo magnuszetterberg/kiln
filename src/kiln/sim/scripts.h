@@ -30,6 +30,9 @@ public:
     // Calls on_collision(other) on both entities.
     void collide(Entity a, Entity b, Errors& errors);
 
+    // Calls on_click(button) in the script of the button, or of its nearest parent that has one.
+    void click(Entity button, Errors& errors);
+
     // Calls one function of a test file. Tests can use everything scripts can, plus step, press,
     // release, tap, and expect. step advances the game by one tick.
     void run_test(const std::string& path, const std::string& function,

@@ -8,6 +8,7 @@
 #include "kiln/core/result.h"
 #include "kiln/scene/project.h"
 #include "kiln/scene/world.h"
+#include "kiln/ui/ui.h"
 
 namespace kiln {
 
@@ -30,10 +31,14 @@ struct RenderScene {
     std::vector<Instance> instances;
     std::vector<Material> materials;
     std::vector<LightSource> lights;
+    std::vector<UiQuad> ui;
+    // Holds the letters used by ui. May be null if there are none.
+    const GlyphAtlas* glyphs = nullptr;
 };
 
-// Fails if there is no camera or a material cannot be loaded.
-RenderScene extract_render_scene(const World& world, const std::filesystem::path& root,
-                                 Errors& errors);
+// Draws the UI for a screen of this size. Fails if there is no camera or a material cannot be
+// loaded.
+RenderScene extract_render_scene(const World& world, const std::filesystem::path& root, Ui& ui,
+                                 glm::vec2 screen, Errors& errors);
 
 }  // namespace kiln

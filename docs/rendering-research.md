@@ -36,6 +36,12 @@ For each feature: what was considered, what was chosen and why, and its known li
 * **Chosen:** PBR Neutral. Colors come out as authored, so an agent can predict what a material value will look like
 * **Limits:** very bright saturated colors fade less gracefully than with AgX or GT7
 
+## Text
+
+* **Considered:** glyphs drawn at their exact size into an atlas, distance fields ([Red Blob Games](https://www.redblobgames.com/articles/sdf-fonts/)), and drawing outlines on the GPU with Slug ([overview](https://gabdube.github.io/articles/rust_slug/rust_slug.html))
+* **Chosen:** exact-size glyphs on whole pixels. This is the sharpest option for small UI text, and the simplest
+* **Limits:** every size in use takes atlas space, and text cannot be scaled smoothly or placed in the 3D world. Slug is the candidate if that is needed. No support for scripts that need shaping, such as Arabic
+
 ## Measurements
 
 First renderer, 6-object scene with 2 lights at 960x540, one frame, GPU time in milliseconds:
