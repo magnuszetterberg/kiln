@@ -8,6 +8,12 @@
 #include "shaders/occlusion.frag.h"
 #include "shaders/occlusion_blur.frag.h"
 #include "shaders/present.frag.h"
+#include "shaders/probe_blend.comp.h"
+#include "shaders/probe_capture.frag.h"
+#include "shaders/probe_capture.vert.h"
+#include "shaders/probe_clear.frag.h"
+#include "shaders/probe_clear.vert.h"
+#include "shaders/probe_relight.comp.h"
 #include "shaders/shadow.vert.h"
 #include "shaders/shadow_cutout.frag.h"
 #include "shaders/shadow_cutout.vert.h"
@@ -66,6 +72,24 @@ ShaderCode transparent_resolve_frag() {
 }
 ShaderCode sky_project_comp() {
     return {"sky_project.comp", k_sky_project_comp, sizeof(k_sky_project_comp)};
+}
+ShaderCode probe_blend_comp() {
+    return {"probe_blend.comp", k_probe_blend_comp, sizeof(k_probe_blend_comp)};
+}
+ShaderCode probe_capture_frag() {
+    return {"probe_capture.frag", k_probe_capture_frag, sizeof(k_probe_capture_frag)};
+}
+ShaderCode probe_capture_vert() {
+    return {"probe_capture.vert", k_probe_capture_vert, sizeof(k_probe_capture_vert)};
+}
+ShaderCode probe_clear_frag() {
+    return {"probe_clear.frag", k_probe_clear_frag, sizeof(k_probe_clear_frag)};
+}
+ShaderCode probe_clear_vert() {
+    return {"probe_clear.vert", k_probe_clear_vert, sizeof(k_probe_clear_vert)};
+}
+ShaderCode probe_relight_comp() {
+    return {"probe_relight.comp", k_probe_relight_comp, sizeof(k_probe_relight_comp)};
 }
 ShaderCode sky_filter_comp() {
     return {"sky_filter.comp", k_sky_filter_comp, sizeof(k_sky_filter_comp)};

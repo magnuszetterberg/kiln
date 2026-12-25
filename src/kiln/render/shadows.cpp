@@ -12,25 +12,56 @@ glm::vec3 any_up(glm::vec3 forward) {
     return std::abs(forward.y) < 0.99f ? glm::vec3(0, 1, 0) : glm::vec3(0, 0, 1);
 }
 
+struct DepthRange {
+    float near_plane;
+    float far_plane;
+};
+
+glm::vec3 corner_of(const Bounds& box, int corner) {
+    return {(corner & 1) != 0 ? box.high.x : box.low.x, (corner & 2) != 0 ? box.high.y : box.low.y,
+            (corner & 4) != 0 ? box.high.z : box.low.z};
+}
+
+// Covers every caster, also those between a directional light and the visible area.
+DepthRange depth_range(const glm::mat4& rotation, const Bounds& casters) {
+    float nearest = -INFINITY;
+    float farthest = INFINITY;
+    for (int corner = 0; corner < 8; ++corner) {
+        const float z = (rotation * glm::vec4(corner_of(casters, corner), 1.0f)).z;
+        nearest = std::max(nearest, z);
+        farthest = std::min(farthest, z);
+    }
+    const float margin = 0.01f + 0.001f * (nearest - farthest);
+    return {-nearest - margin, -farthest + margin};
+}
+
+// One view of a directional light that covers a box.
+void add_box(const RenderScene::LightSource& source, const Bounds& box, const Bounds& casters,
+             std::vector<ShadowView>& views) {
+    const glm::mat4 rotation =
+        glm::lookAtRH(glm::vec3(0.0f), source.direction, any_up(source.direction));
+    const auto [near_plane, far_plane] = depth_range(rotation, casters);
+    glm::vec2 low(INFINITY);
+    glm::vec2 high(-INFINITY);
+    for (int corner = 0; corner < 8; ++corner) {
+        const glm::vec2 point(rotation * glm::vec4(corner_of(box, corner), 1.0f));
+        low = glm::min(low, point);
+        high = glm::max(high, point);
+    }
+    const glm::vec2 size = high - low;
+    const glm::mat4 projection =
+        glm::orthoRH_ZO(low.x, high.x, low.y, high.y, far_plane, near_plane);
+    views.push_back({projection * rotation,
+                     glm::vec4(std::max(size.x, size.y) / static_cast<float>(kShadowMapSize),
+                               far_plane - near_plane, 0.0f, 0.0f)});
+}
+
 void add_cascades(const RenderScene& scene, const RenderScene::LightSource& source, float aspect,
                   const Bounds& casters, std::vector<ShadowView>& views) {
     const glm::mat4 rotation =
         glm::lookAtRH(glm::vec3(0.0f), source.direction, any_up(source.direction));
 
-    // The depth range covers every caster, also those between the light and the visible area.
-    float nearest = -INFINITY;
-    float farthest = INFINITY;
-    for (int corner = 0; corner < 8; ++corner) {
-        const glm::vec3 point((corner & 1) != 0 ? casters.high.x : casters.low.x,
-                              (corner & 2) != 0 ? casters.high.y : casters.low.y,
-                              (corner & 4) != 0 ? casters.high.z : casters.low.z);
-        const float z = (rotation * glm::vec4(point, 1.0f)).z;
-        nearest = std::max(nearest, z);
-        farthest = std::min(farthest, z);
-    }
-    const float margin = 0.01f + 0.001f * (nearest - farthest);
-    const float near_plane = -nearest - margin;
-    const float far_plane = -farthest + margin;
+    const auto [near_plane, far_plane] = depth_range(rotation, casters);
 
     const Camera& camera = scene.camera;
     const float start = camera.near_plane;
@@ -110,10 +141,18 @@ ShadowPlan plan_shadows(const RenderScene& scene, float aspect, const Bounds& ca
         const RenderScene::LightSource& source = scene.lights[index];
         const Light& light = source.light;
         const int count = views_needed(light);
+        const bool for_probes = light.type == LightType::kDirectional && scene.probes.has_value();
+        const int total = count + (for_probes ? 1 : 0);
         const int first = static_cast<int>(plan.views.size());
-        if (!light.shadows || light.intensity <= 0.0f || first + count > kMaxShadowViews) continue;
+        if (!light.shadows || light.intensity <= 0.0f || first + total > kMaxShadowViews) continue;
         if (light.type == LightType::kDirectional) {
             add_cascades(scene, source, aspect, casters, plan.views);
+            if (for_probes) {
+                // Probes see a little further than the space between them.
+                const glm::vec3 reach = scene.probes->size * 0.75f + scene.probes->spacing * 2.0f;
+                add_box(source, {scene.probes->center - reach, scene.probes->center + reach},
+                        casters, plan.views);
+            }
         } else {
             const glm::vec3 closest = glm::clamp(source.position, casters.low, casters.high);
             if (glm::distance(closest, source.position) > light.range) continue;
@@ -129,7 +168,7 @@ ShadowPlan plan_shadows(const RenderScene& scene, float aspect, const Bounds& ca
                 }
             }
         }
-        plan.lights[index] = {first, count};
+        plan.lights[index] = {first, count, for_probes ? first + count : first};
     }
     return plan;
 }

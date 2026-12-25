@@ -12,6 +12,7 @@
 
 #include "kiln/assets/geometry.h"
 #include "kiln/core/text.h"
+#include "kiln/render/probes.h"
 #include "kiln/render/shaders.h"
 #include "kiln/render/shadows.h"
 #include "kiln/render/sky_maps.h"
@@ -30,6 +31,8 @@ struct FrameConstants {
     glm::vec4 camera_right_occlusion_radius;
     glm::vec4 camera_up_pixel_scale;
     glm::vec4 sky;
+    glm::vec4 probe_origin;
+    glm::uvec4 probe_counts;
 };
 struct GpuInstance {
     glm::mat4 world;
@@ -135,6 +138,7 @@ struct Pass {
 enum PassIndex {
     kGbuffer,
     kShadows,
+    kProbes,
     kOcclusion,
     kOcclusionBlur,
     kLighting,
@@ -145,9 +149,24 @@ enum PassIndex {
     kPassCount
 };
 constexpr const char* kPassNames[kPassCount] = {
-    "gbuffer",  "shadows",     "occlusion",           "occlusion blur",
-    "lighting", "transparent", "transparent resolve", "tonemap",
-    "ui"};
+    "gbuffer",        "shadows",  "probes",      "occlusion",
+    "occlusion blur", "lighting", "transparent", "transparent resolve",
+    "tonemap",        "ui"};
+
+// Passes that are not one draw with fixed inputs and outputs have their own class.
+constexpr bool is_drawn_here(int pass) {
+    return pass != kProbes;
+}
+
+template <typename T>
+void append_bytes(std::string& bytes, const std::vector<T>& values) {
+    bytes.append(reinterpret_cast<const char*>(values.data()), values.size() * sizeof(T));
+}
+
+template <typename T>
+void append_bytes(std::string& bytes, const T& value) {
+    bytes.append(reinterpret_cast<const char*>(&value), sizeof(T));
+}
 
 }  // namespace
 
@@ -175,6 +194,7 @@ struct Renderer::Impl {
     void make_fragment_buffers(uint32_t count);
     void read_fragment_count();
     void draw_range(DrawRange range);
+    void draw_probes();
     void draw_shadows();
     void draw_meshes();
     void draw_transparent();
@@ -230,6 +250,9 @@ struct Renderer::Impl {
     std::vector<nvrhi::FramebufferHandle> shadow_framebuffers;  // one per layer
     nvrhi::SamplerHandle shadow_sampler;
     SkyMaps sky_maps;
+    std::unique_ptr<ProbeField> probes;
+    DrawRange probe_draws;
+    uint64_t mesh_version = 0;  // counts the uploads
     uint32_t shadow_view_count = 0;
     GrowingBuffer draws;
     GrowingBuffer quads{structured_buffer("ui", sizeof(UiQuad)), {}};
@@ -445,6 +468,7 @@ void Renderer::Impl::upload_meshes(const std::vector<std::shared_ptr<const Geome
     commands->writeBuffer(vertices, all.vertices.data(), vertex_desc.byteSize);
     commands->writeBuffer(indices, all.indices.data(), index_desc.byteSize);
     uploaded_meshes = added;
+    ++mesh_version;
 }
 
 void Renderer::Impl::make_passes() {
@@ -455,6 +479,8 @@ void Renderer::Impl::make_passes() {
     constants.isVolatile = true;
     constants.maxVersions = 16;
     frame_buffer = rhi->createBuffer(constants);
+
+    probes = std::make_unique<ProbeField>(rhi, texture_layout);
 
     draws.desc.debugName = "draws";
     draws.desc.isDrawIndirectArgs = true;
@@ -468,20 +494,21 @@ void Renderer::Impl::make_passes() {
         {Item::PushConstants(0, sizeof(uint32_t)), Item::StructuredBuffer_SRV(0),
          Item::StructuredBuffer_SRV(1), Item::StructuredBuffer_SRV(2),
          Item::StructuredBuffer_SRV(5), Item::Sampler(0)},
+        {},
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1)},
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1),
          Item::Texture_SRV(2)},
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1),
          Item::Texture_SRV(2), Item::StructuredBuffer_SRV(3), Item::Texture_SRV(4),
          Item::StructuredBuffer_SRV(5), Item::Texture_SRV(6), Item::Texture_SRV(7),
-         Item::Texture_SRV(8), Item::Texture_SRV(9), Item::Texture_SRV(10), Item::Sampler(1),
-         Item::Sampler(2)},
+         Item::Texture_SRV(8), Item::Texture_SRV(9), Item::Texture_SRV(10), Item::Texture_SRV(11),
+         Item::Texture_SRV(12), Item::Texture_SRV(13), Item::Sampler(1), Item::Sampler(2)},
         {Item::VolatileConstantBuffer(0), Item::StructuredBuffer_SRV(0),
          Item::StructuredBuffer_SRV(1), Item::StructuredBuffer_SRV(2),
          Item::StructuredBuffer_SRV(3), Item::Texture_SRV(4), Item::StructuredBuffer_SRV(5),
-         Item::Texture_SRV(8), Item::Texture_SRV(9), Item::Texture_SRV(10), Item::Sampler(0),
-         Item::Sampler(1), Item::Sampler(2), Item::StructuredBuffer_UAV(0),
-         Item::StructuredBuffer_UAV(1)},
+         Item::Texture_SRV(8), Item::Texture_SRV(9), Item::Texture_SRV(10), Item::Texture_SRV(11),
+         Item::Texture_SRV(12), Item::Texture_SRV(13), Item::Sampler(0), Item::Sampler(1),
+         Item::Sampler(2), Item::StructuredBuffer_UAV(0), Item::StructuredBuffer_UAV(1)},
         {Item::VolatileConstantBuffer(0), Item::StructuredBuffer_SRV(0),
          Item::StructuredBuffer_SRV(1)},
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0)},
@@ -495,6 +522,7 @@ void Renderer::Impl::make_passes() {
             .addColorAttachment(surface_normal)
             .setDepthAttachment(depth),
         shadow_framebuffers[0]->getDesc(),
+        {},
         nvrhi::FramebufferDesc().addColorAttachment(raw_occlusion),
         nvrhi::FramebufferDesc().addColorAttachment(occlusion),
         nvrhi::FramebufferDesc().addColorAttachment(hdr),
@@ -505,10 +533,12 @@ void Renderer::Impl::make_passes() {
         nvrhi::FramebufferDesc().addColorAttachment(final),
     };
     const ShaderCode vertex_code[kPassCount] = {
-        shaders::gbuffer_vert(),    shaders::shadow_vert(),     shaders::fullscreen_vert(),
-        shaders::fullscreen_vert(), shaders::fullscreen_vert(), shaders::gbuffer_vert(),
-        shaders::fullscreen_vert(), shaders::fullscreen_vert(), shaders::ui_vert()};
+        shaders::gbuffer_vert(),    shaders::shadow_vert(),     ShaderCode{},
+        shaders::fullscreen_vert(), shaders::fullscreen_vert(), shaders::fullscreen_vert(),
+        shaders::gbuffer_vert(),    shaders::fullscreen_vert(), shaders::fullscreen_vert(),
+        shaders::ui_vert()};
     const ShaderCode pixel_code[kPassCount] = {shaders::gbuffer_frag(),
+                                               ShaderCode{},
                                                ShaderCode{},
                                                shaders::occlusion_frag(),
                                                shaders::occlusion_blur_frag(),
@@ -520,12 +550,13 @@ void Renderer::Impl::make_passes() {
 
     for (int i = 0; i < kPassCount; ++i) {
         Pass& pass = passes[i];
+        pass.timer = rhi->createTimerQuery();
+        if (!is_drawn_here(i)) continue;
         nvrhi::BindingLayoutDesc layout;
         layout.visibility = nvrhi::ShaderType::AllGraphics;
         layout.bindings = inputs[i];
         pass.layout = rhi->createBindingLayout(layout);
         pass.framebuffer = rhi->createFramebuffer(outputs[i]);
-        pass.timer = rhi->createTimerQuery();
 
         nvrhi::GraphicsPipelineDesc desc;
         desc.VS = make_shader(vertex_code[i], nvrhi::ShaderType::Vertex);
@@ -602,6 +633,7 @@ void Renderer::Impl::bind() {
          Item::StructuredBuffer_SRV(1, instances.handle),
          Item::StructuredBuffer_SRV(2, materials.handle),
          Item::StructuredBuffer_SRV(5, shadow_views.handle), Item::Sampler(0, material_sampler)},
+        {},
         {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, surface_normal),
          Item::Texture_SRV(1, depth)},
         {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, surface_normal),
@@ -612,16 +644,20 @@ void Renderer::Impl::bind() {
          Item::StructuredBuffer_SRV(5, shadow_views.handle), Item::Texture_SRV(6, occlusion),
          Item::Texture_SRV(7, surface_normal), Item::Texture_SRV(8, sky_maps.background()),
          Item::Texture_SRV(9, sky_maps.reflection()), Item::Texture_SRV(10, sky_maps.diffuse()),
-         Item::Sampler(1, shadow_sampler), Item::Sampler(2, sky_maps.sampler())},
+         Item::Texture_SRV(11, probes->irradiance()), Item::Texture_SRV(12, probes->distance()),
+         Item::Texture_SRV(13, probes->reflection()), Item::Sampler(1, shadow_sampler),
+         Item::Sampler(2, sky_maps.sampler())},
         {Item::ConstantBuffer(0, frame_buffer), Item::StructuredBuffer_SRV(0, vertices),
          Item::StructuredBuffer_SRV(1, instances.handle),
          Item::StructuredBuffer_SRV(2, materials.handle),
          Item::StructuredBuffer_SRV(3, lights.handle), Item::Texture_SRV(4, shadow_maps),
          Item::StructuredBuffer_SRV(5, shadow_views.handle),
          Item::Texture_SRV(8, sky_maps.background()), Item::Texture_SRV(9, sky_maps.reflection()),
-         Item::Texture_SRV(10, sky_maps.diffuse()), Item::Sampler(0, material_sampler),
-         Item::Sampler(1, shadow_sampler), Item::Sampler(2, sky_maps.sampler()),
-         Item::StructuredBuffer_UAV(0, fragment_heads), Item::StructuredBuffer_UAV(1, fragments)},
+         Item::Texture_SRV(10, sky_maps.diffuse()), Item::Texture_SRV(11, probes->irradiance()),
+         Item::Texture_SRV(12, probes->distance()), Item::Texture_SRV(13, probes->reflection()),
+         Item::Sampler(0, material_sampler), Item::Sampler(1, shadow_sampler),
+         Item::Sampler(2, sky_maps.sampler()), Item::StructuredBuffer_UAV(0, fragment_heads),
+         Item::StructuredBuffer_UAV(1, fragments)},
         {Item::ConstantBuffer(0, frame_buffer), Item::StructuredBuffer_SRV(0, fragment_heads),
          Item::StructuredBuffer_SRV(1, fragments)},
         {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, hdr)},
@@ -629,10 +665,15 @@ void Renderer::Impl::bind() {
          Item::Texture_SRV(1, glyphs)},
     };
     for (int i = 0; i < kPassCount; ++i) {
+        if (!is_drawn_here(i)) continue;
         nvrhi::BindingSetDesc desc;
         for (const Item& item : resources[i]) desc.addItem(item);
         passes[i].bindings = rhi->createBindingSet(desc, passes[i].layout);
     }
+    probes->bind({frame_buffer, vertices, indices, instances.handle, materials.handle,
+                  lights.handle, shadow_views.handle, shadow_maps, sky_maps.background(),
+                  sky_maps.reflection(), sky_maps.diffuse(), material_sampler, shadow_sampler,
+                  sky_maps.sampler()});
 }
 
 FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
@@ -658,6 +699,9 @@ FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
                                             0.5f * static_cast<float>(height) * projection[1][1]);
     const float rotation = glm::radians(scene.sky_rotation);
     frame.sky = {std::cos(rotation), std::sin(rotation), sky_maps.reflection_levels(), 0.0f};
+    const ProbeField::Grid& grid = probes->grid();
+    frame.probe_origin = glm::vec4(grid.origin, grid.spacing);
+    frame.probe_counts = glm::uvec4(grid.counts, grid.total() > 0 ? 1 : 0);
     return frame;
 }
 
@@ -745,6 +789,48 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
              glm::vec4(material.opacity, material.cutoff, static_cast<float>(material.transparency),
                        material.double_sided ? 1.0f : 0.0f)});
     }
+
+    // What light probes see depends on all of this, and nothing else.
+    std::string shapes;
+    std::string light_state;
+    if (scene.probes) {
+        append_bytes(shapes, gpu_instances);
+        append_bytes(shapes, gpu_materials);
+        append_bytes(shapes, mesh_version);
+        for (size_t i = 0; i < visible_draws; ++i) append_bytes(shapes, arguments[i]);
+        for (const RenderScene::LightSource& source : scene.lights) {
+            const Light& l = source.light;
+            for (const float value :
+                 {static_cast<float>(l.type), l.color.r, l.color.g, l.color.b, l.intensity, l.range,
+                  l.inner_angle, l.outer_angle, l.shadows ? 1.0f : 0.0f, source.position.x,
+                  source.position.y, source.position.z, source.direction.x, source.direction.y,
+                  source.direction.z}) {
+                append_bytes(light_state, value);
+            }
+        }
+        append_bytes(light_state, scene.environment);
+        append_bytes(light_state, scene.sky_rotation);
+        append_bytes(light_state, scene.sky.get());
+    }
+    replaced = probes->update(commands, scene.probes, std::move(shapes), std::move(light_state)) ||
+               replaced;
+    probe_draws = {static_cast<uint32_t>(arguments.size()), 0};
+    uint64_t probe_vertices = 0;
+    for (size_t i = 0; i < visible_draws; ++i) {
+        const DrawKind draw = kind(sorted[arguments[i].startInstanceLocation]);
+        // See-through surfaces hardly change the light around them.
+        if (draw.layer == kSeeThrough) continue;
+        ++probe_draws.count;
+        probe_vertices += uint64_t{arguments[i].indexCount} * arguments[i].instanceCount;
+    }
+    if (const uint32_t copies = probes->plan_copies(probe_vertices); copies > 0) {
+        for (uint32_t i = 0; i < probe_draws.count; ++i) {
+            // The opaque kinds come first.
+            nvrhi::DrawIndexedIndirectArguments draw = arguments[i];
+            draw.instanceCount *= copies;
+            arguments.push_back(draw);
+        }
+    }
     remove_unused_textures();
     std::vector<GpuLight> gpu_lights;
     for (size_t i = 0; i < scene.lights.size(); ++i) {
@@ -752,12 +838,13 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         const float light_size = light.type == LightType::kDirectional
                                      ? std::tan(glm::radians(light.angle) * 0.5f)
                                      : light.radius;
-        gpu_lights.push_back(
-            {glm::vec4(position, light.range), glm::vec4(direction, static_cast<float>(light.type)),
-             glm::vec4(light.color * light.intensity, 0.0f),
-             glm::vec4(std::cos(glm::radians(light.inner_angle)),
-                       std::cos(glm::radians(light.outer_angle)), 0.0f, 0.0f),
-             glm::vec4(light_size, shadows.lights[i].first, shadows.lights[i].count, 0.0f)});
+        gpu_lights.push_back({glm::vec4(position, light.range),
+                              glm::vec4(direction, static_cast<float>(light.type)),
+                              glm::vec4(light.color * light.intensity, 0.0f),
+                              glm::vec4(std::cos(glm::radians(light.inner_angle)),
+                                        std::cos(glm::radians(light.outer_angle)), 0.0f, 0.0f),
+                              glm::vec4(light_size, shadows.lights[i].first,
+                                        shadows.lights[i].count, shadows.lights[i].probes)});
     }
 
     draws.upload(rhi, commands, arguments);
@@ -824,6 +911,10 @@ void Renderer::Impl::draw_shadows() {
             draw_range(range);
         }
     }
+}
+
+void Renderer::Impl::draw_probes() {
+    probes->render(commands, texture_table, draws.handle, probe_draws.first, probe_draws.count);
 }
 
 void Renderer::Impl::draw_meshes() {
@@ -908,10 +999,12 @@ Result<std::unique_ptr<Renderer>> Renderer::create(GpuDevice& device, uint32_t w
     impl->make_targets();
     impl->make_texture_table();
     impl->make_passes();
-    const bool complete = std::all_of(std::begin(impl->passes), std::end(impl->passes),
-                                      [](const Pass& pass) { return pass.pipeline != nullptr; }) &&
-                          std::all_of(impl->pipelines.begin(), impl->pipelines.end(),
-                                      [](const auto& pipeline) { return pipeline != nullptr; });
+    const bool complete =
+        impl->probes->ready() &&
+        std::all_of(std::begin(impl->passes), std::end(impl->passes),
+                    [](const Pass& pass) { return !pass.layout || pass.pipeline != nullptr; }) &&
+        std::all_of(impl->pipelines.begin(), impl->pipelines.end(),
+                    [](const auto& pipeline) { return pipeline != nullptr; });
     if (!complete || !impl->shadow_cutout_pipeline || !impl->sky_maps.ready()) {
         return Error{"cannot create a render pipeline on " + device.info().name,
                      "update the GPU driver"};
@@ -927,9 +1020,9 @@ void Renderer::render(const RenderScene& scene) {
     r.rhi->resetEventQuery(finished);
     r.commands->open();
     const bool sky_changed = r.sky_maps.update(r.commands, scene.sky);
+    r.upload_scene(scene, sky_changed);
     const FrameConstants frame = r.frame_constants(scene);
     r.commands->writeBuffer(r.frame_buffer, &frame, sizeof(frame));
-    r.upload_scene(scene, sky_changed);
     for (int i = 0; i < kPassCount; ++i) {
         const PassIndex index = static_cast<PassIndex>(i);
         r.rhi->resetTimerQuery(r.passes[i].timer);
@@ -939,6 +1032,8 @@ void Renderer::render(const RenderScene& scene) {
             r.draw_meshes();
         } else if (index == kShadows) {
             r.draw_shadows();
+        } else if (index == kProbes) {
+            r.draw_probes();
         } else if (index == kUi) {
             r.draw_ui();
         } else if (index == kTransparent || index == kTransparentResolve) {
@@ -955,6 +1050,10 @@ void Renderer::render(const RenderScene& scene) {
     r.rhi->setEventQuery(finished, nvrhi::CommandQueue::Graphics);
     ++r.frame_number;
     r.rhi->runGarbageCollection();
+}
+
+bool Renderer::settled() const {
+    return impl_->probes->settled();
 }
 
 nvrhi::ITexture* Renderer::final_image() const {

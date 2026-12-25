@@ -6,6 +6,7 @@
 layout(early_fragment_tests) in;
 #include "frame.glsl"
 #include "surface.glsl"
+#include "directions.glsl"
 #include "light.glsl"
 #include "fragments.glsl"
 

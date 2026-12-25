@@ -27,6 +27,8 @@ struct ShadowPlan {
     struct LightViews {
         int first = 0;
         int count = 0;  // 0 if the light casts no shadows
+        // Directional lights: one more view for what the light probes see. Others: same as first.
+        int probes = 0;
     };
     std::vector<ShadowView> views;
     std::vector<LightViews> lights;  // one per light in the scene

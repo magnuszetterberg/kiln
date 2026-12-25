@@ -56,7 +56,9 @@ Json capture(const Context& context, const ProjectSettings& settings, const Worl
     if (!device.ok()) return fail(device.error());
     const auto renderer = Renderer::create(*device.value(), width, height);
     if (!renderer.ok()) return fail(renderer.error());
-    renderer.value()->render(scene);
+    do {
+        renderer.value()->render(scene);
+    } while (!renderer.value()->settled());
     const Result<Image> image = renderer.value()->capture(context.option("--target", "final"));
     if (!image.ok()) return fail(image.error());
     if (const auto error = write_image(file, image.value())) return fail(*error);

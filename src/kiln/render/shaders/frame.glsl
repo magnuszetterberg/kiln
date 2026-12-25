@@ -10,6 +10,8 @@ layout(set = 0, binding = 256, std140) uniform Frame {
     vec4 camera_right_occlusion_radius;
     vec4 camera_up_pixel_scale;  // w: how many pixels a meter covers at a distance of 1 meter
     vec4 sky;  // cosine and sine of its rotation, and the number of versions for reflections
+    vec4 probe_origin;   // position of the first light probe, and the distance between them
+    uvec4 probe_counts;  // in each direction, and whether there are any
 } frame;
 
 // Where a pixel's surface is, given its position in pixels and its depth.

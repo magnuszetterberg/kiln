@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <glm/glm.hpp>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "kiln/assets/asset_cache.h"
@@ -28,6 +29,13 @@ struct RenderScene {
         glm::vec3 direction{0.0f, 0.0f, -1.0f};
     };
 
+    // A box filled with light probes.
+    struct ProbeVolume {
+        glm::vec3 center{0.0f};
+        glm::vec3 size{1.0f};
+        float spacing = 1.0f;
+    };
+
     Camera camera;
     glm::mat4 camera_world{1.0f};
     // Light from every direction, multiplied by the sky if there is one.
@@ -35,6 +43,7 @@ struct RenderScene {
     std::shared_ptr<const Sky> sky;
     float sky_rotation = 0.0f;  // degrees around Y
     float occlusion_radius = 0.0f;
+    std::optional<ProbeVolume> probes;
     std::vector<Instance> instances;
     std::vector<std::shared_ptr<const Geometry>> meshes;
     std::vector<TexturedMaterial> materials;

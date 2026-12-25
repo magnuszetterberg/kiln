@@ -66,6 +66,14 @@ For each feature: what was considered, what was chosen and why, and its known li
 * **Verified:** against exact answers for a sky that changes linearly along each axis, and an even sky image gives the same result as a plain color
 * **Limits:** reflections assume a surface seen straight on, so they do not stretch at flat angles. Light from the sky enters closed rooms, apart from what ambient occlusion removes, until there is global illumination
 
+## Bounced light
+
+* **Chosen**: a grid of light probes that store light and the distance to surfaces ([DDGI, Majercik et al. 2019](https://research.nvidia.com/publication/2019-05_dynamic-diffuse-global-illumination-ray-traced-irradiance-fields), [scaling it to production, 2020](https://arxiv.org/pdf/2009.10796)), with rasterized pictures in place of traced rays. Every probe draws the scene into 6 views of 12x12 pixels, and keeps color, normal, emitted light, and distance, as in [light field probes](https://research.nvidia.com/sites/default/files/pubs/2017-02_Real-Time-Global-Illumination/light-field-probes-final.pdf). Pictures are only drawn again when something moves. Changes in light only need new light on the old pictures
+* **Why**: hardware ray tracing is ruled out, and this needs only plain drawing and small compute passes, so it runs on every Vulkan 1.3 GPU. The distances stop light from passing through walls. All light comes from the scene itself, so there is no noise and nothing to bake
+* **Considered**: [ray marching through distance fields (SDFDDGI)](https://arxiv.org/pdf/2007.14394) and [FidelityFX Brixelizer](https://gpuopen.com/download/GDC2024_GI_with_AMD_FidelityFX_Brixelizer.pdf), which need distance fields for every mesh and have trouble with thin walls. [GI-1.0](https://gpuopen.com/download/GPUOpen2022_GI1_0.pdf) needs ray tracing for its best quality and a denoiser
+* **Own additions**: the directional light gets one more shadow map that covers the whole box, because cascades only cover what the camera sees. Low shares of the visibility test count as none, which removes the last leaks. Probes start dark instead of with the light of the sky, which would take many bounces to fade from a closed room. The same probes also store a blurry reflection and how much of the sky is visible in each direction, so the sky reflects through a window but not through a wall
+* **Limits**: light is smooth between probes, so small gaps and thin objects can be missed. Every probe draws the whole scene, so scenes with millions of triangles take long to update
+
 ## Transparency
 
 * **Considered:** sorting objects, which fails when they overlap or cut through each other; weighted blending ([overview by Pettineo](https://therealmjp.github.io/posts/weighted-blended-oit)), which gets less exact as surfaces get more solid; moment-based blending ([Münstermann et al. 2018](https://cg.ivd.kit.edu/publications/2018/mboit/Muenstermann2018-MBOIT.pdf)), a better estimate at 2.6 to 5 times the cost of plain blending; and storing every surface to sort them at each pixel ([costs compared in LucidRaster, 2024](https://arxiv.org/pdf/2405.13364))
@@ -116,3 +124,10 @@ Transparency, 5 see-through objects and 3 cutouts at 1100x620, one frame:
 |---|---|---|
 | GeForce GTX 1080 | 0.19 | 0.03 |
 | UHD Graphics 770 | 1.07 | 0.15 |
+
+Light probes, a room of 15 boxes in a box of 847 probes at 960x540, one frame while all light is being updated:
+
+| GPU | Probes | Lighting without probes | Lighting with probes |
+|---|---|---|---|
+| GeForce GTX 1080 | 0.67 | 1.11 | 1.44 |
+| UHD Graphics 770 | 3.6 | not measured | 8.3 |

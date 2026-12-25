@@ -1,0 +1,70 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_samplerless_texture_functions : require
+#include "frame.glsl"
+#include "directions.glsl"
+#include "cube.glsl"
+#include "light.glsl"
+
+// Lights what the probes see. It includes the light from the probes themselves, so every update
+// adds one bounce.
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 14) uniform texture2D seen_color;
+layout(set = 0, binding = 15) uniform texture2D seen_normal;
+layout(set = 0, binding = 16) uniform texture2D seen_emissive;
+layout(set = 0, binding = 17) uniform texture2D seen_distance;
+layout(set = 0, binding = 384, rgba16f) writeonly uniform image2D radiance;
+layout(push_constant) uniform Range { uint first_probe; } range;
+
+// One look at the shadow map. Probes average so many points that soft edges would not show.
+float quick_visibility(Light light, vec3 position, vec3 normal, vec3 to_light) {
+    if (light.shadow.z == 0.0) return 1.0;
+    uint view = uint(light.shadow.w);
+    float texel = 1.0;
+    if (uint(light.direction_type.w) != kDirectional) {
+        const vec3 offset = position - light.position_range.xyz;
+        view = uint(light.shadow.y) + (light.shadow.z > 1.0 ? cube_face(offset) : 0);
+        texel = length(offset);
+    }
+    texel *= shadow_views[view].scale.x;
+    const vec3 point = shadow_position(view, position + normal * texel * 2.5);
+    if (any(notEqual(clamp(point.xy, 0.0, 1.0), point.xy))) return 1.0;
+    return 1.0 - textureGrad(sampler2DArrayShadow(shadow_maps, shadow_sampler),
+                             vec4(point.xy, float(view), point.z), vec2(0.0), vec2(0.0));
+}
+
+void main() {
+    const ivec2 place = ivec2(gl_GlobalInvocationID.xy);
+    if (place.y >= kFaceSize) return;
+    const uint probe = range.first_probe + gl_GlobalInvocationID.z;
+    const ivec2 texel = probe_tile(probe, ivec2(kFaceSize * 6, kFaceSize)) + place;
+    const vec3 direction = cube_direction(vec2(place.x % kFaceSize, place.y) + 0.5,
+                                          uint(place.x / kFaceSize), float(kFaceSize));
+    const float distance = texelFetch(seen_distance, texel, 0).r;
+    if (distance == 0.0) {
+        // A smaller version of the sky, whose texels are as large as the probe's.
+        const float level =
+            max(log2(float(textureSize(sky_background, 0).x) / float(kFaceSize)), 0.0);
+        imageStore(radiance, texel, vec4(sky_light(sky_background, direction, level), 1.0));
+        return;
+    }
+    if (distance < 0.0) {
+        imageStore(radiance, texel, vec4(0.0));
+        return;
+    }
+    const vec3 position = probe_position(probe_cell(probe)) + direction * distance;
+    const vec3 normal = decode_direction(texelFetch(seen_normal, texel, 0).rg);
+    const ProbeLight bounced = probe_light(position, normal, normal, -direction, normal);
+    vec3 light = mix(sky_light(sky_diffuse, normal, 0.0), bounced.diffuse, bounced.confidence);
+    for (uint i = 0; i < frame.light_count; ++i) {
+        vec3 to_light;
+        const vec3 incoming = incoming_light(lights[i], position, to_light);
+        const float facing = dot(normal, to_light);
+        if (facing <= 0.0 || incoming == vec3(0.0)) continue;
+        light += incoming * facing / kPi *
+                 quick_visibility(lights[i], position, normal, to_light);
+    }
+    const vec3 result = texelFetch(seen_emissive, texel, 0).rgb +
+                        texelFetch(seen_color, texel, 0).rgb * light;
+    imageStore(radiance, texel, vec4(min(result, vec3(65000.0)), 0.0));
+}

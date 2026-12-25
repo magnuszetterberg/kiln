@@ -1,0 +1,73 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_samplerless_texture_functions : require
+#include "frame.glsl"
+#include "directions.glsl"
+#include "cube.glsl"
+#include "probe_layout.glsl"
+
+// Sums up what a probe sees, for every direction that a surface can ask about.
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform texture2D radiance;
+layout(set = 0, binding = 1) uniform texture2D seen_distance;
+layout(set = 0, binding = 384, rgba16f) writeonly uniform image2D result;
+layout(push_constant) uniform Settings {
+    uint first_probe;
+    uint kind;
+} settings;
+
+const uint kIrradiance = 0;
+const uint kReflection = 1;
+const uint kDistance = 2;
+
+void main() {
+    const int tile = settings.kind == kIrradiance ? kIrradianceTile : kDetailTile;
+    const ivec2 place = ivec2(gl_GlobalInvocationID.xy);
+    const uint probe = settings.first_probe + gl_GlobalInvocationID.z;
+
+    // The border repeats what is across the edge of the octahedron, so that filtering is seamless.
+    vec2 encoded = (vec2(place) - 0.5) / float(tile - 2) * 2.0 - 1.0;
+    if (abs(encoded.x) > 1.0) encoded = vec2(sign(encoded.x) * 2.0 - encoded.x, -encoded.y);
+    if (abs(encoded.y) > 1.0) encoded = vec2(-encoded.x, sign(encoded.y) * 2.0 - encoded.y);
+    const vec3 direction = decode_direction(encoded);
+
+    const ivec2 corner = probe_tile(probe, ivec2(kFaceSize * 6, kFaceSize));
+    const float farthest = frame.probe_origin.w * 2.6;  // a cell's diagonal and a half
+    vec4 sum = vec4(0.0);
+    float weights = 0.0;
+    float inside = 0.0;
+    for (int y = 0; y < kFaceSize; ++y) {
+        for (int x = 0; x < kFaceSize * 6; ++x) {
+            const vec2 on_face = vec2(x % kFaceSize, y) + 0.5;
+            const vec3 seen = cube_direction(on_face, uint(x / kFaceSize), float(kFaceSize));
+            // Texels near the corners of the cube cover less of the view.
+            const vec2 p = on_face / float(kFaceSize) * 2.0 - 1.0;
+            float weight = pow(1.0 + dot(p, p), -1.5);
+            const float cosine = max(dot(direction, seen), 0.0);
+            const ivec2 texel = corner + ivec2(x, y);
+            if (settings.kind == kIrradiance) {
+                inside += texelFetch(seen_distance, texel, 0).r < 0.0 ? weight : 0.0;
+                sum.a += weight;
+                weight *= cosine;
+                sum.rgb += texelFetch(radiance, texel, 0).rgb * weight;
+            } else if (cosine > 0.7) {
+                weight *= pow(cosine, 64.0);
+                if (settings.kind == kReflection) {
+                    const vec4 value = texelFetch(radiance, texel, 0);
+                    sum += vec4(value.rgb * (1.0 - value.a), value.a) * weight;
+                } else {
+                    const float raw = texelFetch(seen_distance, texel, 0).r;
+                    // Seeing the inside of a mesh means that there is a surface in between.
+                    const float gap =
+                        raw == 0.0 ? farthest : min(raw < 0.0 ? -0.2 * raw : raw, farthest);
+                    sum.rg += vec2(gap, gap * gap) * weight;
+                }
+            }
+            weights += weight * (settings.kind == kIrradiance || cosine > 0.7 ? 1.0 : 0.0);
+        }
+    }
+    vec4 value = sum / weights;
+    // Alpha says whether the probe is usable. One that mostly sees the inside of meshes is not.
+    if (settings.kind == kIrradiance) value.a = inside > 0.25 * sum.a ? 0.0 : 1.0;
+    imageStore(result, probe_tile(probe, ivec2(tile)) + place, value);
+}

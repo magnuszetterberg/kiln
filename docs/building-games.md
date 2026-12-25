@@ -135,6 +135,19 @@ Set `transparency` in a material:
 * `rotation` turns the image, `intensity` changes its brightness, and `color` tints it
 * A scene uses only one `environment`
 
+## Bounced light
+
+Without help, the `environment` lights every surface, also inside closed rooms. Any scene with an indoor part needs `light_probes`: a box in which light bounces between surfaces, and the sky only reaches what it can see.
+
+`"probes": {"transform": {"position": [0, 1.5, 0]}, "light_probes": {"size": [8, 4, 8], "spacing": 1}}`
+
+* Make the box slightly larger than the room, and `spacing` small enough that a few probes fit between opposite walls. 0.5 to 1 suits rooms, 2 to 4 suits outdoor areas
+* Walls keep light out best if they are at least 0.1 meters thick and made of closed meshes, not single planes
+* There are at most 4096 probes. A larger box gets a larger spacing
+* A scene uses only one box. Its rotation and scale have no effect
+* Bounced light follows moving objects and lights with a delay of up to a few seconds, and fades out over the last cell outside the box
+* See-through surfaces receive bounced light, but do not affect it
+
 ## Shadows
 
 Every light casts shadows unless its `shadows` is false, and every mesh blocks light unless its `casts_shadows` is false.
@@ -142,7 +155,7 @@ Every light casts shadows unless its `shadows` is false, and every mesh blocks l
 * Softness comes from the size of the light: `angle` for directional lights, `radius` for the others
 * Set `casts_shadows` to false on a mesh that a light sits inside, such as a lamp
 * If shadows look coarse, lower the directional light's `shadow_distance`
-* There is room for 32 shadow maps. A directional light uses 4, a point light 6, and a spot light 1, or 6 if `outer_angle` is over 60. Beyond that, the lights farthest from the camera cast no shadows
+* There is room for 32 shadow maps. A directional light uses 4, or 5 in a scene with `light_probes`, a point light 6, and a spot light 1, or 6 if `outer_angle` is over 60. Beyond that, the lights farthest from the camera cast no shadows
 
 Creases and contact points also darken by themselves, because they see less of the `environment` light. Set its `occlusion_radius` to about the size of the objects in the scene, or to 0 to turn this off. `kiln capture out.png --target occlusion` shows only this effect.
 

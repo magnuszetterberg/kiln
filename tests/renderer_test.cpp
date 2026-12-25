@@ -9,6 +9,7 @@
 #include <string>
 
 #include "kiln/render/image_io.h"
+#include "kiln/render/probes.h"
 #include "kiln/render/shadows.h"
 
 namespace {
@@ -43,7 +44,9 @@ struct Fixture {
     Fixture& operator=(const Fixture&) = delete;
 
     kiln::FloatImage draw(const std::string& target) {
-        renderer->render(scene);
+        do {
+            renderer->render(scene);
+        } while (!renderer->settled());
         return kiln::to_float(renderer->capture(target).value()).value();
     }
 
@@ -193,7 +196,7 @@ TEST_CASE_FIXTURE(Fixture, "UI blends over the scene and leaves the image opaque
 
 TEST_CASE_FIXTURE(Fixture, "timings cover every pass, and unknown targets give a suggestion") {
     renderer->render(scene);
-    CHECK(renderer->timings().size() == 9);
+    CHECK(renderer->timings().size() == 10);
     const auto image = renderer->capture("dept");
     REQUIRE_FALSE(image.ok());
     CHECK(image.error().hint == "did you mean \"depth\"?");
@@ -757,4 +760,95 @@ TEST_CASE_FIXTURE(Fixture, "double-sided surfaces are visible and lit from behin
         CHECK(draw("depth").at(kCenter, kCenter, 0) == doctest::Approx(3.0).epsilon(0.001));
         CHECK(draw("normal").at(kCenter, kCenter, 2) == doctest::Approx(1.0));
     }
+}
+
+TEST_CASE("the grid of light probes covers its box, and never has too many") {
+    const auto small = kiln::ProbeField::make_grid({glm::vec3(1, 2, 3), glm::vec3(4, 2, 0), 1.0f});
+    CHECK(small.counts == glm::uvec3(5, 3, 2));
+    CHECK(small.origin == glm::vec3(-1, 1, 2.5f));
+    CHECK(small.spacing == 1.0f);
+    const auto large = kiln::ProbeField::make_grid({glm::vec3(0), glm::vec3(1000, 10, 1000), 1.0f});
+    CHECK(large.total() <= kiln::ProbeField::kMaxProbes);
+    CHECK(large.total() > kiln::ProbeField::kMaxProbes / 3);
+    CHECK(static_cast<float>(large.counts.x - 1) * large.spacing >= 1000.0f);
+}
+
+// A white room of 4 meters around the camera, with a red wall to the left, and light probes.
+TEST_CASE_FIXTURE(Fixture, "light bounces in a room, and the sky does not leak in") {
+    scene.camera_world = glm::translate(glm::mat4(1.0f), glm::vec3(0, 0, 1.5f));
+    scene.environment = glm::vec3(1.0f);
+    scene.probes = {glm::vec3(0.0f), glm::vec3(4.0f), 1.0f};
+    scene.materials.resize(2);
+    scene.materials[0].base_color = glm::vec3(0.8f);
+    scene.materials[1].base_color = glm::vec3(0.8f, 0.0f, 0.0f);
+    for (int axis = 0; axis < 3; ++axis) {
+        for (const float side : {-1.0f, 1.0f}) {
+            glm::vec3 position(0.0f);
+            glm::vec3 size(4.4f);
+            position[axis] = 2.1f * side;
+            size[axis] = 0.2f;
+            const glm::mat4 world = glm::scale(glm::translate(glm::mat4(1.0f), position), size);
+            scene.instances.push_back({world, kCube, axis == 0 && side < 0.0f ? 1u : 0u});
+        }
+    }
+    const auto brightest = [](const kiln::FloatImage& image) {
+        float highest = 0.0f;
+        for (uint32_t y = 0; y < kSize; ++y) {
+            for (uint32_t x = 0; x < kSize; ++x) highest = std::max(highest, image.at(x, y, 0));
+        }
+        return highest;
+    };
+    CHECK(brightest(draw("hdr")) < 0.002f);
+
+    // A light points at the red wall, and the wall ahead of the camera only sees what bounces.
+    kiln::Light light;
+    light.type = kiln::LightType::kSpot;
+    light.intensity = 20.0f;
+    scene.lights.push_back({light, glm::vec3(1, 0, 0), glm::vec3(-1, 0, 0)});
+    const kiln::FloatImage lit = draw("hdr");
+    const uint32_t left = 20;
+    CHECK(lit.at(left, kCenter, 0) > 0.05f);
+    CHECK(lit.at(left, kCenter, 0) > 5.0f * lit.at(left, kCenter, 1));
+    CHECK(lit.at(left, kCenter, 0) > lit.at(kSize - left, kCenter, 0));
+
+    // Turned off, all of it goes away again.
+    scene.lights.clear();
+    CHECK(brightest(draw("hdr")) < 0.002f);
+
+    // Without the ceiling, the sky reaches the walls.
+    scene.instances.erase(scene.instances.begin() + 3);
+    const kiln::FloatImage open = draw("hdr");
+    CHECK(open.at(kCenter, kCenter, 2) > 0.2f);
+    CHECK(open.at(kCenter, kCenter, 2) < 0.8f);
+}
+
+// Sunlight that enters a room through a gap must light it, even when nothing on screen shows the
+// gap, and must not come through the walls.
+TEST_CASE_FIXTURE(Fixture, "walls keep sunlight away from light probes") {
+    scene.camera_world = glm::translate(glm::mat4(1.0f), glm::vec3(0, 0, 1.5f));
+    scene.probes = {glm::vec3(0.0f), glm::vec3(4.0f), 1.0f};
+    scene.materials[0].base_color = glm::vec3(0.8f);
+    kiln::Light sun;
+    sun.intensity = 3.0f;
+    // Cascades end long before the walls, so only the shadow map of the probes covers them. The
+    // wall ahead faces away from the sun, so all of its light has bounced.
+    sun.shadow_distance = 1.0f;
+    scene.lights.push_back({sun, {}, glm::normalize(glm::vec3(0.1f, -1.0f, 0.2f))});
+    glm::mat4 walls = glm::scale(glm::mat4(1.0f), glm::vec3(4.0f));
+    scene.instances.push_back({walls, kCube, 0});
+    scene.materials[0].double_sided = true;
+    const auto ahead = [&] { return draw("hdr").at(kCenter, kCenter, 0); };
+    const float closed = ahead();
+    // Take away the cube and leave its floor and the wall ahead.
+    scene.instances.clear();
+    glm::mat4 floor =
+        glm::scale(glm::translate(glm::mat4(1.0f), glm::vec3(0, -2, 0)), glm::vec3(4, 0.1f, 4));
+    scene.instances.push_back({floor, kCube, 0});
+    glm::mat4 wall =
+        glm::scale(glm::translate(glm::mat4(1.0f), glm::vec3(0, 0, -2)), glm::vec3(4, 4, 0.1f));
+    scene.instances.push_back({wall, kCube, 0});
+    const float open = ahead();
+    CAPTURE(closed);
+    CHECK(open > 0.05f);
+    CHECK(closed < open * 0.2f);
 }

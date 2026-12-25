@@ -38,6 +38,12 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
         }
     }
 
+    if (const std::vector<Entity> found = world.with<LightProbes>(); !found.empty()) {
+        const LightProbes& probes = *world.get<LightProbes>(found.front());
+        const glm::vec3 center(world.world_matrix(found.front())[3]);
+        scene.probes = RenderScene::ProbeVolume{center, probes.size, probes.spacing};
+    }
+
     scene.materials.emplace_back();
     std::map<std::string, uint32_t> materials = {{"", 0}};
     // Models are used once all are loaded, because loading one can move the others in meshes().

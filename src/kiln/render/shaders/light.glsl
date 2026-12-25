@@ -10,7 +10,7 @@ struct Light {
     vec4 direction_type;
     vec4 color;
     vec4 cone;    // cosines of the inner and outer angle
-    vec4 shadow;  // size of the light, first shadow view, number of shadow views
+    vec4 shadow;  // size of the light, first shadow view, number of shadow views, view for light probes
 };
 layout(set = 0, binding = 3, std430) readonly buffer Lights { Light lights[]; };
 layout(set = 0, binding = 4) uniform texture2DArray shadow_maps;
@@ -21,6 +21,7 @@ layout(set = 0, binding = 129) uniform samplerShadow shadow_sampler;
 layout(set = 0, binding = 130) uniform sampler sky_sampler;
 
 #include "shadows.glsl"
+#include "probes.glsl"
 
 // Light arriving at a point, and the direction it comes from.
 vec3 incoming_light(Light light, vec3 position, out vec3 to_light) {
@@ -96,14 +97,21 @@ Lit light_surface(Surface surface, vec3 surface_normal, vec3 position, float vis
 
     const vec3 diffuse_share =
         (1.0 - specular_share) * eon_albedo(surface.diffuse_color, surface.roughness, n_dot_v);
-    const vec3 reflected =
-        sky_light(sky_reflection, reflection_direction(surface.normal, view, surface.roughness),
-                  surface.roughness * (frame.sky.z - 1.0));
+    // Light probes know which part of the sky is visible, and what covers the rest.
+    const vec3 mirrored = reflection_direction(surface.normal, view, surface.roughness);
+    const ProbeLight nearby =
+        probe_light(position, surface_normal, surface.normal, view, mirrored);
+    const vec3 reflected = sky_light(sky_reflection, mirrored,
+                                     surface.roughness * (frame.sky.z - 1.0)) *
+                               mix(1.0, nearby.sky, nearby.confidence) +
+                           nearby.reflected * nearby.confidence;
+    const vec3 ambient =
+        mix(sky_light(sky_diffuse, surface.normal, 0.0), nearby.diffuse, nearby.confidence);
     Lit lit;
     lit.reflectance = specular_share;
     lit.specular = reflected * specular_share *
                    specular_visibility(visibility, surface.roughness, n_dot_v);
-    lit.diffuse = sky_light(sky_diffuse, surface.normal, 0.0) * diffuse_share *
+    lit.diffuse = ambient * diffuse_share *
                   bounced_visibility(visibility, surface.diffuse_color);
 
     for (uint i = 0; i < frame.light_count; ++i) {

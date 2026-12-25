@@ -28,6 +28,10 @@ public:
 
     void render(const RenderScene& scene);
 
+    // Whether rendering the same scene again would give the same picture. Bounced light needs
+    // several frames to arrive everywhere.
+    bool settled() const;
+
     // The finished picture of the last rendered frame.
     nvrhi::ITexture* final_image() const;
 

@@ -60,6 +60,12 @@ struct Environment {
     float sun_shadow_distance = 100.0f;
 };
 
+// A box in which light bounces between surfaces.
+struct LightProbes {
+    glm::vec3 size{20.0f, 5.0f, 20.0f};
+    float spacing = 1.0f;
+};
+
 enum class ColliderShape { kBox, kSphere, kCapsule };
 
 struct Collider {

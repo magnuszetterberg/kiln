@@ -95,6 +95,16 @@ std::vector<ComponentType> make_component_types() {
             .field(&Environment::sun_shadow_distance, "sun_shadow_distance",
                    "How far from the camera the sun's shadows reach, in meters", {.min = 1.0f})
             .build()));
+    types.push_back(component<LightProbes>(
+        StructBuilder<LightProbes>(
+            "light_probes",
+            "A box in which light bounces between surfaces, and the sky only lights what it can "
+            "reach. Centered on the entity. Only the first one in a scene is used")
+            .field(&LightProbes::size, "size", "Full size of the box in meters", {.min = 0.0f})
+            .field(&LightProbes::spacing, "spacing",
+                   "Meters between probes. Made larger if the box would need more than 4096",
+                   {.min = 0.1f})
+            .build()));
     types.push_back(component<Collider>(
         StructBuilder<Collider>("collider",
                                 "Physical shape, scaled by the transform. Does not move unless the "

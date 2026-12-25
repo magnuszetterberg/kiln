@@ -26,7 +26,8 @@ find_program(KILN_GLSLANG NAMES glslangValidator glslang REQUIRED
 set(KILN_SHADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src/kiln/render/shaders)
 set(KILN_SHADER_HEADERS)
 foreach(shader gbuffer.vert gbuffer.frag gbuffer_cutout.frag fullscreen.vert lighting.frag occlusion.frag
-        occlusion_blur.frag present.frag shadow.vert shadow_cutout.vert shadow_cutout.frag sky_filter.comp sky_project.comp tonemap.frag transparent.frag transparent_resolve.frag ui.vert ui.frag)
+        occlusion_blur.frag present.frag probe_blend.comp probe_capture.frag probe_capture.vert
+        probe_clear.frag probe_clear.vert probe_relight.comp shadow.vert shadow_cutout.vert shadow_cutout.frag sky_filter.comp sky_project.comp tonemap.frag transparent.frag transparent_resolve.frag ui.vert ui.frag)
     set(header ${CMAKE_CURRENT_BINARY_DIR}/generated/shaders/${shader}.h)
     string(REPLACE "." "_" variable k_${shader})
     add_custom_command(
@@ -75,6 +76,7 @@ add_library(kiln STATIC
     src/kiln/render/image_io.cpp
     src/kiln/platform/window.cpp
     src/kiln/render/presenter.cpp
+    src/kiln/render/probes.cpp
     src/kiln/render/render_scene.cpp
     src/kiln/render/renderer.cpp
     src/kiln/render/shaders.cpp

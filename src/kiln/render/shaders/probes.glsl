@@ -1,0 +1,84 @@
+// Light that has bounced, read from the probes around a point (Majercik et al. 2019). Each probe
+// knows how far it can see in every direction, so probes behind a wall do not count.
+#include "probe_layout.glsl"
+
+layout(set = 0, binding = 11) uniform texture2D probe_irradiance;
+layout(set = 0, binding = 12) uniform texture2D probe_distance;
+layout(set = 0, binding = 13) uniform texture2D probe_reflection;
+
+const float kLeak = 0.2;
+
+struct ProbeLight {
+    vec3 diffuse;      // average light on the surface, including the sky
+    vec3 reflected;    // blurry reflection of the surroundings, without the sky
+    float sky;         // how much of the sky the reflection sees
+    float confidence;  // 0 outside the probes, where the plain sky must be used
+};
+
+vec4 read_probe(texture2D map, uint probe, vec3 direction, int tile) {
+    const vec2 place = (encode_direction(direction) * 0.5 + 0.5) * float(tile - 2) + 1.0;
+    const vec2 texel = vec2(probe_tile(probe, ivec2(tile))) + place;
+    return textureLod(sampler2D(map, sky_sampler), texel / vec2(textureSize(map, 0)), 0.0);
+}
+
+ProbeLight probe_light(vec3 position, vec3 surface_normal, vec3 normal, vec3 view,
+                       vec3 reflected) {
+    ProbeLight light = ProbeLight(vec3(0.0), vec3(0.0), 0.0, 0.0);
+    if (frame.probe_counts.w == 0) return light;
+    const float spacing = frame.probe_origin.w;
+    // Moved off the surface, so that a probe's view of the surface itself does not hide it.
+    const vec3 lifted = position + (surface_normal * 0.2 + view * 0.8) * 0.225 * spacing;
+    const vec3 last = vec3(frame.probe_counts.xyz - 1);
+    const vec3 place = (lifted - frame.probe_origin.xyz) / spacing;
+    const vec3 outside = max(max(-place, place - last), vec3(0.0));
+    // Fades to the plain sky between one and two cells outside.
+    const float edge = clamp(2.0 - max(outside.x, max(outside.y, outside.z)), 0.0, 1.0);
+    if (edge == 0.0) return light;
+    light.confidence = edge;
+    const vec3 base = clamp(floor(place), vec3(0.0), last - 1.0);
+    const vec3 between = clamp(place - base, 0.0, 1.0);
+
+    float total = 0.0;
+    for (uint i = 0; i < 8; ++i) {
+        const uvec3 corner = uvec3(i & 1, i >> 1 & 1, i >> 2 & 1);
+        const uvec3 cell = uvec3(base) + corner;
+        const uint probe = cell.x + frame.probe_counts.x * (cell.y + frame.probe_counts.y * cell.z);
+        const vec4 irradiance = read_probe(probe_irradiance, probe, normal, kIrradianceTile);
+        if (irradiance.a < 0.5) continue;  // inside something solid, or not ready yet
+
+        const vec3 probe_place = probe_position(cell);
+        // Probes behind the surface matter less, but a hard limit would show as edges.
+        const float facing = dot(normalize(probe_place - position), normal) * 0.5 + 0.5;
+        float weight = facing * facing + 0.2;
+        const vec3 offset = lifted - probe_place;
+        const float gap = length(offset);
+        const vec2 seen =
+            read_probe(probe_distance, probe, offset / max(gap, 1e-4), kDetailTile).rg;
+        if (gap > seen.x) {
+            // The largest share of the view that can reach this far (Chebyshev's inequality).
+            const float variance = abs(seen.x * seen.x - seen.y);
+            const float beyond = gap - seen.x;
+            // Low shares are treated as none, or light would leak through walls.
+            const float share =
+                max(variance / (variance + beyond * beyond) - kLeak, 0.0) / (1.0 - kLeak);
+            weight *= share * share * share;
+        }
+        weight = max(weight, 1e-5);
+        // Small shares are mostly leaks.
+        if (weight < 0.2) weight *= weight * weight / 0.04;
+        const vec3 blend = mix(1.0 - between, between, vec3(corner));
+        weight *= max(blend.x * blend.y * blend.z, 1e-3);
+
+        const vec4 reflection = read_probe(probe_reflection, probe, reflected, kDetailTile);
+        light.diffuse += irradiance.rgb * weight;
+        light.reflected += reflection.rgb * weight;
+        light.sky += reflection.a * weight;
+        total += weight;
+    }
+    // Dark, because the light of the sky would take many updates to fade from a closed room.
+    if (total == 0.0) return light;
+    light.diffuse /= total;
+    light.reflected /= total;
+    light.sky /= total;
+    return light;
+}

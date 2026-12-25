@@ -31,6 +31,7 @@ constexpr Feature<VkPhysicalDeviceFeatures> kFeatures10[] = {
     {&VkPhysicalDeviceFeatures::independentBlend, "independentBlend"},
     {&VkPhysicalDeviceFeatures::fragmentStoresAndAtomics, "fragmentStoresAndAtomics"},
     {&VkPhysicalDeviceFeatures::imageCubeArray, "imageCubeArray"},
+    {&VkPhysicalDeviceFeatures::shaderClipDistance, "shaderClipDistance"},
     {&VkPhysicalDeviceFeatures::multiDrawIndirect, "multiDrawIndirect"},
     {&VkPhysicalDeviceFeatures::drawIndirectFirstInstance, "drawIndirectFirstInstance"},
 };
