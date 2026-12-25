@@ -1,0 +1,62 @@
+#pragma once
+
+#include <nvrhi/nvrhi.h>
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "kiln/core/result.h"
+
+namespace kiln {
+
+struct GpuDeviceOptions {
+    // Case-sensitive part of the device name. Empty picks the fastest kind of device available.
+    std::string device_name;
+    // Enables the Vulkan validation layer and NVRHI's own validation.
+    bool validation = false;
+};
+
+struct GpuInfo {
+    std::string name;
+    bool software = false;
+    bool mesh_shaders = false;
+};
+
+// Tightly packed pixels, top row first.
+struct Image {
+    uint32_t width = 0;
+    uint32_t height = 0;
+    nvrhi::Format format = nvrhi::Format::UNKNOWN;
+    std::vector<std::byte> pixels;
+};
+
+// A Vulkan device that needs no window, surface, or display server.
+// Only one may be alive at a time.
+class GpuDevice {
+public:
+    static Result<std::unique_ptr<GpuDevice>> create(const GpuDeviceOptions& options);
+    ~GpuDevice();
+
+    GpuDevice(const GpuDevice&) = delete;
+    GpuDevice& operator=(const GpuDevice&) = delete;
+
+    nvrhi::IDevice* rhi() const;
+    const GpuInfo& info() const;
+
+    // Copies mip 0 of a color texture to the CPU. Waits for the GPU.
+    Result<Image> read_texture(nvrhi::ITexture* texture);
+
+    // Errors and warnings reported by Vulkan and NVRHI since creation.
+    std::vector<std::string> messages() const;
+
+private:
+    struct Impl;
+    explicit GpuDevice(std::unique_ptr<Impl> impl);
+
+    std::unique_ptr<Impl> impl_;
+};
+
+}  // namespace kiln

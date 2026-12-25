@@ -1,0 +1,50 @@
+# Vendored libraries. Everything here is built without Kiln's own warning flags.
+set(BUILD_SHARED_LIBS OFF)
+
+add_subdirectory(vulkan-headers EXCLUDE_FROM_ALL SYSTEM)
+
+set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
+add_subdirectory(glfw EXCLUDE_FROM_ALL SYSTEM)
+
+add_subdirectory(glm EXCLUDE_FROM_ALL SYSTEM)
+
+# Identical simulation results across compilers and platforms.
+set(CROSS_PLATFORM_DETERMINISTIC ON CACHE BOOL "" FORCE)
+set(OVERRIDE_CXX_FLAGS OFF CACHE BOOL "" FORCE)
+set(INTERPROCEDURAL_OPTIMIZATION OFF CACHE BOOL "" FORCE)
+set(ENABLE_ALL_WARNINGS OFF CACHE BOOL "" FORCE)
+add_subdirectory(jolt/Build EXCLUDE_FROM_ALL SYSTEM)
+
+set(NVRHI_INSTALL OFF CACHE BOOL "" FORCE)
+set(NVRHI_WITH_DX11 OFF CACHE BOOL "" FORCE)
+set(NVRHI_WITH_DX12 OFF CACHE BOOL "" FORCE)
+set(NVRHI_FETCH_VULKAN_HEADERS OFF CACHE BOOL "" FORCE)
+add_subdirectory(nvrhi EXCLUDE_FROM_ALL SYSTEM)
+# NVRHI does not declare that its Vulkan backend needs the common library.
+target_link_libraries(nvrhi_vk PUBLIC nvrhi)
+
+file(GLOB KILN_LUA_SOURCES CONFIGURE_DEPENDS lua/*.c)
+add_library(lua STATIC EXCLUDE_FROM_ALL ${KILN_LUA_SOURCES})
+target_include_directories(lua SYSTEM PUBLIC lua)
+if(UNIX)
+    target_compile_definitions(lua PRIVATE LUA_USE_POSIX)
+endif()
+
+add_library(miniaudio_impl STATIC EXCLUDE_FROM_ALL miniaudio/miniaudio.c)
+target_include_directories(miniaudio_impl SYSTEM PUBLIC miniaudio)
+if(UNIX)
+    find_package(Threads REQUIRED)
+    target_link_libraries(miniaudio_impl PUBLIC Threads::Threads ${CMAKE_DL_LIBS} m)
+endif()
+
+add_library(ufbx STATIC EXCLUDE_FROM_ALL ufbx/ufbx.c)
+target_include_directories(ufbx SYSTEM PUBLIC ufbx)
+
+add_library(doctest INTERFACE)
+target_include_directories(doctest SYSTEM INTERFACE doctest)
+
+add_library(json INTERFACE)
+target_include_directories(json SYSTEM INTERFACE json/single_include)

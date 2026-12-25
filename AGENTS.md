@@ -1,0 +1,39 @@
+# Kiln
+
+A 3D game engine operated by LLM agents through text files and one CLI. The full specification is `AI Game Engine Prompt.md`.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `scripts/build` | Configure and build into `build/local` |
+| `scripts/test` | Build, then run all tests on this machine's GPU |
+| `scripts/format` | Format all sources |
+| `scripts/ci` | Format check, plus build and test with every compiler for this platform. Must pass before every commit |
+
+On Linux, `format` and `ci` run in the Ubuntu 24.04 container from `tools/ci` (needs Docker), with a software Vulkan driver. On Windows, run from a Visual Studio developer prompt with Ninja and clang-format 18 on the path. CI logs are in `build/logs`.
+
+Test settings: `KILN_TEST_DEVICE=<part of name>` picks the GPU, and `KILN_TEST_VALIDATION=0` allows running without the Vulkan validation layers.
+
+## Layout
+
+* `src/kiln/core`: types used everywhere
+* `src/kiln/platform`: the only place for platform-specific code, one file per platform
+* `src/kiln/render`: Vulkan and NVRHI
+* `tests`: unit tests, one file per source module
+* `third_party`: pinned snapshots; never edit them
+
+## Code style
+
+* C++20, no compiler extensions, warnings are errors
+* Types are `PascalCase`; functions and variables are `snake_case`; constants are `kPascalCase`; private members end in `_`
+* Formatting is defined by `.clang-format`
+* Functions that can fail return `Result<T>`. An `Error` says what failed and how to fix it. Kiln code does not throw
+* Comments explain why, not what
+* Rendering tests must end with no validation messages
+
+## Before every commit
+
+1. Review the diff for correctness, style, and leftovers
+2. Run `scripts/ci`
+3. Update the docs the change affects, including `docs/platform-status.md`
