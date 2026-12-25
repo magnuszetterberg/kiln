@@ -319,3 +319,51 @@ TEST_CASE("only panoramas can be used as a sky") {
     REQUIRE_FALSE(square.ok());
     CHECK(square.error().hint.find("twice") != std::string::npos);
 }
+
+TEST_CASE("smaller versions of cutouts keep their coverage, and hidden colors stay hidden") {
+    // Thin white lines on invisible black.
+    std::vector<uint8_t> pixels(size_t{64} * 64 * 4, 0);
+    for (size_t i = 0; i < pixels.size(); i += 4) {
+        if (i / 4 % 8 == 0) std::fill_n(&pixels[i], 4, uint8_t{255});
+    }
+    const auto texture = kiln::make_texture(64, 64, pixels, kiln::TextureUse::kCutout);
+    for (size_t level = 1; level <= 3; ++level) {
+        CAPTURE(level);
+        const std::vector<uint8_t>& small = texture->levels[level];
+        size_t visible = 0;
+        for (size_t i = 3; i < small.size(); i += 4) {
+            visible += small[i] >= 128 ? 1 : 0;
+            if (small[i] > 0) CHECK(small[i - 1] == 255);
+        }
+        CHECK(visible > 0);
+    }
+    const auto faded = kiln::make_texture(64, 64, pixels, kiln::TextureUse::kColorAlpha);
+    CHECK(faded->levels[1][3] == 128);
+}
+
+TEST_CASE("mesh files keep their transparency") {
+    const TempFolder folder;
+    // One triangle without indices, for each of two materials.
+    const std::string file = R"({"asset": {"version": "2.0"}, "scene": 0,
+        "scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0}],
+        "buffers": [{"byteLength": 36, "uri":
+            "data:application/octet-stream;base64,AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAA"}],
+        "bufferViews": [{"buffer": 0, "byteLength": 36}],
+        "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3",
+                       "min": [0, 0, 0], "max": [1, 1, 0]}],
+        "materials": [{"alphaMode": "MASK", "alphaCutoff": 0.25, "doubleSided": true},
+                      {"alphaMode": "BLEND",
+                       "pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 0.5]}}],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "material": 0},
+                                   {"attributes": {"POSITION": 0}, "material": 1}]}]})";
+    REQUIRE_FALSE(kiln::write_file(folder.path / "a.gltf", file).has_value());
+    const auto model = kiln::load_model(folder.path / "a.gltf");
+    REQUIRE_MESSAGE(model.ok(), model.error().message);
+    const auto& materials = model.value().materials;
+    CHECK(materials.at(0).transparency == kiln::Transparency::kCutout);
+    CHECK(materials.at(0).cutoff == 0.25f);
+    CHECK(materials.at(0).double_sided);
+    CHECK(materials.at(1).transparency == kiln::Transparency::kFade);
+    CHECK(materials.at(1).opacity == 0.5f);
+    CHECK_FALSE(materials.at(1).double_sided);
+}

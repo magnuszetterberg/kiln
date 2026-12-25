@@ -47,7 +47,7 @@ uint8_t to_byte(float value) {
 
 glm::vec4 read_pixel(const uint8_t* pixel, TextureUse use) {
     const glm::vec4 value = glm::vec4(pixel[0], pixel[1], pixel[2], pixel[3]) / 255.0f;
-    if (use == TextureUse::kColor) {
+    if (is_color(use)) {
         const auto& table = srgb().to_linear;
         return {table[pixel[0]], table[pixel[1]], table[pixel[2]], value.a};
     }
@@ -67,11 +67,61 @@ void write_pixel(uint8_t* pixel, glm::vec4 value, TextureUse use) {
         value = glm::vec4(direction * 0.5f + 0.5f, length);
     }
     for (int i = 0; i < 4; ++i) {
-        if (use == TextureUse::kColor && i < 3) {
+        if (is_color(use) && i < 3) {
             const float step = std::clamp(value[i], 0.0f, 1.0f) * (SrgbTables::kSteps - 1);
             pixel[i] = srgb().from_linear[static_cast<size_t>(step + 0.5f)];
         } else {
             pixel[i] = to_byte(value[i]);
+        }
+    }
+}
+
+// The average of a block of pixels.
+glm::vec4 average_pixels(const std::vector<uint8_t>& pixels, uint32_t width, glm::uvec2 low,
+                         glm::uvec2 high, TextureUse use) {
+    glm::vec4 sum(0.0f);
+    glm::vec3 visible(0.0f);
+    for (uint32_t y = low.y; y < high.y; ++y) {
+        for (uint32_t x = low.x; x < high.x; ++x) {
+            const glm::vec4 pixel = read_pixel(&pixels[(size_t{y} * width + x) * 4], use);
+            sum += pixel;
+            visible += glm::vec3(pixel) * pixel.a;
+        }
+    }
+    // Invisible pixels often have a meaningless color, which must not show at the edges.
+    const bool has_opacity = use == TextureUse::kColorAlpha || use == TextureUse::kCutout;
+    const glm::uvec2 size = high - low;
+    const glm::vec4 average = sum / static_cast<float>(size.x * size.y);
+    return has_opacity && sum.a > 0.0f ? glm::vec4(visible / sum.a, average.a) : average;
+}
+
+// The opacity that a given share of the pixels exceeds.
+float opacity_quantile(const std::vector<uint8_t>& pixels, float share) {
+    std::array<size_t, 256> counts{};
+    for (size_t i = 3; i < pixels.size(); i += 4) ++counts[pixels[i]];
+    const float needed = share * static_cast<float>(pixels.size() / 4);
+    size_t above = 0;
+    for (size_t value = 255; value > 0; --value) {
+        above += counts[value];
+        if (static_cast<float>(above) >= needed) return static_cast<float>(value) / 255.0f;
+    }
+    return 0.0f;
+}
+
+// Averaging makes thin leaves and wires vanish from afar. Raises the opacity of smaller versions,
+// so that as much stays visible as in the full image (Castano 2010).
+void keep_coverage(Texture& texture) {
+    size_t visible = 0;
+    const std::vector<uint8_t>& full = texture.levels.front();
+    for (size_t i = 3; i < full.size(); i += 4) visible += full[i] >= 128 ? 1 : 0;
+    const float share = static_cast<float>(visible) / static_cast<float>(full.size() / 4);
+    if (visible == 0) return;
+    for (size_t level = 1; level < texture.levels.size(); ++level) {
+        std::vector<uint8_t>& pixels = texture.levels[level];
+        const float edge = opacity_quantile(pixels, share);
+        if (edge == 0.0f) continue;
+        for (size_t i = 3; i < pixels.size(); i += 4) {
+            pixels[i] = to_byte(static_cast<float>(pixels[i]) / 255.0f * 0.502f / edge);
         }
     }
 }
@@ -106,20 +156,15 @@ std::shared_ptr<const Texture> make_texture(uint32_t width, uint32_t height,
             for (uint32_t x = 0; x < new_width; ++x) {
                 const uint32_t x0 = x * width / new_width;
                 const uint32_t x1 = (x + 1) * width / new_width;
-                glm::vec4 sum(0.0f);
-                for (uint32_t row = y0; row < y1; ++row) {
-                    for (uint32_t column = x0; column < x1; ++column) {
-                        sum += read_pixel(&from[(size_t{row} * width + column) * 4], use);
-                    }
-                }
                 write_pixel(&level[(size_t{y} * new_width + x) * 4],
-                            sum / static_cast<float>((x1 - x0) * (y1 - y0)), use);
+                            average_pixels(from, width, {x0, y0}, {x1, y1}, use), use);
             }
         }
         texture->levels.push_back(std::move(level));
         width = new_width;
         height = new_height;
     }
+    if (use == TextureUse::kCutout) keep_coverage(*texture);
     return texture;
 }
 

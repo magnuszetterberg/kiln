@@ -7,7 +7,7 @@ For each feature: what was considered, what was chosen and why, and its known li
 * **Considered:** visibility buffer ([Engel, Triangle Visibility Buffer](https://de.slideshare.net/WolfgangEngel/triangle-visibility-buffer)), deferred, and clustered forward ([Khronos comparison](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Advanced_Topics/Forward_ForwardPlus_Deferred.html))
 * **Chosen:** deferred shading. Meshes are drawn with vertex pulling and indirect draws, grouped by mesh
 * **Why:** shading cost does not depend on scene complexity, and depth, normals, and albedo exist as targets that agents can capture and later passes (ambient occlusion, reflections) need. A visibility buffer mainly wins with very dense geometry, which Kiln cannot import yet
-* **Limits:** no GPU culling yet. Every light is evaluated for every pixel, so many lights are slow until lights are clustered. Transparency needs a separate forward pass
+* **Limits:** no GPU culling yet. Every light is evaluated for every pixel, so many lights are slow until lights are clustered. See-through surfaces have a separate forward pass
 * **Revisit:** compare against a visibility buffer, with measurements, once mesh import exists
 
 ## Depth
@@ -66,6 +66,15 @@ For each feature: what was considered, what was chosen and why, and its known li
 * **Verified:** against exact answers for a sky that changes linearly along each axis, and an even sky image gives the same result as a plain color
 * **Limits:** reflections assume a surface seen straight on, so they do not stretch at flat angles. Light from the sky enters closed rooms, apart from what ambient occlusion removes, until there is global illumination
 
+## Transparency
+
+* **Considered:** sorting objects, which fails when they overlap or cut through each other; weighted blending ([overview by Pettineo](https://therealmjp.github.io/posts/weighted-blended-oit)), which gets less exact as surfaces get more solid; moment-based blending ([Münstermann et al. 2018](https://cg.ivd.kit.edu/publications/2018/mboit/Muenstermann2018-MBOIT.pdf)), a better estimate at 2.6 to 5 times the cost of plain blending; and storing every surface to sort them at each pixel ([costs compared in LucidRaster, 2024](https://arxiv.org/pdf/2405.13364))
+* **Chosen:** lists of all see-through surfaces at each pixel, sorted when they are combined. The result is exact, so an agent never has to think about drawing order. They are lit by the same shader code as solid surfaces, with shadows
+* **Memory:** 16 bytes per surface and pixel, with room for 4 on average, and only once a scene needs it. The GPU counts what it would have needed, and the lists grow within a few frames
+* **Cutouts:** a separate shader, so that solid meshes keep the fast depth test. Smaller versions of the image are adjusted so that leaves do not get thinner far away ([Castaño 2010](http://the-witness.net/news/2010/09/computing-alpha-mipmaps/))
+* **Shadows:** see-through casters fill a share of the shadow map's texels, which soft shadows then average
+* **Limits:** no refraction, no colored shadows, and no ambient occlusion on see-through surfaces. Their shadows are grainy until there is temporal anti-aliasing. At most 8 million stored surfaces and 32 layers
+
 ## Tonemapping
 
 * **Considered:** Khronos PBR Neutral ([specification](https://github.com/KhronosGroup/ToneMapping)), AgX, and GT7 ([SIGGRAPH 2025 course](https://blog.selfshadow.com/publications/s2025-shading-course/pdi/s2025_pbs_pdi_slides.pdf))
@@ -100,3 +109,10 @@ Ambient occlusion, same scene and conditions:
 |---|---|---|---|
 | GeForce GTX 1080 | 900x560 | 0.24 | 0.18 |
 | UHD Graphics 770 | 960x540 | 9.3 | 5.1 |
+
+Transparency, 5 see-through objects and 3 cutouts at 1100x620, one frame:
+
+| GPU | Drawing | Combining |
+|---|---|---|
+| GeForce GTX 1080 | 0.19 | 0.03 |
+| UHD Graphics 770 | 1.07 | 0.15 |

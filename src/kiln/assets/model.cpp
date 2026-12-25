@@ -155,6 +155,13 @@ TexturedMaterial read_material(const cgltf_material& source) {
     if (source.has_emissive_strength != 0) {
         material.emissive *= source.emissive_strength.emissive_strength;
     }
+    if (source.alpha_mode != cgltf_alpha_mode_opaque) {
+        const bool cutout = source.alpha_mode == cgltf_alpha_mode_mask;
+        material.transparency = cutout ? Transparency::kCutout : Transparency::kFade;
+        if (source.has_pbr_metallic_roughness != 0) material.opacity = pbr.base_color_factor[3];
+        material.cutoff = source.alpha_cutoff;
+    }
+    material.double_sided = source.double_sided != 0;
     return material;
 }
 
@@ -166,7 +173,7 @@ public:
     // The key identifies the image. File gives its contents, and is only called the first time.
     template <typename File>
     void load(const void* key, TexturedMaterial::Slot slot, TexturedMaterial& material, File file) {
-        const TextureUse use = texture_use(slot);
+        const TextureUse use = texture_use(slot, material.transparency);
         auto [entry, added] = loaded_.try_emplace({key, use});
         if (added && !error_) {
             const Result<std::string> content = file();
@@ -331,6 +338,12 @@ TexturedMaterial read_material(const ufbx_material& source) {
         material.emissive =
             to_glm(source.pbr.emission_color.value_vec3) * factor(source.pbr.emission_factor);
     }
+    const float opacity = factor(source.pbr.opacity);
+    if (opacity < 1.0f) {
+        material.transparency = Transparency::kFade;
+        material.opacity = std::max(opacity, 0.0f);
+    }
+    material.double_sided = source.features.double_sided.enabled;
     return material;
 }
 
@@ -430,7 +443,11 @@ Result<Model> load_fbx_or_obj(const fs::path& path) {
 
 }  // namespace
 
-TextureUse texture_use(TexturedMaterial::Slot slot) {
+TextureUse texture_use(TexturedMaterial::Slot slot, Transparency transparency) {
+    if (slot == TexturedMaterial::kBaseColor && transparency != Transparency::kNone) {
+        return transparency == Transparency::kCutout ? TextureUse::kCutout
+                                                     : TextureUse::kColorAlpha;
+    }
     if (slot == TexturedMaterial::kNormal) return TextureUse::kNormal;
     return slot == TexturedMaterial::kMetallicRoughness ? TextureUse::kData : TextureUse::kColor;
 }

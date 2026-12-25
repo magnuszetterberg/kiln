@@ -18,7 +18,7 @@ struct TexturedMaterial : Material {
     enum Slot { kBaseColor, kMetallicRoughness, kNormal, kEmissive, kSlotCount };
     std::array<std::shared_ptr<const Texture>, kSlotCount> textures;
 };
-TextureUse texture_use(TexturedMaterial::Slot slot);
+TextureUse texture_use(TexturedMaterial::Slot slot, Transparency transparency);
 
 // The contents of a mesh file, with every object moved to its place. Y is up and units are meters.
 struct Model {

@@ -3,6 +3,7 @@
 #extension GL_EXT_samplerless_texture_functions : require
 #include "directions.glsl"
 #include "frame.glsl"
+#include "noise.glsl"
 
 // How much of the surroundings each point sees, found by searching the depth buffer (visibility
 // bitmask, Therrien et al. 2023). The space above a point is cut into slices that contain the view

@@ -54,6 +54,7 @@ struct Fixture {
 
 constexpr uint32_t kCube = 0;
 constexpr uint32_t kSphere = 1;
+constexpr uint32_t kPlane = 2;
 constexpr uint32_t kCenter = kSize / 2;
 
 }  // namespace
@@ -192,7 +193,7 @@ TEST_CASE_FIXTURE(Fixture, "UI blends over the scene and leaves the image opaque
 
 TEST_CASE_FIXTURE(Fixture, "timings cover every pass, and unknown targets give a suggestion") {
     renderer->render(scene);
-    CHECK(renderer->timings().size() == 7);
+    CHECK(renderer->timings().size() == 9);
     const auto image = renderer->capture("dept");
     REQUIRE_FALSE(image.ok());
     CHECK(image.error().hint == "did you mean \"depth\"?");
@@ -604,5 +605,156 @@ TEST_CASE_FIXTURE(Fixture, "an even sky image is the same as a plain color") {
         for (uint32_t x = 0; x < kSize; ++x) {
             REQUIRE(hdr.at(x, kCenter, 0) == doctest::Approx(0.5).epsilon(0.01));
         }
+    }
+}
+
+namespace {
+
+// A thin wall that faces the camera and only gives off light, so that its color is known.
+void add_wall(kiln::RenderScene& scene, float z, glm::vec3 color, float opacity,
+              float turn = 0.0f) {
+    kiln::TexturedMaterial material;
+    material.base_color = glm::vec3(0.0f);
+    material.emissive = color;
+    material.opacity = opacity;
+    if (opacity < 1.0f) material.transparency = kiln::Transparency::kFade;
+    scene.materials.push_back(material);
+    glm::mat4 world = glm::translate(glm::mat4(1.0f), glm::vec3(0, 0, z));
+    world = glm::rotate(world, glm::radians(turn), glm::vec3(0, 1, 0));
+    scene.instances.push_back({glm::scale(world, glm::vec3(8.0f, 8.0f, 0.001f)), kCube,
+                               static_cast<uint32_t>(scene.materials.size() - 1)});
+}
+
+glm::vec3 color_at(const kiln::FloatImage& image, uint32_t x, uint32_t y) {
+    return {image.at(x, y, 0), image.at(x, y, 1), image.at(x, y, 2)};
+}
+
+void check_color(glm::vec3 value, glm::vec3 expected) {
+    for (int i = 0; i < 3; ++i) CHECK(value[i] == doctest::Approx(expected[i]).epsilon(0.005));
+}
+
+const glm::vec3 kRed(1, 0, 0);
+const glm::vec3 kGreen(0, 1, 0);
+const glm::vec3 kBlue(0, 0, 1);
+
+}  // namespace
+
+TEST_CASE_FIXTURE(Fixture, "see-through surfaces blend by distance, whatever order they come in") {
+    const glm::vec3 expected = kRed * 0.5f + kGreen * 0.5f * 0.25f + kBlue * 0.5f * 0.75f;
+    add_wall(scene, 1.0f, kRed, 0.5f);
+    add_wall(scene, 0.0f, kGreen, 0.25f);
+    add_wall(scene, -1.0f, kBlue, 1.0f);
+    add_wall(scene, -2.0f, glm::vec3(1.0f), 0.5f);  // hidden by the solid wall
+    check_color(color_at(draw("hdr"), kCenter, kCenter), expected);
+    std::reverse(scene.instances.begin(), scene.instances.end());
+    check_color(color_at(draw("hdr"), kCenter, kCenter), expected);
+}
+
+TEST_CASE_FIXTURE(Fixture, "see-through surfaces can cut through each other") {
+    add_wall(scene, 0.0f, kRed, 0.5f, 20.0f);
+    add_wall(scene, 0.0f, kGreen, 0.5f, -20.0f);
+    const kiln::FloatImage hdr = draw("hdr");
+    // Turning to the left brings the right side of a wall away from the camera.
+    check_color(color_at(hdr, kSize / 4, kCenter), kRed * 0.5f + kGreen * 0.25f);
+    check_color(color_at(hdr, kSize * 3 / 4, kCenter), kRed * 0.25f + kGreen * 0.5f);
+}
+
+TEST_CASE_FIXTURE(Fixture, "room for see-through surfaces grows when a scene needs more") {
+    for (int i = 0; i < 20; ++i) {
+        add_wall(scene, -0.1f * static_cast<float>(i), i % 2 == 0 ? kRed : kGreen, 0.2f);
+    }
+    glm::vec3 expected(0.0f);
+    float visible = 0.2f;
+    for (int i = 0; i < 20; ++i, visible *= 0.8f)
+        expected += (i % 2 == 0 ? kRed : kGreen) * visible;
+    for (int frame = 0; frame < 5; ++frame) renderer->render(scene);
+    const kiln::FloatImage hdr = draw("hdr");
+    for (const uint32_t x : {4u, kCenter, kSize - 4}) check_color(color_at(hdr, x, x), expected);
+}
+
+TEST_CASE_FIXTURE(Fixture, "glass keeps its reflections, and faded surfaces do not") {
+    scene.environment = glm::vec3(1.0f);
+    add_wall(scene, 0.0f, glm::vec3(0.0f), 0.5f);
+    kiln::TexturedMaterial& material = scene.materials.back();
+    material.opacity = 0.0f;
+    material.roughness = 0.0f;
+    // Seen against an even background, a clear pane is invisible either way.
+    check_color(color_at(draw("hdr"), kCenter, kCenter), glm::vec3(1.0f));
+    material.transparency = kiln::Transparency::kGlass;
+    check_color(color_at(draw("hdr"), kCenter, kCenter), glm::vec3(1.0f));
+    // In front of something black, only the reflection is left.
+    add_wall(scene, -1.0f, glm::vec3(0.0f), 1.0f);
+    scene.materials.back().roughness = 1.0f;
+    const float behind_glass = draw("hdr").at(kCenter, kCenter, 0);
+    scene.instances.erase(scene.instances.begin());
+    const float bare = draw("hdr").at(kCenter, kCenter, 0);
+    CHECK(behind_glass > bare + 0.03f);
+}
+
+TEST_CASE_FIXTURE(Fixture, "cutouts have holes, and so do their shadows") {
+    // The left half of the image is invisible.
+    std::vector<uint8_t> pixels(size_t{16} * 16 * 4, 255);
+    for (size_t i = 0; i < pixels.size(); i += 4) pixels[i + 3] = i / 4 % 16 < 8 ? 0 : 255;
+    add_wall(scene, 0.0f, kRed, 1.0f);
+    scene.instances[0].mesh = kPlane;
+    scene.instances[0].world =
+        glm::rotate(glm::mat4(1.0f), glm::radians(90.0f), glm::vec3(1, 0, 0)) *
+        glm::scale(glm::mat4(1.0f), glm::vec3(2.0f));
+    kiln::TexturedMaterial& cutout = scene.materials.back();
+    cutout.transparency = kiln::Transparency::kCutout;
+    cutout.textures[kiln::TexturedMaterial::kBaseColor] =
+        kiln::make_texture(16, 16, pixels, kiln::TextureUse::kCutout);
+    add_wall(scene, -1.0f, glm::vec3(0.0f), 1.0f);
+    scene.materials.back().base_color = glm::vec3(1.0f);
+    const kiln::FloatImage depth = draw("depth");
+    CHECK(depth.at(kCenter - 5, kCenter, 0) == doctest::Approx(4.0).epsilon(0.001));
+    CHECK(depth.at(kCenter + 5, kCenter, 0) == doctest::Approx(3.0).epsilon(0.001));
+
+    // Light from the front right moves the shadow of the solid half 2 meters to the left.
+    kiln::Light light;
+    light.angle = 0.0f;
+    scene.lights.push_back({light, {}, glm::normalize(glm::vec3(-2.0f, 0.0f, -1.0f))});
+    const kiln::FloatImage hdr = draw("hdr");
+    CHECK(hdr.at(kCenter - 21, kCenter, 1) == doctest::Approx(0.0f));
+    CHECK(hdr.at(1, kCenter, 1) > 0.05f);
+    CHECK(hdr.at(kCenter - 8, kCenter, 1) > 0.05f);
+}
+
+TEST_CASE_FIXTURE(Fixture, "the shadow of a see-through surface is as dark as it is solid") {
+    const auto floor_light = [&](float opacity) {
+        scene.instances.clear();
+        scene.materials.resize(1);
+        add_wall(scene, -1.0f, glm::vec3(0.0f), 1.0f);
+        scene.materials.back().base_color = glm::vec3(1.0f);
+        if (opacity > 0.0f) {
+            add_wall(scene, 4.0f, glm::vec3(0.0f), 0.5f);  // behind the camera
+            scene.materials.back().opacity = opacity;
+        }
+        const kiln::FloatImage hdr = draw("hdr");
+        float sum = 0.0f;
+        for (uint32_t y = 24; y < 40; ++y) {
+            for (uint32_t x = 24; x < 40; ++x) sum += hdr.at(x, y, 1);
+        }
+        return sum;
+    };
+    kiln::Light light;
+    light.angle = 2.0f;
+    scene.lights.push_back({light, {}, glm::vec3(0, 0, -1)});
+    const float open = floor_light(0.0f);
+    CHECK(floor_light(0.5f) / open == doctest::Approx(0.5).epsilon(0.1));
+    CHECK(floor_light(0.2f) / open == doctest::Approx(0.8).epsilon(0.1));
+}
+
+TEST_CASE_FIXTURE(Fixture, "double-sided surfaces are visible and lit from behind") {
+    // A plane whose top faces away from the camera.
+    scene.instances.push_back(
+        {glm::rotate(glm::mat4(4.0f), glm::radians(-90.0f), glm::vec3(1, 0, 0)), kPlane, 0});
+    scene.instances[0].world[3] = glm::vec4(0, 0, 0, 1);
+    CHECK(draw("depth").at(kCenter, kCenter, 0) == 0.0f);
+    scene.materials[0].double_sided = true;
+    for (const float mirror : {1.0f, -1.0f}) {
+        scene.instances[0].world[0] = glm::vec4(4.0f * mirror, 0, 0, 0);
+        CHECK(draw("depth").at(kCenter, kCenter, 0) == doctest::Approx(3.0).epsilon(0.001));
+        CHECK(draw("normal").at(kCenter, kCenter, 2) == doctest::Approx(1.0));
     }
 }

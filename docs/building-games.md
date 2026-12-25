@@ -112,6 +112,21 @@ A material can use `.png`, `.jpg`, `.tga`, and `.bmp` files:
 * The built-in meshes have UVs. In Sculta, add `| unwrap()` to a part that uses images
 * Images inside `.glb` files load by themselves
 
+## See-through materials
+
+Set `transparency` in a material:
+
+| Value | Use it for |
+|---|---|
+| `cutout` | Leaves, fences, and grass. Parts of the image with less alpha than `cutoff` are gone |
+| `fade` | Smoke, ghosts, and things that appear or disappear. Everything gets fainter with `opacity` |
+| `glass` | Windows, bottles, and water. `opacity` colors what is behind, and reflections stay clear |
+
+* See-through surfaces may overlap and cut through each other in any way. Up to 32 at one pixel are drawn
+* Cast shadows are as dark as the surface is solid. `casts_shadows` turns them off
+* Thin things, such as leaves on a `plane`, need `"double_sided": true` to be visible from behind
+* Glass does not bend what is behind it
+
 ## Sky
 
 `"environment": {"image": "sky.hdr"}` lights the scene with a panorama, which also shows as the background and in reflections. [Poly Haven](https://polyhaven.com/hdris) has free ones: download the `.hdr` version at 2K or 4K, not `.exr`.
@@ -181,4 +196,4 @@ end
 
 ## Not available yet
 
-UI images, sliders, toggles, text input, scrolling lists, shared styles, custom fonts, UI in the 3D world, and choosing buttons with the keyboard or a gamepad. Transparency, prefabs, loading another scene from a script, and export.
+UI images, sliders, toggles, text input, scrolling lists, shared styles, custom fonts, UI in the 3D world, and choosing buttons with the keyboard or a gamepad. Prefabs, loading another scene from a script, and export.

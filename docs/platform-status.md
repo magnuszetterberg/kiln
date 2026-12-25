@@ -18,3 +18,4 @@ A feature is done when `scripts/ci` passes on both platforms.
 | Material images and normal maps | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
 | Sound: files, 3D placement, groups, fades, and recording | passes (GCC 13, Clang 18) | unverified on Windows |
 | Sky images (.hdr) with reflections and a separate sun | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
+| Transparency: cutout, fade, and glass | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |

@@ -26,6 +26,8 @@ struct ProjectSettings {
     NumbersByName audio_groups;
 };
 
+enum class Transparency { kNone, kCutout, kFade, kGlass };
+
 struct Material {
     glm::vec3 base_color{0.8f};
     float metallic = 0.0f;
@@ -37,6 +39,10 @@ struct Material {
     std::string emissive_texture;
     float normal_strength = 1.0f;
     float tiling = 1.0f;
+    Transparency transparency = Transparency::kNone;
+    float opacity = 1.0f;
+    float cutoff = 0.5f;
+    bool double_sided = false;
 };
 
 const StructType& project_type();

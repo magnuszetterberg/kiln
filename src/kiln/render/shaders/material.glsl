@@ -1,0 +1,28 @@
+// Materials and their images. Must match GpuMaterial in renderer.cpp.
+// Needs GL_EXT_nonuniform_qualifier.
+
+const uint kNoTexture = 0xFFFFFFFFu;
+const uint kCutout = 1;
+const uint kFade = 2;
+const uint kGlass = 3;
+
+struct Material {
+    vec4 base_color_metallic;
+    vec4 emissive_roughness;
+    uvec4 textures;     // base color, metallic and roughness, normal, emissive
+    vec4 scale;         // strength of the normal map, tiling
+    vec4 transparency;  // opacity, cutoff, kind, whether both sides are visible
+};
+layout(set = 0, binding = 2, std430) readonly buffer Materials { Material materials[]; };
+layout(set = 0, binding = 128) uniform sampler material_sampler;
+layout(set = 1, binding = 0) uniform texture2D textures[];
+
+vec4 sample_texture(uint index, vec2 uv) {
+    if (index == kNoTexture) return vec4(1.0);
+    return texture(sampler2D(textures[nonuniformEXT(index)], material_sampler), uv);
+}
+
+vec4 sample_base_color(Material material, vec2 uv) {
+    return sample_texture(material.textures.x, uv * material.scale.y) *
+           vec4(material.base_color_metallic.rgb, material.transparency.x);
+}

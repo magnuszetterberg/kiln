@@ -204,6 +204,17 @@ const StructType& material_type() {
             .field(&Material::normal_strength, "normal_strength", "How deep the normal map looks",
                    {.min = 0.0f})
             .field(&Material::tiling, "tiling", "How many times the images repeat", {.min = 0.001f})
+            .choice(
+                &Material::transparency, "transparency", {"none", "cutout", "fade", "glass"},
+                "cutout: hides parts below cutoff, for leaves and fences. fade: everything gets "
+                "fainter with opacity. glass: like fade, but reflections stay")
+            .field(&Material::opacity, "opacity",
+                   "0 is invisible, 1 is solid. Multiplied by the alpha of base_color_texture",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&Material::cutoff, "cutoff",
+                   "Cutout: parts with less opacity than this are gone", {.min = 0.0f, .max = 1.0f})
+            .field(&Material::double_sided, "double_sided",
+                   "Shows the back of surfaces too, for thin things such as leaves")
             .build();
     return type;
 }
@@ -298,6 +309,11 @@ Errors validate_project(const fs::path& root) {
     const ProjectSettings settings = load_project(root, errors);
     for (const std::string& path : files_with_suffix(root, kMaterialSuffix)) {
         const Material material = load_material(root / path, errors);
+        if (material.opacity < 1.0f && material.transparency == Transparency::kNone) {
+            errors.push_back({"opacity has no effect while transparency is \"none\"",
+                              "set transparency to \"fade\" or \"glass\"",
+                              (root / path).generic_string()});
+        }
         for (const std::string& texture :
              {material.base_color_texture, material.metallic_roughness_texture,
               material.normal_texture, material.emissive_texture}) {

@@ -1,23 +1,13 @@
 #version 460
 #extension GL_GOOGLE_include_directive : require
 #include "frame.glsl"
-
-struct Vertex {
-    vec4 position_u;
-    vec4 normal_v;
-    vec4 tangent;
-};
-struct Instance {
-    mat4 world;
-    uvec4 material;
-};
-layout(set = 0, binding = 0, std430) readonly buffer Vertices { Vertex vertices[]; };
-layout(set = 0, binding = 1, std430) readonly buffer Instances { Instance instances[]; };
+#include "geometry.glsl"
 
 layout(location = 0) out vec3 out_normal;
 layout(location = 1) flat out uint out_material;
 layout(location = 2) out vec4 out_tangent;
 layout(location = 3) out vec2 out_uv;
+layout(location = 4) flat out float out_side;  // -1 if the instance is mirrored
 
 void main() {
     const Vertex vertex = vertices[gl_VertexIndex];
@@ -34,4 +24,5 @@ void main() {
                       : vec4(normalize(m * vertex.tangent.xyz), vertex.tangent.w * side);
     out_uv = vec2(vertex.position_u.w, vertex.normal_v.w);
     out_material = instance.material.x;
+    out_side = side;
 }

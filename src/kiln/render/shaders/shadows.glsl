@@ -1,5 +1,6 @@
 // Soft shadows that are sharp at contact and blur with distance (PCSS). Sources are listed in
 // docs/rendering-research.md. Include after declaring shadow_maps, shadow_sampler, and shadow_views.
+#include "noise.glsl"
 
 const int kBlockerSamples = 24;
 const int kFilterSamples = 32;

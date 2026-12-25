@@ -12,10 +12,17 @@
 namespace kiln {
 
 enum class TextureUse {
-    kColor,   // sRGB color
-    kData,    // plain numbers, such as roughness
-    kNormal,  // directions. Alpha holds how much the directions in smaller versions agree
+    kColor,       // sRGB color. Alpha is not used
+    kColorAlpha,  // sRGB color with opacity
+    kCutout,      // sRGB color, visible where the opacity is high enough
+    kData,        // plain numbers, such as roughness
+    kNormal,      // directions. Alpha holds how much the directions in smaller versions agree
 };
+
+constexpr bool is_color(TextureUse use) {
+    return use == TextureUse::kColor || use == TextureUse::kColorAlpha ||
+           use == TextureUse::kCutout;
+}
 
 // An image with 4 bytes per pixel, and smaller versions of it down to 1x1.
 struct Texture {

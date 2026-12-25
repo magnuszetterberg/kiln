@@ -3,14 +3,19 @@
 #include "shaders/fullscreen.vert.h"
 #include "shaders/gbuffer.frag.h"
 #include "shaders/gbuffer.vert.h"
+#include "shaders/gbuffer_cutout.frag.h"
 #include "shaders/lighting.frag.h"
 #include "shaders/occlusion.frag.h"
 #include "shaders/occlusion_blur.frag.h"
 #include "shaders/present.frag.h"
 #include "shaders/shadow.vert.h"
+#include "shaders/shadow_cutout.frag.h"
+#include "shaders/shadow_cutout.vert.h"
 #include "shaders/sky_filter.comp.h"
 #include "shaders/sky_project.comp.h"
 #include "shaders/tonemap.frag.h"
+#include "shaders/transparent.frag.h"
+#include "shaders/transparent_resolve.frag.h"
 #include "shaders/ui.frag.h"
 #include "shaders/ui.vert.h"
 
@@ -42,6 +47,22 @@ ShaderCode occlusion_blur_frag() {
 }
 ShaderCode shadow_vert() {
     return {"shadow.vert", k_shadow_vert, sizeof(k_shadow_vert)};
+}
+ShaderCode gbuffer_cutout_frag() {
+    return {"gbuffer_cutout.frag", k_gbuffer_cutout_frag, sizeof(k_gbuffer_cutout_frag)};
+}
+ShaderCode shadow_cutout_vert() {
+    return {"shadow_cutout.vert", k_shadow_cutout_vert, sizeof(k_shadow_cutout_vert)};
+}
+ShaderCode shadow_cutout_frag() {
+    return {"shadow_cutout.frag", k_shadow_cutout_frag, sizeof(k_shadow_cutout_frag)};
+}
+ShaderCode transparent_frag() {
+    return {"transparent.frag", k_transparent_frag, sizeof(k_transparent_frag)};
+}
+ShaderCode transparent_resolve_frag() {
+    return {"transparent_resolve.frag", k_transparent_resolve_frag,
+            sizeof(k_transparent_resolve_frag)};
 }
 ShaderCode sky_project_comp() {
     return {"sky_project.comp", k_sky_project_comp, sizeof(k_sky_project_comp)};

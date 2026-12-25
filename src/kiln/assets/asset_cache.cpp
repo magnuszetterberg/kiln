@@ -46,7 +46,8 @@ TexturedMaterial AssetCache::material(const std::string& path, Errors& errors) {
         {TexturedMaterial::kEmissive, &material.emissive_texture}};
     for (const auto& [slot, image] : images) {
         if (!image->empty()) {
-            material.textures[slot] = texture(*image, texture_use(slot), errors);
+            material.textures[slot] =
+                texture(*image, texture_use(slot, material.transparency), errors);
         }
     }
     return material;
