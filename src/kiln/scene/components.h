@@ -53,6 +53,7 @@ struct Light {
 struct Environment {
     glm::vec3 color{1.0f};
     float intensity = 1.0f;
+    float occlusion_radius = 1.0f;
 };
 
 enum class ColliderShape { kBox, kSphere, kCapsule };

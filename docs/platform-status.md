@@ -13,3 +13,4 @@ A feature is done when `scripts/ci` passes on both platforms.
 | Game window with keyboard and mouse buttons | passes on a virtual X11 display (GCC 13, Clang 18; llvmpipe) | unverified on Windows |
 | Game UI: layout, text, and buttons | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
 | Shadows for all light types | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
+| Ambient occlusion | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |

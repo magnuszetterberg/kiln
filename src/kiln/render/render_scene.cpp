@@ -19,6 +19,7 @@ RenderScene extract_render_scene(const World& world, const std::filesystem::path
     for (const Entity entity : world.with<Environment>()) {
         const Environment& environment = *world.get<Environment>(entity);
         scene.environment += environment.color * environment.intensity;
+        scene.occlusion_radius = std::max(scene.occlusion_radius, environment.occlusion_radius);
     }
 
     scene.materials.emplace_back();

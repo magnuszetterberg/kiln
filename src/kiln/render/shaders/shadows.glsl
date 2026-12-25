@@ -4,11 +4,6 @@
 const int kBlockerSamples = 24;
 const int kFilterSamples = 32;
 
-// The same kind of value in a repeating pattern that looks like fine, even noise (Jimenez 2014).
-float gradient_noise(vec2 pixel) {
-    return fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715))));
-}
-
 // Points spread evenly over a disk with radius 1.
 vec2 disk_point(int i, int count, float rotation) {
     const float angle = float(i) * 2.39996323 + rotation;

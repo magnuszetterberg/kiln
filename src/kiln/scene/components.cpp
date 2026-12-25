@@ -76,6 +76,9 @@ std::vector<ComponentType> make_component_types() {
             .field(&Environment::color, "color", "Linear RGB color, each 0 to 1",
                    {.min = 0.0f, .max = 1.0f})
             .field(&Environment::intensity, "intensity", "Brightness in nits", {.min = 0.0f})
+            .field(&Environment::occlusion_radius, "occlusion_radius",
+                   "Surfaces closer than this many meters darken each other. 0 turns this off",
+                   {.min = 0.0f})
             .build()));
     types.push_back(component<Collider>(
         StructBuilder<Collider>("collider",

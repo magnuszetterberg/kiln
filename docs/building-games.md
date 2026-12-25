@@ -89,6 +89,8 @@ Every light casts shadows unless its `shadows` is false, and every mesh blocks l
 * If shadows look coarse, lower the directional light's `shadow_distance`
 * There is room for 32 shadow maps. A directional light uses 4, a point light 6, and a spot light 1, or 6 if `outer_angle` is over 60. Beyond that, the lights farthest from the camera cast no shadows
 
+Creases and contact points also darken by themselves, because they see less of the `environment` light. Set its `occlusion_radius` to about the size of the objects in the scene, or to 0 to turn this off. `kiln capture out.png --target occlusion` shows only this effect.
+
 ## Screen UI
 
 UI elements are entities with a `ui` component, plus `text` or `button`. Nest them with `parent`:

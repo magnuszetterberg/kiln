@@ -23,6 +23,8 @@ struct FrameConstants {
     uint32_t light_count;
     float exposure;
     glm::vec2 target_size;
+    glm::vec4 camera_right_occlusion_radius;
+    glm::vec4 camera_up_pixel_scale;
 };
 struct GpuInstance {
     glm::mat4 world;
@@ -84,8 +86,18 @@ struct Pass {
     nvrhi::TimerQueryHandle timer;
 };
 
-enum PassIndex { kGbuffer, kShadows, kLighting, kTonemap, kUi, kPassCount };
-constexpr const char* kPassNames[kPassCount] = {"gbuffer", "shadows", "lighting", "tonemap", "ui"};
+enum PassIndex {
+    kGbuffer,
+    kShadows,
+    kOcclusion,
+    kOcclusionBlur,
+    kLighting,
+    kTonemap,
+    kUi,
+    kPassCount
+};
+constexpr const char* kPassNames[kPassCount] = {
+    "gbuffer", "shadows", "occlusion", "occlusion blur", "lighting", "tonemap", "ui"};
 
 }  // namespace
 
@@ -119,6 +131,8 @@ struct Renderer::Impl {
     nvrhi::TextureHandle albedo;
     nvrhi::TextureHandle normal;
     nvrhi::TextureHandle depth;
+    nvrhi::TextureHandle raw_occlusion;
+    nvrhi::TextureHandle occlusion;
     nvrhi::TextureHandle hdr;
     nvrhi::TextureHandle final;
 
@@ -211,6 +225,8 @@ void Renderer::Impl::make_targets() {
     albedo = make_target("albedo", nvrhi::Format::SRGBA8_UNORM);
     normal = make_target("normal", nvrhi::Format::RGBA16_SNORM);
     depth = make_target("depth", nvrhi::Format::D32);
+    raw_occlusion = make_target("raw occlusion", nvrhi::Format::RGBA8_UNORM);
+    occlusion = make_target("occlusion", nvrhi::Format::RGBA8_UNORM);
     hdr = make_target("hdr", nvrhi::Format::RGBA16_FLOAT);
     final = make_target("final", nvrhi::Format::SRGBA8_UNORM);
 }
@@ -268,9 +284,12 @@ void Renderer::Impl::make_passes() {
          Item::StructuredBuffer_SRV(1), Item::StructuredBuffer_SRV(2)},
         {Item::PushConstants(0, sizeof(uint32_t)), Item::StructuredBuffer_SRV(0),
          Item::StructuredBuffer_SRV(1), Item::StructuredBuffer_SRV(2)},
+        {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1)},
+        {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1),
+         Item::Texture_SRV(2)},
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1),
          Item::Texture_SRV(2), Item::StructuredBuffer_SRV(3), Item::Texture_SRV(4),
-         Item::StructuredBuffer_SRV(5), Item::Sampler(0)},
+         Item::StructuredBuffer_SRV(5), Item::Texture_SRV(6), Item::Sampler(0)},
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0)},
         {Item::VolatileConstantBuffer(0), Item::StructuredBuffer_SRV(0), Item::Texture_SRV(1)},
     };
@@ -281,16 +300,21 @@ void Renderer::Impl::make_passes() {
             .addColorAttachment(hdr)
             .setDepthAttachment(depth),
         shadow_framebuffers[0]->getDesc(),
+        nvrhi::FramebufferDesc().addColorAttachment(raw_occlusion),
+        nvrhi::FramebufferDesc().addColorAttachment(occlusion),
         nvrhi::FramebufferDesc().addColorAttachment(hdr),
         nvrhi::FramebufferDesc().addColorAttachment(final),
         nvrhi::FramebufferDesc().addColorAttachment(final),
     };
-    const ShaderCode vertex_code[kPassCount] = {shaders::gbuffer_vert(), shaders::shadow_vert(),
-                                                shaders::fullscreen_vert(),
-                                                shaders::fullscreen_vert(), shaders::ui_vert()};
-    const ShaderCode pixel_code[kPassCount] = {shaders::gbuffer_frag(), ShaderCode{},
-                                               shaders::lighting_frag(), shaders::tonemap_frag(),
-                                               shaders::ui_frag()};
+    const ShaderCode vertex_code[kPassCount] = {
+        shaders::gbuffer_vert(),    shaders::shadow_vert(),     shaders::fullscreen_vert(),
+        shaders::fullscreen_vert(), shaders::fullscreen_vert(), shaders::fullscreen_vert(),
+        shaders::ui_vert()};
+    const ShaderCode pixel_code[kPassCount] = {
+        shaders::gbuffer_frag(),   ShaderCode{},
+        shaders::occlusion_frag(), shaders::occlusion_blur_frag(),
+        shaders::lighting_frag(),  shaders::tonemap_frag(),
+        shaders::ui_frag()};
 
     for (int i = 0; i < kPassCount; ++i) {
         Pass& pass = passes[i];
@@ -355,10 +379,15 @@ void Renderer::Impl::bind() {
         {Item::PushConstants(0, sizeof(uint32_t)), Item::StructuredBuffer_SRV(0, vertices),
          Item::StructuredBuffer_SRV(1, instances.handle),
          Item::StructuredBuffer_SRV(2, shadow_views.handle)},
+        {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, normal),
+         Item::Texture_SRV(1, depth)},
+        {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, normal),
+         Item::Texture_SRV(1, depth), Item::Texture_SRV(2, raw_occlusion)},
         {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, albedo),
          Item::Texture_SRV(1, normal), Item::Texture_SRV(2, depth),
          Item::StructuredBuffer_SRV(3, lights.handle), Item::Texture_SRV(4, shadow_maps),
-         Item::StructuredBuffer_SRV(5, shadow_views.handle), Item::Sampler(0, shadow_sampler)},
+         Item::StructuredBuffer_SRV(5, shadow_views.handle), Item::Texture_SRV(6, occlusion),
+         Item::Sampler(0, shadow_sampler)},
         {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, hdr)},
         {Item::ConstantBuffer(0, frame_buffer), Item::StructuredBuffer_SRV(0, quads.handle),
          Item::Texture_SRV(1, glyphs)},
@@ -384,6 +413,13 @@ FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
     frame.light_count = static_cast<uint32_t>(scene.lights.size());
     frame.exposure = std::exp2(camera.exposure);
     frame.target_size = {static_cast<float>(width), static_cast<float>(height)};
+    // Without light from the environment there is nothing to occlude.
+    const float occlusion_radius =
+        scene.environment == glm::vec3(0.0f) ? 0.0f : scene.occlusion_radius;
+    frame.camera_right_occlusion_radius =
+        glm::vec4(glm::normalize(glm::vec3(scene.camera_world[0])), occlusion_radius);
+    frame.camera_up_pixel_scale = glm::vec4(glm::normalize(glm::vec3(scene.camera_world[1])),
+                                            0.5f * static_cast<float>(height) * projection[1][1]);
     return frame;
 }
 
@@ -622,7 +658,7 @@ nvrhi::ITexture* Renderer::final_image() const {
 }
 
 std::vector<std::string> Renderer::target_names() {
-    return {"final", "hdr", "albedo", "normal", "depth"};
+    return {"final", "hdr", "albedo", "normal", "occlusion", "depth"};
 }
 
 Result<Image> Renderer::capture(const std::string& target) {
@@ -630,6 +666,7 @@ Result<Image> Renderer::capture(const std::string& target) {
     if (target == "final") return r.gpu.read_texture(r.final);
     if (target == "hdr") return r.gpu.read_texture(r.hdr);
     if (target == "albedo") return r.gpu.read_texture(r.albedo);
+    if (target == "occlusion") return r.gpu.read_texture(r.occlusion);
     if (target == "normal") return r.gpu.read_texture(r.normal);
     if (target != "depth") {
         return Error{"there is no render target \"" + target + "\"",

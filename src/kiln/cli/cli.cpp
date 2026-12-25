@@ -205,7 +205,7 @@ const std::vector<Command>& commands() {
          run_inspect},
         {"capture",
          "kiln capture <file.png|file.exr> [scene] [--target <name>] [--size <WxH>] [--gpu <name>]",
-         "Render a scene without a window. Targets: final, hdr, albedo, normal, depth",
+         "Render a scene without a window. Targets: final, hdr, albedo, normal, occlusion, depth",
          1,
          2,
          run_capture,

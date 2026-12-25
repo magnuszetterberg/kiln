@@ -39,6 +39,17 @@ For each feature: what was considered, what was chosen and why, and its known li
 * **Limits:** wide soft edges are slightly grainy until there is temporal anti-aliasing. Every caster is drawn into every map, because there is no culling yet. Slow on integrated GPUs, see Measurements
 * **Revisit:** virtual shadow maps, once there is dense geometry
 
+## Ambient occlusion
+
+* **Considered:** GTAO (Jimenez et al. 2016, open implementation: [XeGTAO](https://github.com/GameTechDev/XeGTAO)) and visibility bitmasks ([Therrien, Levesque, and Gilet 2023](https://arxiv.org/abs/2301.11376))
+* **Chosen:** visibility bitmasks. They cost about the same as GTAO, but light can pass behind thin objects, so wide radii do not darken too much
+* **Our addition:** sectors are spaced by how much they matter to a diffuse surface, instead of evenly by angle. The result then has known correct values to test against
+* **Noise:** 2 slices with 12 samples per pixel. Each pixel in a 4x4 block looks in different directions, and a 5x5 blur that respects edges combines them
+* **Use:** occlusion only affects light from the environment. Diffuse light uses the multi-bounce fit from Jimenez et al. 2016, and reflections the fit from Lagarde and de Rousiers 2014
+* **Verified:** close to 0.5 in a right-angled corner, over 0.98 on an open wall and a floor seen at a flat angle, and a sphere in uniform light is unchanged
+* **Limits:** only what is on screen can occlude. The radius shrinks when the camera is very close to a surface. Some grain remains until there is temporal anti-aliasing
+* **Revisit:** the same search can also gather bounced light
+
 ## Tonemapping
 
 * **Considered:** Khronos PBR Neutral ([specification](https://github.com/KhronosGroup/ToneMapping)), AgX, and GT7 ([SIGGRAPH 2025 course](https://blog.selfshadow.com/publications/s2025-shading-course/pdi/s2025_pbs_pdi_slides.pdf))
@@ -66,3 +77,10 @@ Shadows, 11-object scene with one directional light, one frame, GPU time in mill
 |---|---|---|---|
 | GeForce GTX 1080 | 900x560 | 0.12 | 0.68 |
 | UHD Graphics 770 | 960x540 | 9.2 | 13.1 |
+
+Ambient occlusion, same scene and conditions:
+
+| GPU | Size | Occlusion | Blur |
+|---|---|---|---|
+| GeForce GTX 1080 | 900x560 | 0.24 | 0.18 |
+| UHD Graphics 770 | 960x540 | 9.3 | 5.1 |

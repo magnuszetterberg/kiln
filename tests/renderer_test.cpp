@@ -91,6 +91,8 @@ TEST_CASE_FIXTURE(Fixture, "a mirrored mesh still shows its front") {
 // A perfectly white surface lit equally from everywhere must vanish against the background.
 TEST_CASE_FIXTURE(Fixture, "white surfaces neither gain nor lose energy") {
     scene.environment = glm::vec3(0.5f);
+    // Nothing is above any point of a sphere, so occlusion must not change this either.
+    scene.occlusion_radius = 1.0f;
     scene.instances.push_back({glm::mat4(1.0f), kSphere, 0});
     scene.materials[0].base_color = glm::vec3(1.0f);
     for (const float metallic : {0.0f, 1.0f}) {
@@ -190,7 +192,7 @@ TEST_CASE_FIXTURE(Fixture, "UI blends over the scene and leaves the image opaque
 
 TEST_CASE_FIXTURE(Fixture, "timings cover every pass, and unknown targets give a suggestion") {
     renderer->render(scene);
-    CHECK(renderer->timings().size() == 5);
+    CHECK(renderer->timings().size() == 7);
     const auto image = renderer->capture("dept");
     REQUIRE_FALSE(image.ok());
     CHECK(image.error().hint == "did you mean \"depth\"?");
@@ -362,4 +364,49 @@ TEST_CASE("the closest lights get shadows when there are too many") {
     CHECK(plan.views.size() == 30);
     CHECK(plan.lights.front().count == 0);
     CHECK(plan.lights.back().count == 6);
+}
+
+// Two large walls meet at a right angle, with the corner in the center of the image and both walls
+// at 45 degrees to the camera.
+TEST_CASE_FIXTURE(Fixture, "occlusion is one half in a corner, and nothing on an open wall") {
+    scene.environment = glm::vec3(1.0f);
+    scene.occlusion_radius = 4.0f;
+    const auto wall = [](float angle) {
+        const glm::mat4 turn =
+            glm::rotate(glm::mat4(1.0f), glm::radians(angle), glm::vec3(0, 1, 0));
+        return glm::scale(glm::translate(turn, glm::vec3(5, 0, -0.05f)), glm::vec3(10, 10, 0.1f));
+    };
+    scene.instances = {{wall(-45.0f), kCube, 0}};
+    CHECK(draw("occlusion").at(kCenter + 6, kCenter, 0) > 0.98f);
+    scene.instances.push_back(
+        {glm::scale(glm::mat4(1.0f), glm::vec3(-1, 1, 1)) * wall(-45.0f), kCube, 0});
+    const kiln::FloatImage corner = draw("occlusion");
+    for (const uint32_t x : {kCenter - 2, kCenter + 1}) {
+        CAPTURE(x);
+        CHECK(corner.at(x, kCenter, 0) == doctest::Approx(0.5).epsilon(0.15));
+    }
+    CHECK(corner.at(kCenter + 12, kCenter, 0) > corner.at(kCenter + 1, kCenter, 0) + 0.1f);
+    scene.occlusion_radius = 0.0f;
+    CHECK(draw("occlusion").at(kCenter, kCenter, 0) == 1.0f);
+}
+
+TEST_CASE_FIXTURE(Fixture, "a thin object in the distance does not darken what is behind it") {
+    scene.environment = glm::vec3(1.0f);
+    scene.occlusion_radius = 0.5f;
+    add_shadow_scene(scene);
+    // The wall is 0.75 meters behind the small cube, which is farther than the radius.
+    CHECK(at(draw("occlusion"), glm::vec3(0.05f, 0, -0.95f)) > 0.98f);
+}
+
+TEST_CASE_FIXTURE(Fixture, "a floor seen at a flat angle does not cover itself") {
+    scene.environment = glm::vec3(1.0f);
+    scene.occlusion_radius = 1.0f;
+    const glm::mat4 floor = glm::translate(glm::mat4(1.0f), glm::vec3(0, -0.5f, 0));
+    scene.instances = {{glm::scale(floor, glm::vec3(200, 0.1f, 200)), kCube, 0}};
+    const kiln::FloatImage image = draw("occlusion");
+    float lowest = 1.0f;
+    for (uint32_t y = 0; y < kSize; ++y) {
+        for (uint32_t x = 0; x < kSize; ++x) lowest = std::min(lowest, image.at(x, y, 0));
+    }
+    CHECK(lowest > 0.99f);
 }

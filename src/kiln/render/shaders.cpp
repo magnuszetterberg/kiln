@@ -4,6 +4,8 @@
 #include "shaders/gbuffer.frag.h"
 #include "shaders/gbuffer.vert.h"
 #include "shaders/lighting.frag.h"
+#include "shaders/occlusion.frag.h"
+#include "shaders/occlusion_blur.frag.h"
 #include "shaders/present.frag.h"
 #include "shaders/shadow.vert.h"
 #include "shaders/tonemap.frag.h"
@@ -29,6 +31,12 @@ ShaderCode present_frag() {
 }
 ShaderCode tonemap_frag() {
     return {"tonemap.frag", k_tonemap_frag, sizeof(k_tonemap_frag)};
+}
+ShaderCode occlusion_frag() {
+    return {"occlusion.frag", k_occlusion_frag, sizeof(k_occlusion_frag)};
+}
+ShaderCode occlusion_blur_frag() {
+    return {"occlusion_blur.frag", k_occlusion_blur_frag, sizeof(k_occlusion_blur_frag)};
 }
 ShaderCode shadow_vert() {
     return {"shadow.vert", k_shadow_vert, sizeof(k_shadow_vert)};

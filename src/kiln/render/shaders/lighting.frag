@@ -24,6 +24,7 @@ layout(set = 0, binding = 2) uniform texture2D depth_buffer;
 layout(set = 0, binding = 3, std430) readonly buffer Lights { Light lights[]; };
 layout(set = 0, binding = 4) uniform texture2DArray shadow_maps;
 layout(set = 0, binding = 5, std430) readonly buffer ShadowViews { ShadowView shadow_views[]; };
+layout(set = 0, binding = 6) uniform texture2D occlusion;
 layout(set = 0, binding = 128) uniform samplerShadow shadow_sampler;
 
 #include "shadows.glsl"
@@ -54,6 +55,21 @@ vec3 incoming_light(Light light, vec3 position, out vec3 to_light) {
     return light.color.rgb * strength;
 }
 
+// Light that bounces between nearby surfaces makes creases brighter than occlusion alone says. This
+// fit assumes that the surroundings have the same color (Jimenez et al. 2016).
+vec3 bounced_visibility(float visibility, vec3 color) {
+    const vec3 a = 2.0404 * color - 0.3324;
+    const vec3 b = -4.7951 * color + 0.6417;
+    const vec3 c = 2.7552 * color + 0.6903;
+    return max(vec3(visibility), ((visibility * a + b) * visibility + c) * visibility);
+}
+
+// Reflections see a narrower part of the surroundings (Lagarde and de Rousiers 2014).
+float specular_visibility(float visibility, float roughness, float n_dot_v) {
+    const float power = exp2(-16.0 * roughness - 1.0);
+    return clamp(pow(n_dot_v + visibility, power) - 1.0 + visibility, 0.0, 1.0);
+}
+
 void main() {
     const ivec2 pixel = ivec2(gl_FragCoord.xy);
     const float depth = texelFetch(depth_buffer, pixel, 0).r;
@@ -61,10 +77,7 @@ void main() {
         out_radiance = vec4(frame.environment.rgb, 0.0);
         return;
     }
-    const vec2 uv = gl_FragCoord.xy / vec2(textureSize(depth_buffer, 0));
-    const vec4 clip = vec4(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth, 1.0);
-    const vec4 world = frame.inverse_view_projection * clip;
-    const vec3 position = world.xyz / world.w;
+    const vec3 position = world_position(gl_FragCoord.xy, depth);
 
     const vec4 albedo = texelFetch(albedo_metallic, pixel, 0);
     const vec4 normal = texelFetch(normal_roughness, pixel, 0);
@@ -80,10 +93,13 @@ void main() {
     const vec3 specular_scale =
         multiscatter_scale(surface.f0, specular_albedo_terms(surface.roughness, n_dot_v));
 
-    // The environment has the same radiance in every direction, so its reflection is exact.
+    // The environment has the same radiance in every direction, so without occlusion this is exact.
+    const float visibility = texelFetch(occlusion, pixel, 0).r;
+    const vec3 diffuse_share =
+        (1.0 - specular_share) * eon_albedo(surface.diffuse_color, surface.roughness, n_dot_v);
     vec3 radiance = frame.environment.rgb *
-                    (specular_share + (1.0 - specular_share) *
-                                          eon_albedo(surface.diffuse_color, surface.roughness, n_dot_v));
+                    (specular_share * specular_visibility(visibility, surface.roughness, n_dot_v) +
+                     diffuse_share * bounced_visibility(visibility, surface.diffuse_color));
 
     for (uint i = 0; i < frame.light_count; ++i) {
         vec3 to_light;

@@ -29,6 +29,7 @@ struct RenderScene {
     Camera camera;
     glm::mat4 camera_world{1.0f};
     glm::vec3 environment{0.0f};
+    float occlusion_radius = 0.0f;
     std::vector<Instance> instances;
     std::vector<Material> materials;
     std::vector<LightSource> lights;
