@@ -26,7 +26,8 @@ find_program(KILN_GLSLANG NAMES glslangValidator glslang REQUIRED
 set(KILN_SHADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src/kiln/render/shaders)
 set(KILN_SHADER_HEADERS)
 foreach(shader gbuffer.vert gbuffer.frag gbuffer_cutout.frag fullscreen.vert lighting.frag occlusion.frag
-        occlusion_blur.frag present.frag probe_blend.comp probe_capture.frag probe_capture.vert
+        occlusion_blur.frag present.frag temporal.comp reflection_trace.comp reflection_filter.comp
+        bloom_shrink.comp bloom_grow.comp probe_blend.comp probe_capture.frag probe_capture.vert
         probe_clear.frag probe_clear.vert probe_relight.comp shadow.vert shadow_cutout.vert shadow_cutout.frag sky_filter.comp sky_project.comp tonemap.frag transparent.frag transparent_resolve.frag ui.vert ui.frag)
     set(header ${CMAKE_CURRENT_BINARY_DIR}/generated/shaders/${shader}.h)
     string(REPLACE "." "_" variable k_${shader})
@@ -72,10 +73,12 @@ add_library(kiln STATIC
     src/kiln/cli/render_commands.cpp
     src/kiln/core/json.cpp
     src/kiln/core/text.cpp
+    src/kiln/render/compute_pass.cpp
     src/kiln/render/gpu_device.cpp
     src/kiln/render/image_io.cpp
     src/kiln/platform/window.cpp
     src/kiln/render/presenter.cpp
+    src/kiln/render/post_effects.cpp
     src/kiln/render/probes.cpp
     src/kiln/render/render_scene.cpp
     src/kiln/render/renderer.cpp
@@ -122,9 +125,22 @@ add_executable(kiln_tests
 target_link_libraries(kiln_tests PRIVATE kiln doctest Vulkan::Headers kiln_warnings)
 target_compile_definitions(kiln_tests PRIVATE KILN_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data")
 # One ctest entry per file, so they run in parallel.
-foreach(name assets audio cli gpu_device renderer scene simulation ui)
+foreach(name assets audio cli gpu_device scene simulation ui)
     add_test(NAME ${name} COMMAND kiln_tests --source-file=*${name}_test.cpp)
     set_tests_properties(${name} PROPERTIES TIMEOUT 120 FAIL_REGULAR_EXPRESSION "test cases: +0 ")
+endforeach()
+
+# The renderer tests take the longest, so they are split. The last part takes all that are left.
+foreach(part 1 2 3 4)
+    math(EXPR first "(${part} - 1) * 11 + 1")
+    math(EXPR last "${part} * 11")
+    if(part EQUAL 4)
+        set(last 9999)
+    endif()
+    add_test(NAME renderer_${part}
+        COMMAND kiln_tests --source-file=*renderer_test.cpp --first=${first} --last=${last})
+    set_tests_properties(renderer_${part} PROPERTIES
+        TIMEOUT 120 FAIL_REGULAR_EXPRESSION "test cases: +0 ")
 endforeach()
 
 # Window tests need a display. On Linux they use a virtual one.

@@ -54,7 +54,8 @@ Json capture(const Context& context, const ProjectSettings& settings, const Worl
     };
     const auto device = GpuDevice::create({context.option("--gpu"), false});
     if (!device.ok()) return fail(device.error());
-    const auto renderer = Renderer::create(*device.value(), width, height);
+    const auto renderer =
+        Renderer::create(*device.value(), width, height, renderer_options(settings));
     if (!renderer.ok()) return fail(renderer.error());
     do {
         renderer.value()->render(scene);

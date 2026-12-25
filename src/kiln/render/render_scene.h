@@ -22,6 +22,8 @@ struct RenderScene {
         uint32_t mesh = 0;      // index into builtin_meshes(), continuing into meshes
         uint32_t material = 0;  // index into materials
         bool casts_shadows = true;
+        // Tells instances apart across frames, to know how each one moves. 0 if it does not matter.
+        uint64_t id = 0;
     };
     struct LightSource {
         Light light;
@@ -44,6 +46,7 @@ struct RenderScene {
     float sky_rotation = 0.0f;  // degrees around Y
     float occlusion_radius = 0.0f;
     std::optional<ProbeVolume> probes;
+    Fog fog;
     std::vector<Instance> instances;
     std::vector<std::shared_ptr<const Geometry>> meshes;
     std::vector<TexturedMaterial> materials;

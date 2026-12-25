@@ -8,6 +8,7 @@ layout(early_fragment_tests) in;
 #include "surface.glsl"
 #include "directions.glsl"
 #include "light.glsl"
+#include "fog.glsl"
 #include "fragments.glsl"
 
 layout(set = 0, binding = 384, std430) buffer Heads { uint heads[]; };
@@ -22,7 +23,8 @@ void main() {
     const Surface surface =
         make_surface(mesh.base_color.rgb, mesh.metallic, mesh.roughness, mesh.normal);
     const vec3 position = world_position(gl_FragCoord.xy, gl_FragCoord.z);
-    const Lit lit = light_surface(surface, mesh.surface_normal, position, 1.0, gl_FragCoord.xy);
+    const Lit lit = light_surface(surface, mesh.surface_normal, position, 1.0, vec4(0.0),
+                                  gl_FragCoord.xy);
     vec4 color;
     if (glass) {
         // What is reflected does not pass through.
@@ -32,6 +34,9 @@ void main() {
     } else {
         color = vec4(lit.diffuse + lit.specular + mesh.emissive, 1.0) * opacity;
     }
+
+    const vec4 fog = fog_toward(position);
+    color.rgb = color.rgb * fog.a + fog.rgb * color.a;
 
     const uint index = atomicAdd(heads[0], 1) + 1;
     if (index >= fragments.length()) return;

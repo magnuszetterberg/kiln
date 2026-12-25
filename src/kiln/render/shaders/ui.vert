@@ -19,6 +19,6 @@ void main() {
     const Quad quad = quads[gl_InstanceIndex];
     out_position = corners[gl_VertexIndex] * quad.rect.zw;
     out_quad = gl_InstanceIndex;
-    const vec2 screen = (quad.rect.xy + out_position) / frame.target_size;
+    const vec2 screen = (quad.rect.xy + out_position) / frame.output_size_bloom.xy;
     gl_Position = vec4(screen.x * 2.0 - 1.0, 1.0 - screen.y * 2.0, 0.0, 1.0);
 }

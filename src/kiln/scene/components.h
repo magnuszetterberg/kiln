@@ -26,6 +26,7 @@ struct Camera {
     float near_plane = 0.1f;
     float far_plane = 1000.0f;
     float exposure = 0.0f;
+    float bloom = 0.04f;
 };
 
 struct Mesh {
@@ -64,6 +65,13 @@ struct Environment {
 struct LightProbes {
     glm::vec3 size{20.0f, 5.0f, 20.0f};
     float spacing = 1.0f;
+};
+
+struct Fog {
+    glm::vec3 color{1.0f};
+    float density = 0.0f;
+    float height = 0.0f;
+    float falloff = 0.0f;
 };
 
 enum class ColliderShape { kBox, kSphere, kCapsule };

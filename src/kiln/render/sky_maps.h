@@ -3,7 +3,7 @@
 #include <memory>
 
 #include "kiln/assets/sky.h"
-#include "kiln/render/gpu_device.h"
+#include "kiln/render/compute_pass.h"
 
 namespace kiln {
 
@@ -23,21 +23,17 @@ public:
     // The average of the light on a surface that faces each direction.
     nvrhi::ITexture* diffuse() const { return diffuse_; }
     nvrhi::ISampler* sampler() const { return sampler_; }
-    bool ready() const { return project_.pipeline && filter_.pipeline; }
+    bool ready() const { return project_.ready() && filter_.ready(); }
 
 private:
-    struct Step {
-        nvrhi::BindingLayoutHandle layout;
-        nvrhi::ComputePipelineHandle pipeline;
-    };
-
-    void run(nvrhi::ICommandList* commands, const Step& step, nvrhi::ITexture* source,
+    struct FilterSettings;
+    void run(nvrhi::ICommandList* commands, const ComputePass& pass, nvrhi::ITexture* source,
              nvrhi::TextureSubresourceSet source_levels, nvrhi::ITexture* result, uint32_t level,
-             const void* settings, uint32_t settings_size);
+             const FilterSettings* settings);
 
     nvrhi::IDevice* device_;
-    Step project_;
-    Step filter_;
+    ComputePass project_;
+    ComputePass filter_;
     nvrhi::SamplerHandle sampler_;
     nvrhi::SamplerHandle panorama_sampler_;
     nvrhi::TextureHandle background_;

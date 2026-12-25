@@ -8,6 +8,7 @@ layout(location = 1) flat out uint out_material;
 layout(location = 2) out vec4 out_tangent;
 layout(location = 3) out vec2 out_uv;
 layout(location = 4) flat out float out_side;  // -1 if the instance is mirrored
+layout(location = 5) out vec3 out_previous;     // place in the last frame, before division by z
 
 void main() {
     const Vertex vertex = vertices[gl_VertexIndex];
@@ -25,4 +26,7 @@ void main() {
     out_uv = vec2(vertex.position_u.w, vertex.normal_v.w);
     out_material = instance.material.x;
     out_side = side;
+    const vec4 previous = frame.previous_view_projection *
+                          (instance.previous_world * vec4(vertex.position_u.xyz, 1.0));
+    out_previous = previous.xyw;
 }

@@ -44,6 +44,11 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
         scene.probes = RenderScene::ProbeVolume{center, probes.size, probes.spacing};
     }
 
+    if (const std::vector<Entity> found = world.with<Fog>(); !found.empty()) {
+        scene.fog = *world.get<Fog>(found.front());
+        scene.fog.height += world.world_matrix(found.front())[3].y;
+    }
+
     scene.materials.emplace_back();
     std::map<std::string, uint32_t> materials = {{"", 0}};
     // Models are used once all are loaded, because loading one can move the others in meshes().
@@ -64,10 +69,13 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
         const Mesh& mesh = *world.get<Mesh>(entity);
         const glm::mat4 matrix = world.world_matrix(entity);
         const uint32_t material = materials.at(mesh.material);
+        // Bits 0 to 15 count the parts of the mesh. Bit 63 keeps the first entity from being 0.
+        uint64_t id = uint64_t{1} << 63 | uint64_t{entity.generation & 0x7FFF} << 48 |
+                      uint64_t{entity.index} << 16;
         const auto name = std::find(builtin.begin(), builtin.end(), mesh.source);
         if (name != builtin.end()) {
             scene.instances.push_back({matrix, static_cast<uint32_t>(name - builtin.begin()),
-                                       material, mesh.casts_shadows});
+                                       material, mesh.casts_shadows, id});
             continue;
         }
         const AssetCache::LoadedModel* loaded = models.at(mesh.source);
@@ -83,7 +91,7 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
             scene.instances.push_back(
                 {matrix, index++,
                  mesh.material.empty() ? own_materials->second + part.material : material,
-                 mesh.casts_shadows});
+                 mesh.casts_shadows, id++});
         }
     }
 

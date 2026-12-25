@@ -62,7 +62,8 @@ void run_in_window(Simulation& simulation, const ProjectSettings& settings,
         }
         if (!renderer || size != rendered_size) {
             renderer.reset();
-            auto created = Renderer::create(*device.value(), size.width, size.height);
+            auto created = Renderer::create(*device.value(), size.width, size.height,
+                                            renderer_options(settings));
             if (!created.ok()) return errors.push_back(created.error());
             renderer = std::move(created.value());
             rendered_size = size;

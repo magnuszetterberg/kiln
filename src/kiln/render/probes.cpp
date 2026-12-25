@@ -14,7 +14,6 @@ constexpr uint32_t kProbesPerRow = 128;
 constexpr uint32_t kFaceSize = 12;
 constexpr uint32_t kIrradianceTile = 8;
 constexpr uint32_t kDetailTile = 16;
-constexpr uint32_t kGroupSize = 8;
 
 // Must match probe_blend.comp.
 enum Kind : uint32_t { kIrradiance, kReflection, kDistance, kKindCount };
@@ -34,10 +33,6 @@ struct BlendConstants {
     uint32_t first_probe;
     uint32_t kind;
 };
-
-uint32_t group_count(uint32_t size) {
-    return (size + kGroupSize - 1) / kGroupSize;
-}
 
 }  // namespace
 
@@ -60,30 +55,19 @@ ProbeField::Grid ProbeField::make_grid(const RenderScene::ProbeVolume& volume) {
 ProbeField::ProbeField(nvrhi::IDevice* device, nvrhi::IBindingLayout* material_images)
     : device_(device) {
     using Item = nvrhi::BindingLayoutItem;
-    const auto make_layout = [&](nvrhi::ShaderType visibility, const std::vector<Item>& items) {
-        nvrhi::BindingLayoutDesc desc;
-        desc.visibility = visibility;
-        desc.bindings = items;
-        return device->createBindingLayout(desc);
-    };
     const auto make_shader = [&](const ShaderCode& code, nvrhi::ShaderType type) {
         nvrhi::ShaderDesc desc;
         desc.shaderType = type;
         desc.debugName = code.name;
         return device->createShader(desc, code.words, code.size);
     };
-    const auto make_compute = [&](const ShaderCode& code, nvrhi::IBindingLayout* layout) {
-        nvrhi::ComputePipelineDesc desc;
-        desc.CS = make_shader(code, nvrhi::ShaderType::Compute);
-        desc.bindingLayouts = {layout};
-        return device->createComputePipeline(desc);
-    };
-
-    capture_layout_ = make_layout(
-        nvrhi::ShaderType::AllGraphics,
-        {Item::VolatileConstantBuffer(0), Item::PushConstants(1, sizeof(CaptureConstants)),
-         Item::StructuredBuffer_SRV(0), Item::StructuredBuffer_SRV(1),
-         Item::StructuredBuffer_SRV(2), Item::Sampler(0)});
+    nvrhi::BindingLayoutDesc layout;
+    layout.visibility = nvrhi::ShaderType::AllGraphics;
+    layout.bindings = {
+        Item::VolatileConstantBuffer(0), Item::PushConstants(1, sizeof(CaptureConstants)),
+        Item::StructuredBuffer_SRV(0),   Item::StructuredBuffer_SRV(1),
+        Item::StructuredBuffer_SRV(2),   Item::Sampler(0)};
+    capture_layout_ = device->createBindingLayout(layout);
     nvrhi::GraphicsPipelineDesc capture;
     capture.VS = make_shader(shaders::probe_capture_vert(), nvrhi::ShaderType::Vertex);
     capture.PS = make_shader(shaders::probe_capture_frag(), nvrhi::ShaderType::Pixel);
@@ -110,18 +94,16 @@ ProbeField::ProbeField(nvrhi::IDevice* device, nvrhi::IBindingLayout* material_i
     relight.push_back(Item::Sampler(1));
     relight.push_back(Item::Sampler(2));
     relight.push_back(Item::Texture_UAV(0));
-    relight_layout_ = make_layout(nvrhi::ShaderType::Compute, relight);
-    relight_pipeline_ = make_compute(shaders::probe_relight_comp(), relight_layout_);
+    relight_ = ComputePass(device, shaders::probe_relight_comp(), relight);
 
-    blend_layout_ = make_layout(
-        nvrhi::ShaderType::Compute,
+    blend_ = ComputePass(
+        device, shaders::probe_blend_comp(),
         {Item::VolatileConstantBuffer(0), Item::PushConstants(1, sizeof(BlendConstants)),
          Item::Texture_SRV(0), Item::Texture_SRV(1), Item::Texture_UAV(0)});
-    blend_pipeline_ = make_compute(shaders::probe_blend_comp(), blend_layout_);
 }
 
 bool ProbeField::ready() const {
-    return capture_pipeline_ && clear_pipeline_ && relight_pipeline_ && blend_pipeline_;
+    return capture_pipeline_ && clear_pipeline_ && relight_.ready() && blend_.ready();
 }
 
 void ProbeField::make_textures(nvrhi::ICommandList* commands) {
@@ -130,13 +112,15 @@ void ProbeField::make_textures(nvrhi::ICommandList* commands) {
     const uint32_t rows = (total + kProbesPerRow - 1) / kProbesPerRow;
     const auto make = [&](const char* name, nvrhi::Format format, uint32_t tile_width,
                           uint32_t tile_height, bool is_target) {
+        const uint32_t width = columns * tile_width;
+        const uint32_t height = rows * tile_height;
+        if (!is_target) return make_storage_texture(device_, name, format, width, height);
         nvrhi::TextureDesc desc;
-        desc.width = columns * tile_width;
-        desc.height = rows * tile_height;
+        desc.width = width;
+        desc.height = height;
         desc.format = format;
         desc.debugName = name;
-        desc.isRenderTarget = is_target;
-        desc.isUAV = !is_target;
+        desc.isRenderTarget = true;
         desc.initialState = format == nvrhi::Format::D32 ? nvrhi::ResourceStates::DepthWrite
                                                          : nvrhi::ResourceStates::ShaderResource;
         desc.keepInitialState = true;
@@ -197,18 +181,16 @@ uint32_t ProbeField::plan_copies(uint64_t vertices) {
 
 void ProbeField::bind(const Resources& r) {
     using Item = nvrhi::BindingSetItem;
-    const auto make_set = [&](const std::vector<Item>& items, nvrhi::IBindingLayout* layout) {
-        nvrhi::BindingSetDesc desc;
-        for (const Item& item : items) desc.addItem(item);
-        return device_->createBindingSet(desc, layout);
-    };
     indices_ = r.indices;
-    capture_bindings_ = make_set(
-        {Item::ConstantBuffer(0, r.frame), Item::PushConstants(1, sizeof(CaptureConstants)),
-         Item::StructuredBuffer_SRV(0, r.vertices), Item::StructuredBuffer_SRV(1, r.instances),
-         Item::StructuredBuffer_SRV(2, r.materials), Item::Sampler(0, r.material_sampler)},
-        capture_layout_);
-    relight_bindings_ = make_set(
+    nvrhi::BindingSetDesc capture;
+    capture.bindings = {Item::ConstantBuffer(0, r.frame),
+                        Item::PushConstants(1, sizeof(CaptureConstants)),
+                        Item::StructuredBuffer_SRV(0, r.vertices),
+                        Item::StructuredBuffer_SRV(1, r.instances),
+                        Item::StructuredBuffer_SRV(2, r.materials),
+                        Item::Sampler(0, r.material_sampler)};
+    capture_bindings_ = device_->createBindingSet(capture, capture_layout_);
+    relight_bindings_ = relight_.bind(
         {Item::ConstantBuffer(0, r.frame), Item::PushConstants(1, sizeof(uint32_t)),
          Item::StructuredBuffer_SRV(3, r.lights), Item::Texture_SRV(4, r.shadow_maps),
          Item::StructuredBuffer_SRV(5, r.shadow_views), Item::Texture_SRV(8, r.sky_background),
@@ -217,28 +199,20 @@ void ProbeField::bind(const Resources& r) {
          Item::Texture_SRV(13, reflection_), Item::Texture_SRV(14, seen_color_),
          Item::Texture_SRV(15, seen_normal_), Item::Texture_SRV(16, seen_emissive_),
          Item::Texture_SRV(17, seen_distance_), Item::Sampler(1, r.shadow_sampler),
-         Item::Sampler(2, r.sky_sampler), Item::Texture_UAV(0, radiance_)},
-        relight_layout_);
+         Item::Sampler(2, r.sky_sampler), Item::Texture_UAV(0, radiance_)});
     nvrhi::ITexture* const results[kKindCount] = {irradiance_, reflection_, distance_};
     for (uint32_t kind = 0; kind < kKindCount; ++kind) {
-        blend_bindings_[kind] = make_set(
+        blend_bindings_[kind] = blend_.bind(
             {Item::ConstantBuffer(0, r.frame), Item::PushConstants(1, sizeof(BlendConstants)),
              Item::Texture_SRV(0, radiance_), Item::Texture_SRV(1, seen_distance_),
-             Item::Texture_UAV(0, results[kind])},
-            blend_layout_);
+             Item::Texture_UAV(0, results[kind])});
     }
 }
 
 void ProbeField::blend(nvrhi::ICommandList* commands, uint32_t kind, uint32_t first,
                        uint32_t count) {
-    nvrhi::ComputeState state;
-    state.pipeline = blend_pipeline_;
-    state.bindings = {blend_bindings_[kind]};
-    commands->setComputeState(state);
-    const BlendConstants constants{first, kind};
-    commands->setPushConstants(&constants, sizeof(constants));
-    const uint32_t groups = group_count(kind == kIrradiance ? kIrradianceTile : kDetailTile);
-    commands->dispatch(groups, groups, count);
+    const uint32_t size = kind == kIrradiance ? kIrradianceTile : kDetailTile;
+    blend_.run(commands, blend_bindings_[kind], size, size, count, BlendConstants{first, kind});
 }
 
 void ProbeField::render(nvrhi::ICommandList* commands, nvrhi::IDescriptorTable* material_images,
@@ -276,12 +250,7 @@ void ProbeField::render(nvrhi::ICommandList* commands, nvrhi::IDescriptorTable* 
     if (updates_left_ == 0 || captured_ == 0) return;
     if (next_update_ >= captured_) next_update_ = 0;
     const uint32_t count = std::min({kUpdatesPerFrame, updates_left_, captured_ - next_update_});
-    nvrhi::ComputeState state;
-    state.pipeline = relight_pipeline_;
-    state.bindings = {relight_bindings_};
-    commands->setComputeState(state);
-    commands->setPushConstants(&next_update_, sizeof(next_update_));
-    commands->dispatch(group_count(kFaceSize * 6), group_count(kFaceSize), count);
+    relight_.run(commands, relight_bindings_, kFaceSize * 6, kFaceSize, count, next_update_);
     blend(commands, kIrradiance, next_update_, count);
     blend(commands, kReflection, next_update_, count);
     next_update_ += count;

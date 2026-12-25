@@ -4,6 +4,9 @@
 #include "frame.glsl"
 
 layout(set = 0, binding = 0) uniform texture2D hdr;
+layout(set = 0, binding = 1) uniform texture2D glow;
+layout(set = 0, binding = 128) uniform sampler smooth_sampler;
+layout(location = 0) in vec2 in_uv;
 layout(location = 0) out vec4 out_color;
 
 // Khronos PBR Neutral: keeps colors as authored and only compresses highlights.
@@ -21,7 +24,14 @@ vec3 pbr_neutral(vec3 color) {
 }
 
 void main() {
-    const vec3 radiance = texelFetch(hdr, ivec2(gl_FragCoord.xy), 0).rgb;
+    vec3 radiance = textureSize(hdr, 0) == ivec2(frame.output_size_bloom.xy)
+                        ? texelFetch(hdr, ivec2(gl_FragCoord.xy), 0).rgb
+                        : textureLod(sampler2D(hdr, smooth_sampler), in_uv, 0.0).rgb;
+    const float strength = frame.output_size_bloom.z;
+    if (strength > 0.0) {
+        radiance =
+            mix(radiance, textureLod(sampler2D(glow, smooth_sampler), in_uv, 0.0).rgb, strength);
+    }
     // The target is sRGB, so the hardware applies the transfer curve.
     out_color = vec4(pbr_neutral(radiance * frame.exposure), 1.0);
 }

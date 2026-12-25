@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-#include "kiln/render/gpu_device.h"
+#include "kiln/render/compute_pass.h"
 #include "kiln/render/render_scene.h"
 
 namespace kiln {
@@ -96,11 +96,9 @@ private:
     nvrhi::GraphicsPipelineHandle clear_pipeline_;
     nvrhi::GraphicsPipelineHandle capture_pipeline_;
     nvrhi::BindingSetHandle capture_bindings_;
-    nvrhi::BindingLayoutHandle relight_layout_;
-    nvrhi::ComputePipelineHandle relight_pipeline_;
+    ComputePass relight_;
     nvrhi::BindingSetHandle relight_bindings_;
-    nvrhi::BindingLayoutHandle blend_layout_;
-    nvrhi::ComputePipelineHandle blend_pipeline_;
+    ComputePass blend_;
     nvrhi::BindingSetHandle blend_bindings_[3];
     nvrhi::IBuffer* indices_ = nullptr;
 

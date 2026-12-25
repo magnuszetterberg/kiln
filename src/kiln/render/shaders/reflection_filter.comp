@@ -1,0 +1,71 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_samplerless_texture_functions : require
+#include "frame.glsl"
+#include "reflections.glsl"
+
+// Shares rays between neighbors that reflect nearly the same, and adds up frames.
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform texture2D normal_roughness;
+layout(set = 0, binding = 1) uniform texture2D depth_buffer;
+layout(set = 0, binding = 2) uniform texture2D velocity_buffer;
+layout(set = 0, binding = 3) uniform texture2D raw;
+layout(set = 0, binding = 4) uniform texture2D history;
+layout(set = 0, binding = 128) uniform sampler smooth_sampler;
+layout(set = 0, binding = 384, rgba16f) writeonly uniform image2D result;
+
+void main() {
+    const ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    const ivec2 size = ivec2(frame.target_size);
+    if (any(greaterThanEqual(pixel, size))) return;
+    const float depth = texelFetch(depth_buffer, pixel, 0).r;
+    const vec4 surface = texelFetch(normal_roughness, pixel, 0);
+    if (depth == 0.0 || screen_reflection_share(surface.w) == 0.0 || frame.jitter.w == 0.0) {
+        imageStore(result, pixel, vec4(0.0));
+        return;
+    }
+    const vec3 position = world_position(vec2(pixel) + 0.5, depth);
+    const vec3 normal = normalize(surface.xyz);
+    const float tolerance = 0.02 * linear_depth(depth);
+    const int spacing = surface.w < 0.1 ? 1 : 2;
+
+    vec4 sum = vec4(0.0);
+    vec4 mean = vec4(0.0);
+    vec4 squares = vec4(0.0);
+    float weights = 0.0;
+    float total = 0.0;
+    for (int y = -2; y <= 2; ++y) {
+        for (int x = -2; x <= 2; ++x) {
+            const ivec2 p = pixel + ivec2(x, y) * spacing;
+            if (any(lessThan(p, ivec2(0))) || any(greaterThanEqual(p, size))) continue;
+            const float near_depth = texelFetch(depth_buffer, p, 0).r;
+            if (near_depth == 0.0) continue;
+            const vec4 near = texelFetch(normal_roughness, p, 0);
+            const vec3 offset = world_position(vec2(p) + 0.5, near_depth) - position;
+            float weight = max(0.0, 1.0 - abs(dot(offset, normal)) / tolerance);
+            // Mirrors need nearly the same direction, rough surfaces do not.
+            weight *= pow(clamp(dot(normalize(near.xyz), normal), 0.0, 1.0),
+                          mix(512.0, 16.0, clamp(surface.w * 2.0, 0.0, 1.0)));
+            const vec4 light = texelFetch(raw, p, 0);
+            mean += light * weight;
+            squares += light * light * weight;
+            total += weight;
+            // Smooth surfaces show details, so distant neighbors count less.
+            weight *= exp(-float(x * x + y * y) * mix(4.0, 0.15, clamp(surface.w * 3.0, 0.0, 1.0)));
+            // Rare bright rays would show as dots.
+            weight /= 1.0 + frame.exposure * max(light.r, max(light.g, light.b));
+            sum += light * weight;
+            weights += weight;
+        }
+    }
+    vec4 light = sum / max(weights, 1e-6);
+    const vec2 uv = (vec2(pixel) + 0.5 - frame.jitter.xy) / frame.target_size;
+    const vec2 old_uv = uv - texelFetch(velocity_buffer, pixel, 0).rg;
+    if (all(equal(clamp(old_uv, 0.0, 1.0), old_uv))) {
+        mean /= max(total, 1e-6);
+        const vec4 deviation = sqrt(max(squares / max(total, 1e-6) - mean * mean, vec4(0.0)));
+        const vec4 old = textureLod(sampler2D(history, smooth_sampler), old_uv, 0.0);
+        light = mix(clamp(old, mean - 1.5 * deviation, mean + 1.5 * deviation), light, 0.1);
+    }
+    imageStore(result, pixel, max(light, vec4(0.0)));
+}

@@ -45,13 +45,14 @@ void main() {
 
     // Every pixel in a 4x4 block looks in different directions. The blur pass combines them.
     const int order[16] = int[](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
-    const float turn = (float(order[(pixel.y & 3) * 4 + (pixel.x & 3)]) + 0.5) / 16.0;
+    const float turn = (float(order[(pixel.y & 3) * 4 + (pixel.x & 3)]) + 0.5) / 16.0 +
+                       0.618034 * mod(frame.jitter.z, 64.0);
     const float noise = gradient_noise(gl_FragCoord.xy);
 
     float visible = 0.0;
     float total = 0.0;
     for (int slice = 0; slice < kSlices; ++slice) {
-        const float turned = (float(slice) + turn) / float(kSlices) * kPi;
+        const float turned = (float(slice) + fract(turn)) / float(kSlices) * kPi;
         const vec2 direction = vec2(cos(turned), sin(turned));
         const vec3 side = right * direction.x + up * direction.y;
         const vec3 tangent = normalize(side - view * dot(side, view));

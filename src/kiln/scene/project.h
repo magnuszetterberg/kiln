@@ -23,6 +23,9 @@ struct ProjectSettings {
     int width = 1280;
     int height = 720;
     int tick_rate = 60;
+    bool antialiasing = true;
+    bool screen_reflections = true;
+    float render_scale = 1.0f;
     NumbersByName audio_groups;
 };
 

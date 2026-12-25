@@ -60,7 +60,7 @@ TEST_CASE("inspect lists entities and prints components with defaults") {
     const Project project;
     CHECK(project.kiln({"inspect"}).out.find("box: transform mesh\n") != std::string::npos);
     const Output camera = project.kiln({"inspect", "camera", "camera", "--json"});
-    CHECK(camera.out == "{\"fov\":60,\"near\":0.1,\"far\":1000,\"exposure\":0}\n");
+    CHECK(camera.out == "{\"fov\":60,\"near\":0.1,\"far\":1000,\"exposure\":0,\"bloom\":0.04}\n");
     const Output typo = project.kiln({"inspect", "bx"});
     CHECK(typo.code == 1);
     CHECK(typo.err.find("did you mean \"box\"?") != std::string::npos);

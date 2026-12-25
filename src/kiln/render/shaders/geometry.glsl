@@ -6,6 +6,7 @@ struct Vertex {
 };
 struct Instance {
     mat4 world;
+    mat4 previous_world;  // in the last frame
     uvec4 material;
 };
 layout(set = 0, binding = 0, std430) readonly buffer Vertices { Vertex vertices[]; };

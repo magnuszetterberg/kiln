@@ -148,6 +148,23 @@ Without help, the `environment` lights every surface, also inside closed rooms. 
 * Bounced light follows moving objects and lights with a delay of up to a few seconds, and fades out over the last cell outside the box
 * See-through surfaces receive bounced light, but do not affect it
 
+## Fog and glow
+
+* `"fog": {"density": 0.01}` hides distant things behind the color of the sky, which gives outdoor scenes depth. Things vanish at about 4 / `density` meters
+* `falloff` makes fog thinner with height: 0.03 suits a valley, 0.5 a layer that lies on the ground
+* Fog takes its light from the `environment` and the sun, also indoors. Leave it out of indoor scenes, or give it a dark `color`
+* Bright things glow by the `bloom` of the `camera`, 0.04 unless set. To make something glow, give its material an `emissive` above 1
+
+## Speed and quality
+
+These settings in `project.json` trade looks for speed:
+
+* `render_scale`: 0.67 draws less than half as many pixels, and enlarges the picture with little loss while `antialiasing` is on
+* `screen_reflections`: false saves time in scenes without smooth surfaces. Reflections then come from `light_probes` and the sky
+* `antialiasing`: false gives hard edges and grainy soft shadows, and also turns off `screen_reflections`
+
+`kiln capture shot.png --json` prints the GPU time of every pass. `kiln capture` draws the same scene at least 32 times, until the picture no longer changes.
+
 ## Shadows
 
 Every light casts shadows unless its `shadows` is false, and every mesh blocks light unless its `casts_shadows` is false.

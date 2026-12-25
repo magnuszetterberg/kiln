@@ -8,6 +8,7 @@
 
 #include "kiln/render/gpu_device.h"
 #include "kiln/render/render_scene.h"
+#include "kiln/scene/project.h"
 
 namespace kiln {
 
@@ -16,11 +17,24 @@ struct PassTiming {
     float gpu_ms = 0.0f;
 };
 
+struct RendererOptions {
+    // Smooths edges and noise over several frames.
+    bool antialiasing = false;
+    // Smooth surfaces reflect what is on the screen. Needs antialiasing, because it uses the
+    // picture of the frame before.
+    bool reflections = false;
+    // Scenes are drawn at this share of the width and height, and then enlarged.
+    float render_scale = 1.0f;
+};
+
+RendererOptions renderer_options(const ProjectSettings& settings);
+
 // Draws scenes into offscreen targets. The device must outlive the renderer.
 class Renderer {
 public:
     static Result<std::unique_ptr<Renderer>> create(GpuDevice& device, uint32_t width,
-                                                    uint32_t height);
+                                                    uint32_t height,
+                                                    const RendererOptions& options = {});
     ~Renderer();
 
     Renderer(const Renderer&) = delete;
@@ -28,8 +42,8 @@ public:
 
     void render(const RenderScene& scene);
 
-    // Whether rendering the same scene again would give the same picture. Bounced light needs
-    // several frames to arrive everywhere.
+    // Whether rendering the same scene again would give the same picture. Bounced light and
+    // antialiasing need several frames.
     bool settled() const;
 
     // The finished picture of the last rendered frame.

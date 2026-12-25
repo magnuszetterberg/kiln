@@ -32,6 +32,8 @@ std::vector<ComponentType> make_component_types() {
             .field(&Camera::far_plane, "far", "Farthest visible distance in meters", {.min = 0.01f})
             .field(&Camera::exposure, "exposure", "Brightness in stops: 1 doubles it, -1 halves it",
                    {.min = -20.0f, .max = 20.0f})
+            .field(&Camera::bloom, "bloom", "Share of the light that glows around bright things",
+                   {.min = 0.0f, .max = 1.0f})
             .build()));
     types.push_back(component<Mesh>(
         StructBuilder<Mesh>("mesh", "Draws a mesh at the entity's transform")
@@ -104,6 +106,21 @@ std::vector<ComponentType> make_component_types() {
             .field(&LightProbes::spacing, "spacing",
                    "Meters between probes. Made larger if the box would need more than 4096",
                    {.min = 0.1f})
+            .build()));
+    types.push_back(component<Fog>(
+        StructBuilder<Fog>("fog",
+                           "Fog in the whole scene, lit by the environment and directional lights. "
+                           "Only the first one in a scene is used")
+            .field(&Fog::color, "color", "Tint, each 0 to 1", {.min = 0.0f, .max = 1.0f})
+            .field(&Fog::density, "density",
+                   "How much light is lost per meter. Things vanish at about 4 / density meters",
+                   {.min = 0.0f})
+            .field(&Fog::height, "height",
+                   "Meters above the entity where the density holds. Below it is thicker")
+            .field(&Fog::falloff, "falloff",
+                   "How fast fog gets thinner with height. At 1 / falloff meters above height, 37% "
+                   "is left. 0 is the same everywhere",
+                   {.min = 0.0f})
             .build()));
     types.push_back(component<Collider>(
         StructBuilder<Collider>("collider",

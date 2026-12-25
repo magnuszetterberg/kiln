@@ -14,16 +14,19 @@ constexpr uint32_t kMaxBackgroundSize = 1024;
 constexpr uint32_t kMaxReflectionSize = 256;
 constexpr uint32_t kMinReflectionSize = 8;
 constexpr uint32_t kDiffuseSize = 32;
-constexpr uint32_t kGroupSize = 8;
 
 // Must match sky_filter.comp.
 enum class Kind : uint32_t { kCopy, kReflection, kDiffuse };
-struct FilterSettings {
+}  // namespace
+
+struct SkyMaps::FilterSettings {
     Kind kind;
     float roughness = 0.0f;
     float source_size = 1.0f;
     float level = 0.0f;
 };
+
+namespace {
 
 nvrhi::TextureHandle make_cube(nvrhi::IDevice* device, const char* name, uint32_t size,
                                uint32_t levels) {
@@ -45,26 +48,11 @@ nvrhi::TextureHandle make_cube(nvrhi::IDevice* device, const char* name, uint32_
 
 SkyMaps::SkyMaps(nvrhi::IDevice* device) : device_(device) {
     using Item = nvrhi::BindingLayoutItem;
-    const auto make_step = [&](const ShaderCode& code, const std::vector<Item>& items) {
-        Step step;
-        nvrhi::BindingLayoutDesc layout;
-        layout.visibility = nvrhi::ShaderType::Compute;
-        layout.bindings = items;
-        step.layout = device->createBindingLayout(layout);
-        nvrhi::ShaderDesc shader;
-        shader.shaderType = nvrhi::ShaderType::Compute;
-        shader.debugName = code.name;
-        nvrhi::ComputePipelineDesc pipeline;
-        pipeline.CS = device->createShader(shader, code.words, code.size);
-        pipeline.bindingLayouts = {step.layout};
-        step.pipeline = device->createComputePipeline(pipeline);
-        return step;
-    };
-    project_ = make_step(shaders::sky_project_comp(),
-                         {Item::Texture_SRV(0), Item::Sampler(0), Item::Texture_UAV(0)});
-    filter_ = make_step(shaders::sky_filter_comp(),
-                        {Item::PushConstants(0, sizeof(FilterSettings)), Item::Texture_SRV(0),
-                         Item::Sampler(0), Item::Texture_UAV(0)});
+    project_ = ComputePass(device, shaders::sky_project_comp(),
+                           {Item::Texture_SRV(0), Item::Sampler(0), Item::Texture_UAV(0)});
+    filter_ = ComputePass(device, shaders::sky_filter_comp(),
+                          {Item::PushConstants(0, sizeof(FilterSettings)), Item::Texture_SRV(0),
+                           Item::Sampler(0), Item::Texture_UAV(0)});
 
     nvrhi::SamplerDesc sampler;
     sampler.setAllFilters(true);
@@ -78,26 +66,23 @@ float SkyMaps::reflection_levels() const {
     return static_cast<float>(reflection_->getDesc().mipLevels);
 }
 
-void SkyMaps::run(nvrhi::ICommandList* commands, const Step& step, nvrhi::ITexture* source,
+void SkyMaps::run(nvrhi::ICommandList* commands, const ComputePass& pass, nvrhi::ITexture* source,
                   nvrhi::TextureSubresourceSet source_levels, nvrhi::ITexture* result,
-                  uint32_t level, const void* settings, uint32_t settings_size) {
+                  uint32_t level, const FilterSettings* settings) {
     using Item = nvrhi::BindingSetItem;
-    nvrhi::BindingSetDesc bindings;
-    if (settings_size > 0) bindings.addItem(Item::PushConstants(0, settings_size));
-    bindings.addItem(Item::Texture_SRV(0, source, nvrhi::Format::UNKNOWN, source_levels));
-    bindings.addItem(Item::Sampler(0, settings_size > 0 ? sampler_ : panorama_sampler_));
-    bindings.addItem(Item::Texture_UAV(0, result, nvrhi::Format::UNKNOWN,
-                                       nvrhi::TextureSubresourceSet(level, 1, 0, 6),
-                                       nvrhi::TextureDimension::Texture2DArray));
-    const nvrhi::BindingSetHandle set = device_->createBindingSet(bindings, step.layout);
-    nvrhi::ComputeState state;
-    state.pipeline = step.pipeline;
-    state.bindings = {set};
-    commands->setComputeState(state);
-    if (settings_size > 0) commands->setPushConstants(settings, settings_size);
+    std::vector<Item> items = {Item::Texture_SRV(0, source, nvrhi::Format::UNKNOWN, source_levels),
+                               Item::Sampler(0, settings != nullptr ? sampler_ : panorama_sampler_),
+                               Item::Texture_UAV(0, result, nvrhi::Format::UNKNOWN,
+                                                 nvrhi::TextureSubresourceSet(level, 1, 0, 6),
+                                                 nvrhi::TextureDimension::Texture2DArray)};
+    if (settings != nullptr) items.push_back(Item::PushConstants(0, sizeof(FilterSettings)));
+    const nvrhi::BindingSetHandle bindings = pass.bind(items);
     const uint32_t size = std::max(result->getDesc().width >> level, 1u);
-    const uint32_t groups = (size + kGroupSize - 1) / kGroupSize;
-    commands->dispatch(groups, groups, 6);
+    if (settings != nullptr) {
+        pass.run(commands, bindings, size, size, 6, *settings);
+    } else {
+        pass.run(commands, bindings, size, size, 6);
+    }
 }
 
 bool SkyMaps::update(nvrhi::ICommandList* commands, const std::shared_ptr<const Sky>& sky) {
@@ -130,11 +115,11 @@ bool SkyMaps::update(nvrhi::ICommandList* commands, const std::shared_ptr<const 
         std::clamp(std::bit_ceil(sky->width / 4), kMinReflectionSize, kMaxBackgroundSize);
     const uint32_t levels = static_cast<uint32_t>(std::bit_width(size));
     background_ = make_cube(device_, "sky", size, levels);
-    run(commands, project_, panorama, nvrhi::AllSubresources, background_, 0, nullptr, 0);
+    run(commands, project_, panorama, nvrhi::AllSubresources, background_, 0, nullptr);
     for (uint32_t level = 1; level < levels; ++level) {
         const FilterSettings copy{Kind::kCopy};
         run(commands, filter_, background_, nvrhi::TextureSubresourceSet(level - 1, 1, 0, 6),
-            background_, level, &copy, sizeof(copy));
+            background_, level, &copy);
     }
 
     const uint32_t reflection_size = std::min(size, kMaxReflectionSize);
@@ -151,14 +136,12 @@ bool SkyMaps::update(nvrhi::ICommandList* commands, const std::shared_ptr<const 
             settings.roughness =
                 static_cast<float>(level) / static_cast<float>(reflection_count - 1);
         }
-        run(commands, filter_, background_, nvrhi::AllSubresources, reflection_, level, &settings,
-            sizeof(settings));
+        run(commands, filter_, background_, nvrhi::AllSubresources, reflection_, level, &settings);
     }
     diffuse_ = make_cube(device_, "sky diffuse", kDiffuseSize, 1);
     FilterSettings settings{Kind::kDiffuse};
     settings.source_size = static_cast<float>(size);
-    run(commands, filter_, background_, nvrhi::AllSubresources, diffuse_, 0, &settings,
-        sizeof(settings));
+    run(commands, filter_, background_, nvrhi::AllSubresources, diffuse_, 0, &settings);
     return true;
 }
 

@@ -36,12 +36,19 @@ struct Fixture {
         // The camera sits 3 meters from the origin and looks at it.
         scene.camera_world[3] = glm::vec4(0, 0, 3, 1);
         scene.materials.resize(1);
+        scene.camera.bloom = 0.0f;
     }
     ~Fixture() {
         for (const std::string& message : device->messages()) FAIL_CHECK(message);
     }
     Fixture(const Fixture&) = delete;
     Fixture& operator=(const Fixture&) = delete;
+
+    void recreate(const kiln::RendererOptions& options) {
+        auto made = kiln::Renderer::create(*device, kSize, kSize, options);
+        REQUIRE(made.ok());
+        renderer = std::move(made.value());
+    }
 
     kiln::FloatImage draw(const std::string& target) {
         do {
@@ -196,7 +203,7 @@ TEST_CASE_FIXTURE(Fixture, "UI blends over the scene and leaves the image opaque
 
 TEST_CASE_FIXTURE(Fixture, "timings cover every pass, and unknown targets give a suggestion") {
     renderer->render(scene);
-    CHECK(renderer->timings().size() == 10);
+    CHECK(renderer->timings().size() == 13);
     const auto image = renderer->capture("dept");
     REQUIRE_FALSE(image.ok());
     CHECK(image.error().hint == "did you mean \"depth\"?");
@@ -851,4 +858,113 @@ TEST_CASE_FIXTURE(Fixture, "walls keep sunlight away from light probes") {
     CAPTURE(closed);
     CHECK(open > 0.05f);
     CHECK(closed < open * 0.2f);
+}
+
+TEST_CASE_FIXTURE(Fixture, "antialiasing smooths edges, also when the scene is drawn smaller") {
+    scene.materials[0].emissive = glm::vec3(1.0f);
+    scene.instances.push_back({glm::rotate(glm::mat4(1.0f), 0.3f, glm::vec3(0, 0, 1)), kCube, 0});
+    const auto light = [&](const kiln::FloatImage& image, int& in_between) {
+        float sum = 0.0f;
+        in_between = 0;
+        for (uint32_t y = 0; y < kSize; ++y) {
+            for (uint32_t x = 0; x < kSize; ++x) {
+                const float value = image.at(x, y, 0);
+                sum += value;
+                if (value > 0.1f && value < 0.9f) ++in_between;
+            }
+        }
+        return sum;
+    };
+    int hard = 0;
+    const float expected = light(draw("hdr"), hard);
+    CHECK(hard == 0);
+    for (const float scale : {1.0f, 0.5f}) {
+        CAPTURE(scale);
+        recreate({.antialiasing = true, .reflections = false, .render_scale = scale});
+        const kiln::FloatImage image = draw("hdr");
+        REQUIRE(image.width == kSize);
+        int smooth = 0;
+        // Slightly darker, because edges are averaged as they are shown, not as light.
+        CHECK(light(image, smooth) == doctest::Approx(expected * 0.96f).epsilon(0.05));
+        CHECK(smooth > 30);
+        CHECK(image.at(kCenter, kCenter, 0) == doctest::Approx(1.0).epsilon(0.02));
+        CHECK(draw("final").width == kSize);
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "moving things stay sharp and leave no trail") {
+    scene.materials[0].emissive = glm::vec3(1.0f);
+    recreate({.antialiasing = true, .reflections = false, .render_scale = 1.0f});
+    scene.instances.push_back({glm::mat4(1.0f), kCube, 0});
+    scene.instances[0].id = 1;
+    for (int frame = 0; frame <= 40; ++frame) {
+        const float x = -1.0f + 0.05f * static_cast<float>(frame);
+        scene.instances[0].world[3] = glm::vec4(x, 0, 0, 1);
+        renderer->render(scene);
+    }
+    const kiln::FloatImage image = kiln::to_float(renderer->capture("hdr").value()).value();
+    // The cube covers 0.5 to 1.5 meters, and its left side is seen up to a distance of 3.5 meters.
+    const float left = 0.5f * kSize + 0.5f * (0.5f * kSize / std::tan(glm::radians(30.0f)) / 3.5f);
+    for (uint32_t x = 0; x < kSize; ++x) {
+        CAPTURE(x);
+        const float value = image.at(x, kCenter, 0);
+        if (static_cast<float>(x) + 3.0f < left) CHECK(value < 0.03f);
+        if (static_cast<float>(x) > left + 2.0f) CHECK(value > 0.95f);
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "smooth floors reflect what is on the screen") {
+    // A glowing wall stands at the end of a floor that is a mirror.
+    scene.materials.resize(2);
+    scene.materials[0].base_color = glm::vec3(1.0f);
+    scene.materials[0].metallic = 1.0f;
+    scene.materials[0].roughness = 0.0f;
+    scene.materials[1].emissive = glm::vec3(0.0f, 1.0f, 0.0f);
+    glm::mat4 floor = glm::scale(glm::translate(glm::mat4(1.0f), glm::vec3(0, -0.5f, 0)),
+                                 glm::vec3(10.0f, 1.0f, 10.0f));
+    scene.instances.push_back({floor, kPlane, 0});
+    glm::mat4 wall = glm::scale(glm::translate(glm::mat4(1.0f), glm::vec3(0, 0.5f, -2)),
+                                glm::vec3(4.0f, 2.0f, 0.1f));
+    scene.instances.push_back({wall, kCube, 1});
+    // Where the ray from the camera meets the floor between it and the wall.
+    const uint32_t row = kSize * 3 / 4;
+    recreate({.antialiasing = true, .reflections = false, .render_scale = 1.0f});
+    CHECK(draw("hdr").at(kCenter, row, 1) < 0.01f);
+    recreate({.antialiasing = true, .reflections = true, .render_scale = 1.0f});
+    const kiln::FloatImage image = draw("hdr");
+    CHECK(image.at(kCenter, row, 1) > 0.8f);
+    CHECK(image.at(kCenter, row, 1) < 1.1f);
+    CHECK(image.at(kCenter, row, 0) < 0.05f);
+}
+
+TEST_CASE_FIXTURE(Fixture, "fog hides distant things and thins out with height") {
+    scene.environment = glm::vec3(0.5f);
+    scene.occlusion_radius = 0.0f;
+    scene.materials[0].base_color = glm::vec3(0.0f);
+    scene.materials[0].emissive = glm::vec3(2.0f, 0.0f, 0.0f);
+    scene.instances.push_back({glm::mat4(1.0f), kCube, 0});
+    const float clear = draw("hdr").at(kCenter, kCenter, 0);
+    scene.fog.density = 0.4f;  // 2.5 meters leave exp(-1)
+    const kiln::FloatImage foggy = draw("hdr");
+    const float left = std::exp(-1.0f);
+    CHECK(foggy.at(kCenter, kCenter, 0) ==
+          doctest::Approx(clear * left + 0.5f * (1.0f - left)).epsilon(0.03));
+    // The camera is one falloff length above where the density holds.
+    scene.fog.falloff = 0.1f;
+    scene.fog.height = -10.0f;
+    const float thin = std::exp(-std::exp(-1.0f));
+    CHECK(draw("hdr").at(kCenter, kCenter, 0) ==
+          doctest::Approx(clear * thin + 0.5f * (1.0f - thin)).epsilon(0.03));
+}
+
+TEST_CASE_FIXTURE(Fixture, "bright things glow without adding light") {
+    scene.materials[0].emissive = glm::vec3(1.5f);
+    scene.instances.push_back({glm::mat4(0.4f), kCube, 0});
+    scene.instances[0].world[3] = glm::vec4(0, 0, 0, 1);
+    const auto beside = [&] { return draw("final").at(kCenter + 9, kCenter, 0); };
+    const float bright = draw("final").at(kCenter, kCenter, 0);
+    CHECK(beside() == 0.0f);
+    scene.camera.bloom = 0.3f;
+    CHECK(beside() > 0.005f);
+    CHECK(draw("final").at(kCenter, kCenter, 0) < bright);
 }

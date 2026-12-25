@@ -174,6 +174,14 @@ const StructType& project_type() {
                    {.min = 1.0f, .max = 16384.0f})
             .field(&ProjectSettings::tick_rate, "tick_rate", "Fixed simulation steps per second",
                    {.min = 1.0f, .max = 1000.0f})
+            .field(&ProjectSettings::antialiasing, "antialiasing",
+                   "Smooth edges and noise by adding up frames")
+            .field(&ProjectSettings::screen_reflections, "screen_reflections",
+                   "Smooth surfaces reflect what is on the screen. Needs antialiasing")
+            .field(&ProjectSettings::render_scale, "render_scale",
+                   "Draw at this share of the window's width and height, then enlarge. 0.67 is "
+                   "about twice as fast as 1",
+                   {.min = 0.25f, .max = 1.0f})
             .field(&ProjectSettings::audio_groups, "audio_groups",
                    "Volume of each group of sounds, for example {\"music\": 0.5, \"effects\": 1}",
                    {.min = 0.0f, .max = 10.0f})

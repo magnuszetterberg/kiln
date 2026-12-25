@@ -1,5 +1,7 @@
 #include "kiln/render/shaders.h"
 
+#include "shaders/bloom_grow.comp.h"
+#include "shaders/bloom_shrink.comp.h"
 #include "shaders/fullscreen.vert.h"
 #include "shaders/gbuffer.frag.h"
 #include "shaders/gbuffer.vert.h"
@@ -14,11 +16,14 @@
 #include "shaders/probe_clear.frag.h"
 #include "shaders/probe_clear.vert.h"
 #include "shaders/probe_relight.comp.h"
+#include "shaders/reflection_filter.comp.h"
+#include "shaders/reflection_trace.comp.h"
 #include "shaders/shadow.vert.h"
 #include "shaders/shadow_cutout.frag.h"
 #include "shaders/shadow_cutout.vert.h"
 #include "shaders/sky_filter.comp.h"
 #include "shaders/sky_project.comp.h"
+#include "shaders/temporal.comp.h"
 #include "shaders/tonemap.frag.h"
 #include "shaders/transparent.frag.h"
 #include "shaders/transparent_resolve.frag.h"
@@ -91,6 +96,26 @@ ShaderCode probe_clear_vert() {
 ShaderCode probe_relight_comp() {
     return {"probe_relight.comp", k_probe_relight_comp, sizeof(k_probe_relight_comp)};
 }
+ShaderCode temporal_comp() {
+    return {"temporal.comp", k_temporal_comp, sizeof(k_temporal_comp)};
+}
+
+ShaderCode reflection_trace_comp() {
+    return {"reflection_trace.comp", k_reflection_trace_comp, sizeof(k_reflection_trace_comp)};
+}
+
+ShaderCode reflection_filter_comp() {
+    return {"reflection_filter.comp", k_reflection_filter_comp, sizeof(k_reflection_filter_comp)};
+}
+
+ShaderCode bloom_shrink_comp() {
+    return {"bloom_shrink.comp", k_bloom_shrink_comp, sizeof(k_bloom_shrink_comp)};
+}
+
+ShaderCode bloom_grow_comp() {
+    return {"bloom_grow.comp", k_bloom_grow_comp, sizeof(k_bloom_grow_comp)};
+}
+
 ShaderCode sky_filter_comp() {
     return {"sky_filter.comp", k_sky_filter_comp, sizeof(k_sky_filter_comp)};
 }

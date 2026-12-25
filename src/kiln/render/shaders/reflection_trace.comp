@@ -1,0 +1,119 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_samplerless_texture_functions : require
+#include "frame.glsl"
+#include "noise.glsl"
+#include "reflections.glsl"
+
+// Follows one ray from every smooth pixel through the depth buffer, and returns the light that the
+// last frame had where the ray ends (Stachowiak 2015).
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform texture2D normal_roughness;
+layout(set = 0, binding = 1) uniform texture2D depth_buffer;
+layout(set = 0, binding = 2) uniform texture2D velocity_buffer;
+layout(set = 0, binding = 3) uniform texture2D last_picture;
+layout(set = 0, binding = 128) uniform sampler smooth_sampler;
+layout(set = 0, binding = 384, rgba16f) writeonly uniform image2D result;
+
+const int kSteps = 48;
+const int kRefinements = 6;
+
+// A normal that the viewer can see, picked as often as the surface has it (Dupuy and Benyoub 2023).
+vec3 sample_visible_normal(vec3 view, float alpha, vec2 random) {
+    const vec3 stretched = normalize(vec3(view.xy * alpha, view.z));
+    const float angle = 2.0 * kPi * random.x;
+    const float z = (1.0 - random.y) * (1.0 + stretched.z) - stretched.z;
+    const float ring = sqrt(clamp(1.0 - z * z, 0.0, 1.0));
+    const vec3 halfway = vec3(ring * cos(angle), ring * sin(angle), z) + stretched;
+    return normalize(vec3(halfway.xy * alpha, max(halfway.z, 1e-4)));
+}
+
+// Position in pixels, and depth. All three change evenly along a line in space.
+vec3 to_screen(vec3 position) {
+    const vec4 clip = frame.view_projection * vec4(position, 1.0);
+    const vec3 ndc = clip.xyz / clip.w;
+    return vec3((ndc.xy * vec2(0.5, -0.5) + 0.5) * frame.target_size, ndc.z);
+}
+
+vec4 trace(ivec2 pixel, float depth, vec3 normal, float roughness) {
+    const vec3 position = world_position(vec2(pixel) + 0.5, depth);
+    const vec3 view = normalize(frame.camera_position.xyz - position);
+    const vec3 up = abs(normal.z) < 0.99 ? vec3(0, 0, 1) : vec3(1, 0, 0);
+    const vec3 tangent = normalize(cross(up, normal));
+    const mat3 basis = mat3(tangent, cross(normal, tangent), normal);
+    // Rays far from the mirror direction are rare and mostly add noise, so they are left out.
+    const vec2 random = vec2(gradient_noise(vec2(pixel) + 17.3),
+                             gradient_noise(vec2(pixel.yx) + 71.9) * 0.7);
+    const vec3 facet = basis * sample_visible_normal(view * basis,
+                                                     max(roughness * roughness, 0.001), random);
+    const vec3 direction = reflect(-view, facet);
+    if (dot(direction, normal) <= 0.0) return vec4(0.0);
+
+    const float away = linear_depth(depth);
+    const vec3 start = position + normal * 0.002 * away;
+    // Ends in front of the camera.
+    const float approach = dot(direction, view) * away / max(distance(position,
+                                                             frame.camera_position.xyz), 1e-4);
+    const float reach = approach > 0.0 ? min(0.9 * away / approach, 4.0 * away) : 4.0 * away + 20.0;
+    const vec3 from = to_screen(start);
+    const vec3 to = to_screen(start + direction * reach);
+    const vec3 path = to - from;
+    // Stop at the edge of the screen.
+    const vec2 edge = mix(vec2(0.0), frame.target_size, greaterThan(path.xy, vec2(0.0)));
+    const vec2 until = (edge - from.xy) / mix(path.xy, vec2(1e-6), lessThan(abs(path.xy), vec2(1e-6)));
+    const float end = clamp(min(until.x > 0.0 ? until.x : 1.0, until.y > 0.0 ? until.y : 1.0),
+                            0.0, 1.0);
+    const float pixels = length(path.xy) * end;
+    if (pixels < 1.0) return vec4(0.0);
+
+    const float noise = gradient_noise(vec2(pixel) + 5.1);
+    float before = 0.0;
+    for (int i = 0; i < kSteps; ++i) {
+        const float s = (float(i) + noise + 0.5) / float(kSteps);
+        // Small steps first, because things that touch show the most.
+        float t = min(max(s * s, (float(i) + 1.0) * 1.5 / pixels), 1.0) * end;
+        vec3 p = from + path * t;
+        if (p.z <= 0.0) return vec4(0.0);
+        float scene = texelFetch(depth_buffer, ivec2(p.xy), 0).r;
+        if (scene > p.z) {
+            for (int j = 0; j < kRefinements; ++j) {
+                const float middle = 0.5 * (before + t);
+                p = from + path * middle;
+                if (texelFetch(depth_buffer, ivec2(p.xy), 0).r > p.z) t = middle;
+                else before = middle;
+            }
+            p = from + path * t;
+            const ivec2 hit = ivec2(p.xy);
+            scene = texelFetch(depth_buffer, hit, 0).r;
+            const float ray_depth = linear_depth(p.z);
+            // Behind thin things there may be something else, which the depth buffer cannot tell.
+            if (scene == 0.0 || ray_depth - linear_depth(scene) > 0.03 * ray_depth + 0.05) {
+                before = min(max(s * s, (float(i) + 1.0) * 1.5 / pixels), 1.0) * end;
+                continue;
+            }
+            if (dot(texelFetch(normal_roughness, hit, 0).xyz, direction) > 0.1) return vec4(0.0);
+            const vec2 uv = (p.xy - frame.jitter.xy) / frame.target_size;
+            const vec2 old_uv = uv - texelFetch(velocity_buffer, hit, 0).rg;
+            const vec2 inside = min(old_uv, 1.0 - old_uv);
+            const float share = clamp(min(inside.x, inside.y) * 12.0, 0.0, 1.0);
+            const vec3 light = textureLod(sampler2D(last_picture, smooth_sampler), old_uv, 0.0).rgb;
+            return vec4(min(light, vec3(50.0 / frame.exposure)), 1.0) * share;
+        }
+        before = t;
+        if (t >= end) break;
+    }
+    return vec4(0.0);
+}
+
+void main() {
+    const ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(pixel, ivec2(frame.target_size)))) return;
+    const float depth = texelFetch(depth_buffer, pixel, 0).r;
+    const vec4 surface = texelFetch(normal_roughness, pixel, 0);
+    const float share = screen_reflection_share(surface.w);
+    vec4 light = vec4(0.0);
+    if (depth > 0.0 && share > 0.0 && frame.jitter.w > 0.0) {
+        light = trace(pixel, depth, normalize(surface.xyz), surface.w) * share;
+    }
+    imageStore(result, pixel, light);
+}

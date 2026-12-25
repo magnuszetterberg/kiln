@@ -12,6 +12,13 @@ layout(set = 0, binding = 256, std140) uniform Frame {
     vec4 sky;  // cosine and sine of its rotation, and the number of versions for reflections
     vec4 probe_origin;   // position of the first light probe, and the distance between them
     uvec4 probe_counts;  // in each direction, and whether there are any
+    mat4 previous_view_projection;  // without jitter
+    vec4 jitter;  // how far the picture is moved in pixels, number of the frame, and whether there
+                  // was one before it
+    vec4 depth_to_distance;  // see reflections.glsl
+    vec4 output_size_bloom;  // size of the final picture, strength of the glow
+    vec4 fog_color_density;
+    vec4 fog_shape;  // height where the density holds, how much thinner it gets per meter
 } frame;
 
 // Where a pixel's surface is, given its position in pixels and its depth.

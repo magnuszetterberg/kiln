@@ -8,10 +8,12 @@
 #include <map>
 #include <memory>
 #include <tuple>
+#include <unordered_map>
 #include <utility>
 
 #include "kiln/assets/geometry.h"
 #include "kiln/core/text.h"
+#include "kiln/render/post_effects.h"
 #include "kiln/render/probes.h"
 #include "kiln/render/shaders.h"
 #include "kiln/render/shadows.h"
@@ -33,9 +35,16 @@ struct FrameConstants {
     glm::vec4 sky;
     glm::vec4 probe_origin;
     glm::uvec4 probe_counts;
+    glm::mat4 previous_view_projection;
+    glm::vec4 jitter;
+    glm::vec4 depth_to_distance;
+    glm::vec4 output_size_bloom;
+    glm::vec4 fog_color_density;
+    glm::vec4 fog_shape;
 };
 struct GpuInstance {
     glm::mat4 world;
+    glm::mat4 previous_world;
     glm::uvec4 material;
 };
 struct GpuMaterial {
@@ -52,6 +61,10 @@ struct GpuLight {
     glm::vec4 cone;
     glm::vec4 shadow;
 };
+
+// The places that pixels look at repeat after this many frames, and by then the picture no longer
+// changes visibly.
+constexpr uint32_t kJitterCount = 32;
 
 constexpr uint32_t kMaxTextures = 4096;
 constexpr uint32_t kNoTexture = 0xFFFFFFFF;
@@ -141,21 +154,35 @@ enum PassIndex {
     kProbes,
     kOcclusion,
     kOcclusionBlur,
+    kReflections,
     kLighting,
     kTransparent,
     kTransparentResolve,
+    kAntialiasing,
+    kBloom,
     kTonemap,
     kUi,
     kPassCount
 };
 constexpr const char* kPassNames[kPassCount] = {
-    "gbuffer",        "shadows",  "probes",      "occlusion",
-    "occlusion blur", "lighting", "transparent", "transparent resolve",
-    "tonemap",        "ui"};
+    "gbuffer",     "shadows",  "probes",      "occlusion",           "occlusion blur",
+    "reflections", "lighting", "transparent", "transparent resolve", "antialiasing",
+    "bloom",       "tonemap",  "ui"};
 
 // Passes that are not one draw with fixed inputs and outputs have their own class.
 constexpr bool is_drawn_here(int pass) {
-    return pass != kProbes;
+    return pass != kProbes && pass != kReflections && pass != kAntialiasing && pass != kBloom;
+}
+
+// Evenly spread numbers from 0 to 1 (Halton).
+float spread(uint32_t index, uint32_t base) {
+    float result = 0.0f;
+    float share = 1.0f;
+    for (; index > 0; index /= base) {
+        share /= static_cast<float>(base);
+        result += share * static_cast<float>(index % base);
+    }
+    return result;
 }
 
 template <typename T>
@@ -171,14 +198,26 @@ void append_bytes(std::string& bytes, const T& value) {
 }  // namespace
 
 struct Renderer::Impl {
-    Impl(GpuDevice& gpu_device, uint32_t target_width, uint32_t target_height)
+    Impl(GpuDevice& gpu_device, uint32_t final_width, uint32_t final_height,
+         const RendererOptions& renderer_options)
         : gpu(gpu_device),
           rhi(gpu_device.rhi()),
-          width(target_width),
-          height(target_height),
-          sky_maps(rhi) {}
+          options(renderer_options),
+          width(scaled(final_width)),
+          height(scaled(final_height)),
+          output_width(final_width),
+          output_height(final_height),
+          sky_maps(rhi),
+          bloom(rhi, final_width, final_height) {}
+
+    uint32_t scaled(uint32_t size) const {
+        const float exact = static_cast<float>(size) * std::clamp(options.render_scale, 0.1f, 1.0f);
+        return std::max(static_cast<uint32_t>(std::lround(exact)), 1u);
+    }
 
     nvrhi::TextureHandle make_target(const char* name, nvrhi::Format format) const;
+    nvrhi::TextureHandle make_target(const char* name, nvrhi::Format format, uint32_t target_width,
+                                     uint32_t target_height) const;
     nvrhi::ShaderHandle make_shader(const ShaderCode& code, nvrhi::ShaderType type) const;
     nvrhi::TextureHandle make_glyph_texture(uint32_t rows) const;
     void make_texture_table();
@@ -209,8 +248,12 @@ struct Renderer::Impl {
 
     GpuDevice& gpu;
     nvrhi::IDevice* rhi;
+    RendererOptions options;
+    // Of the scene, and of the finished picture.
     uint32_t width;
     uint32_t height;
+    uint32_t output_width;
+    uint32_t output_height;
     nvrhi::CommandListHandle commands;
 
     nvrhi::TextureHandle albedo;
@@ -219,6 +262,7 @@ struct Renderer::Impl {
     nvrhi::TextureHandle depth;
     nvrhi::TextureHandle raw_occlusion;
     nvrhi::TextureHandle occlusion;
+    nvrhi::TextureHandle velocity;
     nvrhi::TextureHandle hdr;
     nvrhi::TextureHandle final;
 
@@ -250,6 +294,15 @@ struct Renderer::Impl {
     std::vector<nvrhi::FramebufferHandle> shadow_framebuffers;  // one per layer
     nvrhi::SamplerHandle shadow_sampler;
     SkyMaps sky_maps;
+    // Null if turned off.
+    std::unique_ptr<TemporalFilter> temporal;
+    std::unique_ptr<ScreenReflections> reflections;
+    nvrhi::TextureHandle no_reflections;  // black
+    Bloom bloom;
+    float bloom_strength = 0.0f;
+    std::unordered_map<uint64_t, glm::mat4> previous_worlds;  // by instance id
+    glm::mat4 previous_view_projection{1.0f};
+    uint32_t still_frames = 0;  // since the light probes last changed
     std::unique_ptr<ProbeField> probes;
     DrawRange probe_draws;
     uint64_t mesh_version = 0;  // counts the uploads
@@ -275,9 +328,15 @@ struct Renderer::Impl {
 };
 
 nvrhi::TextureHandle Renderer::Impl::make_target(const char* name, nvrhi::Format format) const {
+    return make_target(name, format, width, height);
+}
+
+nvrhi::TextureHandle Renderer::Impl::make_target(const char* name, nvrhi::Format format,
+                                                 uint32_t target_width,
+                                                 uint32_t target_height) const {
     nvrhi::TextureDesc desc;
-    desc.width = width;
-    desc.height = height;
+    desc.width = target_width;
+    desc.height = target_height;
     desc.format = format;
     desc.isRenderTarget = true;
     desc.debugName = name;
@@ -370,8 +429,15 @@ void Renderer::Impl::make_targets() {
     depth = make_target("depth", nvrhi::Format::D32);
     raw_occlusion = make_target("raw occlusion", nvrhi::Format::RGBA8_UNORM);
     occlusion = make_target("occlusion", nvrhi::Format::RGBA8_UNORM);
+    velocity = make_target("velocity", nvrhi::Format::RG16_FLOAT);
     hdr = make_target("hdr", nvrhi::Format::RGBA16_FLOAT);
-    final = make_target("final", nvrhi::Format::SRGBA8_UNORM);
+    final = make_target("final", nvrhi::Format::SRGBA8_UNORM, output_width, output_height);
+    no_reflections = make_storage_texture(rhi, "no reflections", nvrhi::Format::RGBA16_FLOAT, 1, 1);
+    if (!options.antialiasing) return;
+    temporal = std::make_unique<TemporalFilter>(rhi, output_width, output_height);
+    if (options.reflections) {
+        reflections = std::make_unique<ScreenReflections>(rhi, width, height);
+    }
 }
 
 void Renderer::Impl::make_texture_table() {
@@ -387,6 +453,9 @@ void Renderer::Impl::make_texture_table() {
     sampler.setAllFilters(true);
     sampler.setAllAddressModes(nvrhi::SamplerAddressMode::Wrap);
     sampler.maxAnisotropy = 8.0f;
+    // Frames that are added up can show more detail than one frame.
+    const float scale = static_cast<float>(width) / static_cast<float>(output_width);
+    sampler.mipBias = options.antialiasing ? std::log2(scale) - 0.5f : 0.0f;
     material_sampler = rhi->createSampler(sampler);
 }
 
@@ -491,18 +560,20 @@ void Renderer::Impl::make_passes() {
     const std::vector<Item> inputs[kPassCount] = {
         {Item::VolatileConstantBuffer(0), Item::StructuredBuffer_SRV(0),
          Item::StructuredBuffer_SRV(1), Item::StructuredBuffer_SRV(2), Item::Sampler(0)},
-        {Item::PushConstants(0, sizeof(uint32_t)), Item::StructuredBuffer_SRV(0),
-         Item::StructuredBuffer_SRV(1), Item::StructuredBuffer_SRV(2),
-         Item::StructuredBuffer_SRV(5), Item::Sampler(0)},
+        {Item::VolatileConstantBuffer(0), Item::PushConstants(1, sizeof(uint32_t)),
+         Item::StructuredBuffer_SRV(0), Item::StructuredBuffer_SRV(1),
+         Item::StructuredBuffer_SRV(2), Item::StructuredBuffer_SRV(5), Item::Sampler(0)},
         {},
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1)},
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1),
          Item::Texture_SRV(2)},
+        {},
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1),
          Item::Texture_SRV(2), Item::StructuredBuffer_SRV(3), Item::Texture_SRV(4),
          Item::StructuredBuffer_SRV(5), Item::Texture_SRV(6), Item::Texture_SRV(7),
          Item::Texture_SRV(8), Item::Texture_SRV(9), Item::Texture_SRV(10), Item::Texture_SRV(11),
-         Item::Texture_SRV(12), Item::Texture_SRV(13), Item::Sampler(1), Item::Sampler(2)},
+         Item::Texture_SRV(12), Item::Texture_SRV(13), Item::Texture_SRV(14), Item::Sampler(1),
+         Item::Sampler(2)},
         {Item::VolatileConstantBuffer(0), Item::StructuredBuffer_SRV(0),
          Item::StructuredBuffer_SRV(1), Item::StructuredBuffer_SRV(2),
          Item::StructuredBuffer_SRV(3), Item::Texture_SRV(4), Item::StructuredBuffer_SRV(5),
@@ -511,7 +582,10 @@ void Renderer::Impl::make_passes() {
          Item::Sampler(2), Item::StructuredBuffer_UAV(0), Item::StructuredBuffer_UAV(1)},
         {Item::VolatileConstantBuffer(0), Item::StructuredBuffer_SRV(0),
          Item::StructuredBuffer_SRV(1)},
-        {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0)},
+        {},
+        {},
+        {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1),
+         Item::Sampler(0)},
         {Item::VolatileConstantBuffer(0), Item::StructuredBuffer_SRV(0), Item::Texture_SRV(1)},
     };
     const nvrhi::FramebufferDesc outputs[kPassCount] = {
@@ -520,33 +594,41 @@ void Renderer::Impl::make_passes() {
             .addColorAttachment(normal)
             .addColorAttachment(hdr)
             .addColorAttachment(surface_normal)
+            .addColorAttachment(velocity)
             .setDepthAttachment(depth),
         shadow_framebuffers[0]->getDesc(),
         {},
         nvrhi::FramebufferDesc().addColorAttachment(raw_occlusion),
         nvrhi::FramebufferDesc().addColorAttachment(occlusion),
+        {},
         nvrhi::FramebufferDesc().addColorAttachment(hdr),
         nvrhi::FramebufferDesc().setDepthAttachment(
             nvrhi::FramebufferAttachment().setTexture(depth).setReadOnly(true)),
         nvrhi::FramebufferDesc().addColorAttachment(hdr),
+        {},
+        {},
         nvrhi::FramebufferDesc().addColorAttachment(final),
         nvrhi::FramebufferDesc().addColorAttachment(final),
     };
-    const ShaderCode vertex_code[kPassCount] = {
-        shaders::gbuffer_vert(),    shaders::shadow_vert(),     ShaderCode{},
-        shaders::fullscreen_vert(), shaders::fullscreen_vert(), shaders::fullscreen_vert(),
-        shaders::gbuffer_vert(),    shaders::fullscreen_vert(), shaders::fullscreen_vert(),
-        shaders::ui_vert()};
-    const ShaderCode pixel_code[kPassCount] = {shaders::gbuffer_frag(),
-                                               ShaderCode{},
-                                               ShaderCode{},
-                                               shaders::occlusion_frag(),
-                                               shaders::occlusion_blur_frag(),
-                                               shaders::lighting_frag(),
-                                               shaders::transparent_frag(),
-                                               shaders::transparent_resolve_frag(),
-                                               shaders::tonemap_frag(),
-                                               shaders::ui_frag()};
+    const ShaderCode none{};
+    const ShaderCode fullscreen = shaders::fullscreen_vert();
+    // clang-format off
+    const ShaderCode code[kPassCount][2] = {
+        {shaders::gbuffer_vert(), shaders::gbuffer_frag()},
+        {shaders::shadow_vert(), none},
+        {none, none},
+        {fullscreen, shaders::occlusion_frag()},
+        {fullscreen, shaders::occlusion_blur_frag()},
+        {none, none},
+        {fullscreen, shaders::lighting_frag()},
+        {shaders::gbuffer_vert(), shaders::transparent_frag()},
+        {fullscreen, shaders::transparent_resolve_frag()},
+        {none, none},
+        {none, none},
+        {fullscreen, shaders::tonemap_frag()},
+        {shaders::ui_vert(), shaders::ui_frag()},
+    };
+    // clang-format on
 
     for (int i = 0; i < kPassCount; ++i) {
         Pass& pass = passes[i];
@@ -559,10 +641,8 @@ void Renderer::Impl::make_passes() {
         pass.framebuffer = rhi->createFramebuffer(outputs[i]);
 
         nvrhi::GraphicsPipelineDesc desc;
-        desc.VS = make_shader(vertex_code[i], nvrhi::ShaderType::Vertex);
-        if (pixel_code[i].size > 0) {
-            desc.PS = make_shader(pixel_code[i], nvrhi::ShaderType::Pixel);
-        }
+        desc.VS = make_shader(code[i][0], nvrhi::ShaderType::Vertex);
+        if (code[i][1].size > 0) desc.PS = make_shader(code[i][1], nvrhi::ShaderType::Pixel);
         desc.bindingLayouts = {pass.layout};
         const bool has_images = i == kGbuffer || i == kShadows || i == kTransparent;
         if (has_images) desc.bindingLayouts.push_back(texture_layout);
@@ -588,10 +668,11 @@ void Renderer::Impl::make_passes() {
             state.blendState.targets[0].destBlendAlpha = nvrhi::BlendFactor::InvSrcAlpha;
         }
         if (i == kLighting) {
-            // The G-buffer pass already wrote emitted light into this target.
+            // The G-buffer pass already wrote emitted light into this target. Alpha is what fog
+            // leaves of it.
             state.blendState.targets[0].blendEnable = true;
             state.blendState.targets[0].srcBlend = nvrhi::BlendFactor::One;
-            state.blendState.targets[0].destBlend = nvrhi::BlendFactor::One;
+            state.blendState.targets[0].destBlend = nvrhi::BlendFactor::SrcAlpha;
         }
         if (i == kTransparentResolve) {
             state.blendState.targets[0].blendEnable = true;
@@ -624,13 +705,14 @@ void Renderer::Impl::make_passes() {
 }
 
 void Renderer::Impl::bind() {
+    nvrhi::ITexture* const picture = temporal ? temporal->result() : hdr.Get();
     using Item = nvrhi::BindingSetItem;
     const std::vector<Item> resources[kPassCount] = {
         {Item::ConstantBuffer(0, frame_buffer), Item::StructuredBuffer_SRV(0, vertices),
          Item::StructuredBuffer_SRV(1, instances.handle),
          Item::StructuredBuffer_SRV(2, materials.handle), Item::Sampler(0, material_sampler)},
-        {Item::PushConstants(0, sizeof(uint32_t)), Item::StructuredBuffer_SRV(0, vertices),
-         Item::StructuredBuffer_SRV(1, instances.handle),
+        {Item::ConstantBuffer(0, frame_buffer), Item::PushConstants(1, sizeof(uint32_t)),
+         Item::StructuredBuffer_SRV(0, vertices), Item::StructuredBuffer_SRV(1, instances.handle),
          Item::StructuredBuffer_SRV(2, materials.handle),
          Item::StructuredBuffer_SRV(5, shadow_views.handle), Item::Sampler(0, material_sampler)},
         {},
@@ -638,6 +720,7 @@ void Renderer::Impl::bind() {
          Item::Texture_SRV(1, depth)},
         {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, surface_normal),
          Item::Texture_SRV(1, depth), Item::Texture_SRV(2, raw_occlusion)},
+        {},
         {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, albedo),
          Item::Texture_SRV(1, normal), Item::Texture_SRV(2, depth),
          Item::StructuredBuffer_SRV(3, lights.handle), Item::Texture_SRV(4, shadow_maps),
@@ -645,8 +728,9 @@ void Renderer::Impl::bind() {
          Item::Texture_SRV(7, surface_normal), Item::Texture_SRV(8, sky_maps.background()),
          Item::Texture_SRV(9, sky_maps.reflection()), Item::Texture_SRV(10, sky_maps.diffuse()),
          Item::Texture_SRV(11, probes->irradiance()), Item::Texture_SRV(12, probes->distance()),
-         Item::Texture_SRV(13, probes->reflection()), Item::Sampler(1, shadow_sampler),
-         Item::Sampler(2, sky_maps.sampler())},
+         Item::Texture_SRV(13, probes->reflection()),
+         Item::Texture_SRV(14, reflections ? reflections->result() : no_reflections.Get()),
+         Item::Sampler(1, shadow_sampler), Item::Sampler(2, sky_maps.sampler())},
         {Item::ConstantBuffer(0, frame_buffer), Item::StructuredBuffer_SRV(0, vertices),
          Item::StructuredBuffer_SRV(1, instances.handle),
          Item::StructuredBuffer_SRV(2, materials.handle),
@@ -660,7 +744,10 @@ void Renderer::Impl::bind() {
          Item::StructuredBuffer_UAV(1, fragments)},
         {Item::ConstantBuffer(0, frame_buffer), Item::StructuredBuffer_SRV(0, fragment_heads),
          Item::StructuredBuffer_SRV(1, fragments)},
-        {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, hdr)},
+        {},
+        {},
+        {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, picture),
+         Item::Texture_SRV(1, bloom.result()), Item::Sampler(0, bloom.sampler())},
         {Item::ConstantBuffer(0, frame_buffer), Item::StructuredBuffer_SRV(0, quads.handle),
          Item::Texture_SRV(1, glyphs)},
     };
@@ -670,6 +757,9 @@ void Renderer::Impl::bind() {
         for (const Item& item : resources[i]) desc.addItem(item);
         passes[i].bindings = rhi->createBindingSet(desc, passes[i].layout);
     }
+    bloom.bind(picture);
+    if (temporal) temporal->bind(frame_buffer, hdr, depth, velocity);
+    if (reflections) reflections->bind({frame_buffer, normal, depth, velocity, picture});
     probes->bind({frame_buffer, vertices, indices, instances.handle, materials.handle,
                   lights.handle, shadow_views.handle, shadow_maps, sky_maps.background(),
                   sky_maps.reflection(), sky_maps.diffuse(), material_sampler, shadow_sampler,
@@ -682,8 +772,29 @@ FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
     // Near and far are swapped on purpose: see the depth test in make_passes.
     const glm::mat4 projection = glm::perspectiveRH_ZO(glm::radians(camera.fov), aspect,
                                                        camera.far_plane, camera.near_plane);
+    const glm::mat4 view_projection = projection * glm::inverse(scene.camera_world);
     FrameConstants frame{};
-    frame.view_projection = projection * glm::inverse(scene.camera_world);
+    frame.view_projection = view_projection;
+    if (options.antialiasing) {
+        const uint32_t index = static_cast<uint32_t>(frame_number % kJitterCount) + 1;
+        const glm::vec2 jitter(spread(index, 2) - 0.5f, spread(index, 3) - 0.5f);
+        // Pixel rows count downward.
+        const glm::vec3 offset(2.0f * jitter.x / static_cast<float>(width),
+                               -2.0f * jitter.y / static_cast<float>(height), 0.0f);
+        frame.view_projection = glm::translate(glm::mat4(1.0f), offset) * view_projection;
+        // Kept small, because the shader turns it into a float.
+        frame.jitter = glm::vec4(jitter, static_cast<float>(frame_number % 1024),
+                                 frame_number > 0 ? 1.0f : 0.0f);
+    }
+    frame.previous_view_projection = frame_number > 0 ? previous_view_projection : view_projection;
+    previous_view_projection = view_projection;
+    frame.depth_to_distance = {1.0f / camera.near_plane - 1.0f / camera.far_plane,
+                               1.0f / camera.far_plane, 0.0f, 0.0f};
+    bloom_strength = camera.bloom;
+    frame.output_size_bloom = {static_cast<float>(output_width), static_cast<float>(output_height),
+                               bloom_strength, 0.0f};
+    frame.fog_color_density = glm::vec4(scene.fog.color, scene.fog.density);
+    frame.fog_shape = {scene.fog.height, scene.fog.falloff, 0.0f, 0.0f};
     frame.inverse_view_projection = glm::inverse(frame.view_projection);
     frame.camera_position = scene.camera_world[3];
     frame.environment = glm::vec4(scene.environment, 0.0f);
@@ -740,7 +851,16 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
             arguments.push_back(draw);
         }
         ++arguments.back().instanceCount;
-        gpu_instances.push_back({instance.world, glm::uvec4(instance.material, 0, 0, 0)});
+        const auto previous = previous_worlds.find(instance.id);
+        gpu_instances.push_back(
+            {instance.world, previous != previous_worlds.end() ? previous->second : instance.world,
+             glm::uvec4(instance.material, 0, 0, 0)});
+    }
+    previous_worlds.clear();
+    if (options.antialiasing) {
+        for (const RenderScene::Instance& instance : sorted) {
+            if (instance.id != 0) previous_worlds[instance.id] = instance.world;
+        }
     }
 
     // Shadow draws are the groups that cast shadows, repeated after the others.
@@ -794,7 +914,10 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     std::string shapes;
     std::string light_state;
     if (scene.probes) {
-        append_bytes(shapes, gpu_instances);
+        for (const GpuInstance& instance : gpu_instances) {
+            append_bytes(shapes, instance.world);
+            append_bytes(shapes, instance.material);
+        }
         append_bytes(shapes, gpu_materials);
         append_bytes(shapes, mesh_version);
         for (size_t i = 0; i < visible_draws; ++i) append_bytes(shapes, arguments[i]);
@@ -881,8 +1004,9 @@ nvrhi::GraphicsState Renderer::Impl::pass_state(PassIndex index) const {
         state.indexBuffer = {indices, nvrhi::Format::R32_UINT, 0};
         state.indirectParams = draws.handle;
     }
+    const nvrhi::FramebufferInfoEx& size = pass.framebuffer->getFramebufferInfo();
     state.viewport.addViewportAndScissorRect(
-        nvrhi::Viewport(static_cast<float>(width), static_cast<float>(height)));
+        nvrhi::Viewport(static_cast<float>(size.width), static_cast<float>(size.height)));
     return state;
 }
 
@@ -922,6 +1046,7 @@ void Renderer::Impl::draw_meshes() {
     commands->clearTextureFloat(albedo, nvrhi::AllSubresources, zero);
     commands->clearTextureFloat(normal, nvrhi::AllSubresources, zero);
     commands->clearTextureFloat(surface_normal, nvrhi::AllSubresources, zero);
+    commands->clearTextureFloat(velocity, nvrhi::AllSubresources, zero);
     commands->clearTextureFloat(hdr, nvrhi::AllSubresources, zero);
     commands->clearDepthStencilTexture(depth, nvrhi::AllSubresources, true, 0.0f, false, 0);
 
@@ -980,6 +1105,14 @@ void Renderer::Impl::draw_ui() {
     commands->draw(arguments);
 }
 
+RendererOptions renderer_options(const ProjectSettings& settings) {
+    RendererOptions options;
+    options.antialiasing = settings.antialiasing;
+    options.reflections = settings.screen_reflections;
+    options.render_scale = settings.render_scale;
+    return options;
+}
+
 Renderer::Renderer(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
 
 Renderer::~Renderer() {
@@ -987,20 +1120,23 @@ Renderer::~Renderer() {
 }
 
 Result<std::unique_ptr<Renderer>> Renderer::create(GpuDevice& device, uint32_t width,
-                                                   uint32_t height) {
+                                                   uint32_t height,
+                                                   const RendererOptions& options) {
     constexpr uint32_t kMaxSize = 16384;
     if (width == 0 || height == 0 || width > kMaxSize || height > kMaxSize) {
         return Error{"cannot render at " + std::to_string(width) + "x" + std::to_string(height),
                      "use a width and height from 1 to " + std::to_string(kMaxSize)};
     }
-    auto impl = std::make_unique<Impl>(device, width, height);
+    auto impl = std::make_unique<Impl>(device, width, height, options);
     impl->commands = impl->rhi->createCommandList();
     for (auto& query : impl->frames_in_flight) query = impl->rhi->createEventQuery();
     impl->make_targets();
     impl->make_texture_table();
     impl->make_passes();
     const bool complete =
-        impl->probes->ready() &&
+        impl->probes->ready() && impl->bloom.ready() &&
+        (!impl->temporal || impl->temporal->ready()) &&
+        (!impl->reflections || impl->reflections->ready()) &&
         std::all_of(std::begin(impl->passes), std::end(impl->passes),
                     [](const Pass& pass) { return !pass.layout || pass.pipeline != nullptr; }) &&
         std::all_of(impl->pipelines.begin(), impl->pipelines.end(),
@@ -1019,6 +1155,9 @@ void Renderer::render(const RenderScene& scene) {
     r.rhi->waitEventQuery(finished);
     r.rhi->resetEventQuery(finished);
     r.commands->open();
+    if (r.frame_number == 0) {
+        r.commands->clearTextureFloat(r.no_reflections, nvrhi::AllSubresources, nvrhi::Color(0.0f));
+    }
     const bool sky_changed = r.sky_maps.update(r.commands, scene.sky);
     r.upload_scene(scene, sky_changed);
     const FrameConstants frame = r.frame_constants(scene);
@@ -1034,6 +1173,12 @@ void Renderer::render(const RenderScene& scene) {
             r.draw_shadows();
         } else if (index == kProbes) {
             r.draw_probes();
+        } else if (index == kReflections) {
+            if (r.reflections) r.reflections->run(r.commands);
+        } else if (index == kAntialiasing) {
+            if (r.temporal) r.temporal->run(r.commands);
+        } else if (index == kBloom) {
+            if (r.bloom_strength > 0.0f) r.bloom.run(r.commands);
         } else if (index == kUi) {
             r.draw_ui();
         } else if (index == kTransparent || index == kTransparentResolve) {
@@ -1049,11 +1194,13 @@ void Renderer::render(const RenderScene& scene) {
     r.rhi->executeCommandList(r.commands);
     r.rhi->setEventQuery(finished, nvrhi::CommandQueue::Graphics);
     ++r.frame_number;
+    r.still_frames = r.probes->settled() ? r.still_frames + 1 : 0;
     r.rhi->runGarbageCollection();
 }
 
 bool Renderer::settled() const {
-    return impl_->probes->settled();
+    const uint32_t needed = impl_->options.antialiasing ? kJitterCount : 1;
+    return impl_->still_frames >= needed;
 }
 
 nvrhi::ITexture* Renderer::final_image() const {
@@ -1067,7 +1214,7 @@ std::vector<std::string> Renderer::target_names() {
 Result<Image> Renderer::capture(const std::string& target) {
     Impl& r = *impl_;
     if (target == "final") return r.gpu.read_texture(r.final);
-    if (target == "hdr") return r.gpu.read_texture(r.hdr);
+    if (target == "hdr") return r.gpu.read_texture(r.temporal ? r.temporal->result() : r.hdr.Get());
     if (target == "albedo") return r.gpu.read_texture(r.albedo);
     if (target == "occlusion") return r.gpu.read_texture(r.occlusion);
     if (target == "normal") return r.gpu.read_texture(r.normal);

@@ -1,0 +1,39 @@
+#version 460
+
+// Halves a picture without flicker: 13 samples that form 5 overlapping squares (Jimenez 2014).
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform texture2D source;
+layout(set = 0, binding = 128) uniform sampler smooth_sampler;
+layout(set = 0, binding = 384, rgba16f) writeonly uniform image2D result;
+layout(push_constant) uniform Push { uint is_first; } push;
+
+vec3 read(vec2 uv, float x, float y) {
+    return textureLod(sampler2D(source, smooth_sampler),
+                      uv + vec2(x, y) / vec2(textureSize(sampler2D(source, smooth_sampler), 0)),
+                      0.0).rgb;
+}
+
+vec4 square(vec3 a, vec3 b, vec3 c, vec3 d, float weight) {
+    const vec3 average = (a + b + c + d) * 0.25;
+    // In the first step, single bright pixels count less, or they would flicker as they move.
+    if (push.is_first == 1) {
+        weight /= 1.0 + max(average.r, max(average.g, average.b));
+    }
+    return vec4(average, 1.0) * weight;
+}
+
+void main() {
+    const ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    const ivec2 size = imageSize(result);
+    if (any(greaterThanEqual(pixel, size))) return;
+    const vec2 uv = (vec2(pixel) + 0.5) / vec2(size);
+    const vec3 a = read(uv, -2, -2), b = read(uv, 0, -2), c = read(uv, 2, -2);
+    const vec3 d = read(uv, -1, -1), e = read(uv, 1, -1);
+    const vec3 f = read(uv, -2, 0), g = read(uv, 0, 0), h = read(uv, 2, 0);
+    const vec3 i = read(uv, -1, 1), j = read(uv, 1, 1);
+    const vec3 k = read(uv, -2, 2), l = read(uv, 0, 2), m = read(uv, 2, 2);
+    const vec4 sum = square(d, e, i, j, 0.5) + square(a, b, f, g, 0.125) +
+                     square(b, c, g, h, 0.125) + square(f, g, k, l, 0.125) +
+                     square(g, h, l, m, 0.125);
+    imageStore(result, pixel, vec4(min(sum.rgb / sum.a, vec3(65000.0)), 1.0));
+}

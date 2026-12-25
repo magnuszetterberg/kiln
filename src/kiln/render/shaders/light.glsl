@@ -86,9 +86,10 @@ struct Lit {
     vec3 reflectance;  // share of all light that is reflected without entering the surface
 };
 
-// Surface_normal is without the bumps of a normal map, which do not cast or receive shadows.
+// Screen_light is what screen-space reflections found, multiplied by how much of the reflection that
+// is. Surface_normal is without the bumps of a normal map, which do not cast or receive shadows.
 Lit light_surface(Surface surface, vec3 surface_normal, vec3 position, float visibility,
-                  vec2 pixel) {
+                  vec4 screen_light, vec2 pixel) {
     const vec3 view = normalize(frame.camera_position.xyz - position);
     const float n_dot_v = clamp(dot(surface.normal, view), 1e-4, 1.0);
     const vec3 specular_share = specular_albedo(surface, n_dot_v);
@@ -109,8 +110,10 @@ Lit light_surface(Surface surface, vec3 surface_normal, vec3 position, float vis
         mix(sky_light(sky_diffuse, surface.normal, 0.0), nearby.diffuse, nearby.confidence);
     Lit lit;
     lit.reflectance = specular_share;
-    lit.specular = reflected * specular_share *
-                   specular_visibility(visibility, surface.roughness, n_dot_v);
+    lit.specular = specular_share *
+                   (screen_light.rgb + reflected * (1.0 - screen_light.a) *
+                                           specular_visibility(visibility, surface.roughness,
+                                                               n_dot_v));
     lit.diffuse = ambient * diffuse_share *
                   bounced_visibility(visibility, surface.diffuse_color);
 

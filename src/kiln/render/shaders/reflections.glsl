@@ -1,0 +1,9 @@
+// Rough surfaces reflect so much of the surroundings that the screen shows too little of it.
+float screen_reflection_share(float roughness) {
+    return 1.0 - smoothstep(0.4, 0.6, roughness);
+}
+
+// Distance from the plane of the camera.
+float linear_depth(float depth) {
+    return 1.0 / (depth * frame.depth_to_distance.x + frame.depth_to_distance.y);
+}

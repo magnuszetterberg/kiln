@@ -74,6 +74,32 @@ For each feature: what was considered, what was chosen and why, and its known li
 * **Own additions**: the directional light gets one more shadow map that covers the whole box, because cascades only cover what the camera sees. Low shares of the visibility test count as none, which removes the last leaks. Probes start dark instead of with the light of the sky, which would take many bounces to fade from a closed room. The same probes also store a blurry reflection and how much of the sky is visible in each direction, so the sky reflects through a window but not through a wall
 * **Limits**: light is smooth between probes, so small gaps and thin objects can be missed. Every probe draws the whole scene, so scenes with millions of triangles take long to update
 
+## Antialiasing and upscaling
+
+* **Considered**: morphological filters such as SMAA, which cannot smooth noise from shadows and reflections, and temporal accumulation ([survey by Yang et al. 2020](https://research.nvidia.com/labs/rtr/publication/yang2020survey))
+* **Chosen**: temporal accumulation. Every frame looks at slightly different places (32 Halton points). Old colors are followed with motion vectors, taken from the closest surface in a 3x3 area, and read with a Catmull-Rom filter. Those unlike the surroundings of the pixel are pulled toward them ([variance clipping, Salvi 2016](https://developer.download.nvidia.com/gameworks/events/GDC2016/msalvi_temporal_supersampling.pdf)). Samples count by how close they are to the pixel, and each pixel remembers how many it has, so the same pass can also produce more pixels than were drawn
+* **Why**: it costs little, and also removes the noise of shadows, ambient occlusion, and see-through shadows, which therefore use new noise in every frame
+* **Limits**: see-through surfaces have no motion vectors, so they are softer while they move. Colors are averaged as they are shown, which makes thin, very bright lines slightly darker
+
+## Reflections
+
+* **Considered**: planar reflections, which only work for flat floors and draw the scene twice, and screen-space rays ([Stachowiak 2015](https://www.ea.com/news/stochastic-screen-space-reflections), [FidelityFX SSSR](https://gpuopen.com/manuals/fidelityfx_sdk/techniques/stochastic-screen-space-reflections/))
+* **Chosen**: one ray per pixel in screen space, in a direction picked from the normals that the viewer can see ([Dupuy and Benyoub 2023](https://arxiv.org/pdf/2306.05044)). Rays take up to 48 growing steps and find the exact hit by halving. A filter shares rays between similar neighbors and adds up frames. Where no ray hits, light probes answer, and the sky where they see it
+* **Why**: rays reflect moving objects without any preparation, and the fallback keeps the sky out of closed rooms
+* **Limits**: things outside the screen or behind other things only show as the blurry reflection of the probes. Surfaces rougher than 0.6 always use probes and the sky. See-through surfaces do too. Steps are at fixed places, so very thin objects can be missed. A depth pyramid would fix that
+
+## Fog
+
+* **Considered**: volumes of fog cells ([overview](https://gamedeveloper.com/programming/atmospheric-scattering-and-volumetric-fog-algorithm-part-1)), which can show light shafts, and a full model of the atmosphere ([Hillaire 2020](https://diglib.eg.org/handle/10.1111/cgf14050))
+* **Chosen**: fog whose density falls exponentially with height, which has an exact sum along each ray. Its light is the blurred sky at the horizon, plus a glow around the sun (Henyey-Greenstein)
+* **Why**: almost free, and distant land blends into any sky image
+* **Limits**: no light shafts, and shadows do not reach into the fog
+
+## Glow
+
+* **Chosen**: a pyramid of 7 smaller pictures, made with 13 samples each and combined with a 3x3 tent ([Jimenez 2014](https://www.iryoku.com/next-generation-post-processing-in-call-of-duty-advanced-warfare/)). In the first step, single bright pixels count less, which stops flicker
+* **Why**: wide and stable, and costs about 0.1 ms. The glow is mixed in instead of added, so it does not brighten the picture
+
 ## Transparency
 
 * **Considered:** sorting objects, which fails when they overlap or cut through each other; weighted blending ([overview by Pettineo](https://therealmjp.github.io/posts/weighted-blended-oit)), which gets less exact as surfaces get more solid; moment-based blending ([Münstermann et al. 2018](https://cg.ivd.kit.edu/publications/2018/mboit/Muenstermann2018-MBOIT.pdf)), a better estimate at 2.6 to 5 times the cost of plain blending; and storing every surface to sort them at each pixel ([costs compared in LucidRaster, 2024](https://arxiv.org/pdf/2405.13364))
@@ -131,3 +157,10 @@ Light probes, a room of 15 boxes in a box of 847 probes at 960x540, one frame wh
 |---|---|---|---|
 | GeForce GTX 1080 | 0.67 | 1.11 | 1.44 |
 | UHD Graphics 770 | 3.6 | not measured | 8.3 |
+
+Gallery scene of 24 objects with a sky image, a wet floor, and fog at 1280x720, one frame:
+
+| GPU | Reflections | Antialiasing | Glow | All passes |
+|---|---|---|---|---|
+| GeForce GTX 1080 | 0.84 | 0.22 | 0.12 | 3.3 |
+| UHD Graphics 770 | 9.0 | 2.7 | 0.42 | 31 |
