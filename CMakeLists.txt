@@ -25,7 +25,7 @@ find_program(KILN_GLSLANG NAMES glslangValidator glslang REQUIRED
     DOC "Shader compiler, from the glslang-tools package or the Vulkan SDK")
 set(KILN_SHADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src/kiln/render/shaders)
 set(KILN_SHADER_HEADERS)
-foreach(shader gbuffer.vert gbuffer.frag fullscreen.vert lighting.frag tonemap.frag)
+foreach(shader gbuffer.vert gbuffer.frag fullscreen.vert lighting.frag present.frag tonemap.frag)
     set(header ${CMAKE_CURRENT_BINARY_DIR}/generated/shaders/${shader}.h)
     string(REPLACE "." "_" variable k_${shader})
     add_custom_command(
@@ -49,10 +49,13 @@ add_library(kiln STATIC
     src/kiln/render/geometry.cpp
     src/kiln/render/gpu_device.cpp
     src/kiln/render/image_io.cpp
+    src/kiln/platform/window.cpp
+    src/kiln/render/presenter.cpp
     src/kiln/render/render_scene.cpp
     src/kiln/render/renderer.cpp
     src/kiln/render/shaders.cpp
     src/kiln/render/vulkan_dispatcher.cpp
+    src/kiln/runtime/window_loop.cpp
     src/kiln/scene/components.cpp
     src/kiln/scene/project.cpp
     src/kiln/scene/struct_type.cpp
@@ -65,7 +68,7 @@ add_library(kiln STATIC
     $<IF:$<BOOL:${WIN32}>,src/kiln/platform/dynamic_library_windows.cpp,src/kiln/platform/dynamic_library_posix.cpp>)
 target_include_directories(kiln PUBLIC src PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_compile_definitions(kiln PUBLIC GLM_FORCE_DEPTH_ZERO_TO_ONE)
-target_link_libraries(kiln PUBLIC nvrhi glm::glm json PRIVATE nvrhi_vk stb Jolt lua Vulkan::Headers kiln_warnings ${CMAKE_DL_LIBS})
+target_link_libraries(kiln PUBLIC nvrhi glm::glm json Vulkan::Headers PRIVATE nvrhi_vk stb Jolt lua glfw kiln_warnings ${CMAKE_DL_LIBS})
 if(WIN32)
     target_compile_definitions(kiln PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 endif()
@@ -81,13 +84,24 @@ add_executable(kiln_tests
     tests/gpu_device_test.cpp
     tests/renderer_test.cpp
     tests/scene_test.cpp
-    tests/simulation_test.cpp)
+    tests/simulation_test.cpp
+    tests/window_test.cpp)
 target_link_libraries(kiln_tests PRIVATE kiln doctest Vulkan::Headers kiln_warnings)
 # One ctest entry per file, so they run in parallel.
 foreach(name cli gpu_device renderer scene simulation)
     add_test(NAME ${name} COMMAND kiln_tests --source-file=*${name}_test.cpp)
     set_tests_properties(${name} PROPERTIES TIMEOUT 120 FAIL_REGULAR_EXPRESSION "test cases: +0 ")
 endforeach()
+
+# Window tests need a display. On Linux they use a virtual one.
+find_program(KILN_XVFB xvfb-run)
+if(KILN_XVFB)
+    add_test(NAME window COMMAND ${KILN_XVFB} -a $<TARGET_FILE:kiln_tests> --source-file=*window_test.cpp)
+    add_test(NAME window_game COMMAND ${KILN_XVFB} -a $<TARGET_FILE:kiln_cli> run --frames 30
+        --project ${CMAKE_CURRENT_SOURCE_DIR}/games/blocks)
+    set_tests_properties(window window_game PROPERTIES TIMEOUT 120
+        ENVIRONMENT "KILN_TEST_WINDOW=1;WAYLAND_DISPLAY=")
+endif()
 
 # The sample games are tested through the same command that agents use.
 foreach(game blocks)

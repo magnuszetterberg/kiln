@@ -13,7 +13,7 @@ A 3D game engine operated by LLM agents through text files and one CLI. The full
 
 On Linux, `format` and `ci` run in the Ubuntu 24.04 container from `tools/ci` (needs Docker), with a software Vulkan driver. On Windows, run from a Visual Studio developer prompt with Ninja and clang-format 18 on the path. CI logs are in `build/logs`.
 
-Test settings: `KILN_TEST_DEVICE=<part of name>` picks the GPU, and `KILN_TEST_VALIDATION=0` allows running without the Vulkan validation layers.
+Test settings: `KILN_TEST_DEVICE=<part of name>` picks the GPU, and `KILN_TEST_VALIDATION=0` allows running without the Vulkan validation layers. The window tests only run with `KILN_TEST_WINDOW=1`, because they open a window. `ctest` sets it where a virtual display (`xvfb-run`) is available.
 
 `build/local/kiln schema` prints every component, file format, and command. `kiln --help` lists the commands.
 
@@ -24,6 +24,7 @@ Test settings: `KILN_TEST_DEVICE=<part of name>` picks the GPU, and `KILN_TEST_V
 * `src/kiln/render`: Vulkan and NVRHI
 * `src/kiln/scene`: entities, components, and the project, scene, and material formats. Each format and component is described once in a `StructType`, which drives parsing, saving, validation, and `kiln schema`
 * `src/kiln/sim`: the fixed-tick simulation: Lua scripts, physics, and input
+* `src/kiln/runtime`: the real-time loop that plays a game in a window
 * `src/kiln/cli`: the `kiln` command
 * `games`: complete sample games. Their tests are part of `scripts/ci`
 * `docs/building-games.md`: how to make a game. Read it before working in `games`, and keep its list of missing features current

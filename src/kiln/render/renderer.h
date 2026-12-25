@@ -28,6 +28,9 @@ public:
 
     void render(const RenderScene& scene);
 
+    // The finished picture of the last rendered frame.
+    nvrhi::ITexture* final_image() const;
+
     // Names that capture() accepts.
     static std::vector<std::string> target_names();
     // Reads back a target of the last rendered frame. Depth is in meters from the camera plane, and

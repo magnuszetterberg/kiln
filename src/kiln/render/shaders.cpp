@@ -4,6 +4,7 @@
 #include "shaders/gbuffer.frag.h"
 #include "shaders/gbuffer.vert.h"
 #include "shaders/lighting.frag.h"
+#include "shaders/present.frag.h"
 #include "shaders/tonemap.frag.h"
 
 namespace kiln::shaders {
@@ -19,6 +20,9 @@ ShaderCode fullscreen_vert() {
 }
 ShaderCode lighting_frag() {
     return {"lighting.frag", k_lighting_frag, sizeof(k_lighting_frag)};
+}
+ShaderCode present_frag() {
+    return {"present.frag", k_present_frag, sizeof(k_present_frag)};
 }
 ShaderCode tonemap_frag() {
     return {"tonemap.frag", k_tonemap_frag, sizeof(k_tonemap_frag)};

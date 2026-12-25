@@ -12,11 +12,15 @@
 
 namespace kiln {
 
+struct VulkanHandles;
+
 struct GpuDeviceOptions {
     // Case-sensitive part of the device name. Empty picks the fastest kind of device available.
     std::string device_name;
     // Enables the Vulkan validation layer and NVRHI's own validation.
     bool validation = false;
+    // From Window::vulkan_extensions(). Leave empty to run without a window.
+    std::vector<std::string> window_extensions = {};
 };
 
 struct GpuInfo {
@@ -45,6 +49,7 @@ public:
 
     nvrhi::IDevice* rhi() const;
     const GpuInfo& info() const;
+    VulkanHandles vulkan() const;
 
     // Copies mip 0 of a texture to the CPU. Waits for the GPU.
     Result<Image> read_texture(nvrhi::ITexture* texture);

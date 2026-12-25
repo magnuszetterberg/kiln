@@ -442,6 +442,10 @@ void Renderer::render(const RenderScene& scene) {
     r.rhi->runGarbageCollection();
 }
 
+nvrhi::ITexture* Renderer::final_image() const {
+    return impl_->final;
+}
+
 std::vector<std::string> Renderer::target_names() {
     return {"final", "hdr", "albedo", "normal", "depth"};
 }

@@ -211,13 +211,12 @@ const std::vector<Command>& commands() {
          run_capture,
          {"--target", "--size", "--gpu"}},
         {"run",
-         "kiln run --headless [scene] [--frames <n>] [--input <file>] [--seed <n>] "
+         "kiln run [scene] [--headless] [--frames <n>] [--input <file>] [--seed <n>] "
          "[--inspect <entity>] [--capture <file>] [--target <name>] [--size <WxH>] [--gpu <name>]",
-         "Simulate a scene for a number of ticks (default 60). --input plays key presses from a "
-         "file "
-         "with lines like \"30 press left\". --inspect prints an entity and --capture saves an "
-         "image "
-         "afterwards",
+         "Play a scene in a window until it is closed. With --headless, simulate --frames ticks "
+         "(default 60) without a window as fast as possible, with key presses from an --input file "
+         "that has lines like \"30 press left\". --inspect prints an entity and --capture saves an "
+         "image afterwards",
          0,
          1,
          run_game,

@@ -7,6 +7,7 @@
 #include "kiln/core/text.h"
 #include "kiln/render/image_io.h"
 #include "kiln/render/renderer.h"
+#include "kiln/runtime/window_loop.h"
 #include "kiln/scene/project.h"
 #include "kiln/sim/simulation.h"
 
@@ -96,14 +97,15 @@ int run_capture(Context& context) {
 }
 
 int run_game(Context& context) {
-    if (context.option("--headless").empty()) {
-        return report(context, {{"running in a window is not available yet", "add --headless"}});
-    }
+    const bool headless = !context.option("--headless").empty();
     Errors errors;
-    uint32_t frames = 60;
+    uint32_t frames = headless ? 60 : 0;
     uint32_t seed = 1;
     read_number(context, "--frames", frames, errors);
     read_number(context, "--seed", seed, errors);
+    if (!headless && !context.option("--input").empty()) {
+        errors.push_back({"--input only works without a window", "add --headless"});
+    }
     InputScript keys;
     if (const std::string file = context.option("--input"); !file.empty()) {
         const Result<std::string> text = read_file(file);
@@ -120,16 +122,22 @@ int run_game(Context& context) {
     Simulation simulation(std::move(loaded.world), context.project, loaded.settings.tick_rate,
                           seed);
     Json log = Json::array();
-    for (uint32_t frame = 0; frame < frames && errors.empty(); ++frame) {
-        keys.apply(simulation.tick(), simulation.input());
-        simulation.step(errors);
-        for (std::string& line : simulation.scripts().take_log()) {
-            if (context.json) {
-                log.push_back(std::move(line));
-            } else {
-                context.out << line << "\n";
-            }
+    const auto write_log = [&](const std::string& line) {
+        if (context.json) {
+            log.push_back(line);
+        } else {
+            context.out << line << std::endl;
         }
+    };
+    if (headless) {
+        for (uint32_t frame = 0; frame < frames && errors.empty(); ++frame) {
+            keys.apply(simulation.tick(), simulation.input());
+            simulation.step(errors);
+            for (const std::string& line : simulation.scripts().take_log()) write_log(line);
+        }
+    } else {
+        run_in_window(simulation, loaded.settings, context.project,
+                      {context.option("--gpu"), frames}, write_log, errors);
     }
     if (!errors.empty()) return report(context, errors);
 
@@ -139,7 +147,7 @@ int run_game(Context& context) {
         const Entity entity = world.find(name);
         if (!world.alive(entity)) {
             return report(context, {{"there is no entity \"" + name + "\" after " +
-                                         std::to_string(frames) + " ticks",
+                                         std::to_string(simulation.tick()) + " ticks",
                                      suggest(name, world.names())}});
         }
         result["entity"] = entity_to_json(world, entity);

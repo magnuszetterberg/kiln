@@ -33,6 +33,8 @@ Paths inside files are relative to the project folder. Leave out fields that hav
 4. `kiln run --headless --frames 120 --input keys.txt --inspect player` plays the game with scripted keys and prints an entity afterwards
 5. `kiln capture shot.png`, or `--capture shot.png` on `run`, when you need to look. Use a small `--size`
 
+`kiln run` without `--headless` opens the game in a window for a person to play.
+
 Prefer tests and `--inspect` over images: they are exact and cost less to read. Every command accepts `--json`, and fails with a non-zero exit code. `kiln batch` runs one command per line from standard input.
 
 An input file has one key event per line, by tick (60 per second by default):
@@ -92,4 +94,4 @@ end
 
 ## Not available yet
 
-A game window, on-screen text and UI, sound, importing mesh files, textures, shadows, prefabs, loading another scene from a script, and export.
+On-screen text and UI, sound, importing mesh files, textures, shadows, prefabs, loading another scene from a script, and export.

@@ -1,0 +1,49 @@
+#pragma once
+
+#include <vulkan/vulkan.h>
+
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "kiln/core/result.h"
+#include "kiln/sim/input.h"
+
+namespace kiln {
+
+// The game's window. Only one may exist at a time, on the main thread.
+class Window {
+public:
+    static Result<std::unique_ptr<Window>> create(const std::string& title, uint32_t width,
+                                                  uint32_t height);
+    ~Window();
+
+    Window(const Window&) = delete;
+    Window& operator=(const Window&) = delete;
+
+    // Handles pending events and passes key and mouse button changes to the input.
+    void poll(Input& input);
+    bool should_close() const;
+    void resize(uint32_t width, uint32_t height);
+
+    struct Size {
+        uint32_t width = 0;
+        uint32_t height = 0;
+        bool operator==(const Size&) const = default;
+    };
+    // In pixels. Zero while the window is minimized.
+    Size size() const;
+
+    // Vulkan instance extensions needed to draw into a window.
+    static std::vector<std::string> vulkan_extensions();
+    Result<VkSurfaceKHR> create_surface(VkInstance instance) const;
+
+private:
+    struct Impl;
+    explicit Window(std::unique_ptr<Impl> impl);
+
+    std::unique_ptr<Impl> impl_;
+};
+
+}  // namespace kiln

@@ -13,6 +13,7 @@
 
 #include "kiln/platform/dynamic_library.h"
 #include "kiln/render/vulkan_dispatcher.h"
+#include "kiln/render/vulkan_handles.h"
 
 namespace kiln {
 namespace {
@@ -160,6 +161,7 @@ struct GpuDevice::Impl {
     ~Impl() {
         if (rhi) rhi->waitForIdle();
         rhi = nullptr;
+        vulkan_rhi = nullptr;
         if (device != VK_NULL_HANDLE) {
             device_proc<PFN_vkDestroyDevice>("vkDestroyDevice")(device, nullptr);
         }
@@ -182,9 +184,9 @@ struct GpuDevice::Impl {
         return reinterpret_cast<Function>(get(device, name));
     }
 
-    std::optional<Error> create_instance(bool validation);
+    std::optional<Error> create_instance(const GpuDeviceOptions& options);
     std::optional<Error> pick_physical_device(const std::string& wanted);
-    std::optional<Error> create_device(bool validation);
+    std::optional<Error> create_device(const GpuDeviceOptions& options);
     bool has_extension(const char* name) const;
 
     // Declared first so it is destroyed last: everything below calls into it.
@@ -195,11 +197,15 @@ struct GpuDevice::Impl {
     VkDebugUtilsMessengerEXT messenger = VK_NULL_HANDLE;
     VkPhysicalDevice physical = VK_NULL_HANDLE;
     VkDevice device = VK_NULL_HANDLE;
-    nvrhi::DeviceHandle rhi;
+    VkQueue vulkan_queue = VK_NULL_HANDLE;
+    uint32_t queue_family = 0;
+    nvrhi::vulkan::DeviceHandle vulkan_rhi;
+    nvrhi::DeviceHandle rhi;  // vulkan_rhi, or a validation layer around it
     GpuInfo info;
 };
 
-std::optional<Error> GpuDevice::Impl::create_instance(bool validation) {
+std::optional<Error> GpuDevice::Impl::create_instance(const GpuDeviceOptions& options) {
+    const bool validation = options.validation;
     get_instance_proc =
         reinterpret_cast<PFN_vkGetInstanceProcAddr>(library.symbol("vkGetInstanceProcAddr"));
     if (get_instance_proc == nullptr) {
@@ -237,7 +243,9 @@ std::optional<Error> GpuDevice::Impl::create_instance(bool validation) {
     debug.pfnUserCallback = on_vulkan_message;
     debug.pUserData = &log;
 
-    const char* extension = VK_EXT_DEBUG_UTILS_EXTENSION_NAME;
+    std::vector<const char*> extensions;
+    for (const std::string& name : options.window_extensions) extensions.push_back(name.c_str());
+    if (validation) extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
     VkInstanceCreateInfo create{};
     create.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
     create.pApplicationInfo = &app;
@@ -245,9 +253,9 @@ std::optional<Error> GpuDevice::Impl::create_instance(bool validation) {
         create.pNext = &debug;
         create.enabledLayerCount = 1;
         create.ppEnabledLayerNames = &kValidationLayer;
-        create.enabledExtensionCount = 1;
-        create.ppEnabledExtensionNames = &extension;
     }
+    create.enabledExtensionCount = static_cast<uint32_t>(extensions.size());
+    create.ppEnabledExtensionNames = extensions.data();
     VkResult result = proc<PFN_vkCreateInstance>("vkCreateInstance")(&create, nullptr, &instance);
     if (result != VK_SUCCESS) return vulkan_error("vkCreateInstance", result);
 
@@ -307,7 +315,7 @@ bool GpuDevice::Impl::has_extension(const char* name) const {
     return false;
 }
 
-std::optional<Error> GpuDevice::Impl::create_device(bool validation) {
+std::optional<Error> GpuDevice::Impl::create_device(const GpuDeviceOptions& options) {
     const auto get_families = proc<PFN_vkGetPhysicalDeviceQueueFamilyProperties>(
         "vkGetPhysicalDeviceQueueFamilyProperties");
     uint32_t count = 0;
@@ -351,6 +359,12 @@ std::optional<Error> GpuDevice::Impl::create_device(bool validation) {
 
     std::vector<const char*> extensions;
     if (info.mesh_shaders) extensions.push_back(VK_EXT_MESH_SHADER_EXTENSION_NAME);
+    if (!options.window_extensions.empty()) {
+        if (!has_extension(VK_KHR_SWAPCHAIN_EXTENSION_NAME)) {
+            return Error{info.name + " cannot draw into a window", "choose another device"};
+        }
+        extensions.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
+    }
 
     VkDeviceCreateInfo create{};
     create.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
@@ -374,8 +388,11 @@ std::optional<Error> GpuDevice::Impl::create_device(bool validation) {
     desc.numDeviceExtensions = extensions.size();
     desc.bufferDeviceAddressSupported = true;
     init_vulkan_dispatcher(get_instance_proc, instance, device);
-    rhi = nvrhi::vulkan::createDevice(desc);
-    if (rhi && validation) rhi = nvrhi::validation::createValidationLayer(rhi);
+    vulkan_queue = desc.graphicsQueue;
+    queue_family = family;
+    vulkan_rhi = nvrhi::vulkan::createDevice(desc);
+    rhi = vulkan_rhi;
+    if (rhi && options.validation) rhi = nvrhi::validation::createValidationLayer(rhi);
     if (!rhi) return Error{"NVRHI could not create a device on " + info.name, "update the driver"};
     return std::nullopt;
 }
@@ -387,9 +404,9 @@ Result<std::unique_ptr<GpuDevice>> GpuDevice::create(const GpuDeviceOptions& opt
     Result<DynamicLibrary> library = DynamicLibrary::open(vulkan_library_name());
     if (!library.ok()) return library.error();
     auto impl = std::make_unique<Impl>(std::move(library.value()));
-    if (auto error = impl->create_instance(options.validation)) return *error;
+    if (auto error = impl->create_instance(options)) return *error;
     if (auto error = impl->pick_physical_device(options.device_name)) return *error;
-    if (auto error = impl->create_device(options.validation)) return *error;
+    if (auto error = impl->create_device(options)) return *error;
     return std::unique_ptr<GpuDevice>(new GpuDevice(std::move(impl)));
 }
 
@@ -399,6 +416,11 @@ nvrhi::IDevice* GpuDevice::rhi() const {
 
 const GpuInfo& GpuDevice::info() const {
     return impl_->info;
+}
+
+VulkanHandles GpuDevice::vulkan() const {
+    return {impl_->get_instance_proc, impl_->instance,     impl_->physical,  impl_->device,
+            impl_->vulkan_queue,      impl_->queue_family, impl_->vulkan_rhi};
 }
 
 std::vector<std::string> GpuDevice::messages() const {
