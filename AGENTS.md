@@ -20,6 +20,7 @@ Test settings: `KILN_TEST_DEVICE=<part of name>` picks the GPU, and `KILN_TEST_V
 ## Layout
 
 * `src/kiln/core`: types used everywhere
+* `src/kiln/assets`: mesh files, and the cache that reloads changed files
 * `src/kiln/platform`: the only place for platform-specific code, one file per platform
 * `src/kiln/render`: Vulkan and NVRHI
 * `src/kiln/scene`: entities, components, and the project, scene, and material formats. Each format and component is described once in a `StructType`, which drives parsing, saving, validation, and `kiln schema`

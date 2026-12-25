@@ -27,6 +27,7 @@ void run_in_window(Simulation& simulation, const ProjectSettings& settings,
     const auto presenter = Presenter::create(*device.value(), *window.value());
     if (!presenter.ok()) return errors.push_back(presenter.error());
 
+    AssetCache assets(root);
     std::unique_ptr<Renderer> renderer;
     Window::Size rendered_size;
     const Seconds tick_length(1.0 / settings.tick_rate);
@@ -60,8 +61,9 @@ void run_in_window(Simulation& simulation, const ProjectSettings& settings,
             rendered_size = size;
         }
         const RenderScene scene = extract_render_scene(
-            simulation.world(), root, simulation.ui(),
+            simulation.world(), assets, simulation.ui(),
             {static_cast<float>(size.width), static_cast<float>(size.height)}, errors);
+        for (const std::string& line : assets.take_messages()) log(line);
         if (!errors.empty()) break;
         renderer->render(scene);
         if (auto error = presenter.value()->present(renderer->final_image())) {

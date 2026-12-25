@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <string_view>
 
+#include "kiln/assets/model.h"
 #include "kiln/core/text.h"
 
 namespace kiln {
@@ -26,11 +27,15 @@ void check_components(const fs::path& root, const World& world, Entity entity, c
                       const JsonDocument& document, Errors& errors) {
     if (const Mesh* mesh = world.get<Mesh>(entity)) {
         const Json& at = json["mesh"];
-        const auto& builtin = builtin_meshes();
-        if (!mesh->source.empty() &&
-            std::find(builtin.begin(), builtin.end(), mesh->source) == builtin.end()) {
+        if (!mesh->source.empty() && !is_builtin_mesh(mesh->source) &&
+            (!is_model_file(mesh->source) || !fs::is_regular_file(root / mesh->source))) {
+            std::vector<std::string> names = builtin_meshes();
+            for (const std::string& suffix : model_suffixes()) {
+                const std::vector<std::string> found = files_with_suffix(root, suffix);
+                names.insert(names.end(), found.begin(), found.end());
+            }
             errors.push_back(document.error(at, "there is no mesh \"" + mesh->source + "\"",
-                                            suggest(mesh->source, builtin)));
+                                            suggest(mesh->source, names)));
         }
         if (!mesh->material.empty() && !fs::is_regular_file(root / mesh->material)) {
             errors.push_back(
@@ -246,6 +251,12 @@ Errors validate_project(const fs::path& root) {
     load_project(root, errors);
     for (const std::string& path : files_with_suffix(root, kMaterialSuffix)) {
         load_material(root / path, errors);
+    }
+    for (const std::string& suffix : model_suffixes()) {
+        for (const std::string& path : files_with_suffix(root, suffix)) {
+            const Result<Model> model = load_model(root / path);
+            if (!model.ok()) errors.push_back(model.error());
+        }
     }
     for (const std::string& path : files_with_suffix(root, kSceneSuffix)) {
         load_scene(root, root / path, errors);

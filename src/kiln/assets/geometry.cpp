@@ -1,4 +1,4 @@
-#include "kiln/render/geometry.h"
+#include "kiln/assets/geometry.h"
 
 #include <array>
 #include <cmath>

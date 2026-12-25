@@ -145,5 +145,6 @@ std::vector<std::string> component_names();
 
 // Mesh sources that are built in rather than loaded from a file.
 const std::vector<std::string>& builtin_meshes();
+bool is_builtin_mesh(const std::string& name);
 
 }  // namespace kiln

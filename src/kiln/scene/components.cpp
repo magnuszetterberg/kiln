@@ -1,5 +1,7 @@
 #include "kiln/scene/components.h"
 
+#include <algorithm>
+
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
 
@@ -31,14 +33,15 @@ std::vector<ComponentType> make_component_types() {
             .field(&Camera::exposure, "exposure", "Brightness in stops: 1 doubles it, -1 halves it",
                    {.min = -20.0f, .max = 20.0f})
             .build()));
-    types.push_back(
-        component<Mesh>(StructBuilder<Mesh>("mesh", "Draws a mesh at the entity's transform")
-                            .field(&Mesh::source, "source", "Built-in mesh: cube, sphere, or plane",
-                                   {.required = true})
-                            .field(&Mesh::material, "material",
-                                   "Path of a .material.json file. Empty uses the default material")
-                            .field(&Mesh::casts_shadows, "casts_shadows", "Whether it blocks light")
-                            .build()));
+    types.push_back(component<Mesh>(
+        StructBuilder<Mesh>("mesh", "Draws a mesh at the entity's transform")
+            .field(&Mesh::source, "source",
+                   "cube, sphere, plane, or the path of a .glb, .gltf, .fbx, or .obj file",
+                   {.required = true})
+            .field(&Mesh::material, "material",
+                   "Path of a .material.json file. Empty uses the materials in the mesh file")
+            .field(&Mesh::casts_shadows, "casts_shadows", "Whether it blocks light")
+            .build()));
     types.push_back(component<Light>(
         StructBuilder<Light>("light",
                              "Lights the scene. Directional and spot lights shine along -Z")
@@ -187,6 +190,11 @@ std::vector<std::string> component_names() {
 const std::vector<std::string>& builtin_meshes() {
     static const std::vector<std::string> names = {"cube", "sphere", "plane"};
     return names;
+}
+
+bool is_builtin_mesh(const std::string& name) {
+    const std::vector<std::string>& names = builtin_meshes();
+    return std::find(names.begin(), names.end(), name) != names.end();
 }
 
 }  // namespace kiln

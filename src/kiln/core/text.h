@@ -13,6 +13,9 @@ namespace kiln {
 Result<std::string> read_file(const std::filesystem::path& path);
 std::optional<Error> write_file(const std::filesystem::path& path, std::string_view text);
 
+// "file:line: error: message (hint)", without the parts that are empty.
+std::string to_string(const Error& error);
+
 // The candidate most similar to name, or an empty string if none is close.
 std::string closest_match(std::string_view name, const std::vector<std::string>& candidates);
 

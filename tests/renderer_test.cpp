@@ -410,3 +410,25 @@ TEST_CASE_FIXTURE(Fixture, "a floor seen at a flat angle does not cover itself")
     }
     CHECK(lowest > 0.99f);
 }
+
+TEST_CASE_FIXTURE(Fixture, "meshes can be added, replaced, and removed while running") {
+    auto triangle = std::make_shared<kiln::Geometry>();
+    for (const glm::vec3 position :
+         {glm::vec3(-1, -1, 0), glm::vec3(1, -1, 0), glm::vec3(0, 1, 0)}) {
+        triangle->vertices.push_back({position, 0, glm::vec3(0, 0, 1), 0});
+    }
+    triangle->indices = {0, 1, 2};
+    const uint32_t first = static_cast<uint32_t>(kiln::builtin_meshes().size());
+    scene.instances = {{glm::mat4(1.0f), kCube, 0}};
+    CHECK(draw("depth").at(kCenter, kCenter, 0) == doctest::Approx(2.5).epsilon(0.0001));
+    scene.meshes = {triangle};
+    scene.instances = {{glm::mat4(1.0f), first, 0}};
+    CHECK(draw("depth").at(kCenter, kCenter, 0) == doctest::Approx(3.0).epsilon(0.0001));
+    auto closer = std::make_shared<kiln::Geometry>(*triangle);
+    for (kiln::Vertex& vertex : closer->vertices) vertex.position.z = 1.0f;
+    scene.meshes = {closer};
+    CHECK(draw("depth").at(kCenter, kCenter, 0) == doctest::Approx(2.0).epsilon(0.0001));
+    scene.meshes.clear();
+    scene.instances = {{glm::mat4(1.0f), kCube, 0}};
+    CHECK(draw("depth").at(kCenter, kCenter, 0) == doctest::Approx(2.5).epsilon(0.0001));
+}

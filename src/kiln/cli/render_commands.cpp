@@ -43,9 +43,9 @@ Json capture(const Context& context, const ProjectSettings& settings, const Worl
             {"invalid size \"" + size + "\"", "write it as WIDTHxHEIGHT, for example 640x360"});
         return {};
     }
-    const RenderScene scene =
-        extract_render_scene(world, context.project, ui,
-                             {static_cast<float>(width), static_cast<float>(height)}, errors);
+    AssetCache assets(context.project);
+    const RenderScene scene = extract_render_scene(
+        world, assets, ui, {static_cast<float>(width), static_cast<float>(height)}, errors);
     if (!errors.empty()) return {};
     const auto fail = [&](const Error& error) {
         errors.push_back(error);

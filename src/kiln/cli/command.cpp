@@ -1,5 +1,7 @@
 #include "kiln/cli/command.h"
 
+#include "kiln/core/text.h"
+
 #include <ostream>
 
 namespace kiln {
@@ -23,16 +25,7 @@ int report(Context& context, const Errors& errors) {
         context.out << Json{{"ok", errors.empty()}, {"errors", std::move(list)}}.dump() << "\n";
         return errors.empty() ? 0 : 1;
     }
-    for (const Error& error : errors) {
-        if (!error.file.empty()) {
-            context.err << error.file;
-            if (error.line > 0) context.err << ":" << error.line;
-            context.err << ": ";
-        }
-        context.err << "error: " << error.message;
-        if (!error.hint.empty()) context.err << " (" << error.hint << ")";
-        context.err << "\n";
-    }
+    for (const Error& error : errors) context.err << to_string(error) << "\n";
     return errors.empty() ? 0 : 1;
 }
 

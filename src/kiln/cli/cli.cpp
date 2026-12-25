@@ -1,12 +1,14 @@
 #include "kiln/cli/cli.h"
 
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <iomanip>
 #include <istream>
 #include <ostream>
 #include <sstream>
 
+#include "kiln/assets/model.h"
 #include "kiln/cli/command.h"
 #include "kiln/core/text.h"
 #include "kiln/scene/project.h"
@@ -59,7 +61,34 @@ int run_validate(Context& context) {
     return report(context, errors);
 }
 
+// Size, triangles, and materials of a mesh file.
+int inspect_model(Context& context, const std::string& path) {
+    const Result<Model> loaded = load_model(context.project / path);
+    if (!loaded.ok()) return report(context, {loaded.error()});
+    const Model& model = loaded.value();
+    glm::vec3 low(INFINITY);
+    glm::vec3 high(-INFINITY);
+    Json parts = Json::array();
+    for (const Model::Part& part : model.parts) {
+        for (const Vertex& vertex : part.geometry->vertices) {
+            low = glm::min(low, vertex.position);
+            high = glm::max(high, vertex.position);
+        }
+        parts.push_back(
+            {{"triangles", part.geometry->indices.size() / 3},
+             {"material", write_struct(material_type(), &model.materials[part.material])}});
+    }
+    const auto list = [](glm::vec3 v) {
+        return Json::array({number_to_json(v.x), number_to_json(v.y), number_to_json(v.z)});
+    };
+    print(context, {{"min", list(low)}, {"max", list(high)}, {"parts", std::move(parts)}});
+    return 0;
+}
+
 int run_inspect(Context& context) {
+    if (!context.arguments.empty() && is_model_file(context.arguments[0])) {
+        return inspect_model(context, context.arguments[0]);
+    }
     Errors errors;
     std::vector<std::string> arguments = context.arguments;
     std::string scene;
@@ -200,9 +229,10 @@ const std::vector<Command>& commands() {
         {"new", "kiln new <folder>", "Create a project with a small example scene", 1, 1, run_new},
         {"validate", "kiln validate", "Check the project, its scenes, materials, and scripts", 0, 0,
          run_validate},
-        {"inspect", "kiln inspect [scene] [entity] [component]",
-         "List entities, or print one entity or component. Uses the main scene by default", 0, 3,
-         run_inspect},
+        {"inspect", "kiln inspect [scene|mesh file] [entity] [component]",
+         "List entities, or print one entity or component. Uses the main scene by default. "
+         "Given a mesh file instead, print its size, triangles, and materials",
+         0, 3, run_inspect},
         {"capture",
          "kiln capture <file.png|file.exr> [scene] [--target <name>] [--size <WxH>] [--gpu <name>]",
          "Render a scene without a window. Targets: final, hdr, albedo, normal, occlusion, depth",

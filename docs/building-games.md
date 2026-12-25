@@ -80,6 +80,21 @@ end
 * `kinematic` bodies are moved by your script through `transform`, and push others
 * A collider with `"sensor": true` reports collisions without blocking, which suits pickups and goals
 
+## Meshes
+
+Make meshes with [Sculta](https://github.com/wrong-nebula/sculta), and keep the script next to the result:
+
+```
+sculta eval --strict --scene --out meshes/lamp.glb --render lamp.png meshes/lamp.sculta
+kiln inspect meshes/lamp.glb
+```
+
+* Use the file as `"mesh": {"source": "meshes/lamp.glb"}`. It keeps the materials set in Sculta with `mat`, unless the entity sets `material`
+* Z is up in Sculta. In the `.glb` and in Kiln, Y is up, so Sculta's `(x, y, z)` becomes `(x, z, -y)`
+* `kiln inspect` prints the size, triangle count, and materials of a mesh file
+* `.gltf`, `.fbx`, and `.obj` files also load. Prefer `.glb`, because an `.obj` file does not say which way is up
+* Meshes and materials reload while the game runs in a window. If a changed file is broken, the last working version stays
+
 ## Shadows
 
 Every light casts shadows unless its `shadows` is false, and every mesh blocks light unless its `casts_shadows` is false.
@@ -124,4 +139,4 @@ end
 
 ## Not available yet
 
-UI images, sliders, toggles, text input, scrolling lists, shared styles, custom fonts, UI in the 3D world, and choosing buttons with the keyboard or a gamepad. Sound, importing mesh files, textures, prefabs, loading another scene from a script, and export.
+UI images, sliders, toggles, text input, scrolling lists, shared styles, custom fonts, UI in the 3D world, and choosing buttons with the keyboard or a gamepad. Sound, textures, prefabs, loading another scene from a script, and export.

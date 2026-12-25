@@ -50,7 +50,7 @@ std::vector<std::string> files_with_suffix(const std::filesystem::path& root,
 Json scene_to_json(const World& world);
 Json entity_to_json(const World& world, Entity entity);
 
-// Checks project.json and every scene and material below the root.
+// Checks project.json and every scene, material, and mesh file below the root.
 Errors validate_project(const std::filesystem::path& root);
 
 }  // namespace kiln

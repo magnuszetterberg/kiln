@@ -76,4 +76,16 @@ int line_at(std::string_view text, size_t offset) {
     return 1 + static_cast<int>(std::count(before.begin(), before.end(), '\n'));
 }
 
+std::string to_string(const Error& error) {
+    std::string text;
+    if (!error.file.empty()) {
+        text += error.file;
+        if (error.line > 0) text += ":" + std::to_string(error.line);
+        text += ": ";
+    }
+    text += "error: " + error.message;
+    if (!error.hint.empty()) text += " (" + error.hint + ")";
+    return text;
+}
+
 }  // namespace kiln

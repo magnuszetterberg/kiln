@@ -7,8 +7,8 @@
 #include <tuple>
 #include <utility>
 
+#include "kiln/assets/geometry.h"
 #include "kiln/core/text.h"
-#include "kiln/render/geometry.h"
 #include "kiln/render/shaders.h"
 #include "kiln/render/shadows.h"
 
@@ -109,7 +109,7 @@ struct Renderer::Impl {
     nvrhi::ShaderHandle make_shader(const ShaderCode& code, nvrhi::ShaderType type) const;
     nvrhi::TextureHandle make_glyph_texture(uint32_t rows) const;
     void make_targets();
-    void upload_meshes();
+    void upload_meshes(const std::vector<std::shared_ptr<const Geometry>>& added);
     void make_passes();
     void bind();
     FrameConstants frame_constants(const RenderScene& scene);
@@ -140,6 +140,8 @@ struct Renderer::Impl {
     nvrhi::BufferHandle vertices;
     nvrhi::BufferHandle indices;
     std::vector<MeshRange> meshes;
+    // The meshes on the GPU after the built-in ones. Kept to notice when the scene's list changes.
+    std::vector<std::shared_ptr<const Geometry>> uploaded_meshes;
     GrowingBuffer instances{structured_buffer("instances", sizeof(GpuInstance)), {}};
     GrowingBuffer materials{structured_buffer("materials", sizeof(GpuMaterial)), {}};
     GrowingBuffer lights{structured_buffer("lights", sizeof(GpuLight)), {}};
@@ -231,10 +233,10 @@ void Renderer::Impl::make_targets() {
     final = make_target("final", nvrhi::Format::SRGBA8_UNORM);
 }
 
-void Renderer::Impl::upload_meshes() {
+void Renderer::Impl::upload_meshes(const std::vector<std::shared_ptr<const Geometry>>& added) {
     Geometry all;
-    for (const std::string& name : builtin_meshes()) {
-        const Geometry mesh = make_builtin_mesh(name);
+    meshes.clear();
+    const auto add = [&](const Geometry& mesh) {
         Bounds bounds{glm::vec3(INFINITY), glm::vec3(-INFINITY)};
         for (const Vertex& vertex : mesh.vertices) {
             bounds.low = glm::min(bounds.low, vertex.position);
@@ -245,7 +247,9 @@ void Renderer::Impl::upload_meshes() {
                           static_cast<int32_t>(all.vertices.size()), bounds});
         all.vertices.insert(all.vertices.end(), mesh.vertices.begin(), mesh.vertices.end());
         all.indices.insert(all.indices.end(), mesh.indices.begin(), mesh.indices.end());
-    }
+    };
+    for (const std::string& name : builtin_meshes()) add(make_builtin_mesh(name));
+    for (const std::shared_ptr<const Geometry>& mesh : added) add(*mesh);
     nvrhi::BufferDesc vertex_desc = structured_buffer("vertices", sizeof(Vertex));
     vertex_desc.byteSize = all.vertices.size() * sizeof(Vertex);
     vertices = rhi->createBuffer(vertex_desc);
@@ -257,11 +261,9 @@ void Renderer::Impl::upload_meshes() {
     index_desc.keepInitialState = true;
     indices = rhi->createBuffer(index_desc);
 
-    commands->open();
     commands->writeBuffer(vertices, all.vertices.data(), vertex_desc.byteSize);
     commands->writeBuffer(indices, all.indices.data(), index_desc.byteSize);
-    commands->close();
-    rhi->executeCommandList(commands);
+    uploaded_meshes = added;
 }
 
 void Renderer::Impl::make_passes() {
@@ -424,6 +426,11 @@ FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
 }
 
 void Renderer::Impl::upload_scene(const RenderScene& scene) {
+    bool replaced = false;
+    if (meshes.empty() || uploaded_meshes != scene.meshes) {
+        upload_meshes(scene.meshes);
+        replaced = true;
+    }
     const auto mirrored = [](const RenderScene::Instance& instance) {
         return glm::determinant(glm::mat3(instance.world)) < 0.0f;
     };
@@ -503,7 +510,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene) {
     }
 
     draws.upload(rhi, commands, arguments);
-    bool replaced = instances.upload(rhi, commands, gpu_instances);
+    replaced = instances.upload(rhi, commands, gpu_instances) || replaced;
     replaced = materials.upload(rhi, commands, gpu_materials) || replaced;
     replaced = lights.upload(rhi, commands, gpu_lights) || replaced;
     replaced = quads.upload(rhi, commands, scene.ui) || replaced;
@@ -614,7 +621,6 @@ Result<std::unique_ptr<Renderer>> Renderer::create(GpuDevice& device, uint32_t w
     auto impl = std::make_unique<Impl>(device, width, height);
     impl->commands = impl->rhi->createCommandList();
     impl->make_targets();
-    impl->upload_meshes();
     impl->make_passes();
     for (const Pass& pass : impl->passes) {
         if (!pass.pipeline) {

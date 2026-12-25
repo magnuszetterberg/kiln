@@ -3,8 +3,10 @@
 #include <cstdint>
 #include <filesystem>
 #include <glm/glm.hpp>
+#include <memory>
 #include <vector>
 
+#include "kiln/assets/asset_cache.h"
 #include "kiln/core/result.h"
 #include "kiln/scene/project.h"
 #include "kiln/scene/world.h"
@@ -16,7 +18,7 @@ namespace kiln {
 struct RenderScene {
     struct Instance {
         glm::mat4 world{1.0f};
-        uint32_t mesh = 0;      // index into builtin_meshes()
+        uint32_t mesh = 0;      // index into builtin_meshes(), continuing into meshes
         uint32_t material = 0;  // index into materials
         bool casts_shadows = true;
     };
@@ -31,6 +33,7 @@ struct RenderScene {
     glm::vec3 environment{0.0f};
     float occlusion_radius = 0.0f;
     std::vector<Instance> instances;
+    std::vector<std::shared_ptr<const Geometry>> meshes;
     std::vector<Material> materials;
     std::vector<LightSource> lights;
     std::vector<UiQuad> ui;
@@ -38,9 +41,8 @@ struct RenderScene {
     const GlyphAtlas* glyphs = nullptr;
 };
 
-// Draws the UI for a screen of this size. Fails if there is no camera or a material cannot be
-// loaded.
-RenderScene extract_render_scene(const World& world, const std::filesystem::path& root, Ui& ui,
-                                 glm::vec2 screen, Errors& errors);
+// Draws the UI for a screen of this size. Fails if there is no camera or a file cannot be loaded.
+RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui, glm::vec2 screen,
+                                 Errors& errors);
 
 }  // namespace kiln

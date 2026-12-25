@@ -57,12 +57,14 @@ endforeach()
 add_library(kiln STATIC
     ${KILN_SHADER_HEADERS}
     ${KILN_FONT_HEADERS}
+    src/kiln/assets/asset_cache.cpp
+    src/kiln/assets/geometry.cpp
+    src/kiln/assets/model.cpp
     src/kiln/cli/cli.cpp
     src/kiln/cli/command.cpp
     src/kiln/cli/render_commands.cpp
     src/kiln/core/json.cpp
     src/kiln/core/text.cpp
-    src/kiln/render/geometry.cpp
     src/kiln/render/gpu_device.cpp
     src/kiln/render/image_io.cpp
     src/kiln/platform/window.cpp
@@ -87,7 +89,7 @@ add_library(kiln STATIC
     $<IF:$<BOOL:${WIN32}>,src/kiln/platform/dynamic_library_windows.cpp,src/kiln/platform/dynamic_library_posix.cpp>)
 target_include_directories(kiln PUBLIC src PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_compile_definitions(kiln PUBLIC GLM_FORCE_DEPTH_ZERO_TO_ONE)
-target_link_libraries(kiln PUBLIC nvrhi glm::glm json Vulkan::Headers PRIVATE nvrhi_vk stb Jolt lua glfw kiln_warnings ${CMAKE_DL_LIBS})
+target_link_libraries(kiln PUBLIC nvrhi glm::glm json Vulkan::Headers PRIVATE nvrhi_vk stb cgltf ufbx Jolt lua glfw kiln_warnings ${CMAKE_DL_LIBS})
 if(WIN32)
     target_compile_definitions(kiln PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 endif()
@@ -99,6 +101,7 @@ target_link_libraries(kiln_cli PRIVATE kiln kiln_warnings)
 enable_testing()
 add_executable(kiln_tests
     tests/main.cpp
+    tests/assets_test.cpp
     tests/cli_test.cpp
     tests/gpu_device_test.cpp
     tests/renderer_test.cpp
@@ -107,8 +110,9 @@ add_executable(kiln_tests
     tests/ui_test.cpp
     tests/window_test.cpp)
 target_link_libraries(kiln_tests PRIVATE kiln doctest Vulkan::Headers kiln_warnings)
+target_compile_definitions(kiln_tests PRIVATE KILN_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data")
 # One ctest entry per file, so they run in parallel.
-foreach(name cli gpu_device renderer scene simulation ui)
+foreach(name assets cli gpu_device renderer scene simulation ui)
     add_test(NAME ${name} COMMAND kiln_tests --source-file=*${name}_test.cpp)
     set_tests_properties(${name} PROPERTIES TIMEOUT 120 FAIL_REGULAR_EXPRESSION "test cases: +0 ")
 endforeach()
