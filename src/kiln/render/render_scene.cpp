@@ -53,7 +53,7 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
         const auto [own_materials, first_use] =
             model_materials.try_emplace(mesh.source, static_cast<uint32_t>(scene.materials.size()));
         if (first_use) {
-            const std::vector<Material>& own = loaded->model.materials;
+            const std::vector<TexturedMaterial>& own = loaded->model.materials;
             scene.materials.insert(scene.materials.end(), own.begin(), own.end());
         }
         uint32_t index = static_cast<uint32_t>(builtin.size()) + loaded->first_mesh;

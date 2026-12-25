@@ -30,6 +30,12 @@ struct Material {
     float metallic = 0.0f;
     float roughness = 0.5f;
     glm::vec3 emissive{0.0f};
+    std::string base_color_texture;
+    std::string metallic_roughness_texture;
+    std::string normal_texture;
+    std::string emissive_texture;
+    float normal_strength = 1.0f;
+    float tiling = 1.0f;
 };
 
 const StructType& project_type();

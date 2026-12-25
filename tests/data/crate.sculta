@@ -1,0 +1,1 @@
+crate = box(1, 1, 1, z0=0) | unwrap() | mat("wood", color=(1,1,1))

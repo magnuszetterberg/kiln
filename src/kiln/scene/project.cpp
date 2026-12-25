@@ -4,6 +4,7 @@
 #include <string_view>
 
 #include "kiln/assets/model.h"
+#include "kiln/assets/texture.h"
 #include "kiln/core/text.h"
 
 namespace kiln {
@@ -157,6 +158,18 @@ const StructType& material_type() {
                    {.min = 0.0f, .max = 1.0f})
             .field(&Material::emissive, "emissive", "Linear RGB light given off; may exceed 1",
                    {.min = 0.0f})
+            .field(&Material::base_color_texture, "base_color_texture",
+                   "Path of an image, multiplied by base_color. Set that to [1, 1, 1] to see the "
+                   "image as it is")
+            .field(&Material::metallic_roughness_texture, "metallic_roughness_texture",
+                   "Path of an image whose green is multiplied by roughness, and blue by metallic")
+            .field(&Material::normal_texture, "normal_texture",
+                   "Path of a normal map. Green points up in the image, as in glTF and OpenGL")
+            .field(&Material::emissive_texture, "emissive_texture",
+                   "Path of an image, multiplied by emissive")
+            .field(&Material::normal_strength, "normal_strength", "How deep the normal map looks",
+                   {.min = 0.0f})
+            .field(&Material::tiling, "tiling", "How many times the images repeat", {.min = 0.001f})
             .build();
     return type;
 }
@@ -250,7 +263,24 @@ Errors validate_project(const fs::path& root) {
     Errors errors;
     load_project(root, errors);
     for (const std::string& path : files_with_suffix(root, kMaterialSuffix)) {
-        load_material(root / path, errors);
+        const Material material = load_material(root / path, errors);
+        for (const std::string& texture :
+             {material.base_color_texture, material.metallic_roughness_texture,
+              material.normal_texture, material.emissive_texture}) {
+            if (texture.empty()) continue;
+            if (!fs::is_regular_file(root / texture)) {
+                std::vector<std::string> names;
+                for (const std::string& suffix : texture_suffixes()) {
+                    const std::vector<std::string> found = files_with_suffix(root, suffix);
+                    names.insert(names.end(), found.begin(), found.end());
+                }
+                errors.push_back({"image \"" + texture + "\" does not exist",
+                                  suggest(texture, names), (root / path).generic_string()});
+                continue;
+            }
+            const auto loaded = load_texture(root / texture, TextureUse::kData);
+            if (!loaded.ok()) errors.push_back(loaded.error());
+        }
     }
     for (const std::string& suffix : model_suffixes()) {
         for (const std::string& path : files_with_suffix(root, suffix)) {

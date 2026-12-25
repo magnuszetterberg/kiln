@@ -1,9 +1,12 @@
 #include "kiln/render/renderer.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <glm/gtc/matrix_transform.hpp>
+#include <map>
+#include <memory>
 #include <tuple>
 #include <utility>
 
@@ -33,6 +36,8 @@ struct GpuInstance {
 struct GpuMaterial {
     glm::vec4 base_color_metallic;
     glm::vec4 emissive_roughness;
+    glm::uvec4 textures;
+    glm::vec4 scale;
 };
 struct GpuLight {
     glm::vec4 position_range;
@@ -41,6 +46,9 @@ struct GpuLight {
     glm::vec4 cone;
     glm::vec4 shadow;
 };
+
+constexpr uint32_t kMaxTextures = 4096;
+constexpr uint32_t kNoTexture = 0xFFFFFFFF;
 
 struct MeshRange {
     uint32_t index_count;
@@ -108,6 +116,9 @@ struct Renderer::Impl {
     nvrhi::TextureHandle make_target(const char* name, nvrhi::Format format) const;
     nvrhi::ShaderHandle make_shader(const ShaderCode& code, nvrhi::ShaderType type) const;
     nvrhi::TextureHandle make_glyph_texture(uint32_t rows) const;
+    void make_texture_table();
+    uint32_t texture_slot(const std::shared_ptr<const Texture>& texture);
+    void remove_unused_textures();
     void make_targets();
     void upload_meshes(const std::vector<std::shared_ptr<const Geometry>>& added);
     void make_passes();
@@ -130,6 +141,7 @@ struct Renderer::Impl {
 
     nvrhi::TextureHandle albedo;
     nvrhi::TextureHandle normal;
+    nvrhi::TextureHandle surface_normal;
     nvrhi::TextureHandle depth;
     nvrhi::TextureHandle raw_occlusion;
     nvrhi::TextureHandle occlusion;
@@ -139,6 +151,20 @@ struct Renderer::Impl {
     nvrhi::BufferHandle frame_buffer;
     nvrhi::BufferHandle vertices;
     nvrhi::BufferHandle indices;
+    // Images of materials, all bound at once. Images that go unused for a while are removed.
+    struct MaterialTexture {
+        nvrhi::TextureHandle handle;
+        uint32_t slot = 0;
+        uint64_t last_used = 0;  // frame
+    };
+    std::map<std::shared_ptr<const Texture>, MaterialTexture> textures;
+    std::vector<uint32_t> free_slots;
+    nvrhi::BindingLayoutHandle texture_layout;
+    nvrhi::DescriptorTableHandle texture_table;
+    nvrhi::SamplerHandle material_sampler;
+    uint64_t frame_number = 0;
+    // Signaled when the GPU finishes a frame. The CPU never gets further ahead than this many.
+    std::array<nvrhi::EventQueryHandle, 3> frames_in_flight;
     std::vector<MeshRange> meshes;
     // The meshes on the GPU after the built-in ones. Kept to notice when the scene's list changes.
     std::vector<std::shared_ptr<const Geometry>> uploaded_meshes;
@@ -226,11 +252,76 @@ void Renderer::Impl::make_targets() {
     glyphs = make_glyph_texture(1);
     albedo = make_target("albedo", nvrhi::Format::SRGBA8_UNORM);
     normal = make_target("normal", nvrhi::Format::RGBA16_SNORM);
+    surface_normal = make_target("surface normal", nvrhi::Format::RG16_SNORM);
     depth = make_target("depth", nvrhi::Format::D32);
     raw_occlusion = make_target("raw occlusion", nvrhi::Format::RGBA8_UNORM);
     occlusion = make_target("occlusion", nvrhi::Format::RGBA8_UNORM);
     hdr = make_target("hdr", nvrhi::Format::RGBA16_FLOAT);
     final = make_target("final", nvrhi::Format::SRGBA8_UNORM);
+}
+
+void Renderer::Impl::make_texture_table() {
+    nvrhi::BindlessLayoutDesc layout;
+    layout.visibility = nvrhi::ShaderType::Pixel;
+    layout.maxCapacity = kMaxTextures;
+    layout.addRegisterSpace(nvrhi::BindingLayoutItem::Texture_SRV(0));
+    texture_layout = rhi->createBindlessLayout(layout);
+    texture_table = rhi->createDescriptorTable(texture_layout);
+    for (uint32_t slot = kMaxTextures; slot > 0; --slot) free_slots.push_back(slot - 1);
+
+    nvrhi::SamplerDesc sampler;
+    sampler.setAllFilters(true);
+    sampler.setAllAddressModes(nvrhi::SamplerAddressMode::Wrap);
+    sampler.maxAnisotropy = 8.0f;
+    material_sampler = rhi->createSampler(sampler);
+}
+
+uint32_t Renderer::Impl::texture_slot(const std::shared_ptr<const Texture>& texture) {
+    if (texture == nullptr) return kNoTexture;
+    const auto found = textures.find(texture);
+    if (found != textures.end()) {
+        found->second.last_used = frame_number;
+        return found->second.slot;
+    }
+    if (free_slots.empty()) return kNoTexture;
+
+    nvrhi::TextureDesc desc;
+    desc.width = texture->width;
+    desc.height = texture->height;
+    desc.mipLevels = static_cast<uint32_t>(texture->levels.size());
+    desc.format = texture->use == TextureUse::kColor ? nvrhi::Format::SRGBA8_UNORM
+                                                     : nvrhi::Format::RGBA8_UNORM;
+    desc.debugName = "material image";
+    desc.initialState = nvrhi::ResourceStates::ShaderResource;
+    desc.keepInitialState = true;
+    const nvrhi::TextureHandle handle = rhi->createTexture(desc);
+    if (!handle) return kNoTexture;
+    for (uint32_t level = 0; level < desc.mipLevels; ++level) {
+        const size_t row = size_t{std::max(texture->width >> level, 1u)} * 4;
+        commands->writeTexture(handle, 0, level, texture->levels[level].data(), row);
+    }
+    // Images in the table are not tracked, so they must be made readable by hand.
+    commands->setTextureState(handle, nvrhi::AllSubresources,
+                              nvrhi::ResourceStates::ShaderResource);
+    commands->commitBarriers();
+    const uint32_t slot = free_slots.back();
+    free_slots.pop_back();
+    rhi->writeDescriptorTable(texture_table, nvrhi::BindingSetItem::Texture_SRV(slot, handle));
+    textures[texture] = {handle, slot, frame_number};
+    return slot;
+}
+
+void Renderer::Impl::remove_unused_textures() {
+    // Long enough that no frame still being drawn can use them.
+    constexpr uint64_t kFramesToKeep = 300;
+    for (auto entry = textures.begin(); entry != textures.end();) {
+        if (entry->second.last_used + kFramesToKeep < frame_number) {
+            free_slots.push_back(entry->second.slot);
+            entry = textures.erase(entry);
+        } else {
+            ++entry;
+        }
+    }
 }
 
 void Renderer::Impl::upload_meshes(const std::vector<std::shared_ptr<const Geometry>>& added) {
@@ -283,7 +374,7 @@ void Renderer::Impl::make_passes() {
     using Item = nvrhi::BindingLayoutItem;
     const std::vector<Item> inputs[kPassCount] = {
         {Item::VolatileConstantBuffer(0), Item::StructuredBuffer_SRV(0),
-         Item::StructuredBuffer_SRV(1), Item::StructuredBuffer_SRV(2)},
+         Item::StructuredBuffer_SRV(1), Item::StructuredBuffer_SRV(2), Item::Sampler(0)},
         {Item::PushConstants(0, sizeof(uint32_t)), Item::StructuredBuffer_SRV(0),
          Item::StructuredBuffer_SRV(1), Item::StructuredBuffer_SRV(2)},
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1)},
@@ -291,7 +382,8 @@ void Renderer::Impl::make_passes() {
          Item::Texture_SRV(2)},
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1),
          Item::Texture_SRV(2), Item::StructuredBuffer_SRV(3), Item::Texture_SRV(4),
-         Item::StructuredBuffer_SRV(5), Item::Texture_SRV(6), Item::Sampler(0)},
+         Item::StructuredBuffer_SRV(5), Item::Texture_SRV(6), Item::Texture_SRV(7),
+         Item::Sampler(0)},
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0)},
         {Item::VolatileConstantBuffer(0), Item::StructuredBuffer_SRV(0), Item::Texture_SRV(1)},
     };
@@ -300,6 +392,7 @@ void Renderer::Impl::make_passes() {
             .addColorAttachment(albedo)
             .addColorAttachment(normal)
             .addColorAttachment(hdr)
+            .addColorAttachment(surface_normal)
             .setDepthAttachment(depth),
         shadow_framebuffers[0]->getDesc(),
         nvrhi::FramebufferDesc().addColorAttachment(raw_occlusion),
@@ -333,6 +426,7 @@ void Renderer::Impl::make_passes() {
             desc.PS = make_shader(pixel_code[i], nvrhi::ShaderType::Pixel);
         }
         desc.bindingLayouts = {pass.layout};
+        if (i == kGbuffer) desc.bindingLayouts.push_back(texture_layout);
         nvrhi::RenderState& state = desc.renderState;
         state.rasterState.cullMode = nvrhi::RasterCullMode::None;
         state.depthStencilState.depthTestEnable = false;
@@ -377,19 +471,19 @@ void Renderer::Impl::bind() {
     const std::vector<Item> resources[kPassCount] = {
         {Item::ConstantBuffer(0, frame_buffer), Item::StructuredBuffer_SRV(0, vertices),
          Item::StructuredBuffer_SRV(1, instances.handle),
-         Item::StructuredBuffer_SRV(2, materials.handle)},
+         Item::StructuredBuffer_SRV(2, materials.handle), Item::Sampler(0, material_sampler)},
         {Item::PushConstants(0, sizeof(uint32_t)), Item::StructuredBuffer_SRV(0, vertices),
          Item::StructuredBuffer_SRV(1, instances.handle),
          Item::StructuredBuffer_SRV(2, shadow_views.handle)},
-        {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, normal),
+        {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, surface_normal),
          Item::Texture_SRV(1, depth)},
-        {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, normal),
+        {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, surface_normal),
          Item::Texture_SRV(1, depth), Item::Texture_SRV(2, raw_occlusion)},
         {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, albedo),
          Item::Texture_SRV(1, normal), Item::Texture_SRV(2, depth),
          Item::StructuredBuffer_SRV(3, lights.handle), Item::Texture_SRV(4, shadow_maps),
          Item::StructuredBuffer_SRV(5, shadow_views.handle), Item::Texture_SRV(6, occlusion),
-         Item::Sampler(0, shadow_sampler)},
+         Item::Texture_SRV(7, surface_normal), Item::Sampler(0, shadow_sampler)},
         {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, hdr)},
         {Item::ConstantBuffer(0, frame_buffer), Item::StructuredBuffer_SRV(0, quads.handle),
          Item::Texture_SRV(1, glyphs)},
@@ -491,10 +585,16 @@ void Renderer::Impl::upload_scene(const RenderScene& scene) {
     shadow_view_count = static_cast<uint32_t>(shadows.views.size());
 
     std::vector<GpuMaterial> gpu_materials;
-    for (const Material& material : scene.materials) {
+    for (const TexturedMaterial& material : scene.materials) {
+        glm::uvec4 slots;
+        for (size_t i = 0; i < material.textures.size(); ++i) {
+            slots[static_cast<int>(i)] = texture_slot(material.textures[i]);
+        }
         gpu_materials.push_back({glm::vec4(material.base_color, material.metallic),
-                                 glm::vec4(material.emissive, material.roughness)});
+                                 glm::vec4(material.emissive, material.roughness), slots,
+                                 glm::vec4(material.normal_strength, material.tiling, 0, 0)});
     }
+    remove_unused_textures();
     std::vector<GpuLight> gpu_lights;
     for (size_t i = 0; i < scene.lights.size(); ++i) {
         const auto& [light, position, direction] = scene.lights[i];
@@ -531,6 +631,7 @@ nvrhi::GraphicsState Renderer::Impl::pass_state(PassIndex index) const {
     state.pipeline = pass.pipeline;
     state.framebuffer = pass.framebuffer;
     state.bindings = {pass.bindings};
+    if (index == kGbuffer) state.bindings.push_back(texture_table);
     state.viewport.addViewportAndScissorRect(
         nvrhi::Viewport(static_cast<float>(width), static_cast<float>(height)));
     return state;
@@ -560,6 +661,7 @@ void Renderer::Impl::draw_meshes() {
     const nvrhi::Color zero(0.0f);
     commands->clearTextureFloat(albedo, nvrhi::AllSubresources, zero);
     commands->clearTextureFloat(normal, nvrhi::AllSubresources, zero);
+    commands->clearTextureFloat(surface_normal, nvrhi::AllSubresources, zero);
     commands->clearTextureFloat(hdr, nvrhi::AllSubresources, zero);
     commands->clearDepthStencilTexture(depth, nvrhi::AllSubresources, true, 0.0f, false, 0);
 
@@ -620,7 +722,9 @@ Result<std::unique_ptr<Renderer>> Renderer::create(GpuDevice& device, uint32_t w
     }
     auto impl = std::make_unique<Impl>(device, width, height);
     impl->commands = impl->rhi->createCommandList();
+    for (auto& query : impl->frames_in_flight) query = impl->rhi->createEventQuery();
     impl->make_targets();
+    impl->make_texture_table();
     impl->make_passes();
     for (const Pass& pass : impl->passes) {
         if (!pass.pipeline) {
@@ -633,6 +737,10 @@ Result<std::unique_ptr<Renderer>> Renderer::create(GpuDevice& device, uint32_t w
 
 void Renderer::render(const RenderScene& scene) {
     Impl& r = *impl_;
+    nvrhi::IEventQuery* finished = r.frames_in_flight[r.frame_number % r.frames_in_flight.size()];
+    // Returns at once if the query was never used.
+    r.rhi->waitEventQuery(finished);
+    r.rhi->resetEventQuery(finished);
     r.commands->open();
     const FrameConstants frame = r.frame_constants(scene);
     r.commands->writeBuffer(r.frame_buffer, &frame, sizeof(frame));
@@ -656,6 +764,8 @@ void Renderer::render(const RenderScene& scene) {
     }
     r.commands->close();
     r.rhi->executeCommandList(r.commands);
+    r.rhi->setEventQuery(finished, nvrhi::CommandQueue::Graphics);
+    ++r.frame_number;
     r.rhi->runGarbageCollection();
 }
 

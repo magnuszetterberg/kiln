@@ -432,3 +432,100 @@ TEST_CASE_FIXTURE(Fixture, "meshes can be added, replaced, and removed while run
     scene.instances = {{glm::mat4(1.0f), kCube, 0}};
     CHECK(draw("depth").at(kCenter, kCenter, 0) == doctest::Approx(2.5).epsilon(0.0001));
 }
+
+namespace {
+
+std::shared_ptr<const kiln::Texture> one_color(glm::u8vec4 color, kiln::TextureUse use) {
+    std::vector<uint8_t> pixels;
+    for (int i = 0; i < 16; ++i) pixels.insert(pixels.end(), {color.r, color.g, color.b, color.a});
+    return kiln::make_texture(4, 4, std::move(pixels), use);
+}
+
+}  // namespace
+
+TEST_CASE_FIXTURE(Fixture, "images appear the right way up, and tile") {
+    // Red at the top left, green at the top right, and blue below.
+    std::vector<uint8_t> pixels(64 * 64 * 4, 255);
+    for (size_t i = 0; i < 64 * 64; ++i) {
+        const bool top = i / 64 < 32;
+        const bool left = i % 64 < 32;
+        pixels[i * 4] = top && left ? 255 : 0;
+        pixels[i * 4 + 1] = top && !left ? 255 : 0;
+        pixels[i * 4 + 2] = top ? 0 : 255;
+    }
+    scene.materials[0].base_color = glm::vec3(1.0f);
+    scene.materials[0].textures[kiln::TexturedMaterial::kBaseColor] =
+        kiln::make_texture(64, 64, pixels, kiln::TextureUse::kColor);
+    scene.instances = {{glm::mat4(1.0f), kCube, 0}};
+    // The front of the cube covers about 22 pixels in the middle.
+    const auto color = [](const kiln::FloatImage& image, uint32_t x, uint32_t y) {
+        return glm::vec3(image.at(x, y, 0), image.at(x, y, 1), image.at(x, y, 2));
+    };
+    const kiln::FloatImage once = draw("albedo");
+    CHECK(color(once, kCenter - 5, kCenter - 5) == glm::vec3(1, 0, 0));
+    CHECK(color(once, kCenter + 5, kCenter - 5) == glm::vec3(0, 1, 0));
+    CHECK(color(once, kCenter - 5, kCenter + 5) == glm::vec3(0, 0, 1));
+    scene.materials[0].tiling = 2.0f;
+    const kiln::FloatImage twice = draw("albedo");
+    CHECK(twice.at(kCenter - 8, kCenter - 8, 0) > 0.9f);
+    CHECK(twice.at(kCenter - 3, kCenter - 8, 1) > 0.9f);
+    CHECK(twice.at(kCenter + 3, kCenter - 8, 0) > 0.9f);
+}
+
+TEST_CASE_FIXTURE(Fixture, "every image changes its own part of the material") {
+    using Slot = kiln::TexturedMaterial;
+    kiln::TexturedMaterial& material = scene.materials[0];
+    material.base_color = glm::vec3(1.0f);
+    material.metallic = 1.0f;
+    material.roughness = 1.0f;
+    material.emissive = glm::vec3(2.0f);
+    material.textures[Slot::kBaseColor] = one_color({128, 128, 128, 255}, kiln::TextureUse::kColor);
+    material.textures[Slot::kMetallicRoughness] =
+        one_color({0, 102, 51, 255}, kiln::TextureUse::kData);
+    material.textures[Slot::kEmissive] = one_color({255, 0, 0, 255}, kiln::TextureUse::kColor);
+    scene.instances = {{glm::mat4(1.0f), kCube, 0}};
+    const kiln::FloatImage albedo = draw("albedo");
+    CHECK(albedo.at(kCenter, kCenter, 0) == doctest::Approx(128.0 / 255.0).epsilon(0.005));
+    CHECK(albedo.at(kCenter, kCenter, 3) == doctest::Approx(0.2).epsilon(0.02));
+    CHECK(draw("normal").at(kCenter, kCenter, 3) == doctest::Approx(0.4).epsilon(0.01));
+    CHECK(draw("hdr").at(kCenter, kCenter, 0) == doctest::Approx(2.0));
+    CHECK(draw("hdr").at(kCenter, kCenter, 1) == 0.0f);
+}
+
+TEST_CASE_FIXTURE(Fixture,
+                  "normal maps tilt right with red and up with green, also when mirrored") {
+    auto& image = scene.materials[0].textures[kiln::TexturedMaterial::kNormal];
+    const auto normal = [&](float mirror) {
+        const glm::mat4 world = glm::scale(glm::mat4(1.0f), glm::vec3(mirror, 1, 1));
+        scene.instances = {{world, kCube, 0}};
+        const kiln::FloatImage result = draw("normal");
+        return glm::vec3(result.at(kCenter, kCenter, 0), result.at(kCenter, kCenter, 1),
+                         result.at(kCenter, kCenter, 2));
+    };
+    image = one_color({128, 128, 255, 255}, kiln::TextureUse::kNormal);
+    CHECK(glm::distance(normal(1.0f), glm::vec3(0, 0, 1)) < 0.01f);
+    image = one_color({218, 128, 218, 255}, kiln::TextureUse::kNormal);
+    CHECK(glm::distance(normal(1.0f), glm::vec3(0.7071f, 0, 0.7071f)) < 0.01f);
+    CHECK(glm::distance(normal(-1.0f), glm::vec3(-0.7071f, 0, 0.7071f)) < 0.01f);
+    image = one_color({128, 218, 218, 255}, kiln::TextureUse::kNormal);
+    CHECK(glm::distance(normal(1.0f), glm::vec3(0, 0.7071f, 0.7071f)) < 0.01f);
+    CHECK(glm::distance(normal(-1.0f), glm::vec3(0, 0.7071f, 0.7071f)) < 0.01f);
+    scene.materials[0].normal_strength = 0.0f;
+    CHECK(glm::distance(normal(1.0f), glm::vec3(0, 0, 1)) < 0.01f);
+}
+
+TEST_CASE_FIXTURE(Fixture, "images can be swapped every frame") {
+    scene.materials[0].base_color = glm::vec3(1.0f);
+    scene.instances = {{glm::mat4(1.0f), kCube, 0}};
+    for (int i = 0; i < 700; ++i) {
+        const uint8_t value = static_cast<uint8_t>(i % 256);
+        scene.materials[0].textures[kiln::TexturedMaterial::kBaseColor] =
+            one_color({value, 0, 0, 255}, kiln::TextureUse::kColor);
+        if (i % 100 != 99) {
+            renderer->render(scene);
+        } else {
+            CHECK(draw("albedo").at(kCenter, kCenter, 0) ==
+                  doctest::Approx(value / 255.0).epsilon(0.01));
+        }
+    }
+}

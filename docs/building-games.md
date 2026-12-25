@@ -95,6 +95,23 @@ kiln inspect meshes/lamp.glb
 * `.gltf`, `.fbx`, and `.obj` files also load. Prefer `.glb`, because an `.obj` file does not say which way is up
 * Meshes and materials reload while the game runs in a window. If a changed file is broken, the last working version stays
 
+## Images
+
+A material can use `.png`, `.jpg`, `.tga`, and `.bmp` files:
+
+```json
+{"base_color": [1, 1, 1], "roughness": 1, "tiling": 4,
+ "base_color_texture": "images/brick.png",
+ "normal_texture": "images/brick_normal.png",
+ "metallic_roughness_texture": "images/brick_rough.png"}
+```
+
+* Images are multiplied by the matching values, so set `base_color` and `roughness` to 1 to see them unchanged. `emissive_texture` shows nothing while `emissive` is 0
+* `metallic_roughness_texture` has roughness in green and metallic in blue, as in glTF
+* Green in a normal map points up. If bumps look like dents, flip its green channel
+* The built-in meshes have UVs. In Sculta, add `| unwrap()` to a part that uses images
+* Images inside `.glb` files load by themselves
+
 ## Shadows
 
 Every light casts shadows unless its `shadows` is false, and every mesh blocks light unless its `casts_shadows` is false.
@@ -139,4 +156,4 @@ end
 
 ## Not available yet
 
-UI images, sliders, toggles, text input, scrolling lists, shared styles, custom fonts, UI in the 3D world, and choosing buttons with the keyboard or a gamepad. Sound, textures, prefabs, loading another scene from a script, and export.
+UI images, sliders, toggles, text input, scrolling lists, shared styles, custom fonts, UI in the 3D world, and choosing buttons with the keyboard or a gamepad. Sound, transparency, prefabs, loading another scene from a script, and export.

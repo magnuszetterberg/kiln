@@ -1,13 +1,14 @@
 #version 460
 #extension GL_GOOGLE_include_directive : require
 #extension GL_EXT_samplerless_texture_functions : require
+#include "directions.glsl"
 #include "frame.glsl"
 
 // How much of the surroundings each point sees, found by searching the depth buffer (visibility
 // bitmask, Therrien et al. 2023). The space above a point is cut into slices that contain the view
 // direction. Each slice is an arc of 32 sectors, and nearby surfaces cover some of them.
 
-layout(set = 0, binding = 0) uniform texture2D normal_roughness;
+layout(set = 0, binding = 0) uniform texture2D surface_normals;
 layout(set = 0, binding = 1) uniform texture2D depth_buffer;
 layout(location = 0) out vec4 out_visibility;
 
@@ -30,7 +31,7 @@ void main() {
         return;
     }
     const vec3 position = world_position(gl_FragCoord.xy, depth);
-    const vec3 normal = normalize(texelFetch(normal_roughness, pixel, 0).xyz);
+    const vec3 normal = decode_direction(texelFetch(surface_normals, pixel, 0).rg);
     const vec3 view = normalize(frame.camera_position.xyz - position);
     const vec3 right = frame.camera_right_occlusion_radius.xyz;
     const vec3 up = frame.camera_up_pixel_scale.xyz;

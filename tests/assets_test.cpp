@@ -1,11 +1,14 @@
 #include <doctest/doctest.h>
 
 #include <chrono>
+#include <cmath>
 #include <filesystem>
 #include <string>
 
 #include "kiln/assets/asset_cache.h"
 #include "kiln/assets/model.h"
+#include "kiln/assets/tangents.h"
+#include "kiln/assets/texture.h"
 #include "kiln/core/text.h"
 #include "temp_folder.h"
 
@@ -164,4 +167,82 @@ TEST_CASE("validation finds unusable mesh files and wrong mesh names") {
     CHECK(validate("notes.txt").size() == 1);
     write("lamp.glb", "hello");
     CHECK(validate("cube").size() == 1);
+}
+
+TEST_CASE("smaller versions of an image average light, numbers, and directions") {
+    // Half black and half white: the light is half as bright, which is 188 in sRGB.
+    const std::vector<uint8_t> stripes = {0, 0, 0, 255, 255, 255, 255, 255};
+    const auto color = kiln::make_texture(2, 1, stripes, kiln::TextureUse::kColor);
+    REQUIRE(color->levels.size() == 2);
+    CHECK(color->levels[1][0] == 188);
+    CHECK(kiln::make_texture(2, 1, stripes, kiln::TextureUse::kData)->levels[1][0] == 128);
+
+    // Two directions 90 degrees apart: the average points between them and is 0.707 long.
+    const std::vector<uint8_t> bumps = {218, 128, 218, 0, 37, 128, 218, 0};
+    const auto normal = kiln::make_texture(2, 1, bumps, kiln::TextureUse::kNormal);
+    CHECK(normal->levels[0][3] == 255);
+    CHECK(std::abs(normal->levels[1][0] - 128) <= 1);
+    CHECK(normal->levels[1][2] == 255);
+    CHECK(std::abs(normal->levels[1][3] - 180) <= 1);
+
+    const auto uneven =
+        kiln::make_texture(5, 3, std::vector<uint8_t>(60, 200), kiln::TextureUse::kColor);
+    REQUIRE(uneven->levels.size() == 3);
+    CHECK(uneven->levels[1].size() == 2 * 1 * 4);
+    CHECK(uneven->levels[2] == std::vector<uint8_t>(4, 200));
+}
+
+TEST_CASE("tangents follow the image across a surface") {
+    for (const char* name : {"cube", "sphere", "plane"}) {
+        CAPTURE(name);
+        const kiln::Geometry mesh = kiln::make_builtin_mesh(name);
+        for (const kiln::Vertex& vertex : mesh.vertices) {
+            CHECK(std::abs(vertex.tangent.w) == 1.0f);
+            CHECK(std::abs(glm::dot(glm::vec3(vertex.tangent), vertex.normal)) < 0.01f);
+        }
+    }
+    kiln::Geometry no_uvs = kiln::make_builtin_mesh("cube");
+    for (kiln::Vertex& vertex : no_uvs.vertices) {
+        vertex.u = vertex.v = 0.0f;
+        vertex.tangent = glm::vec4(0.0f);
+    }
+    kiln::make_tangents(no_uvs);
+    CHECK(no_uvs.vertices[0].tangent == glm::vec4(0.0f));
+}
+
+TEST_CASE("validation finds missing and damaged images") {
+    const TempFolder folder;
+    const auto write = [&](const std::string& name, const std::string& content) {
+        REQUIRE_FALSE(kiln::write_file(folder.path / name, content));
+    };
+    write("a.scene.json", R"({"entities": {}})");
+    write("project.json", R"({"name": "a", "main_scene": "a.scene.json"})");
+    write("a.material.json", R"({"base_color_texture": "stone.png"})");
+    CHECK(kiln::validate_project(folder.path).size() == 1);
+    write("stone.png", "hello");
+    const kiln::Errors damaged = kiln::validate_project(folder.path);
+    REQUIRE(damaged.size() == 1);
+    CHECK(damaged[0].file.ends_with("stone.png"));
+}
+
+TEST_CASE("normal maps are the right way up on imported meshes") {
+    const auto model = kiln::load_model(kData / "crate.glb");
+    REQUIRE(model.ok());
+    const kiln::Geometry& mesh = *model.value().parts.at(0).geometry;
+    for (size_t i = 0; i < mesh.indices.size(); i += 3) {
+        const kiln::Vertex& a = mesh.vertices[mesh.indices[i]];
+        const kiln::Vertex& b = mesh.vertices[mesh.indices[i + 1]];
+        const kiln::Vertex& c = mesh.vertices[mesh.indices[i + 2]];
+        const glm::vec3 ab = b.position - a.position;
+        const glm::vec3 ac = c.position - a.position;
+        const glm::vec2 ab_uv(b.u - a.u, b.v - a.v);
+        const glm::vec2 ac_uv(c.u - a.u, c.v - a.v);
+        const float area = ab_uv.x * ac_uv.y - ac_uv.x * ab_uv.y;
+        REQUIRE(area != 0.0f);
+        const glm::vec3 right = (ab * ac_uv.y - ac * ab_uv.y) / area;
+        const glm::vec3 down = (ac * ab_uv.x - ab * ac_uv.x) / area;
+        const glm::vec3 tangent(a.tangent);
+        CHECK(glm::dot(tangent, right) > 0.0f);
+        CHECK(glm::dot(glm::cross(a.normal, tangent) * a.tangent.w, down) < 0.0f);
+    }
 }

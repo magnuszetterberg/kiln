@@ -60,6 +60,8 @@ add_library(kiln STATIC
     src/kiln/assets/asset_cache.cpp
     src/kiln/assets/geometry.cpp
     src/kiln/assets/model.cpp
+    src/kiln/assets/tangents.cpp
+    src/kiln/assets/texture.cpp
     src/kiln/cli/cli.cpp
     src/kiln/cli/command.cpp
     src/kiln/cli/render_commands.cpp
@@ -89,7 +91,7 @@ add_library(kiln STATIC
     $<IF:$<BOOL:${WIN32}>,src/kiln/platform/dynamic_library_windows.cpp,src/kiln/platform/dynamic_library_posix.cpp>)
 target_include_directories(kiln PUBLIC src PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_compile_definitions(kiln PUBLIC GLM_FORCE_DEPTH_ZERO_TO_ONE)
-target_link_libraries(kiln PUBLIC nvrhi glm::glm json Vulkan::Headers PRIVATE nvrhi_vk stb cgltf ufbx Jolt lua glfw kiln_warnings ${CMAKE_DL_LIBS})
+target_link_libraries(kiln PUBLIC nvrhi glm::glm json Vulkan::Headers PRIVATE nvrhi_vk stb cgltf mikktspace ufbx Jolt lua glfw kiln_warnings ${CMAKE_DL_LIBS})
 if(WIN32)
     target_compile_definitions(kiln PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 endif()

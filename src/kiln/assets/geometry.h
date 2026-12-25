@@ -7,14 +7,17 @@
 
 namespace kiln {
 
-// Matches the vertex layout in gbuffer.vert.
+// Matches the vertex layout in gbuffer.vert and shadow.vert.
 struct Vertex {
     glm::vec3 position;
     float u;
     glm::vec3 normal;
     float v;
+    // The direction of U on the surface, and 1 or -1 for which side the direction up in the image
+    // is on. All zero without UVs.
+    glm::vec4 tangent{0.0f};
 };
-static_assert(sizeof(Vertex) == 32);
+static_assert(sizeof(Vertex) == 48);
 
 // Triangles are counter-clockwise seen from the front.
 struct Geometry {

@@ -49,6 +49,9 @@ target_include_directories(ufbx SYSTEM PUBLIC ufbx)
 add_library(cgltf STATIC EXCLUDE_FROM_ALL cgltf/cgltf_impl.c)
 target_include_directories(cgltf SYSTEM PUBLIC cgltf)
 
+add_library(mikktspace STATIC EXCLUDE_FROM_ALL mikktspace/mikktspace.c)
+target_include_directories(mikktspace SYSTEM PUBLIC mikktspace)
+
 add_library(doctest INTERFACE)
 target_include_directories(doctest SYSTEM INTERFACE doctest)
 

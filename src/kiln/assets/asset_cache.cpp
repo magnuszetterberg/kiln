@@ -25,7 +25,7 @@ void AssetCache::report(const Errors& found, bool has_working_version, Errors& e
     for (const Error& error : found) messages_.push_back("not reloaded: " + to_string(error));
 }
 
-Material AssetCache::material(const std::string& path, Errors& errors) {
+TexturedMaterial AssetCache::material(const std::string& path, Errors& errors) {
     Entry<Material>& entry = materials_[path];
     if (outdated(path, entry)) {
         Errors found;
@@ -36,7 +36,34 @@ Material AssetCache::material(const std::string& path, Errors& errors) {
             report(found, entry.value != nullptr, errors);
         }
     }
-    return entry.value ? *entry.value : Material{};
+    TexturedMaterial material;
+    if (!entry.value) return material;
+    static_cast<Material&>(material) = *entry.value;
+    const std::pair<TexturedMaterial::Slot, const std::string*> images[] = {
+        {TexturedMaterial::kBaseColor, &material.base_color_texture},
+        {TexturedMaterial::kMetallicRoughness, &material.metallic_roughness_texture},
+        {TexturedMaterial::kNormal, &material.normal_texture},
+        {TexturedMaterial::kEmissive, &material.emissive_texture}};
+    for (const auto& [slot, image] : images) {
+        if (!image->empty()) {
+            material.textures[slot] = texture(*image, texture_use(slot), errors);
+        }
+    }
+    return material;
+}
+
+std::shared_ptr<const Texture> AssetCache::texture(const std::string& path, TextureUse use,
+                                                   Errors& errors) {
+    Entry<std::shared_ptr<const Texture>>& entry = textures_[{path, use}];
+    if (outdated(path, entry)) {
+        const auto loaded = load_texture(root_ / path, use);
+        if (loaded.ok()) {
+            entry.value = std::make_unique<std::shared_ptr<const Texture>>(loaded.value());
+        } else {
+            report({loaded.error()}, entry.value != nullptr, errors);
+        }
+    }
+    return entry.value ? *entry.value : nullptr;
 }
 
 const AssetCache::LoadedModel* AssetCache::model(const std::string& path, Errors& errors) {

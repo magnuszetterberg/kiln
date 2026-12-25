@@ -1,15 +1,24 @@
 #pragma once
 
+#include <array>
 #include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "kiln/assets/geometry.h"
+#include "kiln/assets/texture.h"
 #include "kiln/core/result.h"
 #include "kiln/scene/project.h"
 
 namespace kiln {
+
+// A material with its images. An image is null if the material does not use it.
+struct TexturedMaterial : Material {
+    enum Slot { kBaseColor, kMetallicRoughness, kNormal, kEmissive, kSlotCount };
+    std::array<std::shared_ptr<const Texture>, kSlotCount> textures;
+};
+TextureUse texture_use(TexturedMaterial::Slot slot);
 
 // The contents of a mesh file, with every object moved to its place. Y is up and units are meters.
 struct Model {
@@ -18,7 +27,7 @@ struct Model {
         uint32_t material = 0;  // index into materials
     };
     std::vector<Part> parts;
-    std::vector<Material> materials;
+    std::vector<TexturedMaterial> materials;
 };
 
 // File name endings that load_model reads.

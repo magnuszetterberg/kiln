@@ -74,9 +74,18 @@ int inspect_model(Context& context, const std::string& path) {
             low = glm::min(low, vertex.position);
             high = glm::max(high, vertex.position);
         }
-        parts.push_back(
-            {{"triangles", part.geometry->indices.size() / 3},
-             {"material", write_struct(material_type(), &model.materials[part.material])}});
+        const TexturedMaterial& material = model.materials[part.material];
+        Json entry = {
+            {"triangles", part.geometry->indices.size() / 3},
+            {"material", write_struct(material_type(), static_cast<const Material*>(&material))}};
+        const char* names[] = {"base_color", "metallic_roughness", "normal", "emissive"};
+        for (size_t i = 0; i < material.textures.size(); ++i) {
+            if (const auto& image = material.textures[i]) {
+                entry["images"][names[i]] =
+                    std::to_string(image->width) + "x" + std::to_string(image->height);
+            }
+        }
+        parts.push_back(std::move(entry));
     }
     const auto list = [](glm::vec3 v) {
         return Json::array({number_to_json(v.x), number_to_json(v.y), number_to_json(v.z)});

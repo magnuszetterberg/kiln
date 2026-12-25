@@ -50,6 +50,14 @@ For each feature: what was considered, what was chosen and why, and its known li
 * **Limits:** only what is on screen can occlude. The radius shrinks when the camera is very close to a surface. Some grain remains until there is temporal anti-aliasing
 * **Revisit:** the same search can also gather bounced light
 
+## Material images
+
+* **Chosen:** all images are bound at once in one large table, and each material holds its places in it. Draws stay grouped by mesh, whatever images they use
+* **Smaller versions:** made when loading. Color is averaged as light and not as sRGB values, and normal maps as directions
+* **Normal maps:** MikkTSpace tangents ([Mikkelsen](http://www.mikktspace.com/)), which glTF specifies and baking tools use. Where a pixel covers many bumps, roughness goes up to match (Toksvig 2004, "Mipmapping Normal Maps"), so that shiny bumpy surfaces do not sparkle
+* **Two normals:** the G-buffer also stores the normal without bumps. Shadows and ambient occlusion use that one, because they need the real shape of the surface
+* **Limits:** images are not compressed on the GPU, so they take 4 to 8 times more memory than needed. At most 4096 at once. Only the first UV set is used, and glTF texture transforms are ignored. In .fbx files, metallic and roughness images are ignored
+
 ## Tonemapping
 
 * **Considered:** Khronos PBR Neutral ([specification](https://github.com/KhronosGroup/ToneMapping)), AgX, and GT7 ([SIGGRAPH 2025 course](https://blog.selfshadow.com/publications/s2025-shading-course/pdi/s2025_pbs_pdi_slides.pdf))

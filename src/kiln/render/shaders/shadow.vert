@@ -3,6 +3,7 @@
 struct Vertex {
     vec4 position_u;
     vec4 normal_v;
+    vec4 tangent;
 };
 struct Instance {
     mat4 world;

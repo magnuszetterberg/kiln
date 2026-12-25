@@ -4,6 +4,8 @@
 #include <cmath>
 #include <glm/gtc/constants.hpp>
 
+#include "kiln/assets/tangents.h"
+
 namespace kiln {
 namespace {
 
@@ -66,11 +68,12 @@ Geometry make_sphere() {
 }  // namespace
 
 Geometry make_builtin_mesh(const std::string& name) {
-    if (name == "cube") return make_cube();
-    if (name == "sphere") return make_sphere();
-    Geometry plane;
-    if (name == "plane") add_square(plane, glm::vec3(0.0f), {1, 0, 0}, {0, 0, -1});
-    return plane;
+    Geometry mesh;
+    if (name == "cube") mesh = make_cube();
+    if (name == "sphere") mesh = make_sphere();
+    if (name == "plane") add_square(mesh, glm::vec3(0.0f), {1, 0, 0}, {0, 0, -1});
+    make_tangents(mesh);
+    return mesh;
 }
 
 }  // namespace kiln

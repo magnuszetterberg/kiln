@@ -12,7 +12,8 @@
 
 namespace kiln {
 
-// Keeps the materials and models of a project in memory, and loads a file again when it changes.
+// Keeps the materials, images, and models of a project in memory, and loads a file again when it
+// changes.
 class AssetCache {
 public:
     struct LoadedModel {
@@ -24,7 +25,7 @@ public:
 
     // Paths are relative to the project. A file that breaks while the game runs keeps its last
     // working version, and the problem goes to take_messages.
-    Material material(const std::string& path, Errors& errors);
+    TexturedMaterial material(const std::string& path, Errors& errors);
     // Null if the file cannot be loaded. Valid until the next call with the same path.
     const LoadedModel* model(const std::string& path, Errors& errors);
 
@@ -43,10 +44,12 @@ private:
     // Returns true if the file must be loaded, because it is new or has changed.
     template <typename T>
     bool outdated(const std::string& path, Entry<T>& entry) const;
+    std::shared_ptr<const Texture> texture(const std::string& path, TextureUse use, Errors& errors);
     void report(const Errors& found, bool has_working_version, Errors& errors);
 
     std::filesystem::path root_;
     std::map<std::string, Entry<Material>> materials_;
+    std::map<std::pair<std::string, TextureUse>, Entry<std::shared_ptr<const Texture>>> textures_;
     std::map<std::string, Entry<LoadedModel>> models_;
     std::vector<std::shared_ptr<const Geometry>> meshes_;
     std::vector<std::string> messages_;

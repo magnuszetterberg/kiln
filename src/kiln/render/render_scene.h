@@ -34,7 +34,7 @@ struct RenderScene {
     float occlusion_radius = 0.0f;
     std::vector<Instance> instances;
     std::vector<std::shared_ptr<const Geometry>> meshes;
-    std::vector<Material> materials;
+    std::vector<TexturedMaterial> materials;
     std::vector<LightSource> lights;
     std::vector<UiQuad> ui;
     // Holds the letters used by ui. May be null if there are none.

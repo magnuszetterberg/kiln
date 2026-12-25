@@ -3,6 +3,7 @@
 #extension GL_EXT_samplerless_texture_functions : require
 #include "frame.glsl"
 #include "brdf.glsl"
+#include "directions.glsl"
 
 const uint kDirectional = 0;
 const uint kSpot = 2;
@@ -25,6 +26,7 @@ layout(set = 0, binding = 3, std430) readonly buffer Lights { Light lights[]; };
 layout(set = 0, binding = 4) uniform texture2DArray shadow_maps;
 layout(set = 0, binding = 5, std430) readonly buffer ShadowViews { ShadowView shadow_views[]; };
 layout(set = 0, binding = 6) uniform texture2D occlusion;
+layout(set = 0, binding = 7) uniform texture2D surface_normals;
 layout(set = 0, binding = 128) uniform samplerShadow shadow_sampler;
 
 #include "shadows.glsl"
@@ -83,6 +85,8 @@ void main() {
     const vec4 normal = texelFetch(normal_roughness, pixel, 0);
     Surface surface;
     surface.normal = normalize(normal.xyz);
+    // Without the bumps of a normal map, which do not cast or receive shadows.
+    const vec3 surface_normal = decode_direction(texelFetch(surface_normals, pixel, 0).rg);
     surface.roughness = normal.w;
     surface.diffuse_color = albedo.rgb * (1.0 - albedo.a);
     surface.f0 = mix(vec3(0.04), albedo.rgb, albedo.a);
@@ -105,13 +109,13 @@ void main() {
         vec3 to_light;
         vec3 light = incoming_light(lights[i], position, to_light);
         const float n_dot_l = dot(surface.normal, to_light);
-        if (n_dot_l <= 0.0 || light == vec3(0.0)) continue;
+        if (n_dot_l <= 0.0 || dot(surface_normal, to_light) <= 0.0 || light == vec3(0.0)) continue;
         const vec4 shadow = lights[i].shadow;
         if (shadow.z > 0.0) {
             const bool directional = uint(lights[i].direction_type.w) == kDirectional;
             const vec3 light_position = lights[i].position_range.xyz;
             const ShadowReceiver receiver = ShadowReceiver(
-                position, surface.normal, to_light, light_position,
+                position, surface_normal, to_light, light_position,
                 directional ? 0.0 : distance(light_position, position), uint(shadow.y),
                 uint(shadow.z));
             light *= light_visibility(receiver, shadow.x, gl_FragCoord.xy);

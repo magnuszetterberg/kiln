@@ -4,10 +4,13 @@
 #include <ufbx.h>
 
 #include <algorithm>
+#include <cstdlib>
 #include <glm/gtc/type_ptr.hpp>
 #include <map>
+#include <optional>
 #include <utility>
 
+#include "kiln/assets/tangents.h"
 #include "kiln/core/text.h"
 
 namespace kiln {
@@ -26,6 +29,11 @@ void transform(Geometry& geometry, const glm::mat4& matrix) {
         const glm::vec3 normal = cofactor * vertex.normal * side;
         const float length = glm::length(normal);
         vertex.normal = length > 0.0f ? normal / length : glm::vec3(0, 1, 0);
+        const glm::vec3 tangent = m * glm::vec3(vertex.tangent);
+        const float tangent_length = glm::length(tangent);
+        vertex.tangent = tangent_length > 0.0f
+                             ? glm::vec4(tangent / tangent_length, vertex.tangent.w * side)
+                             : glm::vec4(0.0f);
     }
     if (side < 0.0f) {
         for (size_t i = 0; i + 2 < geometry.indices.size(); i += 3) {
@@ -125,11 +133,14 @@ std::string read_primitive(const cgltf_primitive& primitive, Geometry& geometry)
         }
     }
     if (normal.empty()) make_flat_normals(geometry);
+    // Tangents in the file are ignored. Not every tool agrees on which side is up in the image, and
+    // the wrong side turns bumps into dents.
+    make_tangents(geometry);
     return {};
 }
 
-Material read_material(const cgltf_material& source) {
-    Material material;
+TexturedMaterial read_material(const cgltf_material& source) {
+    TexturedMaterial material;
     const cgltf_pbr_metallic_roughness& pbr = source.pbr_metallic_roughness;
     // glTF's defaults, for a material without this block.
     material.base_color = glm::vec3(1.0f);
@@ -145,6 +156,63 @@ Material read_material(const cgltf_material& source) {
         material.emissive *= source.emissive_strength.emissive_strength;
     }
     return material;
+}
+
+// Loads the images of a model, each only once for every way it is used.
+class ImageLoader {
+public:
+    explicit ImageLoader(const fs::path& model) : model_(model) {}
+
+    // The key identifies the image. File gives its contents, and is only called the first time.
+    template <typename File>
+    void load(const void* key, TexturedMaterial::Slot slot, TexturedMaterial& material, File file) {
+        const TextureUse use = texture_use(slot);
+        auto [entry, added] = loaded_.try_emplace({key, use});
+        if (added && !error_) {
+            const Result<std::string> content = file();
+            const auto texture = content.ok()
+                                     ? decode_texture(content.value(), use, model_.generic_string())
+                                     : Result<std::shared_ptr<const Texture>>(content.error());
+            if (texture.ok()) {
+                entry->second = texture.value();
+            } else {
+                error_ = texture.error();
+            }
+        }
+        material.textures[slot] = entry->second;
+    }
+    const std::optional<Error>& error() const { return error_; }
+
+private:
+    fs::path model_;
+    std::map<std::pair<const void*, TextureUse>, std::shared_ptr<const Texture>> loaded_;
+    std::optional<Error> error_;
+};
+
+Result<std::string> read_image(const cgltf_image& image, const fs::path& model) {
+    if (image.buffer_view != nullptr) {
+        const auto* data = reinterpret_cast<const char*>(cgltf_buffer_view_data(image.buffer_view));
+        if (data == nullptr) return std::string();
+        return std::string(data, image.buffer_view->size);
+    }
+    std::string uri = image.uri != nullptr ? image.uri : "";
+    if (!uri.starts_with("data:")) {
+        uri.resize(cgltf_decode_uri(uri.data()));
+        return read_file(model.parent_path() / fs::path(uri));
+    }
+    const size_t start = uri.find("base64,");
+    if (start == std::string::npos) return std::string();
+    std::string text = uri.substr(start + 7);
+    while (text.ends_with('=')) text.pop_back();
+    const size_t size = text.size() * 3 / 4;
+    void* decoded = nullptr;
+    const cgltf_options options{};
+    if (cgltf_load_buffer_base64(&options, size, text.c_str(), &decoded) != cgltf_result_success) {
+        return std::string();
+    }
+    std::string bytes(static_cast<const char*>(decoded), size);
+    std::free(decoded);
+    return bytes;
 }
 
 Result<Model> load_gltf(const fs::path& path) {
@@ -176,9 +244,26 @@ Result<Model> load_gltf(const fs::path& path) {
     if (result != cgltf_result_success) return fail(gltf_problem(result), again);
 
     Model model;
+    ImageLoader images(path);
     for (size_t i = 0; i < data->materials_count; ++i) {
-        model.materials.push_back(read_material(data->materials[i]));
+        const cgltf_material& source = data->materials[i];
+        TexturedMaterial& material = model.materials.emplace_back(read_material(source));
+        const cgltf_pbr_metallic_roughness& pbr = source.pbr_metallic_roughness;
+        const std::pair<TexturedMaterial::Slot, const cgltf_texture_view*> views[] = {
+            {TexturedMaterial::kBaseColor, &pbr.base_color_texture},
+            {TexturedMaterial::kMetallicRoughness, &pbr.metallic_roughness_texture},
+            {TexturedMaterial::kNormal, &source.normal_texture},
+            {TexturedMaterial::kEmissive, &source.emissive_texture}};
+        for (const auto& [slot, view] : views) {
+            if (view->texture == nullptr || view->texture->image == nullptr) continue;
+            const cgltf_image& image = *view->texture->image;
+            images.load(&image, slot, material, [&] { return read_image(image, path); });
+        }
+        if (source.normal_texture.texture != nullptr) {
+            material.normal_strength = source.normal_texture.scale;
+        }
     }
+    if (images.error()) return *images.error();
     const uint32_t no_material = static_cast<uint32_t>(model.materials.size());
     model.materials.emplace_back();
 
@@ -231,8 +316,8 @@ glm::vec3 to_glm(ufbx_vec3 v) {
     return {static_cast<float>(v.x), static_cast<float>(v.y), static_cast<float>(v.z)};
 }
 
-Material read_material(const ufbx_material& source) {
-    Material material;
+TexturedMaterial read_material(const ufbx_material& source) {
+    TexturedMaterial material;
     const auto factor = [](const ufbx_material_map& map) {
         return map.has_value ? static_cast<float>(map.value_real) : 1.0f;
     };
@@ -268,12 +353,8 @@ Geometry read_part(const ufbx_mesh& mesh, const ufbx_mesh_part& part) {
             geometry.vertices.push_back(vertex);
         }
     }
-    // Corners that are equal in every way become one vertex.
-    geometry.indices.resize(geometry.vertices.size());
-    const ufbx_vertex_stream stream = {geometry.vertices.data(), geometry.vertices.size(),
-                                       sizeof(Vertex)};
-    geometry.vertices.resize(ufbx_generate_indices(&stream, 1, geometry.indices.data(),
-                                                   geometry.indices.size(), nullptr, nullptr));
+    merge_vertices(geometry);
+    make_tangents(geometry);
     return geometry;
 }
 
@@ -301,9 +382,29 @@ Result<Model> load_fbx_or_obj(const fs::path& path) {
     }
 
     Model model;
-    for (const ufbx_material* material : scene->materials) {
-        model.materials.push_back(read_material(*material));
+    ImageLoader images(path);
+    for (const ufbx_material* source : scene->materials) {
+        TexturedMaterial& material = model.materials.emplace_back(read_material(*source));
+        const std::pair<TexturedMaterial::Slot, const ufbx_material_map*> maps[] = {
+            {TexturedMaterial::kBaseColor, &source->pbr.base_color},
+            {TexturedMaterial::kNormal, &source->pbr.normal_map},
+            {TexturedMaterial::kEmissive, &source->pbr.emission_color}};
+        for (const auto& [slot, map] : maps) {
+            const ufbx_texture* texture = map->texture;
+            if (texture == nullptr || !map->texture_enabled) continue;
+            images.load(texture, slot, material, [&]() -> Result<std::string> {
+                if (texture->content.size > 0) {
+                    return std::string(static_cast<const char*>(texture->content.data),
+                                       texture->content.size);
+                }
+                std::string relative(texture->relative_filename.data,
+                                     texture->relative_filename.length);
+                std::replace(relative.begin(), relative.end(), '\\', '/');
+                return read_file(path.parent_path() / fs::path(relative));
+            });
+        }
     }
+    if (images.error()) return *images.error();
     const uint32_t no_material = static_cast<uint32_t>(model.materials.size());
     model.materials.emplace_back();
     for (const ufbx_node* node : scene->nodes) {
@@ -328,6 +429,11 @@ Result<Model> load_fbx_or_obj(const fs::path& path) {
 }
 
 }  // namespace
+
+TextureUse texture_use(TexturedMaterial::Slot slot) {
+    if (slot == TexturedMaterial::kNormal) return TextureUse::kNormal;
+    return slot == TexturedMaterial::kMetallicRoughness ? TextureUse::kData : TextureUse::kColor;
+}
 
 const std::vector<std::string>& model_suffixes() {
     static const std::vector<std::string> suffixes = {".glb", ".gltf", ".fbx", ".obj"};

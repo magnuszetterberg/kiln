@@ -46,6 +46,8 @@ constexpr Feature<Vulkan12> kFeatures12[] = {
     {&Vulkan12::descriptorIndexing, "descriptorIndexing"},
     {&Vulkan12::runtimeDescriptorArray, "runtimeDescriptorArray"},
     {&Vulkan12::descriptorBindingPartiallyBound, "descriptorBindingPartiallyBound"},
+    {&Vulkan12::descriptorBindingUpdateUnusedWhilePending,
+     "descriptorBindingUpdateUnusedWhilePending"},
     {&Vulkan12::descriptorBindingVariableDescriptorCount,
      "descriptorBindingVariableDescriptorCount"},
     {&Vulkan12::descriptorBindingSampledImageUpdateAfterBind,
