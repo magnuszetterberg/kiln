@@ -4,6 +4,8 @@
 #include <GLFW/glfw3.h>
 
 #include <algorithm>
+#include <glm/glm.hpp>
+#include <iterator>
 #include <map>
 #include <utility>
 
@@ -24,7 +26,6 @@ const std::map<int, std::string>& key_map() {
                                           {GLFW_KEY_DOWN, "down"},
                                           {GLFW_KEY_SPACE, "space"},
                                           {GLFW_KEY_ENTER, "enter"},
-                                          {GLFW_KEY_KP_ENTER, "enter"},
                                           {GLFW_KEY_ESCAPE, "escape"},
                                           {GLFW_KEY_TAB, "tab"},
                                           {GLFW_KEY_BACKSPACE, "backspace"},
@@ -34,6 +35,31 @@ const std::map<int, std::string>& key_map() {
                                           {GLFW_KEY_RIGHT_CONTROL, "ctrl"},
                                           {GLFW_KEY_LEFT_ALT, "alt"},
                                           {GLFW_KEY_RIGHT_ALT, "alt"}};
+        const std::pair<int, const char*> others[] = {
+            {GLFW_KEY_INSERT, "insert"},
+            {GLFW_KEY_DELETE, "delete"},
+            {GLFW_KEY_HOME, "home"},
+            {GLFW_KEY_END, "end"},
+            {GLFW_KEY_PAGE_UP, "page_up"},
+            {GLFW_KEY_PAGE_DOWN, "page_down"},
+            {GLFW_KEY_COMMA, "comma"},
+            {GLFW_KEY_PERIOD, "period"},
+            {GLFW_KEY_SLASH, "slash"},
+            {GLFW_KEY_SEMICOLON, "semicolon"},
+            {GLFW_KEY_APOSTROPHE, "apostrophe"},
+            {GLFW_KEY_LEFT_BRACKET, "left_bracket"},
+            {GLFW_KEY_RIGHT_BRACKET, "right_bracket"},
+            {GLFW_KEY_MINUS, "minus"},
+            {GLFW_KEY_EQUAL, "equal"},
+            {GLFW_KEY_GRAVE_ACCENT, "backquote"},
+            {GLFW_KEY_BACKSLASH, "backslash"},
+            {GLFW_KEY_KP_ENTER, "numpad_enter"},
+            {GLFW_KEY_KP_ADD, "numpad_add"},
+            {GLFW_KEY_KP_SUBTRACT, "numpad_subtract"},
+        };
+        map.insert(std::begin(others), std::end(others));
+        for (int i = 0; i < 10; ++i) map[GLFW_KEY_KP_0 + i] = "numpad_" + std::to_string(i);
+        for (int i = 0; i < 12; ++i) map[GLFW_KEY_F1 + i] = "f" + std::to_string(i + 1);
         for (int i = 0; i < 26; ++i)
             map[GLFW_KEY_A + i] = std::string(1, static_cast<char>('a' + i));
         for (int i = 0; i < 10; ++i)
@@ -48,6 +74,62 @@ const std::map<int, std::string>& button_map() {
                                                        {GLFW_MOUSE_BUTTON_RIGHT, "mouse_right"},
                                                        {GLFW_MOUSE_BUTTON_MIDDLE, "mouse_middle"}};
     return buttons;
+}
+
+// Sticks rest a little off center, and rarely reach the very edge. Works on both axes at once, so
+// that diagonals feel the same.
+glm::vec2 without_dead_zone(glm::vec2 stick) {
+    constexpr float kDead = 0.15f;
+    constexpr float kFull = 0.95f;
+    const float length = glm::length(stick);
+    if (length <= kDead) return glm::vec2(0.0f);
+    return stick / length * std::min((length - kDead) / (kFull - kDead), 1.0f);
+}
+
+void poll_gamepads(Input& input) {
+    int number = 0;
+    for (int id = GLFW_JOYSTICK_1; id <= GLFW_JOYSTICK_LAST && number < kMaxGamepads; ++id) {
+        GLFWgamepadstate state;
+        if (glfwJoystickIsGamepad(id) != GLFW_TRUE ||
+            glfwGetGamepadState(id, &state) != GLFW_TRUE) {
+            continue;
+        }
+        input.set_connected(number, true);
+        for (size_t i = 0; i < gamepad_buttons().size(); ++i) {
+            const std::string name = gamepad_name(number, gamepad_buttons()[i]);
+            if (state.buttons[i] == GLFW_PRESS) {
+                input.press(name);
+            } else {
+                input.release(name);
+            }
+        }
+        const auto set = [&](const char* axis, float value) {
+            input.set_axis(gamepad_name(number, axis), value);
+        };
+        // GLFW counts down as positive, and triggers from -1 to 1.
+        const glm::vec2 left = without_dead_zone(
+            {state.axes[GLFW_GAMEPAD_AXIS_LEFT_X], -state.axes[GLFW_GAMEPAD_AXIS_LEFT_Y]});
+        const glm::vec2 right = without_dead_zone(
+            {state.axes[GLFW_GAMEPAD_AXIS_RIGHT_X], -state.axes[GLFW_GAMEPAD_AXIS_RIGHT_Y]});
+        set("left_x", left.x);
+        set("left_y", left.y);
+        set("right_x", right.x);
+        set("right_y", right.y);
+        set("left_trigger", 0.5f + 0.5f * state.axes[GLFW_GAMEPAD_AXIS_LEFT_TRIGGER]);
+        set("right_trigger", 0.5f + 0.5f * state.axes[GLFW_GAMEPAD_AXIS_RIGHT_TRIGGER]);
+        ++number;
+    }
+    for (; number < kMaxGamepads; ++number) {
+        if (!input.connected(number)) continue;
+        // Unplugged: let go of everything.
+        input.set_connected(number, false);
+        for (const std::string& button : gamepad_buttons()) {
+            input.release(gamepad_name(number, button));
+        }
+        for (const std::string& axis : gamepad_axes()) {
+            input.set_axis(gamepad_name(number, axis), 0.0f);
+        }
+    }
 }
 
 }  // namespace
@@ -116,6 +198,7 @@ void Window::poll(Input& input) {
         input.move_mouse({static_cast<float>(x * pixels.width / window_width),
                           static_cast<float>(y * pixels.height / window_height)});
     }
+    poll_gamepads(input);
     for (const Impl::Change& change : std::exchange(impl_->changes, {})) {
         if (change.press) {
             input.press(change.key);

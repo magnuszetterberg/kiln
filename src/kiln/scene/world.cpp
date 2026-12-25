@@ -27,6 +27,8 @@ Result<Entity> World::create(const std::string& name) {
     slot.order = next_order_++;
     slot.name = name;
     slot.parent = {};
+    slot.prefab = nullptr;
+    slot.part_of_prefab = false;
     const Entity entity{index, slot.generation};
     by_name_.emplace(name, entity);
     return entity;
@@ -34,8 +36,9 @@ Result<Entity> World::create(const std::string& name) {
 
 void World::destroy(Entity entity) {
     if (!alive(entity)) return;
-    for (const Entity other : entities()) {
-        if (parent(other) == entity) destroy(other);
+    for (uint32_t i = 0; i < slots_.size(); ++i) {
+        const Slot& other = slots_[i];
+        if (other.alive && other.parent == entity) destroy({i, other.generation});
     }
     for (auto& [type, components] : storages_) components->remove(entity.index);
     Slot& slot = slots_[entity.index];
@@ -109,6 +112,22 @@ void* World::get(const ComponentType& type, Entity entity) const {
 
 void World::remove(const ComponentType& type, Entity entity) {
     if (alive(entity)) storages_.at(type.id)->remove(entity.index);
+}
+
+void World::set_prefab(Entity entity, PrefabUse use) {
+    if (alive(entity)) slots_[entity.index].prefab = std::make_shared<PrefabUse>(std::move(use));
+}
+
+const World::PrefabUse* World::prefab(Entity entity) const {
+    return alive(entity) ? slots_[entity.index].prefab.get() : nullptr;
+}
+
+void World::set_part_of_prefab(Entity entity) {
+    if (alive(entity)) slots_[entity.index].part_of_prefab = true;
+}
+
+bool World::part_of_prefab(Entity entity) const {
+    return alive(entity) && slots_[entity.index].part_of_prefab;
 }
 
 }  // namespace kiln

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <glm/glm.hpp>
 #include <map>
@@ -7,18 +8,25 @@
 #include <string>
 #include <vector>
 
+#include "kiln/core/input_names.h"
 #include "kiln/core/result.h"
+#include "kiln/scene/project.h"
 
 namespace kiln {
 
-// Names of all keys and mouse buttons, as used by scripts and input files.
-const std::vector<std::string>& key_names();
-
-// Which keys are held, what changed during the current tick, and where the mouse is.
+// What the player does: keys and buttons that are held, what changed during the current tick,
+// sticks and triggers, and the mouse. Actions from the project settings work like keys and axes.
 class Input {
 public:
+    explicit Input(NamesByName actions = {}) : actions_(std::move(actions)) {}
+
     void press(const std::string& key);
     void release(const std::string& key);
+    // From -1 to 1. Right and up are positive.
+    void set_axis(const std::string& axis, float value) { axes_[axis] = value; }
+    void set_connected(int gamepad, bool connected);
+    // Finds out which actions changed. Must be called when a tick begins.
+    void begin_tick();
     // Forgets the changes of the last tick. Held keys stay held.
     void end_tick();
 
@@ -30,21 +38,31 @@ public:
     void click(const std::string& button) { clicks_.push_back(button); }
     const std::vector<std::string>& clicks() const { return clicks_; }
 
-    bool down(const std::string& key) const { return down_.contains(key); }
-    bool pressed(const std::string& key) const { return pressed_.contains(key); }
-    bool released(const std::string& key) const { return released_.contains(key); }
+    // These accept keys and actions. An action is down when it is more than half way.
+    bool down(const std::string& name) const { return down_.contains(name); }
+    bool pressed(const std::string& name) const { return pressed_.contains(name); }
+    bool released(const std::string& name) const { return released_.contains(name); }
+    // Accepts axes, actions, and keys, which are 0 or 1.
+    float value(const std::string& name) const;
+    bool connected(int gamepad) const { return connected_[static_cast<size_t>(gamepad)]; }
+
+    bool is_name(const std::string& name) const;
+    std::vector<std::string> names() const;
 
 private:
+    NamesByName actions_;
     std::set<std::string> down_;
     std::set<std::string> pressed_;
     std::set<std::string> released_;
+    std::map<std::string, float> axes_;
+    std::array<bool, kMaxGamepads> connected_{};
     std::vector<std::string> clicks_;
     glm::vec2 mouse_{-1.0f};
 };
 
-// Key presses planned ahead of time. Each line of the file is "<tick> <action>", where the
-// action is press, release, or tap with a key, mouse with x and y, or click with a button's entity
-// name. Lines starting with # are ignored.
+// Input planned ahead of time. Each line of the file is "<tick> <action>", where the action is
+// press, release, or tap with a key, axis with a name and value, mouse with x and y, or click with
+// a button's entity name. Lines starting with # are ignored.
 class InputScript {
 public:
     static InputScript parse(const std::string& text, const std::string& file, Errors& errors);

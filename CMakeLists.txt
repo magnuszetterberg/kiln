@@ -71,6 +71,7 @@ add_library(kiln STATIC
     src/kiln/cli/cli.cpp
     src/kiln/cli/command.cpp
     src/kiln/cli/render_commands.cpp
+    src/kiln/core/input_names.cpp
     src/kiln/core/json.cpp
     src/kiln/core/text.cpp
     src/kiln/render/compute_pass.cpp
@@ -146,11 +147,15 @@ endforeach()
 # Window tests need a display. On Linux they use a virtual one.
 find_program(KILN_XVFB xvfb-run)
 if(KILN_XVFB)
-    add_test(NAME window COMMAND ${KILN_XVFB} -a $<TARGET_FILE:kiln_tests> --source-file=*window_test.cpp)
-    add_test(NAME window_game COMMAND ${KILN_XVFB} -a $<TARGET_FILE:kiln_cli> run --frames 30
+    # Two servers that look for a free number at the same time can choose the same one, so other
+    # build folders start looking elsewhere, and the tests of this one take turns.
+    string(RANDOM LENGTH 4 ALPHABET 123456789 display)
+    set(KILN_XVFB ${KILN_XVFB} -a -n ${display})
+    add_test(NAME window COMMAND ${KILN_XVFB} $<TARGET_FILE:kiln_tests> --source-file=*window_test.cpp)
+    add_test(NAME window_game COMMAND ${KILN_XVFB} $<TARGET_FILE:kiln_cli> run --frames 30
         --project ${CMAKE_CURRENT_SOURCE_DIR}/games/blocks)
-    set_tests_properties(window window_game PROPERTIES TIMEOUT 120
-        ENVIRONMENT "KILN_TEST_WINDOW=1;WAYLAND_DISPLAY=")
+    set_tests_properties(window window_game PROPERTIES TIMEOUT 120 RESOURCE_LOCK display
+        ENVIRONMENT "KILN_TEST_WINDOW=1;WAYLAND_DISPLAY=;XDG_SESSION_TYPE=x11")
 endif()
 
 # The sample games are tested through the same command that agents use.

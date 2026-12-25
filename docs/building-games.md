@@ -19,6 +19,7 @@ Run `kiln schema` once at the start. It prints every component, file format, com
 |---|---|
 | `project.json` | Name, main scene, window size, tick rate |
 | `*.scene.json` | Entities by unique name, each with its components |
+| `*.prefab.json` | Entities to make copies of |
 | `*.material.json` | Surface appearance |
 | `*.lua` | Behavior |
 | `*.test.lua` | Tests |
@@ -37,12 +38,13 @@ Paths inside files are relative to the project folder. Leave out fields that hav
 
 Prefer tests and `--inspect` over images: they are exact and cost less to read. Every command accepts `--json`, and fails with a non-zero exit code. `kiln batch` runs one command per line from standard input.
 
-An input file has one key event per line, by tick (60 per second by default):
+An input file has one event per line, by tick (60 per second by default):
 
 ```
 10 press right
 40 release right
 45 tap space
+50 axis pad1_left_x -0.5
 ```
 
 ## Scripts
@@ -61,7 +63,7 @@ function update(dt)
     entity.transform.position = entity.transform.position + vec3(x * speed * dt, 0, 0)
 end
 
-function on_collision(other)
+function on_collision(other, point, speed)
     if other.name == "coin" then other:destroy() end
 end
 ```
@@ -72,6 +74,38 @@ end
 * A destroyed entity raises an error when used. Check `other.alive` if you kept a reference
 * `pairs` has no meaningful order. Use `ipairs` when order matters
 * `math.random` is seeded, so a run can be repeated exactly. Change it with `--seed`
+* `entity:look_at(point)`, `entity:forward()`, `entity:to_world(position)`, and `entity:to_local(position)` save you from calculating with angles. Forward is -Z
+* `world.load_scene("scenes/level2.scene.json")` replaces all entities at the end of the tick. `shared` keeps its values
+
+## Keyboard and gamepads
+
+Give the things a player can do a name in `project.json`, and use only these names in scripts:
+
+```json
+"actions": {
+    "jump": ["space", "pad1_a"],
+    "steer": ["pad1_left_x", "d", "right", "-a", "-left"]
+}
+```
+
+* `input.pressed("jump")`, `input.down("jump")`, and `input.released("jump")` work for keys, buttons, and actions
+* `input.value("steer")` is from -1 to 1. A `-` in front of a key or axis turns its value around, so `-a` steers left
+* Up to 4 gamepads are `pad1_` to `pad4_`. For local multiplayer, make actions such as `p1_jump` and `p2_jump`, and look them up with `"p" .. player .. "_jump"`
+* Sticks point up and right with positive values, and triggers go from 0 to 1
+* `kiln schema` lists all keys, buttons, and axes. Tests use `press("pad1_a")` and `set_axis("pad1_left_x", 0.5)`
+
+## Prefabs
+
+A `.prefab.json` file looks like a scene, but has exactly one entity without a `parent`. A copy can change fields of that entity:
+
+```json
+"lamp_3": {"prefab": "prefabs/lamp.prefab.json", "transform": {"position": [12, 0, 4]}}
+```
+
+* In a script: `world.spawn("lamp_4", {prefab = "prefabs/lamp.prefab.json", transform = {position = {16, 0, 4}}})`
+* The other entities get names such as `lamp_3/bulb`. Find them with `entity:child("bulb")`
+* Destroying the copy destroys all of it
+* A prefab can use other prefabs
 
 ## Physics
 
@@ -79,6 +113,28 @@ end
 * `dynamic` bodies are moved by forces: use `entity:push` and `entity:set_velocity`
 * `kinematic` bodies are moved by your script through `transform`, and push others
 * A collider with `"sensor": true` reports collisions without blocking, which suits pickups and goals
+* For landscapes and buildings, `"collider": {"shape": "mesh"}` follows every triangle of the entity's mesh, but cannot move. `"hull"` can move, and has no dents or holes
+* `physics.raycast` finds the nearest thing along a line, and `physics.overlap(center, radius)` everything near a point
+* `on_collision` tells how hard things hit in meters per second. Use it for damage and for the volume of a sound
+
+### Cars
+
+A car is a dynamic body with a `vehicle`, and an entity with a `wheel` below it for each wheel:
+
+```json
+"car": {"transform": {"position": [0, 1, 0]}, "vehicle": {},
+        "rigid_body": {"mass": 1200, "center_of_mass": [0, -0.3, 0]},
+        "collider": {"size": [1.8, 0.6, 4]}},
+"front_left": {"parent": "car", "transform": {"position": [-0.8, -0.3, -1.3]},
+               "wheel": {"max_steer": 35, "driven": true}},
+"rear_left": {"parent": "car", "transform": {"position": [-0.8, -0.3, 1.3]},
+              "wheel": {"handbrake_torque": 4000}}
+```
+
+* Forward is -Z. Put each wheel where it is when the car stands still. Physics then moves and turns the entity, so its mesh should have the axle along X
+* Drive it from a script with `entity.vehicle.throttle`, `steer`, `brake`, and `handbrake`
+* `entity:vehicle_state()` has the speed, engine speed, and gear, and for each wheel what it stands on and how much it slides. Use these for the sound of the engine, for dust, and for skid marks
+* If the car tips over, lower `center_of_mass`. If it slides too much, raise the `grip` of the wheels or the `friction` of the ground
 
 ## Meshes
 
@@ -226,4 +282,4 @@ end
 
 ## Not available yet
 
-UI images, sliders, toggles, text input, scrolling lists, shared styles, custom fonts, UI in the 3D world, and choosing buttons with the keyboard or a gamepad. Prefabs, loading another scene from a script, and export.
+UI images, sliders, toggles, text input, scrolling lists, shared styles, custom fonts, UI in the 3D world, and choosing buttons with the keyboard or a gamepad. Moving characters with a skeleton, particles, and export.

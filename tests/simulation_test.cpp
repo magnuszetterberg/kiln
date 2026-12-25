@@ -12,8 +12,9 @@ namespace {
 
 // Runs a scene whose scripts are given as text.
 struct Game {
+    // The scripts can be any other files too.
     Game(const std::string& scene, const std::map<std::string, std::string>& scripts,
-         uint32_t seed = 1) {
+         uint32_t seed = 1, const kiln::ProjectSettings& settings = {}) {
         for (const auto& [name, text] : scripts) {
             REQUIRE_FALSE(kiln::write_file(folder.path / name, text).has_value());
         }
@@ -21,8 +22,8 @@ struct Game {
         kiln::Errors problems;
         auto world = kiln::load_scene(folder.path, folder.path / "a.scene.json", problems);
         for (const kiln::Error& error : problems) FAIL(error.message);
-        simulation = std::make_unique<kiln::Simulation>(std::move(world), folder.path,
-                                                        kiln::ProjectSettings{}, seed);
+        simulation =
+            std::make_unique<kiln::Simulation>(std::move(world), folder.path, settings, seed);
     }
 
     void run(int ticks) {
@@ -209,4 +210,314 @@ TEST_CASE("the same game always ends in the same state, and the seed changes it"
     const std::string first = play(1);
     CHECK(play(1) == first);
     CHECK(play(2) != first);
+}
+
+TEST_CASE("actions combine keys, buttons, and axes") {
+    kiln::ProjectSettings settings;
+    settings.actions = {{"jump", {"space", "pad1_a"}}, {"steer", {"pad1_left_x", "d", "-a"}}};
+    Game game(kOneScript, {{"a.lua", R"(
+        function update()
+            if input.pressed("jump") then log("jump") end
+            if input.released("jump") then log("land") end
+            if input.value("steer") ~= 0 then log(input.value("steer"), input.down("steer")) end
+        end)"}},
+              1, settings);
+    kiln::Input& input = game.simulation->input();
+    input.press("space");
+    game.run(1);
+    // Still held by the other button, so nothing changes.
+    input.press("pad1_a");
+    input.release("space");
+    game.run(1);
+    input.release("pad1_a");
+    game.run(1);
+    CHECK(game.log() == "jump\nland\n");
+
+    input.set_axis("pad1_left_x", -0.25f);
+    game.run(1);
+    input.press("a");
+    game.run(1);
+    input.press("d");
+    game.run(1);
+    CHECK(game.log() == "-0.25 false\n-1.0 true\n-0.25 false\n");
+    CHECK(game.errors.empty());
+}
+
+TEST_CASE("names of actions, keys, and axes are checked") {
+    CHECK(error_of("function update() input.down('jmup') end")
+              .find("there is no key or action \"jmup\"") != std::string::npos);
+
+    TempFolder folder;
+    REQUIRE_FALSE(
+        kiln::write_file(folder.path / "a.scene.json", R"({"entities": {}})").has_value());
+    REQUIRE_FALSE(kiln::write_file(folder.path / "project.json", R"({
+        "name": "x", "main_scene": "a.scene.json",
+        "actions": {"space": ["a"], "steer": ["-pad1_left_y", "pad1_left_yy"]}})")
+                      .has_value());
+    kiln::Errors errors;
+    kiln::load_project(folder.path, errors);
+    REQUIRE(errors.size() == 2);
+    CHECK(errors[0].message == "action \"space\" has the name of a key");
+    CHECK(errors[1].message == "action \"steer\" uses \"pad1_left_yy\", which does not exist");
+    CHECK(errors[1].hint.find("pad1_left_y") != std::string::npos);
+
+    const kiln::InputScript script = kiln::InputScript::parse(
+        "3 axis pad2_right_trigger 0.5\n4 axis pad9_left_x 1\n", "f", errors);
+    REQUIRE(errors.size() == 3);
+    CHECK(errors[2].line == 2);
+    kiln::Input input;
+    script.apply(3, input);
+    CHECK(input.value("pad2_right_trigger") == 0.5f);
+}
+
+const std::string kLamp = R"({"entities": {
+    "post": {"transform": {"position": [0, 1, 0]}, "mesh": {"source": "cube"}},
+    "bulb": {"parent": "post", "transform": {"position": [0, 2, 0]}, "light": {"type": "point"}},
+    "glow": {"parent": "bulb", "transform": {"position": [0, 0.5, 0]}}
+}})";
+
+TEST_CASE("scenes and scripts make copies of a prefab") {
+    Game game(R"({"entities": {
+        "lamp": {"prefab": "lamp.prefab.json", "transform": {"position": [5, 0, 0]}},
+        "main": {"script": {"source": "a.lua"}}}})",
+              {{"lamp.prefab.json", kLamp}, {"a.lua", R"(
+        function start()
+            local new = world.spawn("second", {prefab = "lamp.prefab.json",
+                transform = {scale = {2, 2, 2}}})
+            log(new.transform.position, new.transform.scale, new.mesh.source)
+            log(new:child("glow").world_position, world.find("lamp/bulb").world_position)
+            log(pcall(world.spawn, "second", {prefab = "lamp.prefab.json"}))
+            log(pcall(world.spawn, "third", {prefab = "lmap.prefab.json"}))
+            log(world.find("third"))
+        end)"}});
+    game.run(1);
+    for (const kiln::Error& error : game.errors) CHECK(error.message == "");
+    const std::string log = game.log();
+    CHECK(log.find("vec3(0, 1, 0) vec3(2, 2, 2) cube\nvec3(0, 6, 0) vec3(5, 2, 0)\n") == 0);
+    CHECK(log.find("the entity name \"second\" is already used") != std::string::npos);
+    CHECK(log.find("there is no prefab \"lmap.prefab.json\"") != std::string::npos);
+    CHECK(log.ends_with("nil\n"));
+}
+
+TEST_CASE("saving a scene keeps its prefabs") {
+    TempFolder folder;
+    REQUIRE_FALSE(kiln::write_file(folder.path / "lamp.prefab.json", kLamp).has_value());
+    REQUIRE_FALSE(kiln::write_file(folder.path / "street.prefab.json", R"({"entities": {
+        "street": {}, "left": {"parent": "street", "prefab": "lamp.prefab.json"}}})")
+                      .has_value());
+    const std::string text = R"({"entities": {
+        "town": {},
+        "a": {"parent": "town", "prefab": "street.prefab.json"},
+        "b": {"prefab": "lamp.prefab.json", "transform": {"position": [5, 0, 0]}}}})";
+    REQUIRE_FALSE(kiln::write_file(folder.path / "a.scene.json", text).has_value());
+    kiln::Errors errors;
+    const auto world = kiln::load_scene(folder.path, folder.path / "a.scene.json", errors);
+    for (const kiln::Error& error : errors) FAIL(error.message);
+    CHECK(world->alive(world->find("a/left/glow")));
+    CHECK(kiln::scene_to_json(*world) == kiln::Json::parse(text));
+
+    // New entities do not inherit anything from the copies whose place they take.
+    world->destroy(world->find("town"));
+    world->destroy(world->find("b"));
+    CHECK(world->entities().empty());
+    for (const char* name : {"1", "2", "3", "4", "5", "6"}) REQUIRE(world->create(name).ok());
+    CHECK(kiln::scene_to_json(*world)["entities"].size() == 6);
+}
+
+TEST_CASE("mistakes in prefabs are found") {
+    TempFolder folder;
+    const auto first_error = [&](const std::string& prefab) {
+        REQUIRE_FALSE(kiln::write_file(folder.path / "a.prefab.json", prefab).has_value());
+        REQUIRE_FALSE(kiln::write_file(folder.path / "a.scene.json",
+                                       R"({"entities": {"a": {"prefab": "a.prefab.json"}}})")
+                          .has_value());
+        kiln::Errors errors;
+        kiln::load_scene(folder.path, folder.path / "a.scene.json", errors);
+        REQUIRE_FALSE(errors.empty());
+        return errors[0].message;
+    };
+    CHECK(first_error(R"({"entities": {"a": {}, "b": {}}})") ==
+          "a prefab can only have one entity without a parent");
+    CHECK(first_error(R"({"entities": {}})") == "a prefab needs one entity without a parent");
+    CHECK(first_error(R"({"entities": {"a": {"prefab": "a.prefab.json"}}})") ==
+          "prefabs are nested too deeply");
+}
+
+TEST_CASE("a script can change the scene") {
+    Game game(kOneScript,
+              {{"b.scene.json", R"({"entities": {
+        "b": {"transform": {"position": [1, 2, 3]}, "script": {"source": "b.lua"}}}})"},
+               {"a.lua", R"(
+        function start() shared.score = 7; world.load_scene("b.scene.json") end
+        function update() log("a", world.find("b")) end)"},
+               {"b.lua", "function start() log('b', shared.score, world.find('a')) end"}});
+    game.run(3);
+    CHECK(game.errors.empty());
+    CHECK(game.log() == "a nil\nb 7 nil\n");
+    CHECK(error_of("world.load_scene('c.scene.json')").find("there is no scene \"c.scene.json\"") !=
+          std::string::npos);
+}
+
+TEST_CASE("directions and places are relative to an entity") {
+    Game game(R"({"entities": {
+        "base": {"transform": {"position": [0, 1, 0], "rotation": [0, 90, 0], "scale": [2, 2, 2]}},
+        "a": {"parent": "base", "transform": {"position": [1, 0, 0]},
+              "script": {"source": "a.lua"}}}})",
+              {{"a.lua", R"(
+        function start()
+            local function near(a, b) return (a - b):length() < 0.0001 end
+            assert(near(entity:forward(), vec3(-1, 0, 0)))
+            assert(near(entity:right(), vec3(0, 0, -1)))
+            assert(near(entity:to_world(vec3(0, 0, 0)), vec3(0, 1, -2)))
+            assert(near(entity:to_local(vec3(0, 3, -2)), vec3(0, 1, 0)))
+            entity:look_at(vec3(0, 1, 8))
+            assert(near(entity:forward(), vec3(0, 0, 1)))
+            entity:look_at(vec3(0, -9, -2))
+            assert(near(entity:forward(), vec3(0, -1, 0)))
+            log("done")
+        end)"}});
+    game.run(1);
+    for (const kiln::Error& error : game.errors) CHECK(error.message == "");
+    CHECK(game.log() == "done\n");
+}
+
+TEST_CASE("bodies stand on meshes, and hulls can move") {
+    // The built-in cube is 1 m wide, so this one reaches up to y = 0.
+    Game game(R"({"entities": {
+        "floor": {"transform": {"position": [0, -5, 0], "scale": [10, 10, 10]},
+                  "mesh": {"source": "cube"}, "collider": {"shape": "mesh"}},
+        "box": {"transform": {"position": [0, 3, 0]}, "rigid_body": {},
+                "collider": {"shape": "hull", "source": "cube"}}}})",
+              {});
+    game.run(180);
+    CHECK(game.position("box").y == doctest::Approx(0.5).epsilon(0.02));
+    CHECK(game.simulation->scripts().take_log().empty());
+
+    TempFolder folder;
+    REQUIRE_FALSE(kiln::write_file(folder.path / "a.scene.json", R"({"entities": {
+        "a": {"mesh": {"source": "cube"}, "collider": {"shape": "mesh"}, "rigid_body": {}},
+        "b": {"collider": {"shape": "hull"}}, "c": {"vehicle": {}}}})")
+                      .has_value());
+    kiln::Errors errors;
+    kiln::load_scene(folder.path, folder.path / "a.scene.json", errors);
+    REQUIRE(errors.size() == 3);
+    CHECK(errors[0].message == "a collider with the shape \"mesh\" cannot move");
+    CHECK(errors[1].message == "the collider has no mesh \"\"");
+    CHECK(errors[2].message == "a vehicle needs a dynamic rigid_body");
+}
+
+TEST_CASE("scripts turn bodies, find what is near, and learn how hard things hit") {
+    Game game(R"({"entities": {
+        "floor": {"transform": {"position": [0, -0.5, 0], "scale": [20, 1, 20]}, "collider": {}},
+        "ball": {"transform": {"position": [0, 5.5, 0]}, "script": {"source": "ball.lua"},
+                 "collider": {"shape": "sphere", "radius": 0.5}, "rigid_body": {"damping": 0}},
+        "top": {"transform": {"position": [6, 3, 0]}, "script": {"source": "top.lua"},
+                "collider": {}, "rigid_body": {"gravity": 0, "angular_damping": 0}}}})",
+              {{"ball.lua", R"(
+        function on_collision(other, point, speed)
+            if done then return end
+            done = true
+            log(other.name, math.abs(point.y) < 0.1, speed > 9 and speed < 10.5)
+        end)"},
+               {"top.lua", R"(
+        function start()
+            entity:set_angular_velocity(vec3(0, 2, 0))
+        end
+        function update()
+            if time.tick == 1 then
+                log(entity:angular_velocity())
+                for _, near in ipairs(physics.overlap(vec3(3, 2, 0), 4.6)) do log(near.name) end
+                -- Pushing down on the right side turns it clockwise, seen from the front.
+                entity:set_angular_velocity(vec3(0, 0, 0))
+                entity:push(vec3(0, -0.1, 0), entity:to_world(vec3(0.5, 0, 0)))
+            elseif time.tick == 2 then
+                log(entity:angular_velocity().z < -0.1)
+                local below = physics.raycast(vec3(6, 3, 0), vec3(0, -1, 0), 9, entity)
+                log(below.entity.name, below.normal)
+            end
+        end)"}});
+    game.run(120);
+    for (const kiln::Error& error : game.errors) CHECK(error.message == "");
+    CHECK(game.log() ==
+          "vec3(0, 2, 0)\nfloor\nball\ntop\ntrue\nfloor vec3(0, 1, 0)\nfloor true true\n");
+}
+
+// A car on a large floor. The script says what the driver does.
+std::string car_scene(const std::string& more_setup = "") {
+    const auto wheel = [](const std::string& x, const std::string& z, bool front) {
+        return R"({"parent": "car", "transform": {"position": [)" + x + ", -0.3, " + z +
+               R"(]}, "wheel": {"radius": 0.35, "driven": true, )" +
+               (front ? R"("max_steer": 35)" : R"("handbrake_torque": 4000)") + "}}";
+    };
+    return R"({"entities": {
+        "floor": {"transform": {"position": [0, -0.5, 0], "scale": [2000, 1, 2000]},
+                  "collider": {"friction": 1}},
+        "car": {"transform": {"position": [0, 1, 0]}, "script": {"source": "car.lua"},
+                "collider": {"size": [1.8, 0.6, 4]},
+                "rigid_body": {"mass": 1200, "center_of_mass": [0, -0.3, 0]},
+                "vehicle": {)" +
+           more_setup + R"(}},
+        "fl": )" +
+           wheel("-0.8", "-1.3", true) + R"(, "fr": )" + wheel("0.8", "-1.3", true) +
+           R"(, "rl": )" + wheel("-0.8", "1.3", false) + R"(, "rr": )" +
+           wheel("0.8", "1.3", false) + "}}";
+}
+
+TEST_CASE("a vehicle drives, steers, brakes, and reverses") {
+    Game game(car_scene(), {{"car.lua", R"(
+        function update()
+            local car, state, t = entity.vehicle, entity:vehicle_state(), time.tick
+            if t == 60 then
+                assert(state.gear == 0 or state.gear == 1)
+                for _, wheel in ipairs(state.wheels) do assert(wheel.ground.name == "floor") end
+                assert(#state.wheels == 4 and math.abs(state.speed) < 0.1)
+                car.throttle = 1
+            elseif t == 300 then
+                log("fast", state.speed > 15 and state.speed < 60, state.gear > 1, state.rpm > 1000)
+                log("ahead", entity.transform.position.z < -30,
+                    math.abs(entity.transform.position.x) < 1)
+                before = entity:forward()
+                car.throttle, car.steer = 0.2, 0.3
+            elseif t == 360 then
+                log("right", entity:forward().x > before.x + 0.1)
+                car.steer, car.throttle = 0, -1
+            elseif t == 900 then
+                log("reverse", state.speed < -3, state.gear)
+                car.throttle, car.brake = 0, 1
+            elseif t == 1200 then
+                log("stopped", math.abs(state.speed) < 0.1, entity:up().y > 0.99)
+            end
+        end)"}});
+    game.run(1201);
+    for (const kiln::Error& error : game.errors) CHECK(error.message == "");
+    CHECK(game.log() ==
+          "fast true true true\nahead true true\nright true\nreverse true -1\nstopped true true\n");
+}
+
+TEST_CASE("wheels follow the ground and turn, and survive changes to the car") {
+    Game game(car_scene(), {{"car.lua", R"(
+        function update()
+            local wheel = world.find("fl")
+            if time.tick == 60 then
+                rest = wheel.transform.position.y
+                log("rest", math.abs(wheel.world_position.y - 0.35) < 0.03)
+                entity.vehicle.steer = 1
+            elseif time.tick == 70 then
+                log("steered", math.abs(wheel.transform.rotation.y) > 5)
+                entity.vehicle.steer = 0
+                entity.vehicle.engine_torque = 800
+                wheel.wheel.grip = 0.5
+            elseif time.tick == 130 then
+                log("same", math.abs(wheel.transform.position.y - rest) < 0.01)
+                wheel:destroy()
+            elseif time.tick == 132 then
+                log("wheels", #entity:vehicle_state().wheels)
+                entity:remove("vehicle")
+            elseif time.tick == 134 then
+                log("none", entity:vehicle_state())
+            end
+        end)"}});
+    game.run(140);
+    for (const kiln::Error& error : game.errors) CHECK(error.message == "");
+    CHECK(game.log() == "rest true\nsteered true\nsame true\nwheels 3\nnone nil\n");
 }

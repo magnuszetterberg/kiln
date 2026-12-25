@@ -1,6 +1,7 @@
 #include "kiln/scene/components.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
@@ -126,12 +127,16 @@ std::vector<ComponentType> make_component_types() {
         StructBuilder<Collider>("collider",
                                 "Physical shape, scaled by the transform. Does not move unless the "
                                 "entity also has a rigid_body")
-            .choice(&Collider::shape, "shape", {"box", "sphere", "capsule"}, "Kind of shape")
+            .choice(&Collider::shape, "shape", {"box", "sphere", "capsule", "mesh", "hull"},
+                    "mesh: every triangle of a mesh, for things that never move. hull: the shape "
+                    "that a mesh has when wrapped tightly, which can move")
             .field(&Collider::size, "size", "Box: full size in meters", {.min = 0.0f})
             .field(&Collider::radius, "radius", "Sphere and capsule: radius in meters",
                    {.min = 0.001f})
             .field(&Collider::height, "height", "Capsule: full height in meters, along Y",
                    {.min = 0.001f})
+            .field(&Collider::source, "source",
+                   "Mesh and hull: a mesh as in the mesh component. Empty uses that of this entity")
             .field(&Collider::friction, "friction", "0 slides freely, 1 grips", {.min = 0.0f})
             .field(&Collider::bounce, "bounce", "0 does not bounce, 1 keeps all speed",
                    {.min = 0.0f, .max = 1.0f})
@@ -144,6 +149,58 @@ std::vector<ComponentType> make_component_types() {
             .field(&RigidBody::mass, "mass", "Mass in kilograms", {.min = 0.001f})
             .field(&RigidBody::gravity, "gravity", "How strongly gravity pulls: 0 floats")
             .field(&RigidBody::lock_rotation, "lock_rotation", "Keeps the body from turning")
+            .field(&RigidBody::damping, "damping", "Share of its speed that it loses per second",
+                   {.min = 0.0f})
+            .field(&RigidBody::angular_damping, "angular_damping",
+                   "Share of its turning speed that it loses per second", {.min = 0.0f})
+            .field(&RigidBody::center_of_mass, "center_of_mass",
+                   "Moves the balance point, in meters. Lower keeps cars from tipping over")
+            .build()));
+    types.push_back(component<Vehicle>(
+        StructBuilder<Vehicle>("vehicle",
+                               "Drives a dynamic rigid_body on the entities below it that have a "
+                               "wheel. Set the controls from scripts. Forward is -Z")
+            .field(&Vehicle::throttle, "throttle",
+                   "1 is full speed ahead. Negative brakes first, and then drives backward",
+                   {.min = -1.0f, .max = 1.0f})
+            .field(&Vehicle::steer, "steer", "-1 is left, 1 is right", {.min = -1.0f, .max = 1.0f})
+            .field(&Vehicle::brake, "brake", "Brake pedal", {.min = 0.0f, .max = 1.0f})
+            .field(&Vehicle::handbrake, "handbrake", "Handbrake", {.min = 0.0f, .max = 1.0f})
+            .field(&Vehicle::setup, &Vehicle::Setup::engine_torque, "engine_torque",
+                   "Strength of the engine in newton-meters", {.min = 0.0f})
+            .field(&Vehicle::setup, &Vehicle::Setup::max_rpm, "max_rpm",
+                   "Highest speed of the engine in turns per minute", {.min = 1500.0f})
+            .field(&Vehicle::setup, &Vehicle::Setup::gear_ratio, "gear_ratio",
+                   "Turns of the gearbox for one turn of a wheel. Higher pulls away harder, lower "
+                   "goes faster",
+                   {.min = 0.1f})
+            .field(&Vehicle::setup, &Vehicle::Setup::shift_seconds, "shift_seconds",
+                   "How long changing gears takes", {.min = 0.0f})
+            .field(&Vehicle::setup, &Vehicle::Setup::anti_roll, "anti_roll",
+                   "How strongly left and right wheels hold each other level, in newtons per meter",
+                   {.min = 0.0f})
+            .build()));
+    types.push_back(component<Wheel>(
+        StructBuilder<Wheel>("wheel",
+                             "A wheel of the vehicle that is its parent. Physics moves and turns "
+                             "the entity. Its axle is along X, and its position is where it is at "
+                             "rest")
+            .field(&Wheel::radius, "radius", "Radius in meters", {.min = 0.01f})
+            .field(&Wheel::width, "width", "Width in meters", {.min = 0.01f})
+            .field(&Wheel::max_steer, "max_steer", "How far it steers, in degrees",
+                   {.min = 0.0f, .max = 90.0f})
+            .field(&Wheel::driven, "driven", "Whether the engine turns it")
+            .field(&Wheel::brake_torque, "brake_torque", "Strength of the brake in newton-meters",
+                   {.min = 0.0f})
+            .field(&Wheel::handbrake_torque, "handbrake_torque",
+                   "Strength of the handbrake in newton-meters", {.min = 0.0f})
+            .field(&Wheel::travel, "travel", "How far the suspension moves, in meters",
+                   {.min = 0.01f})
+            .field(&Wheel::stiffness, "stiffness",
+                   "Swings of the suspension per second. 1 is soft, 3 is hard", {.min = 0.1f})
+            .field(&Wheel::damping, "damping", "0 keeps swinging, 1 stops at once", {.min = 0.0f})
+            .field(&Wheel::grip, "grip",
+                   "Friction of the tire. Combined with the friction of the ground", {.min = 0.0f})
             .build()));
     types.push_back(component<AudioSource>(
         StructBuilder<AudioSource>(
@@ -232,6 +289,19 @@ std::vector<ComponentType> make_component_types() {
 }
 
 }  // namespace
+
+// glm::eulerAngles loses three digits near a yaw of 90 degrees, which makes cameras shake.
+glm::vec3 to_degrees(const glm::quat& rotation) {
+    const glm::mat3 m = glm::mat3_cast(rotation);
+    const float y = std::atan2(-m[0][2], std::hypot(m[0][0], m[0][1]));
+    const float z = std::atan2(m[0][1], m[0][0]);
+    // At exactly 90 degrees X and Z do the same. This finds the X that belongs to the chosen Z.
+    const float sine = std::sin(z);
+    const float cosine = std::cos(z);
+    const float x =
+        std::atan2(sine * m[2][0] - cosine * m[2][1], cosine * m[1][1] - sine * m[1][0]);
+    return glm::degrees(glm::vec3(x, y, z));
+}
 
 glm::mat4 Transform::matrix() const {
     const glm::mat4 moved = glm::translate(glm::mat4(1.0f), position);

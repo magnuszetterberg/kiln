@@ -10,6 +10,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "kiln/core/json.h"
 #include "kiln/core/result.h"
 #include "kiln/scene/component_storage.h"
 #include "kiln/scene/components.h"
@@ -42,6 +43,18 @@ public:
     std::vector<std::string> names() const;
     // In creation order.
     std::vector<Entity> entities() const;
+
+    // Remembers that an entity was made from a prefab file, and which fields were changed, so that
+    // saving can write that instead of all components.
+    struct PrefabUse {
+        std::string path;
+        Json changes;
+    };
+    void set_prefab(Entity entity, PrefabUse use);
+    const PrefabUse* prefab(Entity entity) const;
+    // Marks an entity that only exists because its parent was made from a prefab.
+    void set_part_of_prefab(Entity entity);
+    bool part_of_prefab(Entity entity) const;
 
     // Fails if the parent is the entity itself or one of its descendants.
     bool set_parent(Entity child, Entity parent);
@@ -77,6 +90,8 @@ private:
         uint64_t order = 0;
         std::string name;
         Entity parent;
+        std::shared_ptr<const PrefabUse> prefab;
+        bool part_of_prefab = false;
     };
 
     template <typename T>

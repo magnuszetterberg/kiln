@@ -23,7 +23,8 @@ public:
     Simulation(std::unique_ptr<World> world, const std::filesystem::path& root,
                const ProjectSettings& settings, uint32_t seed);
 
-    // Advances by one fixed tick: scripts, then clicks, then physics and collisions, then audio.
+    // Advances by one fixed tick: scripts, then clicks, then physics and collisions, then audio. A
+    // scene that a script asked for is loaded at the end.
     void step(Errors& errors);
 
     World& world() { return *world_; }
@@ -36,6 +37,9 @@ public:
     uint64_t tick() const { return tick_; }
 
 private:
+    void change_scene(const std::string& path, Errors& errors);
+
+    std::filesystem::path root_;
     std::unique_ptr<World> world_;
     Input input_;
     Physics physics_;

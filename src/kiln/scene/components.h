@@ -2,6 +2,7 @@
 
 #include <functional>
 #include <glm/glm.hpp>
+#include <glm/gtc/quaternion.hpp>
 #include <memory>
 #include <string>
 #include <typeindex>
@@ -28,6 +29,9 @@ struct Camera {
     float exposure = 0.0f;
     float bloom = 0.04f;
 };
+
+// The angles that Transform::rotation has for this rotation.
+glm::vec3 to_degrees(const glm::quat& rotation);
 
 struct Mesh {
     std::string source;
@@ -74,13 +78,14 @@ struct Fog {
     float falloff = 0.0f;
 };
 
-enum class ColliderShape { kBox, kSphere, kCapsule };
+enum class ColliderShape { kBox, kSphere, kCapsule, kMesh, kHull };
 
 struct Collider {
     ColliderShape shape = ColliderShape::kBox;
     glm::vec3 size{1.0f};
     float radius = 0.5f;
     float height = 2.0f;
+    std::string source;
     float friction = 0.5f;
     float bounce = 0.0f;
     bool sensor = false;
@@ -95,8 +100,44 @@ struct RigidBody {
     float mass = 1.0f;
     float gravity = 1.0f;
     bool lock_rotation = false;
+    float damping = 0.05f;
+    float angular_damping = 0.05f;
+    glm::vec3 center_of_mass{0.0f};
 
     bool operator==(const RigidBody&) const = default;
+};
+
+// The engine, brakes, and controls of a body that drives on the wheels below it.
+struct Vehicle {
+    float throttle = 0.0f;
+    float steer = 0.0f;
+    float brake = 0.0f;
+    float handbrake = 0.0f;
+
+    struct Setup {
+        float engine_torque = 500.0f;
+        float max_rpm = 7000.0f;
+        float gear_ratio = 3.42f;
+        float shift_seconds = 0.15f;
+        float anti_roll = 1000.0f;
+
+        bool operator==(const Setup&) const = default;
+    } setup;
+};
+
+struct Wheel {
+    float radius = 0.35f;
+    float width = 0.25f;
+    float max_steer = 0.0f;
+    bool driven = false;
+    float brake_torque = 1500.0f;
+    float handbrake_torque = 0.0f;
+    float travel = 0.3f;
+    float stiffness = 1.8f;
+    float damping = 0.6f;
+    float grip = 1.0f;
+
+    bool operator==(const Wheel&) const = default;
 };
 
 struct AudioSource {

@@ -22,7 +22,8 @@ public:
     Window(const Window&) = delete;
     Window& operator=(const Window&) = delete;
 
-    // Handles pending events and passes key and mouse button changes to the input.
+    // Handles pending events and passes changes of keys, mouse buttons, and gamepads to
+    // the input.
     void poll(Input& input);
     bool should_close() const;
     void resize(uint32_t width, uint32_t height);

@@ -5,12 +5,15 @@
 #include <lualib.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
+#include <glm/gtc/quaternion.hpp>
 #include <map>
 #include <new>
 #include <utility>
 
 #include "kiln/core/text.h"
+#include "kiln/scene/project.h"
 #include "kiln/sim/lua_vec3.h"
 
 namespace kiln {
@@ -27,6 +30,9 @@ struct Host {
     Physics* physics = nullptr;
     Audio* audio = nullptr;
     const Input* input = nullptr;
+    std::filesystem::path root;
+    std::optional<SceneLoader> loader;
+    std::string next_scene;
     std::map<uint64_t, int> environments;  // registry references, by packed entity
     std::vector<std::string> log;
     // Only set while a test runs.
@@ -103,9 +109,20 @@ void push_json(lua_State* lua, const Json& value, bool vector) {
         lua_pushinteger(lua, value.get<lua_Integer>());
     } else if (value.is_number()) {
         lua_pushnumber(lua, value.get<lua_Number>());
-    } else {
+    } else if (value.is_string()) {
         const std::string& text = value.get_ref<const std::string&>();
         lua_pushlstring(lua, text.data(), text.size());
+    } else {
+        lua_createtable(lua, 0, 0);
+        lua_Integer index = 0;
+        for (const auto& item : value.items()) {
+            push_json(lua, item.value(), false);
+            if (value.is_array()) {
+                lua_rawseti(lua, -2, ++index);
+            } else {
+                lua_setfield(lua, -2, item.key().c_str());
+            }
+        }
     }
 }
 
@@ -205,8 +222,111 @@ int entity_set_velocity(lua_State* lua) {
     return 0;
 }
 int entity_push(lua_State* lua) {
-    host(lua).physics->push(check_entity(lua, 1), check_vec3(lua, 2));
+    std::optional<glm::vec3> point;
+    if (!lua_isnoneornil(lua, 3)) point = check_vec3(lua, 3);
+    host(lua).physics->push(check_entity(lua, 1), check_vec3(lua, 2), point);
     return 0;
+}
+int entity_spin(lua_State* lua) {
+    host(lua).physics->spin(check_entity(lua, 1), check_vec3(lua, 2));
+    return 0;
+}
+int entity_angular_velocity(lua_State* lua) {
+    push_vec3(lua, host(lua).physics->angular_velocity(check_entity(lua, 1)));
+    return 1;
+}
+int entity_set_angular_velocity(lua_State* lua) {
+    host(lua).physics->set_angular_velocity(check_entity(lua, 1), check_vec3(lua, 2));
+    return 0;
+}
+int entity_vehicle_state(lua_State* lua) {
+    const auto state = host(lua).physics->vehicle(check_entity(lua, 1));
+    if (!state) {
+        lua_pushnil(lua);
+        return 1;
+    }
+    lua_createtable(lua, 0, 4);
+    lua_pushnumber(lua, static_cast<lua_Number>(state->speed));
+    lua_setfield(lua, -2, "speed");
+    lua_pushnumber(lua, static_cast<lua_Number>(state->rpm));
+    lua_setfield(lua, -2, "rpm");
+    lua_pushinteger(lua, state->gear);
+    lua_setfield(lua, -2, "gear");
+    lua_createtable(lua, static_cast<int>(state->wheels.size()), 0);
+    lua_Integer index = 0;
+    for (const VehicleState::WheelState& wheel : state->wheels) {
+        lua_createtable(lua, 0, 3);
+        push_entity(lua, wheel.entity);
+        lua_setfield(lua, -2, "entity");
+        if (host(lua).world->alive(wheel.ground)) {
+            push_entity(lua, wheel.ground);
+            lua_setfield(lua, -2, "ground");
+        }
+        lua_pushnumber(lua, static_cast<lua_Number>(wheel.slip));
+        lua_setfield(lua, -2, "slip");
+        lua_rawseti(lua, -2, ++index);
+    }
+    lua_setfield(lua, -2, "wheels");
+    return 1;
+}
+int entity_to_world(lua_State* lua) {
+    const glm::mat4 matrix = host(lua).world->world_matrix(check_entity(lua, 1));
+    push_vec3(lua, glm::vec3(matrix * glm::vec4(check_vec3(lua, 2), 1.0f)));
+    return 1;
+}
+int entity_to_local(lua_State* lua) {
+    const glm::mat4 matrix = host(lua).world->world_matrix(check_entity(lua, 1));
+    push_vec3(lua, glm::vec3(glm::inverse(matrix) * glm::vec4(check_vec3(lua, 2), 1.0f)));
+    return 1;
+}
+// One axis of the entity in the world, with length 1.
+int push_axis(lua_State* lua, int axis, float sign) {
+    const glm::vec3 direction(host(lua).world->world_matrix(check_entity(lua, 1))[axis]);
+    const float length = glm::length(direction);
+    push_vec3(lua, length > 0.0f ? direction * (sign / length) : glm::vec3(0.0f));
+    return 1;
+}
+int entity_right(lua_State* lua) {
+    return push_axis(lua, 0, 1.0f);
+}
+int entity_up(lua_State* lua) {
+    return push_axis(lua, 1, 1.0f);
+}
+int entity_forward(lua_State* lua) {
+    return push_axis(lua, 2, -1.0f);
+}
+int entity_look_at(lua_State* lua) {
+    World& world = *host(lua).world;
+    const Entity entity = check_entity(lua, 1);
+    const glm::vec3 target = check_vec3(lua, 2);
+    const glm::vec3 up = lua_isnoneornil(lua, 3) ? glm::vec3(0, 1, 0) : check_vec3(lua, 3);
+    const glm::vec3 direction = target - glm::vec3(world.world_matrix(entity)[3]);
+    if (glm::length(direction) < 1e-6f) return 0;
+    const glm::vec3 back = -glm::normalize(direction);
+    glm::vec3 right = glm::cross(up, back);
+    // Straight up or down, any direction will do for the sides.
+    if (glm::length(right) < 1e-4f) right = glm::cross(glm::vec3(0, 0, 1), back);
+    if (glm::length(right) < 1e-4f) right = glm::vec3(1, 0, 0);
+    right = glm::normalize(right);
+    glm::quat rotation = glm::quat_cast(glm::mat3(right, glm::cross(back, right), back));
+    if (const Entity parent = world.parent(entity); world.alive(parent)) {
+        glm::mat3 above(world.world_matrix(parent));
+        for (int i = 0; i < 3; ++i) above[i] = glm::normalize(above[i]);
+        rotation = glm::inverse(glm::quat_cast(above)) * rotation;
+    }
+    world.add<Transform>(entity).rotation = to_degrees(rotation);
+    return 0;
+}
+int entity_child(lua_State* lua) {
+    const World& world = *host(lua).world;
+    const Entity entity = check_entity(lua, 1);
+    const std::string name = world.name(entity) + "/" + luaL_checkstring(lua, 2);
+    const Entity child = world.find(name);
+    if (!world.alive(child)) {
+        fail(lua, "there is no entity \"" + name + "\" (" + suggest(name, world.names()) + ")");
+    }
+    push_entity(lua, child);
+    return 1;
 }
 int entity_call(lua_State* lua) {
     const Entity entity = check_entity(lua, 1);
@@ -235,8 +355,38 @@ constexpr ScriptFunction kEntityMethods[] = {
      entity_velocity},
     {"set_velocity", "entity:set_velocity(vec3)", "Set the speed of a moving body",
      entity_set_velocity},
-    {"push", "entity:push(vec3)", "Apply an impulse in newton-seconds to a dynamic body",
+    {"push", "entity:push(vec3, point)",
+     "Apply an impulse in newton-seconds to a dynamic body, at its center of mass or at a point in "
+     "the world",
      entity_push},
+    {"spin", "entity:spin(vec3)", "Apply a turning impulse around the world axes to a dynamic body",
+     entity_spin},
+    {"angular_velocity", "entity:angular_velocity() -> vec3",
+     "Turning speed of a moving body around the world axes, in radians per second",
+     entity_angular_velocity},
+    {"set_angular_velocity", "entity:set_angular_velocity(vec3)",
+     "Set the turning speed of a moving body", entity_set_angular_velocity},
+    {"vehicle_state",
+     "entity:vehicle_state() -> {speed, rpm, gear, wheels = {{entity, ground, slip}}} or nil",
+     "What a vehicle is doing. Speed is forward in meters per second, gear -1 is reverse, ground "
+     "is "
+     "what the wheel touches or nil, and slip is how fast the tire slides over it",
+     entity_vehicle_state},
+    {"forward", "entity:forward() -> vec3", "The direction it faces in the world (its -Z)",
+     entity_forward},
+    {"right", "entity:right() -> vec3", "The direction to its right in the world", entity_right},
+    {"up", "entity:up() -> vec3", "Its up direction in the world", entity_up},
+    {"to_world", "entity:to_world(vec3) -> vec3",
+     "Turn a position relative to it into one in the world", entity_to_world},
+    {"to_local", "entity:to_local(vec3) -> vec3",
+     "Turn a position in the world into one relative to it", entity_to_local},
+    {"look_at", "entity:look_at(point, up)", "Turn it to face a point in the world. Up is optional",
+     entity_look_at},
+    {"child", "entity:child(name) -> entity",
+     "An entity that came with this one from its prefab. The same as world.find(entity.name .. "
+     "\"/\" "
+     ".. name), but raises an error if there is none",
+     entity_child},
     {"call", "entity:call(function_name, ...) -> results",
      "Call a function defined in another entity's script", entity_call},
 };
@@ -349,7 +499,27 @@ int world_find(lua_State* lua) {
 }
 int world_spawn(lua_State* lua) {
     const std::string name = luaL_checkstring(lua, 1);
-    const Json components = lua_isnoneornil(lua, 2) ? Json::object() : to_json(lua, 2);
+    Json components = lua_isnoneornil(lua, 2) ? Json::object() : to_json(lua, 2);
+    if (components.is_object() && components.contains("prefab")) {
+        const Json path = components["prefab"];
+        if (!path.is_string()) fail(lua, "prefab must be the path of a file");
+        if (host(lua).world->alive(host(lua).world->find(name))) {
+            fail(lua, "the entity name \"" + name + "\" is already used");
+        }
+        components.erase("prefab");
+        Errors errors;
+        const Entity entity = host(lua).loader->spawn(*host(lua).world, name,
+                                                      path.get<std::string>(), components, errors);
+        if (!errors.empty()) {
+            const Error& error = errors.front();
+            host(lua).world->destroy(entity);
+            const std::string where =
+                error.file.empty() ? "" : error.file + ":" + std::to_string(error.line) + ": ";
+            fail(lua, where + error.message + (error.hint.empty() ? "" : " (" + error.hint + ")"));
+        }
+        push_entity(lua, entity);
+        return 1;
+    }
     const Result<Entity> entity = host(lua).world->create(name);
     if (!entity.ok()) fail(lua, entity.error().message);
     for (const auto& item : components.items()) {
@@ -358,29 +528,57 @@ int world_spawn(lua_State* lua) {
     push_entity(lua, entity.value());
     return 1;
 }
+int world_load_scene(lua_State* lua) {
+    const std::string path = luaL_checkstring(lua, 1);
+    if (!path.ends_with(kSceneSuffix) || !std::filesystem::is_regular_file(host(lua).root / path)) {
+        fail(lua, "there is no scene \"" + path + "\" (" +
+                      suggest(path, files_with_suffix(host(lua).root, kSceneSuffix)) + ")");
+    }
+    host(lua).next_scene = path;
+    return 0;
+}
 constexpr ScriptFunction kWorldFunctions[] = {
     {"find", "world.find(name) -> entity or nil", "Find an entity by name", world_find},
     {"spawn", "world.spawn(name, {component = {fields}}) -> entity",
-     "Create an entity. The name must be unused", world_spawn},
+     "Create an entity. The name must be unused. With prefab = \"file.prefab.json\" among the "
+     "components, it starts as a copy of that file, and the others only list what is different",
+     world_spawn},
+    {"load_scene", "world.load_scene(path)",
+     "At the end of this tick, replace all entities by those of another scene. The shared table "
+     "keeps its values",
+     world_load_scene},
 };
 
-std::string check_key(lua_State* lua) {
-    const std::string key = luaL_checkstring(lua, 1);
-    if (std::find(key_names().begin(), key_names().end(), key) == key_names().end()) {
-        fail(lua, "there is no key \"" + key + "\" (" + suggest(key, key_names()) + ")");
+// A key or an axis that exists, or an action of the project.
+std::string check_input_name(lua_State* lua) {
+    const std::string name = luaL_checkstring(lua, 1);
+    const Input& input = *host(lua).input;
+    if (!input.is_name(name)) {
+        fail(lua,
+             "there is no key or action \"" + name + "\" (" + suggest(name, input.names()) + ")");
     }
-    return key;
+    return name;
+}
+int input_value(lua_State* lua) {
+    lua_pushnumber(lua, static_cast<lua_Number>(host(lua).input->value(check_input_name(lua))));
+    return 1;
+}
+int input_connected(lua_State* lua) {
+    const lua_Integer pad = luaL_checkinteger(lua, 1);
+    lua_pushboolean(lua, pad >= 1 && pad <= kMaxGamepads &&
+                             host(lua).input->connected(static_cast<int>(pad) - 1));
+    return 1;
 }
 int input_down(lua_State* lua) {
-    lua_pushboolean(lua, host(lua).input->down(check_key(lua)));
+    lua_pushboolean(lua, host(lua).input->down(check_input_name(lua)));
     return 1;
 }
 int input_pressed(lua_State* lua) {
-    lua_pushboolean(lua, host(lua).input->pressed(check_key(lua)));
+    lua_pushboolean(lua, host(lua).input->pressed(check_input_name(lua)));
     return 1;
 }
 int input_released(lua_State* lua) {
-    lua_pushboolean(lua, host(lua).input->released(check_key(lua)));
+    lua_pushboolean(lua, host(lua).input->released(check_input_name(lua)));
     return 1;
 }
 int input_mouse(lua_State* lua) {
@@ -392,14 +590,23 @@ int input_mouse(lua_State* lua) {
 constexpr ScriptFunction kInputFunctions[] = {
     {"mouse", "input.mouse() -> x, y", "Mouse position in screen pixels from the top left corner",
      input_mouse},
-    {"down", "input.down(key) -> bool", "Whether a key is held", input_down},
-    {"pressed", "input.pressed(key) -> bool", "Whether a key went down this tick", input_pressed},
-    {"released", "input.released(key) -> bool", "Whether a key went up this tick", input_released},
+    {"down", "input.down(name) -> bool", "Whether a key, button, or action is held", input_down},
+    {"pressed", "input.pressed(name) -> bool", "Whether it went down this tick", input_pressed},
+    {"released", "input.released(name) -> bool", "Whether it went up this tick", input_released},
+    {"value", "input.value(name) -> number",
+     "Position of an axis or action from -1 to 1. Right and up are positive, and triggers go from "
+     "0 "
+     "to 1. Keys are 0 or 1",
+     input_value},
+    {"connected", "input.connected(number) -> bool", "Whether gamepad 1 to 4 is plugged in",
+     input_connected},
 };
 
 int physics_raycast(lua_State* lua) {
     const float distance = static_cast<float>(luaL_optnumber(lua, 3, 1000.0));
-    const auto hit = host(lua).physics->raycast(check_vec3(lua, 1), check_vec3(lua, 2), distance);
+    const Entity ignored = lua_isnoneornil(lua, 4) ? Entity{} : check_entity(lua, 4);
+    const auto hit =
+        host(lua).physics->raycast(check_vec3(lua, 1), check_vec3(lua, 2), distance, ignored);
     if (!hit || !host(lua).world->alive(hit->entity)) {
         lua_pushnil(lua);
         return 1;
@@ -409,14 +616,30 @@ int physics_raycast(lua_State* lua) {
     lua_setfield(lua, -2, "entity");
     push_vec3(lua, hit->point);
     lua_setfield(lua, -2, "point");
+    push_vec3(lua, hit->normal);
+    lua_setfield(lua, -2, "normal");
     lua_pushnumber(lua, static_cast<lua_Number>(hit->distance));
     lua_setfield(lua, -2, "distance");
     return 1;
 }
+int physics_overlap(lua_State* lua) {
+    const float radius = static_cast<float>(luaL_checknumber(lua, 2));
+    lua_newtable(lua);
+    lua_Integer index = 0;
+    for (const Entity entity : host(lua).physics->overlap(check_vec3(lua, 1), radius)) {
+        if (!host(lua).world->alive(entity)) continue;
+        push_entity(lua, entity);
+        lua_rawseti(lua, -2, ++index);
+    }
+    return 1;
+}
 constexpr ScriptFunction kPhysicsFunctions[] = {
     {"raycast",
-     "physics.raycast(origin, direction, max_distance) -> {entity, point, distance} or nil",
+     "physics.raycast(origin, direction, max_distance, ignored_entity) -> {entity, point, normal, "
+     "distance} or nil",
      "Find the nearest collider along a ray", physics_raycast},
+    {"overlap", "physics.overlap(center, radius) -> {entities}",
+     "All entities whose collider touches a sphere", physics_overlap},
 };
 
 Entity check_audio_source(lua_State* lua) {
@@ -561,6 +784,21 @@ int test_step(lua_State* lua) {
     }
     return 0;
 }
+std::string check_key(lua_State* lua) {
+    const std::string key = luaL_checkstring(lua, 1);
+    if (!is_key(key)) {
+        fail(lua, "there is no key \"" + key + "\" (" + suggest(key, key_names()) + ")");
+    }
+    return key;
+}
+int test_set_axis(lua_State* lua) {
+    const std::string axis = luaL_checkstring(lua, 1);
+    if (!is_axis(axis)) {
+        fail(lua, "there is no axis \"" + axis + "\" (" + suggest(axis, axis_names()) + ")");
+    }
+    host(lua).keys->set_axis(axis, static_cast<float>(luaL_checknumber(lua, 2)));
+    return 0;
+}
 int test_press(lua_State* lua) {
     host(lua).keys->press(check_key(lua));
     return 0;
@@ -594,6 +832,8 @@ constexpr ScriptFunction kTestFunctions[] = {
     {"step", "step(n)", "Advance the game by n ticks (default 1)", test_step},
     {"press", "press(key)", "Hold a key down", test_press},
     {"release", "release(key)", "Let go of a key", test_release},
+    {"set_axis", "set_axis(name, value)", "Move a stick or trigger, for example pad1_left_x",
+     test_set_axis},
     {"tap", "tap(key, n)", "Press and release a key n times (default 1), taking 2 ticks each",
      test_tap},
     {"click", "click(name)", "Click the visible UI button of this entity, and advance one tick",
@@ -795,6 +1035,8 @@ Scripts::Scripts(World& world, Physics& physics, Audio& audio, const Input& inpu
     impl_->host.physics = &physics;
     impl_->host.audio = &audio;
     impl_->host.input = &input;
+    impl_->host.root = root;
+    impl_->host.loader.emplace(root);
     impl_->root = std::move(root);
     // A fixed hash seed keeps table order the same on every run.
     impl_->lua = lua_newstate(allocate, nullptr, 1);
@@ -845,13 +1087,21 @@ void Scripts::update(uint64_t tick, float dt, Errors& errors) {
     }
 }
 
-void Scripts::collide(Entity a, Entity b, Errors& errors) {
+void Scripts::collide(const Contact& contact, Errors& errors) {
+    const Entity a = contact.a;
+    const Entity b = contact.b;
     for (const auto& [self, other] : {std::pair(a, b), std::pair(b, a)}) {
         // An earlier collision handler may have destroyed either one.
         if (!impl_->host.world->alive(a) || !impl_->host.world->alive(b)) return;
         push_entity(impl_->lua, other);
-        impl_->call(self, "on_collision", 1, errors);
+        push_vec3(impl_->lua, contact.point);
+        lua_pushnumber(impl_->lua, static_cast<lua_Number>(contact.speed));
+        impl_->call(self, "on_collision", 3, errors);
     }
+}
+
+std::string Scripts::take_scene_request() {
+    return std::exchange(impl_->host.next_scene, {});
 }
 
 void Scripts::click(Entity button, Errors& errors) {
@@ -956,7 +1206,9 @@ Json scripting_schema() {
         {"callbacks",
          {{"start()", "Called once, before the first update"},
           {"update(dt)", "Called every tick, before physics. dt is in seconds"},
-          {"on_collision(other)", "Called when this entity's collider starts touching another"},
+          {"on_collision(other, point, speed)",
+           "Called when this entity's collider starts touching another. Speed is how hard they hit "
+           "each other, in meters per second"},
           {"on_click(button)",
            "Called when this entity's button is clicked, or a button below it whose "
            "own script does not handle clicks"}}},
@@ -977,7 +1229,8 @@ Json scripting_schema() {
            "a freshly loaded main scene and can use everything scripts can, plus these functions"},
           {"functions", std::move(test_functions)}}},
         {"libraries", "math, string, table, and utf8 from standard Lua. math.random is seeded"},
-        {"keys", key_names()}};
+        {"keys", key_names()},
+        {"axes", axis_names()}};
 }
 
 }  // namespace kiln

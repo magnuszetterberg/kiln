@@ -8,18 +8,31 @@
 #include <Jolt/Core/TempAllocator.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/CastResult.h>
+#include <Jolt/Physics/Collision/CollideShape.h>
+#include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 #include <Jolt/Physics/Collision/ContactListener.h>
 #include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
+#include <Jolt/Physics/Collision/Shape/ConvexHullShape.h>
+#include <Jolt/Physics/Collision/Shape/MeshShape.h>
+#include <Jolt/Physics/Collision/Shape/OffsetCenterOfMassShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
 #include <Jolt/Physics/PhysicsSystem.h>
+#include <Jolt/Physics/Vehicle/VehicleCollisionTester.h>
+#include <Jolt/Physics/Vehicle/VehicleConstraint.h>
+#include <Jolt/Physics/Vehicle/WheeledVehicleController.h>
 #include <Jolt/RegisterTypes.h>
 
 #include <algorithm>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <map>
+#include <tuple>
+#include <utility>
+
+#include "kiln/assets/geometry.h"
+#include "kiln/assets/model.h"
 
 namespace kiln {
 namespace {
@@ -74,11 +87,21 @@ Entity unpack(uint64_t packed) {
 
 class ContactRecorder final : public JPH::ContactListener {
 public:
-    void OnContactAdded(const JPH::Body& a, const JPH::Body& b, const JPH::ContactManifold&,
+    struct Record {
+        uint64_t a;
+        uint64_t b;
+        glm::vec3 point;
+        float speed;
+    };
+    void OnContactAdded(const JPH::Body& a, const JPH::Body& b, const JPH::ContactManifold& where,
                         JPH::ContactSettings&) override {
-        pairs.emplace_back(std::minmax(a.GetUserData(), b.GetUserData()));
+        const JPH::RVec3 point = where.GetWorldSpaceContactPointOn1(0);
+        const JPH::Vec3 speed = a.GetPointVelocity(point) - b.GetPointVelocity(point);
+        const auto [low, high] = std::minmax({a.GetUserData(), b.GetUserData()});
+        records.push_back({low, high, glm::vec3(point.GetX(), point.GetY(), point.GetZ()),
+                           std::abs(speed.Dot(where.mWorldSpaceNormal))});
     }
-    std::vector<std::pair<uint64_t, uint64_t>> pairs;
+    std::vector<Record> records;
 };
 
 JPH::Vec3 to_jolt(glm::vec3 v) {
@@ -115,7 +138,12 @@ Pose decompose(const glm::mat4& matrix) {
     return pose;
 }
 
-JPH::ShapeRefC make_shape(const Collider& collider, glm::vec3 scale) {
+// The scale is taken out of a matrix, so turning a body changes the last digits of it.
+bool same_scale(glm::vec3 a, glm::vec3 b) {
+    return glm::all(glm::lessThanEqual(glm::abs(a - b), 1e-4f * glm::abs(a)));
+}
+
+JPH::ShapeRefC make_simple_shape(const Collider& collider, glm::vec3 scale) {
     constexpr float kSmallest = 0.001f;
     const float widest = std::max({scale.x, scale.y, scale.z});
     if (collider.shape == ColliderShape::kSphere) {
@@ -142,10 +170,23 @@ struct Physics::Impl {
         RigidBody body;
         Pose pose;
         Transform written;
+        JPH::Ref<JPH::VehicleConstraint> vehicle = {};
+        Vehicle::Setup setup = {};
+        std::vector<std::pair<Entity, Wheel>> wheels = {};
+        // Where each wheel is when the car stands still. The suspension moves its transform.
+        std::map<uint64_t, glm::vec3> rests = {};
+    };
+    // Corners and triangles of a mesh, before scaling.
+    struct Triangles {
+        std::vector<glm::vec3> corners;
+        std::vector<uint32_t> indices;
     };
 
-    explicit Impl(World& scene)
-        : world(scene), temporary(16 * 1024 * 1024), jobs(JPH::cMaxPhysicsJobs) {
+    Impl(World& scene, std::filesystem::path folder)
+        : world(scene),
+          root(std::move(folder)),
+          temporary(16 * 1024 * 1024),
+          jobs(JPH::cMaxPhysicsJobs) {
         constexpr JPH::uint kMaxBodies = 16384;
         constexpr JPH::uint kMaxPairs = 32768;
         constexpr JPH::uint kMaxContacts = 16384;
@@ -155,15 +196,32 @@ struct Physics::Impl {
     }
 
     JPH::BodyInterface& bodies() { return system.GetBodyInterfaceNoLock(); }
-    void remove(const BodyRecord& record) {
+    void remove(BodyRecord& record) {
+        remove_vehicle(record);
         bodies().RemoveBody(record.id);
         bodies().DestroyBody(record.id);
     }
+    void remove_vehicle(BodyRecord& record) {
+        if (record.vehicle == nullptr) return;
+        system.RemoveStepListener(record.vehicle);
+        system.RemoveConstraint(record.vehicle);
+        record.vehicle = nullptr;
+    }
+    std::string mesh_of(Entity entity, const Collider& collider) const;
+    const Triangles& triangles(const std::string& source);
+    JPH::ShapeRefC make_shape(const Collider& collider, const std::string& mesh, glm::vec3 scale);
+    void sync_vehicle(Entity entity, BodyRecord& record);
+    void write_wheels(BodyRecord& record);
     void sync_bodies(float dt);
     void write_transforms();
     BodyRecord* moving(Entity entity);
 
     World& world;
+    std::filesystem::path root;
+    std::vector<std::string> messages;
+    std::map<std::string, Triangles> meshes;
+    // Shapes of meshes are slow to make, so copies of an entity share them.
+    std::map<std::tuple<std::string, ColliderShape, float, float, float>, JPH::ShapeRefC> shapes;
     BroadPhaseLayers layers;
     BroadPhaseFilter broad_phase_filter;
     PairFilter pair_filter;
@@ -174,6 +232,193 @@ struct Physics::Impl {
     JPH::PhysicsSystem system;
     std::map<uint64_t, BodyRecord> records;
 };
+
+std::string Physics::Impl::mesh_of(Entity entity, const Collider& collider) const {
+    if (collider.shape != ColliderShape::kMesh && collider.shape != ColliderShape::kHull) return {};
+    if (!collider.source.empty()) return collider.source;
+    const Mesh* mesh = world.get<Mesh>(entity);
+    return mesh != nullptr ? mesh->source : "";
+}
+
+const Physics::Impl::Triangles& Physics::Impl::triangles(const std::string& source) {
+    const auto [entry, added] = meshes.try_emplace(source);
+    Triangles& result = entry->second;
+    if (!added) return result;
+    const auto append = [&](const Geometry& geometry) {
+        const uint32_t first = static_cast<uint32_t>(result.corners.size());
+        for (const Vertex& vertex : geometry.vertices) result.corners.push_back(vertex.position);
+        for (const uint32_t index : geometry.indices) result.indices.push_back(first + index);
+    };
+    if (is_builtin_mesh(source)) {
+        append(make_builtin_mesh(source));
+        return result;
+    }
+    const Result<Model> model = load_model(root / source);
+    if (!model.ok()) {
+        messages.push_back("a collider has no shape: " + model.error().message);
+        return result;
+    }
+    for (const Model::Part& part : model.value().parts) append(*part.geometry);
+    return result;
+}
+
+JPH::ShapeRefC Physics::Impl::make_shape(const Collider& collider, const std::string& mesh,
+                                         glm::vec3 scale) {
+    if (mesh.empty()) return make_simple_shape(collider, scale);
+    JPH::ShapeRefC& shape = shapes[{mesh, collider.shape, scale.x, scale.y, scale.z}];
+    if (shape != nullptr) return shape;
+    const Triangles& source = triangles(mesh);
+    JPH::ShapeSettings::ShapeResult made;
+    if (collider.shape == ColliderShape::kHull) {
+        JPH::Array<JPH::Vec3> points;
+        for (const glm::vec3 corner : source.corners) points.push_back(to_jolt(corner * scale));
+        made = JPH::ConvexHullShapeSettings(points, 0.02f).Create();
+    } else {
+        JPH::VertexList corners;
+        for (const glm::vec3 corner : source.corners) {
+            const glm::vec3 scaled = corner * scale;
+            corners.push_back(JPH::Float3(scaled.x, scaled.y, scaled.z));
+        }
+        JPH::IndexedTriangleList faces;
+        for (size_t i = 0; i + 2 < source.indices.size(); i += 3) {
+            faces.push_back(JPH::IndexedTriangle(source.indices[i], source.indices[i + 1],
+                                                 source.indices[i + 2], 0));
+        }
+        made = JPH::MeshShapeSettings(std::move(corners), std::move(faces)).Create();
+    }
+    if (made.HasError()) {
+        messages.push_back("the collider of \"" + mesh +
+                           "\" is now a small ball: " + std::string(made.GetError().c_str()));
+        shape = new JPH::SphereShape(0.05f);
+    } else {
+        shape = made.Get();
+    }
+    return shape;
+}
+
+// Makes the vehicle of a body again if any of its parts have changed, and passes on the controls.
+void Physics::Impl::sync_vehicle(Entity entity, BodyRecord& record) {
+    const Vehicle* vehicle = world.get<Vehicle>(entity);
+    std::vector<std::pair<Entity, Wheel>> wheels;
+    if (vehicle != nullptr && record.body.type == BodyType::kDynamic) {
+        for (const Entity wheel : world.with<Wheel>()) {
+            if (world.parent(wheel) == entity) wheels.emplace_back(wheel, *world.get<Wheel>(wheel));
+        }
+        std::sort(wheels.begin(), wheels.end(),
+                  [](const auto& a, const auto& b) { return pack(a.first) < pack(b.first); });
+    }
+    if (wheels.empty()) {
+        remove_vehicle(record);
+        record.wheels.clear();
+        return;
+    }
+    if (record.vehicle == nullptr || record.setup != vehicle->setup || record.wheels != wheels) {
+        std::vector<glm::vec3> rests;
+        for (const auto& [wheel, settings] : wheels) {
+            const Transform* transform = world.get<Transform>(wheel);
+            const glm::vec3 position = transform != nullptr ? transform->position : glm::vec3(0.0f);
+            const auto rest = record.rests.try_emplace(pack(wheel), position * record.pose.scale);
+            rests.push_back(rest.first->second);
+        }
+        remove_vehicle(record);
+        record.setup = vehicle->setup;
+        record.wheels = wheels;
+
+        JPH::VehicleConstraintSettings settings;
+        settings.mUp = JPH::Vec3::sAxisY();
+        settings.mForward = -JPH::Vec3::sAxisZ();
+        const auto controller = JPH::Ref(new JPH::WheeledVehicleControllerSettings());
+        controller->mEngine.mMaxTorque = record.setup.engine_torque;
+        controller->mEngine.mMaxRPM = record.setup.max_rpm;
+        controller->mTransmission.mShiftUpRPM = 0.8f * record.setup.max_rpm;
+        controller->mTransmission.mShiftDownRPM = 0.4f * record.setup.max_rpm;
+        controller->mTransmission.mSwitchTime = record.setup.shift_seconds;
+        controller->mTransmission.mClutchReleaseTime = record.setup.shift_seconds;
+        // Wheels at the same place along the car form an axle.
+        std::vector<std::pair<size_t, size_t>> axles;
+        for (size_t i = 0; i < wheels.size(); ++i) {
+            const Wheel& wheel = wheels[i].second;
+            const auto made = JPH::Ref(new JPH::WheelSettingsWV());
+            made->mSuspensionMinLength = 0.05f;
+            made->mSuspensionMaxLength = 0.05f + wheel.travel;
+            made->mPosition =
+                to_jolt(rests[i]) + JPH::Vec3(0.0f, 0.05f + 0.5f * wheel.travel, 0.0f);
+            made->mWheelForward = settings.mForward;
+            made->mSuspensionSpring.mFrequency = wheel.stiffness;
+            made->mSuspensionSpring.mDamping = wheel.damping;
+            made->mRadius = wheel.radius;
+            made->mWidth = wheel.width;
+            constexpr float kTireDensity = 200.0f;
+            const float mass = kTireDensity * 3.14f * wheel.radius * wheel.radius * wheel.width;
+            made->mInertia = std::max(0.5f * mass * wheel.radius * wheel.radius, 0.05f);
+            made->mMaxSteerAngle = glm::radians(wheel.max_steer);
+            made->mMaxBrakeTorque = wheel.brake_torque;
+            made->mMaxHandBrakeTorque = wheel.handbrake_torque;
+            for (JPH::LinearCurve* curve :
+                 {&made->mLongitudinalFriction, &made->mLateralFriction}) {
+                for (JPH::LinearCurve::Point& point : curve->mPoints) point.mY *= wheel.grip;
+            }
+            settings.mWheels.push_back(made.GetPtr());
+            for (size_t j = 0; j < i; ++j) {
+                if (std::abs(rests[i].z - rests[j].z) < 0.1f) axles.emplace_back(j, i);
+            }
+        }
+        float engine_share = 0.0f;
+        for (auto [left, right] : axles) {
+            if (rests[left].x > rests[right].x) std::swap(left, right);
+            JPH::VehicleAntiRollBar bar;
+            bar.mLeftWheel = static_cast<int>(left);
+            bar.mRightWheel = static_cast<int>(right);
+            bar.mStiffness = record.setup.anti_roll;
+            settings.mAntiRollBars.push_back(bar);
+            if (!wheels[left].second.driven && !wheels[right].second.driven) continue;
+            JPH::VehicleDifferentialSettings differential;
+            differential.mLeftWheel = static_cast<int>(left);
+            differential.mRightWheel = static_cast<int>(right);
+            differential.mDifferentialRatio = record.setup.gear_ratio;
+            controller->mDifferentials.push_back(differential);
+            engine_share += 1.0f;
+        }
+        for (JPH::VehicleDifferentialSettings& differential : controller->mDifferentials) {
+            differential.mEngineTorqueRatio = 1.0f / engine_share;
+        }
+        settings.mController = controller;
+        // No lock is needed, because only one thread uses the bodies.
+        JPH::Body* body = system.GetBodyLockInterfaceNoLock().TryGetBody(record.id);
+        record.vehicle = new JPH::VehicleConstraint(*body, settings);
+        record.vehicle->SetVehicleCollisionTester(
+            new JPH::VehicleCollisionTesterCastCylinder(kMovingLayer));
+        system.AddConstraint(record.vehicle);
+        system.AddStepListener(record.vehicle);
+    }
+
+    auto* controller = static_cast<JPH::WheeledVehicleController*>(record.vehicle->GetController());
+    float forward = vehicle->throttle;
+    float brake = vehicle->brake;
+    const glm::quat rotation = to_glm(bodies().GetRotation(record.id));
+    const float speed =
+        glm::dot(to_glm(bodies().GetLinearVelocity(record.id)), rotation * glm::vec3(0, 0, -1));
+    // Pressing the other way brakes until the car nearly stands still.
+    if (forward * speed < 0.0f && std::abs(speed) > 1.0f) {
+        brake = std::max(brake, std::abs(forward));
+        forward = 0.0f;
+    }
+    controller->SetDriverInput(forward, vehicle->steer, brake, vehicle->handbrake);
+    if (forward != 0.0f || vehicle->steer != 0.0f) bodies().ActivateBody(record.id);
+}
+
+void Physics::Impl::write_wheels(BodyRecord& record) {
+    if (record.vehicle == nullptr) return;
+    for (size_t i = 0; i < record.wheels.size(); ++i) {
+        const Entity entity = record.wheels[i].first;
+        if (!world.alive(entity)) continue;
+        const JPH::Mat44 place = record.vehicle->GetWheelLocalTransform(
+            static_cast<JPH::uint>(i), JPH::Vec3::sAxisX(), JPH::Vec3::sAxisY());
+        Transform& transform = world.add<Transform>(entity);
+        transform.position = to_glm(place.GetTranslation()) / record.pose.scale;
+        transform.rotation = to_degrees(to_glm(place.GetRotation().GetQuaternion()));
+    }
+}
 
 void Physics::Impl::sync_bodies(float dt) {
     for (auto it = records.begin(); it != records.end();) {
@@ -196,40 +441,69 @@ void Physics::Impl::sync_bodies(float dt) {
         auto found = records.find(key);
 
         glm::vec3 velocity(0.0f);
+        glm::vec3 turning(0.0f);
+        std::map<uint64_t, glm::vec3> rests;
         if (found != records.end() &&
             (found->second.collider != collider || found->second.body != body ||
-             found->second.pose.scale != pose.scale)) {
+             !same_scale(found->second.pose.scale, pose.scale))) {
             velocity = to_glm(bodies().GetLinearVelocity(found->second.id));
+            turning = to_glm(bodies().GetAngularVelocity(found->second.id));
+            rests = std::move(found->second.rests);
             remove(found->second);
             records.erase(found);
             found = records.end();
         }
         if (found == records.end()) {
-            const JPH::EMotionType motion =
-                body.type == BodyType::kDynamic     ? JPH::EMotionType::Dynamic
-                : body.type == BodyType::kKinematic ? JPH::EMotionType::Kinematic
-                                                    : JPH::EMotionType::Static;
+            JPH::EMotionType motion = body.type == BodyType::kDynamic ? JPH::EMotionType::Dynamic
+                                      : body.type == BodyType::kKinematic
+                                          ? JPH::EMotionType::Kinematic
+                                          : JPH::EMotionType::Static;
+            JPH::ShapeRefC shape = make_shape(collider, mesh_of(entity, collider), pose.scale);
+            if (body.center_of_mass != glm::vec3(0.0f)) {
+                shape = new JPH::OffsetCenterOfMassShape(shape, to_jolt(body.center_of_mass));
+            }
+            if (collider.shape == ColliderShape::kMesh && motion != JPH::EMotionType::Static) {
+                messages.push_back("\"" + world.name(entity) +
+                                   "\" has a mesh collider, so it cannot move (use a hull)");
+                motion = JPH::EMotionType::Static;
+            }
             JPH::BodyCreationSettings settings(
-                make_shape(collider, pose.scale), to_jolt(pose.position), to_jolt(pose.rotation),
-                motion, body.type == BodyType::kStatic ? kFixedLayer : kMovingLayer);
+                shape, to_jolt(pose.position), to_jolt(pose.rotation), motion,
+                motion == JPH::EMotionType::Static ? kFixedLayer : kMovingLayer);
             settings.mUserData = key;
             settings.mIsSensor = collider.sensor;
             settings.mFriction = collider.friction;
             settings.mRestitution = collider.bounce;
             settings.mGravityFactor = body.gravity;
-            settings.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
+            settings.mLinearDamping = body.damping;
+            settings.mAngularDamping = body.angular_damping;
+            // Thin walls must stop fast things.
+            if (motion == JPH::EMotionType::Dynamic) {
+                settings.mMotionQuality = JPH::EMotionQuality::LinearCast;
+            }
+            if (motion != JPH::EMotionType::Static)
+                settings.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
             settings.mMassPropertiesOverride.mMass = body.mass;
             if (body.lock_rotation) {
                 settings.mAllowedDOFs = JPH::EAllowedDOFs::TranslationX |
                                         JPH::EAllowedDOFs::TranslationY |
                                         JPH::EAllowedDOFs::TranslationZ;
             }
-            if (body.type != BodyType::kStatic) settings.mLinearVelocity = to_jolt(velocity);
+            if (motion != JPH::EMotionType::Static) {
+                settings.mLinearVelocity = to_jolt(velocity);
+                settings.mAngularVelocity = to_jolt(turning);
+            }
             const JPH::BodyID id = bodies().CreateAndAddBody(settings, JPH::EActivation::Activate);
             if (id.IsInvalid()) continue;  // The body limit is reached.
             const Transform* transform = world.get<Transform>(entity);
-            records[key] = {id, collider, body, pose,
-                            transform != nullptr ? *transform : Transform{}};
+            BodyRecord& record = records[key];
+            record.id = id;
+            record.collider = collider;
+            record.body = body;
+            record.pose = pose;
+            if (transform != nullptr) record.written = *transform;
+            record.rests = std::move(rests);
+            sync_vehicle(entity, record);
             continue;
         }
         BodyRecord& record = found->second;
@@ -250,6 +524,7 @@ void Physics::Impl::sync_bodies(float dt) {
             }
         }
         record.pose = pose;
+        sync_vehicle(entity, record);
     }
 }
 
@@ -270,8 +545,9 @@ void Physics::Impl::write_transforms() {
         }
         Transform& transform = world.add<Transform>(entity);
         transform.position = local_position;
-        transform.rotation = glm::degrees(glm::eulerAngles(local_rotation));
+        transform.rotation = to_degrees(local_rotation);
         record.written = transform;
+        write_wheels(record);
     }
 }
 
@@ -281,40 +557,78 @@ Physics::Impl::BodyRecord* Physics::Impl::moving(Entity entity) {
     return &found->second;
 }
 
-Physics::Physics(World& world) {
+Physics::Physics(World& world, std::filesystem::path root) {
     initialize_jolt();
-    impl_ = std::make_unique<Impl>(world);
+    impl_ = std::make_unique<Impl>(world, std::move(root));
     // Bodies exist from the start, so scripts can cast rays and set velocities on the first tick.
     impl_->sync_bodies(1.0f);
 }
 
 Physics::~Physics() {
-    for (const auto& [key, record] : impl_->records) impl_->remove(record);
+    for (auto& [key, record] : impl_->records) impl_->remove(record);
 }
 
-std::vector<std::pair<Entity, Entity>> Physics::step(float dt) {
+std::vector<Contact> Physics::step(float dt) {
     impl_->sync_bodies(dt);
-    impl_->contacts.pairs.clear();
+    impl_->contacts.records.clear();
     impl_->system.Update(dt, 1, &impl_->temporary, &impl_->jobs);
     impl_->write_transforms();
 
-    auto& pairs = impl_->contacts.pairs;
-    std::sort(pairs.begin(), pairs.end());
-    pairs.erase(std::unique(pairs.begin(), pairs.end()), pairs.end());
-    std::vector<std::pair<Entity, Entity>> touching;
-    for (const auto& [a, b] : pairs) touching.emplace_back(unpack(a), unpack(b));
-    return touching;
+    // Bodies can touch in several places. The hardest hit counts.
+    auto& records = impl_->contacts.records;
+    std::stable_sort(records.begin(), records.end(), [](const auto& a, const auto& b) {
+        return std::tuple(a.a, a.b, -a.speed) < std::tuple(b.a, b.b, -b.speed);
+    });
+    std::vector<Contact> contacts;
+    for (size_t i = 0; i < records.size(); ++i) {
+        const auto& record = records[i];
+        if (i > 0 && records[i - 1].a == record.a && records[i - 1].b == record.b) continue;
+        contacts.push_back({unpack(record.a), unpack(record.b), record.point, record.speed});
+    }
+    return contacts;
 }
 
-std::optional<RayHit> Physics::raycast(glm::vec3 origin, glm::vec3 direction, float max_distance) {
+std::vector<std::string> Physics::take_messages() {
+    return std::exchange(impl_->messages, {});
+}
+
+std::optional<RayHit> Physics::raycast(glm::vec3 origin, glm::vec3 direction, float max_distance,
+                                       Entity ignored) {
     const float length = glm::length(direction);
     if (length < 1e-6f || max_distance <= 0.0f) return std::nullopt;
     const glm::vec3 reach = direction / length * max_distance;
     const JPH::RRayCast ray(to_jolt(origin), to_jolt(reach));
+    const auto skipped = impl_->records.find(pack(ignored));
+    const JPH::IgnoreSingleBodyFilter filter(skipped != impl_->records.end() ? skipped->second.id
+                                                                             : JPH::BodyID());
     JPH::RayCastResult hit;
-    if (!impl_->system.GetNarrowPhaseQueryNoLock().CastRay(ray, hit)) return std::nullopt;
-    return RayHit{unpack(impl_->bodies().GetUserData(hit.mBodyID)), origin + reach * hit.mFraction,
+    if (!impl_->system.GetNarrowPhaseQueryNoLock().CastRay(ray, hit, {}, {}, filter)) {
+        return std::nullopt;
+    }
+    const JPH::RVec3 point = ray.GetPointOnRay(hit.mFraction);
+    const JPH::Body* body = impl_->system.GetBodyLockInterfaceNoLock().TryGetBody(hit.mBodyID);
+    return RayHit{unpack(body->GetUserData()), origin + reach * hit.mFraction,
+                  to_glm(body->GetWorldSpaceSurfaceNormal(hit.mSubShapeID2, point)),
                   max_distance * hit.mFraction};
+}
+
+std::vector<Entity> Physics::overlap(glm::vec3 center, float radius) {
+    if (radius <= 0.0f) return {};
+    const JPH::SphereShape sphere(radius);
+    sphere.SetEmbedded();
+    JPH::AllHitCollisionCollector<JPH::CollideShapeCollector> found;
+    impl_->system.GetNarrowPhaseQueryNoLock().CollideShape(
+        &sphere, JPH::Vec3::sReplicate(1.0f), JPH::RMat44::sTranslation(to_jolt(center)),
+        JPH::CollideShapeSettings(), JPH::RVec3::sZero(), found);
+    std::vector<uint64_t> keys;
+    for (const JPH::CollideShapeResult& hit : found.mHits) {
+        keys.push_back(impl_->bodies().GetUserData(hit.mBodyID2));
+    }
+    std::sort(keys.begin(), keys.end());
+    keys.erase(std::unique(keys.begin(), keys.end()), keys.end());
+    std::vector<Entity> entities;
+    for (const uint64_t key : keys) entities.push_back(unpack(key));
+    return entities;
 }
 
 glm::vec3 Physics::velocity(Entity entity) {
@@ -329,10 +643,61 @@ void Physics::set_velocity(Entity entity, glm::vec3 velocity) {
     }
 }
 
-void Physics::push(Entity entity, glm::vec3 impulse) {
+glm::vec3 Physics::angular_velocity(Entity entity) {
+    const Impl::BodyRecord* record = impl_->moving(entity);
+    return record != nullptr ? to_glm(impl_->bodies().GetAngularVelocity(record->id))
+                             : glm::vec3(0.0f);
+}
+
+void Physics::set_angular_velocity(Entity entity, glm::vec3 velocity) {
     if (const Impl::BodyRecord* record = impl_->moving(entity)) {
+        impl_->bodies().SetAngularVelocity(record->id, to_jolt(velocity));
+    }
+}
+
+void Physics::push(Entity entity, glm::vec3 impulse, std::optional<glm::vec3> point) {
+    const Impl::BodyRecord* record = impl_->moving(entity);
+    if (record == nullptr) return;
+    if (point) {
+        impl_->bodies().AddImpulse(record->id, to_jolt(impulse), to_jolt(*point));
+    } else {
         impl_->bodies().AddImpulse(record->id, to_jolt(impulse));
     }
+}
+
+void Physics::spin(Entity entity, glm::vec3 impulse) {
+    if (const Impl::BodyRecord* record = impl_->moving(entity)) {
+        impl_->bodies().AddAngularImpulse(record->id, to_jolt(impulse));
+    }
+}
+
+std::optional<VehicleState> Physics::vehicle(Entity entity) {
+    const Impl::BodyRecord* record = impl_->moving(entity);
+    if (record == nullptr || record->vehicle == nullptr) return std::nullopt;
+    const auto* controller =
+        static_cast<const JPH::WheeledVehicleController*>(record->vehicle->GetController());
+    VehicleState state;
+    const glm::quat rotation = to_glm(impl_->bodies().GetRotation(record->id));
+    state.speed = glm::dot(velocity(entity), rotation * glm::vec3(0, 0, -1));
+    state.rpm = controller->GetEngine().GetCurrentRPM();
+    state.gear = controller->GetTransmission().GetCurrentGear();
+    for (size_t i = 0; i < record->wheels.size(); ++i) {
+        const JPH::Wheel& wheel = *record->vehicle->GetWheel(static_cast<JPH::uint>(i));
+        VehicleState::WheelState wheel_state;
+        wheel_state.entity = record->wheels[i].first;
+        if (wheel.HasContact()) {
+            wheel_state.ground = unpack(impl_->bodies().GetUserData(wheel.GetContactBodyID()));
+            const JPH::Vec3 body_velocity =
+                impl_->bodies().GetPointVelocity(record->id, wheel.GetContactPosition());
+            const JPH::Vec3 over = body_velocity - wheel.GetContactPointVelocity();
+            const float rolling = wheel.GetAngularVelocity() * wheel.GetSettings()->mRadius;
+            const float along = over.Dot(wheel.GetContactLongitudinal()) - rolling;
+            const float across = over.Dot(wheel.GetContactLateral());
+            wheel_state.slip = std::sqrt(along * along + across * across);
+        }
+        state.wheels.push_back(wheel_state);
+    }
+    return state;
 }
 
 }  // namespace kiln

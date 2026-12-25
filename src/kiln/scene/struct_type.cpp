@@ -41,7 +41,7 @@ std::vector<std::string> StructType::field_names() const {
 }
 
 void read_struct(const StructType& type, void* object, const Json& json,
-                 const JsonDocument& document, Errors& errors) {
+                 const JsonDocument& document, Errors& errors, bool may_be_partial) {
     if (!json.is_object()) {
         errors.push_back(document.error(json, type.name + " must be an object",
                                         "write it as {\"field\": value}"));
@@ -63,6 +63,7 @@ void read_struct(const StructType& type, void* object, const Json& json,
                 field->doc));
         }
     }
+    if (may_be_partial) return;
     for (const Field& field : type.fields) {
         if (field.rules.required && !json.contains(field.name)) {
             errors.push_back(
@@ -172,6 +173,26 @@ std::string ValueTraits<NumbersByName>::read(const Json& json, const FieldRules&
 Json ValueTraits<NumbersByName>::write(const NumbersByName& value) {
     Json json = Json::object();
     for (const auto& [name, number] : value) json[name] = number_to_json(number);
+    return json;
+}
+
+std::string ValueTraits<NamesByName>::read(const Json& json, const FieldRules&, NamesByName& out) {
+    if (!json.is_object()) return "must be an object of names and lists";
+    NamesByName values;
+    for (const auto& item : json.items()) {
+        if (!item.value().is_array()) return "\"" + item.key() + "\" must be a list of strings";
+        std::vector<std::string>& list = values[item.key()];
+        for (const Json& name : item.value()) {
+            if (!name.is_string()) return "\"" + item.key() + "\" must be a list of strings";
+            list.push_back(name.get<std::string>());
+        }
+    }
+    out = std::move(values);
+    return {};
+}
+Json ValueTraits<NamesByName>::write(const NamesByName& value) {
+    Json json = Json::object();
+    for (const auto& [name, list] : value) json[name] = list;
     return json;
 }
 

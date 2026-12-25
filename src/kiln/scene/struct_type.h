@@ -41,8 +41,9 @@ struct StructType {
 };
 
 // Reads every field present in json and adds a problem to errors for each invalid one.
+// With may_be_partial, missing required fields are fine.
 void read_struct(const StructType& type, void* object, const Json& json,
-                 const JsonDocument& document, Errors& errors);
+                 const JsonDocument& document, Errors& errors, bool may_be_partial = false);
 
 // Writes the fields that differ from their defaults, in declaration order.
 Json write_struct(const StructType& type, const void* object);
@@ -50,6 +51,7 @@ Json write_struct(const StructType& type, const void* object);
 Json struct_schema(const StructType& type);
 
 using NumbersByName = std::map<std::string, float>;
+using NamesByName = std::map<std::string, std::vector<std::string>>;
 
 // Conversions between C++ values and JSON. read returns a problem or an empty string.
 template <typename T>
@@ -68,6 +70,7 @@ KILN_DECLARE_VALUE(float, "number");
 KILN_DECLARE_VALUE(glm::vec3, "[x, y, z]");
 KILN_DECLARE_VALUE(std::string, "string");
 KILN_DECLARE_VALUE(NumbersByName, "{name: number}");
+KILN_DECLARE_VALUE(NamesByName, "{name: [string]}");
 #undef KILN_DECLARE_VALUE
 
 template <typename Struct>
@@ -88,6 +91,24 @@ public:
         };
         field.write = [member](const void* object) {
             return ValueTraits<T>::write(static_cast<const Struct*>(object)->*member);
+        };
+        return add(std::move(field));
+    }
+
+    // A field of a struct inside the struct.
+    template <typename Inner, typename T>
+    StructBuilder& field(Inner Struct::*outer, T Inner::*member, std::string name, std::string doc,
+                         FieldRules rules = {}) {
+        Field field;
+        field.name = std::move(name);
+        field.type = ValueTraits<T>::kName;
+        field.doc = std::move(doc);
+        field.rules = rules;
+        field.read = [outer, member, rules](void* object, const Json& json) {
+            return ValueTraits<T>::read(json, rules, static_cast<Struct*>(object)->*outer.*member);
+        };
+        field.write = [outer, member](const void* object) {
+            return ValueTraits<T>::write(static_cast<const Struct*>(object)->*outer.*member);
         };
         return add(std::move(field));
     }

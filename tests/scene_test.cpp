@@ -100,3 +100,16 @@ TEST_CASE("destroying an entity removes its children and invalidates old referen
     CHECK(world.get<kiln::Camera>(reused) == nullptr);
     CHECK_FALSE(world.create("parent").ok());
 }
+
+TEST_CASE("angles survive the way to a rotation and back, also straight sideways") {
+    for (const float x : {-170.0f, -45.0f, 0.0f, 0.01f, 90.0f}) {
+        for (const float y : {-90.0f, -89.999f, -30.0f, 0.0f, 60.0f, 89.98f, 90.0f}) {
+            for (const float z : {-120.0f, 0.0f, 90.0f, 180.0f}) {
+                const glm::quat before(glm::radians(glm::vec3(x, y, z)));
+                const glm::quat after(glm::radians(kiln::to_degrees(before)));
+                const glm::mat3 difference = glm::mat3_cast(before) - glm::mat3_cast(after);
+                for (int i = 0; i < 3; ++i) CHECK(glm::length(difference[i]) < 2e-6f);
+            }
+        }
+    }
+}

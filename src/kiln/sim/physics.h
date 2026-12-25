@@ -1,9 +1,10 @@
 #pragma once
 
+#include <filesystem>
 #include <glm/glm.hpp>
 #include <memory>
 #include <optional>
-#include <utility>
+#include <string>
 #include <vector>
 
 #include "kiln/scene/world.h"
@@ -13,29 +14,64 @@ namespace kiln {
 struct RayHit {
     Entity entity;
     glm::vec3 point{0.0f};
+    glm::vec3 normal{0.0f};
     float distance = 0.0f;
+};
+
+// Two colliders that started touching.
+struct Contact {
+    Entity a;
+    Entity b;
+    glm::vec3 point{0.0f};
+    float speed = 0.0f;  // at which they hit each other, in meters per second
+};
+
+struct VehicleState {
+    struct WheelState {
+        Entity entity;
+        Entity ground;      // not alive while the wheel is in the air
+        float slip = 0.0f;  // speed of the tire over the ground in meters per second
+    };
+    float speed = 0.0f;  // forward, in meters per second
+    float rpm = 0.0f;
+    int gear = 0;  // -1 is reverse
+    std::vector<WheelState> wheels;
 };
 
 // Simulates every entity that has a collider. The world is the source of truth: bodies follow
 // changes to components, and the results are written back to transforms.
 class Physics {
 public:
-    explicit Physics(World& world);
+    // Mesh files of colliders are relative to the root.
+    Physics(World& world, std::filesystem::path root);
     ~Physics();
 
     Physics(const Physics&) = delete;
     Physics& operator=(const Physics&) = delete;
 
-    // Returns the pairs of entities that started touching.
-    std::vector<std::pair<Entity, Entity>> step(float dt);
+    // Returns what started touching.
+    std::vector<Contact> step(float dt);
+    // Problems that did not stop the simulation, since the last call.
+    std::vector<std::string> take_messages();
 
     // The nearest collider along a ray. The direction does not need to be normalized.
-    std::optional<RayHit> raycast(glm::vec3 origin, glm::vec3 direction, float max_distance);
+    std::optional<RayHit> raycast(glm::vec3 origin, glm::vec3 direction, float max_distance,
+                                  Entity ignored = {});
+    // Entities whose collider touches a sphere, in the order they were created.
+    std::vector<Entity> overlap(glm::vec3 center, float radius);
 
     // These do nothing for entities without a moving body.
     glm::vec3 velocity(Entity entity);
     void set_velocity(Entity entity, glm::vec3 velocity);
-    void push(Entity entity, glm::vec3 impulse);
+    // In radians per second around each world axis.
+    glm::vec3 angular_velocity(Entity entity);
+    void set_angular_velocity(Entity entity, glm::vec3 velocity);
+    // At a point in the world, or at the center of mass.
+    void push(Entity entity, glm::vec3 impulse, std::optional<glm::vec3> point = {});
+    void spin(Entity entity, glm::vec3 impulse);
+
+    // Nothing if the entity is not a vehicle.
+    std::optional<VehicleState> vehicle(Entity entity);
 
 private:
     struct Impl;

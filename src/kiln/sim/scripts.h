@@ -28,8 +28,11 @@ public:
 
     // Starts scripts that are new, then calls update(dt) on all of them.
     void update(uint64_t tick, float dt, Errors& errors);
-    // Calls on_collision(other) on both entities.
-    void collide(Entity a, Entity b, Errors& errors);
+    // Calls on_collision(other, point, speed) on both entities.
+    void collide(const Contact& contact, Errors& errors);
+
+    // The scene that a script asked for since the last call, or an empty string.
+    std::string take_scene_request();
 
     // Calls on_click(button) in the script of the button, or of its nearest parent that has one.
     void click(Entity button, Errors& errors);

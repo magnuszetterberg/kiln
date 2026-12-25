@@ -129,7 +129,8 @@ int run_inspect(Context& context) {
     Errors errors;
     std::vector<std::string> arguments = context.arguments;
     std::string scene;
-    if (!arguments.empty() && arguments[0].ends_with(kSceneSuffix)) {
+    if (!arguments.empty() &&
+        (arguments[0].ends_with(kSceneSuffix) || arguments[0].ends_with(kPrefabSuffix))) {
         scene = arguments[0];
         arguments.erase(arguments.begin());
     } else {
@@ -191,7 +192,8 @@ int run_format(Context& context) {
         const fs::path path = context.project / argument;
         Json content;
         Errors problems;
-        if (argument.ends_with(kSceneSuffix)) {
+        // A prefab file has the same layout as a scene.
+        if (argument.ends_with(kSceneSuffix) || argument.ends_with(kPrefabSuffix)) {
             content = scene_to_json(*load_scene(context.project, path, problems));
         } else if (argument.ends_with(kMaterialSuffix)) {
             const Material material = load_material(path, problems);
@@ -200,9 +202,10 @@ int run_format(Context& context) {
             const ProjectSettings settings = load_project(path.parent_path(), problems);
             content = write_struct(project_type(), &settings);
         } else {
-            problems.push_back({"unknown file type",
-                                "supported: project.json, *.scene.json, *.material.json",
-                                path.generic_string()});
+            problems.push_back(
+                {"unknown file type",
+                 "supported: project.json, *.scene.json, *.prefab.json, *.material.json",
+                 path.generic_string()});
         }
         // A file with problems is left alone, because rewriting it could lose data.
         if (problems.empty()) {
@@ -229,11 +232,19 @@ int run_schema(Context& context) {
            {{"type", "object"},
             {"required", true},
             {"doc",
-             "Each entity is an object of components, plus an optional \"parent\" name"}}}}}};
+             "Each entity is an object of components, plus an optional \"parent\" name. With "
+             "\"prefab\": \"file.prefab.json\", it starts as a copy of that file's entities, "
+             "and its components only list what is different"}}}}}};
+    const Json prefab = {
+        {"doc",
+         "Entities to copy into scenes, stored in a .prefab.json file. Same layout as a scene, but "
+         "only one entity has no parent. That one gets the name of the copy, and the others "
+         "become \"copy/name\""}};
     print(context, {{"components", std::move(components)},
                     {"formats",
                      {{"project", struct_schema(project_type())},
                       {"scene", scene},
+                      {"prefab", prefab},
                       {"material", struct_schema(material_type())}}},
                     {"scripting", scripting_schema()},
                     {"commands", std::move(command_list)}});

@@ -7,6 +7,7 @@
 #include "kiln/assets/model.h"
 #include "kiln/assets/sky.h"
 #include "kiln/assets/texture.h"
+#include "kiln/core/input_names.h"
 #include "kiln/core/text.h"
 
 namespace kiln {
@@ -26,10 +27,15 @@ T load_struct(const fs::path& path, const StructType& type, Errors& errors) {
     return value;
 }
 
-void check_components(const fs::path& root, const World& world, Entity entity, const Json& json,
+// Checks what no single field can tell. Json is where the entity's components are written, but for
+// a changed prefab it does not have all of them.
+void check_components(const fs::path& root, const World& world, Entity entity, const Json& written,
                       const JsonDocument& document, Errors& errors) {
+    const auto json_of = [&](const char* name) -> const Json& {
+        return written.contains(name) ? written[name] : written;
+    };
     if (const Mesh* mesh = world.get<Mesh>(entity)) {
-        const Json& at = json["mesh"];
+        const Json& at = json_of("mesh");
         if (!mesh->source.empty() && !is_builtin_mesh(mesh->source) &&
             (!is_model_file(mesh->source) || !fs::is_regular_file(root / mesh->source))) {
             std::vector<std::string> names = builtin_meshes();
@@ -46,16 +52,16 @@ void check_components(const fs::path& root, const World& world, Entity entity, c
     }
     if (const Script* script = world.get<Script>(entity)) {
         if (!script->source.empty() && !fs::is_regular_file(root / script->source)) {
-            errors.push_back(
-                document.error(json["script"], "script \"" + script->source + "\" does not exist",
-                               suggest(script->source, files_with_suffix(root, ".lua"))));
+            errors.push_back(document.error(
+                json_of("script"), "script \"" + script->source + "\" does not exist",
+                suggest(script->source, files_with_suffix(root, ".lua"))));
         }
     }
     if (const Environment* environment = world.get<Environment>(entity)) {
         if (!environment->image.empty() &&
             (!is_sky_file(environment->image) || !fs::is_regular_file(root / environment->image))) {
             errors.push_back(document.error(
-                json["environment"], "there is no .hdr file \"" + environment->image + "\"",
+                json_of("environment"), "there is no .hdr file \"" + environment->image + "\"",
                 suggest(environment->image, files_with_suffix(root, sky_suffixes()))));
         }
     }
@@ -63,34 +69,64 @@ void check_components(const fs::path& root, const World& world, Entity entity, c
         if (!source->clip.empty() &&
             (!is_clip_file(source->clip) || !fs::is_regular_file(root / source->clip))) {
             errors.push_back(document.error(
-                json["audio_source"], "there is no sound file \"" + source->clip + "\"",
+                json_of("audio_source"), "there is no sound file \"" + source->clip + "\"",
                 suggest(source->clip, files_with_suffix(root, clip_suffixes()))));
         }
         if (source->max_distance <= source->min_distance) {
-            errors.push_back(document.error(
-                json["audio_source"], "audio_source.max_distance must be larger than min_distance",
-                "increase max_distance or decrease min_distance"));
+            errors.push_back(
+                document.error(json_of("audio_source"),
+                               "audio_source.max_distance must be larger than min_distance",
+                               "increase max_distance or decrease min_distance"));
         }
     }
     for (const char* name : {"text", "button"}) {
-        if (json.contains(name) && !json.contains("ui")) {
-            errors.push_back(document.error(json[name], std::string(name) + " needs a ui component",
+        if (written.contains(name) && world.get<UiBox>(entity) == nullptr) {
+            errors.push_back(document.error(json_of(name),
+                                            std::string(name) + " needs a ui component",
                                             "add \"ui\": {} to this entity"));
         }
     }
+    if (const Collider* collider = world.get<Collider>(entity);
+        collider != nullptr &&
+        (collider->shape == ColliderShape::kMesh || collider->shape == ColliderShape::kHull)) {
+        const Mesh* mesh = world.get<Mesh>(entity);
+        const std::string source =
+            collider->source.empty() && mesh != nullptr ? mesh->source : collider->source;
+        const RigidBody* body = world.get<RigidBody>(entity);
+        if (!is_builtin_mesh(source) &&
+            (!is_model_file(source) || !fs::is_regular_file(root / source))) {
+            errors.push_back(document.error(json_of("collider"),
+                                            "the collider has no mesh \"" + source + "\"",
+                                            "set collider.source, or add a mesh component"));
+        } else if (collider->shape == ColliderShape::kMesh && body != nullptr &&
+                   body->type != BodyType::kStatic) {
+            errors.push_back(document.error(json_of("collider"),
+                                            "a collider with the shape \"mesh\" cannot move",
+                                            "use the shape \"hull\", or remove the rigid_body"));
+        }
+    }
+    if (world.get<Vehicle>(entity) != nullptr) {
+        const RigidBody* body = world.get<RigidBody>(entity);
+        if (body == nullptr || body->type != BodyType::kDynamic) {
+            errors.push_back(document.error(json_of("vehicle"),
+                                            "a vehicle needs a dynamic rigid_body",
+                                            "add \"rigid_body\": {\"mass\": 1200}"));
+        }
+    }
     if (world.get<RigidBody>(entity) != nullptr && world.get<Collider>(entity) == nullptr) {
-        errors.push_back(document.error(json["rigid_body"], "a rigid_body needs a collider",
+        errors.push_back(document.error(json_of("rigid_body"), "a rigid_body needs a collider",
                                         "add a collider component to this entity"));
     }
     if (const Camera* camera = world.get<Camera>(entity)) {
         if (camera->far_plane <= camera->near_plane) {
-            errors.push_back(document.error(json["camera"], "camera.far must be larger than near",
+            errors.push_back(document.error(json_of("camera"),
+                                            "camera.far must be larger than near",
                                             "increase far or decrease near"));
         }
     }
     if (const Light* light = world.get<Light>(entity)) {
         if (light->type == LightType::kSpot && light->outer_angle < light->inner_angle) {
-            errors.push_back(document.error(json["light"],
+            errors.push_back(document.error(json_of("light"),
                                             "light.outer_angle must not be below inner_angle",
                                             "increase outer_angle or decrease inner_angle"));
         }
@@ -100,22 +136,25 @@ void check_components(const fs::path& root, const World& world, Entity entity, c
 void read_components(World& world, Entity entity, const Json& json, const JsonDocument& document,
                      Errors& errors) {
     for (const auto& item : json.items()) {
-        if (item.key() == "parent") continue;
+        if (item.key() == "parent" || item.key() == "prefab") continue;
         const ComponentType* type = find_component_type(item.key());
         if (type == nullptr) {
             std::vector<std::string> names = component_names();
             names.emplace_back("parent");
+            names.emplace_back("prefab");
             errors.push_back(document.error(item.value(),
                                             "there is no component \"" + item.key() + "\"",
                                             suggest(item.key(), names)));
             continue;
         }
-        read_struct(type->layout, world.add(*type, entity), item.value(), document, errors);
+        const bool exists = world.get(*type, entity) != nullptr;
+        read_struct(type->layout, world.add(*type, entity), item.value(), document, errors, exists);
     }
 }
 
-void read_parent(World& world, Entity entity, const Json& json, const JsonDocument& document,
-                 Errors& errors) {
+// Names in a prefab file are relative to the entity that uses it, which is what prefix stands for.
+void read_parent(World& world, Entity entity, const std::string& prefix, const Json& json,
+                 const JsonDocument& document, Errors& errors) {
     if (!json.contains("parent")) return;
     const Json& value = json["parent"];
     if (!value.is_string()) {
@@ -123,7 +162,7 @@ void read_parent(World& world, Entity entity, const Json& json, const JsonDocume
         return;
     }
     const std::string name = value.get<std::string>();
-    const Entity parent = world.find(name);
+    const Entity parent = world.find(prefix + name);
     if (!world.alive(parent)) {
         errors.push_back(document.error(value, "parent \"" + name + "\" does not exist",
                                         suggest(name, world.names())));
@@ -132,6 +171,24 @@ void read_parent(World& world, Entity entity, const Json& json, const JsonDocume
             value, "\"" + world.name(entity) + "\" cannot be below itself in the hierarchy",
             "remove one of the parent fields in the loop"));
     }
+}
+
+// The "entities" of a scene or prefab file, or null.
+const Json* entities_of(const JsonDocument& document, Errors& errors) {
+    const Json& scene = document.root;
+    if (!scene.is_object() || !scene.contains("entities") || !scene["entities"].is_object()) {
+        errors.push_back(document.error(scene, "a scene needs an \"entities\" object",
+                                        "write {\"entities\": {\"name\": {...}}}"));
+        return nullptr;
+    }
+    for (const auto& item : scene.items()) {
+        if (item.key() != "entities") {
+            errors.push_back(document.error(item.value(),
+                                            "a scene has no field \"" + item.key() + "\"",
+                                            "the only field is \"entities\""));
+        }
+    }
+    return &scene["entities"];
 }
 
 }  // namespace
@@ -185,6 +242,10 @@ const StructType& project_type() {
             .field(&ProjectSettings::audio_groups, "audio_groups",
                    "Volume of each group of sounds, for example {\"music\": 0.5, \"effects\": 1}",
                    {.min = 0.0f, .max = 10.0f})
+            .field(&ProjectSettings::actions, "actions",
+                   "Names for things the player can do, each with the keys, buttons, and axes that "
+                   "do it. A - in front turns the value around, for example {\"jump\": [\"space\", "
+                   "\"pad1_a\"], \"steer\": [\"pad1_left_x\", \"d\", \"-a\"]}")
             .build();
     return type;
 }
@@ -240,6 +301,20 @@ ProjectSettings load_project(const fs::path& root, Errors& errors) {
                           suggest(settings.main_scene, files_with_suffix(root, kSceneSuffix)),
                           (root / kProjectFile).generic_string()});
     }
+    for (const auto& [action, inputs] : settings.actions) {
+        const auto fail = [&](const std::string& message, const std::string& hint) {
+            errors.push_back({"action \"" + action + "\" " + message, hint,
+                              (root / kProjectFile).generic_string()});
+        };
+        if (is_key(action) || is_axis(action)) fail("has the name of a key", "choose another name");
+        for (const std::string& input : inputs) {
+            const std::string name = input.starts_with('-') ? input.substr(1) : input;
+            if (is_key(name) || is_axis(name)) continue;
+            std::vector<std::string> names = key_names();
+            names.insert(names.end(), axis_names().begin(), axis_names().end());
+            fail("uses \"" + name + "\", which does not exist", suggest(name, names));
+        }
+    }
     return settings;
 }
 
@@ -247,49 +322,140 @@ Material load_material(const fs::path& path, Errors& errors) {
     return load_struct<Material>(path, material_type(), errors);
 }
 
-std::unique_ptr<World> load_scene(const fs::path& root, const fs::path& path, Errors& errors) {
-    auto world = std::make_unique<World>();
+struct SceneLoader::Prefab {
+    JsonDocument document;
+    std::string root;  // name of the entity that has no parent
+};
+
+const SceneLoader::Prefab* SceneLoader::prefab(const std::string& path, Errors& errors) {
+    const auto found = prefabs_.find(path);
+    if (found != prefabs_.end()) return found->second.get();
+    Result<JsonDocument> loaded = load_json(root_ / path);
+    if (!loaded.ok()) {
+        errors.push_back(loaded.error());
+        return nullptr;
+    }
+    auto prefab = std::make_shared<Prefab>();
+    prefab->document = std::move(loaded.value());
+    const Json* entities = entities_of(prefab->document, errors);
+    if (entities == nullptr) return nullptr;
+    for (const auto& item : entities->items()) {
+        if (item.value().is_object() && item.value().contains("parent")) continue;
+        if (!prefab->root.empty()) {
+            errors.push_back(prefab->document.error(
+                item.value(), "a prefab can only have one entity without a parent",
+                "add \"parent\": \"" + prefab->root + "\" to \"" + item.key() + "\""));
+            return nullptr;
+        }
+        prefab->root = item.key();
+    }
+    if (prefab->root.empty()) {
+        errors.push_back(prefab->document.error(prefab->document.root,
+                                                "a prefab needs one entity without a parent"));
+        return nullptr;
+    }
+    return (prefabs_[path] = std::move(prefab)).get();
+}
+
+// Everything except the parent, which may not exist yet.
+void SceneLoader::add_entity(World& world, const std::string& name, const Json& json,
+                             const JsonDocument& document, int depth, Errors& errors) {
+    if (!json.is_object()) {
+        errors.push_back(document.error(json, "entity \"" + name + "\" must be an object",
+                                        "write it as {\"component\": {...}}"));
+        return;
+    }
+    if (json.contains("prefab")) {
+        const Json& path = json["prefab"];
+        if (!path.is_string()) {
+            errors.push_back(document.error(path, "prefab must be the path of a file"));
+            return;
+        }
+        add_prefab(world, name, path.get<std::string>(), json, document, depth, errors);
+        return;
+    }
+    const Result<Entity> entity = world.create(name);
+    if (!entity.ok()) {
+        errors.push_back(document.error(json, entity.error().message, entity.error().hint));
+        return;
+    }
+    read_components(world, entity.value(), json, document, errors);
+    check_components(root_, world, entity.value(), json, document, errors);
+}
+
+Entity SceneLoader::add_prefab(World& world, const std::string& name, const std::string& path,
+                               const Json& changes, const JsonDocument& source, int depth,
+                               Errors& errors) {
+    constexpr int kMaxDepth = 8;
+    if (depth >= kMaxDepth) {
+        errors.push_back(source.error(changes, "prefabs are nested too deeply",
+                                      "does \"" + path + "\" contain itself?"));
+        return {};
+    }
+    if (!path.ends_with(kPrefabSuffix) || !fs::is_regular_file(root_ / path)) {
+        errors.push_back(source.error(changes.contains("prefab") ? changes["prefab"] : changes,
+                                      "there is no prefab \"" + path + "\"",
+                                      suggest(path, files_with_suffix(root_, kPrefabSuffix))));
+        return {};
+    }
+    const Prefab* prefab = this->prefab(path, errors);
+    if (prefab == nullptr) return {};
+    const JsonDocument& document = prefab->document;
+    const Json& entities = document.root["entities"];
+    const auto full_name = [&](const std::string& part) {
+        return part == prefab->root ? name : name + "/" + part;
+    };
+    for (const auto& item : entities.items()) {
+        add_entity(world, full_name(item.key()), item.value(), document, depth + 1, errors);
+    }
+    const Entity root = world.find(name);
+    for (const auto& item : entities.items()) {
+        const Entity entity = world.find(full_name(item.key()));
+        if (!world.alive(entity) || entity == root) continue;
+        const bool below_root = item.value()["parent"] == prefab->root;
+        if (below_root) {
+            world.set_parent(entity, root);
+        } else {
+            read_parent(world, entity, name + "/", item.value(), document, errors);
+        }
+        world.set_part_of_prefab(entity);
+    }
+    if (!world.alive(root)) return {};
+    read_components(world, root, changes, source, errors);
+    check_components(root_, world, root, changes, source, errors);
+    world.set_prefab(root, {path, changes});
+    return root;
+}
+
+void SceneLoader::load(World& world, const fs::path& path, Errors& errors) {
     const Result<JsonDocument> loaded = load_json(path);
     if (!loaded.ok()) {
         errors.push_back(loaded.error());
-        return world;
+        return;
     }
     const JsonDocument& document = loaded.value();
-    const Json& scene = document.root;
-    if (!scene.is_object() || !scene.contains("entities") || !scene["entities"].is_object()) {
-        errors.push_back(document.error(scene, "a scene needs an \"entities\" object",
-                                        "write {\"entities\": {\"name\": {...}}}"));
-        return world;
-    }
-    for (const auto& item : scene.items()) {
-        if (item.key() != "entities") {
-            errors.push_back(document.error(item.value(),
-                                            "a scene has no field \"" + item.key() + "\"",
-                                            "the only field is \"entities\""));
-        }
-    }
-    const Json& entities = scene["entities"];
+    const Json* entities = entities_of(document, errors);
+    if (entities == nullptr) return;
     // Every entity must exist before parents are resolved, so files can list them in any order.
-    for (const auto& item : entities.items()) {
-        const Result<Entity> entity = world->create(item.key());
-        if (!entity.ok()) {
-            errors.push_back(
-                document.error(item.value(), entity.error().message, entity.error().hint));
-        }
+    for (const auto& item : entities->items()) {
+        add_entity(world, item.key(), item.value(), document, 0, errors);
     }
-    for (const auto& item : entities.items()) {
-        const Entity entity = world->find(item.key());
-        if (!world->alive(entity)) continue;
-        if (!item.value().is_object()) {
-            errors.push_back(document.error(item.value(),
-                                            "entity \"" + item.key() + "\" must be an object",
-                                            "write it as {\"component\": {...}}"));
-            continue;
-        }
-        read_components(*world, entity, item.value(), document, errors);
-        read_parent(*world, entity, item.value(), document, errors);
-        check_components(root, *world, entity, item.value(), document, errors);
+    for (const auto& item : entities->items()) {
+        const Entity entity = world.find(item.key());
+        if (world.alive(entity)) read_parent(world, entity, "", item.value(), document, errors);
     }
+}
+
+Entity SceneLoader::spawn(World& world, const std::string& name, const std::string& prefab,
+                          const Json& changes, Errors& errors) {
+    JsonDocument source;
+    source.root = changes;
+    return add_prefab(world, name, prefab, source.root, source, 0, errors);
+}
+
+std::unique_ptr<World> load_scene(const fs::path& root, const fs::path& path, Errors& errors) {
+    auto world = std::make_unique<World>();
+    SceneLoader(root).load(*world, path, errors);
     return world;
 }
 
@@ -307,7 +473,25 @@ Json entity_to_json(const World& world, Entity entity) {
 Json scene_to_json(const World& world) {
     Json entities = Json::object();
     for (const Entity entity : world.entities()) {
-        entities[world.name(entity)] = entity_to_json(world, entity);
+        if (world.part_of_prefab(entity)) continue;
+        const World::PrefabUse* prefab = world.prefab(entity);
+        if (prefab == nullptr) {
+            entities[world.name(entity)] = entity_to_json(world, entity);
+            continue;
+        }
+        Json json = Json::object();
+        if (world.alive(world.parent(entity))) json["parent"] = world.name(world.parent(entity));
+        json["prefab"] = prefab->path;
+        for (const ComponentType& type : component_types()) {
+            if (!prefab->changes.contains(type.layout.name)) continue;
+            const void* data = world.get(type, entity);
+            Json& fields = json[type.layout.name] = Json::object();
+            for (const Field& field : type.layout.fields) {
+                if (!prefab->changes[type.layout.name].contains(field.name)) continue;
+                fields[field.name] = field.write(data);
+            }
+        }
+        entities[world.name(entity)] = std::move(json);
     }
     return {{"entities", std::move(entities)}};
 }
@@ -350,6 +534,10 @@ Errors validate_project(const fs::path& root) {
     }
     std::vector<std::string> groups;
     for (const auto& [name, volume] : settings.audio_groups) groups.push_back(name);
+    for (const std::string& path : files_with_suffix(root, kPrefabSuffix)) {
+        World world;
+        SceneLoader(root).spawn(world, "prefab", path, Json::object(), errors);
+    }
     for (const std::string& path : files_with_suffix(root, kSceneSuffix)) {
         const auto world = load_scene(root, root / path, errors);
         for (const Entity entity : world->with<AudioSource>()) {
@@ -362,7 +550,16 @@ Errors validate_project(const fs::path& root) {
                  (root / path).generic_string()});
         }
     }
-    return errors;
+    // A problem in a prefab turns up everywhere it is used.
+    Errors different;
+    for (Error& error : errors) {
+        const bool known = std::any_of(different.begin(), different.end(), [&](const Error& other) {
+            return other.message == error.message && other.file == error.file &&
+                   other.line == error.line;
+        });
+        if (!known) different.push_back(std::move(error));
+    }
+    return different;
 }
 
 }  // namespace kiln

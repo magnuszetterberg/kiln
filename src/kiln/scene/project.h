@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <glm/glm.hpp>
+#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -15,6 +16,7 @@ namespace kiln {
 
 inline constexpr const char* kProjectFile = "project.json";
 inline constexpr const char* kSceneSuffix = ".scene.json";
+inline constexpr const char* kPrefabSuffix = ".prefab.json";
 inline constexpr const char* kMaterialSuffix = ".material.json";
 
 struct ProjectSettings {
@@ -27,6 +29,7 @@ struct ProjectSettings {
     bool screen_reflections = true;
     float render_scale = 1.0f;
     NumbersByName audio_groups;
+    NamesByName actions;
 };
 
 enum class Transparency { kNone, kCutout, kFade, kGlass };
@@ -55,6 +58,30 @@ const StructType& material_type();
 // to the project root.
 ProjectSettings load_project(const std::filesystem::path& root, Errors& errors);
 Material load_material(const std::filesystem::path& path, Errors& errors);
+// Fills worlds from scene and prefab files. Prefab files are only read once.
+class SceneLoader {
+public:
+    explicit SceneLoader(std::filesystem::path root) : root_(std::move(root)) {}
+
+    void load(World& world, const std::filesystem::path& path, Errors& errors);
+    // Adds the entities of a prefab: its root with this name, and the others below it as
+    // "name/other". Changes are component fields that replace those of the root.
+    Entity spawn(World& world, const std::string& name, const std::string& prefab,
+                 const Json& changes, Errors& errors);
+
+private:
+    struct Prefab;
+
+    const Prefab* prefab(const std::string& path, Errors& errors);
+    Entity add_prefab(World& world, const std::string& name, const std::string& path,
+                      const Json& changes, const JsonDocument& source, int depth, Errors& errors);
+    void add_entity(World& world, const std::string& name, const Json& json,
+                    const JsonDocument& document, int depth, Errors& errors);
+
+    std::filesystem::path root_;
+    std::map<std::string, std::shared_ptr<const Prefab>> prefabs_;
+};
+
 std::unique_ptr<World> load_scene(const std::filesystem::path& root,
                                   const std::filesystem::path& path, Errors& errors);
 
