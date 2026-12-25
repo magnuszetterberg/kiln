@@ -28,6 +28,14 @@ A single CLI, `kiln`, is the entire toolchain. It covers:
 * Test: run the project's tests
 * Export: build the distributable game
 
+### Creating meshes
+
+* When asked to create a mesh, always use Sculta (https://github.com/wrong-nebula/sculta), a command-line mesh modeler made for LLM agents. Do not use Blender or any other modeling tool, and do not write mesh files by hand
+* Keep the Sculta script in the project next to the exported `.glb`, so the mesh can be changed and rebuilt from text
+* Import the `.glb` through the normal asset pipeline
+* Pin the Sculta version, as it changes quickly between releases
+* Sculta is GPL-licensed: use it only as an external tool, and never vendor it, link it into the engine, or ship it with an exported game
+
 ### Efficient for agents
 
 * Self-describing: `--help` on every command, plus a command that prints the full schema of all components, file formats, commands, and the scripting API as JSON, generated from the engine itself so it can never be out of date

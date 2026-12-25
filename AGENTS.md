@@ -32,6 +32,10 @@ Test settings: `KILN_TEST_DEVICE=<part of name>` picks the GPU, and `KILN_TEST_V
 * Comments explain why, not what
 * Rendering tests must end with no validation messages
 
+## Creating meshes
+
+Always use [Sculta](https://github.com/wrong-nebula/sculta), never Blender or another modeling tool, and never write mesh files by hand. Export `.glb`, and keep the Sculta script next to it. Sculta is GPL-licensed, so it stays an external tool: do not vendor, link, or ship it.
+
 ## Before every commit
 
 1. Review the diff for correctness, style, and leftovers
