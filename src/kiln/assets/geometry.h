@@ -31,6 +31,12 @@ struct Geometry {
     std::vector<Vertex> vertices;
     std::vector<uint32_t> indices;
     std::vector<VertexSkin> skin;  // one for each vertex, or empty
+    // The same mesh with fewer triangles, from many to few. See levels.h.
+    struct Level {
+        std::vector<uint32_t> indices;
+        float error = 0.0f;  // how far it is from the whole mesh, in meters
+    };
+    std::vector<Level> levels;
 };
 
 // One of builtin_meshes(), each 1 meter in size and centered on the origin. Empty if unknown.

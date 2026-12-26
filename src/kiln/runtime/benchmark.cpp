@@ -93,6 +93,7 @@ Json run_benchmark(Simulation& simulation, const ProjectSettings& settings,
     Samples render;
     Samples cpu;
     Samples gpu;
+    Samples triangles;
     std::vector<std::string> order;
     std::map<std::string, std::pair<Samples, Samples>> passes;  // CPU and GPU
     const glm::vec2 screen(
@@ -117,6 +118,7 @@ Json run_benchmark(Simulation& simulation, const ProjectSettings& settings,
         collect.add(collected);
         render.add(rendered);
         cpu.add(simulated + collected + rendered);
+        triangles.add(static_cast<double>(renderer.value()->shown_triangles()));
         double total = 0.0;
         for (const PassTiming& timing : timings) {
             const auto [entry, added] = passes.try_emplace(timing.pass);
@@ -145,6 +147,7 @@ Json run_benchmark(Simulation& simulation, const ProjectSettings& settings,
          {{"simulate", simulate.describe()},
           {"collect", collect.describe()},
           {"render", render.describe()}}},
+        {"triangles", triangles.at(0.5)},
         {"slowest_by_second", {{"gpu", gpu.slowest_of(second)}, {"cpu", cpu.slowest_of(second)}}},
         {"passes", std::move(list)}};
 }

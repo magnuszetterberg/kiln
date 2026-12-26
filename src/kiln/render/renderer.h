@@ -32,6 +32,11 @@ struct RendererOptions {
     bool occlusion = true;
     // Whether to use the light probes of scenes.
     bool probes = true;
+    // What is hidden behind other things is left out if the camera could see this many triangles.
+    // Below, looking for it takes longer than drawing it.
+    uint32_t hidden_culling_from = 300'000;
+    // How many pixels a mesh may be off when it is drawn with fewer triangles. 0 always draws all.
+    float level_error = 0.7f;
 };
 
 RendererOptions renderer_options(const ProjectSettings& settings);
@@ -58,6 +63,9 @@ public:
     void render_still(const RenderScene& scene);
 
     // The finished picture of the last rendered frame.
+    // How many triangles the camera was given, without those that are known to be hidden. If they
+    // are left out, this is the number of a few frames ago.
+    uint32_t shown_triangles() const;
     nvrhi::ITexture* final_image() const;
 
     // Names that capture() accepts.

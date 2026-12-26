@@ -52,7 +52,7 @@ set(KILN_SHADER_HEADERS)
 foreach(shader gbuffer.vert gbuffer.frag gbuffer_cutout.frag fullscreen.vert lighting.frag lighting_area.frag occlusion.frag
         occlusion_blur.frag present.frag temporal.comp reflection_trace.comp reflection_filter.comp
         bloom_shrink.comp lens_blur.comp lens_combine.comp lens_motion.comp lens_shrink.comp lens_tiles.comp mirror.vert mirror.frag mirror_finish.comp
-        shafts.comp deform.comp particle.vert particle.frag bloom_grow.comp probe_blend.comp probe_capture.frag probe_capture.vert
+        shafts.comp cull.comp pyramid.comp deform.comp particle.vert particle.frag bloom_grow.comp probe_blend.comp probe_capture.frag probe_capture.vert
         probe_clear.frag probe_clear.vert probe_relight.comp shadow.vert shadow_cutout.vert shadow_cutout.frag sky_filter.comp sky_project.comp tonemap.frag transparent.frag transparent_resolve.frag ui.vert ui.frag)
     set(header ${CMAKE_CURRENT_BINARY_DIR}/generated/shaders/${shader}.h)
     string(REPLACE "." "_" variable k_${shader})
@@ -126,6 +126,7 @@ add_library(kiln STATIC
     src/kiln/assets/copies.cpp
     src/kiln/assets/custom_shader.cpp
     src/kiln/assets/geometry.cpp
+    src/kiln/assets/levels.cpp
     src/kiln/assets/model.cpp
     src/kiln/assets/sky.cpp
     src/kiln/assets/tangents.cpp
@@ -145,6 +146,7 @@ add_library(kiln STATIC
     src/kiln/render/compute_pass.cpp
     src/kiln/render/culling.cpp
     src/kiln/render/gpu_device.cpp
+    src/kiln/render/hidden_culling.cpp
     src/kiln/render/image_io.cpp
     src/kiln/platform/local_socket.cpp
     src/kiln/platform/window.cpp
@@ -191,7 +193,7 @@ add_library(kiln STATIC
     $<IF:$<BOOL:${WIN32}>,src/kiln/platform/folders_windows.cpp,src/kiln/platform/folders_posix.cpp>)
 target_include_directories(kiln PUBLIC src PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_compile_definitions(kiln PUBLIC GLM_FORCE_DEPTH_ZERO_TO_ONE)
-target_link_libraries(kiln PUBLIC nvrhi glm::glm json Vulkan::Headers PRIVATE nvrhi_vk stb cgltf mikktspace miniaudio_impl ufbx glslang Jolt lua glfw kiln_warnings ${CMAKE_DL_LIBS})
+target_link_libraries(kiln PUBLIC nvrhi glm::glm json Vulkan::Headers PRIVATE nvrhi_vk stb cgltf mikktspace miniaudio_impl ufbx glslang meshoptimizer Jolt lua glfw kiln_warnings ${CMAKE_DL_LIBS})
 if(WIN32)
     target_compile_definitions(kiln PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
     target_link_libraries(kiln PRIVATE ws2_32)

@@ -441,6 +441,7 @@ These settings in `project.json` trade looks for speed:
 * `slowest_by_second` tells when a game is slow: the slowest frame of each second, for the GPU and the CPU
 * `--budget 16.6` fails if more than one frame in twenty takes longer. Use `--input keys.txt` to measure a busy moment instead of the menu
 * `--baseline before.json` keeps the first result, and fails if a later one is more than 25% slower. Do this before and after a change
+* `triangles` is how many the camera got. Far meshes are drawn with fewer triangles, and hidden ones not at all, both without any setting. This works best with many separate meshes of the size of a house or smaller. One mesh for a whole city is always drawn completely
 * `lighting`, `occlusion`, and `reflections` cost the same everywhere on the screen, so `render_scale` helps. If `simulate` is high, look at the scripts. If `collect` or `render` is high, there are too many separate entities, so use `copies`
 
 ## Lights

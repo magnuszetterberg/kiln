@@ -1,0 +1,51 @@
+#include "kiln/assets/levels.h"
+
+#include <meshoptimizer.h>
+
+#include <algorithm>
+#include <cstddef>
+
+namespace kiln {
+
+void add_levels(Geometry& geometry) {
+    // Below this, drawing all of it costs nothing.
+    constexpr size_t kWorthIt = 3 * 300;
+    constexpr size_t kMaxLevels = 5;
+    constexpr float kShare = 0.4f;
+    // Half of the size of the mesh. Such a level is only used where the mesh is a few pixels wide.
+    constexpr float kMaxError = 0.5f;
+    geometry.levels.clear();
+    const float* const positions = &geometry.vertices[0].position.x;
+    const float size = meshopt_simplifyScale(positions, geometry.vertices.size(), sizeof(Vertex));
+    // U, the normal, and V follow each other in memory. Changes of UV count less, because images
+    // often repeat many times.
+    static_assert(offsetof(Vertex, v) - offsetof(Vertex, u) == 4 * sizeof(float));
+    constexpr float kWeights[] = {0.1f, 0.5f, 0.5f, 0.5f, 0.1f};
+    float error = 0.0f;
+    const std::vector<uint32_t>* last = &geometry.indices;
+    while (last->size() > kWorthIt && geometry.levels.size() < kMaxLevels) {
+        Geometry::Level level;
+        level.indices.resize(last->size());
+        const size_t target =
+            static_cast<size_t>(static_cast<float>(last->size()) * kShare) / 3 * 3;
+        float step = 0.0f;
+        const size_t count = meshopt_simplifyWithAttributes(
+            level.indices.data(), last->data(), last->size(), positions, geometry.vertices.size(),
+            sizeof(Vertex), &geometry.vertices[0].u, sizeof(Vertex), kWeights, std::size(kWeights),
+            nullptr, target, kMaxError, meshopt_SimplifyErrorClamped | meshopt_SimplifyPrune,
+            &step);
+        // Such as a crowd of separate triangles, which cannot be merged.
+        if (count == 0 || static_cast<float>(count) > 0.8f * static_cast<float>(last->size()))
+            break;
+        level.indices.resize(count);
+        meshopt_optimizeVertexCache(level.indices.data(), level.indices.data(), count,
+                                    geometry.vertices.size());
+        // Each level starts from the one before, so their errors add up.
+        error += step * size;
+        level.error = error;
+        geometry.levels.push_back(std::move(level));
+        last = &geometry.levels.back().indices;
+    }
+}
+
+}  // namespace kiln

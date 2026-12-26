@@ -49,6 +49,8 @@ ShaderCode mirror_frag();
 ShaderCode mirror_finish_comp();
 ShaderCode shafts_comp();
 ShaderCode deform_comp();
+ShaderCode cull_comp();
+ShaderCode pyramid_comp();
 ShaderCode particle_vert();
 ShaderCode particle_frag();
 ShaderCode bloom_grow_comp();

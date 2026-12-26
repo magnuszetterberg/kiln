@@ -56,6 +56,10 @@ target_include_directories(ufbx SYSTEM PUBLIC ufbx)
 add_library(cgltf STATIC EXCLUDE_FROM_ALL cgltf/cgltf_impl.c)
 target_include_directories(cgltf SYSTEM PUBLIC cgltf)
 
+add_library(meshoptimizer STATIC EXCLUDE_FROM_ALL meshoptimizer/allocator.cpp meshoptimizer/simplifier.cpp
+    meshoptimizer/vcacheoptimizer.cpp)
+target_include_directories(meshoptimizer SYSTEM PUBLIC meshoptimizer)
+
 add_library(mikktspace STATIC EXCLUDE_FROM_ALL mikktspace/mikktspace.c)
 target_include_directories(mikktspace SYSTEM PUBLIC mikktspace)
 

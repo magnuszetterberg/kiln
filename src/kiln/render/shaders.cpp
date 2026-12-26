@@ -2,6 +2,7 @@
 
 #include "shaders/bloom_grow.comp.h"
 #include "shaders/bloom_shrink.comp.h"
+#include "shaders/cull.comp.h"
 #include "shaders/deform.comp.h"
 #include "shaders/fullscreen.vert.h"
 #include "shaders/gbuffer.frag.h"
@@ -28,6 +29,7 @@
 #include "shaders/probe_clear.frag.h"
 #include "shaders/probe_clear.vert.h"
 #include "shaders/probe_relight.comp.h"
+#include "shaders/pyramid.comp.h"
 #include "shaders/reflection_filter.comp.h"
 #include "shaders/reflection_trace.comp.h"
 #include "shaders/shadow.vert.h"
@@ -130,6 +132,14 @@ ShaderCode particle_vert() {
 ShaderCode particle_frag() {
     return {"particle.frag", k_particle_frag, sizeof(k_particle_frag)};
 }
+ShaderCode cull_comp() {
+    return {"cull.comp", k_cull_comp, sizeof(k_cull_comp)};
+}
+
+ShaderCode pyramid_comp() {
+    return {"pyramid.comp", k_pyramid_comp, sizeof(k_pyramid_comp)};
+}
+
 ShaderCode deform_comp() {
     return {"deform.comp", k_deform_comp, sizeof(k_deform_comp)};
 }

@@ -141,7 +141,30 @@ For each feature: what was considered, what was chosen and why, and its known li
 * **Chosen:** the CPU tests the sphere around every instance against the view of the camera and of every shadow map. Each view gets its own list of visible instances, which shares one vertex shader and one buffer with the others. Things smaller than half a pixel, or 1.5 texels of a shadow map, are left out
 * **Why:** the lists are needed on the CPU anyway to group the draws, and 6000 trees with 1000 triangles take 1.1 ms in the G-buffer and 0.7 ms in 4 shadow maps on a GTX 1080
 * **Shadows:** a directional light has no near limit, because something outside the picture and close to the sun can still cast a shadow into it
-* **Limits:** things behind a hill or wall are still drawn. With far more than 10,000 instances, a compute shader is the better choice
+* **Limits:** with far more than 10,000 instances, a compute shader is the better choice
+
+## What is hidden behind other things
+
+* **Considered:** occlusion queries, which answer a few frames late, and a pyramid of depth values that a compute shader asks, once or twice per frame ([vkguide](https://vkguide.dev/docs/gpudriven/compute_culling/), [VTK](https://www.kitware.com/webgpu-occlusion-culling-in-vtk/))
+* **Chosen:** twice. First, everything is drawn that the depth of the last frame does not hide. Then the pyramid is made from this depth, and the rest is asked again. So nothing is ever missing, also when the camera jumps, and the picture is the same with and without it. A test checks this for every pixel
+* **Bounds:** the rectangle around a sphere on the screen, after [Mara and McGuire 2013](https://jcgt.org/published/0002/02/05/)
+* **When:** only if the camera would get more than 300,000 triangles. Below, making the pyramid takes longer than drawing them. Still pictures do without it, because the order in which the GPU finds things could change single pixels
+* **Cost:** nothing that can be measured on a GTX 1080 in the sample games. On a UHD 770, the G-buffer of `rally` goes from 10.2 to 5.9 ms, and that of `drone` from 9.5 to 6.3 ms, at 960x540
+* **Limits:** shadow maps still draw everything
+
+## Levels of detail
+
+* **Considered:** clusters of triangles that are chosen one by one, as in [Nanite](https://advances.realtimerendering.com/s2021/Karis_Nanite_SIGGRAPH_Advances_2021_final.pdf), and a few simpler versions of the whole mesh
+* **Chosen:** up to 5 versions, each with 40% of the triangles of the one before, made by [meshoptimizer](https://github.com/zeux/meshoptimizer) when a mesh is loaded. Its error includes normals and UVs. They use the vertices of the whole mesh, so they work for animated meshes too
+* **Which one:** the simplest whose error is below 0.7 pixels. Shadows use the same version as the camera, because a surface and its shadow that do not fit together make dark spots
+* **Cost:** 4096 roller coaster rails with 40,000 triangles each, together with culling, at 1920x1080. GPU time in milliseconds:
+
+| GPU | Before | After | G-buffer | Shadows |
+|---|---|---|---|---|
+| GeForce GTX 1080 | 75.4 | 27.1 | 19.6 to 3.6 | 41.0 to 8.8 |
+| UHD Graphics 770 | 538 | 194 | 271 to 52 | 173 to 48 |
+
+* **Limits:** a mesh that covers a large area, such as a whole city in one file, has a single level everywhere. Meshes of many separate triangles, such as leaves, cannot be simplified much
 
 ## Shaders of games
 

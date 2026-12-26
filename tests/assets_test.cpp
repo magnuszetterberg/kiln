@@ -9,6 +9,7 @@
 #include <string>
 
 #include "kiln/assets/asset_cache.h"
+#include "kiln/assets/levels.h"
 #include "kiln/assets/model.h"
 #include "kiln/assets/sky.h"
 #include "kiln/assets/tangents.h"
@@ -523,4 +524,29 @@ TEST_CASE("validation checks the layers of materials") {
     CHECK(validate(R"({"layers": ["grass.material.json"]})") == 1);
     CHECK(validate("{" + weights + "}") == 1);
     CHECK(validate(R"({"layers": ["ground.material.json"], )" + weights + "}") == 1);
+}
+
+TEST_CASE("simpler versions of a mesh keep its shape") {
+    kiln::Geometry sphere = kiln::make_builtin_mesh("sphere");
+    kiln::add_levels(sphere);
+    REQUIRE(sphere.levels.size() >= 2);
+    size_t last = sphere.indices.size();
+    float error = 0.0f;
+    for (const kiln::Geometry::Level& level : sphere.levels) {
+        CHECK(level.indices.size() < last);
+        CHECK(level.error > error);
+        CHECK(level.error < 0.2f);
+        last = level.indices.size();
+        error = level.error;
+        for (size_t i = 0; i < level.indices.size(); i += 3) {
+            const glm::vec3 middle = (sphere.vertices[level.indices[i]].position +
+                                      sphere.vertices[level.indices[i + 1]].position +
+                                      sphere.vertices[level.indices[i + 2]].position) /
+                                     3.0f;
+            CHECK(std::abs(glm::length(middle) - 0.5f) < 1.5f * level.error + 1e-3f);
+        }
+    }
+    kiln::Geometry cube = kiln::make_builtin_mesh("cube");
+    kiln::add_levels(cube);
+    CHECK(cube.levels.empty());
 }

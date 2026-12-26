@@ -10,14 +10,17 @@
 #include <map>
 #include <memory>
 #include <numbers>
+#include <span>
 #include <tuple>
 #include <unordered_map>
 #include <utility>
 
 #include "kiln/assets/geometry.h"
+#include "kiln/assets/levels.h"
 #include "kiln/core/text.h"
 #include "kiln/render/compute_pass.h"
 #include "kiln/render/culling.h"
+#include "kiln/render/hidden_culling.h"
 #include "kiln/render/lens.h"
 #include "kiln/render/light_grid.h"
 #include "kiln/render/mirror.h"
@@ -157,6 +160,12 @@ struct MeshRange {
     uint32_t vertex_count;
     int32_t first_skin;  // -1 if it cannot be deformed
     Bounds bounds;
+    struct Level {
+        uint32_t index_count;
+        uint32_t first_index;
+        float error;
+    };
+    std::vector<Level> levels;
 };
 
 // A structured buffer that grows as needed.
@@ -490,6 +499,12 @@ struct Renderer::Impl {
     std::shared_ptr<const CustomShader> picture_shader;
     float last_time = 0.0f;
     std::vector<DrawBatch> camera_draws;  // solid ones first, and see-through ones last
+    std::unique_ptr<HiddenCulling> hidden_culling;
+    // Where the draws of what is only found to be visible in the middle of a frame start. 0 if
+    // nothing is left out, so that all draws are ready before the frame.
+    uint32_t late_draws = 0;
+    HiddenCulling::View culling_view;
+    HiddenCulling::Shown shown_meshes;
     // For each shadow map. The kind is 0 for solid meshes, and 1 for everything else.
     std::vector<std::vector<DrawBatch>> shadow_draws;
     Camera camera;
@@ -685,6 +700,7 @@ void Renderer::Impl::remove_unused_textures() {
 void Renderer::Impl::upload_meshes(const std::vector<std::shared_ptr<const Geometry>>& added,
                                    uint32_t room) {
     Geometry all;
+    std::vector<uint32_t> level_indices;
     meshes.clear();
     const auto add = [&](const Geometry& mesh) {
         Bounds bounds{glm::vec3(INFINITY), glm::vec3(-INFINITY)};
@@ -692,16 +708,36 @@ void Renderer::Impl::upload_meshes(const std::vector<std::shared_ptr<const Geome
             bounds.low = glm::min(bounds.low, vertex.position);
             bounds.high = glm::max(bounds.high, vertex.position);
         }
-        meshes.push_back(
-            {static_cast<uint32_t>(mesh.indices.size()), static_cast<uint32_t>(all.indices.size()),
-             static_cast<int32_t>(all.vertices.size()), static_cast<uint32_t>(mesh.vertices.size()),
-             mesh.skin.empty() ? -1 : static_cast<int32_t>(all.skin.size()), bounds});
+        meshes.push_back({static_cast<uint32_t>(mesh.indices.size()),
+                          static_cast<uint32_t>(all.indices.size()),
+                          static_cast<int32_t>(all.vertices.size()),
+                          static_cast<uint32_t>(mesh.vertices.size()),
+                          mesh.skin.empty() ? -1 : static_cast<int32_t>(all.skin.size()),
+                          bounds,
+                          {}});
+        for (const Geometry::Level& level : mesh.levels) {
+            meshes.back().levels.push_back({static_cast<uint32_t>(level.indices.size()),
+                                            static_cast<uint32_t>(level_indices.size()),
+                                            level.error});
+            level_indices.insert(level_indices.end(), level.indices.begin(), level.indices.end());
+        }
         all.skin.insert(all.skin.end(), mesh.skin.begin(), mesh.skin.end());
         all.vertices.insert(all.vertices.end(), mesh.vertices.begin(), mesh.vertices.end());
         all.indices.insert(all.indices.end(), mesh.indices.begin(), mesh.indices.end());
     };
-    for (const std::string& name : builtin_meshes()) add(make_builtin_mesh(name));
+    for (const std::string& name : builtin_meshes()) {
+        Geometry mesh = make_builtin_mesh(name);
+        add_levels(mesh);
+        add(mesh);
+    }
     for (const std::shared_ptr<const Geometry>& mesh : added) add(*mesh);
+    // Behind the whole meshes, so that those stay next to each other.
+    for (MeshRange& mesh : meshes) {
+        for (MeshRange::Level& level : mesh.levels) {
+            level.first_index += static_cast<uint32_t>(all.indices.size());
+        }
+    }
+    all.indices.insert(all.indices.end(), level_indices.begin(), level_indices.end());
     nvrhi::BufferDesc vertex_desc = structured_buffer("vertices", sizeof(Vertex));
     static_vertices = static_cast<uint32_t>(all.vertices.size());
     vertex_desc.byteSize = (all.vertices.size() + room) * sizeof(Vertex);
@@ -745,6 +781,10 @@ void Renderer::Impl::make_passes() {
     draws.desc.isDrawIndirectArgs = true;
     draws.desc.initialState = nvrhi::ResourceStates::IndirectArgument;
     draws.desc.keepInitialState = true;
+    draws.desc.structStride = sizeof(nvrhi::DrawIndexedIndirectArguments);
+    draws.desc.canHaveUAVs = true;
+    visible.desc.canHaveUAVs = true;
+    hidden_culling = std::make_unique<HiddenCulling>(rhi, depth);
 
     using Item = nvrhi::BindingLayoutItem;
     const std::vector<Item> inputs[kPassCount] = {
@@ -1148,6 +1188,13 @@ FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
         // Kept small, because the shader turns it into a float.
         frame.jitter = glm::vec4(jitter, static_cast<float>(age % 1024), age > 0 ? 1.0f : 0.0f);
     }
+    if (age == 0) hidden_culling->forget();
+    culling_view.to_view = glm::inverse(scene.camera_world);
+    const glm::vec2 moved = 2.0f * glm::vec2(frame.jitter) / glm::vec2(width, height);
+    culling_view.projection = {projection[0][0], projection[1][1], moved.x, -moved.y};
+    culling_view.depth = {1.0f / camera.near_plane - 1.0f / camera.far_plane,
+                          1.0f / camera.far_plane, camera.near_plane, 0.0f};
+    culling_view.size = {width, height, 0.0f, 0.0f};
     frame.previous_view_projection = age > 0 ? previous_view_projection : view_projection;
     previous_view_projection = view_projection;
     frame.depth_to_distance = {1.0f / camera.near_plane - 1.0f / camera.far_plane,
@@ -1289,6 +1336,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         uint32_t shader;
         bool casts_shadows;
         bool animated;
+        std::span<const MeshRange::Level> levels;
     };
     std::vector<Group> groups;
 
@@ -1327,7 +1375,8 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                 }
             }
             groups.push_back({draw, kind(instance), material_shaders[instance.material],
-                              instance.casts_shadows, instance.pose != nullptr});
+                              instance.casts_shadows, instance.pose != nullptr,
+                              meshes[instance.mesh].levels});
         }
         ++groups.back().draw.instanceCount;
         const auto previous = previous_worlds.find(instance.id);
@@ -1348,6 +1397,20 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     Bounds casters{glm::vec3(INFINITY), glm::vec3(-INFINITY)};
     std::vector<Sphere> spheres;
     spheres.reserve(sorted.size());
+    // How many levels simpler than the whole mesh an instance is drawn. Shadows use the same one as
+    // the camera, so that surfaces and their shadows fit together.
+    std::vector<uint8_t> levels;
+    levels.reserve(sorted.size());
+    const float pixels_at_one_meter =
+        0.5f * static_cast<float>(height) / std::tan(glm::radians(scene.camera.fov) * 0.5f);
+    const auto level_of = [&](const MeshRange& mesh, const Sphere& sphere, float scale) {
+        const float away =
+            glm::distance(sphere.center, glm::vec3(scene.camera_world[3])) - sphere.radius;
+        const float allowed = options.level_error * away / (pixels_at_one_meter * scale);
+        uint8_t level = 0;
+        while (level < mesh.levels.size() && mesh.levels[level].error < allowed) ++level;
+        return level;
+    };
     for (const RenderScene::Instance& instance : sorted) {
         const Bounds& bounds = meshes[instance.mesh].bounds;
         const glm::vec3 center(instance.world * glm::vec4((bounds.low + bounds.high) * 0.5f, 1.0f));
@@ -1359,25 +1422,38 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
             std::max({glm::length(axes[0]), glm::length(axes[1]), glm::length(axes[2])});
         const float moved = scene.materials[instance.material].reach;
         spheres.push_back({center, glm::length(half_size) * scale + moved});
+        levels.push_back(level_of(meshes[instance.mesh], spheres.back(), scale));
         if (!instance.casts_shadows) continue;
         const glm::vec3 reach = glm::abs(axes[0]) * half_size.x + glm::abs(axes[1]) * half_size.y +
                                 glm::abs(axes[2]) * half_size.z + moved;
         casters.low = glm::min(casters.low, center - reach);
         casters.high = glm::max(casters.high, center + reach);
     }
-    // Adds a draw of what a view can see of a group. Returns false if it sees nothing.
+    // Adds draws of what a view can see of a group, one for each level. Returns how many.
     std::vector<uint32_t> visible_instances;
+    std::vector<std::vector<uint32_t>> by_level;
     const auto add_visible = [&](const Group& group, const CullView& view) {
-        nvrhi::DrawIndexedIndirectArguments draw = group.draw;
-        draw.startInstanceLocation = static_cast<uint32_t>(visible_instances.size());
+        by_level.assign(group.levels.size() + 1, {});
         for (uint32_t i = 0; i < group.draw.instanceCount; ++i) {
             const uint32_t instance = group.draw.startInstanceLocation + i;
-            if (can_see(view, spheres[instance])) visible_instances.push_back(instance);
+            if (can_see(view, spheres[instance])) by_level[levels[instance]].push_back(instance);
         }
-        draw.instanceCount =
-            static_cast<uint32_t>(visible_instances.size()) - draw.startInstanceLocation;
-        if (draw.instanceCount > 0) arguments.push_back(draw);
-        return draw.instanceCount > 0;
+        uint32_t added = 0;
+        for (size_t level = 0; level < by_level.size(); ++level) {
+            if (by_level[level].empty()) continue;
+            nvrhi::DrawIndexedIndirectArguments draw = group.draw;
+            if (level > 0) {
+                draw.indexCount = group.levels[level - 1].index_count;
+                draw.startIndexLocation = group.levels[level - 1].first_index;
+            }
+            draw.startInstanceLocation = static_cast<uint32_t>(visible_instances.size());
+            draw.instanceCount = static_cast<uint32_t>(by_level[level].size());
+            visible_instances.insert(visible_instances.end(), by_level[level].begin(),
+                                     by_level[level].end());
+            arguments.push_back(draw);
+            ++added;
+        }
+        return added;
     };
 
     const float aspect = static_cast<float>(width) / static_cast<float>(height);
@@ -1390,15 +1466,48 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     const auto add_to = [&](std::vector<DrawBatch>& batches, const Group& group, size_t which,
                             const CullView& view) {
         const uint32_t next = static_cast<uint32_t>(arguments.size());
-        if (!add_visible(group, view)) return;
+        const uint32_t added = add_visible(group, view);
+        if (added == 0) return;
         if (batches.empty() || batches.back().kind != which ||
             batches.back().shader != group.shader) {
             batches.push_back({which, group.shader, {next, 0}});
         }
-        ++batches.back().range.count;
+        batches.back().range.count += added;
     };
     camera_draws.clear();
     for (const Group& group : groups) add_to(camera_draws, group, group.kind.index(), eye);
+    shown_meshes = {static_cast<uint32_t>(visible_instances.size()), 0};
+    for (const nvrhi::DrawIndexedIndirectArguments& draw : arguments) {
+        shown_meshes.triangles += draw.instanceCount * (draw.indexCount / 3);
+    }
+    std::vector<HiddenCulling::Candidate> candidates;
+    // A still picture must not depend on the order in which the GPU finds things.
+    if (!hurry && shown_meshes.triangles >= options.hidden_culling_from && !arguments.empty()) {
+        candidates.reserve(visible_instances.size());
+        const size_t see_through = DrawKind{kSeeThrough}.index();
+        for (const DrawBatch& batch : camera_draws) {
+            for (uint32_t i = batch.range.first; i < batch.range.first + batch.range.count; ++i) {
+                nvrhi::DrawIndexedIndirectArguments& draw = arguments[i];
+                for (uint32_t k = 0; k < draw.instanceCount; ++k) {
+                    const uint32_t instance = visible_instances[draw.startInstanceLocation + k];
+                    const Sphere& sphere = spheres[instance];
+                    candidates.push_back({glm::vec4(sphere.center, sphere.radius), instance, i,
+                                          batch.kind >= see_through ? 1u : 0u});
+                }
+                draw.instanceCount = 0;
+            }
+        }
+    }
+    late_draws = candidates.empty() ? 0 : static_cast<uint32_t>(arguments.size());
+    if (late_draws > 0) {
+        const uint32_t places = static_cast<uint32_t>(visible_instances.size());
+        for (uint32_t i = 0; i < late_draws; ++i) {
+            nvrhi::DrawIndexedIndirectArguments draw = arguments[i];
+            draw.startInstanceLocation += places;
+            arguments.push_back(draw);
+        }
+        visible_instances.resize(size_t{places} * 2);
+    }
     ShadowPlan shadows;
     shadows.lights.resize(scene.lights.size());
     if (casters.low.x <= casters.high.x) {
@@ -1524,6 +1633,10 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     draws.upload(rhi, commands, arguments);
     replaced = instances.upload(rhi, commands, gpu_instances) || replaced;
     replaced = visible.upload(rhi, commands, visible_instances) || replaced;
+    if (late_draws > 0) {
+        hidden_culling->begin(commands, candidates, late_draws, draws.handle, visible.handle);
+        shown_meshes = hidden_culling->shown();
+    }
     replaced = materials.upload(rhi, commands, gpu_materials) || replaced;
     replaced = lights.upload(rhi, commands, gpu_lights) || replaced;
     const float zoom = 1.0f / std::tan(glm::radians(scene.camera.fov) * 0.5f);
@@ -1621,13 +1734,24 @@ void Renderer::Impl::draw_meshes() {
     commands->clearTextureFloat(hdr, nvrhi::AllSubresources, zero);
     commands->clearDepthStencilTexture(depth, nvrhi::AllSubresources, true, 0.0f, false, 0);
 
-    nvrhi::GraphicsState state = pass_state(kGbuffer);
-    for (const DrawBatch& batch : camera_draws) {
-        if (batch.kind >= DrawKind{kSeeThrough}.index()) break;
-        state.pipeline = pipeline(batch.kind, batch.shader);
-        commands->setGraphicsState(state);
-        draw_range(batch.range);
+    const auto draw_solid = [&](uint32_t first) {
+        nvrhi::GraphicsState state = pass_state(kGbuffer);
+        for (const DrawBatch& batch : camera_draws) {
+            if (batch.kind >= DrawKind{kSeeThrough}.index()) break;
+            state.pipeline = pipeline(batch.kind, batch.shader);
+            commands->setGraphicsState(state);
+            draw_range({first + batch.range.first, batch.range.count});
+        }
+    };
+    if (late_draws == 0) {
+        hidden_culling->forget();
+        draw_solid(0);
+        return;
     }
+    hidden_culling->find_first(commands);
+    draw_solid(0);
+    hidden_culling->find_rest(commands, culling_view);
+    draw_solid(late_draws);
 }
 
 void Renderer::Impl::draw_transparent() {
@@ -1637,7 +1761,7 @@ void Renderer::Impl::draw_transparent() {
         if (batch.kind < DrawKind{kSeeThrough}.index()) continue;
         state.pipeline = pipeline(batch.kind, batch.shader);
         commands->setGraphicsState(state);
-        draw_range(batch.range);
+        draw_range({late_draws + batch.range.first, batch.range.count});
     }
     nvrhi::BufferDesc desc;
     desc.debugName = "fragment count";
@@ -1716,8 +1840,9 @@ Result<std::unique_ptr<Renderer>> Renderer::create(GpuDevice& device, uint32_t w
     impl->make_texture_table();
     impl->make_passes();
     const bool complete =
-        impl->probes->ready() && impl->mirror->ready() && impl->shafts->ready() &&
-        impl->lens.ready() && impl->bloom.ready() && (!impl->temporal || impl->temporal->ready()) &&
+        impl->hidden_culling->ready() && impl->probes->ready() && impl->mirror->ready() &&
+        impl->shafts->ready() && impl->lens.ready() && impl->bloom.ready() &&
+        (!impl->temporal || impl->temporal->ready()) &&
         (!impl->reflections || impl->reflections->ready()) &&
         std::all_of(std::begin(impl->passes), std::end(impl->passes),
                     [](const Pass& pass) { return !pass.layout || pass.pipeline != nullptr; }) &&
@@ -1816,6 +1941,10 @@ void Renderer::render_still(const RenderScene& scene) {
 bool Renderer::settled() const {
     const uint32_t needed = impl_->options.antialiasing ? kJitterCount : 1;
     return impl_->still_frames >= needed;
+}
+
+uint32_t Renderer::shown_triangles() const {
+    return impl_->shown_meshes.triangles;
 }
 
 nvrhi::ITexture* Renderer::final_image() const {

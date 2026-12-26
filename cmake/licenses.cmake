@@ -8,7 +8,7 @@ function(kiln_write_licenses output)
     endfunction()
     file(READ ${CMAKE_CURRENT_SOURCE_DIR}/LICENSE content)
     add_license("Kiln" "${content}")
-    foreach(file cgltf/LICENSE glfw/LICENSE.md glm/copying.txt glslang/LICENSE.txt jolt/LICENSE json/LICENSE.MIT miniaudio/LICENSE
+    foreach(file cgltf/LICENSE glfw/LICENSE.md glm/copying.txt glslang/LICENSE.txt jolt/LICENSE json/LICENSE.MIT meshoptimizer/LICENSE.md miniaudio/LICENSE
             noto/LICENSE nvrhi/LICENSE.txt nvrhi/ThirdPartyLicenses.txt stb/LICENSE ufbx/LICENSE vulkan-headers/LICENSE.md)
         file(READ ${root}/${file} content)
         get_filename_component(name ${file} DIRECTORY)

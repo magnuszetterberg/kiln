@@ -12,6 +12,7 @@ Vendored snapshots, trimmed to what Kiln builds. Do not edit them. To upgrade, r
 | jolt | v5.7.0 | `cf16769bb0ede9c45d57d06068ff0689e9702f5c` | https://github.com/jrouwe/JoltPhysics |
 | json | v3.12.0 | `55f93686c01528224f448c19128836e7df245f72` | https://github.com/nlohmann/json |
 | lua | v5.5.1 | `7579fc9d7ed90240487251dfb69168f8e64e9294` | https://github.com/lua/lua |
+| meshoptimizer | v1.3 | `9e1f07b159d3cb777f1c67ed31fc11fd117986f4` | https://github.com/zeux/meshoptimizer |
 | mikktspace | untagged (master) | `3e895b49d05ea07e4c2133156cfa94369e19e409` | https://github.com/mmikk/MikkTSpace |
 | miniaudio | 0.11.26 | `877ea4a7c2601c7b0f2a44e83dfac42e6470fea6` | https://github.com/mackron/miniaudio |
 | noto (Noto Sans fonts) | untagged (main) | `1409e184a48efb0d93ce4513f9ae5b4e07716afd` | https://github.com/notofonts/notofonts.github.io |

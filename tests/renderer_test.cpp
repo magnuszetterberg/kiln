@@ -177,7 +177,7 @@ TEST_CASE_FIXTURE(Fixture, "an empty scene shows the environment, and buffers ca
     scene.environment = glm::vec3(0.25f);
     CHECK(draw("hdr").at(3, 3, 1) == 0.25f);
     for (int i = 0; i < 500; ++i) scene.instances.push_back({glm::mat4(1.0f), kSphere, 0});
-    CHECK(draw("depth").at(kCenter, kCenter, 0) == doctest::Approx(2.5).epsilon(0.001));
+    CHECK(draw("depth").at(kCenter, kCenter, 0) == doctest::Approx(2.5).epsilon(0.005));
 }
 
 TEST_CASE_FIXTURE(Fixture, "UI blends over the scene and leaves the image opaque") {
@@ -1276,6 +1276,7 @@ TEST_CASE_FIXTURE(Fixture, "a still picture shows nothing of the pictures before
 
 TEST_CASE_FIXTURE(Fixture,
                   "an area light is like a spot light from afar, and like its parts up close") {
+    recreate({.level_error = 0.0f});  // the edges of a simpler sphere are not smooth enough
     scene.instances.push_back({glm::mat4(1.0f), kSphere, 0});
     scene.materials[0].roughness = 0.4f;
     const auto shine = [&](glm::vec3 position, glm::vec2 size, float intensity) {
@@ -1539,6 +1540,94 @@ TEST_CASE_FIXTURE(Fixture, "very bright things draw streaks to their sides") {
     CHECK(with.at(beside, kCenter, 2) > without.at(beside, kCenter, 2) + 0.05f);
     CHECK(with.at(kCenter, beside, 2) ==
           doctest::Approx(without.at(kCenter, beside, 2)).epsilon(0.02));
+}
+
+TEST_CASE_FIXTURE(Fixture, "leaving out what is hidden saves triangles, and changes nothing") {
+    scene.materials.resize(3);
+    scene.materials[1].base_color = {0.9f, 0.2f, 0.1f};
+    scene.materials[2].transparency = kiln::Transparency::kFade;
+    scene.environment = glm::vec3(0.5f);
+    // Rows of balls behind a wall with a gap, and one that can be seen through in front of some.
+    for (int x = -8; x <= 8; ++x) {
+        for (int z = 0; z < 8; ++z) {
+            glm::mat4 world(1.0f);
+            world[3] = glm::vec4(static_cast<float>(x) * 0.6f, 0, -2.0f - static_cast<float>(z), 1);
+            scene.instances.push_back({glm::scale(world, glm::vec3(0.5f)), kSphere, 1});
+        }
+    }
+    const auto wall = [&](float x, float width, uint32_t material, float z) {
+        glm::mat4 world(1.0f);
+        world[3] = glm::vec4(x, 0, z, 1);
+        scene.instances.push_back(
+            {glm::scale(world, glm::vec3(width, 8.0f, 0.1f)), kCube, material});
+    };
+    wall(-3.4f, 6.0f, 0, 0.0f);
+    wall(3.4f, 6.0f, 0, 0.0f);
+    wall(0.2f, 0.3f, 2, 0.5f);
+    wall(-3.4f, 1.0f, 2, -1.0f);
+
+    // The camera moves, and jumps once. Each picture must be the same as without.
+    std::vector<kiln::FloatImage> expected;
+    std::vector<uint32_t> triangles;
+    for (const uint32_t from : {UINT32_MAX, 0u}) {
+        recreate({.antialiasing = true, .hidden_culling_from = from});
+        scene.camera_world = glm::mat4(1.0f);
+        scene.cut = 0;
+        size_t shown = 0;
+        for (int frame = 0; frame < 24; ++frame) {
+            const float step = static_cast<float>(frame);
+            scene.camera_world[3] =
+                glm::vec4(-1.0f + 0.1f * step, 0.02f * step, frame < 16 ? 3.0f : -1.2f, 1);
+            if (frame == 16) ++scene.cut;
+            renderer->render(scene);
+            for (const char* target : {"depth", "hdr"}) {
+                const auto image = kiln::to_float(renderer->capture(target).value()).value();
+                if (from != 0) {
+                    expected.push_back(image);
+                } else {
+                    CAPTURE(frame);
+                    CHECK(image.values == expected[shown++].values);
+                }
+            }
+            if (frame == 15) triangles.push_back(renderer->shown_triangles());
+        }
+    }
+    CHECK(triangles[1] > 0);
+    CHECK(triangles[1] < triangles[0] * 2 / 3);
+}
+
+TEST_CASE_FIXTURE(Fixture, "far things have fewer triangles, and look the same") {
+    scene.environment = glm::vec3(0.4f);
+    kiln::Light light;
+    light.type = kiln::LightType::kDirectional;
+    scene.lights.push_back({light, glm::vec3(0), glm::normalize(glm::vec3(-1, -1, -1))});
+    std::vector<kiln::FloatImage> images;
+    std::vector<uint32_t> triangles;
+    for (const float error : {0.0f, 0.7f}) {
+        recreate({.antialiasing = true, .level_error = error});
+        for (const float distance : {0.0f, 12.0f, 60.0f}) {
+            // Always as large in the picture.
+            const float size = (distance + 3.0f) / 3.0f;
+            glm::mat4 world(1.0f);
+            world[3] = glm::vec4(0, 0, -distance, 1);
+            scene.instances = {{glm::scale(world, glm::vec3(0.6f * size)), kSphere, 0}};
+            images.push_back(draw("hdr"));
+            triangles.push_back(renderer->shown_triangles());
+        }
+    }
+    CHECK(triangles[4] < triangles[1] / 2);
+    CHECK(triangles[4] == triangles[5]);
+    CHECK(images[1].at(kCenter, kCenter, 0) > 0.0f);
+    for (size_t i = 0; i < 3; ++i) {
+        CAPTURE(i);
+        float sum = 0.0f;
+        for (uint32_t y = 0; y < kSize; ++y) {
+            for (uint32_t x = 0; x < kSize; ++x) {
+                sum += std::abs(images[i].at(x, y, 0) - images[i + 3].at(x, y, 0));
+            }
+        }
+        CHECK(sum / static_cast<float>(kSize * kSize) < 0.002f);
+    }
 }
 
 TEST_CASE_FIXTURE(Fixture, "a shader of the game changes surfaces, with parameters") {

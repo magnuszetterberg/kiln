@@ -32,7 +32,7 @@ Nothing here reads a clock or an unseeded random number, so the same input gives
 
 `extract_render_scene` turns the `World` into a `RenderScene`: plain lists of what can be drawn, without entities or files. `Renderer::render` draws it in these passes, whose names `kiln benchmark` prints:
 
-1. `gbuffer`: color, normals, roughness, depth, and motion of solid surfaces
+1. `gbuffer`: color, normals, roughness, depth, and motion of solid surfaces. With many triangles, `HiddenCulling` leaves out what is behind other things
 2. `shadows`: up to 32 shadow maps
 3. `probes`: a part of the light probes, if there are any
 4. `mirror`: the surroundings of one entity with a `mirror`, in all directions

@@ -1,0 +1,24 @@
+#version 460
+#extension GL_EXT_samplerless_texture_functions : require
+// Makes the next level of the depth pyramid. Each texel is as far away as the farthest of the four
+// that it stands for. The largest depth is the nearest.
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(push_constant) uniform Push { uvec2 source_size; } push;
+layout(set = 0, binding = 0) uniform texture2D source;
+layout(set = 0, binding = 384, r32f) uniform writeonly image2D target;
+
+float depth_at(ivec2 place) {
+    // The pyramid is larger than the picture. What is outside must not make anything look far away.
+    if (any(greaterThanEqual(uvec2(place), push.source_size))) return 1.0;
+    return texelFetch(source, place, 0).r;
+}
+
+void main() {
+    const ivec2 place = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(place, imageSize(target)))) return;
+    const ivec2 corner = place * 2;
+    const float farthest = min(min(depth_at(corner), depth_at(corner + ivec2(1, 0))),
+                               min(depth_at(corner + ivec2(0, 1)), depth_at(corner + ivec2(1, 1))));
+    imageStore(target, place, vec4(farthest));
+}
