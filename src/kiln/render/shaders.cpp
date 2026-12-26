@@ -1,7 +1,13 @@
 #include "kiln/render/shaders.h"
 
+#include "shaders/air_bounce.comp.h"
+#include "shaders/air_through.comp.h"
+#include "shaders/air_view.comp.h"
 #include "shaders/bloom_grow.comp.h"
 #include "shaders/bloom_shrink.comp.h"
+#include "shaders/cloud_noise.comp.h"
+#include "shaders/cloud_shade.comp.h"
+#include "shaders/clouds.comp.h"
 #include "shaders/cull.comp.h"
 #include "shaders/deform.comp.h"
 #include "shaders/fullscreen.vert.h"
@@ -42,6 +48,7 @@
 #include "shaders/shafts.comp.h"
 #include "shaders/skin.frag.h"
 #include "shaders/sky_filter.comp.h"
+#include "shaders/sky_paint.comp.h"
 #include "shaders/sky_project.comp.h"
 #include "shaders/temporal.comp.h"
 #include "shaders/tonemap.frag.h"
@@ -189,6 +196,34 @@ ShaderCode water_frag() {
 
 ShaderCode water_inside_frag() {
     return {"water_inside.frag", k_water_inside_frag, sizeof(k_water_inside_frag)};
+}
+
+ShaderCode air_through_comp() {
+    return {"air_through.comp", k_air_through_comp, sizeof(k_air_through_comp)};
+}
+
+ShaderCode air_bounce_comp() {
+    return {"air_bounce.comp", k_air_bounce_comp, sizeof(k_air_bounce_comp)};
+}
+
+ShaderCode air_view_comp() {
+    return {"air_view.comp", k_air_view_comp, sizeof(k_air_view_comp)};
+}
+
+ShaderCode cloud_noise_comp() {
+    return {"cloud_noise.comp", k_cloud_noise_comp, sizeof(k_cloud_noise_comp)};
+}
+
+ShaderCode clouds_comp() {
+    return {"clouds.comp", k_clouds_comp, sizeof(k_clouds_comp)};
+}
+
+ShaderCode cloud_shade_comp() {
+    return {"cloud_shade.comp", k_cloud_shade_comp, sizeof(k_cloud_shade_comp)};
+}
+
+ShaderCode sky_paint_comp() {
+    return {"sky_paint.comp", k_sky_paint_comp, sizeof(k_sky_paint_comp)};
 }
 
 ShaderCode deform_comp() {

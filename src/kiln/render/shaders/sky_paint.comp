@@ -1,0 +1,26 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "frame.glsl"
+#include "air.glsl"
+layout(set = 0, binding = 128) uniform sampler air_sampler;
+#define AIR_SAMPLER air_sampler
+#include "air_view.glsl"
+#include "clouds.glsl"
+#include "cube.glsl"
+
+// One side of a cube around the camera with the sky and its clouds, for reflections and ambient
+// light.
+
+layout(push_constant) uniform Job { uint face; } job;
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 384, rgba16f) writeonly uniform image2DArray result;
+
+void main() {
+    const ivec2 texel = ivec2(gl_GlobalInvocationID.xy);
+    const ivec2 size = imageSize(result).xy;
+    if (any(greaterThanEqual(texel, size))) return;
+    const vec3 direction = cube_direction(vec2(texel) + 0.5, job.face, float(size.x));
+    const vec4 clouds = clouds_toward(direction, 24, 0.5);
+    imageStore(result, ivec3(texel, job.face),
+               vec4(clear_sky(direction) * clouds.a + clouds.rgb, 1.0));
+}

@@ -26,9 +26,9 @@ A small museum with eight exhibits: materials, lights, glass, characters, physic
 | `shaders/*.glsl` | The ghost, the flag, and the picture as a drawing |
 | `meshes/*.sculta` | The mesh next to it |
 
-Both scenes use the same prefab, and only differ in their sky and fog.
+Both scenes use the same prefab, and only differ in their sky and fog. The sky of the day is calculated, and a slider in the garden changes the hour. The one of the evening is an image.
 
 ## Sources
 
-* `day.hdr` (Autumn Field), `dusk.hdr` (Qwantani Dusk 2), and the brick, pavement, grass, and gravel textures: [Poly Haven](https://polyhaven.com), CC0
+* `dusk.hdr` (Qwantani Dusk 2), and the brick, pavement, grass, and gravel textures: [Poly Haven](https://polyhaven.com), CC0
 * The fighter, its animations, and most sounds are from `games/brawler`. The car, the trees, and the engine sound are from `games/rally`

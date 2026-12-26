@@ -9,6 +9,19 @@
 
 namespace kiln {
 
+void RenderScene::set_atmosphere(const Atmosphere& settings) {
+    const Daylight day = daylight(settings);
+    air = {settings, day};
+    for (const auto& [color, toward] :
+         {std::pair(day.sun_on_ground, day.to_sun), std::pair(day.moon_on_ground, day.to_moon)}) {
+        if (color == glm::vec3(0.0f)) continue;
+        Light light;
+        light.color = color * environment;
+        light.shadow_distance = settings.shadow_distance;
+        lights.push_back({light, glm::vec3(0.0f), -toward, glm::vec3(1.0f, 0.0f, 0.0f), true});
+    }
+}
+
 RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui, glm::vec2 screen,
                                  Errors& errors) {
     RenderScene scene;
@@ -46,11 +59,13 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
         return -1;
     };
 
+    const std::vector<Entity> atmospheres = world.with<Atmosphere>();
     if (const std::vector<Entity> found = world.with<Environment>(); !found.empty()) {
         const Environment& environment = *world.get<Environment>(found.front());
         scene.environment = environment.color * environment.intensity;
         scene.occlusion_radius = environment.occlusion_radius;
-        if (!environment.image.empty()) {
+        // A calculated sky takes the place of an image.
+        if (!environment.image.empty() && atmospheres.empty()) {
             scene.sky = assets.sky(environment.image, environment.sun, errors);
             scene.sky_rotation = environment.rotation;
         }
@@ -65,6 +80,14 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
             scene.lights.push_back(
                 {light, glm::vec3(0.0f), -glm::vec3(turn * glm::vec4(sun.direction, 0.0f))});
         }
+    }
+
+    if (!atmospheres.empty()) {
+        if (world.with<Environment>().empty()) {
+            scene.environment = glm::vec3(1.0f);
+            scene.occlusion_radius = Environment().occlusion_radius;
+        }
+        scene.set_atmosphere(*world.get<Atmosphere>(atmospheres.front()));
     }
 
     for (const Entity entity : world.with<LightProbes>()) {

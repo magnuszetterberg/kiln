@@ -7,6 +7,7 @@
 #include <optional>
 #include <vector>
 
+#include "kiln/assets/air.h"
 #include "kiln/assets/asset_cache.h"
 #include "kiln/core/result.h"
 #include "kiln/scene/project.h"
@@ -35,6 +36,7 @@ struct RenderScene {
         glm::vec3 position{0.0f};
         glm::vec3 direction{0.0f, 0.0f, -1.0f};
         glm::vec3 side{1.0f, 0.0f, 0.0f};  // along the width of an area light
+        bool in_sky = false;               // the sun or the moon, which clouds can hide
     };
 
     // A box filled with light probes.
@@ -59,11 +61,20 @@ struct RenderScene {
         int resolution = 256;
     };
 
+    // A sky that is calculated.
+    struct Air {
+        Atmosphere settings;
+        Daylight light;
+    };
+
     // The middle of a lake or a sea.
     struct WaterPlace {
         glm::mat4 place{1.0f};  // turned around Y only
         Water water;
     };
+
+    // Adds the sky, and its sun and moon to the lights. After the environment is known.
+    void set_atmosphere(const Atmosphere& settings);
 
     Camera camera;
     glm::mat4 camera_world{1.0f};
@@ -83,7 +94,8 @@ struct RenderScene {
     std::vector<ProbeVolume> probes;
     Fog fog;
     std::vector<WaterPlace> waters;
-    double time = 0.0;  // in seconds, for waves
+    std::optional<Air> air;  // instead of the sky image
+    double time = 0.0;       // in seconds, for waves
     std::vector<Instance> instances;
     std::vector<std::shared_ptr<const Geometry>> meshes;
     std::vector<TexturedMaterial> materials;

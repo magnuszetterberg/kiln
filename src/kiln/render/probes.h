@@ -47,6 +47,7 @@ public:
         nvrhi::ITexture* sky_background;
         nvrhi::ITexture* sky_reflection;
         nvrhi::ITexture* sky_diffuse;
+        nvrhi::ITexture* cloud_shade;
         nvrhi::ISampler* material_sampler;
         nvrhi::ISampler* shadow_sampler;
         nvrhi::ISampler* sky_sampler;

@@ -1,0 +1,35 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_samplerless_texture_functions : require
+#include "frame.glsl"
+#include "air.glsl"
+layout(set = 0, binding = 128) uniform sampler air_sampler;
+#define AIR_SAMPLER air_sampler
+#include "air_view.glsl"
+#include "clouds.glsl"
+#include "noise.glsl"
+
+// Clouds for every second pixel in both directions where the sky can be seen.
+
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 21) uniform texture2D depth_buffer;
+layout(set = 0, binding = 384, rgba16f) writeonly uniform image2D result;
+
+void main() {
+    const ivec2 texel = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(texel, imageSize(result)))) return;
+    const ivec2 last = textureSize(depth_buffer, 0) - 1;
+    bool sky = false;
+    // One pixel around too, because the picture blends what is next to each other.
+    for (int i = 0; i < 16 && !sky; ++i) {
+        const ivec2 pixel = clamp(texel * 2 + ivec2(i & 3, i >> 2) - 1, ivec2(0), last);
+        sky = texelFetch(depth_buffer, pixel, 0).r == 0.0;
+    }
+    vec4 clouds = vec4(0.0, 0.0, 0.0, 1.0);
+    if (sky) {
+        const vec3 direction = normalize(world_position(vec2(texel * 2 + 1), 0.5) -
+                                         frame.camera_position.xyz);
+        clouds = clouds_toward(direction, 44, gradient_noise(vec2(texel)));
+    }
+    imageStore(result, texel, clouds);
+}

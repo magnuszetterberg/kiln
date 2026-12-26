@@ -428,6 +428,17 @@ Set `transparency` in a material:
 * `rotation` turns the image, `intensity` changes its brightness, and `color` tints it
 * A scene uses only one `environment`
 
+`"sky": {"atmosphere": {"time": 18.5}}` calculates the sky instead: blue at noon, red at sunset, stars and a moon at night. Sunlight, moonlight, reflections, bounced light, and `fog` all follow.
+
+* `time` is the hour of the day, from 0 to 24. Change `entity.atmosphere.time` in a script for a day that goes by. It may jump, but then what the sky lights takes a quarter of a second to follow
+* The sun is highest in the south. With `north` at 0, that is along +Z, morning is along +X, and evening along -X. `day` and `latitude` say how high it gets: at 50 degrees, 63 degrees up on day 172, and 17 degrees on day 355
+* `clouds` from 0 to 1 is how much of the sky they cover. They have a volume, move with the `wind`, and their shade moves over the ground. The camera can fly through them and look down on them
+* `haze` makes the air milky, and sunsets redder
+* The sun and moon are lights with shadows, up to `shadow_distance` meters from the camera. Do not add another light for them
+* Nights are dark, as in reality. Give the `camera` more `exposure`, raise `moonlight`, or place lamps
+* An `environment` in the same scene still sets `intensity`, `color`, and `occlusion_radius`. Its `image` is not used
+* It costs about 1 ms on a GTX 1080 at 1920x1080 with the sky all over the screen, and 0.35 ms at the edge of a landscape
+
 ## Bounced light
 
 Without help, the `environment` lights every surface, also inside closed rooms. Any scene with an indoor part needs `light_probes`: a box in which light bounces between surfaces, and the sky only reaches what it can see.

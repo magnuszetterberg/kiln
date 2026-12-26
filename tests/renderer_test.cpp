@@ -222,7 +222,7 @@ TEST_CASE_FIXTURE(Fixture, "UI blends over the scene and leaves the image opaque
 
 TEST_CASE_FIXTURE(Fixture, "timings cover every pass, and unknown targets give a suggestion") {
     renderer->render(scene);
-    CHECK(renderer->timings().size() == 20);
+    CHECK(renderer->timings().size() == 21);
     const auto image = renderer->capture("dept");
     REQUIRE_FALSE(image.ok());
     CHECK(image.error().hint == "did you mean \"depth\"?");
@@ -2368,4 +2368,166 @@ TEST_CASE_FIXTURE(Fixture, "deep water hides the ground, and clear water does no
     const kiln::FloatImage inside = draw("hdr");
     CHECK(inside.at(kCenter, kSize - 4, 2) > 5.0f * inside.at(kCenter, kSize - 4, 0));
     CHECK(inside.at(kCenter, kSize - 4, 2) > 0.1f);
+}
+
+namespace {
+
+glm::mat4 looking(glm::vec3 direction, glm::vec3 from = glm::vec3(0, 2, 0)) {
+    const glm::vec3 up = std::abs(direction.y) > 0.9f ? glm::vec3(0, 0, -1) : glm::vec3(0, 1, 0);
+    return glm::inverse(glm::lookAt(from, from + direction, up));
+}
+
+// A scene with nothing but this sky.
+void show_sky(kiln::RenderScene& scene, const kiln::Atmosphere& settings) {
+    scene.environment = glm::vec3(1.0f);
+    scene.lights.clear();
+    scene.set_atmosphere(settings);
+}
+
+}  // namespace
+
+TEST_CASE_FIXTURE(Fixture, "the sky is blue at noon, red at sunset, and dark at night") {
+    kiln::Atmosphere sky;
+    sky.clouds = 0.0f;
+    show_sky(scene, sky);
+    scene.camera_world = looking({0, 1, 0});
+    const glm::vec3 noon = color_at(still("hdr"), 4, 4);
+    CHECK(noon.b > 2.0f * noon.r);
+    CHECK(noon.b > 0.15f);
+
+    sky.time = 20.0f;
+    show_sky(scene, sky);
+    const glm::vec3 to_sun = scene.air->light.to_sun;
+    REQUIRE(std::abs(to_sun.y) < 0.03f);
+    scene.camera_world = looking(glm::normalize(glm::vec3(to_sun.x, 0.1f, to_sun.z)));
+    const glm::vec3 sunset = color_at(still("hdr"), kCenter + 6, kCenter + 4);
+    CHECK(sunset.r > 2.0f * sunset.b);
+    // Straight up it is still blue.
+    scene.camera_world = looking({0, 1, 0});
+    const glm::vec3 above = color_at(still("hdr"), 4, 4);
+    CHECK(above.b > above.r);
+    CHECK(above.b < 0.3f * noon.b);
+
+    sky.time = 0.0f;
+    sky.stars = 0.0f;
+    show_sky(scene, sky);
+    const glm::vec3 night = color_at(still("hdr"), 4, 4);
+    CHECK(night.b < 0.05f * noon.b);
+    CHECK(night.b > 0.001f);
+}
+
+TEST_CASE_FIXTURE(Fixture,
+                  "the light of the sun goes through the same air on the CPU and the GPU") {
+    kiln::Atmosphere sky;
+    sky.clouds = 0.0f;
+    for (const float time : {12.0f, 18.5f}) {
+        CAPTURE(time);
+        sky.time = time;
+        show_sky(scene, sky);
+        const kiln::Daylight& day = scene.air->light;
+        scene.camera_world = looking(day.to_sun);
+        const kiln::FloatImage image = still("hdr");
+        const glm::vec3 sun = color_at(image, kCenter, kCenter) - color_at(image, kCenter + 3, 32);
+        REQUIRE(sun.g > 10.0f);
+        const glm::vec3 expected = day.sun_on_ground;
+        CHECK(sun.r / sun.g == doctest::Approx(expected.r / expected.g).epsilon(0.05));
+        CHECK(sun.b / sun.g == doctest::Approx(expected.b / expected.g).epsilon(0.05));
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "a day changes smoothly, and what is around follows") {
+    kiln::Atmosphere sky;
+    sky.clouds = 0.0f;
+    sky.stars = 0.0f;
+    // White ground that only the sky lights.
+    scene.materials[0].base_color = glm::vec3(1.0f);
+    scene.instances = {{glm::scale(glm::mat4(1.0f), glm::vec3(50, 1, 50)), kCube, 0}};
+    scene.camera_world = looking(glm::normalize(glm::vec3(0, -0.2f, -1)), {0, 4, 0});
+    glm::vec2 before(0.0f);
+    for (float time = 17.0f; time < 22.0f; time += 0.25f) {
+        CAPTURE(time);
+        sky.time = time;
+        show_sky(scene, sky);
+        scene.lights.clear();
+        const kiln::FloatImage image = still("hdr");
+        const glm::vec2 now(color_at(image, kCenter, 2).g, color_at(image, kCenter, kSize - 4).g);
+        CHECK(now.x > 0.0f);
+        // The ground is as bright as the middle of the sky above it.
+        CHECK(now.y > 0.2f * now.x);
+        CHECK(now.y < 5.0f * now.x);
+        if (before.x > 0.0f) {
+            CHECK(now.x < 1.2f * before.x);
+            CHECK(now.x > 0.3f * before.x);
+            CHECK(now.y > 0.3f * before.y);
+        }
+        before = now;
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "clouds hide the sky, and their shade is on the ground") {
+    kiln::Atmosphere sky;
+    scene.materials[0].base_color = glm::vec3(0.5f);
+    scene.instances = {{glm::scale(glm::mat4(1.0f), glm::vec3(4000, 1, 4000)), kCube, 0}};
+    std::vector<glm::vec3> above;
+    std::vector<float> ground;
+    for (const float amount : {0.0f, 1.0f}) {
+        sky.clouds = amount;
+        show_sky(scene, sky);
+        scene.camera_world = looking({0, 1, 0});
+        above.push_back(color_at(still("hdr"), 4, 4));
+        scene.camera_world = looking({0, -1, 0}, {0, 50, 0});
+        ground.push_back(color_at(still("hdr"), 4, 4).g);
+    }
+    CHECK(above[0].b > 2.0f * above[0].r);
+    CHECK(above[1].b < 1.7f * above[1].r);
+    CHECK(ground[1] < 0.6f * ground[0]);
+    CHECK(ground[1] > 0.05f * ground[0]);
+    // With some clouds, places differ, and the wind moves them.
+    sky.clouds = 0.4f;
+    sky.wind = 100.0f;
+    show_sky(scene, sky);
+    scene.camera_world = looking({0, -1, 0}, {0, 900, 0});
+    const auto darkest_and_brightest = [](const kiln::FloatImage& image) {
+        glm::vec2 found(1e9f, 0.0f);
+        for (uint32_t y = 0; y < kSize; ++y) {
+            for (uint32_t x = 0; x < kSize; ++x) {
+                found = {std::min(found.x, image.at(x, y, 1)),
+                         std::max(found.y, image.at(x, y, 1))};
+            }
+        }
+        return found;
+    };
+    float lowest = 1e9f;
+    float highest = 0.0f;
+    std::vector<float> corner;
+    for (const double time : {0.0, 25.0, 50.0}) {
+        scene.time = time;
+        const kiln::FloatImage image = still("hdr");
+        const glm::vec2 range = darkest_and_brightest(image);
+        lowest = std::min(lowest, range.x);
+        highest = std::max(highest, range.y);
+        corner.push_back(image.at(kCenter, kCenter, 1));
+    }
+    CHECK(highest > 1.5f * lowest);
+    CHECK(corner[0] != corner[1]);
+}
+
+TEST_CASE_FIXTURE(Fixture, "a still of a sky does not depend on the frames before it") {
+    kiln::Atmosphere sky;
+    sky.clouds = 0.5f;
+    show_sky(scene, sky);
+    scene.materials[0].roughness = 0.1f;
+    scene.materials[0].metallic = 1.0f;
+    scene.instances = {{glm::mat4(1.0f), kSphere, 0}};
+    const std::vector<float> first = still("hdr").values;
+    sky.time = 20.0f;
+    show_sky(scene, sky);
+    for (int i = 0; i < 5; ++i) renderer->render(scene);
+    // Without an atmosphere, and back.
+    scene.air.reset();
+    renderer->render(scene);
+    CHECK(color_at(kiln::to_float(renderer->capture("hdr").value()).value(), 2, 2).r > 0.5f);
+    sky.time = 12.0f;
+    show_sky(scene, sky);
+    CHECK(still("hdr").values == first);
 }

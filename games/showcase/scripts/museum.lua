@@ -16,7 +16,7 @@ local EXHIBITS = {
     {name = "sound", title = "Sound", eye = vec3(17.3, 1.6, 2.6), target = vec3(17.3, 1.2, -3.6),
      about = "The music comes from the stage. Walk to another exhibit, and it gets quieter on that side."},
     {name = "garden", title = "The garden", eye = vec3(-13, 3.4, 8.5), target = vec3(2, 0.0, 32),
-     about = "A landscape from an image, 260 trees, a lake with waves, a flag, and a car with springs, tires, and a gearbox. It drives by itself."},
+     about = "A landscape from an image, 260 trees, a lake with waves, a flag, and a car that drives by itself. The hour changes the whole sky."},
 }
 local TOUR_SECONDS = 11
 local ROW = 48 -- pixels from one exhibit to the next in the list
@@ -30,6 +30,8 @@ function start()
     local evening = world.find("evening") ~= nil
     part("moon").light.intensity = evening and 0.4 or 0
     part("evening").text.value = evening and "Day" or "Evening"
+    -- The sky of the evening is an image, which stays as it is.
+    part("hour").ui.visible, part("hour_text").ui.visible = not evening, not evening
     for i, exhibit in ipairs(EXHIBITS) do
         world.spawn("exhibit_" .. i, {prefab = "styles/button.prefab.json", parent = part("list"), text = {value = i .. "  " .. exhibit.title}})
     end
@@ -182,6 +184,8 @@ function on_change(element)
     elseif name == "volume" then
         audio.set_group_volume("music", element.slider.value)
         saved.set("volume", element.slider.value)
+    elseif name == "hour" then
+        world.find("sky").atmosphere.time = element.slider.value
     elseif name == "pitch" then
         part("music").audio_source.pitch = element.slider.value
     end

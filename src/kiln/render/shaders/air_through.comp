@@ -1,0 +1,31 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "frame.glsl"
+#include "air.glsl"
+
+// How much light comes through all air above a place.
+
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 384, rgba16f) writeonly uniform image2D result;
+
+void main() {
+    const uvec2 texel = gl_GlobalInvocationID.xy;
+    if (any(greaterThanEqual(texel, uvec2(kThroughSize)))) return;
+    const vec2 place = from_texel(texel, kThroughSize);
+    const float whole = sqrt(kTopRadius * kTopRadius - kGroundRadius * kGroundRadius);
+    const float level = whole * place.y;
+    const float radius = sqrt(level * level + kGroundRadius * kGroundRadius);
+    const float shortest = kTopRadius - radius;
+    const float way = shortest + place.x * (level + whole - shortest);
+    const float up = way > 0.0 ? clamp((whole * whole - level * level - way * way) /
+                                       (2.0 * radius * way), -1.0, 1.0) : 1.0;
+    const int kSteps = 40;
+    const float between = way / float(kSteps);
+    vec3 lost = vec3(0.0);
+    for (int i = 0; i < kSteps; ++i) {
+        const float at = (float(i) + 0.5) * between;
+        const float here = sqrt(radius * radius + at * at + 2.0 * radius * up * at);
+        lost += air_at(max(here - kGroundRadius, 0.0)).loses * between;
+    }
+    imageStore(result, ivec2(texel), vec4(exp(-lost), 1.0));
+}

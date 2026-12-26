@@ -1,0 +1,166 @@
+#include "kiln/render/sky_painter.h"
+
+#include <cmath>
+#include <glm/gtc/constants.hpp>
+
+namespace kiln {
+namespace {
+
+// Must match air.glsl.
+constexpr glm::uvec2 kThroughSize(256, 64);
+constexpr glm::uvec2 kViewSize(192, 128);
+constexpr uint32_t kBounceSize = 32;
+constexpr uint32_t kLumpsSize = 64;
+constexpr uint32_t kShadeSize = 256;
+constexpr float kShadeReach = 5000.0f;  // in meters to each side of the camera
+
+using Layout = nvrhi::BindingLayoutItem;
+using Item = nvrhi::BindingSetItem;
+
+}  // namespace
+
+SkyPainter::SkyPainter(nvrhi::IDevice* device, uint32_t width, uint32_t height) {
+    const Layout frame = Layout::VolatileConstantBuffer(0);
+    const Layout result = Layout::Texture_UAV(0);
+    const std::vector<Layout> with_clouds = {
+        frame,  Layout::Texture_SRV(24), Layout::Texture_SRV(26), Layout::Texture_SRV(28),
+        result, Layout::Sampler(0),      Layout::Sampler(1)};
+    const auto also = [](std::vector<Layout> items, const Layout& added) {
+        items.push_back(added);
+        return items;
+    };
+    find_through_ = ComputePass(device, shaders::air_through_comp(), {frame, result});
+    find_bounce_ = ComputePass(device, shaders::air_bounce_comp(),
+                               {frame, Layout::Texture_SRV(26), Layout::Sampler(0), result});
+    find_view_ = ComputePass(
+        device, shaders::air_view_comp(),
+        {frame, Layout::Texture_SRV(26), Layout::Texture_SRV(27), Layout::Sampler(0), result});
+    make_lumps_ = ComputePass(device, shaders::cloud_noise_comp(), {result});
+    draw_clouds_ =
+        ComputePass(device, shaders::clouds_comp(), also(with_clouds, Layout::Texture_SRV(21)));
+    draw_shade_ = ComputePass(device, shaders::cloud_shade_comp(), with_clouds);
+    paint_ = ComputePass(device, shaders::sky_paint_comp(),
+                         also(with_clouds, Layout::PushConstants(1, sizeof(uint32_t))));
+
+    nvrhi::SamplerDesc sampler;
+    sampler.setAllFilters(true);
+    sampler.setAllAddressModes(nvrhi::SamplerAddressMode::Clamp);
+    sampler_ = device->createSampler(sampler);
+    sampler.setAllAddressModes(nvrhi::SamplerAddressMode::Wrap);
+    lumps_sampler_ = device->createSampler(sampler);
+
+    constexpr nvrhi::Format kLight = nvrhi::Format::RGBA16_FLOAT;
+    through_ =
+        make_storage_texture(device, "light through air", kLight, kThroughSize.x, kThroughSize.y);
+    bounce_ =
+        make_storage_texture(device, "light bounced by air", kLight, kBounceSize, kBounceSize);
+    view_ = make_storage_texture(device, "sky view", kLight, kViewSize.x, kViewSize.y);
+    clouds_ = make_storage_texture(device, "clouds", kLight, (width + 1) / 2, (height + 1) / 2);
+    shade_ = make_storage_texture(device, "cloud shade", nvrhi::Format::R16_FLOAT, kShadeSize,
+                                  kShadeSize);
+    nvrhi::TextureDesc lumps;
+    lumps.dimension = nvrhi::TextureDimension::Texture3D;
+    lumps.width = lumps.height = lumps.depth = kLumpsSize;
+    lumps.format = nvrhi::Format::RGBA8_UNORM;
+    lumps.isUAV = true;
+    lumps.debugName = "cloud lumps";
+    lumps.initialState = nvrhi::ResourceStates::ShaderResource;
+    lumps.keepInitialState = true;
+    lumps_ = create_texture(device, lumps);
+}
+
+bool SkyPainter::ready() const {
+    return find_through_.ready() && find_bounce_.ready() && find_view_.ready() &&
+           make_lumps_.ready() && draw_clouds_.ready() && draw_shade_.ready() && paint_.ready();
+}
+
+SkyPainter::Constants SkyPainter::constants(const RenderScene& scene) {
+    Constants result;
+    if (!scene.air) return result;
+    const auto& [air, light] = *scene.air;
+    result.sun = glm::vec4(light.to_sun, 1.0f);
+    result.sunlight = glm::vec4(light.sunlight, air.haze);
+    result.moon = glm::vec4(light.to_moon, air.stars);
+    result.moonlight = glm::vec4(light.moonlight, 1.0f);
+    constexpr float kThickest = 0.035f;  // the share of light that a meter takes away
+    result.clouds = {air.clouds, air.cloud_height, air.cloud_thickness,
+                     kThickest * air.cloud_density};
+    const float toward = glm::radians(air.wind_direction);
+    const double moved = static_cast<double>(air.wind) * scene.time;
+    result.cloud_move = {static_cast<float>(std::sin(toward) * moved),
+                         static_cast<float>(std::cos(toward) * moved),
+                         glm::two_pi<float>() * air.time / 24.0f, 0.0f};
+    const glm::vec3 eye(scene.camera_world[3]);
+    // In whole texels, so that edges do not crawl.
+    constexpr float kTexel = 2.0f * kShadeReach / static_cast<float>(kShadeSize);
+    result.cloud_shade = {std::floor(eye.x / kTexel) * kTexel, std::floor(eye.z / kTexel) * kTexel,
+                          kShadeReach, 0.0f};
+    return result;
+}
+
+void SkyPainter::bind(nvrhi::IBuffer* frame, nvrhi::ITexture* depth) {
+    frame_ = frame;
+    canvas_ = nullptr;
+    const Item constants = Item::ConstantBuffer(0, frame);
+    const auto with_clouds = [&](nvrhi::ITexture* result) {
+        return std::vector<Item>{constants,
+                                 Item::Texture_SRV(24, view_),
+                                 Item::Texture_SRV(26, through_),
+                                 Item::Texture_SRV(28, lumps_),
+                                 Item::Texture_UAV(0, result),
+                                 Item::Sampler(0, sampler_),
+                                 Item::Sampler(1, lumps_sampler_)};
+    };
+    through_bindings_ = find_through_.bind({constants, Item::Texture_UAV(0, through_)});
+    bounce_bindings_ =
+        find_bounce_.bind({constants, Item::Texture_SRV(26, through_), Item::Sampler(0, sampler_),
+                           Item::Texture_UAV(0, bounce_)});
+    view_bindings_ =
+        find_view_.bind({constants, Item::Texture_SRV(26, through_), Item::Texture_SRV(27, bounce_),
+                         Item::Sampler(0, sampler_), Item::Texture_UAV(0, view_)});
+    lumps_bindings_ = make_lumps_.bind({Item::Texture_UAV(0, lumps_)});
+    std::vector<Item> clouds = with_clouds(clouds_);
+    clouds.push_back(Item::Texture_SRV(21, depth));
+    clouds_bindings_ = draw_clouds_.bind(clouds);
+    shade_bindings_ = draw_shade_.bind(with_clouds(shade_));
+}
+
+void SkyPainter::run(nvrhi::ICommandList* commands, const Constants& constants, SkyMaps& maps,
+                     SkyMaps::Repaint amount) {
+    if (haze_ != constants.sunlight.w) {
+        find_through_.run(commands, through_bindings_, kThroughSize.x, kThroughSize.y);
+        find_bounce_.run(commands, bounce_bindings_, kBounceSize, kBounceSize);
+        haze_ = constants.sunlight.w;
+    }
+    const bool cloudy = constants.clouds.x > 0.0f;
+    if (cloudy && !has_lumps_) {
+        make_lumps_.run(commands, lumps_bindings_, kLumpsSize, kLumpsSize, kLumpsSize);
+        has_lumps_ = true;
+    }
+    find_view_.run(commands, view_bindings_, kViewSize.x, kViewSize.y);
+    const nvrhi::TextureDesc& size = clouds_->getDesc();
+    if (cloudy) {
+        draw_clouds_.run(commands, clouds_bindings_, size.width, size.height);
+        draw_shade_.run(commands, shade_bindings_, kShadeSize, kShadeSize);
+    }
+    maps.repaint(
+        commands,
+        [&](nvrhi::ITexture* canvas, uint32_t face) {
+            if (canvas != canvas_) {
+                canvas_ = canvas;
+                paint_bindings_ =
+                    paint_.bind({Item::ConstantBuffer(0, frame_), Item::Texture_SRV(24, view_),
+                                 Item::Texture_SRV(26, through_), Item::Texture_SRV(28, lumps_),
+                                 Item::Texture_UAV(0, canvas, nvrhi::Format::UNKNOWN,
+                                                   nvrhi::TextureSubresourceSet(0, 1, 0, 6),
+                                                   nvrhi::TextureDimension::Texture2DArray),
+                                 Item::Sampler(0, sampler_), Item::Sampler(1, lumps_sampler_),
+                                 Item::PushConstants(1, sizeof(uint32_t))});
+            }
+            const uint32_t width = canvas->getDesc().width;
+            paint_.run(commands, paint_bindings_, width, width, 1, face);
+        },
+        amount);
+}
+
+}  // namespace kiln

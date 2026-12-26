@@ -131,6 +131,25 @@ struct Environment {
     float sun_shadow_distance = 100.0f;
 };
 
+// A sky that is calculated: air, clouds, the sun, the moon, and stars at a time of the day.
+struct Atmosphere {
+    float time = 12.0f;
+    float latitude = 50.0f;
+    float day = 172.0f;
+    float north = 0.0f;
+    float sunlight = 1.0f;
+    float moonlight = 1.0f;
+    float stars = 1.0f;
+    float haze = 1.0f;
+    float clouds = 0.35f;
+    float cloud_height = 1500.0f;
+    float cloud_thickness = 1300.0f;
+    float cloud_density = 1.0f;
+    float wind = 10.0f;
+    float wind_direction = 0.0f;
+    float shadow_distance = 100.0f;
+};
+
 // A box in which light bounces between surfaces.
 struct LightProbes {
     glm::vec3 size{20.0f, 5.0f, 20.0f};

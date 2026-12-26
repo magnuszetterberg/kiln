@@ -10,7 +10,7 @@ struct Light {
     vec4 position_range;
     vec4 direction_type;
     vec4 color;
-    vec4 cone;    // cosines of the inner and outer angle
+    vec4 cone;    // cosines of the inner and outer angle. z: 1 for the sun and the moon of a sky
     vec4 side;    // of an area light: from the middle to the right edge, and half of its height
     vec4 shadow;  // size of the light, first shadow view, number of shadow views, view for light probes
 };
@@ -25,12 +25,24 @@ layout(set = 0, binding = 130) uniform sampler sky_sampler;
 #include "shadows.glsl"
 #include "probes.glsl"
 
+layout(set = 0, binding = 29) uniform texture2D cloud_shade;
+
+// Clouds are in front of the sun and the moon, but not of other lights.
+float light_through_clouds(Light light, vec3 position) {
+    if (light.cone.z <= 0.0 || frame.clouds.x <= 0.0) return 1.0;
+    const vec3 to_light = -light.direction_type.xyz;
+    const vec2 place = position.xz -
+                       to_light.xz / max(to_light.y, 0.12) * (position.y - frame.cloud_shade.w);
+    const vec2 uv = (place - frame.cloud_shade.xy) / frame.cloud_shade.z * 0.5 + 0.5;
+    return textureLod(sampler2D(cloud_shade, sky_sampler), uv, 0.0).r;
+}
+
 // Light arriving at a point, and the direction it comes from.
 vec3 incoming_light(Light light, vec3 position, out vec3 to_light) {
     const uint type = uint(light.direction_type.w);
     if (type == kDirectional) {
         to_light = -light.direction_type.xyz;
-        return light.color.rgb;
+        return light.color.rgb * light_through_clouds(light, position);
     }
     const vec3 offset = light.position_range.xyz - position;
     const float distance2 = max(dot(offset, offset), 1e-4);

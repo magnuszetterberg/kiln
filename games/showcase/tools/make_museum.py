@@ -258,6 +258,9 @@ button("tour", "bottom_row", "Tour", fill_x=False, width=92)
 button("evening", "bottom_row", "Evening", fill_x=False, width=104)
 button("leave", "bottom_row", "Leave", fill_x=False, width=82)
 
+# The sky of the day. The evening has an image instead.
+DAY = {"time": 14.6, "day": 95, "clouds": 0.3, "wind": 12, "shadow_distance": 60}
+
 # What each exhibit lets the visitor change. The script shows the ones of the current exhibit.
 SLIDER = {"track_color": [0.05, 0.05, 0.06], "fill_color": BRASS}
 
@@ -311,6 +314,7 @@ label("visitor_text", "controls_garden", "Write your name in the guest book", 17
 e["visitor"] = {"parent": "controls_garden", "ui": {"fill_x": True, "padding": 9, "color": [0.03, 0.03, 0.035], "opacity": 1, "corner_radius": 8},
                 "text": {"value": "", "size": 19}, "text_input": {"placeholder": "Your name", "max_length": 20}}
 label("speed", "controls_garden", "", 18)
+slider("hour", "controls_garden", "Time of day", 4, 23, DAY["time"])
 e["map"] = {"ui": {"anchor": "top_right", "x": -24, "y": 24, "width": 170, "height": 170, "visible": False},
             "image": {"source": "terrain/heights.png", "color": [0.55, 0.8, 0.35], "opacity": 0.85}}
 e["map_car"] = {"parent": "map", "ui": {"width": 10, "height": 10, "color": [1, 0.1, 0.05], "opacity": 1, "corner_radius": 5}}
@@ -354,7 +358,7 @@ write("prefabs/marble.prefab.json", {"entities": {"marble": {
 # Two scenes that only differ in their weather.
 hall = {"prefab": "prefabs/museum.prefab.json"}
 write("scenes/main.scene.json", {"entities": {
-    "museum": hall, "sky": {"environment": {"image": "day.hdr", "rotation": 150, "sun_shadow_distance": 60}},
+    "museum": hall, "sky": {"environment": {}, "atmosphere": DAY},
     "haze": {"fog": {"density": 0.002, "falloff": 0.05, "color": [0.95, 0.97, 1]}}}})
 write("scenes/evening.scene.json", {"entities": {
     "museum": hall, "evening": {},

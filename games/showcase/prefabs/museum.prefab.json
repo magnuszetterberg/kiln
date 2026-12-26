@@ -1338,6 +1338,22 @@
       "text_input": {"placeholder": "Your name", "max_length": 20}
     },
     "speed": {"parent": "controls_garden", "ui": {}, "text": {"size": 18}},
+    "hour_text": {
+      "parent": "controls_garden",
+      "ui": {},
+      "text": {"value": "Time of day", "size": 17, "color": [0.55, 0.56, 0.58]}
+    },
+    "hour": {
+      "parent": "controls_garden",
+      "ui": {"height": 22, "fill_x": true},
+      "slider": {
+        "value": 14.6,
+        "min": 4,
+        "max": 23,
+        "track_color": [0.05, 0.05, 0.06],
+        "fill_color": [0.75, 0.42, 0.1]
+      }
+    },
     "map": {
       "parent": "museum",
       "ui": {

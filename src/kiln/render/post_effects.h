@@ -69,6 +69,8 @@ public:
         nvrhi::ITexture* shadow_maps;
         nvrhi::IBuffer* shadow_views;
         nvrhi::ISampler* shadow_sampler;
+        nvrhi::ITexture* cloud_shade;
+        nvrhi::ISampler* sky_sampler;
     };
     void bind(const Inputs& inputs);
     void run(nvrhi::ICommandList* commands);

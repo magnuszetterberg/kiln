@@ -32,6 +32,7 @@
 #include "kiln/render/shadow_atlas.h"
 #include "kiln/render/shadows.h"
 #include "kiln/render/sky_maps.h"
+#include "kiln/render/sky_painter.h"
 #include "kiln/render/water.h"
 
 namespace kiln {
@@ -63,6 +64,7 @@ struct FrameConstants {
     glm::vec4 film_highlights;
     glm::vec4 clock;
     CustomShader::Values picture_parameters;
+    SkyPainter::Constants sky_painter;
     glm::vec4 mirror;
 };
 struct GpuInstance {
@@ -232,6 +234,7 @@ struct Pass {
 enum PassIndex {
     kGbuffer,
     kShadows,
+    kSky,
     kProbes,
     kMirror,
     kOcclusion,
@@ -252,22 +255,18 @@ enum PassIndex {
     kUi,
     kPassCount
 };
-constexpr const char* kPassNames[kPassCount] = {"gbuffer",      "shadows",
-                                                "probes",       "mirror",
-                                                "occlusion",    "occlusion blur",
-                                                "reflections",  "light shafts",
-                                                "lighting",     "skin",
-                                                "picture copy", "water",
-                                                "transparent",  "transparent resolve",
-                                                "particles",    "antialiasing",
-                                                "lens",         "bloom",
-                                                "tonemap",      "ui"};
+constexpr const char* kPassNames[kPassCount] = {
+    "gbuffer",   "shadows",        "sky",         "probes",       "mirror",
+    "occlusion", "occlusion blur", "reflections", "light shafts", "lighting",
+    "skin",      "picture copy",   "water",       "transparent",  "transparent resolve",
+    "particles", "antialiasing",   "lens",        "bloom",        "tonemap",
+    "ui"};
 
 // Passes that are not one draw with fixed inputs and outputs have their own class.
 constexpr bool is_drawn_here(int pass) {
-    return pass != kProbes && pass != kMirror && pass != kReflections && pass != kShafts &&
-           pass != kPictureCopy && pass != kWater && pass != kAntialiasing && pass != kLens &&
-           pass != kBloom;
+    return pass != kSky && pass != kProbes && pass != kMirror && pass != kReflections &&
+           pass != kShafts && pass != kPictureCopy && pass != kWater && pass != kAntialiasing &&
+           pass != kLens && pass != kBloom;
 }
 
 // Evenly spread numbers from 0 to 1 (Halton).
@@ -348,6 +347,7 @@ struct Renderer::Impl {
           output_width(picture.size.x),
           output_height(picture.size.y),
           sky_maps(rhi),
+          sky_painter(rhi, width, height),
           bloom(rhi, output_width, output_height),
           lens(rhi, output_width, output_height) {
         // Small shadow maps divide a large one evenly.
@@ -391,6 +391,7 @@ struct Renderer::Impl {
     void draw_range(DrawRange range);
     void draw_probes();
     void draw_shadows();
+    void paint_sky();
     void draw_meshes();
     void draw_transparent();
     bool shows_water() const { return water && water->shown(); }
@@ -473,6 +474,9 @@ struct Renderer::Impl {
     std::vector<nvrhi::FramebufferHandle> shadow_framebuffers;  // one per layer
     nvrhi::SamplerHandle shadow_sampler;
     SkyMaps sky_maps;
+    SkyPainter sky_painter;
+    SkyPainter::Constants air;
+    bool new_sky = false;  // the maps have nothing of it yet
     // Null if turned off.
     std::unique_ptr<TemporalFilter> temporal;
     std::unique_ptr<ScreenReflections> reflections;
@@ -851,6 +855,7 @@ void Renderer::Impl::make_passes() {
          Item::StructuredBuffer_SRV(6), Item::Sampler(0)},
         {},
         {},
+        {},
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1)},
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1),
          Item::Texture_SRV(2)},
@@ -878,6 +883,10 @@ void Renderer::Impl::make_passes() {
          Item::Texture_SRV(17),
          Item::Texture_SRV(18),
          Item::Texture_SRV(19),
+         Item::Texture_SRV(24),
+         Item::Texture_SRV(25),
+         Item::Texture_SRV(26),
+         Item::Texture_SRV(29),
          Item::Sampler(1),
          Item::Sampler(2)},
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1),
@@ -904,6 +913,7 @@ void Renderer::Impl::make_passes() {
          Item::Texture_SRV(17),
          Item::Texture_SRV(20),
          Item::Texture_SRV(21),
+         Item::Texture_SRV(29),
          Item::Sampler(0),
          Item::Sampler(1),
          Item::Sampler(2),
@@ -915,7 +925,8 @@ void Renderer::Impl::make_passes() {
          Item::StructuredBuffer_SRV(2), Item::StructuredBuffer_SRV(3), Item::Texture_SRV(4),
          Item::StructuredBuffer_SRV(5), Item::Texture_SRV(8), Item::Texture_SRV(9),
          Item::Texture_SRV(10), Item::Texture_SRV(11), Item::Texture_SRV(12), Item::Texture_SRV(13),
-         Item::Texture_SRV(22), Item::Sampler(0), Item::Sampler(1), Item::Sampler(2)},
+         Item::Texture_SRV(22), Item::Texture_SRV(29), Item::Sampler(0), Item::Sampler(1),
+         Item::Sampler(2)},
         {},
         {},
         {},
@@ -933,6 +944,7 @@ void Renderer::Impl::make_passes() {
             .addColorAttachment(velocity)
             .setDepthAttachment(depth),
         shadow_framebuffers[0]->getDesc(),
+        {},
         {},
         {},
         nvrhi::FramebufferDesc().addColorAttachment(raw_occlusion),
@@ -959,6 +971,7 @@ void Renderer::Impl::make_passes() {
     const ShaderCode code[kPassCount][2] = {
         {shaders::gbuffer_vert(), shaders::gbuffer_frag()},
         {shaders::shadow_vert(), none},
+        {none, none},
         {none, none},
         {none, none},
         {fullscreen, shaders::occlusion_frag()},
@@ -1177,6 +1190,7 @@ void Renderer::Impl::bind() {
          Item::StructuredBuffer_SRV(6, visible.handle), Item::Sampler(0, material_sampler)},
         {},
         {},
+        {},
         {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, surface_normal),
          Item::Texture_SRV(1, depth)},
         {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, surface_normal),
@@ -1205,6 +1219,10 @@ void Renderer::Impl::bind() {
          Item::Texture_SRV(17, mirror->result()),
          Item::Texture_SRV(18, shafts->result()),
          Item::Texture_SRV(19, rich ? rich->finish.Get() : no_reflections.Get()),
+         Item::Texture_SRV(24, sky_painter.view()),
+         Item::Texture_SRV(25, sky_painter.clouds()),
+         Item::Texture_SRV(26, sky_painter.through()),
+         Item::Texture_SRV(29, sky_painter.shade()),
          Item::Sampler(1, shadow_sampler),
          Item::Sampler(2, sky_maps.sampler())},
         {Item::ConstantBuffer(0, frame_buffer),
@@ -1232,6 +1250,7 @@ void Renderer::Impl::bind() {
          Item::Texture_SRV(17, mirror->result()),
          Item::Texture_SRV(20, behind),
          Item::Texture_SRV(21, depth),
+         Item::Texture_SRV(29, sky_painter.shade()),
          Item::Sampler(0, material_sampler),
          Item::Sampler(1, shadow_sampler),
          Item::Sampler(2, sky_maps.sampler()),
@@ -1246,8 +1265,9 @@ void Renderer::Impl::bind() {
          Item::Texture_SRV(8, sky_maps.background()), Item::Texture_SRV(9, sky_maps.reflection()),
          Item::Texture_SRV(10, sky_maps.diffuse()), Item::Texture_SRV(11, probes->irradiance()),
          Item::Texture_SRV(12, probes->distance()), Item::Texture_SRV(13, probes->reflection()),
-         Item::Texture_SRV(22, probes->places()), Item::Sampler(0, picture_sampler),
-         Item::Sampler(1, shadow_sampler), Item::Sampler(2, sky_maps.sampler())},
+         Item::Texture_SRV(22, probes->places()), Item::Texture_SRV(29, sky_painter.shade()),
+         Item::Sampler(0, picture_sampler), Item::Sampler(1, shadow_sampler),
+         Item::Sampler(2, sky_maps.sampler())},
         {},
         {},
         {},
@@ -1265,6 +1285,7 @@ void Renderer::Impl::bind() {
         passes[i].bindings = rhi->createBindingSet(desc, passes[i].layout);
     }
     bloom.bind(lens.result());
+    sky_painter.bind(frame_buffer, depth);
     if (temporal) temporal->bind(frame_buffer, hdr, depth, velocity);
     if (reflections) reflections->bind({frame_buffer, normal, depth, velocity, picture});
     const ProbeField::Resources around{frame_buffer,
@@ -1279,6 +1300,7 @@ void Renderer::Impl::bind() {
                                        sky_maps.background(),
                                        sky_maps.reflection(),
                                        sky_maps.diffuse(),
+                                       sky_painter.shade(),
                                        material_sampler,
                                        shadow_sampler,
                                        sky_maps.sampler()};
@@ -1288,8 +1310,8 @@ void Renderer::Impl::bind() {
         water->bind(*probes, around,
                     {light_sets.handle, area_light_table.handle, mirror->result(), behind});
     }
-    shafts->bind(
-        {frame_buffer, depth, lights.handle, shadow_maps, shadow_views.handle, shadow_sampler});
+    shafts->bind({frame_buffer, depth, lights.handle, shadow_maps, shadow_views.handle,
+                  shadow_sampler, sky_painter.shade(), sky_maps.sampler()});
 }
 
 FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
@@ -1347,6 +1369,8 @@ FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
                    static_cast<float>(probes->grids().size())};
     last_time = time;
     frame.picture_parameters = scene.picture_values;
+    air = SkyPainter::constants(scene);
+    frame.sky_painter = air;
     picture_shader = scene.picture_shader;
     if (shown_mirror >= 0) {
         const RenderScene::MirrorPlace& place = scene.mirrors[static_cast<size_t>(shown_mirror)];
@@ -1833,7 +1857,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     std::vector<GpuLight> gpu_lights;
     has_area_lights = false;
     for (size_t i = 0; i < scene.lights.size(); ++i) {
-        const auto& [light, position, direction, side] = scene.lights[i];
+        const auto& [light, position, direction, side, in_sky] = scene.lights[i];
         float light_size = light.radius;
         if (light.type == LightType::kDirectional) {
             light_size = std::tan(glm::radians(light.angle) * 0.5f);
@@ -1842,14 +1866,14 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
             has_area_lights = true;
             light_size = std::sqrt(light.width * light.height / std::numbers::pi_v<float>);
         }
-        gpu_lights.push_back({glm::vec4(position, light.range),
-                              glm::vec4(direction, static_cast<float>(light.type)),
-                              glm::vec4(light.color * light.intensity, 0.0f),
-                              glm::vec4(std::cos(glm::radians(light.inner_angle)),
-                                        std::cos(glm::radians(light.outer_angle)), 0.0f, 0.0f),
-                              glm::vec4(side * light.width * 0.5f, light.height * 0.5f),
-                              glm::vec4(light_size, shadows.lights[i].first,
-                                        shadows.lights[i].count, shadows.lights[i].probes)});
+        gpu_lights.push_back(
+            {glm::vec4(position, light.range), glm::vec4(direction, static_cast<float>(light.type)),
+             glm::vec4(light.color * light.intensity, 0.0f),
+             glm::vec4(std::cos(glm::radians(light.inner_angle)),
+                       std::cos(glm::radians(light.outer_angle)), in_sky ? 1.0f : 0.0f, 0.0f),
+             glm::vec4(side * light.width * 0.5f, light.height * 0.5f),
+             glm::vec4(light_size, shadows.lights[i].first, shadows.lights[i].count,
+                       shadows.lights[i].probes)});
     }
 
     draws.upload(rhi, commands, arguments);
@@ -1909,6 +1933,17 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     const nvrhi::TextureHandle old_glyphs = glyphs;
     if (scene.glyphs != nullptr) upload_glyphs(*scene.glyphs);
     if (replaced || glyphs != old_glyphs) bind();
+}
+
+void Renderer::Impl::paint_sky() {
+    // A picture that is cut to, or that must not depend on those before it, needs all at once. The
+    // other frames of a still show the same sky.
+    const bool first = new_sky || frame_number == first_frame;
+    sky_painter.run(commands, air, sky_maps,
+                    first   ? SkyMaps::Repaint::kAll
+                    : hurry ? SkyMaps::Repaint::kNothing
+                            : SkyMaps::Repaint::kPart);
+    new_sky = false;
 }
 
 nvrhi::GraphicsState Renderer::Impl::pass_state(PassIndex index) const {
@@ -2104,8 +2139,8 @@ Result<std::unique_ptr<Renderer>> Renderer::create(GpuDevice& device, uint32_t w
     impl->make_passes();
     const bool complete =
         impl->hidden_culling->ready() && impl->probes->ready() && impl->mirror->ready() &&
-        impl->shafts->ready() && impl->lens.ready() && impl->bloom.ready() &&
-        (!impl->temporal || impl->temporal->ready()) &&
+        impl->shafts->ready() && impl->sky_painter.ready() && impl->lens.ready() &&
+        impl->bloom.ready() && (!impl->temporal || impl->temporal->ready()) &&
         (!impl->reflections || impl->reflections->ready()) &&
         std::all_of(std::begin(impl->passes), std::end(impl->passes),
                     [](const Pass& pass) { return !pass.layout || pass.pipeline != nullptr; }) &&
@@ -2141,7 +2176,9 @@ void Renderer::render(const RenderScene& scene) {
         r.cut = scene.cut;
         r.start_over();
     }
-    const bool sky_changed = r.sky_maps.update(r.commands, scene.sky);
+    const bool sky_changed =
+        scene.air ? r.sky_maps.show_painted(r.commands) : r.sky_maps.update(r.commands, scene.sky);
+    r.new_sky = r.new_sky || (scene.air && sky_changed);
     r.upload_scene(scene, sky_changed);
     const FrameConstants frame = r.frame_constants(scene);
     r.commands->writeBuffer(r.frame_buffer, &frame, sizeof(frame));
@@ -2155,6 +2192,8 @@ void Renderer::render(const RenderScene& scene) {
             r.draw_meshes();
         } else if (index == kShadows) {
             r.draw_shadows();
+        } else if (index == kSky) {
+            if (scene.air) r.paint_sky();
         } else if (index == kProbes) {
             r.draw_probes();
         } else if (index == kMirror) {

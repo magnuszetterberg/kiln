@@ -203,6 +203,28 @@ Light from every direction, also shown as the background
 | `sun` | bool | `true` | If the image shows a sun, replace it with a directional light, so that it casts shadows |
 | `sun_shadow_distance` | number, at least 1 | `100` | How far from the camera the sun's shadows reach, in meters |
 
+### `atmosphere`
+
+The sky of a day and a night: air that colors sunsets, clouds with volume whose shade moves over the land, the sun, the moon, and stars. The light in the scene follows. Takes the place of the image of an environment
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `time` | number, 0 to 24 | `12` | Hour of the day. 0 is midnight, 12 is noon, and 18.5 is half past six in the evening. Scripts can change it at any speed |
+| `latitude` | number, -90 to 90 | `50` | Degrees north of the equator. How high the sun gets, and how long days are |
+| `day` | number, 1 to 366 | `172` | Of the year. 172 is the longest one in the north |
+| `north` | number | `0` | Where north is, in degrees around Y. 0 is along -Z |
+| `sunlight` | number, at least 0 | `1` | Brightness of the sun |
+| `moonlight` | number, at least 0 | `1` | Brightness of the moon. 1 is far brighter than the real one, so that players see something at night |
+| `stars` | number, at least 0 | `1` | Brightness of the stars |
+| `haze` | number, 0 to 20 | `1` | Dust and moisture in the air. 0 is a perfectly clear day, and 5 a hazy one |
+| `clouds` | number, 0 to 1 | `0.35` | Share of the sky that clouds cover |
+| `cloud_height` | number, 100 to 10000 | `1500` | Of the bottom of clouds, in meters |
+| `cloud_thickness` | number, 50 to 6000 | `1300` | From the bottom to the top of the largest clouds, in meters |
+| `cloud_density` | number, 0 to 10 | `1` | How much light clouds hold back. 0.2 is a thin veil |
+| `wind` | number | `10` | How fast clouds move, in meters per second |
+| `wind_direction` | number | `0` | Where they go, in degrees around Y. 0 is along -Z |
+| `shadow_distance` | number, at least 1 | `100` | How far from the camera the shadows of the sun reach, in meters |
+
 ### `light_probes`
 
 A box in which light bounces between surfaces, and the sky only lights what it can reach. Centered on the entity. Boxes with a smaller spacing count first where several overlap. At most 4 in a scene are used

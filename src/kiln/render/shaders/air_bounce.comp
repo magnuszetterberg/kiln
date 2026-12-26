@@ -1,0 +1,56 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "frame.glsl"
+#include "air.glsl"
+layout(set = 0, binding = 128) uniform sampler air_sampler;
+#define AIR_SAMPLER air_sampler
+#include "air_view.glsl"
+
+// Light that is scattered more than once, for a height and the angle of the sun. It comes from all
+// sides alike, which gives a sum without an end (Hillaire 2020).
+
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 384, rgba16f) writeonly uniform image2D result;
+
+void main() {
+    const uvec2 texel = gl_GlobalInvocationID.xy;
+    const vec2 size = vec2(imageSize(result));
+    if (any(greaterThanEqual(texel, uvec2(size)))) return;
+    const vec2 place = from_texel(texel, size);
+    const float sun_up = place.x * 2.0 - 1.0;
+    const float radius = kGroundRadius + 0.01 + place.y * (kTopRadius - kGroundRadius - 0.02);
+    const vec3 to_sun = vec3(sqrt(1.0 - sun_up * sun_up), sun_up, 0.0);
+    const int kDirections = 64;
+    const int kSteps = 20;
+    vec3 light = vec3(0.0);
+    vec3 again = vec3(0.0);
+    for (int d = 0; d < kDirections; ++d) {
+        const float height = 1.0 - (2.0 * float(d) + 1.0) / float(kDirections);
+        const float turn = float(d) * 2.39996323;
+        const vec3 direction = vec3(vec2(cos(turn), sin(turn)) * sqrt(1.0 - height * height), height).xzy;
+        const float ground = to_ball(radius, direction.y, kGroundRadius, true);
+        const float way = ground > 0.0 ? ground : to_ball(radius, direction.y, kTopRadius, false);
+        const float between = way / float(kSteps);
+        vec3 through = vec3(1.0);
+        for (int i = 0; i < kSteps; ++i) {
+            const vec3 position = vec3(0.0, radius, 0.0) + direction * (float(i) + 0.3) * between;
+            const float here = length(position);
+            const Air air = air_at(max(here - kGroundRadius, 0.0));
+            const vec3 scatters = air.scatters + air.dust_scatters;
+            const vec3 next = exp(-air.loses * between);
+            const vec3 share = scatters * (1.0 - next) / max(air.loses, vec3(1e-7));
+            const vec3 sun = light_through_air(here, dot(position, to_sun) / here);
+            light += through * share * sun / (4.0 * kPi);
+            again += through * share;
+            through *= next;
+        }
+        if (ground > 0.0) {
+            const vec3 position = vec3(0.0, radius, 0.0) + direction * ground;
+            const float up = dot(normalize(position), to_sun);
+            light += through * light_through_air(kGroundRadius + 0.001, up) * max(up, 0.0) * 0.3 / kPi;
+        }
+    }
+    light /= float(kDirections);
+    again /= float(kDirections);
+    imageStore(result, ivec2(texel), vec4(light / (1.0 - again), 1.0));
+}

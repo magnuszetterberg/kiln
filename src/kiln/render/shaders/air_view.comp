@@ -1,0 +1,75 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "frame.glsl"
+#include "air.glsl"
+layout(set = 0, binding = 128) uniform sampler air_sampler;
+#define AIR_SAMPLER air_sampler
+#include "air_view.glsl"
+
+// The color of the sky in every direction from the camera.
+
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 27) uniform texture2D air_bounce;
+layout(set = 0, binding = 384, rgba16f) writeonly uniform image2D result;
+
+vec3 scattered(vec3 to_light, vec3 light, vec3 direction, float radius, float way) {
+    if (dot(light, vec3(1.0)) <= 0.0) return vec3(0.0);
+    const int kSteps = 32;
+    const float cosine = dot(direction, to_light);
+    const float air_phase = 3.0 / (16.0 * kPi) * (1.0 + cosine * cosine);
+    const float g = 0.8;
+    const float dust_phase = 3.0 / (8.0 * kPi) * (1.0 - g * g) * (1.0 + cosine * cosine) /
+                             ((2.0 + g * g) * pow(1.0 + g * g - 2.0 * g * cosine, 1.5));
+    vec3 sum = vec3(0.0);
+    vec3 through = vec3(1.0);
+    float before = 0.0;
+    for (int i = 0; i < kSteps; ++i) {
+        const float share = float(i + 1) / float(kSteps);
+        const float next = way * share * share;
+        const float between = next - before;
+        const vec3 position =
+            vec3(0.0, radius, 0.0) + direction * (before + 0.3 * between);
+        before = next;
+        const float here = length(position);
+        const Air air = air_at(max(here - kGroundRadius, 0.0));
+        const float up = dot(position, to_light) / here;
+        const vec3 bounced =
+            textureLod(sampler2D(air_bounce, air_sampler),
+                       to_texel(vec2(up * 0.5 + 0.5, (here - kGroundRadius) /
+                                                         (kTopRadius - kGroundRadius)),
+                                vec2(textureSize(sampler2D(air_bounce, air_sampler), 0))),
+                       0.0).rgb;
+        const vec3 arrives = light_through_air(here, up);
+        const vec3 toward_eye =
+            arrives * (air.scatters * air_phase + air.dust_scatters * dust_phase) +
+            bounced * (air.scatters + air.dust_scatters);
+        const vec3 left = exp(-air.loses * between);
+        sum += through * toward_eye * (1.0 - left) / max(air.loses, vec3(1e-7));
+        through *= left;
+    }
+    return sum * light;
+}
+
+void main() {
+    const uvec2 texel = gl_GlobalInvocationID.xy;
+    if (any(greaterThanEqual(texel, uvec2(kViewSize)))) return;
+    const float radius = eye_radius();
+    const vec3 direction = view_direction(from_texel(texel, kViewSize), radius);
+    const float ground = to_ball(radius, direction.y, kGroundRadius, true);
+    const float way = ground > 0.0 ? ground : to_ball(radius, direction.y, kTopRadius, false);
+    vec3 light = scattered(frame.air_sun.xyz, frame.air_sunlight.rgb, direction, radius, way) +
+                 scattered(frame.air_moon.xyz, frame.air_moonlight.rgb, direction, radius, way);
+    // Even the darkest night has a little light.
+    light += vec3(0.0004, 0.0007, 0.0016) * frame.air_moonlight.w;
+    if (ground > 0.0) {
+        // Below the horizon there is a land that nobody sees, but that reflects light.
+        const vec3 below = normalize(vec3(0.0, radius, 0.0) + direction * ground);
+        const vec3 lit =
+            light_through_air(kGroundRadius + 0.001, dot(below, frame.air_sun.xyz)) *
+                max(dot(below, frame.air_sun.xyz), 0.0) * frame.air_sunlight.rgb +
+            light_through_air(kGroundRadius + 0.001, dot(below, frame.air_moon.xyz)) *
+                max(dot(below, frame.air_moon.xyz), 0.0) * frame.air_moonlight.rgb;
+        light += lit * 0.2 / kPi * exp(-ground * 0.02);
+    }
+    imageStore(result, ivec2(texel), vec4(light, 1.0));
+}

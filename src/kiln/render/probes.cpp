@@ -133,6 +133,7 @@ ProbeField::ProbeField(nvrhi::IDevice* device, nvrhi::IBindingLayout* material_i
         Item::StructuredBuffer_SRV(3), Item::Texture_SRV(4), Item::StructuredBuffer_SRV(5)};
     for (uint32_t slot = 8; slot <= 17; ++slot) relight.push_back(Item::Texture_SRV(slot));
     relight.push_back(Item::Texture_SRV(22));
+    relight.push_back(Item::Texture_SRV(29));
     relight.push_back(Item::StructuredBuffer_SRV(23));
     relight.push_back(Item::Sampler(1));
     relight.push_back(Item::Sampler(2));
@@ -522,6 +523,7 @@ void ProbeField::bind(const Resources& r) {
                                        Item::Texture_SRV(16, seen_emissive_),
                                        Item::Texture_SRV(17, seen_distance_),
                                        Item::Texture_SRV(22, places_),
+                                       Item::Texture_SRV(29, r.cloud_shade),
                                        Item::StructuredBuffer_SRV(23, list_),
                                        Item::Sampler(1, r.shadow_sampler),
                                        Item::Sampler(2, r.sky_sampler),

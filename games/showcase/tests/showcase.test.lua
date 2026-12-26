@@ -212,6 +212,16 @@ function test_guest_book_and_evening()
     expect(not world.find("evening"))
 end
 
+function test_the_hour_changes_the_sky()
+    visit("The garden")
+    local sky = world.find("sky")
+    local before = sky.atmosphere.time
+    click("museum/hour")
+    tap("right", 5)
+    expect(sky.atmosphere.time > before + 0.5, "it is " .. sky.atmosphere.time)
+    expect(sky.atmosphere.time == part("hour").slider.value)
+end
+
 function test_car_drives_laps()
     local laps, last, angle = 0, nil, 0
     for _ = 1, 60 * 40 do

@@ -1,4 +1,5 @@
 #include <doctest/doctest.h>
+#include "kiln/assets/air.h"
 
 #include <algorithm>
 #include <array>
@@ -610,4 +611,33 @@ TEST_CASE("simpler versions of a mesh keep its shape") {
     kiln::add_levels(needles);
     REQUIRE(!needles.levels.empty());
     CHECK(needles.levels[0].indices.size() < 600 * 3 / 2);
+}
+
+TEST_CASE("the sun rises in the east, and is red when it is low") {
+    kiln::Atmosphere sky;
+    sky.latitude = 0.0f;
+    sky.day = 80.0f;  // when days are as long as nights
+    CHECK(kiln::daylight(sky).to_sun.y > 0.999f);
+    sky.time = 7.0f;
+    const kiln::Daylight morning = kiln::daylight(sky);
+    // North is along -Z, so east is along X.
+    CHECK(morning.to_sun.x > 0.9f);
+    CHECK(morning.sun_on_ground.r > 1.2f * morning.sun_on_ground.b);
+    CHECK(morning.moon_on_ground == glm::vec3(0.0f));
+    sky.time = 1.0f;
+    const kiln::Daylight night = kiln::daylight(sky);
+    CHECK(night.sun_on_ground == glm::vec3(0.0f));
+    CHECK(night.moon_on_ground.b > 0.0f);
+    // In the north, the sun is in the south at noon, and higher in summer.
+    sky.latitude = 50.0f;
+    sky.time = 12.0f;
+    sky.day = 172.0f;
+    const kiln::Daylight summer = kiln::daylight(sky);
+    sky.day = 355.0f;
+    const kiln::Daylight winter = kiln::daylight(sky);
+    CHECK(summer.to_sun.z > 0.3f);
+    CHECK(glm::degrees(std::asin(summer.to_sun.y)) == doctest::Approx(63.4).epsilon(0.01));
+    CHECK(glm::degrees(std::asin(winter.to_sun.y)) == doctest::Approx(16.6).epsilon(0.02));
+    sky.north = 90.0f;
+    CHECK(std::abs(kiln::daylight(sky).to_sun.z) < 0.01f);
 }

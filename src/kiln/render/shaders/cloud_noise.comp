@@ -1,0 +1,61 @@
+#version 460
+
+// Lumps for clouds that repeat in every direction. Red has large ones, and green has small ones.
+
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 384, rgba8) writeonly uniform image3D result;
+
+vec3 hash(ivec3 cell, int repeats) {
+    uvec3 v = uvec3((cell % repeats + repeats) % repeats) * 1664525u + 1013904223u;
+    v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+    v ^= v >> 16u;
+    v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+    return vec3(v & 0xFFFFFFu) / float(0x1000000);
+}
+
+// 1 at points that are spread around, less between them (Worley 1996).
+float cells(vec3 place, int repeats) {
+    place *= float(repeats);
+    const ivec3 cell = ivec3(floor(place));
+    float nearest = 1.0;
+    for (int i = 0; i < 27; ++i) {
+        const ivec3 other = cell + ivec3(i % 3, i / 3 % 3, i / 9) - 1;
+        const vec3 offset = vec3(other) + hash(other, repeats) - place;
+        nearest = min(nearest, dot(offset, offset));
+    }
+    return 1.0 - sqrt(nearest);
+}
+
+float smooth_noise(vec3 place, int repeats) {
+    place *= float(repeats);
+    const ivec3 cell = ivec3(floor(place));
+    const vec3 f = fract(place);
+    const vec3 s = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    float sum = 0.0;
+    for (int i = 0; i < 8; ++i) {
+        const ivec3 corner = ivec3(i & 1, i >> 1 & 1, i >> 2);
+        const vec3 slope = hash(cell + corner, repeats) * 2.0 - 1.0;
+        const vec3 near = mix(1.0 - s, s, vec3(corner));
+        sum += dot(slope, f - vec3(corner)) * near.x * near.y * near.z;
+    }
+    return sum;
+}
+
+void main() {
+    const ivec3 texel = ivec3(gl_GlobalInvocationID);
+    const ivec3 size = imageSize(result);
+    if (any(greaterThanEqual(texel, size))) return;
+    const vec3 place = (vec3(texel) + 0.5) / vec3(size);
+    const float billows = 0.625 * cells(place, 4) + 0.25 * cells(place, 8) + 0.125 * cells(place, 16);
+    float wisps = 0.0;
+    float strength = 0.6;
+    for (int repeats = 3; repeats <= 24; repeats *= 2) {
+        wisps += strength * smooth_noise(place, repeats);
+        strength *= 0.5;
+    }
+    const float soft = clamp(0.5 + wisps, 0.0, 1.0);
+    // Wisps that swell where the billows are (Schneider 2015).
+    const float large = clamp((soft - (billows - 1.0)) / (2.0 - billows), 0.0, 1.0);
+    const float small = 0.6 * cells(place, 6) + 0.27 * cells(place, 12) + 0.13 * cells(place, 22);
+    imageStore(result, texel, vec4(large, small, soft, billows));
+}

@@ -165,6 +165,48 @@ std::vector<ComponentType> make_component_types() {
             .field(&Environment::sun_shadow_distance, "sun_shadow_distance",
                    "How far from the camera the sun's shadows reach, in meters", {.min = 1.0f})
             .build()));
+    types.push_back(component<Atmosphere>(
+        StructBuilder<Atmosphere>(
+            "atmosphere",
+            "The sky of a day and a night: air that colors sunsets, clouds with volume whose shade "
+            "moves over the land, the sun, the moon, and stars. The light in the scene follows. "
+            "Takes the place of the image of an environment")
+            .field(&Atmosphere::time, "time",
+                   "Hour of the day. 0 is midnight, 12 is noon, and 18.5 is half past six in the "
+                   "evening. Scripts can change it at any speed",
+                   {.min = 0.0f, .max = 24.0f})
+            .field(&Atmosphere::latitude, "latitude",
+                   "Degrees north of the equator. How high the sun gets, and how long days are",
+                   {.min = -90.0f, .max = 90.0f})
+            .field(&Atmosphere::day, "day", "Of the year. 172 is the longest one in the north",
+                   {.min = 1.0f, .max = 366.0f})
+            .field(&Atmosphere::north, "north",
+                   "Where north is, in degrees around Y. 0 is along -Z")
+            .field(&Atmosphere::sunlight, "sunlight", "Brightness of the sun", {.min = 0.0f})
+            .field(&Atmosphere::moonlight, "moonlight",
+                   "Brightness of the moon. 1 is far brighter than the real one, so that players "
+                   "see something at night",
+                   {.min = 0.0f})
+            .field(&Atmosphere::stars, "stars", "Brightness of the stars", {.min = 0.0f})
+            .field(&Atmosphere::haze, "haze",
+                   "Dust and moisture in the air. 0 is a perfectly clear day, and 5 a hazy one",
+                   {.min = 0.0f, .max = 20.0f})
+            .field(&Atmosphere::clouds, "clouds", "Share of the sky that clouds cover",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&Atmosphere::cloud_height, "cloud_height", "Of the bottom of clouds, in meters",
+                   {.min = 100.0f, .max = 10000.0f})
+            .field(&Atmosphere::cloud_thickness, "cloud_thickness",
+                   "From the bottom to the top of the largest clouds, in meters",
+                   {.min = 50.0f, .max = 6000.0f})
+            .field(&Atmosphere::cloud_density, "cloud_density",
+                   "How much light clouds hold back. 0.2 is a thin veil",
+                   {.min = 0.0f, .max = 10.0f})
+            .field(&Atmosphere::wind, "wind", "How fast clouds move, in meters per second")
+            .field(&Atmosphere::wind_direction, "wind_direction",
+                   "Where they go, in degrees around Y. 0 is along -Z")
+            .field(&Atmosphere::shadow_distance, "shadow_distance",
+                   "How far from the camera the shadows of the sun reach, in meters", {.min = 1.0f})
+            .build()));
     types.push_back(component<LightProbes>(
         StructBuilder<LightProbes>(
             "light_probes",

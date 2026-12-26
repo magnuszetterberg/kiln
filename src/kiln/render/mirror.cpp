@@ -28,6 +28,7 @@ LiveMirror::LiveMirror(nvrhi::IDevice* device, nvrhi::IBindingLayout* material_i
                        Item::StructuredBuffer_SRV(5),   Item::StructuredBuffer_SRV(6)};
     for (uint32_t slot = 8; slot <= 13; ++slot) layout.bindings.push_back(Item::Texture_SRV(slot));
     layout.bindings.push_back(Item::Texture_SRV(22));
+    layout.bindings.push_back(Item::Texture_SRV(29));
     for (uint32_t slot = 0; slot < 3; ++slot) layout.bindings.push_back(Item::Sampler(slot));
     layout_ = device->createBindingLayout(layout);
     nvrhi::GraphicsPipelineDesc desc;
@@ -118,6 +119,7 @@ void LiveMirror::bind(const ProbeField& probes, const ProbeField::Resources& r) 
                      Item::Texture_SRV(12, probes.distance()),
                      Item::Texture_SRV(13, probes.reflection()),
                      Item::Texture_SRV(22, probes.places()),
+                     Item::Texture_SRV(29, r.cloud_shade),
                      Item::Sampler(0, r.material_sampler),
                      Item::Sampler(1, r.shadow_sampler),
                      Item::Sampler(2, r.sky_sampler)};

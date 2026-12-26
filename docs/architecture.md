@@ -34,17 +34,18 @@ Nothing here reads a clock or an unseeded random number, so the same input gives
 
 1. `gbuffer`: color, normals, roughness, depth, and motion of solid surfaces. With many triangles, `HiddenCulling` leaves out what is behind other things
 2. `shadows`: the shadow maps that changed. `ShadowAtlas` keeps all of them as tiles of a few large images, and `plan_shadows` decides how large each one is
-3. `probes`: a part of the light probes, if there are any. Those that wait longest and are nearest to the camera come first
-4. `mirror`: the surroundings of one entity with a `mirror`, in all directions
-5. `occlusion` and its blur
-6. `reflections`: rays through what is on the screen
-7. `light shafts`: beams in the fog
-8. `lighting`: all light on solid surfaces, and fog. `skin` then spreads the light that enters skin
-9. `picture copy`, in smaller and smaller sizes, if something bends or blurs what is behind it. `water` draws lakes and seas over it: `make_waves` gives the same waves to `WaterPass`, to scripts, and to what floats. See-through surfaces, first drawn into lists for each pixel, then combined
-10. `particles`
-11. `antialiasing`, which also enlarges the picture if `render_scale` is below 1
-12. `lens`: what is out of focus, and what moves while the shutter is open
-13. `bloom`, `tonemap`, which also applies the `film` look, and `ui`
+3. `sky`: the air, clouds, and their shade, if the scene has an `atmosphere`. `SkyPainter` also draws them into `SkyMaps`, a part in every frame, for reflections and ambient light
+4. `probes`: a part of the light probes, if there are any. Those that wait longest and are nearest to the camera come first
+5. `mirror`: the surroundings of one entity with a `mirror`, in all directions
+6. `occlusion` and its blur
+7. `reflections`: rays through what is on the screen
+8. `light shafts`: beams in the fog
+9. `lighting`: all light on solid surfaces, and fog. `skin` then spreads the light that enters skin
+10. `picture copy`, in smaller and smaller sizes, if something bends or blurs what is behind it. `water` draws lakes and seas over it: `make_waves` gives the same waves to `WaterPass`, to scripts, and to what floats. See-through surfaces, first drawn into lists for each pixel, then combined
+11. `particles`
+12. `antialiasing`, which also enlarges the picture if `render_scale` is below 1
+13. `lens`: what is out of focus, and what moves while the shutter is open
+14. `bloom`, `tonemap`, which also applies the `film` look, and `ui`
 
 While a material in the scene has a `finish`, `gbuffer` and `lighting` use other shaders and one more target (`make_rich`).
 

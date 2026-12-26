@@ -30,6 +30,14 @@ layout(set = 0, binding = 256, std140) uniform Frame {
     vec4 clock;  // time in seconds now, and at the last picture. z: number of decals. w: number of
                  // grids of light probes
     vec4 picture_parameters[2];  // for a shader of the game that changes the finished picture
+    // See SkyPainter::Constants.
+    vec4 air_sun;        // toward the sun. w: 1 if the scene has an atmosphere
+    vec4 air_sunlight;   // before the air. w: haze
+    vec4 air_moon;       // toward the moon. w: how bright stars are
+    vec4 air_moonlight;  // w: how bright the darkest night is
+    vec4 clouds;         // how much of the sky they cover, their height, thickness, and density
+    vec4 cloud_move;     // along X and Z. z: how far stars turned
+    vec4 cloud_shade;    // middle of the shade of clouds along X and Z, half its width, and height
     vec4 mirror;  // middle and radius of what reflects its surroundings. No radius if there is none
 } frame;
 

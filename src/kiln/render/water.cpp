@@ -136,7 +136,7 @@ WaterPass::WaterPass(nvrhi::IDevice* device, nvrhi::ITexture* picture, nvrhi::IT
     for (const uint32_t slot : {15u, 16u, 30u, 31u}) {
         layout.bindings.push_back(Item::StructuredBuffer_SRV(slot));
     }
-    for (const uint32_t slot : {17u, 20u, 21u, 22u, 32u, 33u, 34u, 35u}) {
+    for (const uint32_t slot : {17u, 20u, 21u, 22u, 29u, 32u, 33u, 34u, 35u}) {
         layout.bindings.push_back(Item::Texture_SRV(slot));
     }
     for (uint32_t slot = 1; slot <= 3; ++slot) layout.bindings.push_back(Item::Sampler(slot));
@@ -415,6 +415,7 @@ void WaterPass::bind(const ProbeField& probes, const ProbeField::Resources& arou
                          Item::Texture_SRV(20, r.behind),
                          Item::Texture_SRV(21, solid_depth_),
                          Item::Texture_SRV(22, probes.places()),
+                         Item::Texture_SRV(29, around.cloud_shade),
                          Item::Texture_SRV(32, offsets_[turn]),
                          Item::Texture_SRV(33, slopes_),
                          Item::Texture_SRV(34, foam_),

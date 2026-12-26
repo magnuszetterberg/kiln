@@ -97,6 +97,16 @@ For each feature: what was considered, what was chosen and why, and its known li
 * **Verified:** against exact answers for a sky that changes linearly along each axis, and an even sky image gives the same result as a plain color
 * **Limits:** reflections assume a surface seen straight on, so they do not stretch at flat angles. Light from the sky enters closed rooms, apart from what ambient occlusion removes, until there is global illumination
 
+## Sky, time of day, and clouds
+
+* **Considered:** colors fitted to measurements, tables with four dimensions, and the small tables of [Hillaire 2020](https://diglib.eg.org/handle/10.1111/cgf14050)
+* **Chosen:** Hillaire's. Three images: how much light comes through the air (256x64), light that bounced more than once (32x32), and the sky as the camera sees it (192x128). The first two only change with the haze. Half of what the last one stores is close to the horizon, where colors change fastest
+* **Sun and moon:** two directional lights. The CPU calculates their color with the same air, and a test compares both. The moon is always full and opposite the sun, and far brighter than the real one
+* **Clouds:** steps through a layer, with a repeating 3D image of noise (64x64x64) for their shape, as in [Schneider and Vos 2015](https://www.advances.realtimerendering.com/s2015/The%20Real-time%20Volumetric%20Cloudscapes%20of%20Horizon%20-%20Zero%20Dawn%20-%20ARTR.pdf). Light that scatters many times is a sum of four terms that each get weaker and reach farther, after [Wrenninge et al. 2013](https://fpsunflower.github.io/ckulla/data/oz_volumes.pdf)
+* **Drawing:** at half the size and only where the sky is visible. The noise of the steps changes with every frame, and antialiasing averages it
+* **Shade:** an image of 10 by 10 kilometers around the camera says how much light clouds let through. Every use of a light from the sky reads it
+* **Reflections and ambient light:** the same images as for a [sky image](#light-from-a-sky-image), drawn anew in small parts over 13 frames, and shown when all are done. A still, and the first frame after a cut, draws them at once, so pictures do not depend on what came before
+
 ## Bounced light
 
 * **Chosen**: a grid of light probes that store light and the distance to surfaces ([DDGI, Majercik et al. 2019](https://research.nvidia.com/publication/2019-05_dynamic-diffuse-global-illumination-ray-traced-irradiance-fields), [scaling it to production, 2020](https://arxiv.org/pdf/2009.10796)), with rasterized pictures in place of traced rays. Every probe draws the scene into 6 views of 12x12 pixels, and keeps color, normal, emitted light, and distance, as in [light field probes](https://research.nvidia.com/sites/default/files/pubs/2017-02_Real-Time-Global-Illumination/light-field-probes-final.pdf). Pictures are only drawn again when something moves. Changes in light only need new light on the old pictures
@@ -411,3 +421,10 @@ Water, `water` pass in milliseconds. The images of the waves are the part that d
 | Storm, most of the screen | 5.7 | 18.9 |
 | Lake with ground below, most of the screen | 6.8 | 21.7 |
 | The drone game, before and after, all passes | 6.1 and 11.9 | 20.8 and 35.4 |
+
+The calculated sky, `sky` pass in milliseconds, and all passes:
+
+| Scene | GeForce GTX 1080, 1920x1080 | UHD Graphics 770, 960x540 |
+|---|---|---|
+| Clouds on most of the screen | 1.0 of 3.0 | 3.3 of 7.0 |
+| The garden of the showcase | 0.35 of 11.6 | 1.5 of 37.3 |

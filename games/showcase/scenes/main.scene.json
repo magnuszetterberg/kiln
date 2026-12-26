@@ -1,7 +1,10 @@
 {
   "entities": {
     "museum": {"prefab": "prefabs/museum.prefab.json"},
-    "sky": {"environment": {"image": "day.hdr", "rotation": 150, "sun_shadow_distance": 60}},
+    "sky": {
+      "environment": {},
+      "atmosphere": {"time": 14.6, "day": 95, "clouds": 0.3, "wind": 12, "shadow_distance": 60}
+    },
     "haze": {
       "fog": {"color": [0.95, 0.97, 1], "density": 0.002, "falloff": 0.05}
     }

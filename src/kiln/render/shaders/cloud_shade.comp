@@ -1,0 +1,35 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "frame.glsl"
+#include "air.glsl"
+layout(set = 0, binding = 128) uniform sampler air_sampler;
+#define AIR_SAMPLER air_sampler
+#include "air_view.glsl"
+#include "clouds.glsl"
+
+// How much light clouds let through onto the land around the camera.
+
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 384, r16f) writeonly uniform image2D result;
+
+void main() {
+    const ivec2 texel = ivec2(gl_GlobalInvocationID.xy);
+    const vec2 size = vec2(imageSize(result));
+    if (any(greaterThanEqual(texel, ivec2(size)))) return;
+    const vec2 place = ((vec2(texel) + 0.5) / size * 2.0 - 1.0) * frame.cloud_shade.z;
+    const vec3 ground = vec3(frame.cloud_shade.x + place.x, frame.cloud_shade.w,
+                             frame.cloud_shade.y + place.y);
+    vec3 to_light = frame.air_sun.y > -0.02 ? frame.air_sun.xyz : frame.air_moon.xyz;
+    // The way through the clouds would get endless.
+    to_light /= max(to_light.y, 0.12);
+    const int kSteps = 12;
+    float lost = 0.0;
+    const float between = frame.clouds.z * length(to_light) / float(kSteps);
+    for (int i = 0; i < kSteps; ++i) {
+        const float height = (float(i) + 0.5) / float(kSteps);
+        const float up = frame.clouds.y + height * frame.clouds.z;
+        lost += cloud_at(ground + to_light * (up - ground.y), height, false) * between;
+    }
+    // Light that is scattered forward still arrives.
+    imageStore(result, texel, vec4(0.9 * exp(-0.35 * lost) + 0.1 * exp(-0.05 * lost)));
+}
