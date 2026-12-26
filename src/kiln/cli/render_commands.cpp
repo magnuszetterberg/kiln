@@ -98,7 +98,7 @@ int run_capture(Context& context) {
     Animations(*loaded.world, context.project).update(0.0f, errors);
     if (!errors.empty()) return report(context, errors);
     Json result = {{"ok", true}};
-    Ui ui(loaded.settings.width, loaded.settings.height);
+    Ui ui(loaded.settings.width, loaded.settings.height, context.project);
     const Json details =
         capture(context, loaded.settings, *loaded.world, ui, context.arguments[0], errors);
     if (!errors.empty()) return report(context, errors);

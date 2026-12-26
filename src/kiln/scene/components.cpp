@@ -338,7 +338,19 @@ std::vector<ComponentType> make_component_types() {
             .field(&UiBox::opacity, "opacity", "Background opacity: 0 shows no background",
                    {.min = 0.0f, .max = 1.0f})
             .field(&UiBox::corner_radius, "corner_radius", "Rounds the corners", {.min = 0.0f})
+            .field(&UiBox::follow, "follow",
+                   "Place this over the parent, an entity in the 3D world, instead of at a fixed "
+                   "place on the screen. Hidden while the parent is behind the camera")
             .field(&UiBox::visible, "visible", "false hides this element and its children")
+            .build()));
+    types.push_back(component<UiImage>(
+        StructBuilder<UiImage>("image", "A picture that fills the entity's ui rectangle")
+            .field(&UiImage::source, "source", "Path of a .png or other image", {.required = true})
+            .field(&UiImage::color, "color", "Linear RGB tint", {.min = 0.0f, .max = 1.0f})
+            .field(&UiImage::opacity, "opacity", "Lower it to fade the picture out",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&UiImage::rotation, "rotation",
+                   "Turns it clockwise around its middle, in degrees")
             .build()));
     types.push_back(component<Text>(
         StructBuilder<Text>("text", "Text inside the entity's ui rectangle")
@@ -347,6 +359,12 @@ std::vector<ComponentType> make_component_types() {
             .field(&Text::color, "color", "Linear RGB color, each 0 to 1",
                    {.min = 0.0f, .max = 1.0f})
             .field(&Text::bold, "bold", "Use the bold font")
+            .field(&Text::font, "font", "Path of a .ttf or .otf file to use instead")
+            .field(&Text::opacity, "opacity", "Lower it to fade the text out",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&Text::shadow, "shadow",
+                   "Opacity of a dark copy behind the text, to read it on any background",
+                   {.min = 0.0f, .max = 1.0f})
             .choice(&Text::align, "align", {"left", "center", "right"}, "Horizontal alignment")
             .build()));
     types.push_back(component<Button>(
@@ -354,11 +372,15 @@ std::vector<ComponentType> make_component_types() {
             "button",
             "Makes the entity's ui clickable. Calls on_click(button) in its script, "
             "or in the nearest parent's script that has that function")
-            .field(&Button::hover_color, "hover_color", "Background while the mouse is over it",
+            .field(&Button::hover_color, "hover_color",
+                   "Background while the mouse is over it, or while it is selected",
                    {.min = 0.0f, .max = 1.0f})
             .field(&Button::pressed_color, "pressed_color", "Background while it is held down",
                    {.min = 0.0f, .max = 1.0f})
             .field(&Button::enabled, "enabled", "false ignores clicks")
+            .field(&Button::selected, "selected",
+                   "Whether enter and a gamepad's A click this one first. Arrow keys, the "
+                   "directional pad, and the left stick select another one")
             .build()));
     return types;
 }

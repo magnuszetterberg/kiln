@@ -18,12 +18,40 @@ glm::vec2 anchor_point(UiAnchor anchor) {
 
 }  // namespace
 
-Ui::Ui(int design_width, int design_height)
+Ui::Ui(int design_width, int design_height, std::filesystem::path root)
     : design_(static_cast<float>(design_width), static_cast<float>(design_height)),
-      screen_(design_) {}
+      screen_(design_),
+      root_(std::move(root)) {}
 
 float Ui::scale() const {
     return std::min(screen_.x / design_.x, screen_.y / design_.y);
+}
+
+size_t Ui::font(const Text& text) {
+    if (!text.font.empty()) {
+        const auto [found, added] = fonts_.try_emplace(text.font, GlyphAtlas::kRegular);
+        if (added) {
+            const Result<size_t> loaded = atlas_.load_font(root_ / text.font);
+            if (loaded.ok()) {
+                found->second = loaded.value();
+            } else {
+                font_errors_.push_back(loaded.error());
+            }
+        }
+        return found->second;
+    }
+    return text.bold ? GlyphAtlas::kBold : GlyphAtlas::kRegular;
+}
+
+std::optional<glm::vec2> Ui::project(const World& world, Entity parent) const {
+    const std::vector<Entity> cameras = world.with<Camera>();
+    if (cameras.empty() || !world.alive(parent)) return std::nullopt;
+    const glm::vec3 point = glm::inverse(world.world_matrix(cameras.front())) *
+                            glm::vec4(glm::vec3(world.world_matrix(parent)[3]), 1.0f);
+    if (point.z > -world.get<Camera>(cameras.front())->near_plane) return std::nullopt;
+    const float half_height =
+        -point.z * std::tan(glm::radians(world.get<Camera>(cameras.front())->fov) * 0.5f);
+    return screen_ * 0.5f + glm::vec2(point.x, -point.y) / half_height * screen_.y * 0.5f;
 }
 
 int Ui::text_size(const Text& text) const {
@@ -33,8 +61,8 @@ int Ui::text_size(const Text& text) const {
 float Ui::advance(const Text& text, char32_t previous, char32_t character) {
     const int size = text_size(text);
     const float kerning =
-        previous != 0 ? atlas_.kerning(text.bold, size, previous, character) : 0.0f;
-    return kerning + atlas_.glyph(text.bold, size, character).advance;
+        previous != 0 ? atlas_.kerning(font(text), size, previous, character) : 0.0f;
+    return kerning + atlas_.glyph(font(text), size, character).advance;
 }
 
 std::vector<Ui::Line> Ui::break_lines(const Text& text, float max_width) {
@@ -95,7 +123,7 @@ glm::vec2 Ui::measure(const World& world, const Children& children, Entity entit
             size.x > 0.0f ? size.x - 2.0f * padding : std::numeric_limits<float>::max();
         const std::vector<Line> lines = break_lines(*text, max_width);
         for (const Line& line : lines) content.x = std::max(content.x, std::ceil(line.width));
-        content.y = std::ceil(atlas_.metrics(text->bold, text_size(*text)).line_height *
+        content.y = std::ceil(atlas_.metrics(font(*text), text_size(*text)).line_height *
                               static_cast<float>(lines.size()));
     }
     const auto found = children.find(entity.index);
@@ -163,16 +191,23 @@ std::vector<UiElement> Ui::layout(const World& world) {
     for (const Entity root : roots) {
         const UiBox& box = *world.get<UiBox>(root);
         const glm::vec2 size = measure(world, children, root, screen_);
-        const glm::vec2 position =
+        glm::vec2 position =
             anchor_point(box.anchor) * (screen_ - size) + glm::vec2(box.x, box.y) * scale();
+        if (box.follow) {
+            const std::optional<glm::vec2> target = project(world, world.parent(root));
+            if (!target) continue;
+            position =
+                *target - anchor_point(box.anchor) * size + glm::vec2(box.x, box.y) * scale();
+        }
         place(world, children, root, {glm::round(position), size}, elements);
     }
     return elements;
 }
 
-void Ui::draw_text(const Text& text, const UiRect& area, std::vector<UiQuad>& out) {
+void Ui::draw_text(const Text& text, const UiRect& area, glm::vec3 color, float opacity,
+                   std::vector<UiQuad>& out) {
     const int size = text_size(text);
-    const GlyphAtlas::Metrics metrics = atlas_.metrics(text.bold, size);
+    const GlyphAtlas::Metrics metrics = atlas_.metrics(font(text), size);
     // The half pixel of slack keeps rounding from wrapping text that was measured to fit.
     const std::vector<Line> lines = break_lines(text, area.size.x + 0.5f);
     float baseline = area.position.y + metrics.ascent;
@@ -181,14 +216,14 @@ void Ui::draw_text(const Text& text, const UiRect& area, std::vector<UiQuad>& ou
         float pen = area.position.x + room * 0.5f * static_cast<float>(text.align);
         char32_t previous = 0;
         for (const char32_t character : line.characters) {
-            if (previous != 0) pen += atlas_.kerning(text.bold, size, previous, character);
-            const GlyphAtlas::Glyph glyph = atlas_.glyph(text.bold, size, character);
+            if (previous != 0) pen += atlas_.kerning(font(text), size, previous, character);
+            const GlyphAtlas::Glyph glyph = atlas_.glyph(font(text), size, character);
             if (glyph.width > 0) {
                 // Whole pixels keep the letters as sharp as they were drawn.
                 out.push_back(
                     {glm::vec4(std::round(pen) + glyph.left, std::round(baseline) + glyph.top,
                                glyph.width, glyph.height),
-                     glm::vec4(text.color, 1.0f), glm::vec2(glyph.x, glyph.y), 0.0f, 1.0f});
+                     glm::vec4(color, opacity), glm::vec2(glyph.x, glyph.y), 0.0f, UiQuad::kGlyph});
             }
             pen += glyph.advance;
             previous = character;
@@ -197,7 +232,7 @@ void Ui::draw_text(const Text& text, const UiRect& area, std::vector<UiQuad>& ou
     }
 }
 
-std::vector<UiQuad> Ui::draw(const World& world) {
+std::vector<UiQuad> Ui::draw(const World& world, std::vector<std::string>& images, Errors& errors) {
     atlas_.begin_frame();
     std::vector<UiQuad> quads;
     for (const auto& [entity, rect] : layout(world)) {
@@ -207,20 +242,95 @@ std::vector<UiQuad> Ui::draw(const World& world) {
             button != nullptr && button->enabled) {
             if (entity == pressed_ && entity == hovered_) {
                 color = button->pressed_color;
-            } else if (entity == hovered_) {
+            } else if (entity == hovered_ || entity == selected_) {
                 color = button->hover_color;
             }
         }
         if (box.opacity > 0.0f && rect.size.x > 0.0f && rect.size.y > 0.0f) {
             quads.push_back({glm::vec4(rect.position, rect.size), glm::vec4(color, box.opacity),
-                             glm::vec2(0.0f), box.corner_radius * scale(), 0.0f});
+                             glm::vec2(0.0f), box.corner_radius * scale(), UiQuad::kBox});
+        }
+        if (const UiImage* image = world.get<UiImage>(entity);
+            image != nullptr && image->opacity > 0.0f) {
+            UiQuad quad{glm::vec4(rect.position, rect.size),
+                        glm::vec4(image->color, image->opacity), glm::vec2(0.0f),
+                        box.corner_radius * scale(), UiQuad::kImage};
+            quad.turn = glm::radians(image->rotation);
+            const auto found = std::find(images.begin(), images.end(), image->source);
+            quad.image = static_cast<float>(found - images.begin());
+            if (found == images.end()) images.push_back(image->source);
+            quads.push_back(quad);
         }
         if (const Text* text = world.get<Text>(entity)) {
             const float padding = box.padding * scale();
-            draw_text(*text, {rect.position + padding, rect.size - 2.0f * padding}, quads);
+            const UiRect area{rect.position + padding, rect.size - 2.0f * padding};
+            if (text->opacity <= 0.0f) continue;
+            if (text->shadow > 0.0f) {
+                const float offset = std::max(std::round(text->size * scale() * 0.06f), 1.0f);
+                draw_text(*text, {area.position + offset, area.size}, glm::vec3(0.0f),
+                          text->shadow * text->opacity, quads);
+            }
+            draw_text(*text, area, text->color, text->opacity, quads);
         }
     }
+    errors.insert(errors.end(), font_errors_.begin(), font_errors_.end());
+    font_errors_.clear();
     return quads;
+}
+
+bool Ui::navigate(const World& world, const Input& input, const std::vector<UiElement>& elements) {
+    glm::ivec2 step(0);
+    bool click = input.pressed("enter");
+    step.x += static_cast<int>(input.pressed("right")) - static_cast<int>(input.pressed("left"));
+    step.y += static_cast<int>(input.pressed("down")) - static_cast<int>(input.pressed("up"));
+    for (size_t i = 0; i < sticks_.size(); ++i) {
+        const std::string pad = "pad" + std::to_string(i + 1) + "_";
+        const auto pressed = [&](const char* name) {
+            return static_cast<int>(input.pressed(pad + name));
+        };
+        click = click || pressed("a") != 0;
+        step.x += pressed("right") - pressed("left");
+        step.y += pressed("down") - pressed("up");
+        const glm::ivec2 stick(std::lround(input.value(pad + "left_x")),
+                               -std::lround(input.value(pad + "left_y")));
+        if (stick != sticks_[i]) step += stick;
+        sticks_[i] = stick;
+    }
+
+    const UiElement* first = nullptr;
+    const UiElement* current = nullptr;
+    for (const UiElement& element : elements) {
+        const Button* button = world.get<Button>(element.entity);
+        if (button == nullptr || !button->enabled) continue;
+        if (element.entity == selected_) current = &element;
+        if (first == nullptr || (button->selected && !world.get<Button>(first->entity)->selected)) {
+            first = &element;
+        }
+    }
+    if (current == nullptr) {
+        // Nothing is selected until a player reaches for a key, unless the scene asks for it.
+        const bool wanted = first != nullptr &&
+                            (step != glm::ivec2(0) || world.get<Button>(first->entity)->selected);
+        selected_ = wanted ? first->entity : Entity{};
+        return wanted && click;
+    }
+    if (step == glm::ivec2(0)) return click;
+
+    // The closest button that way. Being off to the side counts twice.
+    const glm::vec2 direction = glm::normalize(glm::vec2(step));
+    float best = std::numeric_limits<float>::max();
+    const glm::vec2 from = current->rect.position + current->rect.size * 0.5f;
+    for (const UiElement& element : elements) {
+        const Button* button = world.get<Button>(element.entity);
+        if (button == nullptr || !button->enabled || element.entity == current->entity) continue;
+        const glm::vec2 way = element.rect.position + element.rect.size * 0.5f - from;
+        const float ahead = glm::dot(way, direction);
+        const float cost = ahead + 2.0f * glm::length(way - ahead * direction);
+        if (ahead <= 0.5f || cost >= best) continue;
+        best = cost;
+        selected_ = element.entity;
+    }
+    return click;
 }
 
 std::vector<Entity> Ui::update(const World& world, const Input& input, Errors& errors) {
@@ -236,6 +346,9 @@ std::vector<Entity> Ui::update(const World& world, const Input& input, Errors& e
         if (button) hovered_ = element->entity;
         if (button || world.get<UiBox>(element->entity)->opacity > 0.0f) break;
     }
+    if (input.mouse() != last_mouse_) selected_ = hovered_;
+    last_mouse_ = input.mouse();
+    if (navigate(world, input, elements)) clicked.push_back(selected_);
     if (input.pressed("mouse_left")) pressed_ = hovered_;
     if (input.released("mouse_left")) {
         const Button* button = world.get<Button>(pressed_);
@@ -269,7 +382,9 @@ Json Ui::describe(const World& world) {
         Json entry = Json::object();
         if (const Text* text = world.get<Text>(entity)) entry["text"] = text->value;
         if (const Button* button = world.get<Button>(entity)) {
-            entry["button"] = button->enabled ? "enabled" : "disabled";
+            entry["button"] = !button->enabled      ? "disabled"
+                              : entity == selected_ ? "selected"
+                                                    : "enabled";
         }
         Json bounds = Json::array();
         for (const float value : {rect.position.x, rect.position.y, rect.size.x, rect.size.y}) {

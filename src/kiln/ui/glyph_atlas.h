@@ -2,11 +2,14 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <map>
 #include <memory>
 #include <string_view>
 #include <tuple>
 #include <vector>
+
+#include "kiln/core/result.h"
 
 namespace kiln {
 
@@ -37,9 +40,15 @@ public:
     GlyphAtlas(const GlyphAtlas&) = delete;
     GlyphAtlas& operator=(const GlyphAtlas&) = delete;
 
-    Metrics metrics(bool bold, int size) const;
-    float kerning(bool bold, int size, char32_t left, char32_t right) const;
-    Glyph glyph(bool bold, int size, char32_t character);
+    // Fonts have a number. These two are built in.
+    static constexpr size_t kRegular = 0;
+    static constexpr size_t kBold = 1;
+    // Returns the number of a font file, or fails if it cannot be used.
+    Result<size_t> load_font(const std::filesystem::path& path);
+
+    Metrics metrics(size_t font, int size) const;
+    float kerning(size_t font, int size, char32_t left, char32_t right) const;
+    Glyph glyph(size_t font, int size, char32_t character);
 
     // Empties the atlas if it ran out of room. Call between frames, when no glyphs are in use.
     void begin_frame();
@@ -50,12 +59,12 @@ public:
     uint64_t version() const { return version_; }
 
 private:
-    struct Fonts;
+    struct Font;
 
     bool reserve(uint32_t width, uint32_t height, uint32_t& x, uint32_t& y);
 
-    std::unique_ptr<Fonts> fonts_;
-    std::map<std::tuple<bool, int, char32_t>, Glyph> glyphs_;
+    std::vector<std::unique_ptr<Font>> fonts_;
+    std::map<std::tuple<size_t, int, char32_t>, Glyph> glyphs_;
     std::vector<uint8_t> pixels_;
     uint64_t version_ = 0;
     uint32_t next_x_ = 0;

@@ -69,6 +69,17 @@ void check_components(const fs::path& root, const World& world, Entity entity, c
     if (const Mesh* mesh = world.get<Mesh>(entity); mesh != nullptr && !mesh->rig.empty()) {
         check_file(json_of("mesh"), mesh->rig, kRigSuffix, "rig");
     }
+    if (const UiImage* image = world.get<UiImage>(entity);
+        image != nullptr && !fs::is_regular_file(root / image->source)) {
+        errors.push_back(
+            document.error(json_of("image"), "there is no image \"" + image->source + "\"",
+                           suggest(image->source, files_with_suffix(root, texture_suffixes()))));
+    }
+    if (const Text* text = world.get<Text>(entity);
+        text != nullptr && !text->font.empty() && !fs::is_regular_file(root / text->font)) {
+        errors.push_back(document.error(json_of("text"), "there is no font \"" + text->font + "\"",
+                                        suggest(text->font, files_with_suffix(root, ".ttf"))));
+    }
     if (const Particles* particles = world.get<Particles>(entity)) {
         const bool needs_image = particles->look == ParticleLook::kImage;
         if (needs_image &&

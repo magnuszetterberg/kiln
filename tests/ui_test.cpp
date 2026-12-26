@@ -29,14 +29,18 @@ struct Screen {
         return {};
     }
     std::vector<kiln::Entity> update() {
-        kiln::Errors errors;
-        const auto clicked = ui.update(world, input, errors);
+        kiln::Errors problems;
+        const auto clicked = ui.update(world, input, problems);
         input.end_tick();
-        failed = !errors.empty();
+        failed = !problems.empty();
         return clicked;
     }
 
+    std::vector<kiln::UiQuad> draw() { return ui.draw(world, images, errors); }
+
     kiln::World world;
+    std::vector<std::string> images;
+    kiln::Errors errors;
     kiln::Ui ui{800, 600};
     kiln::Input input;
     bool failed = false;
@@ -91,7 +95,7 @@ TEST_CASE("text draws one quad per visible letter, on whole pixels") {
     Screen screen;
     const auto label = screen.add("t", {.x = 3, .y = 3});
     screen.write(label, "a \xC3\xA5\xE2\x82\xAC!");
-    const auto quads = screen.ui.draw(screen.world);
+    const auto quads = screen.draw();
     REQUIRE(quads.size() == 4);
     for (const kiln::UiQuad& quad : quads) {
         CHECK(quad.rect.x == std::floor(quad.rect.x));
@@ -152,7 +156,7 @@ TEST_CASE("many text sizes fill the atlas without failing") {
     const auto label = screen.add("t", {});
     for (int size = 100; size < 512; size += 6) {
         screen.write(label, "ABCDEFGHIJKLMNOPQRSTUVWXYZ", static_cast<float>(size));
-        CHECK_FALSE(screen.ui.draw(screen.world).empty());
+        CHECK_FALSE(screen.draw().empty());
         CHECK(screen.ui.atlas().height() <= 8192);
     }
 }
@@ -176,4 +180,107 @@ TEST_CASE("input files can move the mouse and click by name") {
         REQUIRE(errors.size() == 1);
         CHECK(errors[0].line == 1);
     }
+}
+
+TEST_CASE("arrow keys and gamepads select buttons, and enter or A clicks them") {
+    Screen screen;
+    const auto button = [&](const std::string& name, float x, float y) {
+        const auto entity = screen.add(name, {.x = x, .y = y, .width = 50, .height = 20});
+        screen.world.add<kiln::Button>(entity);
+        return entity;
+    };
+    const auto play = button("play", 100, 100);
+    const auto options = button("options", 110, 200);
+    const auto quit = button("quit", 400, 190);
+    const auto tap = [&](const std::string& key) {
+        screen.input.press(key);
+        const auto clicked = screen.update();
+        screen.input.release(key);
+        screen.input.end_tick();
+        return clicked;
+    };
+    const auto selected = [&]() {
+        const kiln::Json elements = screen.ui.describe(screen.world);
+        for (const auto& item : elements.items()) {
+            if (item.value().value("button", "") == "selected") return item.key();
+        }
+        return std::string("none");
+    };
+    screen.update();
+    CHECK(selected() == "none");
+    CHECK(tap("enter").empty());
+    tap("down");
+    CHECK(selected() == "play");
+    tap("down");
+    CHECK(selected() == "options");
+    tap("pad3_right");
+    CHECK(selected() == "quit");
+    CHECK(tap("pad3_a") == std::vector<kiln::Entity>{quit});
+    // Nothing is further that way.
+    tap("right");
+    CHECK(selected() == "quit");
+
+    // Holding a stick moves one step.
+    screen.input.set_axis("pad1_left_x", -0.9f);
+    screen.update();
+    CHECK(selected() == "options");
+    screen.input.set_axis("pad1_left_x", 0.0f);
+    screen.input.set_axis("pad1_left_y", 1.0f);
+    screen.update();
+    screen.update();
+    CHECK(selected() == "play");
+    CHECK(tap("enter") == std::vector<kiln::Entity>{play});
+
+    // A button that is gone cannot stay selected, and a scene can choose the first one.
+    screen.world.get<kiln::Button>(play)->enabled = false;
+    screen.world.get<kiln::Button>(quit)->selected = true;
+    screen.update();
+    CHECK(selected() == "quit");
+    // The mouse takes over when it moves.
+    screen.input.move_mouse({115, 205});
+    screen.update();
+    CHECK(selected() == "options");
+    CHECK(tap("enter") == std::vector<kiln::Entity>{options});
+}
+
+TEST_CASE("an element follows its parent through the world") {
+    Screen screen;
+    const auto camera = screen.world.create("camera").value();
+    screen.world.add<kiln::Camera>(camera).fov = 90.0f;
+    screen.world.add<kiln::Transform>(camera);
+    const auto enemy = screen.world.create("enemy").value();
+    screen.world.add<kiln::Transform>(enemy).position = glm::vec3(5, 5, -10);
+    const auto bar = screen.add(
+        "bar",
+        {.anchor = kiln::UiAnchor::kBottom, .y = -10, .width = 40, .height = 6, .follow = true},
+        enemy);
+    // Half way to the top edge, and the same distance to the right.
+    CHECK(screen.rect(bar).position == glm::vec2(400 + 150 - 20, 300 - 150 - 6 - 10));
+    screen.world.get<kiln::Transform>(enemy)->position.z = 10.0f;
+    CHECK(screen.ui.layout(screen.world).empty());
+}
+
+TEST_CASE("shadows, faded text, and wrong fonts") {
+    Screen screen;
+    const auto label = screen.add("a", {});
+    screen.write(label, "ab");
+    CHECK(screen.draw().size() == 2);
+    kiln::Text& text = *screen.world.get<kiln::Text>(label);
+    text.shadow = 0.5f;
+    text.opacity = 0.5f;
+    const auto quads = screen.draw();
+    REQUIRE(quads.size() == 4);
+    CHECK(quads[0].color == glm::vec4(0, 0, 0, 0.25f));
+    CHECK(quads[2].color == glm::vec4(1, 1, 1, 0.5f));
+    CHECK(quads[0].rect.x > quads[2].rect.x);
+    text.opacity = 0.0f;
+    CHECK(screen.draw().empty());
+
+    text.opacity = 1.0f;
+    text.font = "missing.ttf";
+    CHECK(screen.errors.empty());
+    CHECK(screen.draw().size() == 4);
+    CHECK(screen.errors.size() == 1);
+    screen.draw();
+    CHECK(screen.errors.size() == 1);
 }

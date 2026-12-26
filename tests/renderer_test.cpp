@@ -172,7 +172,7 @@ TEST_CASE_FIXTURE(Fixture, "an empty scene shows the environment, and buffers ca
 
 TEST_CASE_FIXTURE(Fixture, "UI blends over the scene and leaves the image opaque") {
     kiln::GlyphAtlas atlas;
-    const auto letter = atlas.glyph(false, 32, U'o');
+    const auto letter = atlas.glyph(kiln::GlyphAtlas::kRegular, 32, U'o');
     scene.glyphs = &atlas;
     const glm::vec4 white(1.0f);
     scene.ui.push_back({glm::vec4(0, 0, 32, 32), white, glm::vec2(0.0f), 12.0f, 0.0f});
@@ -1104,4 +1104,31 @@ TEST_CASE_FIXTURE(Fixture, "shadows and lamps change the light on smoke") {
         {glm::scale(glm::translate(glm::mat4(1.0f), glm::vec3(0, 4, 0)), glm::vec3(8, 0.2f, 8)),
          kCube, 0});
     CHECK(draw("hdr").at(kCenter, kCenter, 0) < 0.1f * lit);
+}
+
+TEST_CASE_FIXTURE(Fixture, "UI shows images, tinted and turned") {
+    // Red on the left, and see-through on the right.
+    const auto image =
+        kiln::make_texture(2, 1, {255, 0, 0, 255, 255, 0, 0, 0}, kiln::TextureUse::kColorAlpha);
+    kiln::TexturedMaterial material;
+    material.textures[kiln::TexturedMaterial::kBaseColor] = image;
+    scene.materials.push_back(material);
+    kiln::UiQuad quad{glm::vec4(16, 16, 32, 32), glm::vec4(1.0f), glm::vec2(0.0f), 0.0f,
+                      kiln::UiQuad::kImage};
+    quad.image = 1.0f;
+    scene.ui = {quad};
+    kiln::FloatImage shown = draw("final");
+    const float background = shown.at(4, 4, 0);
+    CHECK(shown.at(18, 32, 0) > 0.95f);
+    CHECK(shown.at(18, 32, 1) < 0.05f);
+    CHECK(shown.at(24, 60, 0) == doctest::Approx(background));
+
+    // A quarter turn clockwise moves the left side to the top.
+    scene.ui[0].image = 1.0f;
+    scene.ui[0].rect = glm::vec4(16, 28, 32, 8);
+    scene.ui[0].turn = glm::radians(90.0f);
+    shown = draw("final");
+    CHECK(shown.at(32, 20, 0) > 0.95f);
+    CHECK(shown.at(18, 32, 0) == doctest::Approx(background));
+    CHECK(shown.at(32, 12, 0) == doctest::Approx(background));
 }

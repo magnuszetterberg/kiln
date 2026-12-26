@@ -1,8 +1,12 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
+#include <filesystem>
 #include <glm/glm.hpp>
 #include <map>
+#include <optional>
+#include <string>
 #include <vector>
 
 #include "kiln/core/json.h"
@@ -30,24 +34,33 @@ struct UiElement {
 
 // Matches the Quad struct in ui.vert.
 struct UiQuad {
-    glm::vec4 rect;   // x, y, width, height in pixels
-    glm::vec4 color;  // linear RGB and opacity
-    glm::vec2 atlas;  // top left corner in the glyph atlas
-    float radius;     // of the corners, in pixels
-    float is_glyph;   // 1 for letters, 0 for boxes
+    glm::vec4 rect;      // x, y, width, height in pixels
+    glm::vec4 color;     // linear RGB and opacity
+    glm::vec2 atlas;     // top left corner in the glyph atlas
+    float radius;        // of the corners, in pixels
+    float kind;          // one of the constants below
+    float turn = 0.0f;   // around the middle, in radians
+    float image = 0.0f;  // which image, for quads that show one
+    glm::vec2 unused{0.0f};
+
+    static constexpr float kBox = 0.0f;
+    static constexpr float kGlyph = 1.0f;
+    static constexpr float kImage = 2.0f;
 };
 
 // Places, draws, and handles clicks on entities that have a ui component.
 class Ui {
 public:
     // Sizes in the ui component are pixels at this screen size, and scale with the real one.
-    Ui(int design_width, int design_height);
+    // The root is the folder that font files are relative to.
+    Ui(int design_width, int design_height, std::filesystem::path root = {});
 
     void set_screen(glm::vec2 size) { screen_ = size; }
 
     // Visible elements, back to front.
     std::vector<UiElement> layout(const World& world);
-    std::vector<UiQuad> draw(const World& world);
+    // Images are numbered as in this list, which may be about to get longer.
+    std::vector<UiQuad> draw(const World& world, std::vector<std::string>& images, Errors& errors);
     const GlyphAtlas& atlas() const { return atlas_; }
 
     // Returns the buttons clicked during this tick.
@@ -64,6 +77,11 @@ private:
     using Children = std::map<uint32_t, std::vector<Entity>>;
 
     float scale() const;
+    size_t font(const Text& text);
+    // Where the parent of a box is on the screen, or nothing if it is behind the camera.
+    std::optional<glm::vec2> project(const World& world, Entity parent) const;
+    // Moves the selection with the arrow keys and gamepads. Returns whether to click it.
+    bool navigate(const World& world, const Input& input, const std::vector<UiElement>& elements);
     int text_size(const Text& text) const;
     float advance(const Text& text, char32_t previous, char32_t character);
     std::vector<Line> break_lines(const Text& text, float max_width);
@@ -71,13 +89,21 @@ private:
                       glm::vec2 available);
     void place(const World& world, const Children& children, Entity entity, const UiRect& rect,
                std::vector<UiElement>& out);
-    void draw_text(const Text& text, const UiRect& area, std::vector<UiQuad>& out);
+    void draw_text(const Text& text, const UiRect& area, glm::vec3 color, float opacity,
+                   std::vector<UiQuad>& out);
 
     glm::vec2 design_;
     glm::vec2 screen_;
     GlyphAtlas atlas_;
+    std::filesystem::path root_;
+    std::map<std::string, size_t> fonts_;
+    Errors font_errors_;
     Entity hovered_;
     Entity pressed_;
+    Entity selected_;
+    glm::vec2 last_mouse_{-1.0f};
+    // Which way each stick pointed in the last tick, so that holding it moves one step.
+    std::array<glm::ivec2, kMaxGamepads> sticks_{};
 };
 
 }  // namespace kiln

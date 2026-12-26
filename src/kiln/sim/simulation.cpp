@@ -14,7 +14,7 @@ Simulation::Simulation(std::unique_ptr<World> world, const std::filesystem::path
       particles_(*world_),
       audio_(root, settings.audio_groups),
       scripts_(*world_, physics_, animations_, particles_, audio_, input_, root, seed),
-      ui_(settings.width, settings.height),
+      ui_(settings.width, settings.height, root),
       dt_(1.0f / static_cast<float>(settings.tick_rate)) {}
 
 void Simulation::step(Errors& errors) {

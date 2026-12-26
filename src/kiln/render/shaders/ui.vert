@@ -7,7 +7,10 @@ struct Quad {
     vec4 color;
     vec2 atlas;
     float radius;
-    float is_glyph;
+    float kind;
+    float turn;
+    float image;
+    vec2 unused;
 };
 layout(set = 0, binding = 0, std430) readonly buffer Quads { Quad quads[]; };
 
@@ -19,6 +22,10 @@ void main() {
     const Quad quad = quads[gl_InstanceIndex];
     out_position = corners[gl_VertexIndex] * quad.rect.zw;
     out_quad = gl_InstanceIndex;
-    const vec2 screen = (quad.rect.xy + out_position) / frame.output_size_bloom.xy;
+    const vec2 middle = 0.5 * quad.rect.zw;
+    const vec2 arm = out_position - middle;
+    const vec2 turned = vec2(cos(quad.turn) * arm.x - sin(quad.turn) * arm.y,
+                             sin(quad.turn) * arm.x + cos(quad.turn) * arm.y);
+    const vec2 screen = (quad.rect.xy + middle + turned) / frame.output_size_bloom.xy;
     gl_Position = vec4(screen.x * 2.0 - 1.0, 1.0 - screen.y * 2.0, 0.0, 1.0);
 }

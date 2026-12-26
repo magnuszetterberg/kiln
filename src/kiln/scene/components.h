@@ -229,6 +229,7 @@ struct UiBox {
     glm::vec3 color{0.0f};
     float opacity = 0.0f;
     float corner_radius = 0.0f;
+    bool follow = false;
     bool visible = true;
 };
 
@@ -239,13 +240,22 @@ struct Text {
     float size = 24.0f;
     glm::vec3 color{1.0f};
     bool bold = false;
+    std::string font;
+    float opacity = 1.0f;
+    float shadow = 0.0f;
     TextAlign align = TextAlign::kLeft;
 };
-
+struct UiImage {
+    std::string source;
+    glm::vec3 color{1.0f};
+    float opacity = 1.0f;
+    float rotation = 0.0f;
+};
 struct Button {
     glm::vec3 hover_color{0.25f};
     glm::vec3 pressed_color{0.1f};
     bool enabled = true;
+    bool selected = false;
 };
 
 struct ComponentType {

@@ -311,6 +311,7 @@ struct Renderer::Impl {
     nvrhi::BindingLayoutHandle texture_layout;
     nvrhi::DescriptorTableHandle texture_table;
     nvrhi::SamplerHandle material_sampler;
+    nvrhi::SamplerHandle picture_sampler;  // does not repeat the image
     uint64_t frame_number = 0;
     // Signaled when the GPU finishes a frame. The CPU never gets further ahead than this many.
     std::array<nvrhi::EventQueryHandle, 3> frames_in_flight;
@@ -504,6 +505,9 @@ void Renderer::Impl::make_texture_table() {
     const float scale = static_cast<float>(width) / static_cast<float>(output_width);
     sampler.mipBias = options.antialiasing ? std::log2(scale) - 0.5f : 0.0f;
     material_sampler = rhi->createSampler(sampler);
+    picture_sampler =
+        rhi->createSampler(nvrhi::SamplerDesc().setAllFilters(true).setAllAddressModes(
+            nvrhi::SamplerAddressMode::Clamp));
 }
 
 uint32_t Renderer::Impl::texture_slot(const std::shared_ptr<const Texture>& texture) {
@@ -653,7 +657,8 @@ void Renderer::Impl::make_passes() {
         {},
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1),
          Item::Sampler(0)},
-        {Item::VolatileConstantBuffer(0), Item::StructuredBuffer_SRV(0), Item::Texture_SRV(1)},
+        {Item::VolatileConstantBuffer(0), Item::StructuredBuffer_SRV(0), Item::Texture_SRV(1),
+         Item::StructuredBuffer_SRV(2), Item::Sampler(0)},
     };
     const nvrhi::FramebufferDesc outputs[kPassCount] = {
         nvrhi::FramebufferDesc()
@@ -714,7 +719,8 @@ void Renderer::Impl::make_passes() {
         if (code[i][1].size > 0) desc.PS = make_shader(code[i][1], nvrhi::ShaderType::Pixel);
         desc.bindingLayouts = {pass.layout};
         const bool has_images = i == kGbuffer || i == kShadows || i == kTransparent;
-        if (has_images || i == kParticles) desc.bindingLayouts.push_back(texture_layout);
+        if (has_images || i == kParticles || i == kUi)
+            desc.bindingLayouts.push_back(texture_layout);
         nvrhi::RenderState& state = desc.renderState;
         state.rasterState.cullMode = nvrhi::RasterCullMode::None;
         state.depthStencilState.depthTestEnable = false;
@@ -822,14 +828,15 @@ void Renderer::Impl::bind() {
          Item::Texture_SRV(8, sky_maps.background()), Item::Texture_SRV(9, sky_maps.reflection()),
          Item::Texture_SRV(10, sky_maps.diffuse()), Item::Texture_SRV(11, probes->irradiance()),
          Item::Texture_SRV(12, probes->distance()), Item::Texture_SRV(13, probes->reflection()),
-         Item::Sampler(0, material_sampler), Item::Sampler(1, shadow_sampler),
+         Item::Sampler(0, picture_sampler), Item::Sampler(1, shadow_sampler),
          Item::Sampler(2, sky_maps.sampler())},
         {},
         {},
         {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, picture),
          Item::Texture_SRV(1, bloom.result()), Item::Sampler(0, bloom.sampler())},
         {Item::ConstantBuffer(0, frame_buffer), Item::StructuredBuffer_SRV(0, quads.handle),
-         Item::Texture_SRV(1, glyphs)},
+         Item::Texture_SRV(1, glyphs), Item::StructuredBuffer_SRV(2, materials.handle),
+         Item::Sampler(0, picture_sampler)},
     };
     for (int i = 0; i < kPassCount; ++i) {
         if (!is_drawn_here(i)) continue;
@@ -1305,7 +1312,7 @@ void Renderer::Impl::upload_glyphs(const GlyphAtlas& atlas) {
 void Renderer::Impl::draw_quads(PassIndex index, uint32_t count) {
     if (count == 0) return;
     nvrhi::GraphicsState state = pass_state(index);
-    if (index == kParticles) state.bindings.push_back(texture_table);
+    state.bindings.push_back(texture_table);
     commands->setGraphicsState(state);
     nvrhi::DrawArguments arguments;
     arguments.vertexCount = 6;

@@ -135,7 +135,17 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
         scene.sprite_materials.push_back(image->second);
     }
     ui.set_screen(screen);
-    scene.ui = ui.draw(world);
+    std::vector<std::string> ui_images;
+    scene.ui = ui.draw(world, ui_images, errors);
+    for (const std::string& path : ui_images) {
+        const auto [image, added] =
+            images.try_emplace(path, static_cast<uint32_t>(scene.materials.size()));
+        if (added) scene.materials.push_back(assets.image(path, errors));
+    }
+    for (UiQuad& quad : scene.ui) {
+        if (quad.kind != UiQuad::kImage) continue;
+        quad.image = static_cast<float>(images.at(ui_images[static_cast<size_t>(quad.image)]));
+    }
     scene.glyphs = &ui.atlas();
     return scene;
 }

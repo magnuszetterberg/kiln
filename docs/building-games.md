@@ -329,7 +329,7 @@ audio.stop(world.find("music"), 2)
 
 ## Screen UI
 
-UI elements are entities with a `ui` component, plus `text` or `button`. Nest them with `parent`:
+UI elements are entities with a `ui` component, plus `text`, `image`, or `button`. Nest them with `parent`:
 
 ```json
 "menu": {"ui": {"anchor": "center", "stack": "column", "gap": 12, "padding": 24, "opacity": 0.9, "corner_radius": 12},
@@ -342,6 +342,11 @@ UI elements are entities with a `ui` component, plus `text` or `button`. Nest th
 * Sizes are pixels at the project's `width` and `height`, and scale with the window
 * Leave out `width` and `height` to fit the content
 * Clicking a button calls `on_click(button)` in its own script, or in the nearest parent's script that has that function
+* Enter and a gamepad's A click the selected button. Arrow keys, the directional pad, and the left stick select another one. Set `"selected": true` on the first button of a menu
+* `"image": {"source": "images/logo.png"}` shows a picture, which needs a `width` and `height` in `ui`. Change its `rotation` for the needle of a dial
+* `text` also takes a `font` file, a `shadow` that keeps it readable over the game, and an `opacity` to fade it
+* For a label or health bar over something in the 3D world, make it a child of that entity with `"follow": true`
+* Show progress with a box inside another one, and change its `width`. A width of 0 means automatic, so hide it when empty
 * Change text with `world.find("score").text.value = tostring(points)`, and show or hide with `.ui.visible`
 * `kiln run --headless --ui` lists visible elements with their text and bounds as `[x, y, width, height]`, so you do not need an image
 * Click by name with `50 click play` in an input file, or `click("play")` in a test
@@ -360,4 +365,4 @@ end
 
 ## Not available yet
 
-UI images, sliders, toggles, text input, scrolling lists, shared styles, custom fonts, UI in the 3D world, and choosing buttons with the keyboard or a gamepad. Export.
+UI: sliders, toggles, text input, scrolling lists, shared styles, and UI on surfaces in the 3D world. Export.

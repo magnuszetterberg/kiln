@@ -4,9 +4,11 @@
 
 #include <algorithm>
 #include <stdexcept>
+#include <string>
 
 #include "fonts/bold.h"
 #include "fonts/regular.h"
+#include "kiln/core/text.h"
 
 namespace kiln {
 namespace {
@@ -16,24 +18,41 @@ constexpr uint32_t kMaxHeight = 8192;
 
 }  // namespace
 
-struct GlyphAtlas::Fonts {
-    stbtt_fontinfo regular;
-    stbtt_fontinfo bold;
-
-    const stbtt_fontinfo* get(bool want_bold) const { return want_bold ? &bold : &regular; }
+struct GlyphAtlas::Font {
+    std::string file;  // stays in memory, because info points into it
+    stbtt_fontinfo info;
 };
 
-GlyphAtlas::GlyphAtlas()
-    : fonts_(std::make_unique<Fonts>()), pixels_(size_t{kWidth} * kFirstHeight) {
-    if (stbtt_InitFont(&fonts_->regular, k_font_regular, 0) == 0 ||
-        stbtt_InitFont(&fonts_->bold, k_font_bold, 0) == 0) {
-        throw std::runtime_error("the built-in fonts are damaged");
+GlyphAtlas::GlyphAtlas() : pixels_(size_t{kWidth} * kFirstHeight) {
+    for (const unsigned char* data : {k_font_regular, k_font_bold}) {
+        fonts_.push_back(std::make_unique<Font>());
+        if (stbtt_InitFont(&fonts_.back()->info, data, 0) == 0) {
+            throw std::runtime_error("the built-in fonts are damaged");
+        }
     }
 }
+
+Result<size_t> GlyphAtlas::load_font(const std::filesystem::path& path) {
+    Result<std::string> file = read_file(path);
+    if (!file.ok()) return file.error();
+    auto font = std::make_unique<Font>();
+    font->file = std::move(file.value());
+    const auto* data = reinterpret_cast<const unsigned char*>(font->file.data());
+    // The reader does not check sizes, so sort out files that are something else.
+    const bool usable = font->file.size() > 1000 && stbtt_GetNumberOfFonts(data) > 0 &&
+                        stbtt_InitFont(&font->info, data, stbtt_GetFontOffsetForIndex(data, 0));
+    if (!usable) {
+        return Error{"\"" + path.filename().string() + "\" is not a usable font",
+                     "use a .ttf or .otf file"};
+    }
+    fonts_.push_back(std::move(font));
+    return fonts_.size() - 1;
+}
+
 GlyphAtlas::~GlyphAtlas() = default;
 
-GlyphAtlas::Metrics GlyphAtlas::metrics(bool bold, int size) const {
-    const stbtt_fontinfo* font = fonts_->get(bold);
+GlyphAtlas::Metrics GlyphAtlas::metrics(size_t font_number, int size) const {
+    const stbtt_fontinfo* font = &fonts_[font_number]->info;
     int ascent = 0;
     int descent = 0;
     int gap = 0;
@@ -42,8 +61,8 @@ GlyphAtlas::Metrics GlyphAtlas::metrics(bool bold, int size) const {
     return {static_cast<float>(ascent) * scale, static_cast<float>(ascent - descent + gap) * scale};
 }
 
-float GlyphAtlas::kerning(bool bold, int size, char32_t left, char32_t right) const {
-    const stbtt_fontinfo* font = fonts_->get(bold);
+float GlyphAtlas::kerning(size_t font_number, int size, char32_t left, char32_t right) const {
+    const stbtt_fontinfo* font = &fonts_[font_number]->info;
     const float scale = stbtt_ScaleForMappingEmToPixels(font, static_cast<float>(size));
     return scale * static_cast<float>(stbtt_GetCodepointKernAdvance(font, static_cast<int>(left),
                                                                     static_cast<int>(right)));
@@ -68,12 +87,12 @@ bool GlyphAtlas::reserve(uint32_t width, uint32_t height, uint32_t& x, uint32_t&
     return true;
 }
 
-GlyphAtlas::Glyph GlyphAtlas::glyph(bool bold, int size, char32_t character) {
-    const auto key = std::tuple(bold, size, character);
+GlyphAtlas::Glyph GlyphAtlas::glyph(size_t font_number, int size, char32_t character) {
+    const auto key = std::tuple(font_number, size, character);
     const auto found = glyphs_.find(key);
     if (found != glyphs_.end()) return found->second;
 
-    const stbtt_fontinfo* font = fonts_->get(bold);
+    const stbtt_fontinfo* font = &fonts_[font_number]->info;
     const float scale = stbtt_ScaleForMappingEmToPixels(font, static_cast<float>(size));
     const int index = stbtt_FindGlyphIndex(font, static_cast<int>(character));
     int advance = 0;
