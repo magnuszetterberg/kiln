@@ -1,6 +1,6 @@
 # How to build a game with Kiln
 
-This guide is for an LLM agent. A Kiln game is a folder of text files, and `kiln` is the only tool you need. `games` has complete examples: `showcase` uses every component and script function once, so search it to see how one is used. `blocks` is small. `drone` flies through a real place, `rally` has a car, a landscape, and a co-driver, `brawler` has animated characters and two players on one screen, and `momentum` is a film that plays in the engine, with cuts, lenses, and slow motion.
+This guide is for an LLM agent. A Kiln game is a folder of text files, and `kiln` is the only tool you need. `games` has complete examples: `showcase` uses every component and script function once, so search it to see how one is used. `blocks` is small. `drone` flies through a real place, `rally` has a car, a landscape, and a co-driver, `brawler` has animated characters and two players on one screen, and `momentum` is a film that plays in the engine, with cuts, lenses, and slow motion. The Kiln package has all but `momentum`, which is too large.
 
 ## Start
 
@@ -493,7 +493,7 @@ end
 
 ## Robots and ROS 2
 
-A game can be a robot simulator: `kiln run --ros` makes it a ROS 2 node named `/kiln`. Kiln must be built for this, with `-DKILN_ENABLE_ROS2=ON` in a shell with ROS 2 Jazzy, or with `colcon build` when this repository is in the `src` folder of a workspace. Then `ros2 run kiln kiln run --ros` works too. In all other builds the `ros_*` components are still checked, but do nothing.
+A game can be a robot simulator: `kiln run --ros` makes it a ROS 2 node named `/kiln`. The Kiln package does not have this. Kiln must be built for it, with `-DKILN_ENABLE_ROS2=ON` in a shell with ROS 2 Jazzy, or with `colcon build` when this repository is in the `src` folder of a workspace. Then `ros2 run kiln kiln run --ros` works too. In all other builds the `ros_*` components are still checked, but do nothing.
 
 With `--headless`, the game runs in real time without a window until it is stopped.
 
@@ -536,7 +536,7 @@ Without `--ros` these do nothing. If a script's entity can be destroyed, check `
 `kiln export ../mygame-linux` makes a folder with a program named after the game, and only the files that it needs. Players start the program. They need nothing else but a graphics driver with Vulkan 1.3.
 
 * The program has none of the commands of `kiln`. Values from `saved.set` go to the user's own data folder
-* It runs on the platform where Kiln was built, and on newer versions of it. For players on Ubuntu 24.04, add `--player build/linux-gcc/kiln_player`, which `scripts/ci` builds there
+* It runs on the platform where Kiln was built, and on newer versions of it. With the Kiln package, that is Ubuntu 24.04. If you built Kiln yourself, add `--player build/linux-gcc/kiln_player`, which `scripts/ci` builds there
 * For Windows, export on Windows, or name a `kiln_player.exe` that was built there
 * Add the licenses of fonts, sounds, and images as `.txt` files to the project. They are copied too, and Kiln's own are in `licenses.txt`
 

@@ -3,7 +3,7 @@
 A side-scrolling street fight for one or two players on the same couch. Start it from the repository with:
 
 ```
-build/local/kiln run --project games/brawler
+kiln run --project games/brawler
 ```
 
 F11 fills the screen.

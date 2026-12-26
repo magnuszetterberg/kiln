@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""Developer commands for Kiln: build, test, format, ci. Same behavior on Windows and Linux."""
+"""Developer commands for Kiln: build, test, format, ci, package. Same behavior on Windows and Linux,
+except for package, which only knows Linux."""
 
 import argparse
 import os
+import re
+import shutil
 import subprocess
 import sys
+import tarfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -13,6 +17,9 @@ ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / "build"
 IMAGE = "kiln-ci:local"
 ROS_IMAGE = "kiln-ros2:local"
+PACKAGE_IMAGE = "kiln-package:local"
+# Momentum is left out, because it is larger than all others together.
+PACKAGED_GAMES = ("brawler", "drone", "rally", "showcase", "blocks")
 IN_CONTAINER = os.environ.get("KILN_CONTAINER") == "1"
 
 
@@ -150,20 +157,92 @@ def ci_benchmark():
     return report("benchmark", benchmark(next(iter(compilers())), log), log, lines=10)
 
 
-CI_PARTS = {"ci-checks": ci_checks, "ci-ros": ci_ros, "ci-benchmark": ci_benchmark}
+def package():
+    """Makes an archive with everything that somebody needs to make games, and tries it out."""
+    if sys.platform != "linux":
+        print("package: only works on Linux so far", file=sys.stderr)
+        return 1
+    # Built on the oldest system that it has to run on.
+    if in_container(["build-package"]):
+        return 1
+    version = re.search(r"project\(kiln VERSION ([\d.]+)", (ROOT / "CMakeLists.txt").read_text())[1]
+    name = f"kiln-{version}-linux-x64"
+    folder = BUILD / "package"
+    target = folder / name
+    shutil.rmtree(target, ignore_errors=True)
+    target.mkdir(parents=True)
+    for file in ("kiln", "kiln_player", "licenses.txt"):
+        shutil.copy2(BUILD / "linux-gcc" / file, target / file)
+    # Without debug information, it has a tenth of the size.
+    if run(["strip", target / "kiln"]):
+        return 1
+    for file in ("README.md", "AGENTS.md", "CLAUDE.md"):
+        text = (ROOT / "tools" / "package" / file).read_text(encoding="utf-8")
+        (target / file).write_text(text.replace("@VERSION@", version), encoding="utf-8")
+    paths = ["docs/building-games.md", "docs/reference.md", ".claude/skills/build-kiln-game",
+             *(f"games/{game}" for game in PACKAGED_GAMES)]
+    # Only what is in Git, so that nothing private slips in.
+    listed = subprocess.run(["git", "ls-files", "-z", *paths], cwd=ROOT, capture_output=True, check=True)
+    for path in filter(None, listed.stdout.decode().split("\0")):
+        (target / path).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / path, target / path)
+    if (ROOT / "LICENSE").exists():
+        shutil.copy2(ROOT / "LICENSE", target / "LICENSE")
+    else:
+        print("package: there is no LICENSE, so nobody is told what they may do with Kiln")
+    home = str(Path.home()).encode()
+    leaks = [path for path in target.rglob("*") if path.is_file() and home in path.read_bytes()]
+    if leaks:
+        print(f"package: these name your home folder: {', '.join(map(str, leaks))}", file=sys.stderr)
+        return 1
+
+    def anonymous(entry):
+        entry.uid = entry.gid = 0
+        entry.uname = entry.gname = ""
+        return entry
+
+    archive = folder / f"{name}.tar.gz"
+    with tarfile.open(archive, "w:gz") as out:
+        out.add(target, name, filter=anonymous)
+    if run(["docker", "build", "-q", "-t", PACKAGE_IMAGE, "tools/package"], os.devnull):
+        print("package: cannot build an image; run `docker build tools/package` to see why", file=sys.stderr)
+        return 1
+    log = new_log("package")
+    code = run(["docker", "run", "--rm", "--network", "none", "-v", f"{folder}:/package:ro",
+                "-v", f"{ROOT / 'tools' / 'package'}:/check:ro", PACKAGE_IMAGE,
+                "sh", "/check/check.sh", f"/package/{archive.name}"], log)
+    if report("package", code, log):
+        return code
+    print(f"{archive.relative_to(ROOT)}, {archive.stat().st_size / 1e6:.0f} MB")
+    return 0
+
+
+def build_package():
+    log = new_log("package-build")
+    return report("build", build("linux-gcc", compilers()["linux-gcc"], None, log), log)
+
+
+PARTS = {
+    "build-package": build_package,
+    "ci-checks": ci_checks,
+    "ci-ros": ci_ros,
+    "ci-benchmark": ci_benchmark,
+}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", metavar="{build,test,format,ci}",
-                        choices=["build", "test", "format", "ci", *CI_PARTS])
+    parser.add_argument("command", metavar="{build,test,format,ci,package}",
+                        choices=["build", "test", "format", "ci", "package", *PARTS])
     command = parser.parse_args().command
     if sys.platform == "linux" and not IN_CONTAINER and command == "format":
         return in_container([command])
     if command == "ci":
         return ci()
-    if command in CI_PARTS:
-        return CI_PARTS[command]()
+    if command == "package":
+        return package()
+    if command in PARTS:
+        return PARTS[command]()
     if command == "format":
         return format_(check=False)
     return build("local") or (test("local") if command == "test" else 0)

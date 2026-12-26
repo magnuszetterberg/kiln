@@ -1,0 +1,94 @@
+# Kiln @VERSION@
+
+Kiln is a 3D game engine that you use together with an AI agent, such as Claude Code. There is no editor window. You say what you want, the agent writes the game as text files and tests it, and you play it.
+
+This is an early version. It runs on 64-bit Linux: Ubuntu 24.04, or anything about as new.
+
+## What you need
+
+* A graphics card with a driver for Vulkan 1.3. A GeForce GTX 1080 or faster suits large games. Graphics that are built into the processor are enough for small ones
+* An AI agent that can edit files and run commands. [Claude Code](https://claude.com/claude-code) finds its instructions here by itself. For others, name the file `AGENTS.md`
+
+Nothing has to be installed. Unpack this folder where it can stay.
+
+## Try it
+
+```
+cd kiln-@VERSION@-linux-x64
+export PATH="$PWD:$PATH"
+kiln run --project games/blocks
+kiln run --project games/rally
+```
+
+If a window with a game opens, everything works. The second line lets you write `kiln` instead of the whole path. It holds until you close the terminal.
+
+## Make your first game
+
+1. Start your agent in this folder, for example with `claude`, in the terminal where `kiln` works
+2. Say what you want. For example:
+
+   > Make a game in games/orbit. I fly a small spaceship seen from above, collect crystals, and avoid asteroids that get faster. It needs a menu, sound, and a high score.
+
+3. Let it work. It makes the project, writes tests for the rules, and looks at pictures of the game
+4. Play it: `kiln run --project games/orbit`
+5. Say what to change, and play again. You can leave the game open: start it with `kiln run --listen --project games/orbit`, and changes appear while you play
+
+What works well:
+
+* Begin with something small that is fun, and add to it. Not everything at once
+* Say how it should feel: "the ship is heavy and slides", "jumps should be higher and faster"
+* Say what it should look like, or give the agent a picture
+* Name a sample game to start from: "a race like games/rally, but with boats"
+* When something is wrong, say what you did and what you saw
+
+## Sample games
+
+Start them with `kiln run --project games/<name>`. Change them as you like.
+
+| Name | What it is |
+|---|---|
+| `blocks` | The smallest one. Read this first if you want to understand the files |
+| `rally` | A rally car on gravel, with a co-driver |
+| `drone` | A drone flying at the Golden Gate Bridge |
+| `brawler` | Two players side by side against street gangs |
+| `showcase` | A museum that uses everything Kiln can do |
+
+F11 fills the screen, F3 shows how fast the game runs, and F4 flies around freely.
+
+## Give your game to others
+
+```
+kiln export ~/orbit --project games/orbit
+```
+
+This makes a folder with a program and all its files. Pack it and send it. Players do not need Kiln.
+
+If you use pictures, sounds, or fonts from others, check that you may pass them on, and put their licenses into the project as `.txt` files.
+
+## 3D models
+
+Kiln loads `.glb`, `.gltf`, `.fbx`, `.obj`, and `.stl` files. To make new models, the agent uses [Sculta](https://github.com/wrong-nebula/sculta) 0.5.1, a separate program that you install yourself. Without it, games can use models that you already have, and simple shapes such as boxes and balls.
+
+## What is in here
+
+| | |
+|---|---|
+| `kiln` | The engine. `kiln --help` lists its commands |
+| `kiln_player` | Becomes the program of an exported game. Keep it next to `kiln` |
+| `docs/building-games.md` | How everything works |
+| `docs/reference.md` | Every component, command, file format, and script function |
+| `AGENTS.md`, `CLAUDE.md`, `.claude` | Instructions for the agent |
+| `licenses.txt` | Licenses of the software inside Kiln |
+
+There is no version for Windows or Mac yet, and this one cannot connect to ROS 2.
+
+Without an agent, you can also write games by hand. They are scenes in JSON and scripts in Lua. Begin with `kiln new games/mygame`, and then read `docs/building-games.md`.
+
+## If something goes wrong
+
+* **"cannot load libvulkan.so.1":** `sudo apt install libvulkan1`
+* **Another error about Vulkan or the graphics card:** the driver is missing or too old for Vulkan 1.3. On Ubuntu with AMD or Intel graphics, `sudo apt install mesa-vulkan-drivers`. For NVIDIA cards, choose a driver in "Additional Drivers"
+* **It is slow:** make the window smaller, or set `"render_scale": 0.67` in the `project.json` of the game
+* **There is no sound:** the terminal says so if Kiln found no output. Otherwise, check which speaker the system uses
+* **The computer has two graphics cards:** `--gpu <part of the name>` picks one
+* **Anything else:** `kiln validate --project games/<name>` finds most mistakes in a game. Show its answer to the agent

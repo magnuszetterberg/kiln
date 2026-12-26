@@ -23,6 +23,7 @@ A feature is done when `scripts/ci` passes on both platforms.
 | Depth of field, motion blur, film looks, light shafts, mirrors, cuts, and pictures with bars | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
 | Slow motion | passes (GCC 13, Clang 18) | unverified on Windows |
 | `kiln run --film` | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
+| `scripts/package`: the archive for people who make games | passes on a bare Ubuntu 24.04 (GCC 13; llvmpipe) | not available |
 | Sample games: showcase, rally, drone, brawler, and momentum | passes (GCC 13, Clang 18; GTX 1080, UHD 770) | unverified on Windows |
 | Sample game: Blocks | passes (GCC 13, Clang 18) | unverified on Windows |
 | Game window with keyboard and mouse buttons | passes on a virtual X11 display (GCC 13, Clang 18; llvmpipe) | unverified on Windows |
