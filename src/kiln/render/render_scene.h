@@ -27,7 +27,8 @@ struct RenderScene {
         // Moves the vertices of a mesh with a skin. May be null.
         World::Pose pose = nullptr;
         Entity entity = {};
-        int mirror = -1;  // index into mirrors of the one that this is a part of
+        bool decals = true;  // whether they can be on it
+        int mirror = -1;     // index into mirrors of the one that this is a part of
     };
     struct LightSource {
         Light light;
@@ -41,6 +42,14 @@ struct RenderScene {
         glm::vec3 center{0.0f};
         glm::vec3 size{1.0f};
         float spacing = 1.0f;
+    };
+
+    // Projects a material along -Z onto what is in a box.
+    struct DecalPlace {
+        glm::mat4 world{1.0f};  // from a box of 1 meter around the origin
+        uint32_t material = 0;
+        float opacity = 1.0f;
+        float angle = 70.0f;
     };
 
     // Reflects its surroundings as they are right now. One of these is drawn in each frame.
@@ -72,6 +81,7 @@ struct RenderScene {
     std::vector<std::shared_ptr<const Geometry>> meshes;
     std::vector<TexturedMaterial> materials;
     std::vector<LightSource> lights;
+    std::vector<DecalPlace> decals;  // from the lowest to the topmost
     // Particles, and the material that has the image of each batch.
     std::vector<SpriteBatch> sprites;
     std::vector<uint32_t> sprite_materials;

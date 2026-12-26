@@ -361,6 +361,22 @@ Use it with `"shader": "shaders/lava.glsl"` and `"parameters": {"speed": 2}`, in
 
 `games/showcase/shaders` has a hologram, a flag in the wind, and a picture that looks drawn.
 
+## Decals
+
+`decal` puts a material on whatever is in a box: posters, dirt, road markings, and bullet holes, without changing a mesh.
+
+```json
+"poster": {"transform": {"position": [0, 1.5, -2]},
+           "decal": {"material": "materials/poster.material.json", "size": [0.6, 0.9, 0.2]}}
+```
+
+* It looks along its -Z, like a light. For the floor, use `"rotation": [-90, 0, 0]`
+* The alpha of `base_color_texture` gives its shape. Color, roughness, metal, and glow replace those of the surface, and the bumps of a `normal_texture` are added
+* Keep the box thin, or the decal also shows on what is behind. Set `"decals": false` in the `mesh` of a character that walks over one
+* With a moving thing as its `parent`, it stays on that thing. `physics.raycast` returns the place and `normal` for a bullet hole
+* `order` decides which one is on top. Hundreds are fine, because each pixel only looks at those near it
+* See-through surfaces show no decals. In a decal, `layers`, `waves`, `shader`, and `transparency` have no effect
+
 ## See-through materials
 
 Set `transparency` in a material:

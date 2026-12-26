@@ -1724,3 +1724,75 @@ vec3 picture(vec2 uv) {
     CHECK(after.at(kCenter - 6, kCenter, 1) == 1.0f);
     CHECK(after.at(2, 2, 1) == 0.0f);
 }
+
+TEST_CASE_FIXTURE(Fixture, "decals change what is in their box") {
+    // A cube in front of a wall, and a decal that shines on both from the camera.
+    scene.instances.push_back({glm::mat4(1.0f), kCube, 0});
+    scene.instances.push_back(
+        {glm::scale(glm::translate(glm::mat4(1.0f), {0, 0, -1}), {9, 9, 0.1f}), kCube, 0});
+    scene.materials.resize(3);
+    scene.materials[1].base_color = glm::vec3(0.0f, 0.5f, 0.0f);
+    scene.materials[1].emissive = glm::vec3(0.0f, 2.0f, 0.0f);
+    scene.materials[1].roughness = 1.0f;
+    scene.materials[2].emissive = glm::vec3(3.0f, 0.0f, 0.0f);
+    kiln::RenderScene::DecalPlace decal;
+    decal.world =
+        glm::scale(glm::translate(glm::mat4(1.0f), {0.25f, 0.25f, 0.5f}), {0.5f, 0.5f, 0.2f});
+    decal.material = 1;
+    scene.decals.push_back(decal);
+    const auto pixel = [&](const kiln::FloatImage& image, uint32_t x, uint32_t y) {
+        return glm::vec3(image.at(x, y, 0), image.at(x, y, 1), image.at(x, y, 2));
+    };
+    const auto at_middle = [&](const kiln::FloatImage& image) {
+        return pixel(image, kCenter + 5, kCenter - 5);
+    };
+    kiln::FloatImage hdr = draw("hdr");
+    CHECK(at_middle(hdr) == glm::vec3(0.0f, 2.0f, 0.0f));
+    CHECK(pixel(hdr, kCenter - 5, kCenter - 5) == glm::vec3(0.0f));  // to the left of it
+    CHECK(pixel(hdr, kCenter + 5, kCenter + 5) == glm::vec3(0.0f));  // below
+    CHECK(draw("albedo").at(kCenter + 5, kCenter - 5, 0) == 0.0f);
+    CHECK(draw("normal").at(kCenter + 5, kCenter - 5, 3) == doctest::Approx(1.0));
+
+    // One above the other, by their place in the list, and half visible.
+    scene.decals.push_back(decal);
+    scene.decals[1].material = 2;
+    scene.decals[1].opacity = 0.5f;
+    CHECK(at_middle(draw("hdr")).r == doctest::Approx(1.5).epsilon(0.01));
+    CHECK(at_middle(draw("hdr")).g == doctest::Approx(1.0).epsilon(0.01));
+    std::swap(scene.decals[0], scene.decals[1]);
+    CHECK(at_middle(draw("hdr")) == glm::vec3(0.0f, 2.0f, 0.0f));
+
+    // Not on things that show none, and not on surfaces that are turned away.
+    scene.instances[0].decals = false;
+    CHECK(at_middle(draw("hdr")) == glm::vec3(0.0f));
+    scene.instances[0].decals = true;
+    scene.decals.resize(1);
+    scene.decals[0].material = 1;
+    scene.decals[0].opacity = 1.0f;
+    scene.decals[0].world =
+        glm::scale(glm::rotate(glm::translate(glm::mat4(1.0f), {0.25f, 0.25f, 0.5f}),
+                               glm::radians(80.0f), {0, 1, 0}),
+                   glm::vec3(0.5f));
+    CHECK(at_middle(draw("hdr")) == glm::vec3(0.0f));
+}
+
+TEST_CASE_FIXTURE(Fixture, "more decals than one set holds") {
+    scene.instances.push_back({glm::scale(glm::mat4(1.0f), {9, 9, 1}), kCube, 0});
+    scene.materials.resize(2);
+    scene.materials[1].emissive = glm::vec3(1.0f);
+    for (int i = 0; i < 100; ++i) {
+        const glm::vec3 place(-1.0f + 0.22f * static_cast<float>(i % 10),
+                              -1.0f + 0.22f * static_cast<float>(i / 10), 0.5f);
+        scene.decals.push_back(
+            {glm::scale(glm::translate(glm::mat4(1.0f), place), glm::vec3(0.2f)), 1, 1.0f, 70.0f});
+    }
+    const kiln::FloatImage hdr = draw("hdr");
+    // The middle of each one glows. 64 pixels show 2.89 meters.
+    for (const kiln::RenderScene::DecalPlace& decal : scene.decals) {
+        const glm::vec2 place = glm::vec2(decal.world[3]) * (64.0f / 2.89f) + 32.0f;
+        CAPTURE(place.x);
+        CAPTURE(place.y);
+        CHECK(hdr.at(static_cast<uint32_t>(place.x), static_cast<uint32_t>(64.0f - place.y), 0) ==
+              1.0f);
+    }
+}

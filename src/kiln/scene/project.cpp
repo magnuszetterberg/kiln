@@ -94,6 +94,9 @@ void check_components(const fs::path& root, const World& world, Entity entity, c
                                         std::string("there is no ") + what + " \"" + path + "\"",
                                         suggest(path, files_with_suffix(root, suffix))));
     };
+    if (const Decal* decal = world.get<Decal>(entity)) {
+        check_file(json_of("decal"), decal->material, kMaterialSuffix, "material");
+    }
     if (const Mesh* mesh = world.get<Mesh>(entity); mesh != nullptr && !mesh->copies.empty()) {
         check_file(json_of("mesh"), mesh->copies, kCopiesSuffix, "file with copies");
         if (const RigidBody* body = world.get<RigidBody>(entity);

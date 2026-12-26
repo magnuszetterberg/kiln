@@ -604,6 +604,240 @@
         "opacity": 1
       }
     },
+    "fallen_1": {
+      "parent": "museum",
+      "transform": {"position": [13.648, 0.01, -2.7], "rotation": [-90, 0, 0]},
+      "decal": {
+        "material": "materials/leaf_paint.material.json",
+        "size": [0.19, 0.19, 0.1],
+        "opacity": 0.9
+      }
+    },
+    "fallen_2": {
+      "parent": "museum",
+      "transform": {"position": [13.102, 0.01, -2.427], "rotation": [-90, 216, 0]},
+      "decal": {
+        "material": "materials/leaf_paint.material.json",
+        "size": [0.19, 0.19, 0.1],
+        "opacity": 0.9
+      }
+    },
+    "fallen_3": {
+      "parent": "museum",
+      "transform": {"position": [13.445, 0.01, -3.214], "rotation": [-90, 72, 0]},
+      "decal": {
+        "material": "materials/leaf_paint.material.json",
+        "size": [0.19, 0.19, 0.1],
+        "opacity": 0.9
+      }
+    },
+    "fallen_4": {
+      "parent": "museum",
+      "transform": {"position": [13.769, 0.01, -2.218], "rotation": [-90, 288, 0]},
+      "decal": {
+        "material": "materials/leaf_paint.material.json",
+        "size": [0.19, 0.19, 0.1],
+        "opacity": 0.9
+      }
+    },
+    "fallen_5": {
+      "parent": "museum",
+      "transform": {"position": [12.724, 0.01, -2.82], "rotation": [-90, 144, 0]},
+      "decal": {
+        "material": "materials/leaf_paint.material.json",
+        "size": [0.19, 0.19, 0.1],
+        "opacity": 0.9
+      }
+    },
+    "fallen_6": {
+      "parent": "museum",
+      "transform": {"position": [14.039, 0.01, -3.106], "rotation": [-90, 0, 0]},
+      "decal": {
+        "material": "materials/leaf_paint.material.json",
+        "size": [0.19, 0.19, 0.1],
+        "opacity": 0.9
+      }
+    },
+    "fallen_7": {
+      "parent": "museum",
+      "transform": {"position": [13.186, 0.01, -1.906], "rotation": [-90, 216, 0]},
+      "decal": {
+        "material": "materials/leaf_paint.material.json",
+        "size": [0.19, 0.19, 0.1],
+        "opacity": 0.9
+      }
+    },
+    "fallen_8": {
+      "parent": "museum",
+      "transform": {"position": [12.994, 0.01, -3.483], "rotation": [-90, 72, 0]},
+      "decal": {
+        "material": "materials/leaf_paint.material.json",
+        "size": [0.19, 0.19, 0.1],
+        "opacity": 0.9
+      }
+    },
+    "fallen_9": {
+      "parent": "museum",
+      "transform": {"position": [14.281, 0.01, -2.378], "rotation": [-90, 288, 0]},
+      "decal": {
+        "material": "materials/leaf_paint.material.json",
+        "size": [0.19, 0.19, 0.1],
+        "opacity": 0.9
+      }
+    },
+    "fallen_10": {
+      "parent": "museum",
+      "transform": {"position": [12.483, 0.01, -2.322], "rotation": [-90, 144, 0]},
+      "decal": {
+        "material": "materials/leaf_paint.material.json",
+        "size": [0.19, 0.19, 0.1],
+        "opacity": 0.9
+      }
+    },
+    "fallen_11": {
+      "parent": "museum",
+      "transform": {"position": [13.842, 0.01, -3.643], "rotation": [-90, 0, 0]},
+      "decal": {
+        "material": "materials/leaf_paint.material.json",
+        "size": [0.19, 0.19, 0.1],
+        "opacity": 0.9
+      }
+    },
+    "fallen_12": {
+      "parent": "museum",
+      "transform": {"position": [13.726, 0.01, -1.66], "rotation": [-90, 216, 0]},
+      "decal": {
+        "material": "materials/leaf_paint.material.json",
+        "size": [0.19, 0.19, 0.1],
+        "opacity": 0.9
+      }
+    },
+    "fallen_13": {
+      "parent": "museum",
+      "transform": {"position": [12.417, 0.01, -3.27], "rotation": [-90, 72, 0]},
+      "decal": {
+        "material": "materials/leaf_paint.material.json",
+        "size": [0.19, 0.19, 0.1],
+        "opacity": 0.9
+      }
+    },
+    "fallen_14": {
+      "parent": "museum",
+      "transform": {"position": [14.553, 0.01, -2.953], "rotation": [-90, 288, 0]},
+      "decal": {
+        "material": "materials/leaf_paint.material.json",
+        "size": [0.19, 0.19, 0.1],
+        "opacity": 0.9
+      }
+    },
+    "fallen_15": {
+      "parent": "museum",
+      "transform": {"position": [12.696, 0.01, -1.7], "rotation": [-90, 144, 0]},
+      "decal": {
+        "material": "materials/leaf_paint.material.json",
+        "size": [0.19, 0.19, 0.1],
+        "opacity": 0.9
+      }
+    },
+    "fallen_16": {
+      "parent": "museum",
+      "transform": {"position": [13.238, 0.01, -3.954], "rotation": [-90, 0, 0]},
+      "decal": {
+        "material": "materials/leaf_paint.material.json",
+        "size": [0.19, 0.19, 0.1],
+        "opacity": 0.9
+      }
+    },
+    "fallen_17": {
+      "parent": "museum",
+      "transform": {"position": [14.396, 0.01, -1.859], "rotation": [-90, 216, 0]},
+      "decal": {
+        "material": "materials/leaf_paint.material.json",
+        "size": [0.19, 0.19, 0.1],
+        "opacity": 0.9
+      }
+    },
+    "fallen_18": {
+      "parent": "museum",
+      "transform": {"position": [12.059, 0.01, -2.645], "rotation": [-90, 72, 0]},
+      "decal": {
+        "material": "materials/leaf_paint.material.json",
+        "size": [0.19, 0.19, 0.1],
+        "opacity": 0.9
+      }
+    },
+    "fallen_19": {
+      "parent": "museum",
+      "transform": {"position": [14.379, 0.01, -3.673], "rotation": [-90, 288, 0]},
+      "decal": {
+        "material": "materials/leaf_paint.material.json",
+        "size": [0.19, 0.19, 0.1],
+        "opacity": 0.9
+      }
+    },
+    "fallen_20": {
+      "parent": "museum",
+      "transform": {"position": [13.334, 0.01, -1.285], "rotation": [-90, 144, 0]},
+      "decal": {
+        "material": "materials/leaf_paint.material.json",
+        "size": [0.19, 0.19, 0.1],
+        "opacity": 0.9
+      }
+    },
+    "fallen_21": {
+      "parent": "museum",
+      "transform": {"position": [12.47, 0.01, -3.816], "rotation": [-90, 0, 0]},
+      "decal": {
+        "material": "materials/leaf_paint.material.json",
+        "size": [0.19, 0.19, 0.1],
+        "opacity": 0.9
+      }
+    },
+    "fallen_22": {
+      "parent": "museum",
+      "transform": {"position": [14.874, 0.01, -2.501], "rotation": [-90, 216, 0]},
+      "decal": {
+        "material": "materials/leaf_paint.material.json",
+        "size": [0.19, 0.19, 0.1],
+        "opacity": 0.9
+      }
+    },
+    "fallen_23": {
+      "parent": "museum",
+      "transform": {"position": [12.151, 0.01, -1.832], "rotation": [-90, 72, 0]},
+      "decal": {
+        "material": "materials/leaf_paint.material.json",
+        "size": [0.19, 0.19, 0.1],
+        "opacity": 0.9
+      }
+    },
+    "fallen_24": {
+      "parent": "museum",
+      "transform": {"position": [13.742, 0.01, -4.216], "rotation": [-90, 288, 0]},
+      "decal": {
+        "material": "materials/leaf_paint.material.json",
+        "size": [0.19, 0.19, 0.1],
+        "opacity": 0.9
+      }
+    },
+    "fallen_25": {
+      "parent": "museum",
+      "transform": {"position": [14.188, 0.01, -1.322], "rotation": [-90, 144, 0]},
+      "decal": {
+        "material": "materials/leaf_paint.material.json",
+        "size": [0.19, 0.19, 0.1],
+        "opacity": 0.9
+      }
+    },
+    "fallen_26": {
+      "parent": "museum",
+      "transform": {"position": [11.858, 0.01, -3.194], "rotation": [-90, 0, 0]},
+      "decal": {
+        "material": "materials/leaf_paint.material.json",
+        "size": [0.19, 0.19, 0.1],
+        "opacity": 0.9
+      }
+    },
     "fountain": {
       "parent": "museum",
       "transform": {"position": [13.4, 0.3, -3.4], "rotation": [90, 0, 0]},

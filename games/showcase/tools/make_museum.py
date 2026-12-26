@@ -2,6 +2,7 @@
 """Writes the museum: its materials, prefabs, and scenes. Then run `kiln format`."""
 
 import json
+import math
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
@@ -191,6 +192,12 @@ e["fire_light"] = {"parent": "bowl", "transform": at(0, 1.35, 0), "light": {"typ
 e["leaves"] = {"transform": at(X + 1.4, 4.3, -3.0, [-90, 0, 0]),
                "particles": {"look": "image", "image": "textures/leaf.png", "rate": 14, "life": 5.2, "speed": 0.5, "spread": 60, "radius": 1.1, "gravity": 0.03,
                              "drag": 0.6, "size": 0.17, "end_size": 0.17, "opacity": 1, "color": [0.8, 0.32, 0.04], "end_color": [0.55, 0.14, 0.02]}}
+leaf_paint = material("leaf_paint", base_color=[0.5, 0.17, 0.03], roughness=0.6, base_color_texture="textures/leaf.png")
+for i in range(26):
+    # Those that have fallen lie flat on the floor, turned by the golden angle.
+    angle, away = i * 2.4, 0.32 * (i + 0.6) ** 0.5
+    e[f"fallen_{i + 1}"] = {"transform": at(round(X + 1.4 + away * math.cos(angle), 3), 0.01, round(-2.7 + away * math.sin(angle), 3), [-90, round(angle * 90) % 360, 0]),
+                            "decal": {"material": leaf_paint, "size": [0.19, 0.19, 0.1], "opacity": 0.9}}
 e["fountain"] = {"transform": at(X + 1.4, 0.3, -3.4, [90, 0, 0]),
                  "particles": {"look": "spark", "emitting": False, "life": 1.3, "speed": 5.2, "spread": 11, "gravity": 1, "size": 0.04, "end_size": 0.03,
                                "stretch": 0.03, "color": [0.4, 0.7, 1], "end_color": [0.7, 0.3, 1], "glow": 9, "opacity": 1}}
@@ -321,7 +328,10 @@ for i, (x, z) in enumerate(((-0.79, -1.275), (0.79, -1.275), (-0.79, 1.275), (0.
     turning = {"max_steer": 34} if z < 0 else {"handbrake_torque": 4000, "grip": 1.1}
     car[f"wheel_{i + 1}"] = {"parent": "car", "transform": at(x, -0.215, z), "wheel": {**wheel, **turning}, "mesh": {"source": "meshes/wheel.glb"}}
 write("prefabs/car.prefab.json", {"entities": car})
-write("prefabs/crate.prefab.json", {"entities": {"crate": {
+stamp = material("stamp", base_color=[0.85, 0.82, 0.7], roughness=0.8, base_color_texture="textures/leaf.png")
+write("prefabs/crate.prefab.json", {"entities": {"crate_stamp": {
+    "parent": "crate", "transform": at(0, 0.37, 0.36), "decal": {"material": stamp, "size": [0.42, 0.42, 0.16], "opacity": 0.85, "order": 1}},
+    "crate": {
     "transform": {}, "mesh": {"source": "meshes/crate.glb"}, "script": {"source": "scripts/crate.lua"},
     "collider": {"shape": "hull", "friction": 0.6, "bounce": 0.05}, "rigid_body": {"mass": 12}}}})
 write("prefabs/marble.prefab.json", {"entities": {"marble": {

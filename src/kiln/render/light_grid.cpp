@@ -63,20 +63,32 @@ uint32_t light_shell(float distance) {
 LightGrid build_light_grid(const std::vector<RenderScene::LightSource>& lights,
                            const glm::mat4& camera_world, glm::vec2 projection_scale,
                            glm::uvec2 size) {
+    std::vector<Sphere> spheres;
+    spheres.reserve(lights.size());
+    for (const RenderScene::LightSource& source : lights) {
+        spheres.push_back(source.light.type == LightType::kDirectional
+                              ? Sphere{glm::vec3(0.0f), INFINITY}
+                              : reach_of(source));
+    }
+    return build_sphere_grid(spheres, camera_world, projection_scale, size);
+}
+
+LightGrid build_sphere_grid(const std::vector<Sphere>& spheres, const glm::mat4& camera_world,
+                            glm::vec2 projection_scale, glm::uvec2 size) {
     LightGrid grid;
     grid.tiles = (size + kLightTileSize - 1u) / kLightTileSize;
-    grid.words = std::max<uint32_t>((static_cast<uint32_t>(lights.size()) + 31) / 32, 1);
+    grid.words = std::max<uint32_t>((static_cast<uint32_t>(spheres.size()) + 31) / 32, 1);
     const size_t tile_count = size_t{grid.tiles.x} * grid.tiles.y;
     grid.bits.assign((tile_count + kLightShells) * grid.words, 0);
     const glm::mat4 view = glm::inverse(camera_world);
-    for (size_t i = 0; i < lights.size(); ++i) {
+    for (size_t i = 0; i < spheres.size(); ++i) {
         const uint32_t bit = 1u << (i % 32);
         const auto add = [&](size_t set) { grid.bits[set * grid.words + i / 32] |= bit; };
         glm::uvec2 columns(0, grid.tiles.x);
         glm::uvec2 rows(0, grid.tiles.y);
         glm::uvec2 shells(0, kLightShells);
-        if (lights[i].light.type != LightType::kDirectional) {
-            const Sphere sphere = reach_of(lights[i]);
+        const Sphere& sphere = spheres[i];
+        if (std::isfinite(sphere.radius)) {
             const glm::vec3 center(view * glm::vec4(sphere.center, 1.0f));
             columns = cover(project(center.x, -center.z, sphere.radius, projection_scale.x), size.x,
                             grid.tiles.x);

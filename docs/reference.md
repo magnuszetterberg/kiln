@@ -168,6 +168,7 @@ Draws a mesh at the entity's transform
 | `min_distance` | number, at least 0 | `0` | Hides it closer to the camera than this, in meters. With max_distance on another entity, a simpler mesh can take over far away |
 | `max_distance` | number, at least 0 | `0` | Hides it farther from the camera than this. 0 always shows it |
 | `parameters` | {name: number} | `{}` | Numbers for the shader of the material, instead of those in its file |
+| `decals` | bool | `true` | Whether decals can be on it |
 
 ### `light`
 
@@ -222,6 +223,18 @@ Fog in the whole scene, lit by the environment and directional lights. Only the 
 | `height` | number | `0` | Meters above the entity where the density holds. Below it is thicker |
 | `falloff` | number, at least 0 | `0` | How fast fog gets thinner with height. At 1 / falloff meters above height, 37% is left. 0 is the same everywhere |
 | `shafts` | number, at least 0 | `0` | Shows beams of light and the shadows in them, from lights that cast shadows. 1 is as bright as the fog really is, more is easier to see. 0 turns this off |
+
+### `decal`
+
+Projects a material onto all solid surfaces in a box, such as a poster, dirt, a road marking, or a bullet hole. It looks along -Z, like a light
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `material` | string | `""` | Path of a .material.json file. The alpha of its base_color_texture gives the shape. Its bumps are added to those of the surface |
+| `size` | \[x, y, z], at least 0.001 | `[1, 1, 0.5]` | Width, height, and depth of the box in meters. Only surfaces inside of it are changed |
+| `opacity` | number, 0 to 1 | `1` | Fades it out |
+| `angle` | number, 1 to 180 | `70` | It is gone where a surface is turned away by more degrees than this |
+| `order` | int | `0` | Decals with a higher number are on top of others |
 
 ### `mirror`
 

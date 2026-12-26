@@ -104,6 +104,7 @@ std::vector<ComponentType> make_component_types() {
                    "Hides it farther from the camera than this. 0 always shows it", {.min = 0.0f})
             .field(&Mesh::parameters, "parameters",
                    "Numbers for the shader of the material, instead of those in its file")
+            .field(&Mesh::decals, "decals", "Whether decals can be on it")
             .build()));
     types.push_back(component<Light>(
         StructBuilder<Light>("light", "Lights the scene. All but point lights shine along -Z")
@@ -192,6 +193,24 @@ std::vector<ComponentType> make_component_types() {
                    "Shows beams of light and the shadows in them, from lights that cast shadows. 1 "
                    "is as bright as the fog really is, more is easier to see. 0 turns this off",
                    {.min = 0.0f})
+            .build()));
+    types.push_back(component<Decal>(
+        StructBuilder<Decal>(
+            "decal",
+            "Projects a material onto all solid surfaces in a box, such as a poster, dirt, a road "
+            "marking, or a bullet hole. It looks along -Z, like a light")
+            .field(&Decal::material, "material",
+                   "Path of a .material.json file. The alpha of its base_color_texture gives the "
+                   "shape. Its bumps are added to those of the surface")
+            .field(&Decal::size, "size",
+                   "Width, height, and depth of the box in meters. Only surfaces inside of it are "
+                   "changed",
+                   {.min = 0.001f})
+            .field(&Decal::opacity, "opacity", "Fades it out", {.min = 0.0f, .max = 1.0f})
+            .field(&Decal::angle, "angle",
+                   "It is gone where a surface is turned away by more degrees than this",
+                   {.min = 1.0f, .max = 180.0f})
+            .field(&Decal::order, "order", "Decals with a higher number are on top of others")
             .build()));
     types.push_back(component<Mirror>(
         StructBuilder<Mirror>(

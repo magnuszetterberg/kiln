@@ -63,6 +63,7 @@ struct Mesh {
     float min_distance = 0.0f;
     float max_distance = 0.0f;
     NumbersByName parameters;
+    bool decals = true;
 };
 
 struct Animator {
@@ -142,6 +143,15 @@ struct Fog {
     float height = 0.0f;
     float falloff = 0.0f;
     float shafts = 0.0f;
+};
+
+// A picture on the surfaces around it, such as a bullet hole.
+struct Decal {
+    std::string material;
+    glm::vec3 size{1.0f, 1.0f, 0.5f};
+    float opacity = 1.0f;
+    float angle = 70.0f;
+    int order = 0;
 };
 
 // Shows the surroundings of an entity in its own surface.

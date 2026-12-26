@@ -174,6 +174,13 @@ For each feature: what was considered, what was chosen and why, and its known li
 * **Motion:** the vertex function also runs with the time of the frame before, so antialiasing and motion blur know how things move
 * **Limits:** light probes and mirrors ignore shaders. There is one image per material, and no functions for lights
 
+## Decals
+
+* **Considered:** meshes that lie on a surface, boxes that are drawn over the G-buffer ([Unreal](https://dev.epicgames.com/documentation/unreal-engine/decal-actors-in-unreal-engine)), and a list for each tile that the G-buffer shader goes through, as in [clustered rendering](https://advances.realtimerendering.com/s2016/Siggraph2016_idTech6.pdf)
+* **Chosen:** the list, with the same tiles and shells as for lights. The surface is still known then, so bumps add up correctly, their order is fixed, and a mesh can refuse decals. There are also none of the wrong pixels at edges that boxes have: how large the image is at a pixel is calculated from the surface, not from neighbors on another one
+* **Cost:** nothing that can be measured without decals. 100 decals that cover the picture twice add 0.4 ms on a GTX 1080 and 3.6 ms on a UHD 770, at 1920x1080
+* **Limits:** not on see-through surfaces, and not in light probes or mirrors
+
 ## Landscapes
 
 * **Considered:** quadtrees with morphing between levels ([CDLOD, Strugar 2010](https://github.com/fstrugar/CDLOD)), rings around the camera ([geometry clipmaps, Losasso and Hoppe 2004](https://www.hhoppe.com/geomclipmap.pdf)), and square parts with fixed levels and strips that hide the gaps between them (Ulrich 2002, described in this [tutorial](https://www.cs.cit.tum.de/fileadmin/w00cfj/cg/Research/Tutorials/Terrain.pdf))

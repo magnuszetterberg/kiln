@@ -84,6 +84,11 @@ struct GpuMaterial {
     glm::uvec4 layering;  // image of the weights, and how many layers there are
     CustomShader::Values parameters;
 };
+struct GpuDecal {
+    glm::vec4 to_box[3];
+    glm::vec4 fade;
+    glm::uvec4 material;
+};
 struct GpuSprite {
     glm::vec4 position_size;
     glm::vec4 color_opacity;
@@ -437,6 +442,9 @@ struct Renderer::Impl {
     GrowingBuffer visible{structured_buffer("visible", sizeof(uint32_t)), {}};
     GrowingBuffer materials{structured_buffer("materials", sizeof(GpuMaterial)), {}};
     GrowingBuffer lights{structured_buffer("lights", sizeof(GpuLight)), {}};
+    GrowingBuffer decals{structured_buffer("decals", sizeof(GpuDecal)), {}};
+    GrowingBuffer decal_sets{structured_buffer("decal sets", sizeof(uint32_t)), {}};
+    uint32_t decal_count = 0;
     GrowingBuffer light_sets{structured_buffer("light sets", sizeof(uint32_t)), {}};
     GrowingBuffer area_light_table{structured_buffer("area light table", sizeof(glm::vec4)), {}};
     GrowingBuffer shadow_views{structured_buffer("shadow views", sizeof(ShadowView)), {}};
@@ -790,6 +798,7 @@ void Renderer::Impl::make_passes() {
     const std::vector<Item> inputs[kPassCount] = {
         {Item::VolatileConstantBuffer(0), Item::StructuredBuffer_SRV(0),
          Item::StructuredBuffer_SRV(1), Item::StructuredBuffer_SRV(2),
+         Item::StructuredBuffer_SRV(3), Item::StructuredBuffer_SRV(4),
          Item::StructuredBuffer_SRV(6), Item::Sampler(0)},
         {Item::VolatileConstantBuffer(0), Item::PushConstants(1, sizeof(uint32_t)),
          Item::StructuredBuffer_SRV(0), Item::StructuredBuffer_SRV(1),
@@ -1059,6 +1068,8 @@ void Renderer::Impl::bind() {
         {Item::ConstantBuffer(0, frame_buffer), Item::StructuredBuffer_SRV(0, vertices),
          Item::StructuredBuffer_SRV(1, instances.handle),
          Item::StructuredBuffer_SRV(2, materials.handle),
+         Item::StructuredBuffer_SRV(3, decals.handle),
+         Item::StructuredBuffer_SRV(4, decal_sets.handle),
          Item::StructuredBuffer_SRV(6, visible.handle), Item::Sampler(0, material_sampler)},
         {Item::ConstantBuffer(0, frame_buffer), Item::PushConstants(1, sizeof(uint32_t)),
          Item::StructuredBuffer_SRV(0, vertices), Item::StructuredBuffer_SRV(1, instances.handle),
@@ -1218,7 +1229,8 @@ FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
     const bool tinted = film.shadows != glm::vec3(1.0f) || film.highlights != glm::vec3(1.0f);
     frame.film_shadows = glm::vec4(film.shadows, tinted ? 1.0f : 0.0f);
     frame.film_highlights = glm::vec4(film.highlights, 0.0f);
-    frame.clock = {scene.time, age > 0 ? last_time : scene.time, 0.0f, 0.0f};
+    frame.clock = {scene.time, age > 0 ? last_time : scene.time, static_cast<float>(decal_count),
+                   0.0f};
     last_time = scene.time;
     frame.picture_parameters = scene.picture_values;
     picture_shader = scene.picture_shader;
@@ -1382,7 +1394,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         const auto previous = previous_worlds.find(instance.id);
         gpu_instances.push_back(
             {instance.world, previous != previous_worlds.end() ? previous->second : instance.world,
-             glm::uvec4(instance.material, to_previous, 0, 0)});
+             glm::uvec4(instance.material, to_previous, instance.decals ? 0 : 1, 0)});
     }
     previous_worlds.clear();
     previous_poses.clear();
@@ -1643,6 +1655,28 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     const LightGrid grid =
         build_light_grid(scene.lights, scene.camera_world, {zoom / aspect, zoom}, {width, height});
     replaced = light_sets.upload(rhi, commands, grid.bits) || replaced;
+
+    std::vector<GpuDecal> gpu_decals;
+    std::vector<Sphere> decal_spheres;
+    for (const RenderScene::DecalPlace& decal : scene.decals) {
+        const glm::mat3 axes(decal.world);
+        const Sphere sphere{decal.world[3], 0.5f * std::sqrt(glm::dot(axes[0], axes[0]) +
+                                                             glm::dot(axes[1], axes[1]) +
+                                                             glm::dot(axes[2], axes[2]))};
+        if (std::abs(glm::determinant(axes)) < 1e-12f || !can_see(eye, sphere)) continue;
+        const glm::mat4 rows = glm::transpose(glm::inverse(decal.world));
+        const float gone = std::cos(glm::radians(decal.angle));
+        const float full = std::cos(glm::radians(decal.angle * 0.7f));
+        gpu_decals.push_back({{rows[0], rows[1], rows[2]},
+                              {full, gone, decal.opacity, 0.0f},
+                              {decal.material, 0, 0, 0}});
+        decal_spheres.push_back(sphere);
+    }
+    decal_count = static_cast<uint32_t>(gpu_decals.size());
+    replaced = decals.upload(rhi, commands, gpu_decals) || replaced;
+    const LightGrid decal_grid = build_sphere_grid(decal_spheres, scene.camera_world,
+                                                   {zoom / aspect, zoom}, {width, height});
+    replaced = decal_sets.upload(rhi, commands, decal_grid.bits) || replaced;
     if (!area_light_table.handle) {
         area_light_table.upload(
             rhi, commands, std::vector(std::begin(kAreaLightTable), std::end(kAreaLightTable)));

@@ -132,6 +132,7 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
         const auto add = [&](RenderScene::Instance instance) {
             instance.entity = entity;
             instance.mirror = mirror;
+            instance.decals = mesh.decals;
             if (copies == nullptr) {
                 scene.instances.push_back(std::move(instance));
                 return;
@@ -174,6 +175,17 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
                  mesh.material.empty() ? own_materials->second + part.material : material,
                  mesh.casts_shadows, id++, part.geometry->skin.empty() ? nullptr : pose});
         }
+    }
+
+    std::vector<Entity> decals = world.with<Decal>();
+    std::stable_sort(decals.begin(), decals.end(), [&](Entity a, Entity b) {
+        return world.get<Decal>(a)->order < world.get<Decal>(b)->order;
+    });
+    for (const Entity entity : decals) {
+        const Decal& decal = *world.get<Decal>(entity);
+        if (decal.opacity <= 0.0f) continue;
+        scene.decals.push_back({glm::scale(world.world_matrix(entity), decal.size),
+                                add_material(decal.material), decal.opacity, decal.angle});
     }
 
     for (const Entity entity : world.with<Light>()) {

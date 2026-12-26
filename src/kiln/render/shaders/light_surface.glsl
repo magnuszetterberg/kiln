@@ -143,7 +143,7 @@ Lit light_surface(Surface surface, vec3 surface_normal, vec3 position, float vis
     lit.diffuse = ambient * diffuse_share *
                   bounced_visibility(visibility, surface.diffuse_color);
 
-    const LightLookup lookup = find_lights(pixel, position);
+    const TileLookup lookup = find_lights(pixel, position);
     for (uint word = 0; word < lookup.words; ++word) {
         for (uint bits = lights_in_word(lookup, word); bits != 0; bits &= bits - 1) {
             const Light light = lights[word * 32 + findLSB(bits)];

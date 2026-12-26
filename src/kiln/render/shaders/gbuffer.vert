@@ -12,7 +12,7 @@ layout(location = 0) out vec3 out_normal;
 layout(location = 1) flat out uint out_material;
 layout(location = 2) out vec4 out_tangent;
 layout(location = 3) out vec2 out_uv;
-layout(location = 4) flat out float out_side;  // -1 if the instance is mirrored
+layout(location = 4) flat out float out_side;  // negative if the instance is mirrored
 layout(location = 5) out vec3 out_previous;     // place in the last frame, before division by z
 #ifdef CUSTOM_SURFACE
 layout(location = 6) out vec3 out_local;
@@ -34,7 +34,7 @@ void main() {
                       : vec4(normalize(m * vertex.tangent.xyz), vertex.tangent.w * side);
     out_uv = vec2(vertex.position_u.w, vertex.normal_v.w);
     out_material = instance.material.x;
-    out_side = side;
+    out_side = instance.material.z != 0 ? 2.0 * side : side;
     const vec3 local = vertices[gl_VertexIndex + instance.material.y].position_u.xyz;
     vec3 before = (instance.previous_world * vec4(local, 1.0)).xyz;
 #ifdef CUSTOM_VERTEX

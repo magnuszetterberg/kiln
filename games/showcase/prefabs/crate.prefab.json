@@ -1,5 +1,15 @@
 {
   "entities": {
+    "crate_stamp": {
+      "parent": "crate",
+      "transform": {"position": [0, 0.37, 0.36]},
+      "decal": {
+        "material": "materials/stamp.material.json",
+        "size": [0.42, 0.42, 0.16],
+        "opacity": 0.85,
+        "order": 1
+      }
+    },
     "crate": {
       "transform": {},
       "mesh": {"source": "meshes/crate.glb"},

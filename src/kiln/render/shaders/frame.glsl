@@ -26,7 +26,7 @@ layout(set = 0, binding = 256, std140) uniform Frame {
     vec4 film_noise;  // grain, colored edges, streaks, and a number that changes with every frame
     vec4 film_shadows;
     vec4 film_highlights;
-    vec4 clock;  // time in seconds now, and at the last picture
+    vec4 clock;  // time in seconds now, and at the last picture. z: number of decals
     vec4 picture_parameters[2];  // for a shader of the game that changes the finished picture
     vec4 mirror;  // middle and radius of what reflects its surroundings. No radius if there is none
 } frame;
