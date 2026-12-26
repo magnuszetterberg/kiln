@@ -8,6 +8,7 @@
 #include "kiln/audio/mixer.h"
 #include "kiln/core/json.h"
 #include "kiln/core/text.h"
+#include "kiln/runtime/player.h"
 #include "kiln/scene/components.h"
 #include "temp_folder.h"
 
@@ -204,6 +205,54 @@ TEST_CASE("test runs each test on a fresh scene and reports failures") {
     CHECK(
         project.kiln({"test", "talks", "--json"}).out.find("\"log\":[\"test_talks: height 3\"]") !=
         std::string::npos);
+}
+
+TEST_CASE("export copies the program and only what the game needs") {
+    const Project project;
+    const auto add = [&](const char* path, const char* text) {
+        REQUIRE_FALSE(kiln::write_file(project.root / path, text));
+    };
+    add("project.json", R"({"name": "My Game 2!", "main_scene": "scenes/main.scene.json"})");
+    add("scenes/main.scene.json",
+        R"({"entities": {"a": {"script": {"source": "scripts/a.lua"}}}})");
+    add("scripts/a.lua",
+        "function update() log(time.tick) if time.tick == 3 then world.quit() end end");
+    add("tests/a.test.lua", "function test_a() end");
+    add("tools/make.py", "print()");
+    add("save.json", "{}");
+    const fs::path player = project.folder.path / "player.exe";
+    REQUIRE_FALSE(kiln::write_file(player, "not a real program"));
+    const fs::path target = project.folder.path / "out";
+
+    const Output output =
+        project.kiln({"export", target.string(), "--player", player.string(), "--json"});
+    CHECK_MESSAGE(output.code == 0, output.out);
+    CHECK(fs::exists(target / "my-game-2.exe"));
+    CHECK(fs::exists(target / "game/scripts/a.lua"));
+    CHECK_FALSE(fs::exists(target / "game/tests/a.test.lua"));
+    CHECK_FALSE(fs::exists(target / "game/tools/make.py"));
+    CHECK_FALSE(fs::exists(target / "game/save.json"));
+
+    std::ostringstream out;
+    std::ostringstream err;
+    CHECK(kiln::run_player({"--headless"}, target / kiln::kGameFolder, {}, out, err) == 0);
+    CHECK(out.str() == "0\n1\n2\n3\n");
+    CHECK(kiln::run_player({"--project"}, target / kiln::kGameFolder, {}, out, err) == 1);
+
+    SUBCASE("not over other files") {
+        CHECK(project.kiln({"export", target.string(), "--player", player.string()}).code == 1);
+    }
+    SUBCASE("not into the project itself") {
+        const fs::path inside = project.root / "out";
+        CHECK(project.kiln({"export", inside.string(), "--player", player.string()}).code == 1);
+        CHECK_FALSE(fs::exists(inside));
+    }
+    SUBCASE("not with mistakes in the project") {
+        add("scripts/a.lua", "function");
+        const fs::path other = project.folder.path / "other";
+        CHECK(project.kiln({"export", other.string(), "--player", player.string()}).code == 1);
+        CHECK_FALSE(fs::exists(other));
+    }
 }
 
 TEST_CASE("bad usage fails with help") {

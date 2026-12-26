@@ -1,0 +1,45 @@
+#include <cstdlib>
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+
+#include <vector>
+#endif
+
+#include "kiln/platform/folders.h"
+
+namespace kiln {
+
+namespace fs = std::filesystem;
+
+fs::path program_folder() {
+    std::error_code error;
+#ifdef __APPLE__
+    uint32_t size = 0;
+    _NSGetExecutablePath(nullptr, &size);
+    std::vector<char> name(size);
+    if (_NSGetExecutablePath(name.data(), &size) != 0) return fs::current_path();
+    const fs::path program = fs::canonical(name.data(), error);
+#else
+    const fs::path program = fs::read_symlink("/proc/self/exe", error);
+#endif
+    return error ? fs::current_path() : program.parent_path();
+}
+
+fs::path user_data_folder() {
+    if (const char* data = std::getenv("XDG_DATA_HOME"); data != nullptr && *data != '\0') {
+        return data;
+    }
+    const char* home = std::getenv("HOME");
+    if (home == nullptr || *home == '\0') return {};
+#ifdef __APPLE__
+    return fs::path(home) / "Library/Application Support";
+#else
+    return fs::path(home) / ".local/share";
+#endif
+}
+
+const char* program_suffix() {
+    return "";
+}
+
+}  // namespace kiln

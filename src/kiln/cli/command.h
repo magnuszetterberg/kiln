@@ -43,4 +43,7 @@ int run_capture(Context& context);
 int run_game(Context& context);
 int run_tests(Context& context);
 
+// In export_command.cpp.
+int run_export(Context& context);
+
 }  // namespace kiln

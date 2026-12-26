@@ -16,6 +16,8 @@ struct WindowOptions {
     std::string gpu;
     // Stop after this many ticks. 0 runs until the window is closed.
     uint32_t max_ticks = 0;
+    // Where saved.set keeps its values. Empty stands for save.json in the project.
+    std::filesystem::path save_file;
 };
 
 // Plays the game in a window, in real time, until it is closed or a script fails.

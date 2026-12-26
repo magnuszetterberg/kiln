@@ -12,6 +12,10 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "Build type" FORCE)
 endif()
 
+# Exported games must run without installing the Visual C++ runtime first.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+set(USE_MSVC_RUNTIME_LIBRARY_DLL OFF CACHE BOOL "" FORCE)
+
 add_subdirectory(third_party)
 
 add_library(kiln_warnings INTERFACE)
@@ -73,6 +77,7 @@ add_library(kiln STATIC
     src/kiln/audio/mixer.cpp
     src/kiln/cli/cli.cpp
     src/kiln/cli/command.cpp
+    src/kiln/cli/export_command.cpp
     src/kiln/cli/render_commands.cpp
     src/kiln/core/input_names.cpp
     src/kiln/core/json.cpp
@@ -91,6 +96,7 @@ add_library(kiln STATIC
     src/kiln/render/shadows.cpp
     src/kiln/render/sky_maps.cpp
     src/kiln/render/vulkan_dispatcher.cpp
+    src/kiln/runtime/player.cpp
     src/kiln/runtime/window_loop.cpp
     src/kiln/scene/components.cpp
     src/kiln/scene/project.cpp
@@ -105,7 +111,8 @@ add_library(kiln STATIC
     src/kiln/sim/simulation.cpp
     src/kiln/ui/glyph_atlas.cpp
     src/kiln/ui/ui.cpp
-    $<IF:$<BOOL:${WIN32}>,src/kiln/platform/dynamic_library_windows.cpp,src/kiln/platform/dynamic_library_posix.cpp>)
+    $<IF:$<BOOL:${WIN32}>,src/kiln/platform/dynamic_library_windows.cpp,src/kiln/platform/dynamic_library_posix.cpp>
+    $<IF:$<BOOL:${WIN32}>,src/kiln/platform/folders_windows.cpp,src/kiln/platform/folders_posix.cpp>)
 target_include_directories(kiln PUBLIC src PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_compile_definitions(kiln PUBLIC GLM_FORCE_DEPTH_ZERO_TO_ONE)
 target_link_libraries(kiln PUBLIC nvrhi glm::glm json Vulkan::Headers PRIVATE nvrhi_vk stb cgltf mikktspace miniaudio_impl ufbx Jolt lua glfw kiln_warnings ${CMAKE_DL_LIBS})
@@ -116,6 +123,16 @@ endif()
 add_executable(kiln_cli src/tools/kiln_main.cpp)
 set_target_properties(kiln_cli PROPERTIES OUTPUT_NAME kiln)
 target_link_libraries(kiln_cli PRIVATE kiln kiln_warnings)
+
+# Plays exported games. `kiln export` copies it, so it must not need anything else from this machine.
+add_executable(kiln_player src/tools/player_main.cpp)
+target_link_libraries(kiln_player PRIVATE kiln kiln_warnings)
+if(NOT MSVC AND NOT APPLE)
+    target_link_options(kiln_player PRIVATE -static-libstdc++ -static-libgcc -s)
+endif()
+add_dependencies(kiln_cli kiln_player)
+include(cmake/licenses.cmake)
+kiln_write_licenses(${CMAKE_CURRENT_BINARY_DIR}/licenses.txt)
 
 enable_testing()
 add_executable(kiln_tests

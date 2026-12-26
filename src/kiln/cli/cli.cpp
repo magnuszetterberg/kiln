@@ -333,6 +333,15 @@ const std::vector<Command>& commands() {
          0, 1, run_tests},
         {"format", "kiln format <file>...", "Rewrite files in Kiln's canonical layout", 1, SIZE_MAX,
          run_format},
+        {"export",
+         "kiln export <folder> [--player <file>]",
+         "Make a folder that can be given to players: a program with the name of the game, and the "
+         "files that it needs. It works on the platform where Kiln was built. For another one, "
+         "name the kiln_player program that was built there",
+         1,
+         1,
+         run_export,
+         {"--player"}},
         {"schema", "kiln schema", "Print all components, file formats, and commands as JSON", 0, 0,
          run_schema},
         {"batch", "kiln batch", "Run one command per line from standard input", 0, 0, run_batch},

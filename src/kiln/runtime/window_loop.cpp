@@ -34,7 +34,8 @@ void run_in_window(Simulation& simulation, const ProjectSettings& settings,
     const auto speakers = Speakers::open(mixer);
     if (!speakers.ok()) log(to_string(speakers.error()));
 
-    const std::filesystem::path save_file = root / "save.json";
+    const std::filesystem::path save_file =
+        options.save_file.empty() ? root / "save.json" : options.save_file;
     if (std::filesystem::exists(save_file)) {
         const Result<JsonDocument> saved = load_json(save_file);
         if (saved.ok() && saved.value().root.is_object()) {
