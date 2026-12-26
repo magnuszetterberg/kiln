@@ -9,6 +9,7 @@
 #include <sstream>
 
 #include "kiln/assets/clip.h"
+#include "kiln/assets/levels.h"
 #include "kiln/assets/model.h"
 #include "kiln/assets/terrain.h"
 #include "kiln/cli/command.h"
@@ -128,7 +129,25 @@ int inspect_model(Context& context, const std::string& path) {
                     std::to_string(image->width) + "x" + std::to_string(image->height);
             }
         }
+        Geometry simpler = *part.geometry;
+        add_levels(simpler);
+        entry["levels"] = Json::array();
+        for (const Geometry::Level& level : simpler.levels) {
+            entry["levels"].push_back(
+                {{"triangles", level.indices.size() / 3}, {"error", number_to_json(level.error)}});
+        }
         parts.push_back(std::move(entry));
+    }
+    if (const Terrain* terrain = model.terrain.get()) {
+        const size_t squares = size_t{terrain->points - 1} * (terrain->points - 1);
+        const auto [least, most] =
+            std::minmax_element(terrain->heights.begin(), terrain->heights.end());
+        const float unit = terrain->size.y / 65535.0f;
+        low = {-0.5f * terrain->size.x, static_cast<float>(*least) * unit, -0.5f * terrain->size.z};
+        high = {0.5f * terrain->size.x, static_cast<float>(*most) * unit, 0.5f * terrain->size.z};
+        const Material plain;
+        parts.push_back(
+            {{"triangles", squares * 2}, {"material", write_struct(material_type(), &plain)}});
     }
     const auto list = [](glm::vec3 v) {
         return Json::array({number_to_json(v.x), number_to_json(v.y), number_to_json(v.z)});
@@ -349,7 +368,9 @@ const std::vector<Command>& commands() {
         {"validate", "kiln validate", "Check every file of the project", 0, 0, run_validate},
         {"inspect", "kiln inspect [scene|mesh file|sound file] [entity] [component]",
          "List entities, or print one entity or component. Uses the main scene by default. "
-         "Given a mesh file instead, print its size, triangles, and materials. Given a sound file, "
+         "Given a mesh file instead, print its size, triangles, and materials, and the simpler "
+         "versions that are drawn from far away, with how many meters they are off. Given a sound "
+         "file, "
          "print its length and loudness",
          0, 3, run_inspect},
         {"capture",

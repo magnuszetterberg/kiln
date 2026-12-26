@@ -30,6 +30,8 @@ public:
     };
     static constexpr uint32_t kMaxProbes = 4096;  // in a grid
     static constexpr size_t kMaxGrids = 4;        // must match frame.glsl
+    // How wrong a simpler mesh can be in the pictures of probes, by distance.
+    static constexpr float kAllowedError = 0.05f;
     // The wanted grid, or a coarser one if that has too many probes.
     static Grid make_grid(const RenderScene::ProbeVolume& volume);
 
@@ -37,6 +39,7 @@ public:
     struct Resources {
         nvrhi::IBuffer* frame;
         nvrhi::IBuffer* vertices;
+        nvrhi::IBuffer* heights;
         nvrhi::IBuffer* indices;
         nvrhi::IBuffer* instances;
         nvrhi::IBuffer* materials;
@@ -71,13 +74,16 @@ public:
                 std::string shapes, std::vector<Thing> things, std::string light, bool hurry);
     using Draw = SurroundingDraws::Draw;
     using Surface = SurroundingDraws::Surface;
-    // Chooses the work of this frame. Surfaces are what probes can see, with a sphere around each
-    // instance, and how much it is enlarged. Adds draws, and pairs of numbers to the list of
-    // visible instances. Probes near the eye come first. In a hurry, a frame may take long, but
-    // fewer are needed.
-    void plan(const std::vector<Surface>& surfaces, const std::vector<Sphere>& spheres,
-              const std::vector<float>& scales, glm::vec3 eye, bool hurry, std::vector<Draw>& draws,
+    // Chooses the work of this frame. Surfaces are what probes can see, and shown can leave out
+    // some of their instances. Adds draws, and pairs of numbers to the list of visible instances.
+    // Probes near the eye come first. In a hurry, a frame may take long, but fewer are needed.
+    void plan(const std::vector<Surface>& surfaces, const InstanceList& instances,
+              const std::vector<bool>& shown, glm::vec3 eye, bool hurry, std::vector<Draw>& draws,
               std::vector<uint32_t>& visible);
+    // Whether a probe can see something. It cannot if that is too small and far away. The sphere
+    // can also be around a group, and then largest is the radius of a single one.
+    static bool sees(const std::vector<RenderScene::ProbeVolume>& volumes, const Sphere& sphere,
+                     float largest);
     void bind(const Resources& resources);
     // Does what was planned. The buffer has the draws that plan() has added to.
     void render(nvrhi::ICommandList* commands, nvrhi::IDescriptorTable* material_images,

@@ -16,6 +16,7 @@
 #include "kiln/render/exposure_meter.h"
 #include "kiln/render/image_io.h"
 #include "kiln/render/probes.h"
+#include "kiln/render/scene_queries.h"
 #include "kiln/render/shadow_atlas.h"
 #include "kiln/render/shadows.h"
 #include "kiln/render/swarms.h"
@@ -226,7 +227,7 @@ TEST_CASE_FIXTURE(Fixture, "UI blends over the scene and leaves the image opaque
 
 TEST_CASE_FIXTURE(Fixture, "timings cover every pass, and unknown targets give a suggestion") {
     renderer->render(scene);
-    CHECK(renderer->timings().size() == 22);
+    CHECK(renderer->timings().size() == 24);
     const auto image = renderer->capture("dept");
     REQUIRE_FALSE(image.ok());
     CHECK(image.error().hint == "did you mean \"depth\"?");
@@ -2071,6 +2072,150 @@ TEST_CASE_FIXTURE(Fixture, "far things have fewer triangles, and look the same")
         }
         CHECK(sum / static_cast<float>(kSize * kSize) < 0.002f);
     }
+}
+
+TEST_CASE_FIXTURE(Fixture, "copies look like single meshes, within their distance limits") {
+    scene.environment = glm::vec3(0.1f);
+    kiln::Light sun;
+    sun.intensity = 3.0f;
+    scene.lights.push_back({sun, glm::vec3(0), glm::normalize(glm::vec3(-0.5f, -1, -0.5f))});
+    scene.materials.resize(2);
+    scene.materials[1].base_color = glm::vec3(0.1f, 0.6f, 0.1f);
+    const glm::mat4 floor =
+        glm::scale(glm::translate(glm::mat4(1.0f), {0, -1, -10}), glm::vec3(40, 0.1f, 40));
+    const auto single = [&](const glm::mat4& world, uint32_t mesh) {
+        scene.instances.push_back({world, mesh, 1});
+    };
+    const auto places = [](float height) {
+        std::vector<glm::mat4> all;
+        for (int i = 0; i < 300; ++i) {
+            const glm::vec3 place(static_cast<float>(i % 20) - 9.5f, height, -i / 20);
+            all.push_back(glm::scale(glm::translate(glm::mat4(1.0f), place * 0.8f),
+                                     glm::vec3(0.2f + 0.02f * static_cast<float>(i % 7))));
+        }
+        return all;
+    };
+    const glm::mat4 turn = glm::rotate(glm::mat4(1.0f), 0.3f, glm::vec3(0, 1, 0));
+    const glm::vec3 eye(scene.camera_world[3]);
+    const auto compare = [&](float least, float most, float height) {
+        const std::vector<glm::mat4> all = places(height);
+        scene.instances = {{floor, kCube, 0}};
+        scene.copies.clear();
+        size_t shown = 0;
+        for (const glm::mat4& place : all) {
+            const float away = glm::distance(glm::vec3((turn * place)[3]), eye);
+            if (away < least || (most > 0.0f && away >= most)) continue;
+            single(turn * place, kSphere);
+            ++shown;
+        }
+        const kiln::FloatImage expected = still("final");
+        scene.instances = {{floor, kCube, 0}};
+        kiln::RenderScene::CopiedMesh copies;
+        copies.world = turn;
+        copies.places = std::make_shared<const std::vector<glm::mat4>>(all);
+        copies.mesh = kSphere;
+        copies.material = 1;
+        copies.min_distance = least;
+        copies.max_distance = most;
+        scene.copies = {copies};
+        const kiln::FloatImage found = still("final");
+        float worst = 0.0f;
+        for (size_t i = 0; i < found.values.size(); ++i) {
+            worst = std::max(worst, std::abs(found.values[i] - expected.values[i]));
+        }
+        CHECK(worst < 0.02f);
+        return shown;
+    };
+    CHECK(compare(0.0f, 0.0f, 0.0f) == 300);
+    // Another file with places, and limits that go through the middle of them.
+    const size_t some = compare(4.0f, 9.0f, 0.5f);
+    CHECK(some > 50);
+    CHECK(some < 250);
+    CHECK(compare(100.0f, 200.0f, 0.5f) == 0);
+}
+
+TEST_CASE_FIXTURE(Fixture, "everything in the picture is drawn once") {
+    scene.instances.push_back({glm::mat4(1.0f), kCube, 0});
+    renderer->render(scene);
+    CHECK(renderer->shown_triangles() == 12);
+    scene.instances.clear();
+    kiln::RenderScene::CopiedMesh copies;
+    copies.places = std::make_shared<const std::vector<glm::mat4>>(3, glm::mat4(1.0f));
+    copies.mesh = kCube;
+    scene.copies = {copies};
+    renderer->render(scene);
+    CHECK(renderer->shown_triangles() == 3 * 12);
+}
+
+TEST_CASE_FIXTURE(Fixture, "copies that nobody sees cost next to nothing") {
+    std::vector<glm::mat4> places;
+    for (int i = 0; i < 100'000; ++i) {
+        places.push_back(glm::translate(glm::mat4(1.0f), glm::vec3(i % 400, 0, i / 400)));
+    }
+    kiln::RenderScene::CopiedMesh copies;
+    copies.places = std::make_shared<const std::vector<glm::mat4>>(std::move(places));
+    copies.mesh = kSphere;
+    const auto prepare = [&](glm::vec3 where, float most) {
+        copies.world = glm::translate(glm::mat4(1.0f), where);
+        copies.max_distance = most;
+        scene.copies = {copies};
+        float fastest = INFINITY;
+        // The first frame sends them to the GPU. Others can be slow when the computer is busy.
+        for (int frame = 0; frame < 20; ++frame) {
+            scene.camera_world[3].x += 0.01f;
+            renderer->render(scene);
+            if (frame > 0) fastest = std::min(fastest, renderer->timings()[0].cpu_ms);
+        }
+        return fastest;
+    };
+    REQUIRE(renderer->timings()[0].pass == std::string("prepare"));
+    CHECK(prepare({-200, 0, 10}, 0.0f) < 1.0f);    // behind the camera
+    CHECK(prepare({-200, 0, -300}, 1.0f) < 1.0f);  // too far away
+    CHECK(renderer->shown_triangles() == 0);
+}
+
+TEST_CASE_FIXTURE(Fixture, "a landscape is as high as its image, and casts shadows") {
+    // A slope that rises by 1 meter for every meter toward -Z, in patches of every size.
+    kiln::Terrain terrain;
+    terrain.points = 1025;
+    terrain.size = glm::vec3(1024.0f);
+    for (uint32_t i = 0; i < terrain.points * terrain.points; ++i) {
+        terrain.heights.push_back(
+            static_cast<uint16_t>(65535.0f * static_cast<float>(1024 - i / 1025) / 1024.0f));
+    }
+    kiln::measure_patches(terrain);
+    scene.camera_world = glm::mat4(1.0f);
+    // The slope goes through the middle of the picture 30 meters away.
+    scene.camera.far_plane = 5000.0f;
+    kiln::RenderScene::Ground ground;
+    ground.world = glm::translate(glm::mat4(1.0f), glm::vec3(0, -512.0f, -30.0f));
+    ground.terrain = std::make_shared<const kiln::Terrain>(terrain);
+    scene.grounds = {ground};
+    scene.environment = glm::vec3(1.0f);
+    const kiln::FloatImage depth = still("depth");
+    CHECK(depth.at(kCenter, kCenter, 0) == doctest::Approx(30.0f).epsilon(0.02));
+    // Lower in the picture it is nearer: where the line of sight and the slope meet.
+    const float down = (12.0f - 0.5f) / static_cast<float>(kCenter) *
+                       std::tan(glm::radians(scene.camera.fov) * 0.5f);
+    CHECK(depth.at(kCenter, kCenter + 11, 0) ==
+          doctest::Approx(30.0f / (1.0f + down)).epsilon(0.02));
+    const kiln::FloatImage normal = still("normal");
+    CHECK(normal.at(kCenter, kCenter, 1) == doctest::Approx(std::sqrt(0.5f)).epsilon(0.01));
+    CHECK(normal.at(kCenter, kCenter, 2) == doctest::Approx(std::sqrt(0.5f)).epsilon(0.01));
+    const auto picked = kiln::pick_entity(scene, glm::vec2(100), glm::vec2(50));
+    REQUIRE(picked);
+    CHECK(picked->distance == doctest::Approx(30.0f).epsilon(0.001));
+
+    // Light from behind the slope.
+    kiln::Light sun;
+    sun.intensity = 3.0f;
+    scene.environment = glm::vec3(0.0f);
+    scene.lights.push_back({sun, glm::vec3(0), glm::normalize(glm::vec3(0, -1, -0.5f))});
+    CHECK(still("hdr").at(kCenter, kCenter, 0) > 0.1f);
+    scene.instances = {
+        {glm::scale(glm::translate(glm::mat4(1.0f), {0, 20, -20}), glm::vec3(60, 1, 60)), kCube,
+         0}};
+    CHECK(still("hdr").at(kCenter, kCenter, 0) < 0.01f);
 }
 
 TEST_CASE_FIXTURE(Fixture, "a shader of the game changes surfaces, with parameters") {

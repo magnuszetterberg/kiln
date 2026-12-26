@@ -20,8 +20,8 @@ layout(location = 7) flat out vec3 out_middle;
 #endif
 
 void main() {
-    const Vertex vertex = vertices[gl_VertexIndex];
     const Instance instance = instances[visible[gl_InstanceIndex]];
+    const Vertex vertex = read_vertex(instance, gl_VertexIndex);
     vec3 position = (instance.world * vec4(vertex.position_u.xyz, 1.0)).xyz;
 
     // The cofactor matrix keeps normals perpendicular under non-uniform and mirrored scale.
@@ -35,7 +35,7 @@ void main() {
     out_uv = vec2(vertex.position_u.w, vertex.normal_v.w);
     out_material = instance.material.x;
     out_side = instance.material.z != 0 ? 2.0 * side : side;
-    const vec3 local = vertices[gl_VertexIndex + instance.material.y].position_u.xyz;
+    const vec3 local = vertex_before(instance, gl_VertexIndex, vertex);
     vec3 before = (instance.previous_world * vec4(local, 1.0)).xyz;
 #ifdef CUSTOM_VERTEX
     vec3 normal_before = normal;

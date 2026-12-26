@@ -30,6 +30,8 @@ CullView shadow_cull_view(const ShadowView& view);
 
 // May be true for something just outside, but never false for something inside.
 bool can_see(const CullView& view, const Sphere& sphere);
+// The same for a group of spheres in a larger one. The largest of them has this radius.
+bool can_see_any(const CullView& view, const Sphere& all, float largest);
 
 // One bit for each of the six sides of a cube around a point that a sphere may be on. Must match
 // cube_project in cube.glsl. Offset is from the point to the sphere. Spheres whose radius is less

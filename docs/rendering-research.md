@@ -197,7 +197,8 @@ Against pictures that were drawn much larger and then made smaller, SSIM rises b
 * **Chosen:** the CPU tests the sphere around every instance against the view of the camera and of every shadow map. Each view gets its own list of visible instances, which shares one vertex shader and one buffer with the others. Things smaller than half a pixel, or 1.5 texels of a shadow map, are left out
 * **Why:** the lists are needed on the CPU anyway to group the draws, and 6000 trees with 1000 triangles take 1.1 ms in the G-buffer and 0.7 ms in 4 shadow maps on a GTX 1080
 * **Shadows:** a directional light has no near limit, because something outside the picture and close to the sun can still cast a shadow into it
-* **Limits:** with far more than 10,000 instances, a compute shader is the better choice
+* **Copies:** sorted by place when they are loaded, and tested in groups of 64. A group that is out of view or too far away needs one test, and copies stay on the GPU between frames. 100,000 copies that nobody sees take about 0.1 ms
+* **Limits:** with far more than 10,000 instances that move, a compute shader is the better choice
 
 ## What is hidden behind other things
 
@@ -220,7 +221,16 @@ Against pictures that were drawn much larger and then made smaller, SSIM rises b
 | GeForce GTX 1080 | 75.4 | 27.1 | 19.6 to 3.6 | 41.0 to 8.8 |
 | UHD Graphics 770 | 538 | 194 | 271 to 52 | 173 to 48 |
 
-* **Limits:** a mesh that covers a large area, such as a whole city in one file, has a single level everywhere. Meshes of many separate triangles, such as leaves, cannot be simplified much
+* **Limits:** a mesh that covers a large area, such as a whole city in one file, has a single level everywhere
+
+### Grass, leaves, and other crowds of small pieces
+
+* **Problem:** Meshoptimizer merges neighbors, and the blades of a tuft of grass have none. It also only sees how far the planes of triangles move, so a blade could lose centimeters of its thin tip for an error of less than a millimeter
+* **Chosen:** the idea of [Cook et al. 2007](https://graphics.pixar.com/library/StochasticSimplification), made once when a mesh is loaded: simplify every piece by itself, then leave out more and more pieces, and widen the others so that the surface stays as large. Pieces that have grown together at the root are cut apart first
+* **Error:** the distance from every point to the simplified piece, and for a piece that is left out, the distance to the nearest one that stays. A thin piece counts for less, because it changes less of the picture. Kiln makes these levels and the usual ones, and keeps those that need fewer triangles over all distances
+* **Two sides:** a flat blade is two triangles with the same corners. They stay 1.5% of their width apart. With less, the depth of far blades is not exact enough and their backs show, and with more, one can see in between
+* **Cost:** a meadow of 70,000 tufts with 750 to 820 triangles each on a GTX 1080 at 1920x1080 went from 30 to 4.7 million triangles, and from 28.7 to 14.1 ms for the whole frame, together with what is below about landscapes and copies
+* **Limits:** grass gets 2 to 7% darker than with all triangles, the most at about 25 meters, because simple blades have thinner tips. Animated meshes do not get these levels
 
 ## Shaders of games
 
@@ -240,9 +250,12 @@ Against pictures that were drawn much larger and then made smaller, SSIM rises b
 ## Landscapes
 
 * **Considered:** quadtrees with morphing between levels ([CDLOD, Strugar 2010](https://github.com/fstrugar/CDLOD)), rings around the camera ([geometry clipmaps, Losasso and Hoppe 2004](https://www.hhoppe.com/geomclipmap.pdf)), and square parts with fixed levels and strips that hide the gaps between them (Ulrich 2002, described in this [tutorial](https://www.cs.cit.tum.de/fileadmin/w00cfj/cg/Research/Tutorials/Terrain.pdf))
-* **Chosen:** square parts of 64 by 64 squares with 4 levels each, chosen by distance. They are ordinary meshes, so culling, shadows, and light probes work without special code. A landscape of 2049 by 2049 points takes about 0.4 ms in the G-buffer and shadow maps on a GTX 1080
+* **Chosen:** square patches of 64 by 64 squares that all share the same triangles. The vertex shader reads their heights, 2 bytes per point, from one buffer. Patches come in 4 sizes, and each can leave out points, up to 15 of 16
+* **Which one:** for every patch, Kiln measures how far each version is from the real ground. The picture gets the simplest one that is off by less than 1.4 pixels at its worst point. Before, distance alone decided, and far ridges turned into saw teeth: Long Carry was 33.5 dB from a picture with all triangles, and is 51 dB now
+* **Cost:** one landscape of 4097 by 4097 points took 6.7 GB of memory and 5.2 seconds to load and draw 60 frames, and takes 0.22 GB and 1.3 seconds now. It takes 0.3 ms of CPU time per frame, and one of 1025 by 1025 takes 0.2 ms
 * **Layers:** the weights are sharpened by the brightness of each layer, so gravel sticks out of grass at the border. Far away, a second, larger and turned copy of the image hides the repetition
-* **Limits:** levels switch without morphing, and steep cliffs stretch their images
+* **Order:** the nearest things are drawn first, and land after everything else, so that hidden land is not shaded. With three landscapes behind each other, each pixel of land is shaded 1.2 times. It was 5.8 times before
+* **Limits:** patches switch without morphing, and steep cliffs stretch their images
 
 ## Water
 
@@ -403,6 +416,18 @@ Three grids with 3318 probes in place of one with 1700, moved out of walls and s
 | UHD Graphics 770 | 4.4 | 8.2 | 8.4 | 9.9 | 10.1 | 11.2 |
 
 A picture of the surroundings of one probe there went from about 1,000,000 vertices to 160,000 with simpler versions of the landscape and the trees. The light on the stage is there after 80 frames. Before, it was still changing after 600.
+
+Long Carry, a game with three landscapes of up to 4097 by 4097 points and 104,000 tufts of grass, and a meadow with 70,000 tufts, before and after landscapes read their heights, copies stay on the GPU, and grass has levels. At 1920x1080, in milliseconds for the whole frame:
+
+| Scene | GPU | GPU time | CPU time | Million triangles |
+|---|---|---|---|---|
+| Long Carry | GeForce GTX 1080 | 18.8 to 14.3 | 9.4 to 1.8 | 6.2 to 3.5 |
+| Long Carry | UHD Graphics 770 | 164 to 110 | 8.5 to 2.7 | |
+| Meadow | GeForce GTX 1080 | 28.7 to 14.1 | 17.8 to 1.8 | 30.0 to 4.7 |
+| Meadow | UHD Graphics 770 | 330 to 151 | 20.4 to 2.6 | |
+| Rally | GeForce GTX 1080 | 10.7 to 10.6 | 8.9 to 1.4 | 0.6 to 0.7 |
+
+Long Carry needed 12.6 GB of memory before, and needs 2.9 GB now.
 
 Tiles and depth bins for lights, small point lights without shadows on a floor with 60 boxes at 1920x1080, lighting pass:
 

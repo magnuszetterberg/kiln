@@ -354,8 +354,15 @@ const Physics::Impl::Triangles& Physics::Impl::triangles(const std::string& sour
         messages.push_back("a collider has no shape: " + model.error().message);
         return result;
     }
-    for (const Model::Part& part : model.value().parts) {
-        if (part.near == 0.0f) append(*part.geometry);
+    for (const Model::Part& part : model.value().parts) append(*part.geometry);
+    if (const Terrain* terrain = model.value().terrain.get()) {
+        // Only for a hull, which does not need every point.
+        const uint32_t step = std::max(terrain->points / 128, 1u);
+        for (uint32_t z = 0; z < terrain->points; z += step) {
+            for (uint32_t x = 0; x < terrain->points; x += step) {
+                result.corners.push_back(terrain->position(x, z));
+            }
+        }
     }
     return result;
 }

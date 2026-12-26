@@ -21,9 +21,8 @@ public:
     bool update(const std::optional<RenderScene::MirrorPlace>& place);
     using Draw = nvrhi::DrawIndexedIndirectArguments;
     // Adds the draws of this frame to those of the renderer, and to the instances that they use.
-    // Shown has a sphere around every instance, and whether mirrors see it.
-    void plan(const std::vector<SurroundingDraws::Surface>& surfaces,
-              const std::vector<Sphere>& spheres, const std::vector<float>& scales,
+    // Shown has whether mirrors see each instance.
+    void plan(const std::vector<SurroundingDraws::Surface>& surfaces, const InstanceList& instances,
               const std::vector<bool>& shown, std::vector<Draw>& draws,
               std::vector<uint32_t>& visible);
     void bind(const ProbeField& probes, const ProbeField::Resources& resources);

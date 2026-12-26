@@ -2,7 +2,6 @@
 
 #include "kiln/assets/copies.h"
 #include "kiln/assets/levels.h"
-#include "kiln/assets/terrain.h"
 
 #include <utility>
 
@@ -93,6 +92,7 @@ std::shared_ptr<const std::vector<glm::mat4>> AssetCache::copies(const std::stri
         auto places = std::make_shared<std::vector<glm::mat4>>();
         for (const Copy& copy : load_copies(file, problems)) places->push_back(copy.matrix());
         if (!problems.empty()) return problems.front();
+        sort_by_place(*places);
         return Places(std::move(places));
     };
     return shared(path, copies_[path], load, errors);
@@ -146,13 +146,10 @@ const AssetCache::LoadedModel* AssetCache::model(const std::string& path, const 
             report({loaded.error()}, entry.value != nullptr, errors);
         } else {
             if (!rig.empty() && rigs_[rig].value) apply_rig(loaded.value(), *rigs_[rig].value);
-            // Landscapes have their own levels, whose edges fit together.
-            if (!path.ends_with(kTerrainSuffix)) {
-                for (Model::Part& part : loaded.value().parts) {
-                    Geometry geometry = *part.geometry;
-                    add_levels(geometry);
-                    part.geometry = std::make_shared<Geometry>(std::move(geometry));
-                }
+            for (Model::Part& part : loaded.value().parts) {
+                Geometry geometry = *part.geometry;
+                add_levels(geometry);
+                part.geometry = std::make_shared<Geometry>(std::move(geometry));
             }
             entry.value = std::make_unique<LoadedModel>(LoadedModel{std::move(loaded.value()), 0});
             meshes_.clear();

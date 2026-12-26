@@ -22,7 +22,7 @@ Check every file of the project.
 
 `kiln inspect [scene|mesh file|sound file] [entity] [component]`
 
-List entities, or print one entity or component. Uses the main scene by default. Given a mesh file instead, print its size, triangles, and materials. Given a sound file, print its length and loudness.
+List entities, or print one entity or component. Uses the main scene by default. Given a mesh file instead, print its size, triangles, and materials, and the simpler versions that are drawn from far away, with how many meters they are off. Given a sound file, print its length and loudness.
 
 ### `kiln capture`
 

@@ -32,7 +32,7 @@ void main() {
     const Instance instance = instances[pair.x];
     const uint probe = pair.y / 6;
     const uint face = pair.y % 6;
-    const Vertex vertex = vertices[gl_VertexIndex];
+    const Vertex vertex = read_vertex(instance, gl_VertexIndex);
 
     const vec3 position = (instance.world * vec4(vertex.position_u.xyz, 1.0)).xyz;
     out_offset = position - probe_position(probe);

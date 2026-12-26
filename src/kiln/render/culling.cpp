@@ -49,6 +49,18 @@ bool can_see(const CullView& view, const Sphere& sphere) {
     return glm::dot(offset, offset) <= limit * limit;
 }
 
+bool can_see_any(const CullView& view, const Sphere& all, float largest) {
+    const float width = 2.0f * largest;
+    if (width < view.smallest) return false;
+    if (view.smallest_by_distance > 0.0f) {
+        const float nearest = glm::distance(all.center, view.eye) - all.radius;
+        if (nearest * view.smallest_by_distance > width) return false;
+    }
+    return std::all_of(view.planes.begin(), view.planes.end(), [&](const glm::vec4& plane) {
+        return glm::dot(glm::vec3(plane), all.center) + plane.w >= -all.radius;
+    });
+}
+
 uint32_t faces_that_see(glm::vec3 offset, float radius, float smallest) {
     if (radius < smallest * glm::length(offset)) return 0;
     uint32_t faces = 0;

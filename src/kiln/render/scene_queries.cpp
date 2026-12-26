@@ -50,12 +50,19 @@ glm::vec2 lens(const RenderScene& scene, glm::vec2 screen) {
 
 // Whether a line that starts at the origin of the box's space hits it before `limit`.
 bool hits_box(const Box& box, glm::vec3 origin, glm::vec3 direction, float limit) {
-    const glm::vec3 a = (box.low - origin) / direction;
-    const glm::vec3 b = (box.high - origin) / direction;
-    const glm::vec3 first = glm::min(a, b);
-    const glm::vec3 last = glm::max(a, b);
-    const float enter = std::max({first.x, first.y, first.z, 0.0f});
-    const float leave = std::min({last.x, last.y, last.z, limit});
+    float enter = 0.0f;
+    float leave = limit;
+    for (int axis = 0; axis < 3; ++axis) {
+        // Dividing by 0 has no answer for a line that runs along a side of the box.
+        if (direction[axis] == 0.0f) {
+            if (origin[axis] < box.low[axis] || origin[axis] > box.high[axis]) return false;
+            continue;
+        }
+        const float a = (box.low[axis] - origin[axis]) / direction[axis];
+        const float b = (box.high[axis] - origin[axis]) / direction[axis];
+        enter = std::max(enter, std::min(a, b));
+        leave = std::min(leave, std::max(a, b));
+    }
     return enter <= leave;
 }
 
@@ -77,6 +84,29 @@ std::optional<float> hit_triangle(glm::vec3 origin, glm::vec3 direction, glm::ve
     return distance > 0.0f ? std::optional(distance) : std::nullopt;
 }
 
+// Calls found with the place, mesh, and entity of everything that is not a landscape.
+template <typename Found>
+void for_each_mesh(const RenderScene& scene, Found found) {
+    for (const RenderScene::Instance& instance : scene.instances) {
+        found(instance.world, instance.mesh, instance.entity);
+    }
+    const glm::vec3 eye(scene.camera_world[3]);
+    for (const RenderScene::CopiedMesh& copies : scene.copies) {
+        for (const glm::mat4& place : *copies.places) {
+            const glm::mat4 world = copies.world * place;
+            if (copies.in_range(world[3], eye)) found(world, copies.mesh, copies.entity);
+        }
+    }
+}
+
+// Calls found with each of the smallest patches.
+template <typename Found>
+void for_each_patch(const Terrain& terrain, Found found) {
+    for (uint32_t z = 0; z < terrain.across(0); ++z) {
+        for (uint32_t x = 0; x < terrain.across(0); ++x) found(Terrain::Place{0, x, z});
+    }
+}
+
 }  // namespace
 
 std::vector<VisibleEntity> visible_entities(const RenderScene& scene, glm::vec2 screen) {
@@ -84,9 +114,8 @@ std::vector<VisibleEntity> visible_entities(const RenderScene& scene, glm::vec2 
     const glm::mat4 view = glm::inverse(scene.camera_world);
     const glm::vec2 scale = lens(scene, screen);
     std::map<Entity, VisibleEntity> found;
-    for (const RenderScene::Instance& instance : scene.instances) {
-        const Box& box = shapes.box(instance.mesh);
-        const glm::mat4 to_view = view * instance.world;
+    const auto look_at = [&](const glm::mat4& world, const Box& box, Entity entity) {
+        const glm::mat4 to_view = view * world;
         glm::vec3 corners[8];
         for (size_t i = 0; i < 8; ++i) {
             const glm::vec3 corner((i & 1) != 0 ? box.high.x : box.low.x,
@@ -115,15 +144,24 @@ std::vector<VisibleEntity> visible_entities(const RenderScene& scene, glm::vec2 
         }
         low = glm::max(low, glm::vec2(0.0f));
         high = glm::min(high, screen);
-        if (low.x >= high.x || low.y >= high.y) continue;
+        if (low.x >= high.x || low.y >= high.y) return;
         const float distance =
             glm::length(glm::vec3(to_view * glm::vec4((box.low + box.high) * 0.5f, 1.0f)));
-        if (distance > scene.camera.far_plane + glm::length(box.high - box.low)) continue;
+        if (distance > scene.camera.far_plane + glm::length(box.high - box.low)) return;
         const auto [entry, added] =
-            found.try_emplace(instance.entity, VisibleEntity{instance.entity, low, high, distance});
+            found.try_emplace(entity, VisibleEntity{entity, low, high, distance});
         entry->second.low = glm::min(entry->second.low, low);
         entry->second.high = glm::max(entry->second.high, high);
         entry->second.distance = std::min(entry->second.distance, distance);
+    };
+    for_each_mesh(scene, [&](const glm::mat4& world, uint32_t mesh, Entity entity) {
+        look_at(world, shapes.box(mesh), entity);
+    });
+    for (const RenderScene::Ground& ground : scene.grounds) {
+        for_each_patch(*ground.terrain, [&](const Terrain::Place& place) {
+            const Terrain::Box box = ground.terrain->box(place);
+            look_at(ground.world, {box.low, box.high}, ground.entity);
+        });
     }
     std::vector<VisibleEntity> result;
     for (const auto& [entity, visible] : found) result.push_back(visible);
@@ -142,23 +180,50 @@ std::optional<PickedEntity> pick_entity(const RenderScene& scene, glm::vec2 scre
                                                glm::vec3(place / lens(scene, screen), -1.0f));
     std::optional<PickedEntity> nearest;
     float limit = scene.camera.far_plane;
-    for (const RenderScene::Instance& instance : scene.instances) {
-        // In the space of the mesh, distances along the line stay the same if the direction keeps
-        // its changed length.
-        const glm::mat4 inverse = glm::inverse(instance.world);
-        const glm::vec3 from(inverse * glm::vec4(eye, 1.0f));
-        const glm::vec3 along = glm::mat3(inverse) * direction;
-        if (!hits_box(shapes.box(instance.mesh), from, along, limit)) continue;
-        const Geometry& geometry = shapes.geometry(instance.mesh);
+    // Where the line is in the space of something. Distances along it stay the same if the
+    // direction keeps its changed length.
+    const auto line_in = [&](const glm::mat4& world) {
+        const glm::mat4 inverse = glm::inverse(world);
+        return std::pair(glm::vec3(inverse * glm::vec4(eye, 1.0f)), glm::mat3(inverse) * direction);
+    };
+    const auto keep = [&](std::optional<float> distance, Entity entity) {
+        if (!distance || *distance >= limit) return;
+        limit = *distance;
+        nearest = PickedEntity{entity, eye + direction * limit, limit};
+    };
+    for_each_mesh(scene, [&](const glm::mat4& world, uint32_t mesh, Entity entity) {
+        const auto [from, along] = line_in(world);
+        if (!hits_box(shapes.box(mesh), from, along, limit)) return;
+        const Geometry& geometry = shapes.geometry(mesh);
         for (size_t i = 0; i + 2 < geometry.indices.size(); i += 3) {
             const auto corner = [&](size_t k) {
                 return geometry.vertices[geometry.indices[i + k]].position;
             };
-            const auto distance = hit_triangle(from, along, corner(0), corner(1), corner(2));
-            if (!distance || *distance >= limit) continue;
-            limit = *distance;
-            nearest = PickedEntity{instance.entity, eye + direction * limit, limit};
+            keep(hit_triangle(from, along, corner(0), corner(1), corner(2)), entity);
         }
+    });
+    for (const RenderScene::Ground& ground : scene.grounds) {
+        const auto line = line_in(ground.world);
+        const Terrain& terrain = *ground.terrain;
+        for_each_patch(terrain, [&](const Terrain::Place& patch) {
+            const auto& [from, along] = line;
+            const Terrain::Box box = terrain.box(patch);
+            if (!hits_box({box.low, box.high}, from, along, limit)) return;
+            const uint32_t last = terrain.points - 1;
+            constexpr uint32_t kSquares = Terrain::kPatchSquares;
+            for (uint32_t z = patch.z * kSquares; z < std::min((patch.z + 1) * kSquares, last);
+                 ++z) {
+                for (uint32_t x = patch.x * kSquares; x < std::min((patch.x + 1) * kSquares, last);
+                     ++x) {
+                    const glm::vec3 a = terrain.position(x, z);
+                    const glm::vec3 b = terrain.position(x + 1, z + 1);
+                    keep(hit_triangle(from, along, a, terrain.position(x, z + 1), b),
+                         ground.entity);
+                    keep(hit_triangle(from, along, a, b, terrain.position(x + 1, z)),
+                         ground.entity);
+                }
+            }
+        });
     }
     return nearest;
 }

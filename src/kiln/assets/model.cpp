@@ -17,7 +17,6 @@
 #include <utility>
 
 #include "kiln/assets/tangents.h"
-#include "kiln/assets/terrain.h"
 #include "kiln/core/text.h"
 
 namespace kiln {
@@ -914,9 +913,12 @@ void apply_rig(Model& model, const Rig& rig) {
 
 Result<Model> load_project_model(const fs::path& root, const std::string& path, bool with_images) {
     if (!path.ends_with(kTerrainSuffix)) return load_model(root / path, with_images);
-    const Result<Terrain> terrain = load_terrain(root, root / path);
+    Result<Terrain> terrain = load_terrain(root, root / path);
     if (!terrain.ok()) return terrain.error();
-    return make_terrain_model(terrain.value());
+    Model model;
+    model.terrain = std::make_shared<Terrain>(std::move(terrain.value()));
+    model.materials.emplace_back();
+    return model;
 }
 
 Result<Model> load_model(const fs::path& path, bool with_images) {

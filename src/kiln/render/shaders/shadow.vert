@@ -12,8 +12,8 @@
 layout(push_constant) uniform Push { uint view; } push;
 
 void main() {
-    const Vertex vertex = vertices[gl_VertexIndex];
     const Instance instance = instances[visible[gl_InstanceIndex]];
+    const Vertex vertex = read_vertex(instance, gl_VertexIndex);
     vec3 position = (instance.world * vec4(vertex.position_u.xyz, 1.0)).xyz;
 #ifdef CUSTOM_VERTEX
     vec3 normal = normalize(mat3(instance.world) * vertex.normal_v.xyz);

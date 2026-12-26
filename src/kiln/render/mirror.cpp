@@ -25,7 +25,8 @@ LiveMirror::LiveMirror(nvrhi::IDevice* device, nvrhi::IBindingLayout* material_i
     layout.bindings = {Item::VolatileConstantBuffer(0), Item::StructuredBuffer_SRV(0),
                        Item::StructuredBuffer_SRV(1),   Item::StructuredBuffer_SRV(2),
                        Item::StructuredBuffer_SRV(3),   Item::Texture_SRV(4),
-                       Item::StructuredBuffer_SRV(5),   Item::StructuredBuffer_SRV(6)};
+                       Item::StructuredBuffer_SRV(5),   Item::StructuredBuffer_SRV(6),
+                       Item::StructuredBuffer_SRV(7)};
     for (uint32_t slot = 8; slot <= 13; ++slot) layout.bindings.push_back(Item::Texture_SRV(slot));
     layout.bindings.push_back(Item::Texture_SRV(22));
     layout.bindings.push_back(Item::Texture_SRV(29));
@@ -86,16 +87,15 @@ bool LiveMirror::update(const std::optional<RenderScene::MirrorPlace>& place) {
 }
 
 void LiveMirror::plan(const std::vector<SurroundingDraws::Surface>& surfaces,
-                      const std::vector<Sphere>& spheres, const std::vector<float>& scales,
-                      const std::vector<bool>& shown, std::vector<Draw>& draws,
-                      std::vector<uint32_t>& visible) {
+                      const InstanceList& instances, const std::vector<bool>& shown,
+                      std::vector<Draw>& draws, std::vector<uint32_t>& visible) {
     first_draw_ = static_cast<uint32_t>(draws.size());
     draw_count_ = 0;
     if (!place_) return;
     // Two thirds of a pixel.
     const float error = 1.3f / static_cast<float>(size_);
-    SurroundingDraws pictures(surfaces, spheres, scales, {kSmallest, error, 0.0f});
-    pictures.add(place_->position, 0, &shown);
+    SurroundingDraws pictures(surfaces, instances, shown, {kSmallest, error, 0.0f});
+    pictures.add(place_->position, 0);
     pictures.write(draws, visible);
     draw_count_ = static_cast<uint32_t>(draws.size()) - first_draw_;
 }
@@ -112,6 +112,7 @@ void LiveMirror::bind(const ProbeField& probes, const ProbeField::Resources& r) 
                      Item::Texture_SRV(4, r.shadow_maps),
                      Item::StructuredBuffer_SRV(5, r.shadow_views),
                      Item::StructuredBuffer_SRV(6, r.visible),
+                     Item::StructuredBuffer_SRV(7, r.heights),
                      Item::Texture_SRV(8, r.sky_background),
                      Item::Texture_SRV(9, r.sky_reflection),
                      Item::Texture_SRV(10, r.sky_diffuse),

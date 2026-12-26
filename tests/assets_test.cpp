@@ -13,6 +13,7 @@
 #include <utility>
 
 #include "kiln/assets/asset_cache.h"
+#include "kiln/assets/copies.h"
 #include "kiln/assets/levels.h"
 #include "kiln/assets/model.h"
 #include "kiln/assets/sky.h"
@@ -21,6 +22,7 @@
 #include "kiln/core/text.h"
 #include "kiln/render/image_io.h"
 #include "kiln/render/render_scene.h"
+#include "kiln/render/scene_queries.h"
 #include "kiln/scene/project.h"
 #include "temp_folder.h"
 
@@ -463,6 +465,26 @@ TEST_CASE("validation finds wrong files with copies, and copies that would have 
     CHECK(validate(R"({"copies": []})", R"("collider": {}, "rigid_body": {}, )").size() == 1);
 }
 
+TEST_CASE("places that are close together are next to each other") {
+    std::vector<glm::mat4> places;
+    for (int i = 0; i < 4096; ++i) {
+        // Every place in a square, in an order that jumps around.
+        const int at = i * 1571 % 4096;
+        places.push_back(glm::translate(glm::mat4(1.0f), glm::vec3(at % 64, 0, at / 64)));
+    }
+    kiln::sort_by_place(places);
+    REQUIRE(places.size() == 4096);
+    for (size_t first = 0; first < places.size(); first += 64) {
+        glm::vec3 low(INFINITY);
+        glm::vec3 high(-INFINITY);
+        for (size_t i = first; i < first + 64; ++i) {
+            low = glm::min(low, glm::vec3(places[i][3]));
+            high = glm::max(high, glm::vec3(places[i][3]));
+        }
+        CHECK(glm::distance(low, high) < 16.0f);
+    }
+}
+
 TEST_CASE("the picture has copies at their places, but nothing hidden, too far, or turned off") {
     const TempFolder folder;
     const auto write = [&](const std::string& name, const std::string& content) {
@@ -488,10 +510,21 @@ TEST_CASE("the picture has copies at their places, but nothing hidden, too far, 
         kiln::extract_render_scene(*world, assets, ui, glm::vec2(100), errors);
     CHECK(errors.empty());
     CHECK(scene.lights.size() == 1);
-    REQUIRE(scene.instances.size() == 1);
-    CHECK(scene.instances[0].world[3] == glm::vec4(0, 1, -5, 1));
-    CHECK(glm::length(scene.instances[0].world[0]) == doctest::Approx(2.0f));
-    CHECK(scene.instances[0].world[0].z == doctest::Approx(-2.0f));
+    CHECK(scene.instances.empty());
+    REQUIRE(scene.copies.size() == 1);
+    const kiln::RenderScene::CopiedMesh& trees = scene.copies[0];
+    std::vector<glm::mat4> shown;
+    for (const glm::mat4& place : *trees.places) {
+        const glm::mat4 tree = trees.world * place;
+        if (trees.in_range(tree[3], scene.camera_world[3])) shown.push_back(tree);
+    }
+    REQUIRE(shown.size() == 1);
+    CHECK(shown[0][3] == glm::vec4(0, 1, -5, 1));
+    CHECK(glm::length(shown[0][0]) == doctest::Approx(2.0f));
+    CHECK(shown[0][0].z == doctest::Approx(-2.0f));
+    const auto visible = kiln::visible_entities(scene, glm::vec2(100));
+    REQUIRE(visible.size() == 1);
+    CHECK(visible[0].distance == doctest::Approx(std::hypot(15.0f, 1.0f)));
 }
 
 TEST_CASE("a split picture has different things and another camera on the left") {
@@ -546,7 +579,7 @@ TEST_CASE("a split picture has different things and another camera on the left")
     CHECK(errors[0].message.find("both") != std::string::npos);
 }
 
-TEST_CASE("a terrain follows its image at every level of detail") {
+TEST_CASE("the patches of a landscape cover it once, with fewer points far away") {
     const TempFolder folder;
     const auto write = [&](const std::string& name, const std::string& content) {
         REQUIRE_FALSE(kiln::write_file(folder.path / name, content));
@@ -566,37 +599,91 @@ TEST_CASE("a terrain follows its image at every level of detail") {
     write("hill.terrain.json", R"({"heights": "heights.png", "size": [198, 255, 99]})");
     const auto model = kiln::load_project_model(folder.path, "hill.terrain.json");
     if (!model.ok()) FAIL(kiln::to_string(model.error()));
-    CHECK(model.value().parts.size() == 4 * 4);
-    float highest = 0.0f;
-    for (const kiln::Model::Part& part : model.value().parts) {
-        CHECK(part.near < part.far);
-        for (const kiln::Vertex& vertex : part.geometry->vertices) {
-            // Every 2 meters it gets 2 meters higher. The strips at the edges hang below that.
-            CHECK(vertex.position.y <= vertex.position.x + 99.0f + 0.01f);
-            highest = std::max(highest, vertex.position.y);
-            CHECK(vertex.normal.x == doctest::Approx(-std::sqrt(0.5f)).epsilon(0.001));
-            CHECK(vertex.normal.y == doctest::Approx(std::sqrt(0.5f)).epsilon(0.001));
-        }
-        const std::vector<kiln::Vertex>& vertices = part.geometry->vertices;
-        for (size_t i = 0; i + 2 < part.geometry->indices.size(); i += 3) {
-            const uint32_t* corner = &part.geometry->indices[i];
-            const glm::vec3 a = vertices[corner[0]].position;
-            const glm::vec3 up =
-                glm::cross(vertices[corner[1]].position - a, vertices[corner[2]].position - a);
-            CHECK(up.y >= -0.001f);
-        }
-    }
-    CHECK(highest == doctest::Approx(198.0f));
+    CHECK(model.value().parts.empty());
+    REQUIRE(model.value().terrain != nullptr);
+    const kiln::Terrain& terrain = *model.value().terrain;
+    CHECK(terrain.points == kPoints);
+    // Every 2 meters it gets 2 meters higher.
+    CHECK(terrain.position(0, 0).x == doctest::Approx(-99.0f));
+    CHECK(terrain.position(99, 0).x == doctest::Approx(99.0f));
+    CHECK(terrain.height(99, 7) == doctest::Approx(198.0f));
+    CHECK(terrain.across(0) == 2);
+    CHECK(terrain.across(1) == 1);
+    CHECK(terrain.patch({0, 1, 1}).low == doctest::Approx(128.0f));
+    CHECK(terrain.patch({0, 1, 1}).high == doctest::Approx(198.0f));
     // A slope is flat, so its simpler versions fit exactly, apart from the light on it.
-    const std::vector<kiln::Geometry::Level>& levels = model.value().parts[0].geometry->levels;
-    REQUIRE(levels.size() == 4);
-    CHECK(levels[0].indices.size() == 32 * 32 * 6);
-    CHECK(levels[0].error == doctest::Approx(0.1f * 2.0f * 2.0f));
+    CHECK(terrain.patch({0, 0, 0}).errors[0] == 0.0f);
+    CHECK(terrain.patch({0, 0, 0}).errors[1] == doctest::Approx(0.1f * 2.0f * 2.0f));
+    CHECK(terrain.patch({1, 0, 0}).errors[0] == doctest::Approx(0.1f * 2.0f * 2.0f));
+    CHECK(terrain.patch({0, 0, 0}).errors[3] == doctest::Approx(0.1f * 8.0f * 2.0f));
+    CHECK(terrain.patch({1, 0, 0}).errors[2] == doctest::Approx(0.1f * 8.0f * 2.0f));
+
+    const auto covered = [&](glm::vec3 eye) {
+        std::vector<int> times(size_t{kPoints - 1} * (kPoints - 1), 0);
+        for (const kiln::Terrain::Place& place : terrain.choose_patches({eye, eye}, 0.001f)) {
+            const uint32_t width = kiln::Terrain::kPatchSquares << place.size;
+            for (uint32_t z = place.z * width; z < std::min((place.z + 1) * width, 99u); ++z) {
+                for (uint32_t x = place.x * width; x < std::min((place.x + 1) * width, 99u); ++x) {
+                    ++times[z * 99 + x];
+                }
+            }
+        }
+        return std::all_of(times.begin(), times.end(), [](int count) { return count == 1; });
+    };
+    CHECK(terrain.choose_patches({glm::vec3(0.0f), glm::vec3(0.0f)}, 0.001f).size() == 4);
+    CHECK(covered(glm::vec3(0.0f)));
+    const glm::vec3 far(5000.0f, 0.0f, 0.0f);
+    CHECK(terrain.choose_patches({far, far}, 0.001f).size() == 1);
+    CHECK(covered(far));
+
+    // A sharp ridge between the points of the larger patches needs all points, a plain does not.
+    kiln::Terrain ridge;
+    ridge.points = 1025;
+    ridge.size = glm::vec3(1024.0f, 100.0f, 1024.0f);
+    ridge.heights.assign(size_t{1025} * 1025, 0);
+    for (size_t x = 0; x < 1025; ++x) ridge.heights[size_t{33} * 1025 + x] = 65535;
+    kiln::measure_patches(ridge);
+    CHECK(ridge.patch({0, 3, 0}).errors[1] == doctest::Approx(100.0f));
+    CHECK(ridge.patch({3, 0, 0}).errors[0] == doctest::Approx(100.0f));
+    CHECK(ridge.patch({3, 0, 1}).errors[4] == doctest::Approx(0.1f * 128.0f));
+    for (const kiln::Terrain::Place& place : ridge.choose_patches({far, far}, 0.001f)) {
+        CHECK((place.size == 0 || place.z > 0));
+    }
 
     write("wide.terrain.json", R"({"heights": "missing.png"})");
     CHECK_FALSE(kiln::load_project_model(folder.path, "wide.terrain.json").ok());
     write("wide.terrain.json", R"({"size": [1, 1, 1]})");
     CHECK_FALSE(kiln::load_project_model(folder.path, "wide.terrain.json").ok());
+}
+
+TEST_CASE("the triangles of patches face up, and strips hang from all of their edges") {
+    const kiln::Geometry patch = kiln::make_patch_triangles();
+    constexpr uint32_t kRow = kiln::Terrain::kPatchSquares + 1;
+    CHECK(patch.indices.size() == (64 * 64 + 4 * 64) * 6);
+    REQUIRE(patch.levels.size() == kiln::Terrain::kSimplerPatches);
+    CHECK(patch.levels[0].indices.size() == (32 * 32 + 4 * 32) * 6);
+    // As the vertex shader places them.
+    const auto place = [&](uint32_t number) {
+        if (number < kRow * kRow) return glm::vec3(number % kRow, 0, number / kRow);
+        const uint32_t along = number % kRow;
+        const glm::vec3 lower[] = {
+            {along, -1, 64}, {along, -1, 0}, {0, -1, along}, {64, -1, along}};
+        return lower[number / kRow - kRow];
+    };
+    std::vector<const std::vector<uint32_t>*> versions = {&patch.indices};
+    for (const kiln::Geometry::Level& level : patch.levels) versions.push_back(&level.indices);
+    for (const std::vector<uint32_t>* indices : versions) {
+        float up = 0.0f;
+        for (size_t i = 0; i < indices->size(); i += 3) {
+            const glm::vec3 a = place((*indices)[i]);
+            const glm::vec3 b = place((*indices)[i + 1]);
+            const glm::vec3 c = place((*indices)[i + 2]);
+            const glm::vec3 facing = glm::cross(b - a, c - a);
+            up += 0.5f * facing.y;
+            if (facing.y == 0.0f) CHECK(glm::dot(facing, (a + b + c) / 3.0f - 32.0f) > 0.0f);
+        }
+        CHECK(up == doctest::Approx(64.0f * 64.0f));
+    }
 }
 
 TEST_CASE("validation checks the layers of materials") {
@@ -663,6 +750,71 @@ TEST_CASE("simpler versions of a mesh keep its shape") {
     kiln::add_levels(needles);
     REQUIRE(!needles.levels.empty());
     CHECK(needles.levels[0].indices.size() < 600 * 3 / 2);
+}
+
+TEST_CASE("simpler versions of a tuft of grass have fewer, wider blades") {
+    // 100 bent blades, each a flat strip of 10 triangles that gets narrower.
+    kiln::Geometry tuft;
+    constexpr float kWidth = 0.006f;
+    for (int blade = 0; blade < 100; ++blade) {
+        const glm::vec3 root(static_cast<float>(blade % 10) * 0.05f, 0.0f,
+                             static_cast<float>(blade / 10) * 0.05f);
+        const float turn = static_cast<float>(blade) * 2.4f;
+        const glm::vec3 side(std::cos(turn), 0.0f, std::sin(turn));
+        const glm::vec3 front(-side.z, 0.0f, side.x);
+        const uint32_t first = static_cast<uint32_t>(tuft.vertices.size());
+        for (uint32_t i = 0; i < 12; ++i) {
+            const float up = static_cast<float>(i / 2) / 5.0f;
+            const float width = kWidth * (1.0f - 0.8f * up) * (i % 2 == 0 ? -0.5f : 0.5f);
+            kiln::Vertex vertex;
+            vertex.position =
+                root + side * width + glm::vec3(0, 0.4f * up, 0) + front * 0.1f * up * up;
+            vertex.normal = front;
+            tuft.vertices.push_back(vertex);
+            if (i < 2) continue;
+            const uint32_t a = first + i;
+            if (i % 2 == 0) tuft.indices.insert(tuft.indices.end(), {a - 2, a - 1, a});
+            if (i % 2 == 1) tuft.indices.insert(tuft.indices.end(), {a - 1, a - 2, a});
+        }
+    }
+    const auto area = [&](const std::vector<uint32_t>& indices) {
+        const auto place = [&](uint32_t index) {
+            return index < tuft.vertices.size()
+                       ? tuft.vertices[index].position
+                       : tuft.level_vertices[index - tuft.vertices.size()].position;
+        };
+        float total = 0.0f;
+        for (size_t i = 0; i < indices.size(); i += 3) {
+            const glm::vec3 a = place(indices[i]);
+            total += 0.5f *
+                     glm::length(glm::cross(place(indices[i + 1]) - a, place(indices[i + 2]) - a));
+        }
+        return total;
+    };
+    const float whole = area(tuft.indices);
+    kiln::add_levels(tuft);
+    REQUIRE(tuft.levels.size() >= 3);
+    // A few millimeters off, blades only lose their joints. All of them are still there.
+    CHECK(tuft.levels[0].error < kWidth);
+    CHECK(tuft.levels[0].indices.size() <= 100 * 3 * 7);
+    CHECK(tuft.levels[0].indices.size() >= 100 * 3);
+    // 5 centimeters off, which is a pixel at 50 meters, most of them are gone.
+    size_t left = tuft.indices.size();
+    for (const kiln::Geometry::Level& level : tuft.levels) {
+        CHECK(level.indices.size() < left);
+        if (level.error < 0.05f) left = level.indices.size();
+        CHECK(area(level.indices) == doctest::Approx(whole).epsilon(0.15));
+    }
+    CHECK(left <= 100 * 3);
+    // As tall as before, so that wind moves it in the same way.
+    for (const kiln::Vertex& vertex : tuft.level_vertices) {
+        CHECK(vertex.position.y > -0.03f);
+        CHECK(vertex.position.y < 0.43f);
+    }
+    // Nothing moves new vertices with a skeleton.
+    tuft.skin.resize(tuft.vertices.size());
+    kiln::add_levels(tuft);
+    CHECK(tuft.level_vertices.empty());
 }
 
 TEST_CASE("the sun rises in the east, and is red when it is low") {

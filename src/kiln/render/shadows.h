@@ -10,6 +10,8 @@ namespace kiln {
 struct Bounds {
     glm::vec3 low{0.0f};
     glm::vec3 high{0.0f};
+
+    bool operator==(const Bounds&) const = default;
 };
 
 // One shadow map to draw. Matches the ShadowView struct in shadows.glsl.

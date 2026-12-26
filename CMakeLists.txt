@@ -126,6 +126,7 @@ add_library(kiln STATIC
     src/kiln/assets/clip.cpp
     src/kiln/assets/waves.cpp
     src/kiln/assets/copies.cpp
+    src/kiln/assets/crowds.cpp
     src/kiln/assets/custom_shader.cpp
     src/kiln/assets/geometry.cpp
     src/kiln/assets/levels.cpp
@@ -143,6 +144,7 @@ add_library(kiln STATIC
     src/kiln/cli/render_commands.cpp
     src/kiln/core/input_names.cpp
     src/kiln/core/json.cpp
+    src/kiln/core/parallel.cpp
     src/kiln/core/text.cpp
     src/kiln/core/xml.cpp
     src/kiln/render/compute_pass.cpp
@@ -168,6 +170,7 @@ add_library(kiln STATIC
     src/kiln/render/shadows.cpp
     src/kiln/render/sky_maps.cpp
     src/kiln/render/sky_painter.cpp
+    src/kiln/render/instance_list.cpp
     src/kiln/render/swarms.cpp
     src/kiln/render/surroundings.cpp
     src/kiln/render/vulkan_dispatcher.cpp

@@ -31,6 +31,35 @@ struct RenderScene {
         bool decals = true;  // whether they can be on it
         int mirror = -1;     // index into mirrors of the one that this is a part of
     };
+    // A mesh at many places that stand still.
+    struct CopiedMesh {
+        glm::mat4 world{1.0f};
+        std::shared_ptr<const std::vector<glm::mat4>> places;  // relative to world
+        uint32_t mesh = 0;
+        uint32_t material = 0;
+        bool casts_shadows = true;
+        // Only those within these distances from the camera are drawn. 0 is no limit.
+        float min_distance = 0.0f;
+        float max_distance = 0.0f;
+        Entity entity = {};
+        bool decals = true;
+        int mirror = -1;
+
+        bool in_range(glm::vec3 place, glm::vec3 eye) const {
+            const float distance = glm::distance(place, eye);
+            return distance >= min_distance && (max_distance == 0.0f || distance < max_distance);
+        }
+    };
+    struct Ground {
+        glm::mat4 world{1.0f};
+        std::shared_ptr<const Terrain> terrain;
+        uint32_t material = 0;
+        bool casts_shadows = true;
+        uint64_t id = 0;
+        Entity entity = {};
+        bool decals = true;
+        int mirror = -1;
+    };
     struct LightSource {
         Light light;
         glm::vec3 position{0.0f};
@@ -112,6 +141,8 @@ struct RenderScene {
     std::optional<Comparison> comparison;
     bool draws_all = false;  // also what is hidden, and all triangles of what is far away
     std::vector<Instance> instances;
+    std::vector<CopiedMesh> copies;
+    std::vector<Ground> grounds;
     std::vector<std::shared_ptr<const Geometry>> meshes;
     std::vector<TexturedMaterial> materials;
     std::vector<LightSource> lights;

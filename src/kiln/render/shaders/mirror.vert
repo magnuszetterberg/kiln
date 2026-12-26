@@ -25,7 +25,7 @@ const float kNear = 0.001;
 void main() {
     const uvec2 pair = seen[gl_InstanceIndex];
     const Instance instance = instances[pair.x];
-    const Vertex vertex = vertices[gl_VertexIndex];
+    const Vertex vertex = read_vertex(instance, gl_VertexIndex);
     out_offset = (instance.world * vec4(vertex.position_u.xyz, 1.0)).xyz - frame.mirror.xyz;
     const mat3 m = mat3(instance.world);
     const mat3 cofactor = mat3(cross(m[1], m[2]), cross(m[2], m[0]), cross(m[0], m[1]));

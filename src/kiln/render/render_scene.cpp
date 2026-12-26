@@ -158,24 +158,21 @@ RenderScene extract_side(const World& world, AssetCache& assets, PictureSide sid
     scene.meshes = assets.meshes();
 
     const std::vector<std::string>& builtin = builtin_meshes();
+    const glm::vec3 eye(scene.camera_world[3]);
     std::map<const AssetCache::LoadedModel*, uint32_t> model_materials;
     for (const Entity entity : shown.with<Mesh>()) {
         const Mesh& mesh = *world.get<Mesh>(entity);
         // Its files were loaded above all the same, so that showing it later causes no pause.
         if (!mesh.visible) continue;
         const glm::mat4 matrix = world.world_matrix(entity);
-        const auto in_range = [&](const glm::mat4& place) {
-            const float distance =
-                glm::distance(glm::vec3(place[3]), glm::vec3(scene.camera_world[3]));
-            return distance >= mesh.min_distance &&
-                   (mesh.max_distance == 0.0f || distance < mesh.max_distance);
-        };
         std::shared_ptr<const std::vector<glm::mat4>> copies;
         if (!mesh.copies.empty()) {
             copies = assets.copies(mesh.copies, errors);
             if (copies == nullptr) continue;
-        } else if (!in_range(matrix)) {
-            continue;
+        } else {
+            const float distance = glm::distance(glm::vec3(matrix[3]), eye);
+            if (distance < mesh.min_distance) continue;
+            if (mesh.max_distance > 0.0f && distance >= mesh.max_distance) continue;
         }
         uint32_t material = materials.at(mesh.material);
         if (!mesh.parameters.empty() && scene.materials[material].custom) {
@@ -195,12 +192,9 @@ RenderScene extract_side(const World& world, AssetCache& assets, PictureSide sid
                 scene.instances.push_back(std::move(instance));
                 return;
             }
-            // Copies stand still, so nobody needs to tell them apart.
-            instance.id = 0;
-            for (const glm::mat4& copy : *copies) {
-                instance.world = matrix * copy;
-                if (in_range(instance.world)) scene.instances.push_back(instance);
-            }
+            scene.copies.push_back({matrix, copies, instance.mesh, instance.material,
+                                    mesh.casts_shadows, mesh.min_distance, mesh.max_distance,
+                                    entity, mesh.decals, mirror});
         };
         // Bits 0 to 15 count the parts of the mesh. Bit 63 keeps the first entity from being 0.
         uint64_t id = uint64_t{1} << 63 | uint64_t{entity.generation & 0x7FFF} << 48 |
@@ -220,15 +214,18 @@ RenderScene extract_side(const World& world, AssetCache& assets, PictureSide sid
             scene.materials.insert(scene.materials.end(), own.begin(), own.end());
         }
         uint32_t index = static_cast<uint32_t>(builtin.size()) + loaded->first_mesh;
+        if (loaded->model.terrain != nullptr) {
+            const std::vector<glm::mat4> once = {glm::mat4(1.0f)};
+            for (const glm::mat4& copy : copies == nullptr ? once : *copies) {
+                scene.grounds.push_back({matrix * copy, loaded->model.terrain,
+                                         mesh.material.empty() ? own_materials->second : material,
+                                         mesh.casts_shadows, copies == nullptr ? id : 0, entity,
+                                         mesh.decals, mirror});
+            }
+            continue;
+        }
         const World::Pose pose = world.pose(entity);
         for (const Model::Part& part : loaded->model.parts) {
-            const float distance = glm::distance(glm::vec3(matrix * glm::vec4(part.center, 1.0f)),
-                                                 glm::vec3(scene.camera_world[3]));
-            if (distance < part.near || distance >= part.far) {
-                ++index;
-                ++id;
-                continue;
-            }
             add({matrix, index++,
                  mesh.material.empty() ? own_materials->second + part.material : material,
                  mesh.casts_shadows, id++, part.geometry->skin.empty() ? nullptr : pose});

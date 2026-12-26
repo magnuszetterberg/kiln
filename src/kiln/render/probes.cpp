@@ -41,9 +41,7 @@ constexpr float kHalfAsOften = 4.0f;
 constexpr float kKeep = 0.5f;
 // Things that look smaller than this are left out: radius by distance. A pixel is 0.17 wide.
 constexpr float kSmallest = 0.08f;
-// And simpler meshes are used if they are wrong by less than this.
-constexpr float kSmallestError = 0.05f;
-// Or by less than this in meters, such as the landscape under a house.
+// Simpler meshes can always be wrong by this much in meters, such as the landscape under a house.
 constexpr float kCloseError = 0.25f;
 // While a game runs, pictures are only taken again after something that looks at least this large
 // has moved this far, both by distance.
@@ -99,15 +97,12 @@ ProbeField::ProbeField(nvrhi::IDevice* device, nvrhi::IBindingLayout* material_i
     };
     nvrhi::BindingLayoutDesc layout;
     layout.visibility = nvrhi::ShaderType::AllGraphics;
-    layout.bindings = {Item::VolatileConstantBuffer(0),
-                       Item::PushConstants(1, sizeof(CaptureConstants)),
-                       Item::StructuredBuffer_SRV(0),
-                       Item::StructuredBuffer_SRV(1),
-                       Item::StructuredBuffer_SRV(2),
-                       Item::StructuredBuffer_SRV(6),
-                       Item::Texture_SRV(22),
-                       Item::StructuredBuffer_SRV(23),
-                       Item::Sampler(0)};
+    layout.bindings = {
+        Item::VolatileConstantBuffer(0), Item::PushConstants(1, sizeof(CaptureConstants)),
+        Item::StructuredBuffer_SRV(0),   Item::StructuredBuffer_SRV(1),
+        Item::StructuredBuffer_SRV(2),   Item::StructuredBuffer_SRV(6),
+        Item::StructuredBuffer_SRV(7),   Item::Texture_SRV(22),
+        Item::StructuredBuffer_SRV(23),  Item::Sampler(0)};
     capture_layout_ = device->createBindingLayout(layout);
     nvrhi::GraphicsPipelineDesc capture;
     capture.VS = make_shader(shaders::probe_capture_vert(), nvrhi::ShaderType::Vertex);
@@ -398,17 +393,34 @@ glm::vec3 ProbeField::position(uint32_t probe) const {
     return grid.origin + glm::vec3(cell) * grid.spacing;
 }
 
-void ProbeField::plan(const std::vector<Surface>& surfaces, const std::vector<Sphere>& spheres,
-                      const std::vector<float>& scales, glm::vec3 eye, bool hurry,
+bool ProbeField::sees(const std::vector<RenderScene::ProbeVolume>& volumes, const Sphere& sphere,
+                      float largest) {
+    return std::any_of(volumes.begin(), volumes.end(), [&](const auto& volume) {
+        // Probes can move to the next one, but not farther.
+        const glm::vec3 half_size = volume.size * 0.5f + 2.0f * make_grid(volume).spacing;
+        const glm::vec3 nearest =
+            glm::clamp(sphere.center, volume.center - half_size, volume.center + half_size);
+        const float away = glm::distance(sphere.center, nearest) - sphere.radius;
+        return away * kSmallest <= largest;
+    });
+}
+
+void ProbeField::plan(const std::vector<Surface>& surfaces, const InstanceList& instances,
+                      const std::vector<bool>& shown, glm::vec3 eye, bool hurry,
                       std::vector<Draw>& draws, std::vector<uint32_t>& visible) {
     planned_.clear();
     hurry_ = hurry;
     const uint64_t affordable =
         kVerticesPerFrame * (hurry ? kHurry : (missing_count_ > 0 ? kFirstTime : 1));
     first_draw_ = static_cast<uint32_t>(draws.size());
-    SurroundingDraws pictures(surfaces, spheres, scales, {kSmallest, kSmallestError, kCloseError});
+    SurroundingDraws pictures(surfaces, instances, shown, {kSmallest, kAllowedError, kCloseError});
     uint64_t cost = 0;
-    const uint64_t checks = spheres.size() * kVerticesPerCheck;
+    uint64_t checks = 0;
+    for (const Surface& surface : surfaces) {
+        checks +=
+            (surface.clusters.empty() ? surface.draw.instanceCount : surface.clusters.size()) *
+            kVerticesPerCheck;
+    }
     const auto add = [&](uint32_t probe) {
         State& state = states_[probe];
         if (state.captured == frame_) return;
@@ -503,6 +515,7 @@ void ProbeField::bind(const Resources& r) {
                         Item::StructuredBuffer_SRV(1, r.instances),
                         Item::StructuredBuffer_SRV(2, r.materials),
                         Item::StructuredBuffer_SRV(6, r.visible),
+                        Item::StructuredBuffer_SRV(7, r.heights),
                         Item::Texture_SRV(22, places_),
                         Item::StructuredBuffer_SRV(23, list_),
                         Item::Sampler(0, r.material_sampler)};

@@ -215,7 +215,8 @@ A `.terrain.json` file turns a square gray image into a landscape. Use it as the
 
 * Save the image with 16 bits per pixel, or the ground gets steps. 1025 pixels for 2000 meters is a good start. The most is 4097
 * Black is at Y 0 of the entity, and white at the height in `size`. The top of the image is toward -Z
-* Distant parts use fewer triangles by themselves
+* Distant and flat parts use fewer triangles by themselves
+* A landscape takes about 7 MB of memory for each million points, one of 4097 by 4097 about 100 MB, and little time per frame, so several can be on top of each other: a detailed one for the valley, and a coarse one for the mountains around it
 * To know the height at a point, use `physics.raycast(vec3(x, 1000, z), vec3(0, -1, 0), 2000)`
 * Real places work too: elevation from public sources as `heights`, and an aerial photo as `base_color_texture`. `games/drone/tools` shows how
 
@@ -252,7 +253,8 @@ To show a mesh many times, list the places as `[x, y, z, turn, size]` in a `.cop
            "collider": {"shape": "capsule", "radius": 0.3, "height": 4}}
 ```
 
-* Write a small program that makes this file, and keep it in the project. 6000 trees with 1000 triangles each take about 2 ms on a GTX 1080
+* Write a small program that makes this file, and keep it in the project. 6000 trees with 1000 triangles each take about 2 ms on a GTX 1080. Copies that are out of view or too far away cost next to nothing, even 100,000 of them
+* Grass can be a mesh of a tuft with many blades. Far away, Kiln draws fewer and wider blades by itself. `kiln inspect meshes/grass.glb` lists these `levels` with their triangles, and with how many meters they are off. A level is used where that is less than a pixel. If a mesh with many copies has none, make a simpler one for the distance, and use `min_distance` and `max_distance`
 * A `collider` on the entity applies to every copy. Copies cannot move
 * Only what the camera or a light can see is drawn, so a large landscape is faster as several meshes than as one
 * `visible` hides a mesh from a script, for example a weapon that nobody holds. `max_distance` hides one that is far away, and `min_distance` one that is close. With both, a simple mesh can replace a detailed one
@@ -534,7 +536,7 @@ These settings in `project.json` trade looks for speed:
 * `--budget 16.6` fails if more than one frame in twenty takes longer. Use `--input keys.txt` to measure a busy moment instead of the menu
 * `--baseline before.json` keeps the first result, and fails if a later one is more than 25% slower. Do this before and after a change
 * `triangles` is how many the camera got. Far meshes are drawn with fewer triangles, and hidden ones not at all, both without any setting. This works best with many separate meshes of the size of a house or smaller. One mesh for a whole city is always drawn completely
-* `lighting`, `occlusion`, and `reflections` cost the same everywhere on the screen, so `render_scale` helps. If `simulate` is high, look at the scripts. If `collect` or `render` is high, there are too many separate entities, so use `copies`
+* `lighting`, `occlusion`, and `reflections` cost the same everywhere on the screen, so `render_scale` helps. If `simulate` is high, look at the scripts. `prepare` and `submit` in the list of passes are the parts of `render` that choose what to draw, and that hand it to the driver. If `collect` or `render` is high, there are too many separate entities, so use `copies`
 
 ## Lights
 

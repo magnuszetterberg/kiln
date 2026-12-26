@@ -2,7 +2,6 @@
 
 #include <array>
 #include <filesystem>
-#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -10,6 +9,7 @@
 #include "kiln/assets/animation.h"
 #include "kiln/assets/custom_shader.h"
 #include "kiln/assets/geometry.h"
+#include "kiln/assets/terrain.h"
 #include "kiln/assets/texture.h"
 #include "kiln/core/result.h"
 #include "kiln/scene/project.h"
@@ -35,12 +35,10 @@ struct Model {
     struct Part {
         std::shared_ptr<const Geometry> geometry;
         uint32_t material = 0;  // index into materials
-        // Only shown while the camera is this far from the center, for levels of detail.
-        glm::vec3 center{0.0f};
-        float near = 0.0f;
-        float far = std::numeric_limits<float>::infinity();
     };
     std::vector<Part> parts;
+    // A landscape instead of parts, or null. It has the first material.
+    std::shared_ptr<const Terrain> terrain;
     std::vector<TexturedMaterial> materials;
     // Null if nothing in the file can move.
     std::shared_ptr<const Skeleton> skeleton;

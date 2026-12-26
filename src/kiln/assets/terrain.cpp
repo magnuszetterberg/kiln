@@ -1,131 +1,117 @@
 #include "kiln/assets/terrain.h"
 
+#include <meshoptimizer.h>
 #include <stb_image.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <memory>
+#include <utility>
 
+#include "kiln/core/parallel.h"
 #include "kiln/core/text.h"
 
 namespace kiln {
 namespace {
 
 constexpr int kMaxPoints = 4097;
-// Squares along each side of a part.
-constexpr uint32_t kPartSquares = 64;
-// Each level leaves out half of the points of the one before.
-constexpr uint32_t kLevels = 4;
-// Distance at which the second level takes over, in part sizes. Doubles with every level.
-constexpr float kFirstRange = 2.5f;
+constexpr uint32_t kPatchSquares = Terrain::kPatchSquares;
 
-glm::vec3 normal_at(const Terrain& terrain, uint32_t x, uint32_t z) {
+// Each version of a patch leaves out points of the landscape between every 1, 2, 4, and so on.
+constexpr uint32_t kSteps = Terrain::kPatchSizes + Terrain::kSimplerPatches;
+
+// How far the ground of one of the smallest patches is from triangles between fewer points.
+float simpler_error(const Terrain& terrain, uint32_t patch_x, uint32_t patch_z, uint32_t step) {
     const uint32_t last = terrain.points - 1;
-    const glm::vec3 along_x =
-        terrain.position(std::min(x + 1, last), z) - terrain.position(x > 0 ? x - 1 : 0, z);
-    const glm::vec3 along_z =
-        terrain.position(x, std::min(z + 1, last)) - terrain.position(x, z > 0 ? z - 1 : 0);
-    return glm::normalize(glm::cross(along_z, along_x));
-}
-
-// Leaves out points between every so many. Its edges fit together with those of its neighbors.
-Geometry::Level simpler_part(const Geometry& part, uint32_t across, uint32_t deep, uint32_t skip,
-                             float square) {
-    const uint32_t row = across + 1;
-    const auto height = [&](uint32_t x, uint32_t z) {
-        return part.vertices[z * row + x].position.y;
-    };
-    Geometry::Level level;
-    for (uint32_t z = 0; z < deep; z += skip) {
-        for (uint32_t x = 0; x < across; x += skip) {
-            const uint32_t right = std::min(x + skip, across);
-            const uint32_t end = std::min(z + skip, deep);
-            const uint32_t a = z * row + x, b = z * row + right;
-            const uint32_t c = end * row + x, d = end * row + right;
-            level.indices.insert(level.indices.end(), {a, c, d, a, d, b});
-            for (uint32_t j = z; j <= end; ++j) {
-                for (uint32_t i = x; i <= right; ++i) {
-                    const float u = static_cast<float>(i - x) / static_cast<float>(right - x);
-                    const float v = static_cast<float>(j - z) / static_cast<float>(end - z);
+    const uint32_t right_end = std::min((patch_x + 1) * kPatchSquares, last);
+    const uint32_t bottom_end = std::min((patch_z + 1) * kPatchSquares, last);
+    float error = 0.0f;
+    uint32_t top = patch_z * kPatchSquares / step * step;
+    while (top < bottom_end) {
+        // Points past the edge move onto it, which makes the last squares narrower.
+        const uint32_t bottom = std::min(top + step, last);
+        uint32_t left = patch_x * kPatchSquares / step * step;
+        while (left < right_end) {
+            const uint32_t right = std::min(left + step, last);
+            const float corners[] = {terrain.height(left, top), terrain.height(right, top),
+                                     terrain.height(left, bottom), terrain.height(right, bottom)};
+            for (uint32_t z = std::max(top, patch_z * kPatchSquares);
+                 z <= std::min(bottom, bottom_end); ++z) {
+                const float v = static_cast<float>(z - top) / static_cast<float>(bottom - top);
+                for (uint32_t x = std::max(left, patch_x * kPatchSquares);
+                     x <= std::min(right, right_end); ++x) {
+                    const float u = static_cast<float>(x - left) / static_cast<float>(right - left);
                     // On the triangle of the two that this point is in.
-                    const float corner = u > v ? height(right, z) : height(x, end);
-                    const float flat = height(x, z) * (1.0f - std::max(u, v)) +
-                                       corner * std::abs(u - v) +
-                                       height(right, end) * std::min(u, v);
-                    level.error = std::max(level.error, std::abs(height(i, j) - flat));
+                    const float flat = corners[0] * (1.0f - std::max(u, v)) +
+                                       corners[u > v ? 1 : 2] * std::abs(u - v) +
+                                       corners[3] * std::min(u, v);
+                    error = std::max(error, std::abs(terrain.height(x, z) - flat));
                 }
             }
+            left = right;
         }
+        top = bottom;
     }
     // The light on it is wrong too, even where it is flat.
-    level.error = std::max(level.error, 0.1f * square * static_cast<float>(skip));
-    return level;
+    const float square = terrain.size.x / static_cast<float>(last);
+    return std::max(error, 0.1f * square * static_cast<float>(step));
 }
 
-std::shared_ptr<const Geometry> make_part(const Terrain& terrain, uint32_t first_x,
-                                          uint32_t first_z, uint32_t step) {
+// What is known about the smallest patches, from which that of the larger ones follows.
+struct Measured {
+    uint16_t low = UINT16_MAX;
+    uint16_t high = 0;
+    std::array<float, kSteps> errors{};
+};
+
+Measured measure(const Terrain& terrain, uint32_t patch_x, uint32_t patch_z) {
     const uint32_t last = terrain.points - 1;
-    // The last parts can be narrower. Points past the edge move onto it.
-    const uint32_t across = (std::min(kPartSquares, last - first_x) + step - 1) / step;
-    const uint32_t deep = (std::min(kPartSquares, last - first_z) + step - 1) / step;
-    auto geometry = std::make_shared<Geometry>();
-    std::vector<Vertex>& vertices = geometry->vertices;
-    const auto add_point = [&](uint32_t x, uint32_t z, float lower) {
-        x = std::min(first_x + x * step, last);
-        z = std::min(first_z + z * step, last);
-        Vertex vertex;
-        vertex.position = terrain.position(x, z) - glm::vec3(0.0f, lower, 0.0f);
-        vertex.normal = normal_at(terrain, x, z);
-        vertex.u = static_cast<float>(x) / static_cast<float>(last);
-        vertex.v = static_cast<float>(z) / static_cast<float>(last);
-        const glm::vec3 right(1.0f, 0.0f, 0.0f);
-        vertex.tangent =
-            glm::vec4(glm::normalize(right - vertex.normal * glm::dot(right, vertex.normal)), 1.0f);
-        vertices.push_back(vertex);
-    };
+    Measured result;
+    for (uint32_t z = patch_z * kPatchSquares; z <= std::min((patch_z + 1) * kPatchSquares, last);
+         ++z) {
+        for (uint32_t x = patch_x * kPatchSquares;
+             x <= std::min((patch_x + 1) * kPatchSquares, last); ++x) {
+            const uint16_t height = terrain.heights[size_t{z} * terrain.points + x];
+            result.low = std::min(result.low, height);
+            result.high = std::max(result.high, height);
+        }
+    }
+    for (uint32_t i = 1; i < kSteps; ++i) {
+        // Not less than with more points, so that they can be tried in order.
+        result.errors[i] =
+            std::max(result.errors[i - 1], simpler_error(terrain, patch_x, patch_z, 1u << i));
+    }
+    return result;
+}
+
+// Adds the triangles of a patch that only uses the points between every so many.
+void add_patch(std::vector<uint32_t>& indices, uint32_t skip) {
+    constexpr uint32_t kRow = kPatchSquares + 1;
     const auto add_square = [&](uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
-        geometry->indices.insert(geometry->indices.end(), {a, c, d, a, d, b});
+        indices.insert(indices.end(), {a, c, d, a, d, b});
     };
-    for (uint32_t z = 0; z <= deep; ++z) {
-        for (uint32_t x = 0; x <= across; ++x) add_point(x, z, 0.0f);
-    }
-    const uint32_t row = across + 1;
-    for (uint32_t z = 0; z < deep; ++z) {
-        for (uint32_t x = 0; x < across; ++x) {
-            const uint32_t corner = z * row + x;
-            add_square(corner, corner + 1, corner + row, corner + row + 1);
+    for (uint32_t z = 0; z < kPatchSquares; z += skip) {
+        for (uint32_t x = 0; x < kPatchSquares; x += skip) {
+            const uint32_t corner = z * kRow + x;
+            add_square(corner, corner + skip, corner + skip * kRow, corner + skip * kRow + skip);
         }
     }
-    // The levels of the landscape follow the camera. Light probes need simple ones up close.
-    const float square = static_cast<float>(step) * terrain.size.x / static_cast<float>(last);
-    for (uint32_t skip = 2; skip <= kPartSquares / 4; skip *= 2) {
-        if (across < 2 * skip || deep < 2 * skip) break;
-        geometry->levels.push_back(simpler_part(*geometry, across, deep, skip, square));
-    }
-    // A strip that hangs down from every edge hides gaps next to parts with another level.
-    const float drop = 2.0f * static_cast<float>(step) * terrain.size.x / static_cast<float>(last);
-    const auto add_edge = [&](uint32_t count, auto point, bool flip) {
-        const uint32_t first = static_cast<uint32_t>(vertices.size());
-        for (uint32_t i = 0; i <= count; ++i) {
-            const glm::uvec2 place = point(i);
-            add_point(place.x, place.y, drop);
-            if (i == 0) continue;
-            const uint32_t top = place.y * row + place.x;
-            const glm::uvec2 before = point(i - 1);
-            const uint32_t top_before = before.y * row + before.x;
-            if (flip) {
-                add_square(top, top_before, first + i, first + i - 1);
-            } else {
-                add_square(top_before, top, first + i - 1, first + i);
-            }
+    // A strip that hangs down from every edge hides gaps next to patches with fewer points.
+    const auto add_edge = [&](uint32_t edge, auto point, bool flip) {
+        const uint32_t lower = kRow * kRow + edge * kRow;
+        for (uint32_t i = 0; i < kPatchSquares; i += skip) {
+            uint32_t from = i;
+            uint32_t to = i + skip;
+            if (flip) std::swap(from, to);
+            add_square(point(from), point(to), lower + from, lower + to);
         }
     };
-    add_edge(across, [&](uint32_t i) { return glm::uvec2(i, deep); }, false);
-    add_edge(across, [&](uint32_t i) { return glm::uvec2(i, 0); }, true);
-    add_edge(deep, [&](uint32_t i) { return glm::uvec2(0, i); }, false);
-    add_edge(deep, [&](uint32_t i) { return glm::uvec2(across, i); }, true);
-    return geometry;
+    add_edge(0, [](uint32_t i) { return kPatchSquares * kRow + i; }, false);
+    add_edge(1, [](uint32_t i) { return i; }, true);
+    add_edge(2, [](uint32_t i) { return i * kRow; }, false);
+    add_edge(3, [](uint32_t i) { return i * kRow + kPatchSquares; }, true);
 }
 
 }  // namespace
@@ -152,6 +138,81 @@ glm::vec3 Terrain::position(uint32_t x, uint32_t z) const {
     const float last = static_cast<float>(points - 1);
     return {(static_cast<float>(x) / last - 0.5f) * size.x, height(x, z),
             (static_cast<float>(z) / last - 0.5f) * size.z};
+}
+
+uint32_t Terrain::across(uint32_t patch_size) const {
+    const uint32_t width = kPatchSquares << patch_size;
+    return (points - 1 + width - 1) / width;
+}
+
+const Terrain::Patch& Terrain::patch(const Place& place) const {
+    return patches[place.size][size_t{place.z} * across(place.size) + place.x];
+}
+
+Terrain::Box Terrain::box(const Place& place) const {
+    const uint32_t width = kPatchSquares << place.size;
+    const uint32_t last = points - 1;
+    const Patch& found = patch(place);
+    const float drop =
+        2.0f * static_cast<float>(1u << place.size) * size.x / static_cast<float>(last);
+    const glm::vec3 low = position(place.x * width, place.z * width);
+    const glm::vec3 high =
+        position(std::min((place.x + 1) * width, last), std::min((place.z + 1) * width, last));
+    return {{low.x, found.low - drop, low.z}, {high.x, found.high, high.z}};
+}
+
+std::vector<Terrain::Place> Terrain::choose_patches(const Box& eye, float allowed) const {
+    std::vector<Place> chosen;
+    std::vector<Place> open;
+    for (uint32_t z = 0; z < across(kPatchSizes - 1); ++z) {
+        for (uint32_t x = 0; x < across(kPatchSizes - 1); ++x) {
+            open.push_back({kPatchSizes - 1, x, z});
+        }
+    }
+    while (!open.empty()) {
+        const Place place = open.back();
+        open.pop_back();
+        const Box ground = box(place);
+        const glm::vec3 gap =
+            glm::max(glm::max(ground.low - eye.high, eye.low - ground.high), glm::vec3(0.0f));
+        if (place.size == 0 || patch(place).errors[0] <= allowed * glm::length(gap)) {
+            chosen.push_back(place);
+            continue;
+        }
+        const uint32_t end = across(place.size - 1);
+        for (uint32_t z = place.z * 2; z < std::min(place.z * 2 + 2, end); ++z) {
+            for (uint32_t x = place.x * 2; x < std::min(place.x * 2 + 2, end); ++x) {
+                open.push_back({place.size - 1, x, z});
+            }
+        }
+    }
+    return chosen;
+}
+
+void measure_patches(Terrain& terrain) {
+    const uint32_t across = terrain.across(0);
+    std::vector<Measured> measured(size_t{across} * across);
+    parallel_for(measured.size(), [&](size_t i) {
+        measured[i] =
+            measure(terrain, static_cast<uint32_t>(i % across), static_cast<uint32_t>(i / across));
+    });
+    for (uint32_t size = 0; size < Terrain::kPatchSizes; ++size) {
+        std::vector<Terrain::Patch>& patches = terrain.patches[size];
+        patches.assign(size_t{terrain.across(size)} * terrain.across(size),
+                       {.low = std::numeric_limits<float>::max()});
+        for (uint32_t i = 0; i < measured.size(); ++i) {
+            const Measured& part = measured[i];
+            Terrain::Patch& patch =
+                patches[size_t{i / across >> size} * terrain.across(size) + (i % across >> size)];
+            patch.low =
+                std::min(patch.low, static_cast<float>(part.low) / 65535.0f * terrain.size.y);
+            patch.high =
+                std::max(patch.high, static_cast<float>(part.high) / 65535.0f * terrain.size.y);
+            for (size_t k = 0; k < patch.errors.size(); ++k) {
+                patch.errors[k] = std::max(patch.errors[k], part.errors[size + k]);
+            }
+        }
+    }
 }
 
 Result<Terrain> load_terrain(const std::filesystem::path& root, const std::filesystem::path& path) {
@@ -185,38 +246,26 @@ Result<Terrain> load_terrain(const std::filesystem::path& root, const std::files
     Terrain terrain;
     terrain.points = static_cast<uint32_t>(width);
     terrain.size = settings.size;
-    terrain.heights.resize(size_t{terrain.points} * terrain.points);
-    for (size_t i = 0; i < terrain.heights.size(); ++i) {
-        terrain.heights[i] = static_cast<float>(pixels.get()[i]) / 65535.0f * settings.size.y;
-    }
+    terrain.heights.assign(pixels.get(), pixels.get() + size_t{terrain.points} * terrain.points);
+    measure_patches(terrain);
     return terrain;
 }
 
-Model make_terrain_model(const Terrain& terrain) {
-    Model model;
-    model.materials.emplace_back();
-    const uint32_t last = terrain.points - 1;
-    const float part_size =
-        terrain.size.x * static_cast<float>(kPartSquares) / static_cast<float>(last);
-    for (uint32_t z = 0; z < last; z += kPartSquares) {
-        for (uint32_t x = 0; x < last; x += kPartSquares) {
-            const glm::vec3 center = terrain.position(std::min(x + kPartSquares / 2, last),
-                                                      std::min(z + kPartSquares / 2, last));
-            float near = 0.0f;
-            for (uint32_t level = 0; level < kLevels; ++level) {
-                Model::Part part;
-                part.geometry = make_part(terrain, x, z, 1u << level);
-                part.center = center;
-                part.near = near;
-                part.far = level + 1 == kLevels
-                               ? std::numeric_limits<float>::infinity()
-                               : kFirstRange * static_cast<float>(1u << level) * part_size;
-                near = part.far;
-                model.parts.push_back(std::move(part));
-            }
-        }
+Geometry make_patch_triangles() {
+    constexpr size_t kVertices = size_t{kPatchSquares + 1} * (kPatchSquares + 1 + 4);
+    // The GPU keeps the last few vertices, so triangles that share some should be close together.
+    const auto in_good_order = [](std::vector<uint32_t>& indices) {
+        meshopt_optimizeVertexCache(indices.data(), indices.data(), indices.size(), kVertices);
+    };
+    Geometry patch;
+    add_patch(patch.indices, 1);
+    in_good_order(patch.indices);
+    for (uint32_t i = 0; i < Terrain::kSimplerPatches; ++i) {
+        Geometry::Level& level = patch.levels.emplace_back();
+        add_patch(level.indices, 2u << i);
+        in_good_order(level.indices);
     }
-    return model;
+    return patch;
 }
 
 }  // namespace kiln

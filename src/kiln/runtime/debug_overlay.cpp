@@ -146,7 +146,9 @@ void DebugOverlay::write(const RenderScene& scene, const std::vector<PassTiming>
         if (pass.gpu_ms < kSmallestPass) continue;
         line("  " + std::string(pass.pass), format("%.2f ms", static_cast<double>(pass.gpu_ms)));
     }
-    line("Meshes", std::to_string(scene.instances.size()));
+    size_t meshes = scene.instances.size() + scene.grounds.size();
+    for (const RenderScene::CopiedMesh& copies : scene.copies) meshes += copies.places->size();
+    line("Meshes", std::to_string(meshes));
     line("Lights", std::to_string(scene.lights.size()));
     const glm::vec3 eye(scene.camera_world[3]);
     line(flying_ ? "Free camera at" : "Camera at",

@@ -37,6 +37,8 @@ struct Geometry {
         float error = 0.0f;  // how far it is from the whole mesh, in meters
     };
     std::vector<Level> levels;
+    // More vertices that only levels use. Their numbers follow those of the others.
+    std::vector<Vertex> level_vertices;
 };
 
 // One of builtin_meshes(), each 1 meter in size and centered on the origin. Empty if unknown.
