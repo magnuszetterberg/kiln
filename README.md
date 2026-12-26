@@ -2,7 +2,7 @@
 
 A 3D game engine that you use together with an AI agent, such as Claude Code. Games are text files, and one command, `kiln`, does everything. There is no editor window.
 
-This repository has the engine and six sample games. To only make games on Linux, the archive from `scripts/package` is easier: it needs no compiler.
+This repository has the engine and six sample games. To only make games, the archive that `scripts/package` makes for Linux or Windows is easier: it needs no compiler.
 
 ## Build on Windows
 
@@ -21,6 +21,8 @@ scripts\build
 build\local\kiln run --project games\blocks
 build\local\kiln run --project games\momentum
 ```
+
+`scripts\package` makes `build\package\kiln-<version>-windows-x64.zip`, which people can use without all of this.
 
 ## Build on Linux
 

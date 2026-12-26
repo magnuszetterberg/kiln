@@ -25,7 +25,7 @@ First results from Windows, at commit 1a1ff23: Windows 11, Visual C++ 14.44 (Bui
 | Depth of field, motion blur, film looks, light shafts, mirrors, cuts, and pictures with bars | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
 | Slow motion | passes (GCC 13, Clang 18) | passes (MSVC 14.44) |
 | `kiln run --film` | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
-| `scripts/package`: the archive for people who make games | passes on a bare Ubuntu 24.04 (GCC 13; llvmpipe) | not available |
+| `scripts/package`: the archive for people who make games | passes on a bare Ubuntu 24.04 (GCC 13; llvmpipe) | unverified on Windows |
 | Sample games: showcase, rally, drone, brawler, and momentum | passes (GCC 13, Clang 18; GTX 1080, UHD 770) | tests pass (MSVC 14.44), but not tried in a window |
 | Sample game: Blocks | passes (GCC 13, Clang 18) | passes, also in a window (MSVC 14.44; Arc 140V) |
 | Game window with keyboard and mouse buttons | passes on a virtual X11 display (GCC 13, Clang 18; llvmpipe) | opens and draws (MSVC 14.44; Arc 140V), but keys and mouse are not tried |

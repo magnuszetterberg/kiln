@@ -536,7 +536,7 @@ Without `--ros` these do nothing. If a script's entity can be destroyed, check `
 `kiln export ../mygame-linux` makes a folder with a program named after the game, and only the files that it needs. Players start the program. They need nothing else but a graphics driver with Vulkan 1.3.
 
 * The program has none of the commands of `kiln`. Values from `saved.set` go to the user's own data folder
-* It runs on the platform where Kiln was built, and on newer versions of it. With the Kiln package, that is Ubuntu 24.04. If you built Kiln yourself, add `--player build/linux-gcc/kiln_player`, which `scripts/ci` builds there
+* It runs on the platform where Kiln was built, and on newer versions of it. With the Kiln package for Linux, that is Ubuntu 24.04. If you built Kiln yourself, add `--player build/linux-gcc/kiln_player`, which `scripts/ci` builds there
 * For Windows, export on Windows, or name a `kiln_player.exe` that was built there
 * Add the licenses of fonts, sounds, and images as `.txt` files to the project. They are copied too, and Kiln's own are in `licenses.txt`
 

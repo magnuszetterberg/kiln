@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""Developer commands for Kiln: build, test, format, ci, package. Same behavior on Windows and Linux,
-except for package, which only knows Linux."""
+"""Developer commands for Kiln: build, test, format, ci, package. Same behavior on Windows and Linux."""
 
 import argparse
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 import time
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -18,6 +20,7 @@ BUILD = ROOT / "build"
 IMAGE = "kiln-ci:local"
 ROS_IMAGE = "kiln-ros2:local"
 PACKAGE_IMAGE = "kiln-package:local"
+PACKAGE_BUILDS = {"linux": "linux-gcc", "windows": "windows-msvc"}
 # Momentum is left out, because it is larger than all others together.
 PACKAGED_GAMES = ("brawler", "drone", "rally", "showcase", "blocks")
 IN_CONTAINER = os.environ.get("KILN_CONTAINER") == "1"
@@ -157,28 +160,40 @@ def ci_benchmark():
     return report("benchmark", benchmark(next(iter(compilers())), log), log, lines=10)
 
 
+def package_text(file, system, version):
+    """Reads a text for the package. Lines that start with @linux@ or @windows@ are only for that system."""
+    lines = (ROOT / "tools" / "package" / file).read_text(encoding="utf-8").splitlines(keepends=True)
+    mine = f"@{system}@"
+    kept = [line.removeprefix(mine) for line in lines
+            if line.startswith(mine) or not line.startswith(("@linux@", "@windows@"))]
+    return "".join(kept).replace("@VERSION@", version)
+
+
 def package():
     """Makes an archive with everything that somebody needs to make games, and tries it out."""
-    if sys.platform != "linux":
-        print("package: only works on Linux so far", file=sys.stderr)
+    windows = sys.platform == "win32"
+    if not windows and sys.platform != "linux":
+        print("package: only works on Linux and Windows", file=sys.stderr)
         return 1
-    # Built on the oldest system that it has to run on.
-    if in_container(["build-package"]):
+    # On Linux, it is built on the oldest system that it has to run on.
+    if build_package() if windows else in_container(["build-package"]):
         return 1
-    version = re.search(r"project\(kiln VERSION ([\d.]+)", (ROOT / "CMakeLists.txt").read_text())[1]
-    name = f"kiln-{version}-linux-x64"
+    system, suffix = ("windows", ".exe") if windows else ("linux", "")
+    programs = [f"kiln{suffix}", f"kiln_player{suffix}"]
+    project = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
+    version = re.search(r"project\(kiln VERSION ([\d.]+)", project)[1]
+    name = f"kiln-{version}-{system}-x64"
     folder = BUILD / "package"
     target = folder / name
     shutil.rmtree(target, ignore_errors=True)
     target.mkdir(parents=True)
-    for file in ("kiln", "kiln_player", "licenses.txt"):
-        shutil.copy2(BUILD / "linux-gcc" / file, target / file)
-    # Without debug information, it has a tenth of the size.
-    if run(["strip", target / "kiln"]):
+    for file in (*programs, "licenses.txt"):
+        shutil.copy2(BUILD / PACKAGE_BUILDS[system] / file, target / file)
+    # Without debug information, it has a tenth of the size. Visual C++ keeps that in another file.
+    if not windows and run(["strip", target / "kiln"]):
         return 1
     for file in ("README.md", "AGENTS.md", "CLAUDE.md"):
-        text = (ROOT / "tools" / "package" / file).read_text(encoding="utf-8")
-        (target / file).write_text(text.replace("@VERSION@", version), encoding="utf-8")
+        (target / file).write_bytes(package_text(file, system, version).encode())
     paths = ["docs/building-games.md", "docs/reference.md", ".claude/skills/build-kiln-game",
              *(f"games/{game}" for game in PACKAGED_GAMES)]
     # Only what is in Git, so that nothing private slips in.
@@ -187,36 +202,94 @@ def package():
         (target / path).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / path, target / path)
     shutil.copy2(ROOT / "LICENSE", target / "LICENSE")
-    home = str(Path.home()).encode()
-    leaks = [path for path in target.rglob("*") if path.is_file() and home in path.read_bytes()]
-    if leaks:
-        print(f"package: these name your home folder: {', '.join(map(str, leaks))}", file=sys.stderr)
-        return 1
-
-    def anonymous(entry):
-        entry.uid = entry.gid = 0
-        entry.uname = entry.gname = ""
-        return entry
-
-    archive = folder / f"{name}.tar.gz"
-    with tarfile.open(archive, "w:gz") as out:
-        out.add(target, name, filter=anonymous)
-    if run(["docker", "build", "-q", "-t", PACKAGE_IMAGE, "tools/package"], os.devnull):
-        print("package: cannot build an image; run `docker build tools/package` to see why", file=sys.stderr)
-        return 1
+    homes = {str(Path.home()).lower().encode(), Path.home().as_posix().lower().encode()}
+    for path in filter(Path.is_file, target.rglob("*")):
+        content = path.read_bytes().lower()
+        if any(home in content for home in homes):
+            print(f"package: this names your home folder: {path}", file=sys.stderr)
+            return 1
+        if path.name in programs and (b"vcruntime140" in content or b"msvcp140" in content):
+            print(f"package: this needs the Visual C++ runtime, which others may not have: {path}",
+                  file=sys.stderr)
+            return 1
     log = new_log("package")
-    code = run(["docker", "run", "--rm", "--network", "none", "-v", f"{folder}:/package:ro",
-                "-v", f"{ROOT / 'tools' / 'package'}:/check:ro", PACKAGE_IMAGE,
-                "sh", "/check/check.sh", f"/package/{archive.name}"], log)
+    archive = pack(target, windows)
+    code = try_on_windows(archive, log) if windows else try_on_linux(archive, log)
     if report("package", code, log):
         return code
     print(f"{archive.relative_to(ROOT)}, {archive.stat().st_size / 1e6:.0f} MB")
     return 0
 
 
+def pack(target, windows):
+    """Makes the kind of archive that each system can open without other programs."""
+    if windows:
+        archive = target.with_name(f"{target.name}.zip")
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as out:
+            for path in sorted(filter(Path.is_file, target.rglob("*"))):
+                out.write(path, path.relative_to(target.parent))
+        return archive
+
+    def anonymous(entry):
+        entry.uid = entry.gid = 0
+        entry.uname = entry.gname = ""
+        return entry
+
+    archive = target.with_name(f"{target.name}.tar.gz")
+    with tarfile.open(archive, "w:gz") as out:
+        out.add(target, target.name, filter=anonymous)
+    return archive
+
+
+# What a new user does, following the README. Runs in the unpacked folder.
+PACKAGE_TRIAL = [
+    ["new", "games/orbit"],
+    ["validate", "--project", "games/orbit"],
+    ["test", "--project", "games/orbit"],
+    ["capture", "../orbit.png", "--size", "320x180", "--project", "games/orbit"],
+    ["export", "../orbit", "--project", "games/orbit"],
+    *(["validate", "--project", f"games/{game}"] for game in PACKAGED_GAMES),
+    ["test", "--project", "games/blocks"],
+]
+
+
+def try_on_linux(archive, log):
+    """Uses the package on a system that has nothing but a Vulkan driver."""
+    if run(["docker", "build", "-q", "-t", PACKAGE_IMAGE, "tools/package"], os.devnull):
+        print("package: cannot build an image; run `docker build tools/package` to see why", file=sys.stderr)
+        return 1
+    script = ["mkdir /tmp/new", "cd /tmp/new", f"tar -xzf /package/{archive.name}", "cd kiln-*",
+              'export PATH="$PWD:$PATH" HOME=/tmp/home',
+              *(shlex.join(["kiln", *step]) for step in PACKAGE_TRIAL),
+              "test -x ../orbit/orbit", "test -s ../orbit/licenses.txt"]
+    return run(["docker", "run", "--rm", "--network", "none", "-v", f"{archive.parent}:/package:ro",
+                PACKAGE_IMAGE, "sh", "-ec", "\n".join(script)], log)
+
+
+def try_on_windows(archive, log):
+    """Uses the package in a new folder, without the programs of a developer on the path."""
+    with tempfile.TemporaryDirectory(prefix="kiln-") as folder, open(log, "a", encoding="utf-8") as out:
+        with zipfile.ZipFile(archive) as packed:
+            packed.extractall(folder)
+        unpacked = Path(folder) / archive.stem
+        environment = {**os.environ, "PATH": f"{unpacked};{os.environ['SystemRoot']}\\System32"}
+        for step in PACKAGE_TRIAL:
+            print("kiln", *step, file=out, flush=True)
+            code = subprocess.run([unpacked / "kiln.exe", *step], cwd=unpacked, env=environment,
+                                  stdout=out, stderr=subprocess.STDOUT).returncode
+            if code:
+                return code
+        for file in ("orbit.exe", "licenses.txt"):
+            if not (Path(folder) / "orbit" / file).is_file():
+                print(f"the exported game has no {file}", file=out)
+                return 1
+    return 0
+
+
 def build_package():
+    name = PACKAGE_BUILDS["windows" if sys.platform == "win32" else "linux"]
     log = new_log("package-build")
-    return report("build", build("linux-gcc", compilers()["linux-gcc"], None, log), log)
+    return report("build", build(name, compilers()[name], None, log), log)
 
 
 PARTS = {

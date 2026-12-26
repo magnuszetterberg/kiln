@@ -8,6 +8,10 @@ endif()
 
 project(kiln VERSION 0.1.0 LANGUAGES C CXX)
 
+if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+    message(FATAL_ERROR "Kiln needs a 64-bit compiler. On Windows, use the x64 Native Tools Command Prompt for VS, and delete this build folder first")
+endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -178,6 +182,12 @@ if(NOT MSVC AND NOT APPLE)
     target_link_options(kiln_player PRIVATE -static-libstdc++ -static-libgcc -s)
 endif()
 add_dependencies(kiln_cli kiln_player)
+if(MSVC)
+    # A program says where its debug information is, which would name the folders of whoever built it.
+    foreach(program kiln_cli kiln_player)
+        target_link_options(${program} PRIVATE /PDBALTPATH:$<TARGET_PDB_FILE_NAME:${program}>)
+    endforeach()
+endif()
 include(cmake/licenses.cmake)
 kiln_write_licenses(${CMAKE_CURRENT_BINARY_DIR}/licenses.txt)
 
