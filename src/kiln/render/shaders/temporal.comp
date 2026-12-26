@@ -18,6 +18,8 @@ const float kMostSamplesMoving = 10.0;
 // How quickly samples count less with their distance from the pixel. Lower is softer, and higher
 // leaves more noise.
 const float kNarrow = 5.0;
+// The same for the colors that old ones are compared with, which need more of the surroundings.
+const float kNarrowAround = 1.5;
 
 // Averaging works best on colors as they are shown, or a few very bright samples outweigh the rest
 // (Karis 2014). Light and color are kept apart, because they differ in how much they vary.
@@ -77,6 +79,12 @@ void main() {
     vec3 high = vec3(-1e9);
     vec3 current = vec3(0.0);
     float current_weight = 0.0;
+    float around_weight = 0.0;
+    // How the colors change along the picture, and how far to the side the averages are.
+    vec3 change_x = vec3(0.0);
+    vec3 change_y = vec3(0.0);
+    vec2 current_off = vec2(0.0);
+    vec2 around_off = vec2(0.0);
     float closest_depth = 0.0;
     ivec2 closest = clamp(nearest, ivec2(0), last);
     for (int y = -1; y <= 1; ++y) {
@@ -87,8 +95,16 @@ void main() {
             const float weight = exp(-kNarrow * dot(offset, offset));
             current += color * weight;
             current_weight += weight;
-            sum += color;
-            squares += color * color;
+            current_off += offset * weight;
+            change_x += color * float(x) / 6.0;
+            change_y += color * float(y) / 6.0;
+            // Around the pixel, not around the nearest sample. That one is off to the same side in
+            // the whole picture when it is not scaled, and slow movement would go in jerks.
+            const float around = exp(-kNarrowAround * dot(offset, offset));
+            sum += color * around;
+            squares += color * color * around;
+            around_weight += around;
+            around_off += offset * around;
             low = min(low, color);
             high = max(high, color);
             // The edge of a moving object moves with the object, not with what is behind it.
@@ -100,6 +116,8 @@ void main() {
         }
     }
     current /= current_weight;
+    current_off /= current_weight;
+    current = clamp(current - change_x * current_off.x - change_y * current_off.y, low, high);
 
     vec2 velocity;
     if (closest_depth > 0.0) {
@@ -121,11 +139,13 @@ void main() {
 
     // What was seen before only counts where it is similar to what is seen now (Salvi 2016).
     const vec4 old = sharp_history(old_uv, vec2(size));
-    const vec3 mean = sum / 9.0;
-    const vec3 deviation = sqrt(max(squares / 9.0 - mean * mean, vec3(0.0)));
+    const vec3 mean = sum / around_weight;
+    const vec3 deviation = sqrt(max(squares / around_weight - mean * mean, vec3(0.0)));
     const float moving = clamp(length(velocity * vec2(size)) * 0.5, 0.0, 1.0);
     const float width = mix(1.75, 1.0, moving);
-    const vec3 center = clamp(mean, low, high);
+    around_off /= around_weight;
+    const vec3 center =
+        clamp(mean - change_x * around_off.x - change_y * around_off.y, low, high);
     const vec3 extent = max(min(deviation * width, high - low), vec3(1e-4));
     const vec3 old_color = compress(old.rgb);
     const vec3 distance = abs(old_color - center) / extent;

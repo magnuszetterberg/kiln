@@ -45,6 +45,7 @@ First results from Windows, at commit 1a1ff23: Windows 11, Visual C++ 14.44 (Bui
 | Several boxes of light probes, moved out of walls | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified |
 | Bounced light from light probes | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
 | Antialiasing and upscaling over several frames | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
+| Even slow movement with antialiasing at full size | passes (GTX 1080, UHD 770, llvmpipe) | unverified |
 | Screen-space reflections | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
 | Fog and glow | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
 | Quality settings, and pictures of a part of the screen | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |

@@ -1195,6 +1195,59 @@ TEST_CASE_FIXTURE(Fixture, "antialiasing smooths edges, also when the scene is d
     }
 }
 
+TEST_CASE_FIXTURE(Fixture, "antialiasing keeps slow movement even") {
+    // Soft hills with little contrast, as in sand and water.
+    scene.materials[0].custom = shader_from(R"(
+void surface(inout Surface surface, Place at) {
+    const vec2 place = at.position.xy * 16.0;
+    surface.emissive = vec3(0.3 + 0.02 * noise(place / 12.0));
+})");
+    scene.instances.push_back(
+        {glm::scale(glm::mat4(1.0f), glm::vec3(40.0f, 40.0f, 1.0f)), kCube, 0});
+    scene.camera.fov = glm::degrees(2.0f * std::atan(2.0f / 2.5f));  // 16 pixels per meter
+    recreate({.antialiasing = true, .reflections = false, .render_scale = 1.0f});
+    // In pixels per picture. Whole ones to the side, so that two pictures are easy to compare.
+    constexpr uint32_t kAcross = 4;
+    constexpr float kDown = 0.3f;
+    std::vector<float> soft;
+    std::vector<float> steps;
+    for (int frame = 0; frame < 46; ++frame) {
+        const float moved = static_cast<float>(frame) / 16.0f;
+        scene.camera_world[3] = glm::vec4(kAcross * moved, kDown * moved, 3.0f, 1.0f);
+        renderer->render(scene);
+        if (frame < 15) continue;
+        const kiln::FloatImage image = kiln::to_float(renderer->capture("hdr").value()).value();
+        std::vector<float> now(kSize * kSize);
+        for (uint32_t y = 2; y < kSize - 2; ++y) {
+            for (uint32_t x = 2; x < kSize - 2; ++x) {
+                for (uint32_t i = 0; i < 25; ++i) {
+                    now[y * kSize + x] += image.at(x + i % 5 - 2, y + i / 5 - 2, 0) / 25.0f;
+                }
+            }
+        }
+        // The movement that explains the difference best (Lucas and Kanade 1981).
+        float along = 0.0f;
+        float slopes = 0.0f;
+        for (uint32_t y = 4; y < kSize - 4 && !soft.empty(); ++y) {
+            for (uint32_t x = 4; x < kSize - 4 - kAcross; ++x) {
+                const uint32_t a = y * kSize + x + kAcross;
+                const uint32_t b = y * kSize + x;
+                const float slope =
+                    (soft[a + kSize] - soft[a - kSize] + now[b + kSize] - now[b - kSize]) / 4.0f;
+                along += slope * (soft[a] - now[b]);
+                slopes += slope * slope;
+            }
+        }
+        if (!soft.empty()) steps.push_back(along / slopes);
+        soft = std::move(now);
+    }
+    float unevenness = 0.0f;
+    for (const float step : steps) {
+        unevenness += std::abs(step - kDown) / static_cast<float>(steps.size());
+    }
+    CHECK(unevenness < 0.035f);
+}
+
 TEST_CASE_FIXTURE(Fixture, "sharpness brings out detail without going too far") {
     // Bars that are about 3 pixels wide.
     scene.materials[0].emissive = glm::vec3(0.5f);
