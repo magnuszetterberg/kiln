@@ -55,6 +55,10 @@ TexturedMaterial AssetCache::material(const std::string& path, Errors& errors) {
     if (!material.layer_weights.empty()) {
         material.weights = texture(material.layer_weights, TextureUse::kData, errors);
     }
+    if (!material.shader.empty()) {
+        material.custom = shader(material.shader, errors);
+        if (material.custom) material.custom_values = material.custom->values(material.parameters);
+    }
     return material;
 }
 
@@ -102,6 +106,13 @@ std::shared_ptr<const Sky> AssetCache::sky(const std::string& path, bool separat
         return load_sky(file, separate_sun);
     };
     return shared(path, skies_[{path, separate_sun}], load, errors);
+}
+
+std::shared_ptr<const CustomShader> AssetCache::shader(const std::string& path, Errors& errors) {
+    const auto load = [&](const std::filesystem::path& file) {
+        return CustomShader::load(file, path);
+    };
+    return shared(path, shaders_[path], load, errors);
 }
 
 TexturedMaterial AssetCache::image(const std::string& path, Errors& errors) {

@@ -22,6 +22,7 @@ bool belongs_to_game(const std::string& path) {
     if (is_model_file(path) || is_clip_file(path)) return true;
     const std::vector<std::string> endings = {".json", ".lua", ".bin", ".mtl", ".png", ".jpg",
                                               ".jpeg", ".tga", ".bmp", ".hdr", ".ttf", ".otf",
+                                              ".glsl",
                                               // Fonts and sounds often may only be passed on
                                               // together with their license.
                                               ".txt"};

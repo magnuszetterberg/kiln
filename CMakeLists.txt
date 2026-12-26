@@ -67,6 +67,42 @@ foreach(shader gbuffer.vert gbuffer.frag gbuffer_cutout.frag fullscreen.vert lig
     list(APPEND KILN_SHADER_HEADERS ${header})
 endforeach()
 
+# The shaders of games are put into some of Kiln's own, so the program needs their text as well.
+file(GLOB KILN_SHADER_PARTS CONFIGURE_DEPENDS ${KILN_SHADER_DIR}/*.glsl)
+set(KILN_SOURCE_INCLUDES)
+set(KILN_SOURCE_TABLE)
+foreach(shader gbuffer.vert gbuffer.frag gbuffer_cutout.frag shadow.vert shadow_cutout.vert shadow_cutout.frag tonemap.frag
+        transparent.frag)
+    list(APPEND KILN_SHADER_PARTS ${KILN_SHADER_DIR}/${shader})
+endforeach()
+foreach(source ${KILN_SHADER_PARTS})
+    cmake_path(GET source FILENAME name)
+    string(REPLACE "." "_" variable k_text_${name})
+    set(header ${CMAKE_CURRENT_BINARY_DIR}/generated/shader_text/${name}.h)
+    add_custom_command(
+        OUTPUT ${header}
+        COMMAND ${CMAKE_COMMAND} -DINPUT=${source} -DOUTPUT=${header} -DNAME=${variable}
+                -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake
+        DEPENDS ${source} cmake/embed.cmake
+        VERBATIM)
+    list(APPEND KILN_SHADER_HEADERS ${header})
+    string(APPEND KILN_SOURCE_INCLUDES "#include \"shader_text/${name}.h\"\n")
+    string(APPEND KILN_SOURCE_TABLE "    {\"${name}\", ${variable}, sizeof(${variable})},\n")
+endforeach()
+file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/generated/shader_sources.h CONTENT "#pragma once
+
+#include <cstddef>
+
+${KILN_SOURCE_INCLUDES}
+struct ShaderSource {
+    const char* name;
+    const unsigned char* text;
+    std::size_t size;
+};
+const ShaderSource kShaderSources[] = {
+${KILN_SOURCE_TABLE}};
+" @ONLY)
+
 set(KILN_FONT_HEADERS)
 foreach(weight Regular Bold)
     string(TOLOWER ${weight} name)
@@ -88,6 +124,7 @@ add_library(kiln STATIC
     src/kiln/assets/asset_cache.cpp
     src/kiln/assets/clip.cpp
     src/kiln/assets/copies.cpp
+    src/kiln/assets/custom_shader.cpp
     src/kiln/assets/geometry.cpp
     src/kiln/assets/model.cpp
     src/kiln/assets/sky.cpp
@@ -154,7 +191,7 @@ add_library(kiln STATIC
     $<IF:$<BOOL:${WIN32}>,src/kiln/platform/folders_windows.cpp,src/kiln/platform/folders_posix.cpp>)
 target_include_directories(kiln PUBLIC src PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_compile_definitions(kiln PUBLIC GLM_FORCE_DEPTH_ZERO_TO_ONE)
-target_link_libraries(kiln PUBLIC nvrhi glm::glm json Vulkan::Headers PRIVATE nvrhi_vk stb cgltf mikktspace miniaudio_impl ufbx Jolt lua glfw kiln_warnings ${CMAKE_DL_LIBS})
+target_link_libraries(kiln PUBLIC nvrhi glm::glm json Vulkan::Headers PRIVATE nvrhi_vk stb cgltf mikktspace miniaudio_impl ufbx glslang Jolt lua glfw kiln_warnings ${CMAKE_DL_LIBS})
 if(WIN32)
     target_compile_definitions(kiln PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
     target_link_libraries(kiln PRIVATE ws2_32)
@@ -199,6 +236,7 @@ add_executable(kiln_tests
     tests/audio_test.cpp
     tests/benchmark_test.cpp
     tests/cli_test.cpp
+    tests/custom_shader_test.cpp
     tests/debug_overlay_test.cpp
     tests/gpu_device_test.cpp
     tests/light_grid_test.cpp

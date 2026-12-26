@@ -7,6 +7,7 @@ Vendored snapshots, trimmed to what Kiln builds. Do not edit them. To upgrade, r
 | cgltf | 1.15 (master) | `85cd62382dfea638278962690cf515023f33ed00` | https://github.com/jkuhlmann/cgltf |
 | doctest | v2.5.3 | `2d0a9359a60c51affe2a9bebb1be1dca47868151` | https://github.com/doctest/doctest |
 | glfw | 3.5.1 | `d9d6f0f1f967807ffade6598ea9a631ebaf37a56` | https://github.com/glfw/glfw |
+| glslang | 16.7.0 | `d1af4663be4afac702c852479b233a93272165b9` | https://github.com/KhronosGroup/glslang |
 | glm | 1.0.3 | `8d1fd52e5ab5590e2c81768ace50c72bae28f2ed` | https://github.com/g-truc/glm |
 | jolt | v5.7.0 | `cf16769bb0ede9c45d57d06068ff0689e9702f5c` | https://github.com/jrouwe/JoltPhysics |
 | json | v3.12.0 | `55f93686c01528224f448c19128836e7df245f72` | https://github.com/nlohmann/json |

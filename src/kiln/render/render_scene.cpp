@@ -19,7 +19,13 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
     scene.camera_world = world.world_matrix(camera);
     scene.time = static_cast<float>(world.time());
     scene.cut = world.cuts();
-    if (const Film* film = world.get<Film>(camera)) scene.film = *film;
+    if (const Film* film = world.get<Film>(camera)) {
+        scene.film = *film;
+        if (!film->shader.empty()) scene.picture_shader = assets.shader(film->shader, errors);
+        if (scene.picture_shader) {
+            scene.picture_values = scene.picture_shader->values(film->parameters);
+        }
+    }
     const std::vector<Entity> mirrors = world.with<Mirror>();
     for (const Entity entity : mirrors) {
         const Mirror& mirror = *world.get<Mirror>(entity);
@@ -113,7 +119,15 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
         } else if (!in_range(matrix)) {
             continue;
         }
-        const uint32_t material = materials.at(mesh.material);
+        uint32_t material = materials.at(mesh.material);
+        if (!mesh.parameters.empty() && scene.materials[material].custom) {
+            TexturedMaterial own = scene.materials[material];
+            NumbersByName parameters = mesh.parameters;
+            parameters.insert(own.parameters.begin(), own.parameters.end());
+            own.custom_values = own.custom->values(parameters);
+            material = static_cast<uint32_t>(scene.materials.size());
+            scene.materials.push_back(std::move(own));
+        }
         const int mirror = mirror_of(entity);
         const auto add = [&](RenderScene::Instance instance) {
             instance.entity = entity;

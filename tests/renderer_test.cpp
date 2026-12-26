@@ -8,10 +8,12 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <string>
 
+#include "kiln/core/text.h"
 #include "kiln/render/culling.h"
 #include "kiln/render/image_io.h"
 #include "kiln/render/probes.h"
 #include "kiln/render/shadows.h"
+#include "temp_folder.h"
 
 namespace {
 
@@ -62,6 +64,14 @@ struct Fixture {
     std::unique_ptr<kiln::Renderer> renderer;
     kiln::RenderScene scene;
 };
+
+std::shared_ptr<const kiln::CustomShader> shader_from(const std::string& source) {
+    const TempFolder folder;
+    REQUIRE_FALSE(kiln::write_file(folder.path / "test.glsl", source));
+    const auto shader = kiln::CustomShader::load(folder.path / "test.glsl", "test.glsl");
+    REQUIRE(shader.ok());
+    return shader.value();
+}
 
 constexpr uint32_t kCube = 0;
 constexpr uint32_t kSphere = 1;
@@ -1529,4 +1539,99 @@ TEST_CASE_FIXTURE(Fixture, "very bright things draw streaks to their sides") {
     CHECK(with.at(beside, kCenter, 2) > without.at(beside, kCenter, 2) + 0.05f);
     CHECK(with.at(kCenter, beside, 2) ==
           doctest::Approx(without.at(kCenter, beside, 2)).epsilon(0.02));
+}
+
+TEST_CASE_FIXTURE(Fixture, "a shader of the game changes surfaces, with parameters") {
+    scene.instances.push_back({glm::mat4(1.0f), kCube, 0});
+    scene.materials.resize(2);
+    scene.materials[0].custom = shader_from(R"(
+uniform float power = 1.0;
+uniform float edge = 0.0;
+void surface(inout Surface surface, Place at) {
+    surface.emissive = vec3(power, at.time, at.local.z);
+    if (at.local.x > edge) surface.base_color.a = 0.0;
+})");
+    scene.materials[0].custom_values = scene.materials[0].custom->values({{"power", 3.0f}});
+    scene.time = 2.0f;
+    const auto check = [&] {
+        const kiln::FloatImage hdr = draw("hdr");
+        CHECK(hdr.at(kCenter - 6, kCenter, 0) == doctest::Approx(3.0).epsilon(0.01));
+        CHECK(hdr.at(kCenter - 6, kCenter, 1) == doctest::Approx(2.0).epsilon(0.01));
+        CHECK(hdr.at(kCenter - 6, kCenter, 2) == doctest::Approx(0.5).epsilon(0.01));
+        return hdr.at(kCenter + 6, kCenter, 0);
+    };
+    CHECK(check() == doctest::Approx(3.0).epsilon(0.01));  // solid things ignore the opacity
+    scene.materials[0].transparency = kiln::Transparency::kCutout;
+    CHECK(check() == 0.0f);
+    scene.materials[0].transparency = kiln::Transparency::kFade;
+    check();
+    // Another material without the shader looks as always, also next to it.
+    scene.materials[0].transparency = kiln::Transparency::kNone;
+    scene.instances.push_back({glm::translate(glm::mat4(1.0f), {1.2f, 0, 0}), kCube, 1});
+    check();
+    CHECK(draw("hdr").at(kCenter + 22, kCenter, 0) == 0.0f);
+}
+
+TEST_CASE_FIXTURE(Fixture, "a shader of the game moves vertices, their shadows, and the culling") {
+    scene.materials.resize(2);
+    scene.materials[1].custom = shader_from(R"(
+uniform float height = 0.0;
+void vertex(inout vec3 position, inout vec3 normal, Place at) {
+    position.x += height;
+})");
+    // It is beside the picture, and its shader brings it to the middle.
+    scene.instances.push_back({glm::translate(glm::mat4(1.0f), {-9, 0, 0}), kCube, 1});
+    CHECK(draw("depth").at(kCenter, kCenter, 0) == 0.0f);
+    scene.materials[1].custom_values = scene.materials[1].custom->values({{"height", 9.0f}});
+    scene.materials[1].reach = 9.0f;
+    CHECK(draw("depth").at(kCenter, kCenter, 0) == doctest::Approx(2.5).epsilon(0.0001));
+
+    // Light from the camera, and a wall behind. The shadow follows.
+    glm::mat4 wall = glm::rotate(glm::mat4(1.0f), glm::radians(90.0f), {1, 0, 0});
+    wall[3] = glm::vec4(0, 0, -2, 1);
+    wall = glm::scale(wall, glm::vec3(20.0f));
+    scene.instances.push_back({wall, kPlane, 0});
+    kiln::Light light;
+    light.type = kiln::LightType::kDirectional;
+    scene.lights.push_back({light, glm::vec3(0), glm::normalize(glm::vec3(1, 0, -1))});
+    const kiln::FloatImage hdr = draw("hdr");
+    CHECK(hdr.at(kSize - 8, kCenter, 0) < 0.3f * hdr.at(8, kCenter, 0));
+}
+
+TEST_CASE_FIXTURE(Fixture, "things that a shader moves leave no trail") {
+    scene.materials[0].emissive = glm::vec3(1.0f);
+    scene.materials[0].reach = 5.0f;
+    scene.materials[0].custom = shader_from(R"(
+void vertex(inout vec3 position, inout vec3 normal, Place at) {
+    position.x += at.time;
+})");
+    scene.instances.push_back({glm::scale(glm::mat4(1.0f), glm::vec3(0.4f)), kCube, 0});
+    scene.instances[0].id = 1;
+    recreate({.antialiasing = true, .reflections = false, .render_scale = 1.0f});
+    scene.time = -1.0f;
+    for (int i = 0; i < 40; ++i) {
+        scene.time += 0.025f;
+        renderer->render(scene);
+    }
+    const kiln::FloatImage hdr = kiln::to_float(renderer->capture("hdr").value()).value();
+    CHECK(hdr.at(kCenter, kCenter, 0) > 0.9f);
+    CHECK(hdr.at(kCenter - 6, kCenter, 0) < 0.02f);
+}
+
+TEST_CASE_FIXTURE(Fixture, "a shader of the game changes the finished picture") {
+    scene.materials[0].emissive = glm::vec3(0.5f);
+    scene.instances.push_back({glm::mat4(1.0f), kCube, 0});
+    const kiln::FloatImage before = draw("final");
+    scene.picture_shader = shader_from(R"(
+uniform float strength = 1.0;
+vec3 picture(vec2 uv) {
+    if (uv.x > 0.5) return seen(uv);
+    return vec3(strength, distance_at(uv) < 3.0 ? 1.0 : 0.0, 0.0);
+})");
+    scene.picture_values = scene.picture_shader->values({{"strength", 0.0f}});
+    const kiln::FloatImage after = draw("final");
+    CHECK(after.at(kCenter + 6, kCenter, 0) == before.at(kCenter + 6, kCenter, 0));
+    CHECK(after.at(kCenter - 6, kCenter, 0) == 0.0f);
+    CHECK(after.at(kCenter - 6, kCenter, 1) == 1.0f);
+    CHECK(after.at(2, 2, 1) == 0.0f);
 }

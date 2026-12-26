@@ -2,5 +2,7 @@
   "base_color": [0.1, 0.8, 0.9],
   "emissive": [0.05, 0.5, 0.6],
   "transparency": "fade",
-  "opacity": 0.4
+  "opacity": 0.7,
+  "shader": "shaders/hologram.glsl",
+  "parameters": {"lines": 14}
 }

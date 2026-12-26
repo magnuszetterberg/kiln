@@ -6,7 +6,7 @@ local EXHIBITS = {
     {name = "lights", title = "Lights", eye = vec3(-12.7, 1.7, 2.6), target = vec3(-12.7, 1.35, -3.6),
      about = "A window, a lamp, and a lantern shine on white plaster. Light also bounces from wall to wall."},
     {name = "glass", title = "Glass and holes", eye = vec3(-6.6, 1.8, 3.0), target = vec3(-6.6, 1.65, -3.0),
-     about = "Glass keeps its reflections, the ghost fades, and the holes in the metal let light and shadows through."},
+     about = "Glass keeps its reflections, and the holes in the metal let light and shadows through. The ghost and the drawing are shaders."},
     {name = "fighter", title = "Characters", eye = vec3(-0.5, 1.6, 1.6), target = vec3(-0.5, 1.35, -2.4),
      about = "One mesh with bones. Walking blends into running, and a blow makes sparks where the fist is."},
     {name = "physics", title = "Physics", eye = vec3(5.1, 3.0, 3.6), target = vec3(5.2, 0.9, -3.2),
@@ -16,7 +16,7 @@ local EXHIBITS = {
     {name = "sound", title = "Sound", eye = vec3(17.3, 1.6, 2.6), target = vec3(17.3, 1.2, -3.6),
      about = "The music comes from the stage. Walk to another exhibit, and it gets quieter on that side."},
     {name = "garden", title = "The garden", eye = vec3(-13, 3.4, 8.5), target = vec3(2, 0.0, 32),
-     about = "A landscape from an image, 260 trees, water, and a car with springs, tires, and a gearbox. It drives by itself."},
+     about = "A landscape from an image, 260 trees, water, a flag, and a car with springs, tires, and a gearbox. It drives by itself."},
 }
 local TOUR_SECONDS = 11
 local ROW = 48 -- pixels from one exhibit to the next in the list
@@ -172,6 +172,10 @@ function on_change(element)
         part("crane"):call("take_over")
     elseif name == "size" then
         part("ghost"):call("set_size", element.slider.value)
+    elseif name == "missing" then
+        part("ghost").mesh.parameters = {missing = element.slider.value * 0.9}
+    elseif name == "use_drawing" then
+        part("camera").film.shader = element.toggle.on and "shaders/drawing.glsl" or ""
     elseif name == "use_fire" then
         for _, flame in ipairs({"fire", "smoke", "embers"}) do part(flame).particles.emitting = element.toggle.on end
         part("fire_light").light.intensity = element.toggle.on and 9 or 0

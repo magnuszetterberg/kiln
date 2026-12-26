@@ -5,6 +5,9 @@
 
 layout(set = 0, binding = 0) uniform texture2D hdr;
 layout(set = 0, binding = 1) uniform texture2D glow;
+#ifdef CUSTOM
+layout(set = 0, binding = 2) uniform texture2D depth_buffer;
+#endif
 layout(set = 0, binding = 128) uniform sampler smooth_sampler;
 layout(location = 0) in vec2 in_uv;
 layout(location = 0) out vec4 out_color;
@@ -67,34 +70,35 @@ vec3 read_picture(vec2 uv) {
     return textureLod(sampler2D(hdr, smooth_sampler), uv, 0.0).rgb;
 }
 
-void main() {
+// The picture at one place. Pixel is where the noise of the film is taken from.
+vec3 finish(vec2 uv, vec2 pixel) {
     const float fringe = frame.film_noise.y;
-    const vec2 from_middle = in_uv - 0.5;
+    const vec2 from_middle = uv - 0.5;
     vec3 radiance;
     if (fringe > 0.0) {
         const vec2 shift = from_middle * dot(from_middle, from_middle) * 0.02 * fringe;
-        radiance = vec3(read_picture(in_uv - shift).r, read_picture(in_uv).g,
-                        read_picture(in_uv + shift).b);
+        radiance = vec3(read_picture(uv - shift).r, read_picture(uv).g,
+                        read_picture(uv + shift).b);
     } else {
         radiance = textureSize(hdr, 0) == ivec2(frame.output_size_bloom.xy)
-                       ? texelFetch(hdr, ivec2(in_uv * frame.output_size_bloom.xy), 0).rgb
-                       : read_picture(in_uv);
+                       ? texelFetch(hdr, ivec2(uv * frame.output_size_bloom.xy), 0).rgb
+                       : read_picture(uv);
     }
     const float strength = frame.output_size_bloom.z;
     if (strength > 0.0) {
         radiance =
-            mix(radiance, textureLod(sampler2D(glow, smooth_sampler), in_uv, 0.0).rgb, strength);
+            mix(radiance, textureLod(sampler2D(glow, smooth_sampler), uv, 0.0).rgb, strength);
     }
     const float streaks = frame.film_noise.z;
     if (streaks > 0.0 && strength > 0.0) {
         // Far to both sides, in a version of the glow that is small enough to miss nothing between
         // two samples. Otherwise each bright thing shows up as a row of copies.
         const int kSide = 20;
-        const float start = grain_noise(gl_FragCoord.xy, frame.film_noise.w);
+        const float start = grain_noise(pixel, frame.film_noise.w);
         vec3 light = vec3(0.0);
         for (int i = -kSide; i < kSide; ++i) {
             const float away = (float(i) + start) / float(kSide);
-            const vec2 place = in_uv + vec2(away * 0.3, 0.0);
+            const vec2 place = uv + vec2(away * 0.3, 0.0);
             const vec3 bright = textureLod(sampler2D(glow, smooth_sampler), place, 2.5).rgb;
             light += max(bright - 3.0 / frame.exposure, 0.0) * exp(-4.0 * abs(away));
         }
@@ -118,6 +122,36 @@ void main() {
         value = mix(vec3(luminance(value)), value, film ? saturation * 1.15 : saturation);
         value = film ? agx_to_linear(value) : pow(clamp(value, 0.0, 1.0), vec3(2.2));
     }
+    return value;
+}
+
+#ifdef CUSTOM
+float kiln_parameter(int index) {
+    return frame.picture_parameters[index / 4][index % 4];
+}
+#include "custom.glsl"
+
+vec4 image(vec2 uv) {
+    return vec4(1.0);
+}
+
+vec3 seen(vec2 uv) {
+    return finish(uv, uv * frame.output_size_bloom.xy);
+}
+
+float distance_at(vec2 uv) {
+    const float depth = texelFetch(depth_buffer, ivec2(clamp(uv, 0.0, 0.9999) * frame.target_size),
+                                   0).r;
+    return depth > 0.0 ? 1.0 / (depth * frame.depth_to_distance.x + frame.depth_to_distance.y) : 1e9;
+}
+#endif
+
+void main() {
+#ifdef CUSTOM
+    vec3 value = max(custom_picture(in_uv), 0.0);
+#else
+    vec3 value = finish(in_uv, gl_FragCoord.xy);
+#endif
     const float grain = frame.film_noise.x;
     if (grain > 0.0) {
         vec3 shown = pow(max(value, 0.0), vec3(1.0 / 2.2));

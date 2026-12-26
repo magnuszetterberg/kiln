@@ -65,6 +65,9 @@ struct Material {
     std::string layer_weights;
     float waves = 0.0f;
     float wave_length = 12.0f;
+    std::string shader;
+    NumbersByName parameters;
+    float reach = 0.0f;
 
     static constexpr size_t kMaxLayers = 4;
 };

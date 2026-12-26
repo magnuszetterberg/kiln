@@ -54,6 +54,8 @@ struct FrameConstants {
     glm::vec4 film_noise;
     glm::vec4 film_shadows;
     glm::vec4 film_highlights;
+    glm::vec4 clock;
+    CustomShader::Values picture_parameters;
     glm::vec4 mirror;
 };
 struct GpuInstance {
@@ -77,6 +79,7 @@ struct GpuMaterial {
     glm::vec4 transparency;
     glm::uvec4 layers;
     glm::uvec4 layering;  // image of the weights, and how many layers there are
+    CustomShader::Values parameters;
 };
 struct GpuSprite {
     glm::vec4 position_size;
@@ -138,6 +141,13 @@ DrawKind draw_kind(const Material& material, const glm::mat4& world) {
 struct DrawRange {
     uint32_t first = 0;
     uint32_t count = 0;
+};
+
+// Draws with the same pipeline.
+struct DrawBatch {
+    size_t kind = 0;      // see DrawKind::index
+    uint32_t shader = 0;  // index into shown_shaders
+    DrawRange range;
 };
 
 struct MeshRange {
@@ -330,6 +340,14 @@ struct Renderer::Impl {
     void upload_meshes(const std::vector<std::shared_ptr<const Geometry>>& added, uint32_t room);
     void run_deform(const std::vector<DeformJob>& jobs, const std::vector<glm::mat4>& binds);
     void make_passes();
+    // Pipelines with the shader of a game, given as an index into shown_shaders. Made when they are
+    // first needed.
+    nvrhi::IGraphicsPipeline* pipeline(size_t kind, uint32_t shader);
+    nvrhi::IGraphicsPipeline* shadow_pipeline(bool solid, uint32_t shader);
+    nvrhi::IGraphicsPipeline* picture_pipeline();
+    nvrhi::GraphicsPipelineHandle make_custom(nvrhi::GraphicsPipelineDesc desc, PassIndex pass,
+                                              const std::vector<uint32_t>* vertex,
+                                              const std::vector<uint32_t>* pixel);
     void bind();
     FrameConstants frame_constants(const RenderScene& scene);
     void upload_scene(const RenderScene& scene, bool sky_changed);
@@ -342,8 +360,7 @@ struct Renderer::Impl {
     void draw_meshes();
     void draw_transparent();
     bool has_transparent() const {
-        return std::any_of(kind_draws.begin() + DrawKind{kSeeThrough}.index(), kind_draws.end(),
-                           [](const DrawRange& range) { return range.count > 0; });
+        return !camera_draws.empty() && camera_draws.back().kind >= DrawKind{kSeeThrough}.index();
     }
     // The next picture is not mixed with those before.
     void start_over() {
@@ -460,9 +477,21 @@ struct Renderer::Impl {
     nvrhi::GraphicsPipelineHandle shadow_cutout_pipeline;
     nvrhi::GraphicsPipelineHandle area_lighting_pipeline;
     bool has_area_lights = false;
-    std::array<DrawRange, kKindCount> kind_draws;
-    // For each shadow map: solid meshes, and everything else.
-    std::vector<std::array<DrawRange, 2>> shadow_draws;
+    // What Kiln's own pipelines are made of, to put the shaders of games into them.
+    nvrhi::GraphicsPipelineDesc pipeline_descs[kPassCount];
+    struct CustomPipelines {
+        std::array<nvrhi::GraphicsPipelineHandle, kKindCount> meshes;
+        std::array<nvrhi::GraphicsPipelineHandle, 2> shadows;  // solid, and all others
+        nvrhi::GraphicsPipelineHandle picture;
+    };
+    std::map<std::shared_ptr<const CustomShader>, CustomPipelines> custom_pipelines;
+    // Those that the current frame uses. The first one is null.
+    std::vector<std::shared_ptr<const CustomShader>> shown_shaders;
+    std::shared_ptr<const CustomShader> picture_shader;
+    float last_time = 0.0f;
+    std::vector<DrawBatch> camera_draws;  // solid ones first, and see-through ones last
+    // For each shadow map. The kind is 0 for solid meshes, and 1 for everything else.
+    std::vector<std::vector<DrawBatch>> shadow_draws;
     Camera camera;
 };
 
@@ -586,7 +615,7 @@ void Renderer::Impl::make_targets() {
 
 void Renderer::Impl::make_texture_table() {
     nvrhi::BindlessLayoutDesc layout;
-    layout.visibility = nvrhi::ShaderType::Pixel;
+    layout.visibility = nvrhi::ShaderType::AllGraphics;
     layout.maxCapacity = kMaxTextures;
     layout.addRegisterSpace(nvrhi::BindingLayoutItem::Texture_SRV(0));
     texture_layout = rhi->createBindlessLayout(layout);
@@ -788,7 +817,7 @@ void Renderer::Impl::make_passes() {
         {},
         {},
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1),
-         Item::Sampler(0)},
+         Item::Texture_SRV(2), Item::Sampler(0)},
         {Item::VolatileConstantBuffer(0), Item::StructuredBuffer_SRV(0), Item::Texture_SRV(1),
          Item::StructuredBuffer_SRV(2), Item::Sampler(0)},
     };
@@ -893,6 +922,7 @@ void Renderer::Impl::make_passes() {
             state.blendState.targets[0].destBlend = nvrhi::BlendFactor::SrcAlpha;
         }
         const nvrhi::FramebufferInfo& info = pass.framebuffer->getFramebufferInfo();
+        pipeline_descs[i] = desc;
         pass.pipeline = rhi->createGraphicsPipeline(desc, info);
         const auto make_kinds = [&](Layer layer) {
             for (const Facing facing : {kFront, kMirrored, kBothSides}) {
@@ -918,6 +948,67 @@ void Renderer::Impl::make_passes() {
             area_lighting_pipeline = rhi->createGraphicsPipeline(desc, info);
         }
     }
+}
+
+nvrhi::GraphicsPipelineHandle Renderer::Impl::make_custom(nvrhi::GraphicsPipelineDesc desc,
+                                                          PassIndex pass,
+                                                          const std::vector<uint32_t>* vertex,
+                                                          const std::vector<uint32_t>* pixel) {
+    const auto shader = [&](const std::vector<uint32_t>& code, nvrhi::ShaderType type) {
+        return make_shader({"game shader", code.data(), code.size() * sizeof(uint32_t)}, type);
+    };
+    if ((vertex != nullptr && vertex->empty()) || (pixel != nullptr && pixel->empty())) {
+        return nullptr;
+    }
+    if (vertex != nullptr) desc.VS = shader(*vertex, nvrhi::ShaderType::Vertex);
+    if (pixel != nullptr) desc.PS = shader(*pixel, nvrhi::ShaderType::Pixel);
+    return rhi->createGraphicsPipeline(desc, passes[pass].framebuffer->getFramebufferInfo());
+}
+
+nvrhi::IGraphicsPipeline* Renderer::Impl::pipeline(size_t kind, uint32_t index) {
+    const std::shared_ptr<const CustomShader>& shader = shown_shaders[index];
+    if (!shader) return pipelines[kind];
+    nvrhi::GraphicsPipelineHandle& made = custom_pipelines[shader].meshes[kind];
+    if (made) return made;
+    const Layer layer = static_cast<Layer>(kind / kFacingCount);
+    const Facing facing = static_cast<Facing>(kind % kFacingCount);
+    const PassIndex pass = layer == kSeeThrough ? kTransparent : kGbuffer;
+    nvrhi::GraphicsPipelineDesc desc = pipeline_descs[pass];
+    desc.renderState.rasterState.cullMode =
+        facing == kBothSides ? nvrhi::RasterCullMode::None : nvrhi::RasterCullMode::Back;
+    desc.renderState.rasterState.frontCounterClockwise = facing != kMirrored;
+    using Stage = CustomShader::Stage;
+    constexpr Stage kPixelStages[] = {Stage::kSolid, Stage::kCutout, Stage::kSeeThrough};
+    // Both stages are always the game's, because they pass on more than Kiln's own.
+    made =
+        make_custom(desc, pass, &shader->code(Stage::kVertex), &shader->code(kPixelStages[layer]));
+    return made ? made.Get() : pipelines[kind].Get();
+}
+
+nvrhi::IGraphicsPipeline* Renderer::Impl::shadow_pipeline(bool solid, uint32_t index) {
+    const std::shared_ptr<const CustomShader>& shader = shown_shaders[index];
+    nvrhi::IGraphicsPipeline* const own =
+        solid ? passes[kShadows].pipeline.Get() : shadow_cutout_pipeline.Get();
+    if (!shader || (solid && !shader->has_vertex())) return own;
+    nvrhi::GraphicsPipelineHandle& made = custom_pipelines[shader].shadows[solid ? 0 : 1];
+    if (made) return made;
+    using Stage = CustomShader::Stage;
+    made = solid ? make_custom(pipeline_descs[kShadows], kShadows,
+                               &shader->code(Stage::kShadowVertex), nullptr)
+                 : make_custom(pipeline_descs[kShadows], kShadows,
+                               &shader->code(Stage::kShadowCutoutVertex),
+                               &shader->code(Stage::kShadowCutout));
+    return made ? made.Get() : own;
+}
+
+nvrhi::IGraphicsPipeline* Renderer::Impl::picture_pipeline() {
+    if (!picture_shader || !picture_shader->has_picture()) return passes[kTonemap].pipeline;
+    nvrhi::GraphicsPipelineHandle& made = custom_pipelines[picture_shader].picture;
+    if (!made) {
+        made = make_custom(pipeline_descs[kTonemap], kTonemap, nullptr,
+                           &picture_shader->code(CustomShader::Stage::kPicture));
+    }
+    return made ? made.Get() : passes[kTonemap].pipeline.Get();
 }
 
 void Renderer::Impl::bind() {
@@ -1001,7 +1092,8 @@ void Renderer::Impl::bind() {
         {},
         {},
         {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, lens.result()),
-         Item::Texture_SRV(1, bloom.result()), Item::Sampler(0, bloom.sampler())},
+         Item::Texture_SRV(1, bloom.result()), Item::Texture_SRV(2, depth),
+         Item::Sampler(0, bloom.sampler())},
         {Item::ConstantBuffer(0, frame_buffer), Item::StructuredBuffer_SRV(0, quads.handle),
          Item::Texture_SRV(1, glyphs), Item::StructuredBuffer_SRV(2, materials.handle),
          Item::Sampler(0, picture_sampler)},
@@ -1070,13 +1162,19 @@ FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
     constexpr float kLargestBlur = 0.035f;
     frame.lens = {far_blur(camera), camera.focus, kLargestBlur,
                   camera.shutter / std::max(scene.frame_seconds, 1e-3f)};
-    const Film film = scene.film.value_or(Film{.look = FilmLook::kNeutral});
+    Film film;
+    film.look = FilmLook::kNeutral;
+    if (scene.film) film = *scene.film;
     frame.film = {film.look == FilmLook::kFilm ? 1.0f : 0.0f, film.contrast, film.saturation,
                   film.vignette};
     frame.film_noise = {film.grain, film.fringe, film.streaks, static_cast<float>(age % 251)};
     const bool tinted = film.shadows != glm::vec3(1.0f) || film.highlights != glm::vec3(1.0f);
     frame.film_shadows = glm::vec4(film.shadows, tinted ? 1.0f : 0.0f);
     frame.film_highlights = glm::vec4(film.highlights, 0.0f);
+    frame.clock = {scene.time, age > 0 ? last_time : scene.time, 0.0f, 0.0f};
+    last_time = scene.time;
+    frame.picture_parameters = scene.picture_values;
+    picture_shader = scene.picture_shader;
     if (shown_mirror >= 0) {
         const RenderScene::MirrorPlace& place = scene.mirrors[static_cast<size_t>(shown_mirror)];
         frame.mirror = glm::vec4(place.position, place.radius);
@@ -1161,14 +1259,24 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     const auto kind = [&](const RenderScene::Instance& instance) {
         return draw_kind(scene.materials[instance.material], instance.world);
     };
-    // Group by kind, mesh, and shadows, so each group becomes one indirect draw.
-    using GroupKey = std::tuple<size_t, uint32_t, bool, uint64_t>;
+    // Pipelines of files that have changed since are not needed anymore.
+    std::erase_if(custom_pipelines, [](const auto& entry) { return entry.first.use_count() == 1; });
+    shown_shaders = {nullptr};
+    std::vector<uint32_t> material_shaders;
+    for (const TexturedMaterial& material : scene.materials) {
+        const auto found = std::find(shown_shaders.begin(), shown_shaders.end(), material.custom);
+        material_shaders.push_back(static_cast<uint32_t>(found - shown_shaders.begin()));
+        if (found == shown_shaders.end()) shown_shaders.push_back(material.custom);
+    }
+    // Group by kind, shader, mesh, and shadows, so each group becomes one indirect draw.
+    using GroupKey = std::tuple<size_t, uint32_t, uint32_t, bool, uint64_t>;
     std::vector<std::pair<GroupKey, uint32_t>> order;
     order.reserve(scene.instances.size());
     for (const RenderScene::Instance& instance : scene.instances) {
-        order.emplace_back(GroupKey(kind(instance).index(), instance.mesh, instance.casts_shadows,
-                                    instance.pose != nullptr ? instance.id : 0),
-                           static_cast<uint32_t>(order.size()));
+        order.emplace_back(
+            GroupKey(kind(instance).index(), material_shaders[instance.material], instance.mesh,
+                     instance.casts_shadows, instance.pose != nullptr ? instance.id : 0),
+            static_cast<uint32_t>(order.size()));
     }
     std::sort(order.begin(), order.end());
     std::vector<RenderScene::Instance> sorted;
@@ -1178,6 +1286,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     struct Group {
         nvrhi::DrawIndexedIndirectArguments draw;  // of all its instances
         DrawKind kind;
+        uint32_t shader;
         bool casts_shadows;
         bool animated;
     };
@@ -1217,8 +1326,8 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                     to_previous = add_job(mesh, before->second) - target;
                 }
             }
-            groups.push_back(
-                {draw, kind(instance), instance.casts_shadows, instance.pose != nullptr});
+            groups.push_back({draw, kind(instance), material_shaders[instance.material],
+                              instance.casts_shadows, instance.pose != nullptr});
         }
         ++groups.back().draw.instanceCount;
         const auto previous = previous_worlds.find(instance.id);
@@ -1248,10 +1357,11 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         const glm::vec3 axes[] = {instance.world[0], instance.world[1], instance.world[2]};
         const float scale =
             std::max({glm::length(axes[0]), glm::length(axes[1]), glm::length(axes[2])});
-        spheres.push_back({center, glm::length(half_size) * scale});
+        const float moved = scene.materials[instance.material].reach;
+        spheres.push_back({center, glm::length(half_size) * scale + moved});
         if (!instance.casts_shadows) continue;
         const glm::vec3 reach = glm::abs(axes[0]) * half_size.x + glm::abs(axes[1]) * half_size.y +
-                                glm::abs(axes[2]) * half_size.z;
+                                glm::abs(axes[2]) * half_size.z + moved;
         casters.low = glm::min(casters.low, center - reach);
         casters.high = glm::max(casters.high, center + reach);
     }
@@ -1276,13 +1386,19 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     const CullView eye =
         camera_cull_view(projection * glm::inverse(scene.camera_world), scene.camera_world[3],
                          0.5f * static_cast<float>(height) * projection[1][1]);
-    kind_draws = {};
-    for (const Group& group : groups) {
+    // Draws with the same pipeline follow each other, because groups are sorted by it.
+    const auto add_to = [&](std::vector<DrawBatch>& batches, const Group& group, size_t which,
+                            const CullView& view) {
         const uint32_t next = static_cast<uint32_t>(arguments.size());
-        if (!add_visible(group, eye)) continue;
-        DrawRange& range = kind_draws[group.kind.index()];
-        if (range.count++ == 0) range.first = next;
-    }
+        if (!add_visible(group, view)) return;
+        if (batches.empty() || batches.back().kind != which ||
+            batches.back().shader != group.shader) {
+            batches.push_back({which, group.shader, {next, 0}});
+        }
+        ++batches.back().range.count;
+    };
+    camera_draws.clear();
+    for (const Group& group : groups) add_to(camera_draws, group, group.kind.index(), eye);
     ShadowPlan shadows;
     shadows.lights.resize(scene.lights.size());
     if (casters.low.x <= casters.high.x) {
@@ -1293,11 +1409,9 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     for (size_t i = 0; i < shadows.views.size(); ++i) {
         const CullView light = shadow_cull_view(shadows.views[i]);
         for (const bool solid : {true, false}) {
-            DrawRange& range = shadow_draws[i][solid ? 0 : 1];
-            range.first = static_cast<uint32_t>(arguments.size());
             for (const Group& group : groups) {
                 if (!group.casts_shadows || (group.kind.layer == kSolid) != solid) continue;
-                if (add_visible(group, light)) ++range.count;
+                add_to(shadow_draws[i], group, solid ? 0 : 1, light);
             }
         }
     }
@@ -1318,7 +1432,8 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
              glm::uvec4(material.layer_materials[0], material.layer_materials[1],
                         material.layer_materials[2], material.layer_materials[3]),
              glm::uvec4(texture_slot(material.weights),
-                        std::min(material.layers.size(), Material::kMaxLayers), 0, 0)});
+                        std::min(material.layers.size(), Material::kMaxLayers), 0, 0),
+             material.custom_values});
     }
 
     // What light probes see depends on all of this, and nothing else.
@@ -1484,13 +1599,11 @@ void Renderer::Impl::draw_shadows() {
     state.viewport.addViewportAndScissorRect(nvrhi::Viewport(size, size));
     for (uint32_t view = 0; view < shadow_view_count; ++view) {
         state.framebuffer = shadow_framebuffers[view];
-        for (const bool solid : {true, false}) {
-            const DrawRange range = shadow_draws[view][solid ? 0 : 1];
-            if (range.count == 0) continue;
-            state.pipeline = solid ? passes[kShadows].pipeline : shadow_cutout_pipeline;
+        for (const DrawBatch& batch : shadow_draws[view]) {
+            state.pipeline = shadow_pipeline(batch.kind == 0, batch.shader);
             commands->setGraphicsState(state);
             commands->setPushConstants(&view, sizeof(view));
-            draw_range(range);
+            draw_range(batch.range);
         }
     }
 }
@@ -1509,22 +1622,22 @@ void Renderer::Impl::draw_meshes() {
     commands->clearDepthStencilTexture(depth, nvrhi::AllSubresources, true, 0.0f, false, 0);
 
     nvrhi::GraphicsState state = pass_state(kGbuffer);
-    for (size_t i = 0; i < DrawKind{kSeeThrough}.index(); ++i) {
-        if (kind_draws[i].count == 0) continue;
-        state.pipeline = pipelines[i];
+    for (const DrawBatch& batch : camera_draws) {
+        if (batch.kind >= DrawKind{kSeeThrough}.index()) break;
+        state.pipeline = pipeline(batch.kind, batch.shader);
         commands->setGraphicsState(state);
-        draw_range(kind_draws[i]);
+        draw_range(batch.range);
     }
 }
 
 void Renderer::Impl::draw_transparent() {
     commands->clearBufferUInt(fragment_heads, 0);
     nvrhi::GraphicsState state = pass_state(kTransparent);
-    for (size_t i = DrawKind{kSeeThrough}.index(); i < kKindCount; ++i) {
-        if (kind_draws[i].count == 0) continue;
-        state.pipeline = pipelines[i];
+    for (const DrawBatch& batch : camera_draws) {
+        if (batch.kind < DrawKind{kSeeThrough}.index()) continue;
+        state.pipeline = pipeline(batch.kind, batch.shader);
         commands->setGraphicsState(state);
-        draw_range(kind_draws[i]);
+        draw_range(batch.range);
     }
     nvrhi::BufferDesc desc;
     desc.debugName = "fragment count";
@@ -1538,7 +1651,9 @@ void Renderer::Impl::draw_transparent() {
 }
 
 void Renderer::Impl::draw_fullscreen(PassIndex index) {
-    commands->setGraphicsState(pass_state(index));
+    nvrhi::GraphicsState state = pass_state(index);
+    if (index == kTonemap) state.pipeline = picture_pipeline();
+    commands->setGraphicsState(state);
     nvrhi::DrawArguments triangle;
     triangle.vertexCount = 3;
     commands->draw(triangle);

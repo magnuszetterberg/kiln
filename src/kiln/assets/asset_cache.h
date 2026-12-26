@@ -43,6 +43,9 @@ public:
     // Null if the file cannot be loaded.
     std::shared_ptr<const Sky> sky(const std::string& path, bool separate_sun, Errors& errors);
 
+    // Null if the file cannot be loaded.
+    std::shared_ptr<const CustomShader> shader(const std::string& path, Errors& errors);
+
     // The parts of every loaded model. Only changes when a model is loaded.
     const std::vector<std::shared_ptr<const Geometry>>& meshes() const { return meshes_; }
 
@@ -73,6 +76,7 @@ private:
     std::map<std::string, Entry<std::shared_ptr<const std::vector<glm::mat4>>>> copies_;
     std::map<std::string, Entry<std::shared_ptr<const Clip>>> clips_;
     std::map<std::pair<std::string, bool>, Entry<std::shared_ptr<const Sky>>> skies_;
+    std::map<std::string, Entry<std::shared_ptr<const CustomShader>>> shaders_;
     std::vector<std::shared_ptr<const Geometry>> meshes_;
     std::vector<std::string> messages_;
 };

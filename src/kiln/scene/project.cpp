@@ -6,6 +6,7 @@
 
 #include "kiln/assets/clip.h"
 #include "kiln/assets/copies.h"
+#include "kiln/assets/custom_shader.h"
 #include "kiln/assets/model.h"
 #include "kiln/assets/sky.h"
 #include "kiln/assets/texture.h"
@@ -27,6 +28,40 @@ T load_struct(const fs::path& path, const StructType& type, Errors& errors) {
         errors.push_back(document.error());
     }
     return value;
+}
+
+// Whether a shader of the game can be used here, and has these parameters. Returns what is wrong,
+// or an error without a message. Mistakes inside of the file are found separately.
+Error check_shader(const fs::path& root, const std::string& path, const NumbersByName& parameters,
+                   bool for_picture) {
+    if (path.empty()) {
+        if (parameters.empty()) return {};
+        return {"parameters need a shader", "set shader to a .glsl file, or remove them"};
+    }
+    if (!path.ends_with(kShaderSuffix) || !fs::is_regular_file(root / path)) {
+        return {"there is no shader \"" + path + "\"",
+                suggest(path, files_with_suffix(root, kShaderSuffix))};
+    }
+    const auto loaded = CustomShader::load(root / path, path);
+    if (!loaded.ok()) return {};
+    const CustomShader& shader = *loaded.value();
+    if (for_picture && !shader.has_picture()) {
+        return {"the shader \"" + path + "\" has no function for the picture",
+                "add vec3 picture(vec2 uv), or use it in a material"};
+    }
+    if (!for_picture && !shader.has_surface() && !shader.has_vertex()) {
+        return {"the shader \"" + path + "\" has no function for materials",
+                "add void surface(inout Surface surface, Place at), or use it in a film component"};
+    }
+    std::vector<std::string> names;
+    for (const auto& parameter : shader.parameters()) names.push_back(parameter.name);
+    for (const auto& [name, value] : parameters) {
+        if (std::find(names.begin(), names.end(), name) != names.end()) continue;
+        return {"the shader \"" + path + "\" has no parameter \"" + name + "\"",
+                names.empty() ? "add a line to it: uniform float " + name + " = 1.0;"
+                              : suggest(name, names)};
+    }
+    return {};
 }
 
 // Checks what no single field can tell. Json is where the entity's components are written, but for
@@ -69,6 +104,21 @@ void check_components(const fs::path& root, const World& world, Entity entity, c
     }
     if (const Mesh* mesh = world.get<Mesh>(entity); mesh != nullptr && !mesh->rig.empty()) {
         check_file(json_of("mesh"), mesh->rig, kRigSuffix, "rig");
+    }
+    if (const Film* film = world.get<Film>(entity)) {
+        const Error problem = check_shader(root, film->shader, film->parameters, true);
+        if (!problem.message.empty()) {
+            errors.push_back(document.error(json_of("film"), problem.message, problem.hint));
+        }
+    }
+    if (const Mesh* mesh = world.get<Mesh>(entity); mesh != nullptr && !mesh->parameters.empty() &&
+                                                    fs::is_regular_file(root / mesh->material)) {
+        Errors known;
+        const Material material = load_material(root / mesh->material, known);
+        const Error problem = check_shader(root, material.shader, mesh->parameters, false);
+        if (!problem.message.empty()) {
+            errors.push_back(document.error(json_of("mesh"), problem.message, problem.hint));
+        }
     }
     if (const UiImage* image = world.get<UiImage>(entity);
         image != nullptr && !fs::is_regular_file(root / image->source)) {
@@ -454,6 +504,17 @@ const StructType& material_type() {
                    {.min = 0.0f, .max = 2.0f})
             .field(&Material::wave_length, "wave_length", "Size of the largest waves in meters",
                    {.min = 0.01f})
+            .field(
+                &Material::shader, "shader",
+                "Path of a .glsl file of your own that changes the surface, or moves its vertices")
+            .field(
+                &Material::parameters, "parameters",
+                "Numbers for the shader, by the names of its uniforms, for example {\"speed\": 2}")
+            .field(
+                &Material::reach, "reach",
+                "How many meters the shader moves vertices at most. Without it, things can vanish "
+                "at the edge of the picture",
+                {.min = 0.0f})
             .build();
     return type;
 }
@@ -705,6 +766,11 @@ Errors validate_project(const fs::path& root) {
         if (material.layers.empty() != material.layer_weights.empty()) {
             errors.push_back({"layers and layer_weights need each other", "set both", file});
         }
+        if (Error problem = check_shader(root, material.shader, material.parameters, false);
+            !problem.message.empty()) {
+            problem.file = file;
+            errors.push_back(std::move(problem));
+        }
         for (const std::string& layer : material.layers) {
             if (!layer.ends_with(kMaterialSuffix) || !fs::is_regular_file(root / layer)) {
                 errors.push_back({"there is no material \"" + layer + "\"",
@@ -718,6 +784,10 @@ Errors validate_project(const fs::path& root) {
     for (const std::string& path : files_with_suffix(root, model_suffixes())) {
         const Result<Model> model = load_project_model(root, path);
         if (!model.ok()) errors.push_back(model.error());
+    }
+    for (const std::string& path : files_with_suffix(root, kShaderSuffix)) {
+        const auto shader = CustomShader::load(root / path, path);
+        if (!shader.ok()) errors.push_back(shader.error());
     }
     for (const std::string& path : files_with_suffix(root, kRigSuffix)) {
         load_rig(root / path, errors);

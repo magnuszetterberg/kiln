@@ -53,6 +53,9 @@ struct RenderScene {
     Camera camera;
     glm::mat4 camera_world{1.0f};
     std::optional<Film> film;
+    // Changes the finished picture. Null without a shader of the game.
+    std::shared_ptr<const CustomShader> picture_shader;
+    CustomShader::Values picture_values{};
     std::vector<MirrorPlace> mirrors;
     // Changes when the picture has nothing to do with the one before.
     uint64_t cut = 0;

@@ -72,3 +72,17 @@ target_include_directories(stb SYSTEM PUBLIC stb)
 if(UNIX)
     target_link_libraries(stb PUBLIC m)
 endif()
+
+# Compiles the shaders of games. Kiln's own are compiled while it is built.
+set(major 16)
+set(minor 7)
+set(patch 0)
+set(flavor "")
+configure_file(glslang/build_info.h.tmpl ${CMAKE_CURRENT_BINARY_DIR}/glslang/glslang/build_info.h @ONLY)
+file(GLOB KILN_GLSLANG_SOURCES CONFIGURE_DEPENDS glslang/SPIRV/*.cpp glslang/glslang/GenericCodeGen/*.cpp
+    glslang/glslang/MachineIndependent/*.cpp glslang/glslang/MachineIndependent/preprocessor/*.cpp
+    glslang/glslang/ResourceLimits/ResourceLimits.cpp)
+add_library(glslang STATIC EXCLUDE_FROM_ALL ${KILN_GLSLANG_SOURCES}
+    glslang/glslang/OSDependent/$<IF:$<BOOL:${WIN32}>,Windows,Unix>/ossource.cpp)
+target_include_directories(glslang SYSTEM PUBLIC glslang ${CMAKE_CURRENT_BINARY_DIR}/glslang)
+target_compile_definitions(glslang PRIVATE $<IF:$<BOOL:${WIN32}>,GLSLANG_OSINCLUDE_WIN32,GLSLANG_OSINCLUDE_UNIX>)

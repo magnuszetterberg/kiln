@@ -47,6 +47,20 @@
       "prefab": "prefabs/car.prefab.json",
       "transform": {"position": [21, 0.7, 32]}
     },
+    "pole": {
+      "parent": "museum",
+      "transform": {"position": [-8.2, -1.6, 19]},
+      "mesh": {"source": "meshes/pole.glb"}
+    },
+    "flag": {
+      "parent": "pole",
+      "transform": {"position": [0.05, 5.1, 0], "rotation": [0, 12, 0]},
+      "mesh": {
+        "source": "meshes/flag.glb",
+        "material": "materials/flag.material.json",
+        "parameters": {"wind": 1.1}
+      }
+    },
     "bounce": {
       "parent": "museum",
       "transform": {"position": [0, 2.6, 0]},
@@ -821,6 +835,30 @@
         "track_color": [0.05, 0.05, 0.06],
         "fill_color": [0.75, 0.42, 0.1]
       }
+    },
+    "missing_text": {
+      "parent": "controls_glass",
+      "ui": {},
+      "text": {"value": "How much of it is gone", "size": 17, "color": [0.55, 0.56, 0.58]}
+    },
+    "missing": {
+      "parent": "controls_glass",
+      "ui": {"height": 22, "fill_x": true},
+      "slider": {"track_color": [0.05, 0.05, 0.06], "fill_color": [0.75, 0.42, 0.1]}
+    },
+    "use_drawing_row": {
+      "parent": "controls_glass",
+      "ui": {"fill_x": true, "stack": "row", "gap": 12}
+    },
+    "use_drawing": {
+      "parent": "use_drawing_row",
+      "ui": {"width": 48, "height": 24},
+      "toggle": {"on_color": [0.75, 0.42, 0.1]}
+    },
+    "use_drawing_text": {
+      "parent": "use_drawing_row",
+      "ui": {},
+      "text": {"value": "See it as a drawing", "size": 18}
     },
     "controls_fighter": {
       "parent": "controls",

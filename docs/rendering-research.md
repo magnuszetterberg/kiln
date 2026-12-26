@@ -143,6 +143,14 @@ For each feature: what was considered, what was chosen and why, and its known li
 * **Shadows:** a directional light has no near limit, because something outside the picture and close to the sun can still cast a shadow into it
 * **Limits:** things behind a hill or wall are still drawn. With far more than 10,000 instances, a compute shader is the better choice
 
+## Shaders of games
+
+* **Considered:** graphs of nodes as in Unreal and Unity, whole shaders written by the game, and functions that are put into the shaders of the engine, as in [Godot](https://docs.godotengine.org/en/stable/tutorials/shaders/shader_reference/spatial_shader.html) and [Unity's surface shaders](https://docs.unity3d.com/Manual/SL-SurfaceShaders.html)
+* **Chosen:** functions in GLSL. Agents write text better than graphs, and a function works in all passes: color, shadows, see-through surfaces, and motion. The game needs to know nothing about the inside of Kiln, which can change
+* **Compiler:** [glslang](https://github.com/KhronosGroup/glslang), which already compiles Kiln's own shaders, is now also in the program. It adds about 2 MB. Each function takes some 10 ms, once per file
+* **Motion:** the vertex function also runs with the time of the frame before, so antialiasing and motion blur know how things move
+* **Limits:** light probes and mirrors ignore shaders. There is one image per material, and no functions for lights
+
 ## Landscapes
 
 * **Considered:** quadtrees with morphing between levels ([CDLOD, Strugar 2010](https://github.com/fstrugar/CDLOD)), rings around the camera ([geometry clipmaps, Losasso and Hoppe 2004](https://www.hhoppe.com/geomclipmap.pdf)), and square parts with fixed levels and strips that hide the gaps between them (Ulrich 2002, described in this [tutorial](https://www.cs.cit.tum.de/fileadmin/w00cfj/cg/Research/Tutorials/Terrain.pdf))

@@ -73,6 +73,10 @@ std::vector<ComponentType> make_component_types() {
                    "Horizontal lines of light from very bright things, as from the lenses of wide "
                    "movies",
                    {.min = 0.0f, .max = 1.0f})
+            .field(&Film::shader, "shader",
+                   "Path of a .glsl file of your own that changes the finished picture")
+            .field(&Film::parameters, "parameters",
+                   "Numbers for the shader, by the names of its uniforms")
             .build()));
     types.push_back(component<Mesh>(
         StructBuilder<Mesh>("mesh", "Draws a mesh at the entity's transform")
@@ -98,6 +102,8 @@ std::vector<ComponentType> make_component_types() {
                    {.min = 0.0f})
             .field(&Mesh::max_distance, "max_distance",
                    "Hides it farther from the camera than this. 0 always shows it", {.min = 0.0f})
+            .field(&Mesh::parameters, "parameters",
+                   "Numbers for the shader of the material, instead of those in its file")
             .build()));
     types.push_back(component<Light>(
         StructBuilder<Light>("light", "Lights the scene. All but point lights shine along -Z")

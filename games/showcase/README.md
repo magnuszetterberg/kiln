@@ -23,6 +23,7 @@ A small museum with eight exhibits: materials, lights, glass, characters, physic
 | `scripts/fighter.lua`, `music.lua`, `car.lua`, `lantern.lua`, `ghost.lua` | One for each thing that moves |
 | `tools/make_museum.py` | Writes the prefab with the whole museum, the materials, and both scenes |
 | `tools/make_land.py` | Writes the garden, and the images of a leaf and a sheet with holes |
+| `shaders/*.glsl` | The ghost, the flag, and the picture as a drawing |
 | `meshes/*.sculta` | The mesh next to it |
 
 Both scenes use the same prefab, and only differ in their sky and fog.

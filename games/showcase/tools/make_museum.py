@@ -62,6 +62,10 @@ e["lake"] = {"transform": at(0, -0.75, 32, scale=[34, 1, 34]),
              "mesh": {"source": "plane", "casts_shadows": False,
                       "material": material("water", base_color=[0.012, 0.03, 0.035], roughness=0.07, waves=0.05, wave_length=4)}}
 e["car"] = {"prefab": "prefabs/car.prefab.json", "transform": at(21, 0.7, 32)}
+e["pole"] = {"transform": at(-8.2, -1.6, 19), "mesh": {"source": "meshes/pole.glb"}}
+e["flag"] = {"parent": "pole", "transform": at(0.05, 5.1, 0, 12),
+             "mesh": {"source": "meshes/flag.glb", "parameters": {"wind": 1.1},
+                      "material": material("flag", base_color=[1, 1, 1], roughness=0.85, shader="shaders/flag.glsl", reach=0.4)}}
 e["bounce"] = {"transform": at(0, 2.6, 0), "light_probes": {"size": [43, 5.6, 12], "spacing": 1.3}}
 
 # 1: materials
@@ -115,7 +119,8 @@ e["holes"] = {"transform": at(X, 1.9, -3.6, scale=[3.6, 2.4, 0.02]),
 e["behind"] = {"transform": at(X, 1.9, -4.7), "light": {"type": "point", "intensity": 10, "range": 6, "color": [1, 0.75, 0.45]}}
 e["ghost"] = {"transform": at(X, 3.2, -2.2, scale=0.5), "script": {"source": "scripts/ghost.lua"},
               "mesh": {"source": "cube", "casts_shadows": False,
-                       "material": material("ghost", base_color=[0.1, 0.8, 0.9], emissive=[0.05, 0.5, 0.6], transparency="fade", opacity=0.4)}}
+                       "material": material("ghost", base_color=[0.1, 0.8, 0.9], emissive=[0.05, 0.5, 0.6], transparency="fade", opacity=0.7,
+                                            shader="shaders/hologram.glsl", parameters={"lines": 14})}}
 
 # 4: a character
 X = 0
@@ -260,6 +265,8 @@ toggle("use_spot", "controls_lights", "Spot light", True)
 toggle("use_lantern", "controls_lights", "Point light", True)
 group("glass")
 slider("size", "controls_glass", "Size of the ghost", 0.2, 0.9, 0.5)
+slider("missing", "controls_glass", "How much of it is gone", 0, 1, 0)
+toggle("use_drawing", "controls_glass", "See it as a drawing", False)
 group("fighter")
 slider("pace", "controls_fighter", "Stand, walk, run", 0, 2, 0)
 e["moves"] = {"parent": "controls_fighter", "ui": {"fill_x": True, "stack": "row", "gap": 8}}

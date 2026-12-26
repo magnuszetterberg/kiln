@@ -46,6 +46,8 @@ Nothing here reads a clock or an unseeded random number, so the same input gives
 12. `lens`: what is out of focus, and what moves while the shutter is open
 13. `bloom`, `tonemap`, which also applies the `film` look, and `ui`
 
+Shaders of games are functions that `CustomShader` puts into `gbuffer`, `shadows`, `transparent`, and `tonemap`. `Renderer` makes these pipelines when they are first needed.
+
 All of them have the size of the picture. If `picture_aspect` leaves bars, only the last two draw into the larger target that the window shows.
 
 The window loop runs ticks at the fixed rate and draws as often as the display wants. Between two ticks, things are drawn between their places.

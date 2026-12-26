@@ -14,6 +14,7 @@ struct Material {
     vec4 transparency;  // opacity, cutoff, kind, whether both sides are visible
     uvec4 layers;       // materials to blend
     uvec4 layering;     // image of the weights, number of layers
+    vec4 parameters[2];  // for the shader of a game
 };
 layout(set = 0, binding = 2, std430) readonly buffer Materials { Material materials[]; };
 layout(set = 0, binding = 128) uniform sampler material_sampler;

@@ -7,14 +7,17 @@ layout(location = 2) in vec4 in_tangent;
 layout(location = 3) in vec2 in_uv;
 layout(location = 4) flat in float in_side;
 
-struct MeshSurface {
-    vec4 base_color;
-    float metallic;
-    float roughness;
-    vec3 emissive;
-    vec3 normal;
-    vec3 surface_normal;  // without the bumps of a normal map
-};
+#ifdef CUSTOM_SURFACE
+#include "custom_surface.glsl"
+#else
+#include "mesh_surface.glsl"
+#endif
+
+#ifdef SURFACE_POSITION
+#define kSurfacePosition SURFACE_POSITION
+#else
+#define kSurfacePosition world_position(gl_FragCoord.xy, gl_FragCoord.z)
+#endif
 
 // Seen from afar, bumps that are too small to see make a surface look rougher. Agreement is the
 // length of the average of the directions within the pixel (Toksvig 2004).
@@ -108,11 +111,7 @@ vec3 noise_slope(vec2 p) {
 // Tilts a surface like water. Each size of wave moves at its own speed, as in deep water. Those too
 // small to see at a distance make the surface rougher instead.
 void add_waves(Material material, inout MeshSurface surface) {
-#ifdef SURFACE_POSITION
-    const vec3 position = SURFACE_POSITION;
-#else
-    const vec3 position = world_position(gl_FragCoord.xy, gl_FragCoord.z);
-#endif
+    const vec3 position = kSurfacePosition;
     const float pixel = max(length(dFdx(position.xz)), length(dFdy(position.xz)));
     vec2 slope = vec2(0.0);
     float hidden = 0.0;
@@ -169,5 +168,8 @@ MeshSurface read_surface() {
         surface.normal = -surface.normal;
         surface.surface_normal = -surface.surface_normal;
     }
+#ifdef CUSTOM_SURFACE
+    change_surface(surface, kSurfacePosition, in_uv);
+#endif
     return surface;
 }

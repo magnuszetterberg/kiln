@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "kiln/assets/animation.h"
+#include "kiln/assets/custom_shader.h"
 #include "kiln/assets/geometry.h"
 #include "kiln/assets/texture.h"
 #include "kiln/core/result.h"
@@ -23,6 +24,9 @@ struct TexturedMaterial : Material {
     std::shared_ptr<const Texture> weights;
     // Where the layers are in the list of materials that this one is in.
     std::array<uint32_t, kMaxLayers> layer_materials{};
+    // Null without a shader of the game.
+    std::shared_ptr<const CustomShader> custom;
+    CustomShader::Values custom_values{};
 };
 TextureUse texture_use(TexturedMaterial::Slot slot, Transparency transparency);
 

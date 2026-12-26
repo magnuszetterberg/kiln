@@ -150,6 +150,8 @@ Finishes the picture like film. Goes on the entity with the camera
 | `grain` | number, 0 to 1 | `0` | Strength of the moving grain. 0.03 is modern film |
 | `fringe` | number, 0 to 1 | `0` | Colored edges toward the corners, as from a wide lens. 1 is a lot |
 | `streaks` | number, 0 to 1 | `0` | Horizontal lines of light from very bright things, as from the lenses of wide movies |
+| `shader` | string | `""` | Path of a .glsl file of your own that changes the finished picture |
+| `parameters` | {name: number} | `{}` | Numbers for the shader, by the names of its uniforms |
 
 ### `mesh`
 
@@ -165,6 +167,7 @@ Draws a mesh at the entity's transform
 | `copies` | string | `""` | Path of a .copies.json file. Shows the mesh at each of its places instead, relative to the entity. A collider is repeated too. Much faster than an entity for each |
 | `min_distance` | number, at least 0 | `0` | Hides it closer to the camera than this, in meters. With max_distance on another entity, a simpler mesh can take over far away |
 | `max_distance` | number, at least 0 | `0` | Hides it farther from the camera than this. 0 always shows it |
+| `parameters` | {name: number} | `{}` | Numbers for the shader of the material, instead of those in its file |
 
 ### `light`
 
@@ -638,6 +641,9 @@ Surface appearance, stored in a .material.json file
 | `layer_weights` | string | `""` | Path of an image that covers the mesh once. Red shows the first layer, green the second, blue the third, and alpha the fourth |
 | `waves` | number, 0 to 2 | `0` | Moves like water: 0.05 for a pond, 0.2 for a lake, 0.5 for the sea. The waves change how light falls on the surface, but not its shape |
 | `wave_length` | number, at least 0.01 | `12` | Size of the largest waves in meters |
+| `shader` | string | `""` | Path of a .glsl file of your own that changes the surface, or moves its vertices |
+| `parameters` | {name: number} | `{}` | Numbers for the shader, by the names of its uniforms, for example {"speed": 2} |
+| `reach` | number, at least 0 | `0` | How many meters the shader moves vertices at most. Without it, things can vanish at the edge of the picture |
 
 ### `terrain`
 

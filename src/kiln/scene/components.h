@@ -46,6 +46,8 @@ struct Film {
     float grain = 0.0f;
     float fringe = 0.0f;
     float streaks = 0.0f;
+    std::string shader;
+    NumbersByName parameters;
 };
 
 // The angles that Transform::rotation has for this rotation.
@@ -60,6 +62,7 @@ struct Mesh {
     std::string copies;
     float min_distance = 0.0f;
     float max_distance = 0.0f;
+    NumbersByName parameters;
 };
 
 struct Animator {

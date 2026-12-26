@@ -58,6 +58,19 @@ function test_switches_change_the_lights()
     expect(part("window").light.intensity > 0)
 end
 
+function test_shaders_follow_the_controls()
+    visit("Glass and holes")
+    click("museum/use_drawing")
+    expect(part("camera").film.shader == "shaders/drawing.glsl", part("camera").film.shader)
+    click("museum/use_drawing")
+    expect(part("camera").film.shader == "", part("camera").film.shader)
+    click("museum/missing")
+    press("right")
+    step(60)
+    release("right")
+    expect(part("ghost").mesh.parameters.missing > 0.2, "the ghost is still complete")
+end
+
 function test_fighter_moves()
     visit("Characters")
     click("museum/move_jab")

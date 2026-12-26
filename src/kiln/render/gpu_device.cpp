@@ -74,6 +74,9 @@ constexpr Feature<VkPhysicalDeviceVulkan13Features> kFeatures13[] = {
     {&VkPhysicalDeviceVulkan13Features::dynamicRendering, "dynamicRendering"},
     {&VkPhysicalDeviceVulkan13Features::synchronization2, "synchronization2"},
     {&VkPhysicalDeviceVulkan13Features::maintenance4, "maintenance4"},
+    // What newer shader compilers turn `discard` into.
+    {&VkPhysicalDeviceVulkan13Features::shaderDemoteToHelperInvocation,
+     "shaderDemoteToHelperInvocation"},
 };
 
 // Turns on every listed feature. Returns the name of the first unsupported one, or nullptr.

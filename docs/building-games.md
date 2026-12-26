@@ -26,6 +26,7 @@ Run `kiln schema` once at the start. It prints every component, file format, com
 | `*.copies.json` | Many places for one mesh, such as the trees of a forest |
 | `*.material.json` | Surface appearance |
 | `*.rig.json`, `*.animation.json` | Bones of a mesh, and how they move |
+| `*.glsl` | A shader of your own |
 | `*.lua` | Behavior |
 | `*.test.lua` | Tests |
 
@@ -320,6 +321,45 @@ A material can use `.png`, `.jpg`, `.tga`, and `.bmp` files:
 * Green in a normal map points up. If bumps look like dents, flip its green channel
 * The built-in meshes have UVs. In Sculta, add `| unwrap()` to a part that uses images
 * Images inside `.glb` files load by themselves
+
+## Shaders of your own
+
+A `.glsl` file changes what materials look like, moves vertices, or changes the finished picture. It needs one or more of these functions:
+
+```glsl
+uniform float speed = 1.0;  // a parameter. Up to 8, all of type float
+
+// For materials: called for every pixel
+void surface(inout Surface surface, Place at) {
+    surface.emissive += vec3(3, 1, 0) * clouds(at.local * 4.0 - vec3(0, at.time * speed, 0), 4);
+}
+// For materials: called for every vertex, in meters in the world
+void vertex(inout vec3 position, inout vec3 normal, Place at) {
+    position.y += 0.1 * sin(at.time * speed + at.position.x);
+}
+// For the film component of the camera: returns the color from 0 to 1
+vec3 picture(vec2 uv) {
+    return seen(uv) * vec3(1, 0.9, 0.8);
+}
+```
+
+Use it with `"shader": "shaders/lava.glsl"` and `"parameters": {"speed": 2}`, in a material or in `film`. A `mesh` can have other `parameters` than its material, and scripts can change them: `entity.mesh.parameters = {speed = 3}`.
+
+| | |
+|---|---|
+| `surface` | `base_color` with the opacity in `a`, `metallic`, `roughness`, `emissive`, and `normal`. They start with what the rest of the material says |
+| `at` | `position`, `normal`, and `view`, the direction to the camera, in the world. `local`: the place in the mesh. `middle`: the position of the entity. `uv`, and `time` in seconds |
+| `random(p)`, `noise(p)`, `clouds(p, layers)` | From 0 to 1, for a `vec2` or `vec3`. `clouds` only takes a `vec3`. Noise is about 1 wide, so multiply the place to make it smaller |
+| `image(uv)` | The `base_color_texture` |
+| `seen(uv)`, `distance_at(uv)` | Only in `picture`: the finished picture, and the meters to what is there. Uv goes from the top left to the bottom right |
+
+* If vertices move, set `reach` in the material to the largest distance in meters. Otherwise, things vanish at the edge of the picture. Correct `normal` too, or the light stays as if nothing had moved
+* The mesh needs enough vertices to bend. The built-in `plane` and `cube` have too few
+* To make holes, set `transparency` to `cutout` and change `base_color.a`
+* Physics and `light_probes` do not know about shaders. Collisions stay where the mesh was, and bounced light keeps the color of the material
+* `kiln validate` compiles all shaders and names the line of a mistake. A running game loads a changed shader, and keeps the last one that worked
+
+`games/showcase/shaders` has a hologram, a flag in the wind, and a picture that looks drawn.
 
 ## See-through materials
 
