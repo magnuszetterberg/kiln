@@ -14,6 +14,7 @@ constexpr uint32_t kMaxBackgroundSize = 1024;
 constexpr uint32_t kMaxReflectionSize = 256;
 constexpr uint32_t kMinReflectionSize = 8;
 constexpr uint32_t kDiffuseSize = 32;
+constexpr size_t kMaxEarlier = 11;  // about 70 MB each for a large image
 
 // Must match sky_filter.comp.
 enum class Kind : uint32_t { kCopy, kReflection, kDiffuse };
@@ -63,7 +64,7 @@ SkyMaps::SkyMaps(nvrhi::IDevice* device) : device_(device) {
 }
 
 float SkyMaps::reflection_levels() const {
-    return static_cast<float>(reflection_->getDesc().mipLevels);
+    return static_cast<float>(maps_.reflection->getDesc().mipLevels);
 }
 
 void SkyMaps::run(nvrhi::ICommandList* commands, const ComputePass& pass, nvrhi::ITexture* source,
@@ -86,13 +87,26 @@ void SkyMaps::run(nvrhi::ICommandList* commands, const ComputePass& pass, nvrhi:
 }
 
 bool SkyMaps::update(nvrhi::ICommandList* commands, const std::shared_ptr<const Sky>& sky) {
-    if (background_ && sky == sky_) return false;
-    sky_ = sky;
+    if (maps_.background && sky == maps_.sky) return false;
+    if (maps_.background) earlier_.insert(earlier_.begin(), std::move(maps_));
+    const auto found = std::find_if(earlier_.begin(), earlier_.end(),
+                                    [&](const Maps& maps) { return maps.sky == sky; });
+    if (found != earlier_.end()) {
+        maps_ = std::move(*found);
+        earlier_.erase(found);
+        return true;
+    }
+    // Nobody else has these any more, because their file has changed.
+    std::erase_if(earlier_, [](const Maps& maps) {
+        return maps.sky != nullptr && maps.sky.use_count() == 1;
+    });
+    if (earlier_.size() > kMaxEarlier) earlier_.pop_back();
+    maps_ = {sky, nullptr, nullptr, nullptr};
     if (sky == nullptr) {
-        background_ = make_cube(device_, "white sky", 1, 1);
-        commands->clearTextureFloat(background_, nvrhi::AllSubresources, nvrhi::Color(1.0f));
-        reflection_ = background_;
-        diffuse_ = background_;
+        maps_.background = make_cube(device_, "white sky", 1, 1);
+        commands->clearTextureFloat(maps_.background, nvrhi::AllSubresources, nvrhi::Color(1.0f));
+        maps_.reflection = maps_.background;
+        maps_.diffuse = maps_.background;
         return true;
     }
 
@@ -114,18 +128,18 @@ bool SkyMaps::update(nvrhi::ICommandList* commands, const std::shared_ptr<const 
     const uint32_t size =
         std::clamp(std::bit_ceil(sky->width / 4), kMinReflectionSize, kMaxBackgroundSize);
     const uint32_t levels = static_cast<uint32_t>(std::bit_width(size));
-    background_ = make_cube(device_, "sky", size, levels);
-    run(commands, project_, panorama, nvrhi::AllSubresources, background_, 0, nullptr);
+    maps_.background = make_cube(device_, "sky", size, levels);
+    run(commands, project_, panorama, nvrhi::AllSubresources, maps_.background, 0, nullptr);
     for (uint32_t level = 1; level < levels; ++level) {
         const FilterSettings copy{Kind::kCopy};
-        run(commands, filter_, background_, nvrhi::TextureSubresourceSet(level - 1, 1, 0, 6),
-            background_, level, &copy);
+        run(commands, filter_, maps_.background, nvrhi::TextureSubresourceSet(level - 1, 1, 0, 6),
+            maps_.background, level, &copy);
     }
 
     const uint32_t reflection_size = std::min(size, kMaxReflectionSize);
     const uint32_t reflection_count =
         static_cast<uint32_t>(std::bit_width(reflection_size / kMinReflectionSize));
-    reflection_ = make_cube(device_, "sky reflection", reflection_size, reflection_count);
+    maps_.reflection = make_cube(device_, "sky reflection", reflection_size, reflection_count);
     for (uint32_t level = 0; level < reflection_count; ++level) {
         FilterSettings settings{Kind::kReflection};
         settings.source_size = static_cast<float>(size);
@@ -136,12 +150,13 @@ bool SkyMaps::update(nvrhi::ICommandList* commands, const std::shared_ptr<const 
             settings.roughness =
                 static_cast<float>(level) / static_cast<float>(reflection_count - 1);
         }
-        run(commands, filter_, background_, nvrhi::AllSubresources, reflection_, level, &settings);
+        run(commands, filter_, maps_.background, nvrhi::AllSubresources, maps_.reflection, level,
+            &settings);
     }
-    diffuse_ = make_cube(device_, "sky diffuse", kDiffuseSize, 1);
+    maps_.diffuse = make_cube(device_, "sky diffuse", kDiffuseSize, 1);
     FilterSettings settings{Kind::kDiffuse};
     settings.source_size = static_cast<float>(size);
-    run(commands, filter_, background_, nvrhi::AllSubresources, diffuse_, 0, &settings);
+    run(commands, filter_, maps_.background, nvrhi::AllSubresources, maps_.diffuse, 0, &settings);
     return true;
 }
 

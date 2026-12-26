@@ -90,7 +90,8 @@
     "ball_5": {
       "parent": "museum",
       "transform": {"position": [-19.65, 1.98, -4.1], "scale": [0.66, 0.66, 0.66]},
-      "mesh": {"source": "sphere", "material": "materials/mirror.material.json"}
+      "mesh": {"source": "sphere", "material": "materials/mirror.material.json"},
+      "mirror": {"radius": 0.4}
     },
     "ball_6": {
       "parent": "museum",
@@ -678,6 +679,7 @@
       "parent": "museum",
       "transform": {"position": [0, 1.8, 4.6]},
       "camera": {"fov": 48, "far": 400, "exposure": 0.6},
+      "film": {"look": "neutral", "vignette": 0.25, "grain": 0.015},
       "audio_listener": {}
     },
     "guide": {

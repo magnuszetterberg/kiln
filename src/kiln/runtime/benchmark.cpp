@@ -49,9 +49,23 @@ public:
         return *place;
     }
 
+    // The slowest of every `count`, in order.
+    Json slowest_of(size_t count) const {
+        Json list = Json::array();
+        for (size_t i = 0; i < values_.size(); i += count) {
+            const auto begin = values_.begin() + static_cast<std::ptrdiff_t>(i);
+            const auto end =
+                values_.begin() + static_cast<std::ptrdiff_t>(std::min(i + count, values_.size()));
+            list.push_back(std::round(*std::max_element(begin, end) * 10.0) / 10.0);
+        }
+        return list;
+    }
+
     Json describe() const {
         const auto rounded = [](double value) { return std::round(value * 1000.0) / 1000.0; };
-        return {{"median", rounded(at(0.5))}, {"p95", rounded(at(0.95))}};
+        return {{"median", rounded(at(0.5))},
+                {"p95", rounded(at(0.95))},
+                {"slowest", rounded(at(1.0))}};
     }
 
 private:
@@ -81,7 +95,8 @@ Json run_benchmark(Simulation& simulation, const ProjectSettings& settings,
     Samples gpu;
     std::vector<std::string> order;
     std::map<std::string, std::pair<Samples, Samples>> passes;  // CPU and GPU
-    const glm::vec2 screen(static_cast<float>(options.width), static_cast<float>(options.height));
+    const glm::vec2 screen(
+        picture_area(options.width, options.height, settings.picture_aspect).size);
     for (uint32_t frame = 0; frame < kWarmUp + options.frames; ++frame) {
         keys.apply(frame, simulation.input());
         StopWatch watch;
@@ -113,22 +128,25 @@ Json run_benchmark(Simulation& simulation, const ProjectSettings& settings,
         gpu.add(total);
     }
 
+    const size_t second = static_cast<size_t>(settings.tick_rate);
     Json list = Json::object();
     for (const std::string& name : order) {
         const auto& [pass_cpu, pass_gpu] = passes.at(name);
         list[name] = {{"cpu", pass_cpu.describe()}, {"gpu", pass_gpu.describe()}};
     }
-    return {{"scene", simulation.scene()},
-            {"device", device.value()->info().name},
-            {"size", {options.width, options.height}},
-            {"frames", options.frames},
-            {"gpu", gpu.describe()},
-            {"cpu", cpu.describe()},
-            {"cpu_parts",
-             {{"simulate", simulate.describe()},
-              {"collect", collect.describe()},
-              {"render", render.describe()}}},
-            {"passes", std::move(list)}};
+    return {
+        {"scene", simulation.scene()},
+        {"device", device.value()->info().name},
+        {"size", {options.width, options.height}},
+        {"frames", options.frames},
+        {"gpu", gpu.describe()},
+        {"cpu", cpu.describe()},
+        {"cpu_parts",
+         {{"simulate", simulate.describe()},
+          {"collect", collect.describe()},
+          {"render", render.describe()}}},
+        {"slowest_by_second", {{"gpu", gpu.slowest_of(second)}, {"cpu", cpu.slowest_of(second)}}},
+        {"passes", std::move(list)}};
 }
 
 void check_budget(const Json& result, double budget, Errors& errors) {

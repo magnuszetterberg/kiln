@@ -27,6 +27,7 @@ struct RenderScene {
         // Moves the vertices of a mesh with a skin. May be null.
         World::Pose pose = nullptr;
         Entity entity = {};
+        int mirror = -1;  // index into mirrors of the one that this is a part of
     };
     struct LightSource {
         Light light;
@@ -42,8 +43,20 @@ struct RenderScene {
         float spacing = 1.0f;
     };
 
+    // Reflects its surroundings as they are right now. One of these is drawn in each frame.
+    struct MirrorPlace {
+        glm::vec3 position{0.0f};
+        float radius = 1.0f;
+        int resolution = 256;
+    };
+
     Camera camera;
     glm::mat4 camera_world{1.0f};
+    std::optional<Film> film;
+    std::vector<MirrorPlace> mirrors;
+    // Changes when the picture has nothing to do with the one before.
+    uint64_t cut = 0;
+    float frame_seconds = 1.0f / 60.0f;  // since the last picture
     // Light from every direction, multiplied by the sky if there is one.
     glm::vec3 environment{0.0f};
     std::shared_ptr<const Sky> sky;

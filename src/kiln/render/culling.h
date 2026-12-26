@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <glm/glm.hpp>
 
 #include "kiln/render/shadows.h"
@@ -28,5 +29,10 @@ CullView shadow_cull_view(const ShadowView& view);
 
 // May be true for something just outside, but never false for something inside.
 bool can_see(const CullView& view, const Sphere& sphere);
+
+// One bit for each of the six sides of a cube around a point that a sphere may be on. Must match
+// cube_project in cube.glsl. Offset is from the point to the sphere. Spheres whose radius is less
+// than this share of the distance are left out.
+uint32_t faces_that_see(glm::vec3 offset, float radius, float smallest);
 
 }  // namespace kiln

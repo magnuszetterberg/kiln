@@ -27,6 +27,7 @@ struct ProjectSettings {
     int tick_rate = 60;
     bool antialiasing = true;
     bool screen_reflections = true;
+    float picture_aspect = 0.0f;
     float render_scale = 1.0f;
     int shadow_resolution = 2048;
     bool ambient_occlusion = true;
@@ -34,6 +35,14 @@ struct ProjectSettings {
     NumbersByName audio_groups;
     NamesByName actions;
 };
+
+// The part of a screen that shows the game. The rest of it is black.
+struct PictureArea {
+    glm::uvec2 corner{0};  // at the top left
+    glm::uvec2 size{0};
+};
+// An aspect of 0 uses the whole screen.
+PictureArea picture_area(uint32_t width, uint32_t height, float aspect);
 
 enum class Transparency { kNone, kCutout, kFade, kGlass };
 

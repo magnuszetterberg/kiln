@@ -1,0 +1,10 @@
+# A brass gear with 48 teeth and six spokes, 4.8 meters across at its pitch circle. Its axle is along Z.
+units("m")
+_ring = gear(48, module=0.1, h=0.42) | cut(cyl(1.98, 1.0, segs=96))
+_hub = cyl(0.55, 0.62, segs=64)
+_spokes = [box(1.75, 0.26, 0.26, at=(1.2 * cos(i * pi / 3), 1.2 * sin(i * pi / 3), 0), rot=(0, 0, 60 * i)) for i in range(6)]
+wheel = _ring | mat("brass", color=(0.93, 0.75, 0.43), metallic=1.0, roughness=0.20) | smooth(30)
+hub = _hub | bevel("sharp", 0.04, segs=3) | mat("brass", color=(0.93, 0.75, 0.43), metallic=1.0, roughness=0.20) | smooth(30)
+spokes = _spokes | bevel("sharp", 0.02, segs=2) | mat("brass", color=(0.93, 0.75, 0.43), metallic=1.0, roughness=0.26) | smooth(30)
+axle = cyl(0.24, 1.5, segs=48) | bevel("sharp", 0.04, segs=3) | mat("steel", color=(0.80, 0.81, 0.83), metallic=1.0, roughness=0.12) | smooth(40)
+jewels = [cyl(0.10, 0.70, segs=32, at=(0.40 * cos((i + 0.5) * pi / 3), 0.40 * sin((i + 0.5) * pi / 3), 0)) for i in range(6)] | bevel("sharp", 0.025, segs=2) | mat("blued", color=(0.10, 0.16, 0.42), metallic=1.0, roughness=0.16) | smooth(40)

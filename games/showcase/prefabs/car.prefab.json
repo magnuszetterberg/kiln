@@ -19,6 +19,7 @@
       "parent": "car",
       "transform": {"position": [0, 0.6, -1.2]},
       "camera": {"fov": 70},
+      "film": {"contrast": 1.1},
       "ros_camera": {"topic": "car/camera", "rate": 15}
     },
     "body": {

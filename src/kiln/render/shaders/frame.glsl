@@ -18,7 +18,15 @@ layout(set = 0, binding = 256, std140) uniform Frame {
     vec4 depth_to_distance;  // see reflections.glsl
     vec4 output_size_bloom;  // size of the final picture, strength of the glow
     vec4 fog_color_density;
-    vec4 fog_shape;  // height where the density holds, how much thinner it gets per meter, and the time in seconds
+    vec4 fog_shape;  // height where the density holds, how much thinner it gets per meter, the time in
+                     // seconds, and the strength of light shafts
+    vec4 lens;       // see blur_radius in lens.glsl. w: how much of the motion between two frames is
+                     // exposed
+    vec4 film;       // look, contrast, saturation, and vignette
+    vec4 film_noise;  // grain, colored edges, streaks, and a number that changes with every frame
+    vec4 film_shadows;
+    vec4 film_highlights;
+    vec4 mirror;  // middle and radius of what reflects its surroundings. No radius if there is none
 } frame;
 
 // Where a pixel's surface is, given its position in pixels and its depth.

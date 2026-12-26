@@ -1,6 +1,7 @@
 #include "kiln/render/render_scene.h"
 
 #include <algorithm>
+#include <cmath>
 #include <glm/gtc/matrix_transform.hpp>
 #include <map>
 
@@ -17,6 +18,21 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
     scene.camera = *world.get<Camera>(camera);
     scene.camera_world = world.world_matrix(camera);
     scene.time = static_cast<float>(world.time());
+    scene.cut = world.cuts();
+    if (const Film* film = world.get<Film>(camera)) scene.film = *film;
+    const std::vector<Entity> mirrors = world.with<Mirror>();
+    for (const Entity entity : mirrors) {
+        const Mirror& mirror = *world.get<Mirror>(entity);
+        scene.mirrors.push_back(
+            {glm::vec3(world.world_matrix(entity)[3]), mirror.radius, mirror.resolution});
+    }
+    const auto mirror_of = [&](Entity entity) {
+        for (; !mirrors.empty() && world.alive(entity); entity = world.parent(entity)) {
+            const auto found = std::find(mirrors.begin(), mirrors.end(), entity);
+            if (found != mirrors.end()) return static_cast<int>(found - mirrors.begin());
+        }
+        return -1;
+    };
 
     if (const std::vector<Entity> found = world.with<Environment>(); !found.empty()) {
         const Environment& environment = *world.get<Environment>(found.front());
@@ -98,8 +114,10 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
             continue;
         }
         const uint32_t material = materials.at(mesh.material);
+        const int mirror = mirror_of(entity);
         const auto add = [&](RenderScene::Instance instance) {
             instance.entity = entity;
+            instance.mirror = mirror;
             if (copies == nullptr) {
                 scene.instances.push_back(std::move(instance));
                 return;

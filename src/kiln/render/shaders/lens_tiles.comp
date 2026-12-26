@@ -1,0 +1,56 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_samplerless_texture_functions : require
+#include "frame.glsl"
+
+// Finds the longest motion and the largest blur in front of the focus in every tile of the picture,
+// and then, in a second run, in the tiles around it (McGuire et al. 2012).
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform texture2D depth_buffer;
+layout(set = 0, binding = 1) uniform texture2D velocity_buffer;
+layout(set = 0, binding = 2) uniform texture2D tiles;
+layout(set = 0, binding = 384, rgba16f) writeonly uniform image2D result;
+layout(push_constant) uniform Push { uint spread; } push;
+#include "lens.glsl"
+
+void main() {
+    const ivec2 tile = ivec2(gl_GlobalInvocationID.xy);
+    const ivec2 size = imageSize(result);
+    if (any(greaterThanEqual(tile, size))) return;
+    // Motion, and blur in front of the focus.
+    vec3 most = vec3(0.0);
+    float longest = 0.0;
+    if (push.spread == 0) {
+        const vec2 scale = frame.target_size / frame.output_size_bloom.xy;
+        const ivec2 last = ivec2(frame.target_size) - 1;
+        for (int y = 1; y < kTile; y += 2) {
+            for (int x = 1; x < kTile; x += 2) {
+                const ivec2 pixel = min(ivec2(vec2(tile * kTile + ivec2(x, y)) * scale), last);
+                const vec2 motion = exposed_motion(pixel);
+                const float length2 = dot(motion, motion);
+                if (length2 > longest) {
+                    longest = length2;
+                    most.xy = motion;
+                }
+                most.z = max(most.z, -blur_radius(texelFetch(depth_buffer, pixel, 0).r));
+            }
+        }
+    } else {
+        const int reach = int(ceil(frame.lens.z * frame.output_size_bloom.y / float(kTile)));
+        const int around = max(reach, 2);
+        for (int y = -around; y <= around; ++y) {
+            for (int x = -around; x <= around; ++x) {
+                const ivec2 other = tile + ivec2(x, y);
+                if (any(lessThan(other, ivec2(0))) || any(greaterThanEqual(other, size))) continue;
+                const vec3 found = texelFetch(tiles, other, 0).xyz;
+                most.z = max(most.z, found.z);
+                const float length2 = dot(found.xy, found.xy);
+                if (max(abs(x), abs(y)) <= 2 && length2 > longest) {
+                    longest = length2;
+                    most.xy = found.xy;
+                }
+            }
+        }
+    }
+    imageStore(result, tile, vec4(most, 0.0));
+}

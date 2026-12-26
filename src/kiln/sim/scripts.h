@@ -30,8 +30,16 @@ public:
     Scripts(const Scripts&) = delete;
     Scripts& operator=(const Scripts&) = delete;
 
+    struct Moment {
+        uint64_t tick = 0;
+        float tick_length = 0.0f;
+        float dt = 0.0f;  // the same, unless the game runs in slow motion
+        double seconds = 0.0;
+    };
     // Starts scripts that are new, then calls update(dt) on all of them.
-    void update(uint64_t tick, float dt, Errors& errors);
+    void update(const Moment& moment, Errors& errors);
+    // How fast the game should run, from time.scale. 1 is normal.
+    float time_scale() const;
     // Calls on_collision(other, point, speed) on both entities.
     void collide(const Contact& contact, Errors& errors);
 

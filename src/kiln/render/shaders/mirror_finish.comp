@@ -1,0 +1,35 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_samplerless_texture_functions : require
+#include "frame.glsl"
+#include "directions.glsl"
+#include "cube.glsl"
+#include "light.glsl"
+
+// Turns the six views of a mirror into a cube map with the sky behind them, and then makes its
+// smaller versions.
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform texture2D views;
+layout(set = 0, binding = 1) uniform textureCube larger;
+layout(set = 0, binding = 384, rgba16f) writeonly uniform image2DArray result;
+layout(push_constant) uniform Push { uint level; } push;
+
+const float kNothing = 1000.0;  // must match mirror.glsl
+
+void main() {
+    const ivec3 texel = ivec3(gl_GlobalInvocationID);
+    const ivec2 size = imageSize(result).xy;
+    if (any(greaterThanEqual(texel.xy, size))) return;
+    const vec3 direction = cube_direction(vec2(texel.xy) + 0.5, texel.z, float(size.x));
+    vec4 value;
+    if (push.level > 0) {
+        value = textureLod(samplerCube(larger, sky_sampler), direction, 0.0);
+    } else {
+        value = texelFetch(views, ivec2(texel.z * size.x + texel.x, texel.y), 0);
+        if (value.a == 0.0) {
+            const float level = max(log2(float(textureSize(sky_background, 0).x) / float(size.x)), 0.0);
+            value = vec4(sky_light(sky_background, direction, level), kNothing);
+        }
+    }
+    imageStore(result, texel, value);
+}

@@ -1,0 +1,55 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_samplerless_texture_functions : require
+#include "frame.glsl"
+#include "noise.glsl"
+
+// Spreads every point over a disk, by asking around each pixel whose disks reach it. What is in front
+// of the focus and what is behind it are kept apart, because only the first covers sharp things
+// (Jimenez 2014). Alpha is how much of the pixel is covered by blurry things in front.
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform texture2D half_picture;
+layout(set = 0, binding = 1) uniform texture2D tiles;
+layout(set = 0, binding = 128) uniform sampler smooth_sampler;
+layout(set = 0, binding = 384, rgba16f) writeonly uniform image2D result;
+
+const int kSamples = 64;
+
+void main() {
+    const ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    const ivec2 size = imageSize(result);
+    if (any(greaterThanEqual(pixel, size))) return;
+    const vec4 center = texelFetch(half_picture, pixel, 0);
+    const vec2 uv = (vec2(pixel) + 0.5) / vec2(size);
+    const float in_front =
+        textureLod(sampler2D(tiles, smooth_sampler), uv, 0.0).z * float(size.y);
+    const float reach = max(abs(center.a), in_front);
+    if (reach < 0.75) {
+        imageStore(result, pixel, vec4(center.rgb, 0.0));
+        return;
+    }
+    vec4 behind = vec4(center.rgb, 1.0) * 0.5;
+    vec4 before = vec4(0.0);
+    const float rotation = gradient_noise(vec2(pixel)) * 2.0 * kPi;
+    const float spacing = reach * reach / float(kSamples);  // area of each sample, over pi
+    for (int i = 0; i < kSamples; ++i) {
+        const float arm = sqrt((float(i) + 0.5) / float(kSamples)) * reach;
+        const float angle = float(i) * 2.39996323 + rotation;
+        const ivec2 place = clamp(pixel + ivec2(round(arm * vec2(cos(angle), sin(angle)))),
+                                  ivec2(0), size - 1);
+        // Between the pixels, or sharp things would reach the pixel next to them.
+        const float radius = distance(vec2(place), vec2(pixel));
+        const vec4 other = texelFetch(half_picture, place, 0);
+        const float overlap = min(max(center.a, 0.0), other.a);
+        behind += vec4(other.rgb, 1.0) * clamp(overlap - radius + 1.0, 0.0, 1.0);
+        if (other.a < 0.0) {
+            // Light is spread over the whole disk, so large disks are fainter.
+            const float share = spacing / max(other.a * other.a, 1.0);
+            before += vec4(other.rgb, 1.0) * share * clamp(-other.a - radius + 1.0, 0.0, 1.0);
+        }
+    }
+    behind.rgb /= behind.a;
+    const float cover = clamp(before.a * 1.2, 0.0, 1.0);
+    if (before.a > 0.0) behind.rgb = mix(behind.rgb, before.rgb / before.a, cover);
+    imageStore(result, pixel, vec4(min(behind.rgb, vec3(65000.0)), cover));
+}

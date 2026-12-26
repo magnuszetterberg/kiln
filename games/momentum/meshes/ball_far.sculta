@@ -1,0 +1,3 @@
+# A steel ball, 1 meter across, for when there are hundreds.
+units("m")
+ball = sphere(0.5, segs=48) | mat("steel", color=(0.90, 0.90, 0.91), metallic=1.0, roughness=0.04) | smooth(180)

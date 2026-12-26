@@ -37,6 +37,8 @@ vec3 to_screen(vec3 position) {
 
 vec4 trace(ivec2 pixel, float depth, vec3 normal, float roughness) {
     const vec3 position = world_position(vec2(pixel) + 0.5, depth);
+    // These see the picture of the mirror instead.
+    if (distance(position, frame.mirror.xyz) < frame.mirror.w) return vec4(0.0);
     const vec3 view = normalize(frame.camera_position.xyz - position);
     const vec3 up = abs(normal.z) < 0.99 ? vec3(0, 0, 1) : vec3(1, 0, 0);
     const vec3 tangent = normalize(cross(up, normal));

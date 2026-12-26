@@ -7,8 +7,16 @@
 #include "shaders/gbuffer.frag.h"
 #include "shaders/gbuffer.vert.h"
 #include "shaders/gbuffer_cutout.frag.h"
+#include "shaders/lens_blur.comp.h"
+#include "shaders/lens_combine.comp.h"
+#include "shaders/lens_motion.comp.h"
+#include "shaders/lens_shrink.comp.h"
+#include "shaders/lens_tiles.comp.h"
 #include "shaders/lighting.frag.h"
 #include "shaders/lighting_area.frag.h"
+#include "shaders/mirror.frag.h"
+#include "shaders/mirror.vert.h"
+#include "shaders/mirror_finish.comp.h"
 #include "shaders/occlusion.frag.h"
 #include "shaders/occlusion_blur.frag.h"
 #include "shaders/particle.frag.h"
@@ -25,6 +33,7 @@
 #include "shaders/shadow.vert.h"
 #include "shaders/shadow_cutout.frag.h"
 #include "shaders/shadow_cutout.vert.h"
+#include "shaders/shafts.comp.h"
 #include "shaders/sky_filter.comp.h"
 #include "shaders/sky_project.comp.h"
 #include "shaders/temporal.comp.h"
@@ -134,6 +143,33 @@ ShaderCode bloom_grow_comp() {
 
 ShaderCode sky_filter_comp() {
     return {"sky_filter.comp", k_sky_filter_comp, sizeof(k_sky_filter_comp)};
+}
+ShaderCode lens_blur_comp() {
+    return {"lens_blur.comp", k_lens_blur_comp, sizeof(k_lens_blur_comp)};
+}
+ShaderCode lens_combine_comp() {
+    return {"lens_combine.comp", k_lens_combine_comp, sizeof(k_lens_combine_comp)};
+}
+ShaderCode lens_motion_comp() {
+    return {"lens_motion.comp", k_lens_motion_comp, sizeof(k_lens_motion_comp)};
+}
+ShaderCode lens_shrink_comp() {
+    return {"lens_shrink.comp", k_lens_shrink_comp, sizeof(k_lens_shrink_comp)};
+}
+ShaderCode lens_tiles_comp() {
+    return {"lens_tiles.comp", k_lens_tiles_comp, sizeof(k_lens_tiles_comp)};
+}
+ShaderCode mirror_vert() {
+    return {"mirror.vert", k_mirror_vert, sizeof(k_mirror_vert)};
+}
+ShaderCode mirror_frag() {
+    return {"mirror.frag", k_mirror_frag, sizeof(k_mirror_frag)};
+}
+ShaderCode mirror_finish_comp() {
+    return {"mirror_finish.comp", k_mirror_finish_comp, sizeof(k_mirror_finish_comp)};
+}
+ShaderCode shafts_comp() {
+    return {"shafts.comp", k_shafts_comp, sizeof(k_shafts_comp)};
 }
 ShaderCode ui_vert() {
     return {"ui.vert", k_ui_vert, sizeof(k_ui_vert)};

@@ -716,7 +716,9 @@ private:
         Eye& eye = eyes_[entity];
         if (!eye.renderer || eye.size != glm::ivec2(camera.width, camera.height)) {
             eye.renderer.reset();
-            auto created = Renderer::create(*gpu_, width, height, renderer_options(settings_));
+            RendererOptions options = renderer_options(settings_);
+            options.picture_aspect = 0.0f;  // the bars are for players
+            auto created = Renderer::create(*gpu_, width, height, options);
             if (!created.ok()) return errors.push_back(created.error());
             eye = {std::move(created.value()), {camera.width, camera.height}};
         }

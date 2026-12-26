@@ -1,0 +1,9 @@
+{
+  "base_color": [1, 1, 1],
+  "roughness": 1,
+  "base_color_texture": "textures/wood_table_worn_color.jpg",
+  "metallic_roughness_texture": "textures/wood_table_worn_rough.jpg",
+  "normal_texture": "textures/wood_table_worn_normal.jpg",
+  "normal_strength": 0.8,
+  "tiling": 9
+}

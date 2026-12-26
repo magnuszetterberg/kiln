@@ -20,12 +20,12 @@ layout(set = 0, binding = 1) uniform texture2D glyph_atlas;
 
 layout(location = 0) in vec2 in_position;
 layout(location = 1) flat in uint in_quad;
+layout(location = 2) in vec2 in_screen;
 layout(location = 0) out vec4 out_color;
 
 void main() {
     const Quad quad = quads[in_quad];
-    if (any(lessThan(gl_FragCoord.xy, quad.clip.xy)) ||
-        any(greaterThan(gl_FragCoord.xy, quad.clip.zw))) {
+    if (any(lessThan(in_screen, quad.clip.xy)) || any(greaterThan(in_screen, quad.clip.zw))) {
         discard;
     }
     float coverage;

@@ -143,7 +143,8 @@ e["top"] = {"transform": at(X - 1.0, 2.6, -4.2, scale=[0.7, 0.12, 0.7]), "mesh":
 
 # A crane with a ball that knocks the crates over. Joints hold its parts together.
 e["crane"] = {"transform": at(X + 0.9, 0.2, -4.12), "mesh": {"source": "meshes/crane_mast.glb"}, "collider": {"size": [0.3, 4.4, 0.3]},
-              "script": {"source": "scripts/crane.lua"}}
+              "script": {"source": "scripts/crane.lua"},
+              "ros_joint_states": {"topic": "crane/joint_states", "command_topic": "crane/joint_command"}}
 e["boom"] = {"parent": "crane", "transform": at(0, 2.29, 0), "mesh": {"source": "meshes/crane_boom.glb"},
              "collider": {"size": [0.3, 0.2, 0.9]}, "rigid_body": {"mass": 40},
              "joint": {"min": -85, "max": 85, "motor": "position", "speed": 60, "strength": 900}}
@@ -160,7 +161,7 @@ e["plate"] = {"parent": "boom", "transform": at(0, 0.03, -0.38), "mesh": {"sourc
               "collider": {"size": [0.44, 0.6, 0.03]}, "rigid_body": {"mass": 1, "center_of_mass": [0, -0.2, 0], "angular_damping": 0.8},
               "joint": {"type": "ball"}}
 e["beacon"] = {"parent": "boom", "transform": at(0, 0.24, 0), "mesh": {"source": "meshes/crane_beacon.glb"},
-               "collider": {"size": [0.12, 0.1, 0.12]}, "rigid_body": {"mass": 0.5},
+               "collider": {"shape": "cylinder", "radius": 0.06, "height": 0.1}, "rigid_body": {"mass": 0.5},
                "joint": {"motor": "speed", "target": 260, "strength": 5}}
 e["beacon_light"] = {"parent": "beacon", "transform": at(0, 0.055, 0.07, 180),
                      "light": {"type": "spot", "color": [1, 0.32, 0.04], "intensity": 9, "range": 6, "inner_angle": 14, "outer_angle": 34, "shadows": False}}
@@ -199,7 +200,10 @@ for i in range(1, 9):
     e[f"bar_{i}"] = {"parent": "music", "transform": at(-0.77 + 0.22 * (i - 1), 0, 0, scale=[0.15, 0.1, 0.15]),
                      "mesh": {"source": "cube", "material": material(f"bar_{i}", base_color=[0, 0, 0], emissive=[0.4 + 0.45 * i, 1.4, 4.0 - 0.45 * i])}}
 
-e["camera"] = {"transform": at(0, 1.8, 4.6), "camera": {"fov": 48, "far": 400, "exposure": 0.6}, "audio_listener": {}}
+e["camera"] = {"transform": at(0, 1.8, 4.6), "camera": {"fov": 48, "far": 400, "exposure": 0.6},
+               "film": {"look": "neutral", "vignette": 0.25, "grain": 0.015}, "audio_listener": {}}
+# Its surroundings are drawn live, so visitors see the room behind them in it.
+e["ball_5"]["mirror"] = {"radius": 0.4}
 
 # The guide on the left side of the screen.
 styles = {"button": {"ui": {"padding": 9, "color": [0.045, 0.05, 0.06], "opacity": 1, "corner_radius": 8, "fill_x": True},
@@ -295,7 +299,11 @@ wheel = {"radius": 0.335, "width": 0.21, "driven": True, "travel": 0.26, "stiffn
 car = {"car": {"transform": {}, "vehicle": {"engine_torque": 300, "max_rpm": 6500, "gear_ratio": 4.5, "anti_roll": 2500},
                "rigid_body": {"mass": 1230, "center_of_mass": [0, -0.24, 0]},
                "collider": {"shape": "hull", "source": "meshes/car_hull.glb", "friction": 0.35},
-               "script": {"source": "scripts/car.lua"}},
+               "script": {"source": "scripts/car.lua"},
+               "ros_imu": {"topic": "car/imu"}, "ros_odometry": {"topic": "car/odom"}, "ros_twist": {"topic": "car/cmd_vel"}},
+       "lidar": {"parent": "car", "transform": at(0, 1.1, 0), "ros_lidar": {"topic": "car/scan", "min_range": 0.5}},
+       "front_camera": {"parent": "car", "transform": at(0, 0.6, -1.2), "camera": {"fov": 70}, "film": {"contrast": 1.1},
+                        "ros_camera": {"topic": "car/camera", "rate": 15}},
        "body": {"parent": "car", "transform": at(0, -0.55, 0), "mesh": {"source": "meshes/car.glb"}},
        "engine": {"parent": "car", "audio_source": {"clip": "sounds/engine_load.wav", "loop": True, "volume": 0.5, "spatial": True, "min_distance": 3,
                                                     "max_distance": 60, "group": "effects"}},
@@ -321,4 +329,4 @@ write("scenes/main.scene.json", {"entities": {
 write("scenes/evening.scene.json", {"entities": {
     "museum": hall, "evening": {},
     "sky": {"environment": {"image": "dusk.hdr", "rotation": 60, "intensity": 0.35, "sun_shadow_distance": 60}},
-    "haze": {"transform": at(0, -1, 0), "fog": {"density": 0.012, "height": 0, "falloff": 0.5, "color": [0.9, 0.93, 1]}}}})
+    "haze": {"transform": at(0, -1, 0), "fog": {"density": 0.012, "height": 0, "falloff": 0.5, "shafts": 0.5, "color": [0.9, 0.93, 1]}}}})

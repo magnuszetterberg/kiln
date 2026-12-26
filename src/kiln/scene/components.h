@@ -28,6 +28,24 @@ struct Camera {
     float far_plane = 1000.0f;
     float exposure = 0.0f;
     float bloom = 0.04f;
+    float f_stop = 0.0f;
+    float focus = 5.0f;
+    float shutter = 0.0f;
+};
+
+enum class FilmLook { kNeutral, kFilm };
+
+// How the picture of a camera is finished.
+struct Film {
+    FilmLook look = FilmLook::kFilm;
+    float contrast = 1.0f;
+    float saturation = 1.0f;
+    glm::vec3 shadows{1.0f};
+    glm::vec3 highlights{1.0f};
+    float vignette = 0.0f;
+    float grain = 0.0f;
+    float fringe = 0.0f;
+    float streaks = 0.0f;
 };
 
 // The angles that Transform::rotation has for this rotation.
@@ -120,6 +138,13 @@ struct Fog {
     float density = 0.0f;
     float height = 0.0f;
     float falloff = 0.0f;
+    float shafts = 0.0f;
+};
+
+// Shows the surroundings of an entity in its own surface.
+struct Mirror {
+    float radius = 1.0f;
+    int resolution = 256;
 };
 
 enum class ColliderShape { kBox, kSphere, kCapsule, kCylinder, kMesh, kHull };

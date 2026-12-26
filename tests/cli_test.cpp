@@ -10,6 +10,7 @@
 #include "kiln/core/json.h"
 #include "kiln/core/text.h"
 #include "kiln/runtime/capturer.h"
+#include "kiln/runtime/film_recorder.h"
 #include "kiln/runtime/player.h"
 #include "kiln/scene/components.h"
 #include "temp_folder.h"
@@ -71,7 +72,9 @@ TEST_CASE("inspect lists entities and prints components with defaults") {
     const Project project;
     CHECK(project.kiln({"inspect"}).out.find("box: transform mesh script\n") != std::string::npos);
     const Output camera = project.kiln({"inspect", "camera", "camera", "--json"});
-    CHECK(camera.out == "{\"fov\":60,\"near\":0.1,\"far\":1000,\"exposure\":0,\"bloom\":0.04}\n");
+    CHECK(camera.out ==
+          "{\"fov\":60,\"near\":0.1,\"far\":1000,\"exposure\":0,\"bloom\":0.04,"
+          "\"f_stop\":0,\"focus\":5,\"shutter\":0}\n");
     const Output typo = project.kiln({"inspect", "bx"});
     CHECK(typo.code == 1);
     CHECK(typo.err.find("did you mean \"box\"?") != std::string::npos);
@@ -171,6 +174,8 @@ TEST_CASE("benchmark measures every pass and keeps a baseline") {
     CHECK(result["frames"] == 3);
     CHECK(result["passes"]["gbuffer"]["gpu"].contains("median"));
     CHECK(result["cpu"]["p95"] >= result["cpu"]["median"]);
+    CHECK(result["cpu"]["slowest"] >= result["cpu"]["p95"]);
+    CHECK(result["slowest_by_second"]["gpu"].size() == 1);
     CHECK(kiln::Json::parse(kiln::read_file(baseline).value()) == result);
 
     const Output wrong = project.kiln({"benchmark", "--size", "32x32", "--frames", "1",
@@ -179,6 +184,40 @@ TEST_CASE("benchmark measures every pass and keeps a baseline") {
     CHECK(wrong.err.find("the budget is 0.00 ms") != std::string::npos);
     CHECK(wrong.err.find("different size") != std::string::npos);
     CHECK(project.kiln({"benchmark", "--budget", "fast"}).code == 1);
+}
+
+TEST_CASE("run saves every tick as a picture of a video") {
+    const Project project;
+    const std::string file = (project.root / "film.y4m").string();
+    const Output good =
+        project.kiln({"run", "--headless", "--frames", "3", "--size", "64x32", "--film", file});
+    REQUIRE_MESSAGE(good.code == 0, good.err);
+    const std::string film = kiln::read_file(file).value();
+    const std::string header = "YUV4MPEG2 W64 H32 F60:1 Ip A1:1 C420jpeg\n";
+    CHECK(film.starts_with(header + "FRAME\n"));
+    CHECK(film.size() == header.size() + 3 * (6 + 64 * 32 * 3 / 2));
+    CHECK(project.kiln({"run", "--headless", "--frames", "1", "--size", "63x32", "--film", file})
+              .err.find("even") != std::string::npos);
+}
+
+TEST_CASE("pictures of videos have the colors that players expect") {
+    const auto film = [](std::array<uint8_t, 3> color) {
+        kiln::Image image;
+        image.width = 2;
+        image.height = 2;
+        for (int i = 0; i < 4; ++i) {
+            for (const uint8_t value : color) image.pixels.push_back(static_cast<std::byte>(value));
+            image.pixels.push_back(std::byte{255});
+        }
+        std::vector<int> bytes;
+        for (const char byte : kiln::to_yuv420(image)) bytes.push_back(static_cast<uint8_t>(byte));
+        return bytes;
+    };
+    CHECK(film({0, 0, 0}) == std::vector<int>{16, 16, 16, 16, 128, 128});
+    CHECK(film({255, 255, 255}) == std::vector<int>{235, 235, 235, 235, 128, 128});
+    // From the tables of BT.709
+    CHECK(film({255, 0, 0}) == std::vector<int>{63, 63, 63, 63, 102, 240});
+    CHECK(film({0, 0, 255}) == std::vector<int>{32, 32, 32, 32, 240, 118});
 }
 
 TEST_CASE("run simulates, prints an entity, and reports script errors") {

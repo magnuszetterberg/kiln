@@ -31,7 +31,7 @@ public:
 
     // What a picture of this size would show.
     RenderScene scene(const World& world, Ui& ui, glm::vec2 screen, Errors& errors);
-    glm::vec2 default_size() const;
+    PictureArea default_area() const;
     // Problems with files that have changed.
     std::vector<std::string> take_messages() { return assets_.take_messages(); }
 

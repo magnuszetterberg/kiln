@@ -35,6 +35,44 @@ std::vector<ComponentType> make_component_types() {
                    {.min = -20.0f, .max = 20.0f})
             .field(&Camera::bloom, "bloom", "Share of the light that glows around bright things",
                    {.min = 0.0f, .max = 1.0f})
+            .field(
+                &Camera::f_stop, "f_stop",
+                "Opening of the lens, as on a film camera. What is not in focus gets blurry: 1.4 "
+                "a lot, 16 hardly. 0 keeps everything sharp",
+                {.min = 0.0f})
+            .field(&Camera::focus, "focus",
+                   "Distance in meters that is sharp, if there is an f_stop", {.min = 0.001f})
+            .field(
+                &Camera::shutter, "shutter",
+                "Seconds that each picture is exposed, which blurs what moves. Films use 0.02. 0 "
+                "turns this off",
+                {.min = 0.0f, .max = 0.2f})
+            .build()));
+    types.push_back(component<Film>(
+        StructBuilder<Film>("film",
+                            "Finishes the picture like film. Goes on the entity with the camera")
+            .choice(&Film::look, "look", {"neutral", "film"},
+                    "neutral: colors stay as they are in materials, as without this component. "
+                    "film: bright things fade softly to white, as in movies")
+            .field(&Film::contrast, "contrast", "1 changes nothing, 0 is gray",
+                   {.min = 0.0f, .max = 3.0f})
+            .field(&Film::saturation, "saturation", "1 changes nothing, 0 is black and white",
+                   {.min = 0.0f, .max = 3.0f})
+            .field(&Film::shadows, "shadows", "Color that dark parts are multiplied by",
+                   {.min = 0.0f, .max = 2.0f})
+            .field(&Film::highlights, "highlights", "Color that bright parts are multiplied by",
+                   {.min = 0.0f, .max = 2.0f})
+            .field(&Film::vignette, "vignette", "How much darker the corners are",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&Film::grain, "grain", "Strength of the moving grain. 0.03 is modern film",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&Film::fringe, "fringe",
+                   "Colored edges toward the corners, as from a wide lens. 1 is a lot",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&Film::streaks, "streaks",
+                   "Horizontal lines of light from very bright things, as from the lenses of wide "
+                   "movies",
+                   {.min = 0.0f, .max = 1.0f})
             .build()));
     types.push_back(component<Mesh>(
         StructBuilder<Mesh>("mesh", "Draws a mesh at the entity's transform")
@@ -144,6 +182,23 @@ std::vector<ComponentType> make_component_types() {
                    "How fast fog gets thinner with height. At 1 / falloff meters above height, 37% "
                    "is left. 0 is the same everywhere",
                    {.min = 0.0f})
+            .field(&Fog::shafts, "shafts",
+                   "Shows beams of light and the shadows in them, from lights that cast shadows. 1 "
+                   "is as bright as the fog really is, more is easier to see. 0 turns this off",
+                   {.min = 0.0f})
+            .build()));
+    types.push_back(component<Mirror>(
+        StructBuilder<Mirror>(
+            "mirror",
+            "Draws the surroundings of this entity in all directions in every frame, so that "
+            "smooth surfaces near it reflect them, also what is outside the picture. For one shiny "
+            "thing, such as a chrome ball. The entity itself is left out. Only the nearest one "
+            "that the camera can see is used")
+            .field(&Mirror::radius, "radius",
+                   "Surfaces up to this many meters from the middle of the entity use it",
+                   {.min = 0.001f})
+            .field(&Mirror::resolution, "resolution", "Pixels across each of its 6 pictures",
+                   {.min = 16.0f, .max = 1024.0f})
             .build()));
     types.push_back(component<Collider>(
         StructBuilder<Collider>("collider",

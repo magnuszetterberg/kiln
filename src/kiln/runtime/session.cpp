@@ -321,13 +321,16 @@ Json Session::sounds(const Arguments&, const std::string&, Errors&) {
 
 Json Session::visible(const Arguments&, const std::string&, Errors& errors) {
     World& world = simulation_.world();
-    const glm::vec2 screen = capturer_.default_size();
+    const PictureArea area = capturer_.default_area();
+    const glm::vec2 screen(area.size);
+    const glm::vec2 corner(area.corner);
     const RenderScene scene = capturer_.scene(world, simulation_.ui(), screen, errors);
     if (!errors.empty()) return {};
     Json result = Json::object();
     for (const VisibleEntity& found : visible_entities(scene, screen)) {
-        result[world.name(found.entity)] = {{"distance", number_to_json(found.distance)},
-                                            {"bounds", whole(found.low, found.high)}};
+        result[world.name(found.entity)] = {
+            {"distance", number_to_json(found.distance)},
+            {"bounds", whole(found.low + corner, found.high + corner)}};
     }
     return result;
 }
@@ -339,10 +342,12 @@ Json Session::pick(const Arguments& arguments, const std::string&, Errors& error
         errors.push_back({"pick needs two numbers", "for example pick 640 360"});
         return {};
     }
-    const glm::vec2 screen = capturer_.default_size();
+    const PictureArea area = capturer_.default_area();
+    const glm::vec2 screen(area.size);
+    const glm::vec2 corner(area.corner);
     const RenderScene scene = capturer_.scene(world, simulation_.ui(), screen, errors);
     if (!errors.empty()) return {};
-    const auto found = pick_entity(scene, screen, pixel);
+    const auto found = pick_entity(scene, screen, pixel - corner);
     if (!found) return "nothing";
     return {{"entity", world.name(found->entity)},
             {"point", ValueTraits<glm::vec3>::write(found->point)},

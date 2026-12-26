@@ -365,22 +365,25 @@ const std::vector<Command>& commands() {
         {"run",
          "kiln run [scene] [--headless] [--listen] [--ros] [--frames <n>] [--input <file>] [--seed "
          "<n>] "
-         "[--inspect <entity>] [--ui] [--sounds] [--record <file.wav>] [--capture <file>] "
+         "[--inspect <entity>] [--ui] [--sounds] [--record <file.wav>] [--film <file.y4m>] "
+         "[--capture <file>] "
          "[--target <name>] [--size <WxH>] [--crop <x,y,width,height>] [--gpu <name>]",
          "Play a scene in a window until it is closed. With --headless, simulate --frames ticks "
          "(default 60) without a window as fast as possible. --input names a file with lines like "
          "\"30 press left\", \"40 mouse 640 360\", or \"50 click play_button\". Afterwards, "
          "--inspect prints an entity, --ui lists visible UI with text and bounds, --sounds lists "
          "sounds with their state and volume, and --capture saves an image. --record saves "
-         "everything that was heard. With --listen, the game takes commands from `kiln send`, and "
+         "everything that was heard, and --film every tick as a picture of an uncompressed video, "
+         "which can be a named pipe to a program such as ffmpeg. With --listen, the game takes "
+         "commands from `kiln send`, and "
          "changed scenes, prefabs, and scripts are loaded while it runs. Together with --headless, "
          "it stands still between commands. With --ros, the game is a ROS 2 node, and with "
          "--headless it then runs in real time until it is stopped",
          0,
          1,
          run_game,
-         {"--headless", "--listen", "--ros", "--ui", "--sounds", "--record", "--frames", "--input",
-          "--seed", "--inspect", "--capture", "--target", "--size", "--crop", "--gpu"}},
+         {"--headless", "--listen", "--ros", "--ui", "--sounds", "--record", "--film", "--frames",
+          "--input", "--seed", "--inspect", "--capture", "--target", "--size", "--crop", "--gpu"}},
         {"send", "kiln send [command]...",
          "Give commands to a game that was started with --listen. Put each in quotes, for example "
          "kiln send \"step 60\" \"show player\". Without any, reads one per line from standard "

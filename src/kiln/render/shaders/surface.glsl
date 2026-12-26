@@ -108,7 +108,11 @@ vec3 noise_slope(vec2 p) {
 // Tilts a surface like water. Each size of wave moves at its own speed, as in deep water. Those too
 // small to see at a distance make the surface rougher instead.
 void add_waves(Material material, inout MeshSurface surface) {
+#ifdef SURFACE_POSITION
+    const vec3 position = SURFACE_POSITION;
+#else
     const vec3 position = world_position(gl_FragCoord.xy, gl_FragCoord.z);
+#endif
     const float pixel = max(length(dFdx(position.xz)), length(dFdy(position.xz)));
     vec2 slope = vec2(0.0);
     float hidden = 0.0;

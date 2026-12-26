@@ -1,0 +1,7 @@
+{
+  "base_color": [0.62, 0.56, 0.52],
+  "roughness": 1,
+  "base_color_texture": "textures/concrete_wall_006_color.jpg",
+  "metallic_roughness_texture": "textures/concrete_wall_006_rough.jpg",
+  "normal_texture": "textures/concrete_wall_006_normal.jpg"
+}

@@ -24,6 +24,8 @@ struct RendererOptions {
     // Smooth surfaces reflect what is on the screen. Needs antialiasing, because it uses the
     // picture of the frame before.
     bool reflections = false;
+    // Shape of the picture, with black bars around it. 0 fills the whole target.
+    float picture_aspect = 0.0f;
     // Scenes are drawn at this share of the width and height, and then enlarged.
     float render_scale = 1.0f;
     int shadow_resolution = 2048;

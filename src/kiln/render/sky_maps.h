@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <vector>
 
 #include "kiln/assets/sky.h"
 #include "kiln/render/compute_pass.h"
@@ -12,16 +13,16 @@ class SkyMaps {
 public:
     explicit SkyMaps(nvrhi::IDevice* device);
 
-    // Makes the maps if the sky has changed. Null stands for a white sky. Returns true if the
-    // textures were replaced.
+    // Makes the maps if the sky has changed and is not among the last few. Null stands for a white
+    // sky. Returns true if the textures were replaced.
     bool update(nvrhi::ICommandList* commands, const std::shared_ptr<const Sky>& sky);
 
-    nvrhi::ITexture* background() const { return background_; }
+    nvrhi::ITexture* background() const { return maps_.background; }
     // Smaller versions are for rougher surfaces, from 0 for the largest to 1 for the smallest.
-    nvrhi::ITexture* reflection() const { return reflection_; }
+    nvrhi::ITexture* reflection() const { return maps_.reflection; }
     float reflection_levels() const;
     // The average of the light on a surface that faces each direction.
-    nvrhi::ITexture* diffuse() const { return diffuse_; }
+    nvrhi::ITexture* diffuse() const { return maps_.diffuse; }
     nvrhi::ISampler* sampler() const { return sampler_; }
     bool ready() const { return project_.ready() && filter_.ready(); }
 
@@ -36,10 +37,15 @@ private:
     ComputePass filter_;
     nvrhi::SamplerHandle sampler_;
     nvrhi::SamplerHandle panorama_sampler_;
-    nvrhi::TextureHandle background_;
-    nvrhi::TextureHandle reflection_;
-    nvrhi::TextureHandle diffuse_;
-    std::shared_ptr<const Sky> sky_;
+    struct Maps {
+        std::shared_ptr<const Sky> sky;
+        nvrhi::TextureHandle background;
+        nvrhi::TextureHandle reflection;
+        nvrhi::TextureHandle diffuse;
+    };
+    Maps maps_;
+    // The ones used before, latest first, so that a game can cut between places without a pause.
+    std::vector<Maps> earlier_;
 };
 
 }  // namespace kiln

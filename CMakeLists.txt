@@ -42,7 +42,8 @@ set(KILN_SHADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src/kiln/render/shaders)
 set(KILN_SHADER_HEADERS)
 foreach(shader gbuffer.vert gbuffer.frag gbuffer_cutout.frag fullscreen.vert lighting.frag lighting_area.frag occlusion.frag
         occlusion_blur.frag present.frag temporal.comp reflection_trace.comp reflection_filter.comp
-        bloom_shrink.comp deform.comp particle.vert particle.frag bloom_grow.comp probe_blend.comp probe_capture.frag probe_capture.vert
+        bloom_shrink.comp lens_blur.comp lens_combine.comp lens_motion.comp lens_shrink.comp lens_tiles.comp mirror.vert mirror.frag mirror_finish.comp
+        shafts.comp deform.comp particle.vert particle.frag bloom_grow.comp probe_blend.comp probe_capture.frag probe_capture.vert
         probe_clear.frag probe_clear.vert probe_relight.comp shadow.vert shadow_cutout.vert shadow_cutout.frag sky_filter.comp sky_project.comp tonemap.frag transparent.frag transparent_resolve.frag ui.vert ui.frag)
     set(header ${CMAKE_CURRENT_BINARY_DIR}/generated/shaders/${shader}.h)
     string(REPLACE "." "_" variable k_${shader})
@@ -101,8 +102,10 @@ add_library(kiln STATIC
     src/kiln/render/image_io.cpp
     src/kiln/platform/local_socket.cpp
     src/kiln/platform/window.cpp
+    src/kiln/render/mirror.cpp
     src/kiln/render/presenter.cpp
     src/kiln/render/post_effects.cpp
+    src/kiln/render/lens.cpp
     src/kiln/render/light_grid.cpp
     src/kiln/render/probes.cpp
     src/kiln/render/render_scene.cpp
@@ -118,6 +121,7 @@ add_library(kiln STATIC
     src/kiln/ros/urdf.cpp
     src/kiln/runtime/benchmark.cpp
     src/kiln/runtime/capturer.cpp
+    src/kiln/runtime/film_recorder.cpp
     src/kiln/runtime/player.cpp
     src/kiln/runtime/session.cpp
     src/kiln/runtime/debug_overlay.cpp
@@ -235,7 +239,7 @@ if(KILN_XVFB)
 endif()
 
 # The sample games are tested through the same command that agents use.
-foreach(game showcase blocks drone rally brawler)
+foreach(game showcase blocks drone rally brawler momentum)
     add_test(NAME game_${game}
         COMMAND kiln_cli test --project ${CMAKE_CURRENT_SOURCE_DIR}/games/${game})
     set_tests_properties(game_${game} PROPERTIES TIMEOUT 120)

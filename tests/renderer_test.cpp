@@ -204,7 +204,7 @@ TEST_CASE_FIXTURE(Fixture, "UI blends over the scene and leaves the image opaque
 
 TEST_CASE_FIXTURE(Fixture, "timings cover every pass, and unknown targets give a suggestion") {
     renderer->render(scene);
-    CHECK(renderer->timings().size() == 14);
+    CHECK(renderer->timings().size() == 17);
     const auto image = renderer->capture("dept");
     REQUIRE_FALSE(image.ok());
     CHECK(image.error().hint == "did you mean \"depth\"?");
@@ -1316,4 +1316,217 @@ TEST_CASE_FIXTURE(Fixture,
     CHECK(*std::max_element(behind.values.begin(), behind.values.begin() + 4 * kSize * kCenter) <=
           1.0f);
     CHECK(behind.at(kCenter, kCenter, 0) == 0.0f);
+}
+
+namespace {
+
+// The brightest and the darkest pixel of a part of a row.
+std::pair<float, float> range_of(const kiln::FloatImage& image, uint32_t row, uint32_t from,
+                                 uint32_t to) {
+    std::pair<float, float> range(INFINITY, -INFINITY);
+    for (uint32_t x = from; x < to; ++x) {
+        range.first = std::min(range.first, image.at(x, row, 0));
+        range.second = std::max(range.second, image.at(x, row, 0));
+    }
+    return range;
+}
+
+}  // namespace
+
+TEST_CASE("a picture with a shape of its own is centered between equal bars") {
+    const auto same = [](const kiln::PictureArea& area, glm::uvec2 corner, glm::uvec2 size) {
+        CHECK(area.corner == corner);
+        CHECK(area.size == size);
+    };
+    same(kiln::picture_area(1920, 1080, 0.0f), {0, 0}, {1920, 1080});
+    same(kiln::picture_area(1920, 1080, 2.0f), {0, 60}, {1920, 960});
+    same(kiln::picture_area(1920, 1080, 1.0f), {420, 0}, {1080, 1080});
+    same(kiln::picture_area(1920, 1080, 16.0f / 9.0f), {0, 0}, {1920, 1080});
+    // Never nothing, however strange the window is.
+    for (const glm::uvec2 window : {glm::uvec2(1, 1), glm::uvec2(1, 900), glm::uvec2(900, 1)}) {
+        const kiln::PictureArea area = kiln::picture_area(window.x, window.y, 2.39f);
+        CHECK(area.size.x > 0);
+        CHECK(area.size.y > 0);
+        CHECK(area.corner.x + area.size.x <= window.x);
+        CHECK(area.corner.y + area.size.y <= window.y);
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "the scene and the UI stay between the bars") {
+    kiln::RendererOptions options;
+    options.picture_aspect = 2.0f;
+    recreate(options);
+    scene.environment = glm::vec3(1.0f);
+    // The left half of the picture
+    scene.ui.push_back({glm::vec4(0, 0, 32, 32), glm::vec4(0, 1, 0, 1), glm::vec2(0.0f), 0.0f,
+                        kiln::UiQuad::kBox, 0.0f, 0.0f, glm::vec2(0.0f), glm::vec4(0, 0, 32, 32)});
+    const kiln::FloatImage image = draw("final");
+    REQUIRE(image.height == kSize);
+    const uint32_t bar = kSize / 4;
+    for (const uint32_t row : {0u, bar - 1, kSize - bar, kSize - 1}) {
+        CAPTURE(row);
+        CHECK(range_of(image, row, 0, kSize).second == 0.0f);
+        CHECK(image.at(0, row, 3) == 1.0f);
+    }
+    for (const uint32_t row : {bar, kSize - bar - 1}) {
+        CAPTURE(row);
+        CHECK(image.at(0, row, 0) == 0.0f);
+        CHECK(image.at(0, row, 1) == 1.0f);
+        CHECK(image.at(kSize - 1, row, 0) > 0.5f);
+    }
+    CHECK(draw("hdr").height == kSize / 2);
+}
+
+TEST_CASE_FIXTURE(Fixture, "only what is in focus is sharp") {
+    // The edge between a bright wall and nothing goes through the middle.
+    scene.materials[0].emissive = glm::vec3(1.0f);
+    glm::mat4 wall = glm::scale(glm::mat4(1.0f), glm::vec3(4.0f, 8.0f, 0.1f));
+    wall[3] = glm::vec4(-2.0f, 0.0f, 0.0f, 1.0f);
+    scene.instances.push_back({wall, kCube, 0});
+    const kiln::FloatImage sharp = draw("final");
+    scene.camera.f_stop = 0.05f;  // a tiny picture needs a lot of blur to show it
+    scene.camera.focus = 2.95f;
+    const kiln::FloatImage focused = draw("final");
+    scene.camera.focus = 0.5f;
+    const kiln::FloatImage blurred = draw("final");
+    const auto beside = [&](const kiln::FloatImage& image) {
+        return image.at(kCenter + 2, kCenter, 0);
+    };
+    CHECK(beside(sharp) == 0.0f);
+    CHECK(beside(focused) < 0.02f);
+    CHECK(beside(blurred) > 0.05f);
+    // Far from the edge nothing changes.
+    CHECK(blurred.at(4, kCenter, 0) == doctest::Approx(sharp.at(4, kCenter, 0)).epsilon(0.02));
+    CHECK(blurred.at(kSize - 4, kCenter, 0) < 0.01f);
+}
+
+TEST_CASE_FIXTURE(Fixture, "moving things smear while the shutter is open, but not over a cut") {
+    kiln::RendererOptions options;
+    options.antialiasing = true;
+    recreate(options);
+    scene.materials[0].emissive = glm::vec3(1.0f);
+    scene.instances.push_back({glm::mat4(1.0f), kCube, 0, true, 1});
+    scene.frame_seconds = 1.0f / 60.0f;
+    const auto show_at = [&](float x) {
+        scene.instances[0].world[3] = glm::vec4(x, 0, 0, 1);
+        renderer->render(scene);
+        return kiln::to_float(renderer->capture("final").value()).value();
+    };
+    // How many pixels of the middle row are neither the cube nor empty.
+    const auto smeared = [&](const kiln::FloatImage& image) {
+        int count = 0;
+        for (uint32_t x = 0; x < kSize; ++x) {
+            const float value = image.at(x, kCenter, 0);
+            if (value > 0.05f && value < 0.7f) ++count;
+        }
+        return count;
+    };
+    const auto after_move = [&](bool cut) {
+        for (int i = 0; i < 20; ++i) show_at(-0.6f);
+        if (cut) ++scene.cut;
+        return smeared(show_at(0.0f));
+    };
+    const int closed = after_move(false);
+    scene.camera.shutter = 1.0f / 60.0f;
+    CHECK(after_move(false) >= closed + 6);
+    CHECK(after_move(true) <= 4);
+}
+
+TEST_CASE_FIXTURE(Fixture, "a mirror reflects what is behind the camera, if the camera sees it") {
+    scene.materials.resize(2);
+    scene.materials[0].base_color = glm::vec3(1.0f);
+    scene.materials[0].metallic = 1.0f;
+    scene.materials[0].roughness = 0.0f;
+    scene.materials[1].emissive = glm::vec3(0.0f, 1.0f, 0.0f);
+    kiln::RenderScene::Instance ball{glm::mat4(1.0f), kSphere, 0};
+    scene.instances.push_back(ball);
+    glm::mat4 wall = glm::scale(glm::mat4(1.0f), glm::vec3(10.0f, 10.0f, 0.1f));
+    wall[3] = glm::vec4(0.0f, 0.0f, 6.0f, 1.0f);
+    scene.instances.push_back({wall, kCube, 1});
+    const auto green = [&] { return draw("hdr").at(kCenter, kCenter, 1); };
+    CHECK(green() < 0.01f);
+    scene.mirrors.push_back({glm::vec3(0.0f), 0.6f, 64});
+    scene.instances[0].mirror = 0;
+    CHECK(green() == doctest::Approx(1.0f).epsilon(0.1));
+    // One that is closer, but beside the picture, does not take its place.
+    scene.mirrors.push_back({glm::vec3(0.0f, 0.0f, 4.0f), 0.1f, 64});
+    CHECK(green() == doctest::Approx(1.0f).epsilon(0.1));
+    // Too far away for this surface.
+    scene.mirrors = {{glm::vec3(0.0f, 1.0f, 0.0f), 0.2f, 64}};
+    CHECK(green() < 0.01f);
+}
+
+TEST_CASE_FIXTURE(Fixture, "light shafts end in the shadow of a wall") {
+    scene.fog.density = 0.3f;
+    scene.fog.shafts = 1.0f;
+    // Without anything that casts shadows there would be no shadow map, and no shafts.
+    glm::mat4 floor = glm::mat4(1.0f);
+    floor[3] = glm::vec4(0.0f, -8.0f, 0.0f, 1.0f);
+    scene.instances.push_back({floor, kCube, 0});
+    kiln::Light sun;
+    sun.type = kiln::LightType::kDirectional;
+    sun.intensity = 10.0f;
+    scene.lights.push_back({sun, glm::vec3(0.0f), glm::vec3(0, -1, 0)});
+    const float open = draw("hdr").at(kCenter, kCenter, 0);
+    CHECK(open > 0.01f);
+    // A roof above everything that the camera sees
+    glm::mat4 roof = glm::scale(glm::mat4(1.0f), glm::vec3(60.0f, 0.1f, 60.0f));
+    roof[3] = glm::vec4(0.0f, 10.0f, 0.0f, 1.0f);
+    scene.instances.push_back({roof, kCube, 0});
+    CHECK(draw("hdr").at(kCenter, kCenter, 0) < open * 0.4f);
+    scene.instances.pop_back();
+    CHECK(draw("hdr").at(kCenter, kCenter, 0) == doctest::Approx(open).epsilon(0.2));
+}
+
+TEST_CASE_FIXTURE(Fixture, "a film look changes colors, corners, and grain, each on its own") {
+    scene.environment = glm::vec3(0.6f, 0.3f, 0.15f);
+    const kiln::FloatImage plain = draw("final");
+    const auto pixel = [&](uint32_t x, uint32_t y, const kiln::Film& film) {
+        scene.film = film;
+        const kiln::FloatImage image = draw("final");
+        return glm::vec3(image.at(x, y, 0), image.at(x, y, 1), image.at(x, y, 2));
+    };
+    const glm::vec3 before(plain.at(kCenter, kCenter, 0), plain.at(kCenter, kCenter, 1),
+                           plain.at(kCenter, kCenter, 2));
+    const auto middle = [&](const kiln::Film& film) { return pixel(kCenter, kCenter, film); };
+    kiln::Film neutral;
+    neutral.look = kiln::FilmLook::kNeutral;
+    CHECK(glm::distance(middle(neutral), before) < 0.005f);
+    CHECK(glm::distance(middle({}), before) > 0.02f);
+
+    kiln::Film film = neutral;
+    film.saturation = 0.0f;
+    const glm::vec3 gray = middle(film);
+    CHECK(gray.r == doctest::Approx(gray.b).epsilon(0.02));
+    film = neutral;
+    film.highlights = {1.0f, 1.0f, 0.0f};
+    CHECK(middle(film).b < before.b * 0.8f);
+    film = neutral;
+    film.vignette = 1.0f;
+    CHECK(middle(film).r == doctest::Approx(before.r).epsilon(0.02));
+    CHECK(pixel(0, 0, film).r < before.r * 0.7f);
+    film = neutral;
+    film.grain = 0.2f;
+    scene.film = film;
+    const auto [darkest, brightest] = range_of(draw("final"), kCenter, 0, kSize);
+    CHECK(brightest - darkest > 0.05f);
+    // And it moves.
+    const kiln::FloatImage one = draw("final");
+    CHECK(one.values != draw("final").values);
+}
+
+TEST_CASE_FIXTURE(Fixture, "very bright things draw streaks to their sides") {
+    scene.camera.bloom = 0.1f;
+    scene.materials[0].emissive = glm::vec3(80.0f);
+    scene.instances.push_back({glm::scale(glm::mat4(1.0f), glm::vec3(0.6f)), kCube, 0});
+    kiln::Film film;
+    film.look = kiln::FilmLook::kNeutral;
+    scene.film = film;
+    const kiln::FloatImage without = draw("final");
+    scene.film->streaks = 1.0f;
+    const kiln::FloatImage with = draw("final");
+    const uint32_t beside = kCenter + kSize / 4;
+    CHECK(with.at(beside, kCenter, 2) > without.at(beside, kCenter, 2) + 0.05f);
+    CHECK(with.at(kCenter, beside, 2) ==
+          doctest::Approx(without.at(kCenter, beside, 2)).epsilon(0.02));
 }

@@ -1,5 +1,6 @@
 // All light that reaches a surface, for both opaque and see-through ones. Include after light.glsl.
 #include "light_grid.glsl"
+#include "mirror.glsl"
 
 // See area_light_table.inc.
 layout(set = 0, binding = 16, std430) readonly buffer AreaLightTable { vec4 area_light_table[]; };
@@ -137,6 +138,8 @@ Lit light_surface(Surface surface, vec3 surface_normal, vec3 position, float vis
                    (screen_light.rgb + reflected * (1.0 - screen_light.a) *
                                            specular_visibility(visibility, surface.roughness,
                                                                n_dot_v));
+    const vec4 around = mirror_light(position, mirrored, surface.roughness);
+    lit.specular = mix(lit.specular, specular_share * around.rgb, around.a);
     lit.diffuse = ambient * diffuse_share *
                   bounced_visibility(visibility, surface.diffuse_color);
 

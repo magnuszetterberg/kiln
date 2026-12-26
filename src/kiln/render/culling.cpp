@@ -1,5 +1,9 @@
 #include "kiln/render/culling.h"
 
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+
 namespace kiln {
 namespace {
 
@@ -43,6 +47,20 @@ bool can_see(const CullView& view, const Sphere& sphere) {
     const glm::vec3 offset = sphere.center - view.eye;
     const float limit = width / view.smallest_by_distance;
     return glm::dot(offset, offset) <= limit * limit;
+}
+
+uint32_t faces_that_see(glm::vec3 offset, float radius, float smallest) {
+    if (radius < smallest * glm::length(offset)) return 0;
+    uint32_t faces = 0;
+    // The sides of a face are planes at 45 degrees.
+    const float reach = radius * std::numbers::sqrt2_v<float>;
+    for (int axis = 0; axis < 3; ++axis) {
+        const float aside =
+            std::max(std::abs(offset[(axis + 1) % 3]), std::abs(offset[(axis + 2) % 3]));
+        if (offset[axis] + reach > aside) faces |= 1u << (axis * 2);
+        if (-offset[axis] + reach > aside) faces |= 2u << (axis * 2);
+    }
+    return faces;
 }
 
 }  // namespace kiln

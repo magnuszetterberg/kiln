@@ -35,13 +35,18 @@ Nothing here reads a clock or an unseeded random number, so the same input gives
 1. `gbuffer`: color, normals, roughness, depth, and motion of solid surfaces
 2. `shadows`: up to 32 shadow maps
 3. `probes`: a part of the light probes, if there are any
-4. `occlusion` and its blur
-5. `reflections`: rays through what is on the screen
-6. `lighting`: all light on solid surfaces, and fog
-7. See-through surfaces, first drawn into lists for each pixel, then combined
-8. `particles`
-9. `antialiasing`, which also enlarges the picture if `render_scale` is below 1
-10. `bloom`, `tonemap`, and `ui`
+4. `mirror`: the surroundings of one entity with a `mirror`, in all directions
+5. `occlusion` and its blur
+6. `reflections`: rays through what is on the screen
+7. `light shafts`: beams in the fog
+8. `lighting`: all light on solid surfaces, and fog
+9. See-through surfaces, first drawn into lists for each pixel, then combined
+10. `particles`
+11. `antialiasing`, which also enlarges the picture if `render_scale` is below 1
+12. `lens`: what is out of focus, and what moves while the shutter is open
+13. `bloom`, `tonemap`, which also applies the `film` look, and `ui`
+
+All of them have the size of the picture. If `picture_aspect` leaves bars, only the last two draw into the larger target that the window shows.
 
 The window loop runs ticks at the fixed rate and draws as often as the display wants. Between two ticks, things are drawn between their places.
 

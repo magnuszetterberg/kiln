@@ -1,6 +1,7 @@
 #include "kiln/scene/project.h"
 
 #include <algorithm>
+#include <cmath>
 #include <string_view>
 
 #include "kiln/assets/clip.h"
@@ -349,6 +350,20 @@ std::vector<std::string> files_with_suffix(const fs::path& root,
     return found;
 }
 
+PictureArea picture_area(uint32_t width, uint32_t height, float aspect) {
+    const glm::uvec2 screen(width, height);
+    if (aspect <= 0.0f) return {{}, screen};
+    // Bars on both sides are equally large, and half the size of the picture is a whole number.
+    const auto fit = [](float wanted, uint32_t available) {
+        const uint32_t bar = static_cast<uint32_t>(
+            std::max(0.0f, std::round((static_cast<float>(available) - wanted) * 0.5f)));
+        return std::max(available - 2 * std::min(bar, available / 2), 1u);
+    };
+    const glm::uvec2 size(fit(static_cast<float>(height) * aspect, width),
+                          fit(static_cast<float>(width) / aspect, height));
+    return {(screen - size) / 2u, size};
+}
+
 const StructType& project_type() {
     static const StructType type =
         StructBuilder<ProjectSettings>("project", "Project settings, stored in project.json")
@@ -365,6 +380,11 @@ const StructType& project_type() {
                    "Smooth edges and noise by adding up frames")
             .field(&ProjectSettings::screen_reflections, "screen_reflections",
                    "Smooth surfaces reflect what is on the screen. Needs antialiasing")
+            .field(&ProjectSettings::picture_aspect, "picture_aspect",
+                   "Shape of the picture as width / height, with black bars around it: 2.39 for "
+                   "cinema, 1.78 for television. Everything, also UI, stays between the bars, and "
+                   "what they cover costs no time. 0 fills the window",
+                   {.min = 0.0f, .max = 10.0f})
             .field(&ProjectSettings::render_scale, "render_scale",
                    "Draw at this share of the window's width and height, then enlarge. 0.67 is "
                    "about twice as fast as 1",

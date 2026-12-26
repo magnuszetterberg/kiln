@@ -1,0 +1,9 @@
+{
+  "name": "Momentum",
+  "main_scene": "scenes/main.scene.json",
+  "width": 1920,
+  "height": 1080,
+  "picture_aspect": 2.39,
+  "audio_groups": {"effects": 0.7, "music": 0.78},
+  "actions": {"again": ["space", "pad1_start"], "quit": ["escape", "pad1_back"]}
+}

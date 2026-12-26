@@ -34,6 +34,9 @@ public:
 
     // In screen pixels from the top left corner.
     void move_mouse(glm::vec2 position) { mouse_ = position; }
+    // Where the screen begins in the window, if there are bars around it.
+    void set_screen_corner(glm::vec2 corner) { corner_ = corner; }
+    glm::vec2 screen_corner() const { return corner_; }
     glm::vec2 mouse() const { return mouse_; }
     // Size of the screen that the mouse is on.
     void set_screen(glm::vec2 size) { screen_ = size; }
@@ -73,6 +76,7 @@ private:
     std::vector<std::string> clicks_;
     glm::vec2 mouse_{-1.0f};
     glm::vec2 screen_{1.0f};
+    glm::vec2 corner_{0.0f};
     std::string typed_;
     bool typing_ = false;
 };

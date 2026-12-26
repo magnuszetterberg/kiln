@@ -1,0 +1,9 @@
+{
+  "base_color": [0.16, 0.16, 0.18],
+  "roughness": 0.17,
+  "base_color_texture": "textures/asphalt_04_color.jpg",
+  "metallic_roughness_texture": "textures/asphalt_04_rough.jpg",
+  "normal_texture": "textures/asphalt_04_normal.jpg",
+  "normal_strength": 0.5,
+  "tiling": 30
+}

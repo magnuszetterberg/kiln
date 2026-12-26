@@ -39,6 +39,8 @@ function test_tour_goes_on_by_itself()
     click("museum/tour")
     step(60 * 12)
     expect(part("title").text.value == "Lights", part("title").text.value)
+    -- It cuts to the next one, so the camera is already there.
+    expect((part("camera").world_position - vec3(-12.7, 1.7, 2.6)):length() < 0.6, "the camera is not there")
     click("museum/tour")
     step(60 * 12)
     expect(part("title").text.value == "Lights", "the tour did not stop")
@@ -70,6 +72,20 @@ function test_fighter_moves()
     expect(part("pace").slider.value == 2, tostring(part("pace").slider.value))
     expect(part("fighter").animator.blend_animation:find("run"))
     expect(part("fighter").animator.blend == 1)
+end
+
+function test_time_slows_down()
+    visit("Physics")
+    press("f")
+    step(2)
+    local before = time.seconds
+    step(60)
+    expect(math.abs(time.seconds - before - 0.2) < 0.01, tostring(time.seconds - before))
+    release("f")
+    step(2)
+    before = time.seconds
+    step(60)
+    expect(math.abs(time.seconds - before - 1) < 0.01, tostring(time.seconds - before))
 end
 
 function test_mouse_drags_a_crate()

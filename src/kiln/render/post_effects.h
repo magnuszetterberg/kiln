@@ -57,6 +57,31 @@ private:
     nvrhi::TextureHandle result_;
 };
 
+// Beams of light in fog, and the shadows in them.
+class LightShafts {
+public:
+    LightShafts(nvrhi::IDevice* device, uint32_t width, uint32_t height);
+
+    struct Inputs {
+        nvrhi::IBuffer* frame;
+        nvrhi::ITexture* depth;
+        nvrhi::IBuffer* lights;
+        nvrhi::ITexture* shadow_maps;
+        nvrhi::IBuffer* shadow_views;
+        nvrhi::ISampler* shadow_sampler;
+    };
+    void bind(const Inputs& inputs);
+    void run(nvrhi::ICommandList* commands);
+    // At half of the size. Alpha is the distance that it belongs to.
+    nvrhi::ITexture* result() const { return result_; }
+    bool ready() const { return pass_.ready(); }
+
+private:
+    ComputePass pass_;
+    nvrhi::BindingSetHandle bindings_;
+    nvrhi::TextureHandle result_;
+};
+
 // The glow around bright things that lenses and eyes add.
 class Bloom {
 public:

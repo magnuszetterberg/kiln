@@ -21,7 +21,8 @@ vec4 fog_toward(vec3 position) {
     vec3 light = sky_light(sky_reflection, level, (frame.sky.z - 1.0) * 0.6);
     // Around the sun it glows (Henyey-Greenstein).
     for (uint i = 0; i < frame.light_count; ++i) {
-        if (uint(lights[i].direction_type.w) != kDirectional) continue;
+        // Shafts of light already contain this.
+        if (uint(lights[i].direction_type.w) != kDirectional || frame.fog_shape.w > 0.0) continue;
         const float cosine = -dot(direction, lights[i].direction_type.xyz);
         const float g = 0.75;
         const float phase =

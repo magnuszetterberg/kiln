@@ -204,6 +204,18 @@ TEST_CASE_FIXTURE(Game, "questions about the picture need no picture") {
     CHECK(send("pick 100 2")["result"] == "nothing");
 }
 
+TEST_CASE_FIXTURE(Game, "questions about the picture count from the corner of the window") {
+    settings.width = 200;
+    settings.height = 200;
+    settings.picture_aspect = 2.0f;  // 50 rows of black above and below
+    start(R"({"entities": {
+        "camera": {"transform": {"position": [0, 0, 5]}, "camera": {"fov": 90}},
+        "near": {"transform": {"position": [0, 0, 1]}, "mesh": {"source": "cube"}}}})");
+    CHECK(send("visible")["result"]["near"]["bounds"] == kiln::Json({93, 93, 14, 14}));
+    CHECK(send("pick 100 100")["result"]["entity"] == "near");
+    CHECK(send("pick 100 50")["result"] == "nothing");
+}
+
 TEST_CASE_FIXTURE(Game, "other programs can ask, and only one game listens for a project") {
     start(R"({"entities": {"a": {"transform": {}}}})");
     kiln::Session& running = *session;

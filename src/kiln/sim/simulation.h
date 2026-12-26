@@ -63,6 +63,7 @@ private:
         Scripts scripts;
         Ui ui;
         uint64_t tick = 0;
+        double seconds = 0.0;  // less than the ticks took while the game ran in slow motion
         std::vector<Animations::Event> first_events;  // of a scene that was just loaded
     };
 

@@ -83,6 +83,10 @@ public:
     void set_time(double time) { time_ = time; }
     double time() const { return time_; }
 
+    // A cut to another view, as in films. The next picture must not be mixed with those before.
+    void cut() { ++cuts_; }
+    uint64_t cuts() const { return cuts_; }
+
     // Particles to draw. They belong to no entity.
     void clear_sprites() { sprites_.clear(); }
     void add_sprites(SpriteBatch batch) { sprites_.push_back(std::move(batch)); }
@@ -142,6 +146,7 @@ private:
     std::vector<Slot> slots_;
     std::vector<SpriteBatch> sprites_;
     double time_ = 0.0;
+    uint64_t cuts_ = 0;
     float blend_ = 1.0f;
     std::vector<uint32_t> free_;
     uint64_t next_order_ = 0;

@@ -1,6 +1,6 @@
 # How to build a game with Kiln
 
-This guide is for an LLM agent. A Kiln game is a folder of text files, and `kiln` is the only tool you need. `games` has complete examples: `showcase` uses every component and script function once, so search it to see how one is used. `blocks` is small. `drone` flies through a real place, `rally` has a car, a landscape, and a co-driver, and `brawler` has animated characters and two players on one screen.
+This guide is for an LLM agent. A Kiln game is a folder of text files, and `kiln` is the only tool you need. `games` has complete examples: `showcase` uses every component and script function once, so search it to see how one is used. `blocks` is small. `drone` flies through a real place, `rally` has a car, a landscape, and a co-driver, `brawler` has animated characters and two players on one screen, and `momentum` is a film that plays in the engine, with cuts, lenses, and slow motion.
 
 ## Start
 
@@ -364,6 +364,27 @@ Without help, the `environment` lights every surface, also inside closed rooms. 
 * Fog takes its light from the `environment` and the sun, also indoors. Leave it out of indoor scenes, or give it a dark `color`
 * Bright things glow by the `bloom` of the `camera`, 0.04 unless set. To make something glow, give its material an `emissive` above 1
 
+* `shafts` on the `fog` shows beams where light shines through windows or past trees. 1 is what the fog would really do. Only lights with shadows have beams
+
+## Cameras like in films
+
+* `"camera": {"f_stop": 2, "focus": 3}` blurs what is not 3 meters away. A lower `f_stop` blurs more, and so does a smaller `fov`. In small scenes, use the values of a real macro lens and small distances: 8 to 22
+* `shutter` blurs what moves, for as many seconds as the shutter is open. 0.008 looks natural at 60 pictures per second, half of the time between two
+* `film` on the camera changes the finished picture: `contrast`, `saturation`, colors for `shadows` and `highlights`, `vignette`, `grain`, `fringe`, and `streaks`. With `look` "film", bright colors fade to white as on film. With "neutral", colors stay as authored
+* `"picture_aspect": 2.39` in `project.json` gives cinema bars. Nothing is drawn below them, so this also saves time. `fov` and the UI count from the picture between the bars
+* Call `world.cut()` in the tick in which the camera jumps or the scene changes. Without it, antialiasing mixes the new view with the old one for a moment, and things seem to fly from one place to the other
+* `time.scale = 0.2` is slow motion, also for physics, particles, and animations. Sounds go on as usual. Scripts get the smaller `dt`
+* `mirror` on a shiny thing, such as a chrome ball, draws what is around it in every frame. Without it, smooth surfaces reflect what is on the screen, and otherwise only `light_probes` and the sky. Only one is drawn at a time, for up to 3 ms on a GTX 1080. Lower its `resolution` for small things
+* The first picture of a new `environment` image or of a mesh file takes a moment to load. `momentum` shows each set once in the dark at the start, so that no cut has to wait
+
+`kiln run --headless --film film.y4m --size 1920x1080 --record film.wav` saves every tick as a picture, and the sound. A second needs 190 MB, so let a video program read it at the same time:
+
+```
+mkfifo film.y4m
+ffmpeg -i film.y4m -c:v libx264 -crf 16 -pix_fmt yuv420p film.mp4 &
+kiln run --headless --film film.y4m --record film.wav
+```
+
 ## Speed and quality
 
 These settings in `project.json` trade looks for speed:
@@ -377,6 +398,7 @@ These settings in `project.json` trade looks for speed:
 
 `kiln benchmark --size 1920x1080` plays the game without a window and prints how many milliseconds frames cost, on the CPU and the GPU and for every pass. 60 frames per second leave 16.6 ms for each, and both work at the same time.
 
+* `slowest_by_second` tells when a game is slow: the slowest frame of each second, for the GPU and the CPU
 * `--budget 16.6` fails if more than one frame in twenty takes longer. Use `--input keys.txt` to measure a busy moment instead of the menu
 * `--baseline before.json` keeps the first result, and fails if a later one is more than 25% slower. Do this before and after a change
 * `lighting`, `occlusion`, and `reflections` cost the same everywhere on the screen, so `render_scale` helps. If `simulate` is high, look at the scripts. If `collect` or `render` is high, there are too many separate entities, so use `copies`

@@ -173,6 +173,72 @@ TEST_CASE("scripts control bodies and cast rays") {
     CHECK(game.position("box").y > 9.0f);
 }
 
+TEST_CASE("a body that a script lets go of keeps the speed it gets in the same tick") {
+    Game game(R"({"entities": {
+        "box": {"transform": {}, "collider": {}, "rigid_body": {"type": "static"},
+                "script": {"source": "a.lua"}}}})",
+              {{"a.lua", R"(
+        function update()
+            if time.tick ~= 5 then return end
+            entity.rigid_body.type = "dynamic"
+            entity:set_velocity(vec3(6, 0, 0))
+        end)"}});
+    game.run(5);
+    CHECK(game.position("box").x == 0.0f);
+    game.run(30);
+    CHECK(game.errors.empty());
+    CHECK(game.position("box").x == doctest::Approx(3.0).epsilon(0.05));
+}
+
+TEST_CASE("slow motion changes how far things get, and standing still stops them") {
+    const auto fall = [](const std::string& scale) {
+        Game game(kFallingBox, {{"a.lua", "function start() time.scale = " + scale + R"( end
+            function update(dt)
+                if time.tick == 20 then log(string.format("%.3f %.3f", dt / time.dt, time.seconds)) end
+            end)"}});
+        const float top = game.position("box").y;
+        game.run(21);
+        CHECK(game.errors.empty());
+        return std::pair(top - game.position("box").y, game.log());
+    };
+    const auto [normal, normal_log] = fall("1");
+    const auto [slow, slow_log] = fall("0.5");
+    CHECK(normal_log == "1.000 0.333\n");
+    // The first tick still ran at full speed.
+    CHECK(slow_log == "0.500 0.175\n");
+    CHECK(slow < normal * 0.35f);
+    CHECK(slow > normal * 0.2f);
+    const auto [still, still_log] = fall("0");
+    CHECK(still < 0.01f);
+    CHECK(still_log == "0.000 0.017\n");
+    CHECK(fall("'fast'").first < 0.01f);
+    // More than 2 would be too much for the physics.
+    CHECK(fall("50").second == fall("2").second);
+}
+
+TEST_CASE("nothing glides over a cut") {
+    Game game(kOneScript, {{"a.lua", R"(
+        function update()
+            entity.transform.position = vec3(time.tick, 0, 0)
+            if time.tick == 2 then world.cut() end
+        end)"}});
+    const auto between = [&] {
+        kiln::World& world = game.simulation->world();
+        world.set_blend(0.5f);
+        const float x = world.world_matrix(world.find("a"))[3].x;
+        world.set_blend(1.0f);
+        return x;
+    };
+    game.run(2);
+    CHECK(between() == doctest::Approx(0.5f));
+    CHECK(game.simulation->world().cuts() == 0);
+    game.run(1);
+    CHECK(between() == doctest::Approx(2.0f));
+    CHECK(game.simulation->world().cuts() == 1);
+    game.run(1);
+    CHECK(between() == doctest::Approx(2.5f));
+}
+
 TEST_CASE("a kinematic body pushes, and a sensor does not") {
     const std::string scene = R"({"entities": {
         "wall": {"transform": {}, "collider": {"sensor": SENSOR}, "rigid_body": {"type": "kinematic"},

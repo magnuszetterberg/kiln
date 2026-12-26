@@ -10,7 +10,7 @@ local EXHIBITS = {
     {name = "fighter", title = "Characters", eye = vec3(-0.5, 1.6, 1.6), target = vec3(-0.5, 1.35, -2.4),
      about = "One mesh with bones. Walking blends into running, and a blow makes sparks where the fist is."},
     {name = "physics", title = "Physics", eye = vec3(5.1, 3.0, 3.6), target = vec3(5.2, 0.9, -3.2),
-     about = "Drag a crate or the ball of the crane with the mouse, and throw it. Shift pulls it closer. The sensor on the right counts what lies in it."},
+     about = "Drag a crate or the ball of the crane with the mouse, and throw it. Shift pulls it closer, and F slows down time. The sensor on the right counts what lies in it."},
     {name = "particles", title = "Particles", eye = vec3(11.3, 1.8, 3.2), target = vec3(11.3, 1.7, -3.0),
      about = "Fire, smoke that light falls on, sparks, and leaves with a picture of their own."},
     {name = "sound", title = "Sound", eye = vec3(17.3, 1.6, 2.6), target = vec3(17.3, 1.2, -3.6),
@@ -80,6 +80,12 @@ local function move_camera(dt)
     camera:look_at(target)
 end
 
+-- The tour does not walk through the rooms between two exhibits.
+function cut_to(exhibit)
+    eye, target = exhibit.eye, exhibit.target
+    world.cut()
+end
+
 -- The picture and the music fade before the weather changes.
 local function change_scene(dt)
     leaving = leaving + dt
@@ -97,7 +103,11 @@ function update(dt)
         if input.pressed("tour") then touring = not touring end
         if input.pressed("leave") then world.quit() end
     end
-    if touring and time.seconds - arrived > TOUR_SECONDS then show(here + 1) end
+    if touring and time.seconds - arrived > TOUR_SECONDS then
+        show(here + 1)
+        cut_to(EXHIBITS[here])
+    end
+    time.scale = current() == "physics" and input.down("slow") and 0.2 or 1
     part("tour").text.value = touring and "Stop tour" or "Tour"
     move_camera(dt)
     if current() == "garden" then

@@ -892,8 +892,11 @@ void Physics::Impl::write_transforms() {
 
 Physics::Impl::BodyRecord* Physics::Impl::moving(Entity entity) {
     auto found = records.find(pack(entity));
-    if (found == records.end() && has_body(world, entity)) {
-        // A script has just created it, and wants to give it a speed.
+    const RigidBody* wanted = world.get<RigidBody>(entity);
+    const bool changed =
+        found != records.end() && wanted != nullptr && wanted->type != found->second.body.type;
+    if (changed || (found == records.end() && has_body(world, entity))) {
+        // A script has just created it or let go of it, and wants to give it a speed.
         find_parts();
         if (is_body(entity)) sync_body(entity, 1.0f);
         found = records.find(pack(entity));

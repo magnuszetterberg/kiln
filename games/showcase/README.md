@@ -11,6 +11,7 @@ A small museum with eight exhibits: materials, lights, glass, characters, physic
 | Closer or farther | Mouse wheel | Right stick |
 | Tour by itself | T | |
 | Throw crates | Drag with the left button. Shift pulls closer | |
+| Slow motion, at the physics | F | Y |
 | Leave | Escape | |
 
 ## How it is made

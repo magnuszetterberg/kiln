@@ -626,6 +626,10 @@ int world_load_scene(lua_State* lua) {
     host(lua).next_scene = path;
     return 0;
 }
+int world_cut(lua_State* lua) {
+    host(lua).world->cut();
+    return 0;
+}
 int world_quit(lua_State* lua) {
     host(lua).quit = true;
     return 0;
@@ -641,6 +645,10 @@ constexpr ScriptFunction kWorldFunctions[] = {
      "At the end of this tick, replace all entities by those of another scene. The shared table "
      "keeps its values",
      world_load_scene},
+    {"cut", "world.cut()",
+     "Cut to another view, as in films: call it in the tick in which you move the camera "
+     "somewhere else or change a lot at once. Nothing glides over or shines through from before",
+     world_cut},
     {"quit", "world.quit()", "End the game after this tick, and close its window", world_quit},
 };
 
@@ -1112,6 +1120,8 @@ int open_libraries(lua_State* lua) {
     lua_pushcfunction(lua, write_log);
     lua_setglobal(lua, "log");
     lua_newtable(lua);
+    lua_pushnumber(lua, 1.0);
+    lua_setfield(lua, -2, "scale");
     lua_setglobal(lua, "time");
     lua_newtable(lua);
     lua_setglobal(lua, "shared");
@@ -1291,15 +1301,24 @@ Scripts::~Scripts() {
     lua_close(impl_->lua);
 }
 
-void Scripts::update(uint64_t tick, float dt, Errors& errors) {
+float Scripts::time_scale() const {
+    lua_getglobal(impl_->lua, "time");
+    lua_getfield(impl_->lua, -1, "scale");
+    const float scale = static_cast<float>(lua_tonumber(impl_->lua, -1));
+    lua_pop(impl_->lua, 2);
+    // Physics gets unreliable with longer steps. Also false for a scale that is not a number.
+    return scale > 0.0f ? std::min(scale, 2.0f) : 0.0f;
+}
+
+void Scripts::update(const Moment& moment, Errors& errors) {
     lua_State* lua = impl_->lua;
     World& world = *impl_->host.world;
     lua_getglobal(lua, "time");
-    lua_pushinteger(lua, static_cast<lua_Integer>(tick));
+    lua_pushinteger(lua, static_cast<lua_Integer>(moment.tick));
     lua_setfield(lua, -2, "tick");
-    lua_pushnumber(lua, static_cast<lua_Number>(dt));
+    lua_pushnumber(lua, static_cast<lua_Number>(moment.tick_length));
     lua_setfield(lua, -2, "dt");
-    lua_pushnumber(lua, static_cast<lua_Number>(tick) * static_cast<lua_Number>(dt));
+    lua_pushnumber(lua, moment.seconds);
     lua_setfield(lua, -2, "seconds");
     lua_pop(lua, 1);
 
@@ -1317,7 +1336,7 @@ void Scripts::update(uint64_t tick, float dt, Errors& errors) {
     }
     for (const Entity entity : scripted) {
         if (!world.alive(entity)) continue;
-        lua_pushnumber(lua, static_cast<lua_Number>(dt));
+        lua_pushnumber(lua, static_cast<lua_Number>(moment.dt));
         impl_->call(entity, "update", 1, errors);
     }
 }
@@ -1574,6 +1593,10 @@ Json scripting_schema() {
           {"entity.name, entity.parent, entity.alive, entity.world_position",
            "Only parent can be assigned"},
           {"time.tick, time.dt, time.seconds", "Current tick, tick length, and simulated time"},
+          {"time.scale",
+           "How fast the game runs, from the next tick on. 0.1 is slow motion, 0 stands still, and "
+           "2 "
+           "is the most. Changes the dt that update gets, but not time.dt. Sounds go on as usual"},
           {"shared", "A table that all scripts can use to share data"}}},
         {"functions", std::move(functions)},
         {"tests",

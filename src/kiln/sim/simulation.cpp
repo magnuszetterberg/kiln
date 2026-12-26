@@ -38,26 +38,34 @@ void Simulation::set_messenger(Messenger* messenger) {
 
 void Simulation::step(Errors& errors) {
     State& s = *state_;
+    // Sounds and input always run at full speed.
+    const float dt = dt_ * s.scripts.time_scale();
+    const uint64_t cuts = s.world->cuts();
     s.world->keep_transforms();
     s.input.begin_tick();
     s.input.set_screen(s.ui.screen());
     s.audio.advance(*s.world, dt_);
-    s.scripts.update(s.tick, dt_, errors);
+    s.scripts.update({s.tick, dt_, dt, s.seconds}, errors);
     for (const UiEvent& event : s.ui.update(*s.world, s.input, errors)) {
         s.scripts.notify(event.element, event.callback(), errors);
     }
     s.input.set_typing(s.ui.typing());
     std::vector<Animations::Event> events = std::exchange(s.first_events, {});
-    for (Animations::Event& event : s.animations.update(dt_, errors)) {
+    for (Animations::Event& event : s.animations.update(dt, errors)) {
         events.push_back(std::move(event));
     }
     for (const Animations::Event& event : events) s.scripts.animate(event, errors);
-    for (const Contact& contact : s.physics.step(dt_)) s.scripts.collide(contact, errors);
-    s.particles.update(dt_);
+    if (dt > 0.0f) {
+        for (const Contact& contact : s.physics.step(dt)) s.scripts.collide(contact, errors);
+    }
+    s.particles.update(dt);
     s.audio.update(*s.world, errors);
     s.input.end_tick();
     ++s.tick;
-    s.world->set_time(static_cast<double>(s.tick) * static_cast<double>(dt_));
+    s.seconds += static_cast<double>(dt);
+    s.world->set_time(s.seconds);
+    // Nothing moves from where it was before a cut to where it is now.
+    if (s.world->cuts() != cuts) s.world->keep_transforms();
     if (const std::string scene = s.scripts.take_scene_request(); !scene.empty()) {
         change_scene(scene, errors);
     }

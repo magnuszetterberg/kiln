@@ -12,7 +12,7 @@
     },
     "haze": {
       "transform": {"position": [0, -1, 0]},
-      "fog": {"color": [0.9, 0.93, 1], "density": 0.012, "falloff": 0.5}
+      "fog": {"color": [0.9, 0.93, 1], "density": 0.012, "falloff": 0.5, "shafts": 0.5}
     }
   }
 }

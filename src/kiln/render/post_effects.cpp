@@ -82,6 +82,26 @@ void ScreenReflections::run(nvrhi::ICommandList* commands) {
     copy(commands, history_, result_);
 }
 
+LightShafts::LightShafts(nvrhi::IDevice* device, uint32_t width, uint32_t height)
+    : pass_(device, shaders::shafts_comp(),
+            {Input::VolatileConstantBuffer(0), Input::Texture_SRV(0),
+             Input::StructuredBuffer_SRV(3), Input::Texture_SRV(4), Input::StructuredBuffer_SRV(5),
+             Input::Sampler(1), Input::Texture_UAV(0)}),
+      result_(make_storage_texture(device, "light shafts", kFormat, (width + 1) / 2,
+                                   (height + 1) / 2)) {}
+
+void LightShafts::bind(const Inputs& inputs) {
+    bindings_ = pass_.bind(
+        {Item::ConstantBuffer(0, inputs.frame), Item::Texture_SRV(0, inputs.depth),
+         Item::StructuredBuffer_SRV(3, inputs.lights), Item::Texture_SRV(4, inputs.shadow_maps),
+         Item::StructuredBuffer_SRV(5, inputs.shadow_views),
+         Item::Sampler(1, inputs.shadow_sampler), Item::Texture_UAV(0, result_)});
+}
+
+void LightShafts::run(nvrhi::ICommandList* commands) {
+    pass_.run(commands, bindings_, result_->getDesc().width, result_->getDesc().height);
+}
+
 Bloom::Bloom(nvrhi::IDevice* device, uint32_t width, uint32_t height)
     : shrink_(device, shaders::bloom_shrink_comp(),
               {Input::PushConstants(0, sizeof(uint32_t)), Input::Texture_SRV(0), Input::Sampler(0),

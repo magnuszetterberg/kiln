@@ -23,15 +23,110 @@ vec3 pbr_neutral(vec3 color) {
     return mix(vec3(new_peak), color, 1.0 / (kDesaturation * (peak - new_peak) + 1.0));
 }
 
+// AgX by Troy Sobotka: bright colors fade to white like film. The numbers are the fit by Benjamin
+// Wrensch, copyright (c) 2024 Missing Deadlines, MIT license, see cmake/licenses.cmake.
+vec3 agx(vec3 color) {
+    const mat3 inset = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051,
+                            0.0784335999999992, 0.878468636469772, 0.0784336,
+                            0.0792237451477643, 0.0791661274605434, 0.879142973793104);
+    const vec3 stops = log2(max(inset * color, vec3(1e-10)));
+    const vec3 x = clamp((stops + 12.47393) / (4.026069 + 12.47393), 0.0, 1.0);
+    const vec3 x2 = x * x;
+    const vec3 x4 = x2 * x2;
+    return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 +
+           0.1191 * x - 0.00232;
+}
+
+vec3 agx_to_linear(vec3 value) {
+    const mat3 outset = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438,
+                             -0.0980208811401368, 1.15190312990417, -0.0980434501171241,
+                             -0.0990297440797205, -0.0989611768448433, 1.15107367264116);
+    return pow(clamp(outset * value, 0.0, 1.0), vec3(2.2));
+}
+
+float luminance(vec3 color) {
+    return dot(color, vec3(0.2126, 0.7152, 0.0722));
+}
+
+// Bends values around the middle, and leaves black and white where they are.
+vec3 add_contrast(vec3 value, float contrast) {
+    const float middle = 0.45;
+    const vec3 low = middle * pow(clamp(value / middle, 0.0, 1.0), vec3(contrast));
+    const vec3 high = 1.0 - (1.0 - middle) * pow(clamp((1.0 - value) / (1.0 - middle), 0.0, 1.0),
+                                                 vec3(contrast));
+    return mix(high, low, lessThan(value, vec3(middle)));
+}
+
+float grain_noise(vec2 pixel, float seed) {
+    const vec3 q = fract(vec3(pixel.xyx + seed * 17.13) * vec3(0.1031, 0.1030, 0.0973));
+    const float s = dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y + 2.0 * s) * (q.z + s));
+}
+
+vec3 read_picture(vec2 uv) {
+    return textureLod(sampler2D(hdr, smooth_sampler), uv, 0.0).rgb;
+}
+
 void main() {
-    vec3 radiance = textureSize(hdr, 0) == ivec2(frame.output_size_bloom.xy)
-                        ? texelFetch(hdr, ivec2(gl_FragCoord.xy), 0).rgb
-                        : textureLod(sampler2D(hdr, smooth_sampler), in_uv, 0.0).rgb;
+    const float fringe = frame.film_noise.y;
+    const vec2 from_middle = in_uv - 0.5;
+    vec3 radiance;
+    if (fringe > 0.0) {
+        const vec2 shift = from_middle * dot(from_middle, from_middle) * 0.02 * fringe;
+        radiance = vec3(read_picture(in_uv - shift).r, read_picture(in_uv).g,
+                        read_picture(in_uv + shift).b);
+    } else {
+        radiance = textureSize(hdr, 0) == ivec2(frame.output_size_bloom.xy)
+                       ? texelFetch(hdr, ivec2(in_uv * frame.output_size_bloom.xy), 0).rgb
+                       : read_picture(in_uv);
+    }
     const float strength = frame.output_size_bloom.z;
     if (strength > 0.0) {
         radiance =
             mix(radiance, textureLod(sampler2D(glow, smooth_sampler), in_uv, 0.0).rgb, strength);
     }
+    const float streaks = frame.film_noise.z;
+    if (streaks > 0.0 && strength > 0.0) {
+        // Far to both sides, in a version of the glow that is small enough to miss nothing between
+        // two samples. Otherwise each bright thing shows up as a row of copies.
+        const int kSide = 20;
+        const float start = grain_noise(gl_FragCoord.xy, frame.film_noise.w);
+        vec3 light = vec3(0.0);
+        for (int i = -kSide; i < kSide; ++i) {
+            const float away = (float(i) + start) / float(kSide);
+            const vec2 place = in_uv + vec2(away * 0.3, 0.0);
+            const vec3 bright = textureLod(sampler2D(glow, smooth_sampler), place, 2.5).rgb;
+            light += max(bright - 3.0 / frame.exposure, 0.0) * exp(-4.0 * abs(away));
+        }
+        radiance += light * vec3(0.35, 0.6, 1.0) * streaks * 0.03;
+    }
+    const float aspect = frame.output_size_bloom.x / frame.output_size_bloom.y;
+    const vec2 round_place = from_middle * vec2(mix(1.0, aspect, 0.6), 1.0);
+    radiance *= mix(1.0, exp(-3.2 * dot(round_place, round_place)), frame.film.w);
+    radiance *= frame.exposure;
+
+    const bool film = frame.film.x > 0.5;
+    vec3 value = film ? agx(radiance) : pbr_neutral(radiance);
+    const float contrast = frame.film.y;
+    const float saturation = frame.film.z;
+    if (film || contrast != 1.0 || saturation != 1.0 || frame.film_shadows.w > 0.0) {
+        if (!film) value = pow(max(value, 0.0), vec3(1.0 / 2.2));
+        // On its own, AgX looks flat, because it leaves this to a look.
+        value = add_contrast(value, film ? contrast * 1.25 : contrast);
+        const float light = luminance(value);
+        value *= mix(frame.film_shadows.rgb, frame.film_highlights.rgb, smoothstep(0.0, 1.0, light));
+        value = mix(vec3(luminance(value)), value, film ? saturation * 1.15 : saturation);
+        value = film ? agx_to_linear(value) : pow(clamp(value, 0.0, 1.0), vec3(2.2));
+    }
+    const float grain = frame.film_noise.x;
+    if (grain > 0.0) {
+        vec3 shown = pow(max(value, 0.0), vec3(1.0 / 2.2));
+        const float noise = grain_noise(gl_FragCoord.xy, frame.film_noise.w) +
+                            grain_noise(gl_FragCoord.yx + 91.7, frame.film_noise.w) - 1.0;
+        // Hardly any in white, where film is fully exposed.
+        shown += noise * grain * (1.0 - 0.7 * luminance(shown));
+        value = pow(clamp(shown, 0.0, 1.0), vec3(2.2));
+    }
     // The target is sRGB, so the hardware applies the transfer curve.
-    out_color = vec4(pbr_neutral(radiance * frame.exposure), 1.0);
+    out_color = vec4(value, 1.0);
 }

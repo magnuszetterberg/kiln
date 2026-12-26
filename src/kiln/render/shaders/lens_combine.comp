@@ -1,0 +1,45 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_samplerless_texture_functions : require
+#include "frame.glsl"
+
+// Puts the blurry picture, which has half the size, over the sharp one.
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform texture2D depth_buffer;
+layout(set = 0, binding = 1) uniform texture2D velocity_buffer;
+layout(set = 0, binding = 2) uniform texture2D picture;
+layout(set = 0, binding = 3) uniform texture2D blurry;
+layout(set = 0, binding = 128) uniform sampler smooth_sampler;
+layout(set = 0, binding = 384, rgba16f) writeonly uniform image2D result;
+#include "lens.glsl"
+
+// As a share of the height of the picture.
+float blur_at(ivec2 pixel) {
+    return abs(blur_radius(texelFetch(depth_buffer, pixel, 0).r));
+}
+
+void main() {
+    const ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    const ivec2 size = imageSize(result);
+    if (any(greaterThanEqual(pixel, size))) return;
+    const vec2 uv = (vec2(pixel) + 0.5) / vec2(size);
+    const vec3 sharp = textureLod(sampler2D(picture, smooth_sampler), uv, 0.0).rgb;
+    const ivec2 place = ivec2(uv * frame.target_size);
+    const float radius = blur_at(place) * float(size.y);  // in pixels
+    // The noise that turns the samples evens out over 3 x 3 pixels, so their average hides it.
+    const vec2 texel = 2.0 / vec2(size) * clamp(radius / 5.0, 0.6, 1.4);
+    vec4 blur = vec4(0.0);
+    float cover = 0.0;
+    for (int i = 0; i < 9; ++i) {
+        const vec2 other = uv + (vec2(i % 3, i / 3) - 1.0) * texel;
+        const vec4 light = textureLod(sampler2D(blurry, smooth_sampler), other, 0.0);
+        const ivec2 there = clamp(ivec2(other * frame.target_size), ivec2(0),
+                                  ivec2(frame.target_size) - 1);
+        // Sharp things must not glow into the blur next to them.
+        const float alike = blur_at(there) * float(size.y) / max(radius, 0.7);
+        blur += vec4(light.rgb, 1.0) * clamp(max(alike * alike, light.a), 0.01, 1.0);
+        cover += light.a / 9.0;
+    }
+    const float share = max(smoothstep(0.7, 2.5, radius), clamp(cover * 2.5, 0.0, 1.0));
+    imageStore(result, pixel, vec4(mix(sharp, blur.rgb / blur.a, share), 1.0));
+}

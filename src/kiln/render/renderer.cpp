@@ -18,7 +18,9 @@
 #include "kiln/core/text.h"
 #include "kiln/render/compute_pass.h"
 #include "kiln/render/culling.h"
+#include "kiln/render/lens.h"
 #include "kiln/render/light_grid.h"
+#include "kiln/render/mirror.h"
 #include "kiln/render/post_effects.h"
 #include "kiln/render/probes.h"
 #include "kiln/render/shaders.h"
@@ -47,6 +49,12 @@ struct FrameConstants {
     glm::vec4 output_size_bloom;
     glm::vec4 fog_color_density;
     glm::vec4 fog_shape;
+    glm::vec4 lens;
+    glm::vec4 film;
+    glm::vec4 film_noise;
+    glm::vec4 film_shadows;
+    glm::vec4 film_highlights;
+    glm::vec4 mirror;
 };
 struct GpuInstance {
     glm::mat4 world;
@@ -183,14 +191,17 @@ enum PassIndex {
     kGbuffer,
     kShadows,
     kProbes,
+    kMirror,
     kOcclusion,
     kOcclusionBlur,
     kReflections,
+    kShafts,
     kLighting,
     kTransparent,
     kTransparentResolve,
     kParticles,
     kAntialiasing,
+    kLens,
     kBloom,
     kTonemap,
     kUi,
@@ -199,21 +210,25 @@ enum PassIndex {
 constexpr const char* kPassNames[kPassCount] = {"gbuffer",
                                                 "shadows",
                                                 "probes",
+                                                "mirror",
                                                 "occlusion",
                                                 "occlusion blur",
                                                 "reflections",
+                                                "light shafts",
                                                 "lighting",
                                                 "transparent",
                                                 "transparent resolve",
                                                 "particles",
                                                 "antialiasing",
+                                                "lens",
                                                 "bloom",
                                                 "tonemap",
                                                 "ui"};
 
 // Passes that are not one draw with fixed inputs and outputs have their own class.
 constexpr bool is_drawn_here(int pass) {
-    return pass != kProbes && pass != kReflections && pass != kAntialiasing && pass != kBloom;
+    return pass != kProbes && pass != kMirror && pass != kReflections && pass != kShafts &&
+           pass != kAntialiasing && pass != kLens && pass != kBloom;
 }
 
 // Evenly spread numbers from 0 to 1 (Halton).
@@ -251,6 +266,30 @@ Result<Image> in_meters(Result<Image> depth, const std::function<float(float)>& 
     return depth;
 }
 
+// The nearest one that the camera can see, or -1.
+int nearest_mirror(const RenderScene& scene, const CullView& eye) {
+    int nearest = -1;
+    float distance = INFINITY;
+    for (size_t i = 0; i < scene.mirrors.size(); ++i) {
+        const RenderScene::MirrorPlace& mirror = scene.mirrors[i];
+        const float away = glm::distance(mirror.position, eye.eye);
+        if (away >= distance || !can_see(eye, {mirror.position, mirror.radius})) continue;
+        nearest = static_cast<int>(i);
+        distance = away;
+    }
+    return nearest;
+}
+
+// How large something far behind the focus looks: the radius of a disk, as a share of the height of
+// the picture. The film is 24 mm high.
+float far_blur(const Camera& camera) {
+    if (camera.f_stop <= 0.0f) return 0.0f;
+    constexpr float kFilmHeight = 0.024f;
+    const float focal_length = 0.5f * kFilmHeight / std::tan(glm::radians(camera.fov) * 0.5f);
+    const float gap = std::max(camera.focus - focal_length, focal_length);
+    return 0.5f * focal_length / camera.f_stop * focal_length / gap / kFilmHeight;
+}
+
 float perspective_distance(float depth, float near_plane, float far_plane) {
     return near_plane * far_plane / (near_plane + depth * (far_plane - near_plane));
 }
@@ -258,17 +297,20 @@ float perspective_distance(float depth, float near_plane, float far_plane) {
 }  // namespace
 
 struct Renderer::Impl {
-    Impl(GpuDevice& gpu_device, uint32_t final_width, uint32_t final_height,
+    Impl(GpuDevice& gpu_device, glm::uvec2 whole_screen, const PictureArea& picture,
          const RendererOptions& renderer_options)
         : gpu(gpu_device),
           rhi(gpu_device.rhi()),
           options(renderer_options),
-          width(scaled(final_width)),
-          height(scaled(final_height)),
-          output_width(final_width),
-          output_height(final_height),
+          screen(whole_screen),
+          corner(picture.corner),
+          width(scaled(picture.size.x)),
+          height(scaled(picture.size.y)),
+          output_width(picture.size.x),
+          output_height(picture.size.y),
           sky_maps(rhi),
-          bloom(rhi, final_width, final_height) {}
+          bloom(rhi, output_width, output_height),
+          lens(rhi, output_width, output_height) {}
 
     uint32_t scaled(uint32_t size) const {
         const float exact = static_cast<float>(size) * std::clamp(options.render_scale, 0.1f, 1.0f);
@@ -303,6 +345,12 @@ struct Renderer::Impl {
         return std::any_of(kind_draws.begin() + DrawKind{kSeeThrough}.index(), kind_draws.end(),
                            [](const DrawRange& range) { return range.count > 0; });
     }
+    // The next picture is not mixed with those before.
+    void start_over() {
+        first_frame = frame_number;
+        previous_worlds.clear();
+        previous_poses.clear();
+    }
     void draw_fullscreen(PassIndex index);
     void upload_glyphs(const GlyphAtlas& atlas);
     void draw_quads(PassIndex index, uint32_t count);
@@ -311,6 +359,9 @@ struct Renderer::Impl {
     GpuDevice& gpu;
     nvrhi::IDevice* rhi;
     RendererOptions options;
+    // Of everything that is shown, and where the picture is in it.
+    glm::uvec2 screen;
+    glm::uvec2 corner;
     // Of the scene, and of the finished picture.
     uint32_t width;
     uint32_t height;
@@ -372,6 +423,14 @@ struct Renderer::Impl {
     std::unique_ptr<ScreenReflections> reflections;
     nvrhi::TextureHandle no_reflections;  // black
     Bloom bloom;
+    Lens lens;
+    bool lens_focus = false;
+    bool lens_motion = false;
+    std::unique_ptr<LiveMirror> mirror;
+    int shown_mirror = -1;  // index into the mirrors of the scene
+    std::unique_ptr<LightShafts> shafts;
+    bool has_shafts = false;
+    uint64_t cut = 0;
     float bloom_strength = 0.0f;
     std::unordered_map<uint64_t, glm::mat4> previous_worlds;  // by instance id
     glm::mat4 previous_view_projection{1.0f};
@@ -516,7 +575,7 @@ void Renderer::Impl::make_targets() {
     occlusion = make_target("occlusion", nvrhi::Format::RGBA8_UNORM);
     velocity = make_target("velocity", nvrhi::Format::RG16_FLOAT);
     hdr = make_target("hdr", nvrhi::Format::RGBA16_FLOAT);
-    final = make_target("final", nvrhi::Format::SRGBA8_UNORM, output_width, output_height);
+    final = make_target("final", nvrhi::Format::SRGBA8_UNORM, screen.x, screen.y);
     no_reflections = make_storage_texture(rhi, "no reflections", nvrhi::Format::RGBA16_FLOAT, 1, 1);
     if (!options.antialiasing) return;
     temporal = std::make_unique<TemporalFilter>(rhi, output_width, output_height);
@@ -650,6 +709,8 @@ void Renderer::Impl::make_passes() {
     frame_buffer = create_buffer(rhi, constants);
 
     probes = std::make_unique<ProbeField>(rhi, texture_layout);
+    mirror = std::make_unique<LiveMirror>(rhi, texture_layout);
+    shafts = std::make_unique<LightShafts>(rhi, width, height);
 
     draws.desc.debugName = "draws";
     draws.desc.isDrawIndirectArgs = true;
@@ -666,9 +727,11 @@ void Renderer::Impl::make_passes() {
          Item::StructuredBuffer_SRV(2), Item::StructuredBuffer_SRV(5),
          Item::StructuredBuffer_SRV(6), Item::Sampler(0)},
         {},
+        {},
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1)},
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1),
          Item::Texture_SRV(2)},
+        {},
         {},
         {Item::VolatileConstantBuffer(0),
          Item::Texture_SRV(0),
@@ -688,6 +751,8 @@ void Renderer::Impl::make_passes() {
          Item::Texture_SRV(14),
          Item::StructuredBuffer_SRV(15),
          Item::StructuredBuffer_SRV(16),
+         Item::Texture_SRV(17),
+         Item::Texture_SRV(18),
          Item::Sampler(1),
          Item::Sampler(2)},
         {Item::VolatileConstantBuffer(0),
@@ -706,6 +771,7 @@ void Renderer::Impl::make_passes() {
          Item::Texture_SRV(13),
          Item::StructuredBuffer_SRV(15),
          Item::StructuredBuffer_SRV(16),
+         Item::Texture_SRV(17),
          Item::Sampler(0),
          Item::Sampler(1),
          Item::Sampler(2),
@@ -718,6 +784,7 @@ void Renderer::Impl::make_passes() {
          Item::StructuredBuffer_SRV(5), Item::Texture_SRV(8), Item::Texture_SRV(9),
          Item::Texture_SRV(10), Item::Texture_SRV(11), Item::Texture_SRV(12), Item::Texture_SRV(13),
          Item::Sampler(0), Item::Sampler(1), Item::Sampler(2)},
+        {},
         {},
         {},
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1),
@@ -735,14 +802,17 @@ void Renderer::Impl::make_passes() {
             .setDepthAttachment(depth),
         shadow_framebuffers[0]->getDesc(),
         {},
+        {},
         nvrhi::FramebufferDesc().addColorAttachment(raw_occlusion),
         nvrhi::FramebufferDesc().addColorAttachment(occlusion),
+        {},
         {},
         nvrhi::FramebufferDesc().addColorAttachment(hdr),
         nvrhi::FramebufferDesc().setDepthAttachment(
             nvrhi::FramebufferAttachment().setTexture(depth).setReadOnly(true)),
         nvrhi::FramebufferDesc().addColorAttachment(hdr),
         nvrhi::FramebufferDesc().addColorAttachment(hdr),
+        {},
         {},
         {},
         nvrhi::FramebufferDesc().addColorAttachment(final),
@@ -755,13 +825,16 @@ void Renderer::Impl::make_passes() {
         {shaders::gbuffer_vert(), shaders::gbuffer_frag()},
         {shaders::shadow_vert(), none},
         {none, none},
+        {none, none},
         {fullscreen, shaders::occlusion_frag()},
         {fullscreen, shaders::occlusion_blur_frag()},
+        {none, none},
         {none, none},
         {fullscreen, shaders::lighting_frag()},
         {shaders::gbuffer_vert(), shaders::transparent_frag()},
         {fullscreen, shaders::transparent_resolve_frag()},
         {shaders::particle_vert(), shaders::particle_frag()},
+        {none, none},
         {none, none},
         {none, none},
         {fullscreen, shaders::tonemap_frag()},
@@ -849,6 +922,7 @@ void Renderer::Impl::make_passes() {
 
 void Renderer::Impl::bind() {
     nvrhi::ITexture* const picture = temporal ? temporal->result() : hdr.Get();
+    lens.bind({frame_buffer, depth, velocity, picture}, lens_focus, lens_motion);
     using Item = nvrhi::BindingSetItem;
     const std::vector<Item> resources[kPassCount] = {
         {Item::ConstantBuffer(0, frame_buffer), Item::StructuredBuffer_SRV(0, vertices),
@@ -861,10 +935,12 @@ void Renderer::Impl::bind() {
          Item::StructuredBuffer_SRV(5, shadow_views.handle),
          Item::StructuredBuffer_SRV(6, visible.handle), Item::Sampler(0, material_sampler)},
         {},
+        {},
         {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, surface_normal),
          Item::Texture_SRV(1, depth)},
         {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, surface_normal),
          Item::Texture_SRV(1, depth), Item::Texture_SRV(2, raw_occlusion)},
+        {},
         {},
         {Item::ConstantBuffer(0, frame_buffer),
          Item::Texture_SRV(0, albedo),
@@ -884,6 +960,8 @@ void Renderer::Impl::bind() {
          Item::Texture_SRV(14, reflections ? reflections->result() : no_reflections.Get()),
          Item::StructuredBuffer_SRV(15, light_sets.handle),
          Item::StructuredBuffer_SRV(16, area_light_table.handle),
+         Item::Texture_SRV(17, mirror->result()),
+         Item::Texture_SRV(18, shafts->result()),
          Item::Sampler(1, shadow_sampler),
          Item::Sampler(2, sky_maps.sampler())},
         {Item::ConstantBuffer(0, frame_buffer),
@@ -902,6 +980,7 @@ void Renderer::Impl::bind() {
          Item::Texture_SRV(13, probes->reflection()),
          Item::StructuredBuffer_SRV(15, light_sets.handle),
          Item::StructuredBuffer_SRV(16, area_light_table.handle),
+         Item::Texture_SRV(17, mirror->result()),
          Item::Sampler(0, material_sampler),
          Item::Sampler(1, shadow_sampler),
          Item::Sampler(2, sky_maps.sampler()),
@@ -920,7 +999,8 @@ void Renderer::Impl::bind() {
          Item::Sampler(2, sky_maps.sampler())},
         {},
         {},
-        {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, picture),
+        {},
+        {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, lens.result()),
          Item::Texture_SRV(1, bloom.result()), Item::Sampler(0, bloom.sampler())},
         {Item::ConstantBuffer(0, frame_buffer), Item::StructuredBuffer_SRV(0, quads.handle),
          Item::Texture_SRV(1, glyphs), Item::StructuredBuffer_SRV(2, materials.handle),
@@ -932,13 +1012,28 @@ void Renderer::Impl::bind() {
         for (const Item& item : resources[i]) desc.addItem(item);
         passes[i].bindings = rhi->createBindingSet(desc, passes[i].layout);
     }
-    bloom.bind(picture);
+    bloom.bind(lens.result());
     if (temporal) temporal->bind(frame_buffer, hdr, depth, velocity);
     if (reflections) reflections->bind({frame_buffer, normal, depth, velocity, picture});
-    probes->bind({frame_buffer, vertices, indices, instances.handle, materials.handle,
-                  visible.handle, lights.handle, shadow_views.handle, shadow_maps,
-                  sky_maps.background(), sky_maps.reflection(), sky_maps.diffuse(),
-                  material_sampler, shadow_sampler, sky_maps.sampler()});
+    const ProbeField::Resources around{frame_buffer,
+                                       vertices,
+                                       indices,
+                                       instances.handle,
+                                       materials.handle,
+                                       visible.handle,
+                                       lights.handle,
+                                       shadow_views.handle,
+                                       shadow_maps,
+                                       sky_maps.background(),
+                                       sky_maps.reflection(),
+                                       sky_maps.diffuse(),
+                                       material_sampler,
+                                       shadow_sampler,
+                                       sky_maps.sampler()};
+    probes->bind(around);
+    mirror->bind(*probes, around);
+    shafts->bind(
+        {frame_buffer, depth, lights.handle, shadow_maps, shadow_views.handle, shadow_sampler});
 }
 
 FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
@@ -969,7 +1064,23 @@ FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
     frame.output_size_bloom = {static_cast<float>(output_width), static_cast<float>(output_height),
                                bloom_strength, 0.0f};
     frame.fog_color_density = glm::vec4(scene.fog.color, scene.fog.density);
-    frame.fog_shape = {scene.fog.height, scene.fog.falloff, scene.time, 0.0f};
+    has_shafts = scene.fog.shafts > 0.0f && scene.fog.density > 0.0f;
+    frame.fog_shape = {scene.fog.height, scene.fog.falloff, scene.time,
+                       has_shafts ? scene.fog.shafts : 0.0f};
+    constexpr float kLargestBlur = 0.035f;
+    frame.lens = {far_blur(camera), camera.focus, kLargestBlur,
+                  camera.shutter / std::max(scene.frame_seconds, 1e-3f)};
+    const Film film = scene.film.value_or(Film{.look = FilmLook::kNeutral});
+    frame.film = {film.look == FilmLook::kFilm ? 1.0f : 0.0f, film.contrast, film.saturation,
+                  film.vignette};
+    frame.film_noise = {film.grain, film.fringe, film.streaks, static_cast<float>(age % 251)};
+    const bool tinted = film.shadows != glm::vec3(1.0f) || film.highlights != glm::vec3(1.0f);
+    frame.film_shadows = glm::vec4(film.shadows, tinted ? 1.0f : 0.0f);
+    frame.film_highlights = glm::vec4(film.highlights, 0.0f);
+    if (shown_mirror >= 0) {
+        const RenderScene::MirrorPlace& place = scene.mirrors[static_cast<size_t>(shown_mirror)];
+        frame.mirror = glm::vec4(place.position, place.radius);
+    }
     frame.inverse_view_projection = glm::inverse(frame.view_projection);
     frame.camera_position = scene.camera_world[3];
     frame.environment = glm::vec4(scene.environment, 0.0f);
@@ -1250,6 +1361,28 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     replaced = probes->update(commands, probe_volume, std::move(shapes), std::move(light_state)) ||
                replaced;
     probes->plan(captured, spheres, hurry, arguments, visible_instances);
+    shown_mirror = nearest_mirror(scene, eye);
+    if (shown_mirror >= 0) {
+        replaced = mirror->update(scene.mirrors[static_cast<size_t>(shown_mirror)]) || replaced;
+        std::vector<nvrhi::DrawIndexedIndirectArguments> around;
+        for (const Group& group : groups) {
+            if (group.kind.layer != kSeeThrough) around.push_back(group.draw);
+        }
+        std::vector<bool> shown;
+        shown.reserve(sorted.size());
+        // The mirror itself is all around the middle, so it would hide everything else.
+        for (const RenderScene::Instance& instance : sorted) {
+            shown.push_back(instance.mirror != shown_mirror);
+        }
+        mirror->plan(around, spheres, shown, arguments, visible_instances);
+    } else {
+        replaced = mirror->update(std::nullopt) || replaced;
+    }
+    const bool focus = scene.camera.f_stop > 0.0f;
+    const bool motion = scene.camera.shutter > 0.0f;
+    replaced = replaced || focus != lens_focus || motion != lens_motion;
+    lens_focus = focus;
+    lens_motion = motion;
     remove_unused_textures();
     std::vector<GpuLight> gpu_lights;
     has_area_lights = false;
@@ -1278,9 +1411,9 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     replaced = visible.upload(rhi, commands, visible_instances) || replaced;
     replaced = materials.upload(rhi, commands, gpu_materials) || replaced;
     replaced = lights.upload(rhi, commands, gpu_lights) || replaced;
-    const float lens = 1.0f / std::tan(glm::radians(scene.camera.fov) * 0.5f);
+    const float zoom = 1.0f / std::tan(glm::radians(scene.camera.fov) * 0.5f);
     const LightGrid grid =
-        build_light_grid(scene.lights, scene.camera_world, {lens / aspect, lens}, {width, height});
+        build_light_grid(scene.lights, scene.camera_world, {zoom / aspect, zoom}, {width, height});
     replaced = light_sets.upload(rhi, commands, grid.bits) || replaced;
     if (!area_light_table.handle) {
         area_light_table.upload(
@@ -1320,6 +1453,13 @@ nvrhi::GraphicsState Renderer::Impl::pass_state(PassIndex index) const {
         state.bindings.push_back(texture_table);
         state.indexBuffer = {indices, nvrhi::Format::R32_UINT, 0};
         state.indirectParams = draws.handle;
+    }
+    if (index == kTonemap || index == kUi) {
+        const glm::vec2 low(corner);
+        const glm::vec2 high = low + glm::vec2(output_width, output_height);
+        state.viewport.addViewportAndScissorRect(
+            nvrhi::Viewport(low.x, high.x, low.y, high.y, 0.0f, 1.0f));
+        return state;
     }
     const nvrhi::FramebufferInfoEx& size = pass.framebuffer->getFramebufferInfo();
     state.viewport.addViewportAndScissorRect(
@@ -1430,6 +1570,7 @@ RendererOptions renderer_options(const ProjectSettings& settings) {
     RendererOptions options;
     options.antialiasing = settings.antialiasing;
     options.reflections = settings.screen_reflections;
+    options.picture_aspect = settings.picture_aspect;
     options.render_scale = settings.render_scale;
     options.shadow_resolution = settings.shadow_resolution;
     options.occlusion = settings.ambient_occlusion;
@@ -1451,15 +1592,17 @@ Result<std::unique_ptr<Renderer>> Renderer::create(GpuDevice& device, uint32_t w
         return Error{"cannot render at " + std::to_string(width) + "x" + std::to_string(height),
                      "use a width and height from 1 to " + std::to_string(kMaxSize)};
     }
-    auto impl = std::make_unique<Impl>(device, width, height, options);
+    auto impl =
+        std::make_unique<Impl>(device, glm::uvec2(width, height),
+                               picture_area(width, height, options.picture_aspect), options);
     impl->commands = impl->rhi->createCommandList();
     for (auto& query : impl->frames_in_flight) query = impl->rhi->createEventQuery();
     impl->make_targets();
     impl->make_texture_table();
     impl->make_passes();
     const bool complete =
-        impl->probes->ready() && impl->bloom.ready() &&
-        (!impl->temporal || impl->temporal->ready()) &&
+        impl->probes->ready() && impl->mirror->ready() && impl->shafts->ready() &&
+        impl->lens.ready() && impl->bloom.ready() && (!impl->temporal || impl->temporal->ready()) &&
         (!impl->reflections || impl->reflections->ready()) &&
         std::all_of(std::begin(impl->passes), std::end(impl->passes),
                     [](const Pass& pass) { return !pass.layout || pass.pipeline != nullptr; }) &&
@@ -1483,11 +1626,18 @@ void Renderer::render(const RenderScene& scene) {
     if (r.frame_number == 0) {
         r.commands->clearTextureFloat(r.no_reflections, nvrhi::AllSubresources, nvrhi::Color(0.0f));
         r.commands->clearTextureFloat(r.occlusion, nvrhi::AllSubresources, nvrhi::Color(1.0f));
+        // The bars around the picture stay like this.
+        r.commands->clearTextureFloat(r.final, nvrhi::AllSubresources,
+                                      nvrhi::Color(0.0f, 0.0f, 0.0f, 1.0f));
     }
     const auto milliseconds_since = [](std::chrono::steady_clock::time_point start) {
         const auto passed = std::chrono::steady_clock::now() - start;
         return std::chrono::duration<float, std::milli>(passed).count();
     };
+    if (scene.cut != r.cut) {
+        r.cut = scene.cut;
+        r.start_over();
+    }
     const bool sky_changed = r.sky_maps.update(r.commands, scene.sky);
     r.upload_scene(scene, sky_changed);
     const FrameConstants frame = r.frame_constants(scene);
@@ -1504,10 +1654,16 @@ void Renderer::render(const RenderScene& scene) {
             r.draw_shadows();
         } else if (index == kProbes) {
             r.draw_probes();
+        } else if (index == kMirror) {
+            r.mirror->render(r.commands, r.texture_table, r.draws.handle);
         } else if (index == kReflections) {
             if (r.reflections) r.reflections->run(r.commands);
+        } else if (index == kShafts) {
+            if (r.has_shafts) r.shafts->run(r.commands);
         } else if (index == kAntialiasing) {
             if (r.temporal) r.temporal->run(r.commands);
+        } else if (index == kLens) {
+            r.lens.run(r.commands);
         } else if (index == kBloom) {
             if (r.bloom_strength > 0.0f) r.bloom.run(r.commands);
         } else if (index == kUi) {
@@ -1533,10 +1689,8 @@ void Renderer::render(const RenderScene& scene) {
 }
 
 void Renderer::render_still(const RenderScene& scene) {
-    impl_->first_frame = impl_->frame_number;
+    impl_->start_over();
     impl_->still_frames = 0;
-    impl_->previous_worlds.clear();
-    impl_->previous_poses.clear();
     impl_->hurry = true;
     do {
         render(scene);

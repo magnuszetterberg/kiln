@@ -140,9 +140,11 @@ void run_in_window(Simulation& simulation, const ProjectSettings& settings,
         // Shows the moment that is as far between the last two ticks as the clock is.
         simulation.world().set_blend(static_cast<float>(std::min(pending / tick_length, 1.0)));
         const Clock::time_point collecting = Clock::now();
-        RenderScene scene = extract_render_scene(
-            simulation.world(), assets, simulation.ui(),
-            {static_cast<float>(size.width), static_cast<float>(size.height)}, errors);
+        const PictureArea picture = picture_area(size.width, size.height, settings.picture_aspect);
+        simulation.input().set_screen_corner(picture.corner);
+        RenderScene scene =
+            extract_render_scene(simulation.world(), assets, simulation.ui(), picture.size, errors);
+        scene.frame_seconds = std::clamp(passed, 1.0f / 500.0f, 1.0f / 20.0f);
         simulation.world().set_blend(1.0f);
         for (const std::string& line : assets.take_messages()) log(line);
         if (options.session != nullptr && !errors.empty()) {

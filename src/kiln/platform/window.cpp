@@ -238,8 +238,9 @@ void Window::poll(Input& input) {
     if (window_width > 0 && window_height > 0) {
         // The cursor is in window units, which differ from pixels on high-density displays.
         const Size pixels = size();
-        input.move_mouse({static_cast<float>(x * pixels.width / window_width),
-                          static_cast<float>(y * pixels.height / window_height)});
+        const glm::vec2 place(static_cast<float>(x * pixels.width / window_width),
+                              static_cast<float>(y * pixels.height / window_height));
+        input.move_mouse(place - input.screen_corner());
     }
     poll_gamepads(input);
     input.type(std::exchange(impl_->typed, {}));

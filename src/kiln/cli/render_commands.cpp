@@ -13,6 +13,7 @@
 #include "kiln/ros/node.h"
 #include "kiln/runtime/benchmark.h"
 #include "kiln/runtime/capturer.h"
+#include "kiln/runtime/film_recorder.h"
 #include "kiln/runtime/session.h"
 #include "kiln/runtime/window_loop.h"
 #include "kiln/scene/project.h"
@@ -110,7 +111,7 @@ int run_game(Context& context) {
     uint32_t seed = 1;
     read_number(context, "--frames", frames, errors);
     read_number(context, "--seed", seed, errors);
-    for (const char* option : {"--input", "--record"}) {
+    for (const char* option : {"--input", "--record", "--film"}) {
         if (!headless && !context.option(option).empty()) {
             errors.push_back(
                 {std::string(option) + " only works without a window", "add --headless"});
@@ -118,7 +119,8 @@ int run_game(Context& context) {
     }
     const bool listen = !context.option("--listen").empty();
     if (headless && listen) {
-        for (const char* option : {"--frames", "--input", "--record", "--inspect", "--capture"}) {
+        for (const char* option :
+             {"--frames", "--input", "--record", "--film", "--inspect", "--capture"}) {
             if (context.option(option).empty()) continue;
             errors.push_back({std::string(option) + " does not work together with --listen",
                               "use `kiln send` for this"});
@@ -126,7 +128,7 @@ int run_game(Context& context) {
     }
     const bool ros = !context.option("--ros").empty();
     if (ros) {
-        for (const char* option : {"--listen", "--input", "--record"}) {
+        for (const char* option : {"--listen", "--input", "--record", "--film"}) {
             if (context.option(option).empty()) continue;
             errors.push_back({std::string(option) + " does not work together with --ros",
                               "leave one of them out"});
@@ -173,10 +175,26 @@ int run_game(Context& context) {
     } else if (headless) {
         Mixer mixer;
         std::vector<float> samples;
+        std::unique_ptr<FilmRecorder> film;
+        if (const std::string file = context.option("--film"); !file.empty()) {
+            uint32_t width = static_cast<uint32_t>(loaded.settings.width);
+            uint32_t height = static_cast<uint32_t>(loaded.settings.height);
+            const std::string size = context.option("--size");
+            if (!size.empty() && !parse_size(size, width, height)) {
+                return report(context, {{"invalid size \"" + size + "\"",
+                                         "write it as WIDTHxHEIGHT, for example 1920x1080"}});
+            }
+            auto created = FilmRecorder::create(context.project, loaded.settings, file, width,
+                                                height, context.option("--gpu"));
+            if (!created.ok()) return report(context, {created.error()});
+            film = std::move(created.value());
+        }
         for (uint32_t frame = 0; frame < frames && errors.empty(); ++frame) {
             keys.apply(simulation.tick(), simulation.input());
             simulation.step(errors);
             for (const std::string& line : simulation.take_log()) write_log(line);
+            if (film && errors.empty()) film->add(simulation.world(), simulation.ui(), errors);
+            if (simulation.scripts().quit()) frames = frame + 1;
             if (recording.empty()) continue;
             mixer.sync(simulation.audio());
             // Counted from the start, because a tick need not be a whole number of samples.

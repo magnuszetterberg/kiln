@@ -1,0 +1,5 @@
+# A steel pinion with 16 teeth, 1.6 meters across at its pitch circle. Its axle is along Z.
+units("m")
+wheel = gear(16, module=0.1, h=0.5) | mat("steel", color=(0.78, 0.79, 0.81), metallic=1.0, roughness=0.17) | smooth(30)
+hub = cyl(0.40, 0.72, segs=48) | bevel("sharp", 0.04, segs=3) | mat("steel", color=(0.78, 0.79, 0.81), metallic=1.0, roughness=0.12) | smooth(40)
+axle = cyl(0.16, 1.5, segs=40) | bevel("sharp", 0.03, segs=3) | mat("brass", color=(0.93, 0.75, 0.43), metallic=1.0, roughness=0.18) | smooth(40)

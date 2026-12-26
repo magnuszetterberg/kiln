@@ -92,7 +92,8 @@ void ParticleSystem::update(float dt) {
         const glm::vec3 position(matrix[3]);
         if (!emitter.placed) emitter.position = position;
         emitter.placed = true;
-        glm::vec3 velocity = (position - emitter.position) / dt;
+        // While the game stands still, so do particles.
+        glm::vec3 velocity = dt > 0.0f ? (position - emitter.position) / dt : glm::vec3(0.0f);
         // Something this fast was put elsewhere, and did not move there.
         constexpr float kFastest = 200.0f;
         if (glm::length(velocity) > kFastest) {

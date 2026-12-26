@@ -1,0 +1,5 @@
+# Steel frame around a pane of 3.4 x 3.4 meters. The pane is in the middle, and faces along Y.
+units("m")
+beams = [box(0.22, 0.34, 3.96, at=(s * 1.86, 0, 0)) for s in [-1, 1]] + [box(3.5, 0.34, 0.22, at=(0, 0, s * 1.86)) for s in [-1, 1]] | bevel("sharp", 0.02, segs=2) | mat("frame", color=(0.16, 0.16, 0.17), metallic=0.9, roughness=0.38) | smooth(40)
+bolts = [cyl(0.055, 0.42, segs=6, axis=y, at=(s * 1.86, 0, z)) for s in [-1, 1] for z in [-1.4, -0.5, 0.5, 1.4]] + [cyl(0.055, 0.42, segs=6, axis=y, at=(x, 0, s * 1.86)) for s in [-1, 1] for x in [-0.9, 0, 0.9]] | mat("bolt", color=(0.7, 0.7, 0.72), metallic=1.0, roughness=0.3)
+legs = [box(0.26, 1.5, 0.16, at=(s * 1.86, 0, -2.02)) for s in [-1, 1]] | bevel("sharp", 0.02, segs=2) | mat("frame", color=(0.16, 0.16, 0.17), metallic=0.9, roughness=0.38) | smooth(40)

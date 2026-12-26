@@ -32,9 +32,9 @@ Render a scene without a window. Targets: final, hdr, albedo, normal, occlusion,
 
 ### `kiln run`
 
-`kiln run [scene] [--headless] [--listen] [--ros] [--frames <n>] [--input <file>] [--seed <n>] [--inspect <entity>] [--ui] [--sounds] [--record <file.wav>] [--capture <file>] [--target <name>] [--size <WxH>] [--crop <x,y,width,height>] [--gpu <name>]`
+`kiln run [scene] [--headless] [--listen] [--ros] [--frames <n>] [--input <file>] [--seed <n>] [--inspect <entity>] [--ui] [--sounds] [--record <file.wav>] [--film <file.y4m>] [--capture <file>] [--target <name>] [--size <WxH>] [--crop <x,y,width,height>] [--gpu <name>]`
 
-Play a scene in a window until it is closed. With --headless, simulate --frames ticks (default 60) without a window as fast as possible. --input names a file with lines like "30 press left", "40 mouse 640 360", or "50 click play_button". Afterwards, --inspect prints an entity, --ui lists visible UI with text and bounds, --sounds lists sounds with their state and volume, and --capture saves an image. --record saves everything that was heard. With --listen, the game takes commands from `kiln send`, and changed scenes, prefabs, and scripts are loaded while it runs. Together with --headless, it stands still between commands. With --ros, the game is a ROS 2 node, and with --headless it then runs in real time until it is stopped.
+Play a scene in a window until it is closed. With --headless, simulate --frames ticks (default 60) without a window as fast as possible. --input names a file with lines like "30 press left", "40 mouse 640 360", or "50 click play_button". Afterwards, --inspect prints an entity, --ui lists visible UI with text and bounds, --sounds lists sounds with their state and volume, and --capture saves an image. --record saves everything that was heard, and --film every tick as a picture of an uncompressed video, which can be a named pipe to a program such as ffmpeg. With --listen, the game takes commands from `kiln send`, and changed scenes, prefabs, and scripts are loaded while it runs. Together with --headless, it stands still between commands. With --ros, the game is a ROS 2 node, and with --headless it then runs in real time until it is stopped.
 
 ### `kiln send`
 
@@ -131,6 +131,25 @@ Renders the scene, looking along -Z
 | `far` | number, at least 0.01 | `1000` | Farthest visible distance in meters |
 | `exposure` | number, -20 to 20 | `0` | Brightness in stops: 1 doubles it, -1 halves it |
 | `bloom` | number, 0 to 1 | `0.04` | Share of the light that glows around bright things |
+| `f_stop` | number, at least 0 | `0` | Opening of the lens, as on a film camera. What is not in focus gets blurry: 1.4 a lot, 16 hardly. 0 keeps everything sharp |
+| `focus` | number, at least 0.001 | `5` | Distance in meters that is sharp, if there is an f_stop |
+| `shutter` | number, 0 to 0.2 | `0` | Seconds that each picture is exposed, which blurs what moves. Films use 0.02. 0 turns this off |
+
+### `film`
+
+Finishes the picture like film. Goes on the entity with the camera
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `look` | `neutral`, `film` | `"film"` | neutral: colors stay as they are in materials, as without this component. film: bright things fade softly to white, as in movies |
+| `contrast` | number, 0 to 3 | `1` | 1 changes nothing, 0 is gray |
+| `saturation` | number, 0 to 3 | `1` | 1 changes nothing, 0 is black and white |
+| `shadows` | \[x, y, z], 0 to 2 | `[1, 1, 1]` | Color that dark parts are multiplied by |
+| `highlights` | \[x, y, z], 0 to 2 | `[1, 1, 1]` | Color that bright parts are multiplied by |
+| `vignette` | number, 0 to 1 | `0` | How much darker the corners are |
+| `grain` | number, 0 to 1 | `0` | Strength of the moving grain. 0.03 is modern film |
+| `fringe` | number, 0 to 1 | `0` | Colored edges toward the corners, as from a wide lens. 1 is a lot |
+| `streaks` | number, 0 to 1 | `0` | Horizontal lines of light from very bright things, as from the lenses of wide movies |
 
 ### `mesh`
 
@@ -199,6 +218,16 @@ Fog in the whole scene, lit by the environment and directional lights. Only the 
 | `density` | number, at least 0 | `0` | How much light is lost per meter. Things vanish at about 4 / density meters |
 | `height` | number | `0` | Meters above the entity where the density holds. Below it is thicker |
 | `falloff` | number, at least 0 | `0` | How fast fog gets thinner with height. At 1 / falloff meters above height, 37% is left. 0 is the same everywhere |
+| `shafts` | number, at least 0 | `0` | Shows beams of light and the shadows in them, from lights that cast shadows. 1 is as bright as the fog really is, more is easier to see. 0 turns this off |
+
+### `mirror`
+
+Draws the surroundings of this entity in all directions in every frame, so that smooth surfaces near it reflect them, also what is outside the picture. For one shiny thing, such as a chrome ball. The entity itself is left out. Only the nearest one that the camera can see is used
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `radius` | number, at least 0.001 | `1` | Surfaces up to this many meters from the middle of the entity use it |
+| `resolution` | int, 16 to 1024 | `256` | Pixels across each of its 6 pictures |
 
 ### `collider`
 
@@ -557,6 +586,7 @@ Project settings, stored in project.json
 | `tick_rate` | int, 1 to 1000 | `60` | Fixed simulation steps per second |
 | `antialiasing` | bool | `true` | Smooth edges and noise by adding up frames |
 | `screen_reflections` | bool | `true` | Smooth surfaces reflect what is on the screen. Needs antialiasing |
+| `picture_aspect` | number, 0 to 10 | `0` | Shape of the picture as width / height, with black bars around it: 2.39 for cinema, 1.78 for television. Everything, also UI, stays between the bars, and what they cover costs no time. 0 fills the window |
 | `render_scale` | number, 0.25 to 1 | `1` | Draw at this share of the window's width and height, then enlarge. 0.67 is about twice as fast as 1 |
 | `shadow_resolution` | int, 128 to 8192 | `2048` | Width and height of each shadow map in pixels. 1024 is faster than 2048, but shadow edges are softer and less exact |
 | `ambient_occlusion` | bool | `true` | Darken corners and gaps that little light from around gets into |
@@ -670,6 +700,7 @@ Lua 5.5. A script is attached with the script component, and its global variable
 | `entity.<component>.<field>` | Read or assign any component field, for example entity.transform.position. entity.<component> is nil if the entity does not have it |
 | `entity.name, entity.parent, entity.alive, entity.world_position` | Only parent can be assigned |
 | `time.tick, time.dt, time.seconds` | Current tick, tick length, and simulated time |
+| `time.scale` | How fast the game runs, from the next tick on. 0.1 is slow motion, 0 stands still, and 2 is the most. Changes the dt that update gets, but not time.dt. Sounds go on as usual |
 | `shared` | A table that all scripts can use to share data |
 
 | Function to call | Meaning |
@@ -679,6 +710,7 @@ Lua 5.5. A script is attached with the script component, and its global variable
 | `world.find(name) -> entity or nil` | Find an entity by name |
 | `world.spawn(name, {component = {fields}}) -> entity` | Create an entity. The name must be unused. With prefab = "file.prefab.json" among the components, it starts as a copy of that file, and the others only list what is different. parent can be an entity or its name |
 | `world.load_scene(path)` | At the end of this tick, replace all entities by those of another scene. The shared table keeps its values |
+| `world.cut()` | Cut to another view, as in films: call it in the tick in which you move the camera somewhere else or change a lot at once. Nothing glides over or shines through from before |
 | `world.quit()` | End the game after this tick, and close its window |
 | `input.mouse() -> x, y` | Mouse position in screen pixels from the top left corner |
 | `input.mouse_ray() -> origin, direction` | The line from the camera through the mouse, for physics.raycast. Finds what the player points at. nil without a camera |

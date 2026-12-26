@@ -168,7 +168,35 @@ For each feature: what was considered, what was chosen and why, and its known li
 
 * **Considered:** Khronos PBR Neutral ([specification](https://github.com/KhronosGroup/ToneMapping)), AgX, and GT7 ([SIGGRAPH 2025 course](https://blog.selfshadow.com/publications/s2025-shading-course/pdi/s2025_pbs_pdi_slides.pdf))
 * **Chosen:** PBR Neutral. Colors come out as authored, so an agent can predict what a material value will look like
-* **Limits:** very bright saturated colors fade less gracefully than with AgX or GT7
+* **For films:** AgX, if a camera has a `film` component with `look` "film". The curve is a [polynomial fit](https://gist.github.com/Sam-Izdat/c1f7ea42a778a10754f1aa167ebf7f35) by Benjamin Wrensch, which is cheaper than a lookup table. AgX alone looks flat and leaves the rest to a look ([darktable manual](https://docs.darktable.org/usermanual/5.6/en/module-reference/processing-modules/agx/)), so contrast and saturation are raised a little
+* **Streaks:** 40 samples to both sides of a small level of the glow, with a start that changes for every pixel. Fewer samples or a larger level show a row of copies of each bright point
+* **Limits:** without `film`, very bright saturated colors fade less gracefully
+
+## Depth of field
+
+* **Considered:** a layered gather at half the size ([Jimenez 2014](https://www.iryoku.com/next-generation-post-processing-in-call-of-duty-advanced-warfare/)), diffusion and scattered sprites ([GPU Gems 3](https://developer.nvidia.com/gpugems/GPUGems3/gpugems3_ch28.html)), and tracing many lens rays ([overview](https://www.scitepress.org/Papers/2022/108398/pdf))
+* **Chosen:** the gather. 64 samples on a spiral that turns for every pixel. Then an average of 3x3 hides the noise. What is in front of the focus and what is behind it are kept apart, because only the first covers sharp things
+* **Size:** from the real numbers of a lens: `f_stop`, `focus`, and a film 24 mm high
+* **Edges:** sharp things must not glow into the blur beside them, so samples count by how blurry they are, also in the 3x3 average. Beside a sharp edge at 64x64 pixels, this lowered the light that leaks over it from 11% to 7% at one pixel, and from 0.5% to nothing at two pixels
+* **Limits:** at most 3.5% of the height of the picture. Very bright single points are limited, or few samples would find them and show a disk of dots. See-through surfaces have the blur of what is behind them
+
+## Motion blur
+
+* **Considered:** tiles with the fastest motion around them ([Guertin et al. 2013](https://research.nvidia.com/sites/default/files/pubs/2013-11_A-Fast-and/Guertin2013MotionBlur-small.pdf)), and its later refinements ([notes](https://gaukler.github.io/2025/12/09/notes-on-motion-blur-rendering.html))
+* **Chosen:** tiles of 16 pixels, and samples along both the motion of the tile and that of the pixel. It runs after antialiasing, so its noise is not smoothed, but nothing smears twice
+* **Limits:** at most 64 pixels. Turning things without a pattern, such as chrome balls, smear along their surface, although nobody could see them turn. Do not turn them
+
+## Light shafts
+
+* **Considered:** a grid of cells along the view ([Lords of the Fallen](https://de.slideshare.net/BenjaminGlatzel/volumetric-lighting-for-many-lights-in-lords-of-the-fallen)), extruded shadow maps ([NVIDIA](https://developer.download.nvidia.com/gameworks/events/GDC2016/Fast%20Flexible%20Physically-Based%20Volumetric%20Light%20Scattering%20-%20Notes.pdf)), and a radial blur of the screen ([GPU Gems 3](https://developer.nvidia.com/gpugems/GPUGems3/gpugems3_ch13.html))
+* **Chosen:** 20 steps along each ray at half the size, with one look at the shadow map for each light and step. Other places in every frame, which antialiasing evens out. A grid would also serve see-through surfaces, but takes memory all the time
+* **Limits:** beams end at 120 meters. Only lights with shadows have them, but not area lights. They are not in front of see-through surfaces
+
+## Mirrors
+
+* **Considered:** a map of all directions around the thing in every frame, with rays corrected by the distances in it ([Szirmay-Kalos et al. 2005](https://diglib.eg.org/items/ca4aeaad-1547-49b5-beaa-05288ccfaddf)), and other shapes in place of the surroundings ([Popescu et al. 2006](https://www.cs.purdue.edu/xrlab/assets/pdf/popescuGemEG06.pdf))
+* **Chosen:** the map. All 6 sides are drawn in one pass next to each other, with simple light and one look at each shadow map. Five steps along the ray find where it meets the surroundings
+* **Limits:** one mirror at a time, the nearest one in view. It sees no see-through surfaces and no particles
 
 ## Text
 
@@ -184,6 +212,8 @@ Each frame has 16.6 ms on the CPU and on the GPU for 60 frames per second. `kiln
 |---|---|---|---|---|---|---|
 | GeForce GTX 1080 | 1920x1080 | 15.6 | 11.4 | 6.1 | 12.0 | 2.9 |
 | UHD Graphics 770 | 1280x720 | 77.6 | 51.4 | 33.6 | 49.0 | 10.5 |
+
+The film `momentum` takes 12.6 on the GTX 1080 at 1920x1080, with a picture of 1920x804 between its bars.
 
 A GPU like the GTX 1080 or faster is the target. Integrated GPUs work, but only simple games reach 60 frames per second on them. `scripts/ci` compares the small scene of Blocks with earlier results on the same machine.
 
@@ -267,3 +297,11 @@ What the quality settings save, the rally at 1920x1080 on a GeForce GTX 1080 and
 | Defaults | 9.8 | 46.6 |
 | `shadow_resolution` 1024 | 9.3 | 43.8 |
 | `ambient_occlusion` false | 7.2 | 35.7 |
+
+A picture with bars, the whole film `momentum` at 1920x1080 on a GeForce GTX 1080, slowest 5% of the frames. Before, black boxes covered a complete picture. Then the picture itself became smaller, and then only mirrors in view were drawn:
+
+| | Mirror | Reflections | Lighting | Lens | All passes |
+|---|---|---|---|---|---|
+| Boxes over the picture | 2.8 | 4.5 | 6.6 | 2.3 | 17.9 |
+| Smaller picture | 2.8 | 3.1 | 5.3 | 1.7 | 13.6 |
+| Only mirrors in view | 2.7 | 3.1 | 5.3 | 1.8 | 12.6 |

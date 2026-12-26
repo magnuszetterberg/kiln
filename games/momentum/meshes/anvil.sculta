@@ -1,0 +1,6 @@
+# The lower half of a forging press: a die on a stepped bed. Its top is at 1.2 meters.
+units("m")
+bed = [box(5.0, 3.6, 0.5, at=(0, 0, 0.25)), box(3.6, 2.6, 0.35, at=(0, 0, 0.675))] | bevel("sharp", 0.04, segs=2) | mat("cast", color=(0.20, 0.19, 0.185), metallic=0.85, roughness=0.55) | smooth(40)
+die = cyl(1.1, 0.35, segs=72, at=(0, 0, 1.025)) | bevel("sharp", 0.04, segs=3) | mat("die", color=(0.55, 0.54, 0.53), metallic=1.0, roughness=0.32) | smooth(40)
+bolts = [cyl(0.15, 0.2, segs=6, at=(sx * 2.05, sy * 1.45, 0.58)) for sx in [-1, 1] for sy in [-1, 1]] | mat("die", color=(0.55, 0.54, 0.53), metallic=1.0, roughness=0.32)
+columns = [cyl(0.24, 9.0, segs=48, at=(sx * 2.05, sy * 1.0, 4.9)) for sx in [-1, 1] for sy in [-1, 1]] | mat("chrome", color=(0.80, 0.80, 0.82), metallic=1.0, roughness=0.12) | smooth(40)

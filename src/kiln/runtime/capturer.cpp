@@ -38,8 +38,9 @@ bool parse_crop(const std::string& text, std::array<uint32_t, 4>& crop) {
 Capturer::Capturer(std::filesystem::path root, const ProjectSettings& settings, std::string gpu)
     : settings_(settings), gpu_(std::move(gpu)), assets_(std::move(root)) {}
 
-glm::vec2 Capturer::default_size() const {
-    return {static_cast<float>(settings_.width), static_cast<float>(settings_.height)};
+PictureArea Capturer::default_area() const {
+    return picture_area(static_cast<uint32_t>(settings_.width),
+                        static_cast<uint32_t>(settings_.height), settings_.picture_aspect);
 }
 
 RenderScene Capturer::scene(const World& world, Ui& ui, glm::vec2 screen, Errors& errors) {
@@ -52,7 +53,7 @@ Json Capturer::capture(const World& world, Ui& ui, const Request& request, Error
     const uint32_t height =
         request.height > 0 ? request.height : static_cast<uint32_t>(settings_.height);
     const RenderScene shown =
-        scene(world, ui, {static_cast<float>(width), static_cast<float>(height)}, errors);
+        scene(world, ui, picture_area(width, height, settings_.picture_aspect).size, errors);
     if (!errors.empty()) return {};
     const auto fail = [&](const Error& error) {
         errors.push_back(error);

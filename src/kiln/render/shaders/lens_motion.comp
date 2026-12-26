@@ -1,0 +1,69 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_samplerless_texture_functions : require
+#include "frame.glsl"
+#include "noise.glsl"
+
+// Smears what moves while the shutter is open, along the longest motion nearby and along that of the
+// pixel itself (McGuire et al. 2012, Guertin et al. 2014).
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform texture2D depth_buffer;
+layout(set = 0, binding = 1) uniform texture2D velocity_buffer;
+layout(set = 0, binding = 2) uniform texture2D picture;
+layout(set = 0, binding = 3) uniform texture2D tiles;
+layout(set = 0, binding = 128) uniform sampler smooth_sampler;
+layout(set = 0, binding = 384, rgba16f) writeonly uniform image2D result;
+#include "lens.glsl"
+
+const int kSamples = 14;
+
+float linear_depth(float depth) {
+    return 1.0 / (depth * frame.depth_to_distance.x + frame.depth_to_distance.y);
+}
+
+// 1 if a is in front of b, and 0 if it is behind, with a soft step.
+float in_front(float a, float b) {
+    return clamp(1.0 - (a - b) / (0.02 * min(a, b)), 0.0, 1.0);
+}
+
+void main() {
+    const ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    const vec2 size = vec2(imageSize(result));
+    if (any(greaterThanEqual(vec2(pixel), size))) return;
+    const vec2 uv = (vec2(pixel) + 0.5) / size;
+    const vec3 center = textureLod(sampler2D(picture, smooth_sampler), uv, 0.0).rgb;
+    // Neighbors look into slightly different tiles, so that tiles have no visible edges.
+    const float noise = gradient_noise(vec2(pixel));
+    const ivec2 tile = clamp(ivec2((vec2(pixel) + (noise - 0.5) * 0.7 * float(kTile)) / float(kTile)),
+                             ivec2(0), textureSize(tiles, 0) - 1);
+    const vec2 longest = texelFetch(tiles, tile, 0).xy * 0.5;
+    const float reach = length(longest * size);
+    if (reach < 0.5) {
+        imageStore(result, pixel, vec4(center, 1.0));
+        return;
+    }
+    const ivec2 own_place = ivec2(uv * frame.target_size);
+    const vec2 own = exposed_motion(own_place) * 0.5;
+    const float own_reach = max(length(own * size), 0.5);
+    const float own_depth = linear_depth(texelFetch(depth_buffer, own_place, 0).r);
+    const float first = float(kSamples) / (own_reach * 4.0);
+    vec4 sum = vec4(center, 1.0) * clamp(first, 0.05, 1.0);
+    for (int i = 0; i < kSamples; ++i) {
+        const float t = mix(-1.0, 1.0, (float(i) + noise) / float(kSamples));
+        const vec2 step_ = (i & 1) == 1 && own_reach > 1.0 ? own : longest;
+        const vec2 place = uv + step_ * t;
+        if (any(notEqual(clamp(place, 0.0, 1.0), place))) continue;
+        const float away = abs(t) * length(step_ * size);
+        const ivec2 texel = ivec2(place * frame.target_size);
+        const float depth = linear_depth(texelFetch(depth_buffer, texel, 0).r);
+        const float other_reach = max(length(exposed_motion(texel) * 0.5 * size), 0.5);
+        // Either the other one smears over this pixel, or this one is smeared and shows what is
+        // behind it, or both move alike.
+        const float over = in_front(depth, own_depth) * clamp(1.0 - away / other_reach, 0.0, 1.0);
+        const float under = in_front(own_depth, depth) * clamp(1.0 - away / own_reach, 0.0, 1.0);
+        const float both = step(away, other_reach) * step(away, own_reach);
+        const float weight = over + under + 2.0 * both;
+        sum += vec4(textureLod(sampler2D(picture, smooth_sampler), place, 0.0).rgb, 1.0) * weight;
+    }
+    imageStore(result, pixel, vec4(sum.rgb / sum.a, 1.0));
+}

@@ -8,6 +8,7 @@
     "leave": ["escape"],
     "next": ["e", "page_down", "pad1_right_shoulder"],
     "previous": ["q", "page_up", "pad1_left_shoulder"],
+    "slow": ["f", "pad1_y"],
     "tour": ["t"],
     "zoom": ["wheel", "pad1_right_y"]
   }
