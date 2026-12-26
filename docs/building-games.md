@@ -37,7 +37,7 @@ Paths inside files are relative to the project folder. Leave out fields that hav
 4. `kiln run --headless --frames 120 --input keys.txt --inspect player` plays the game with scripted keys and prints an entity afterwards
 5. `kiln capture shot.png`, or `--capture shot.png` on `run`, when you need to look. Use a small `--size`
 
-`kiln run` without `--headless` opens the game in a window for a person to play.
+`kiln run` without `--headless` opens the game in a window for a person to play. F11 fills the screen. The window shows things between their places in the last two ticks, so motion is smooth on every display. Something that moves more than 6 meters in a tick jumps there.
 
 Prefer tests and `--inspect` over images: they are exact and cost less to read. Every command accepts `--json`, and fails with a non-zero exit code. `kiln batch` runs one command per line from standard input.
 
@@ -79,6 +79,7 @@ end
 * `math.random` is seeded, so a run can be repeated exactly. Change it with `--seed`
 * `entity:look_at(point)`, `entity:forward()`, `entity:to_world(position)`, and `entity:to_local(position)` save you from calculating with angles. Forward is -Z
 * `world.load_scene("scenes/level2.scene.json")` replaces all entities at the end of the tick. `shared` keeps its values
+* `world.quit()` ends the game
 
 ## Keyboard and gamepads
 

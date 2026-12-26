@@ -634,3 +634,12 @@ TEST_CASE("things stand on a terrain where it is drawn") {
         CHECK(log.find(line) != std::string::npos);
     }
 }
+
+TEST_CASE("a script can end the game") {
+    Game game(kOneScript,
+              {{"a.lua", "function update() if time.tick == 3 then world.quit() end end"}});
+    game.run(3);
+    CHECK_FALSE(game.simulation->scripts().quit());
+    game.run(1);
+    CHECK(game.simulation->scripts().quit());
+}

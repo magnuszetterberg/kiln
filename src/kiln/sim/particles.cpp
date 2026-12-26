@@ -61,7 +61,7 @@ void ParticleSystem::add(Emitter& emitter, const glm::mat4& matrix, glm::vec3 ve
     emitter.particles.push_back(particle);
 }
 
-void ParticleSystem::show(const Emitter& emitter) {
+void ParticleSystem::show(const Emitter& emitter, float dt) {
     if (emitter.particles.empty()) return;
     const Particles& settings = emitter.settings;
     SpriteBatch batch;
@@ -78,6 +78,7 @@ void ParticleSystem::show(const Emitter& emitter) {
         // Appears quickly, and leaves slowly.
         sprite.opacity = settings.opacity * std::min(t * 12.0f, 1.0f) * (1.0f - t) * (1.0f - t * t);
         sprite.seed = particle.seed;
+        sprite.step = particle.velocity * std::min(dt, particle.age);
         batch.sprites.push_back(sprite);
     }
     world_.add_sprites(std::move(batch));
@@ -123,7 +124,7 @@ void ParticleSystem::update(float dt) {
         }
         std::erase_if(emitter.particles,
                       [](const Particle& particle) { return particle.age >= particle.life; });
-        show(emitter);
+        show(emitter, dt);
         const Entity entity{static_cast<uint32_t>(it->first >> 32),
                             static_cast<uint32_t>(it->first)};
         const bool gone = emitter.particles.empty() && world_.get<Particles>(entity) == nullptr;

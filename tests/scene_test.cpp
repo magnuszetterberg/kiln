@@ -113,3 +113,25 @@ TEST_CASE("angles survive the way to a rotation and back, also straight sideways
         }
     }
 }
+
+TEST_CASE("a picture between two ticks shows things between their places") {
+    kiln::World world;
+    const kiln::Entity car = world.create("car").value();
+    const kiln::Entity wheel = world.create("wheel").value();
+    world.add<kiln::Transform>(car);
+    world.add<kiln::Transform>(wheel).position = glm::vec3(0, 0, -1);
+    world.set_parent(wheel, car);
+    world.keep_transforms();
+    world.get<kiln::Transform>(car)->position.x = 2.0f;
+    world.get<kiln::Transform>(car)->rotation.y = 90.0f;
+    CHECK(glm::distance(glm::vec3(world.world_matrix(wheel)[3]), glm::vec3(1, 0, 0)) < 1e-5f);
+    world.set_blend(0.5f);
+    const glm::vec3 middle(1.0f - std::sqrt(0.5f), 0, -std::sqrt(0.5f));
+    CHECK(glm::distance(glm::vec3(world.world_matrix(wheel)[3]), middle) < 1e-5f);
+    // New things have no other place, and those that are put elsewhere do not fly there.
+    const kiln::Entity fresh = world.create("fresh").value();
+    world.add<kiln::Transform>(fresh).position.x = 5.0f;
+    CHECK(world.world_matrix(fresh)[3].x == 5.0f);
+    world.get<kiln::Transform>(car)->position.x = 100.0f;
+    CHECK(world.world_matrix(car)[3].x == 100.0f);
+}

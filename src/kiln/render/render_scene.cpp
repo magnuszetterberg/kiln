@@ -147,6 +147,10 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
                                 -glm::normalize(glm::vec3(matrix[2]))});
     }
     scene.sprites = world.sprites();
+    for (SpriteBatch& batch : scene.sprites) {
+        for (Sprite& sprite : batch.sprites)
+            sprite.position -= sprite.step * (1.0f - world.blend());
+    }
     std::map<std::string, uint32_t> images = {{"", 0}};
     for (const SpriteBatch& batch : scene.sprites) {
         const auto [image, added] =

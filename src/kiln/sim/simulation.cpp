@@ -18,6 +18,7 @@ Simulation::Simulation(std::unique_ptr<World> world, const std::filesystem::path
       dt_(1.0f / static_cast<float>(settings.tick_rate)) {}
 
 void Simulation::step(Errors& errors) {
+    world_->keep_transforms();
     input_.begin_tick();
     audio_.advance(*world_, dt_);
     scripts_.update(tick_, dt_, errors);

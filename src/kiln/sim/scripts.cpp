@@ -35,6 +35,7 @@ struct Host {
     std::filesystem::path root;
     std::optional<SceneLoader> loader;
     std::string next_scene;
+    bool quit = false;
     std::map<uint64_t, int> environments;  // registry references, by packed entity
     std::vector<std::string> log;
     // Only set while a test runs.
@@ -585,6 +586,10 @@ int world_load_scene(lua_State* lua) {
     host(lua).next_scene = path;
     return 0;
 }
+int world_quit(lua_State* lua) {
+    host(lua).quit = true;
+    return 0;
+}
 constexpr ScriptFunction kWorldFunctions[] = {
     {"find", "world.find(name) -> entity or nil", "Find an entity by name", world_find},
     {"spawn", "world.spawn(name, {component = {fields}}) -> entity",
@@ -595,6 +600,7 @@ constexpr ScriptFunction kWorldFunctions[] = {
      "At the end of this tick, replace all entities by those of another scene. The shared table "
      "keeps its values",
      world_load_scene},
+    {"quit", "world.quit()", "End the game after this tick, and close its window", world_quit},
 };
 
 // A key or an axis that exists, or an action of the project.
@@ -1148,6 +1154,10 @@ void Scripts::collide(const Contact& contact, Errors& errors) {
         lua_pushnumber(impl_->lua, static_cast<lua_Number>(contact.speed));
         impl_->call(self, "on_collision", 3, errors);
     }
+}
+
+bool Scripts::quit() const {
+    return impl_->host.quit;
 }
 
 std::string Scripts::take_scene_request() {

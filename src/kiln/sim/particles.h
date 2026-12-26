@@ -38,7 +38,7 @@ private:
 
     float random();
     void add(Emitter& emitter, const glm::mat4& matrix, glm::vec3 velocity, float along, float dt);
-    void show(const Emitter& emitter);
+    void show(const Emitter& emitter, float dt);
 
     World& world_;
     std::map<uint64_t, Emitter> emitters_;

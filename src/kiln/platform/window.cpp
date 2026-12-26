@@ -148,8 +148,29 @@ struct Window::Impl {
             ->changes.push_back({found->second, action == GLFW_PRESS});
     }
 
+    // Between a window and the whole screen that it is on.
+    void toggle_fullscreen() {
+        if (glfwGetWindowMonitor(window) != nullptr) {
+            glfwSetWindowMonitor(window, nullptr, x, y, width, height, GLFW_DONT_CARE);
+            return;
+        }
+        GLFWmonitor* monitor = glfwGetPrimaryMonitor();
+        const GLFWvidmode* mode = monitor != nullptr ? glfwGetVideoMode(monitor) : nullptr;
+        if (mode == nullptr) return;
+        glfwGetWindowPos(window, &x, &y);
+        glfwGetWindowSize(window, &width, &height);
+        glfwSetWindowMonitor(window, monitor, 0, 0, mode->width, mode->height, mode->refreshRate);
+    }
+
     GLFWwindow* window = nullptr;
     std::vector<Change> changes;
+    // Of the window before it filled the screen.
+    int x = 0;
+    int y = 0;
+    int width = 0;
+    int height = 0;
+    glm::dvec2 cursor{0.0};
+    double cursor_moved = 0.0;  // time in seconds
 };
 
 Window::Window(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
@@ -176,6 +197,12 @@ Result<std::unique_ptr<Window>> Window::create(const std::string& title, uint32_
     }
     glfwSetWindowUserPointer(impl->window, impl.get());
     glfwSetKeyCallback(impl->window, [](GLFWwindow* window, int key, int, int action, int) {
+        if (key == GLFW_KEY_F11) {
+            if (action == GLFW_PRESS) {
+                static_cast<Impl*>(glfwGetWindowUserPointer(window))->toggle_fullscreen();
+            }
+            return;
+        }
         Impl::record(window, key_map(), key, action);
     });
     glfwSetMouseButtonCallback(impl->window, [](GLFWwindow* window, int button, int action, int) {
@@ -192,6 +219,12 @@ void Window::poll(Input& input) {
     int window_height = 0;
     glfwGetCursorPos(impl_->window, &x, &y);
     glfwGetWindowSize(impl_->window, &window_width, &window_height);
+    // A cursor that lies still is in the way.
+    constexpr double kHideAfter = 2.0;
+    if (glm::dvec2(x, y) != impl_->cursor) impl_->cursor_moved = glfwGetTime();
+    impl_->cursor = {x, y};
+    const bool hide = glfwGetTime() - impl_->cursor_moved > kHideAfter;
+    glfwSetInputMode(impl_->window, GLFW_CURSOR, hide ? GLFW_CURSOR_HIDDEN : GLFW_CURSOR_NORMAL);
     if (window_width > 0 && window_height > 0) {
         // The cursor is in window units, which differ from pixels on high-density displays.
         const Size pixels = size();

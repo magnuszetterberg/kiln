@@ -38,6 +38,8 @@ public:
 
     // The scene that a script asked for since the last call, or an empty string.
     std::string take_scene_request();
+    // Whether a script has ended the game.
+    bool quit() const;
 
     // Calls on_click(button) in the script of the button, or of its nearest parent that has one.
     void click(Entity button, Errors& errors);

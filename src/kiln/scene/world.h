@@ -5,6 +5,7 @@
 #include <glm/glm.hpp>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <typeindex>
 #include <unordered_map>
@@ -25,8 +26,6 @@ struct Entity {
     auto operator<=>(const Entity&) const = default;
 };
 
-// All entities and their components. Component pointers are valid until a component of the same
-// type is added or removed.
 // One particle, ready to draw.
 struct Sprite {
     glm::vec3 position{0.0f};
@@ -35,6 +34,7 @@ struct Sprite {
     glm::vec3 color{1.0f};
     float opacity = 1.0f;
     uint32_t seed = 0;
+    glm::vec3 step{0.0f};  // how far it moved in the last tick
 };
 struct SpriteBatch {
     ParticleLook look = ParticleLook::kSmoke;
@@ -43,6 +43,8 @@ struct SpriteBatch {
     std::vector<Sprite> sprites;
 };
 
+// All entities and their components. Component pointers are valid until a component of the same
+// type is added or removed.
 class World {
 public:
     World();
@@ -91,6 +93,12 @@ public:
     Entity parent(Entity entity) const;
     glm::mat4 world_matrix(Entity entity) const;
 
+    // Pictures are drawn between ticks. A blend of 0 makes world_matrix return where things were
+    // when keep_transforms was last called, 1 where they are now, and 0.5 the middle.
+    void keep_transforms();
+    void set_blend(float blend) { blend_ = blend; }
+    float blend() const { return blend_; }
+
     void* add(const ComponentType& type, Entity entity);
     void* get(const ComponentType& type, Entity entity) const;
     void remove(const ComponentType& type, Entity entity);
@@ -123,6 +131,7 @@ private:
         std::shared_ptr<const PrefabUse> prefab;
         bool part_of_prefab = false;
         Pose pose;
+        std::optional<Transform> kept;
     };
 
     template <typename T>
@@ -133,6 +142,7 @@ private:
     std::vector<Slot> slots_;
     std::vector<SpriteBatch> sprites_;
     double time_ = 0.0;
+    float blend_ = 1.0f;
     std::vector<uint32_t> free_;
     uint64_t next_order_ = 0;
     std::map<std::string, Entity> by_name_;

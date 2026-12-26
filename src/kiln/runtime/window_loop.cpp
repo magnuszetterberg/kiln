@@ -50,7 +50,8 @@ void run_in_window(Simulation& simulation, const ProjectSettings& settings,
         for (; pending >= tick_length && !finished && errors.empty(); pending -= tick_length) {
             simulation.step(errors);
             mixer.sync(simulation.audio());
-            finished = options.max_ticks > 0 && simulation.tick() >= options.max_ticks;
+            finished = simulation.scripts().quit() ||
+                       (options.max_ticks > 0 && simulation.tick() >= options.max_ticks);
         }
         for (const std::string& line : simulation.take_log()) log(line);
         if (!errors.empty()) break;
@@ -68,9 +69,12 @@ void run_in_window(Simulation& simulation, const ProjectSettings& settings,
             renderer = std::move(created.value());
             rendered_size = size;
         }
+        // Shows the moment that is as far between the last two ticks as the clock is.
+        simulation.world().set_blend(static_cast<float>(std::min(pending / tick_length, 1.0)));
         const RenderScene scene = extract_render_scene(
             simulation.world(), assets, simulation.ui(),
             {static_cast<float>(size.width), static_cast<float>(size.height)}, errors);
+        simulation.world().set_blend(1.0f);
         for (const std::string& line : assets.take_messages()) log(line);
         if (!errors.empty()) break;
         renderer->render(scene);

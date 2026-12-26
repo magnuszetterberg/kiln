@@ -1,8 +1,25 @@
 #include "kiln/scene/world.h"
 
 #include <algorithm>
+#include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/quaternion.hpp>
 
 namespace kiln {
+namespace {
+
+// Something that moves further than this in one tick was put elsewhere, and did not fly there.
+constexpr float kJump = 6.0f;
+
+glm::mat4 between(const Transform& from, const Transform& to, float share) {
+    if (from == to || glm::distance(from.position, to.position) > kJump) return to.matrix();
+    const glm::quat turn = glm::slerp(glm::quat(glm::radians(from.rotation)),
+                                      glm::quat(glm::radians(to.rotation)), share);
+    const glm::mat4 moved =
+        glm::translate(glm::mat4(1.0f), glm::mix(from.position, to.position, share));
+    return glm::scale(moved * glm::mat4_cast(turn), glm::mix(from.scale, to.scale, share));
+}
+
+}  // namespace
 
 World::World() {
     for (const ComponentType& type : component_types()) {
@@ -30,6 +47,7 @@ Result<Entity> World::create(const std::string& name) {
     slot.prefab = nullptr;
     slot.part_of_prefab = false;
     slot.pose = nullptr;
+    slot.kept.reset();
     const Entity entity{index, slot.generation};
     by_name_.emplace(name, entity);
     return entity;
@@ -97,10 +115,20 @@ glm::mat4 World::world_matrix(Entity entity) const {
     glm::mat4 matrix(1.0f);
     for (; alive(entity); entity = parent(entity)) {
         if (const Transform* transform = get<Transform>(entity)) {
-            matrix = transform->matrix() * matrix;
+            const std::optional<Transform>& before = slots_[entity.index].kept;
+            matrix = (blend_ < 1.0f && before ? between(*before, *transform, blend_)
+                                              : transform->matrix()) *
+                     matrix;
         }
     }
     return matrix;
+}
+
+void World::keep_transforms() {
+    for (Slot& slot : slots_) slot.kept.reset();
+    for (const Entity entity : with<Transform>()) {
+        slots_[entity.index].kept = *get<Transform>(entity);
+    }
 }
 
 void* World::add(const ComponentType& type, Entity entity) {
