@@ -26,6 +26,13 @@ public:
         prepare(commands, bindings, &constants, sizeof(T));
         dispatch(commands, width, height, layers);
     }
+    // For shaders that work on lists. The shader decides how much is in a group.
+    template <typename T>
+    void run_groups(nvrhi::ICommandList* commands, nvrhi::IBindingSet* bindings, uint32_t groups,
+                    const T& constants) const {
+        prepare(commands, bindings, &constants, sizeof(T));
+        commands->dispatch(groups);
+    }
     bool ready() const { return pipeline_ != nullptr; }
 
 private:

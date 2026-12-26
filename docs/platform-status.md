@@ -11,6 +11,7 @@ A feature is done when `scripts/ci` passes on both platforms.
 | Lua scripts, physics, input, `kiln run --headless`, and `kiln test` | passes (GCC 13, Clang 18) | unverified on Windows |
 | Named actions, prefabs, and changing scenes | passes (GCC 13, Clang 18) | unverified on Windows |
 | Cars, mesh and hull colliders | passes (GCC 13, Clang 18) | unverified on Windows |
+| Characters: text rigs and animations, glTF and FBX skeletons, blending, and events | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
 | Gamepads in the window | builds, but not tried with a real gamepad | unverified on Windows |
 | Sample game: Blocks | passes (GCC 13, Clang 18) | unverified on Windows |
 | Game window with keyboard and mouse buttons | passes on a virtual X11 display (GCC 13, Clang 18; llvmpipe) | unverified on Windows |

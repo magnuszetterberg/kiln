@@ -10,6 +10,7 @@
 #include "kiln/core/result.h"
 #include "kiln/scene/project.h"
 #include "kiln/scene/world.h"
+#include "kiln/sim/animations.h"
 #include "kiln/sim/input.h"
 #include "kiln/sim/physics.h"
 #include "kiln/sim/scripts.h"
@@ -23,8 +24,8 @@ public:
     Simulation(std::unique_ptr<World> world, const std::filesystem::path& root,
                const ProjectSettings& settings, uint32_t seed);
 
-    // Advances by one fixed tick: scripts, then clicks, then physics and collisions, then audio. A
-    // scene that a script asked for is loaded at the end.
+    // Advances by one fixed tick: scripts, then clicks, then animations and their events, then
+    // physics and collisions, then audio. A scene that a script asked for is loaded at the end.
     void step(Errors& errors);
 
     World& world() { return *world_; }
@@ -43,6 +44,7 @@ private:
     std::unique_ptr<World> world_;
     Input input_;
     Physics physics_;
+    Animations animations_;
     Audio audio_;
     Scripts scripts_;
     Ui ui_;

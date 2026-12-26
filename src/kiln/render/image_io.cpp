@@ -114,6 +114,12 @@ Result<FloatImage> to_float(const Image& image) {
     } else if (image.format == nvrhi::Format::R32_FLOAT) {
         out.channels = 1;
         convert_all<float>(image, out, [](float v) { return v; });
+    } else if (image.format == nvrhi::Format::RG16_FLOAT) {
+        FloatImage pairs{image.width, image.height, 2, {}};
+        convert_all<uint16_t>(image, pairs, [](uint16_t v) { return glm::unpackHalf1x16(v); });
+        for (size_t i = 0; i + 1 < pairs.values.size(); i += 2) {
+            out.values.insert(out.values.end(), {pairs.values[i], pairs.values[i + 1], 0.0f, 1.0f});
+        }
     } else {
         return Error{
             std::string("cannot convert image format ") + nvrhi::getFormatInfo(image.format).name,

@@ -27,6 +27,7 @@ void main() {
     out_material = instance.material.x;
     out_side = side;
     const vec4 previous = frame.previous_view_projection *
-                          (instance.previous_world * vec4(vertex.position_u.xyz, 1.0));
+                          (instance.previous_world *
+                           vec4(vertices[gl_VertexIndex + instance.material.y].position_u.xyz, 1.0));
     out_previous = previous.xyw;
 }

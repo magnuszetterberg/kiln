@@ -50,6 +50,26 @@ void check_components(const fs::path& root, const World& world, Entity entity, c
                                suggest(mesh->material, files_with_suffix(root, kMaterialSuffix))));
         }
     }
+    const auto check_file = [&](const Json& at, const std::string& path, const char* suffix,
+                                const char* what) {
+        if (path.ends_with(suffix) && fs::is_regular_file(root / path)) return;
+        errors.push_back(document.error(at,
+                                        std::string("there is no ") + what + " \"" + path + "\"",
+                                        suggest(path, files_with_suffix(root, suffix))));
+    };
+    if (const Mesh* mesh = world.get<Mesh>(entity); mesh != nullptr && !mesh->rig.empty()) {
+        check_file(json_of("mesh"), mesh->rig, kRigSuffix, "rig");
+    }
+    if (const Animator* animator = world.get<Animator>(entity)) {
+        for (const std::string& animation : {animator->animation, animator->blend_animation}) {
+            if (animation.empty() || animation.find('#') != std::string::npos) continue;
+            check_file(json_of("animator"), animation, kAnimationSuffix, "animation");
+        }
+        if (world.get<Mesh>(entity) == nullptr) {
+            errors.push_back(document.error(json_of("animator"), "an animator needs a mesh",
+                                            "add a mesh component to this entity"));
+        }
+    }
     if (const Script* script = world.get<Script>(entity)) {
         if (!script->source.empty() && !fs::is_regular_file(root / script->source)) {
             errors.push_back(document.error(
@@ -523,6 +543,12 @@ Errors validate_project(const fs::path& root) {
     for (const std::string& path : files_with_suffix(root, model_suffixes())) {
         const Result<Model> model = load_model(root / path);
         if (!model.ok()) errors.push_back(model.error());
+    }
+    for (const std::string& path : files_with_suffix(root, kRigSuffix)) {
+        load_rig(root / path, errors);
+    }
+    for (const std::string& path : files_with_suffix(root, kAnimationSuffix)) {
+        load_animation(root / path, errors);
     }
     for (const std::string& path : files_with_suffix(root, clip_suffixes())) {
         const auto clip = load_clip(root / path);

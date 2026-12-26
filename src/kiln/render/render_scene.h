@@ -24,6 +24,8 @@ struct RenderScene {
         bool casts_shadows = true;
         // Tells instances apart across frames, to know how each one moves. 0 if it does not matter.
         uint64_t id = 0;
+        // Moves the vertices of a mesh with a skin. May be null.
+        World::Pose pose = nullptr;
     };
     struct LightSource {
         Light light;

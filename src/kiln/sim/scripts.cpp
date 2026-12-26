@@ -28,6 +28,7 @@ constexpr int kMaxDepth = 16;
 struct Host {
     World* world = nullptr;
     Physics* physics = nullptr;
+    Animations* animations = nullptr;
     Audio* audio = nullptr;
     const Input* input = nullptr;
     std::filesystem::path root;
@@ -269,6 +270,34 @@ int entity_vehicle_state(lua_State* lua) {
     lua_setfield(lua, -2, "wheels");
     return 1;
 }
+int entity_animate(lua_State* lua) {
+    const Entity entity = check_entity(lua, 1);
+    Animator* animator = host(lua).world->get<Animator>(entity);
+    if (animator == nullptr) fail(lua, "the entity has no animator component");
+    animator->animation = luaL_checkstring(lua, 2);
+    host(lua).animations->restart(entity);
+    return 0;
+}
+int entity_animation_time(lua_State* lua) {
+    lua_pushnumber(lua, static_cast<lua_Number>(host(lua).animations->time(check_entity(lua, 1))));
+    return 1;
+}
+int entity_bone_position(lua_State* lua) {
+    const Entity entity = check_entity(lua, 1);
+    const std::string bone = luaL_checkstring(lua, 2);
+    const auto position = host(lua).animations->bone_position(entity, bone);
+    if (!position) {
+        const std::vector<std::string> bones = host(lua).animations->bones(entity);
+        // Bones only move once the first tick has ended.
+        if (bones.empty()) {
+            push_vec3(lua, glm::vec3(host(lua).world->world_matrix(entity)[3]));
+            return 1;
+        }
+        fail(lua, "there is no bone \"" + bone + "\" (" + suggest(bone, bones) + ")");
+    }
+    push_vec3(lua, *position);
+    return 1;
+}
 int entity_to_world(lua_State* lua) {
     const glm::mat4 matrix = host(lua).world->world_matrix(check_entity(lua, 1));
     push_vec3(lua, glm::vec3(matrix * glm::vec4(check_vec3(lua, 2), 1.0f)));
@@ -372,6 +401,14 @@ constexpr ScriptFunction kEntityMethods[] = {
      "is "
      "what the wheel touches or nil, and slip is how fast the tire slides over it",
      entity_vehicle_state},
+    {"animate", "entity:animate(animation)",
+     "Play an animation from its beginning, even if it is already playing. Fades like setting "
+     "animator.animation",
+     entity_animate},
+    {"animation_time", "entity:animation_time() -> number",
+     "Seconds since its animation started or repeated", entity_animation_time},
+    {"bone_position", "entity:bone_position(name) -> vec3",
+     "Where a bone of its mesh was in the world at the end of the last tick", entity_bone_position},
     {"forward", "entity:forward() -> vec3", "The direction it faces in the world (its -Z)",
      entity_forward},
     {"right", "entity:right() -> vec3", "The direction to its right in the world", entity_right},
@@ -1028,11 +1065,12 @@ void Scripts::Impl::stop_removed() {
     }
 }
 
-Scripts::Scripts(World& world, Physics& physics, Audio& audio, const Input& input,
-                 std::filesystem::path root, uint32_t seed)
+Scripts::Scripts(World& world, Physics& physics, Animations& animations, Audio& audio,
+                 const Input& input, std::filesystem::path root, uint32_t seed)
     : impl_(std::make_unique<Impl>()) {
     impl_->host.world = &world;
     impl_->host.physics = &physics;
+    impl_->host.animations = &animations;
     impl_->host.audio = &audio;
     impl_->host.input = &input;
     impl_->host.root = root;
@@ -1102,6 +1140,14 @@ void Scripts::collide(const Contact& contact, Errors& errors) {
 
 std::string Scripts::take_scene_request() {
     return std::exchange(impl_->host.next_scene, {});
+}
+
+void Scripts::animate(const Animations::Event& event, Errors& errors) {
+    if (!impl_->host.world->alive(event.entity)) return;
+    const bool end = event.name.empty();
+    const std::string& text = end ? event.source : event.name;
+    lua_pushlstring(impl_->lua, text.data(), text.size());
+    impl_->call(event.entity, end ? "on_animation_end" : "on_animation_event", 1, errors);
 }
 
 void Scripts::click(Entity button, Errors& errors) {
@@ -1209,6 +1255,10 @@ Json scripting_schema() {
           {"on_collision(other, point, speed)",
            "Called when this entity's collider starts touching another. Speed is how hard they hit "
            "each other, in meters per second"},
+          {"on_animation_event(name)",
+           "Called when this entity's animation passes one of its events"},
+          {"on_animation_end(animation)",
+           "Called when this entity's animation reached its end, and does not repeat"},
           {"on_click(button)",
            "Called when this entity's button is clicked, or a button below it whose "
            "own script does not handle clicks"}}},

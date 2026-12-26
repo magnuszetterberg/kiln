@@ -29,7 +29,8 @@ public:
     // working version, and the problem goes to take_messages.
     TexturedMaterial material(const std::string& path, Errors& errors);
     // Null if the file cannot be loaded. Valid until the next call with the same path.
-    const LoadedModel* model(const std::string& path, Errors& errors);
+    // With a rig, the mesh gets that skeleton, and the path of the rig belongs to the path.
+    const LoadedModel* model(const std::string& path, const std::string& rig, Errors& errors);
 
     // Null if the file cannot be loaded.
     std::shared_ptr<const Clip> clip(const std::string& path, Errors& errors);
@@ -62,7 +63,8 @@ private:
     std::filesystem::path root_;
     std::map<std::string, Entry<Material>> materials_;
     std::map<std::pair<std::string, TextureUse>, Entry<std::shared_ptr<const Texture>>> textures_;
-    std::map<std::string, Entry<LoadedModel>> models_;
+    std::map<std::pair<std::string, std::string>, Entry<LoadedModel>> models_;  // and their rig
+    std::map<std::string, Entry<Rig>> rigs_;
     std::map<std::string, Entry<std::shared_ptr<const Clip>>> clips_;
     std::map<std::pair<std::string, bool>, Entry<std::shared_ptr<const Sky>>> skies_;
     std::vector<std::shared_ptr<const Geometry>> meshes_;

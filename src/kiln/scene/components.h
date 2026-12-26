@@ -37,6 +37,21 @@ struct Mesh {
     std::string source;
     std::string material;
     bool casts_shadows = true;
+    std::string rig;
+};
+
+struct Animator {
+    std::string animation;
+    float speed = 1.0f;
+    float fade = 0.15f;
+    bool once = false;
+    std::string blend_animation;
+    float blend = 0.0f;
+};
+
+// Keeps an entity at a bone of its parent.
+struct BoneAttachment {
+    std::string bone;
 };
 
 enum class LightType { kDirectional, kPoint, kSpot };

@@ -968,3 +968,52 @@ TEST_CASE_FIXTURE(Fixture, "bright things glow without adding light") {
     CHECK(beside() > 0.005f);
     CHECK(draw("final").at(kCenter, kCenter, 0) < bright);
 }
+
+TEST_CASE_FIXTURE(Fixture,
+                  "animated meshes are drawn, lit, and followed where their bones put them") {
+    // A cube whose upper half follows a second bone.
+    auto mesh = std::make_shared<kiln::Geometry>(kiln::make_builtin_mesh("cube"));
+    for (const kiln::Vertex& vertex : mesh->vertices) {
+        mesh->skin.push_back({glm::uvec4(vertex.position.y > 0.0f ? 1 : 0, 0, 0, 0)});
+    }
+    scene.meshes.push_back(mesh);
+    const uint32_t cube = kPlane + 1;
+    const auto pose = [](glm::vec3 low, glm::vec3 high) {
+        return std::make_shared<const std::vector<glm::mat4>>(std::vector<glm::mat4>{
+            glm::translate(glm::mat4(1.0f), low), glm::translate(glm::mat4(1.0f), high)});
+    };
+    // One moves toward the camera, and the other keeps its place at rest.
+    scene.instances.push_back({glm::translate(glm::mat4(1.0f), {-0.8f, 0, 0}), cube, 0, true, 1,
+                               pose({0, 0, 1}, {0, 0, 1})});
+    scene.instances.push_back({glm::translate(glm::mat4(1.0f), {0.8f, 0, 0}), cube, 0, true, 2,
+                               pose({0, 0, 0}, {0, 0, 0})});
+    kiln::FloatImage depth = draw("depth");
+    CHECK(depth.at(kCenter - 20, kCenter, 0) == doctest::Approx(1.5).epsilon(0.001));
+    CHECK(depth.at(kCenter + 16, kCenter, 0) == doctest::Approx(2.5).epsilon(0.001));
+
+    // Leaning back turns the normal of the front up.
+    scene.instances.pop_back();
+    scene.instances[0] = {glm::mat4(1.0f), cube, 0, true, 1, pose({0, 0, 0}, {0, 0, -1})};
+    renderer->render(scene);
+    depth = kiln::to_float(renderer->capture("depth").value()).value();
+    CHECK(depth.at(kCenter, kCenter, 0) == doctest::Approx(3.0).epsilon(0.02));
+
+    // Motion is only tracked for antialiasing. Standing still, nothing moves.
+    kiln::RendererOptions options;
+    options.antialiasing = true;
+    recreate(options);
+    renderer->render(scene);
+    renderer->render(scene);
+    CHECK(
+        kiln::to_float(renderer->capture("velocity").value()).value().at(kCenter, kCenter + 8, 0) ==
+        doctest::Approx(0.0).epsilon(0.0001));
+    // Then the whole mesh goes right by a tenth of a meter.
+    scene.instances[0].pose = pose({0.1f, 0, 0}, {0.1f, 0, -1});
+    renderer->render(scene);
+    const float moved =
+        kiln::to_float(renderer->capture("velocity").value()).value().at(kCenter, kCenter + 8, 0);
+    depth = kiln::to_float(renderer->capture("depth").value()).value();
+    const float view_width =
+        2.0f * std::tan(glm::radians(scene.camera.fov) * 0.5f) * depth.at(kCenter, kCenter + 8, 0);
+    CHECK(moved == doctest::Approx(0.1f / view_width).epsilon(0.01));
+}

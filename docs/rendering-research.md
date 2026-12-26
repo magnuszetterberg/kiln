@@ -109,6 +109,13 @@ For each feature: what was considered, what was chosen and why, and its known li
 * **Shadows:** see-through casters fill a share of the shadow map's texels, which soft shadows then average
 * **Limits:** no refraction, no colored shadows, and no ambient occlusion on see-through surfaces. Their shadows are grainy until there is temporal anti-aliasing. At most 8 million stored surfaces and 32 layers
 
+## Animated meshes
+
+* **Considered:** moving vertices in every vertex shader, or once per frame in a compute shader ([Wicked Engine](https://wickedengine.net/2017/09/skinning-in-compute-shader), [Khronos tutorial](https://docs.vulkan.org/tutorial/latest/Advanced_glTF/Skeletal_Compute_Skinning/03_compute_skinning.html))
+* **Chosen:** a compute shader that writes the moved vertices behind those of all meshes. The other passes draw them like any mesh, and the pose of the last frame gives exact motion for antialiasing
+* **Weights for text rigs:** each vertex follows the nearest bones, measured in radii of the bone. Spreading weights as heat over the surface ([Baran and Popović 2007](https://people.csail.mit.edu/ibaran/papers/2007-SIGGRAPH-Pinocchio.pdf)) also works when limbs are close together, but needs clean, closed meshes and a solver
+* **Limits:** at most 4 bones move a vertex. Joints that twist far get thin, as always when matrices are averaged. Animated meshes do not change bounced light
+
 ## Tonemapping
 
 * **Considered:** Khronos PBR Neutral ([specification](https://github.com/KhronosGroup/ToneMapping)), AgX, and GT7 ([SIGGRAPH 2025 course](https://blog.selfshadow.com/publications/s2025-shading-course/pdi/s2025_pbs_pdi_slides.pdf))

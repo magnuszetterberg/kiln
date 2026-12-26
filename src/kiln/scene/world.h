@@ -56,6 +56,11 @@ public:
     void set_part_of_prefab(Entity entity);
     bool part_of_prefab(Entity entity) const;
 
+    // Where the binds of an animated entity's skeleton have moved, for drawing. Null without one.
+    using Pose = std::shared_ptr<const std::vector<glm::mat4>>;
+    void set_pose(Entity entity, Pose pose);
+    Pose pose(Entity entity) const;
+
     // Fails if the parent is the entity itself or one of its descendants.
     bool set_parent(Entity child, Entity parent);
     Entity parent(Entity entity) const;
@@ -92,6 +97,7 @@ private:
         Entity parent;
         std::shared_ptr<const PrefabUse> prefab;
         bool part_of_prefab = false;
+        Pose pose;
     };
 
     template <typename T>

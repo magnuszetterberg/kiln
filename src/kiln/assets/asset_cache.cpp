@@ -86,13 +86,25 @@ std::shared_ptr<const Sky> AssetCache::sky(const std::string& path, bool separat
     return shared(path, skies_[{path, separate_sun}], load, errors);
 }
 
-const AssetCache::LoadedModel* AssetCache::model(const std::string& path, Errors& errors) {
-    Entry<LoadedModel>& entry = models_[path];
+const AssetCache::LoadedModel* AssetCache::model(const std::string& path, const std::string& rig,
+                                                 Errors& errors) {
+    Entry<LoadedModel>& entry = models_[{path, rig}];
+    if (!rig.empty() && outdated(rig, rigs_[rig])) {
+        Errors found;
+        Rig loaded = load_rig(root_ / rig, found);
+        report(found, rigs_[rig].value != nullptr, errors);
+        if (found.empty()) rigs_[rig].value = std::make_unique<Rig>(std::move(loaded));
+        // Every mesh with this rig must be loaded again.
+        for (auto& [key, other] : models_) {
+            if (key.second == rig) other.time = {};
+        }
+    }
     if (outdated(path, entry)) {
         Result<Model> loaded = load_model(root_ / path);
         if (!loaded.ok()) {
             report({loaded.error()}, entry.value != nullptr, errors);
         } else {
+            if (!rig.empty() && rigs_[rig].value) apply_rig(loaded.value(), *rigs_[rig].value);
             entry.value = std::make_unique<LoadedModel>(LoadedModel{std::move(loaded.value()), 0});
             meshes_.clear();
             for (auto& [name, other] : models_) {

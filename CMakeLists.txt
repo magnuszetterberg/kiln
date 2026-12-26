@@ -27,7 +27,7 @@ set(KILN_SHADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src/kiln/render/shaders)
 set(KILN_SHADER_HEADERS)
 foreach(shader gbuffer.vert gbuffer.frag gbuffer_cutout.frag fullscreen.vert lighting.frag occlusion.frag
         occlusion_blur.frag present.frag temporal.comp reflection_trace.comp reflection_filter.comp
-        bloom_shrink.comp bloom_grow.comp probe_blend.comp probe_capture.frag probe_capture.vert
+        bloom_shrink.comp deform.comp bloom_grow.comp probe_blend.comp probe_capture.frag probe_capture.vert
         probe_clear.frag probe_clear.vert probe_relight.comp shadow.vert shadow_cutout.vert shadow_cutout.frag sky_filter.comp sky_project.comp tonemap.frag transparent.frag transparent_resolve.frag ui.vert ui.frag)
     set(header ${CMAKE_CURRENT_BINARY_DIR}/generated/shaders/${shader}.h)
     string(REPLACE "." "_" variable k_${shader})
@@ -59,6 +59,7 @@ endforeach()
 add_library(kiln STATIC
     ${KILN_SHADER_HEADERS}
     ${KILN_FONT_HEADERS}
+    src/kiln/assets/animation.cpp
     src/kiln/assets/asset_cache.cpp
     src/kiln/assets/clip.cpp
     src/kiln/assets/geometry.cpp
@@ -92,6 +93,7 @@ add_library(kiln STATIC
     src/kiln/scene/project.cpp
     src/kiln/scene/struct_type.cpp
     src/kiln/scene/world.cpp
+    src/kiln/sim/animations.cpp
     src/kiln/sim/input.cpp
     src/kiln/sim/lua_vec3.cpp
     src/kiln/sim/physics.cpp
@@ -114,6 +116,7 @@ target_link_libraries(kiln_cli PRIVATE kiln kiln_warnings)
 enable_testing()
 add_executable(kiln_tests
     tests/main.cpp
+    tests/animation_test.cpp
     tests/assets_test.cpp
     tests/audio_test.cpp
     tests/cli_test.cpp

@@ -1,0 +1,44 @@
+#version 460
+
+// Moves the vertices of an animated mesh, and writes them behind those of all meshes, where every
+// pass can draw them like any other.
+layout(local_size_x = 64) in;
+
+struct Vertex {
+    vec4 position_u;
+    vec4 normal_v;
+    vec4 tangent;
+};
+struct Skin {
+    uvec4 binds;
+    vec4 weights;
+};
+layout(std430, set = 0, binding = 384) buffer Vertices { Vertex vertices[]; };
+layout(std430, set = 0, binding = 0) readonly buffer Skins { Skin skins[]; };
+layout(std430, set = 0, binding = 1) readonly buffer Poses { mat4 poses[]; };
+layout(push_constant) uniform Job {
+    uint source;
+    uint target;
+    uint count;
+    uint first_skin;
+    uint first_bind;
+} job;
+
+void main() {
+    const uint i = gl_GlobalInvocationID.x;
+    if (i >= job.count) return;
+    Vertex vertex = vertices[job.source + i];
+    const Skin skin = skins[job.first_skin + i];
+    mat4 matrix = mat4(0.0);
+    for (int j = 0; j < 4; ++j) {
+        if (skin.weights[j] > 0.0) {
+            matrix += skin.weights[j] * poses[job.first_bind + skin.binds[j]];
+        }
+    }
+    vertex.position_u.xyz = (matrix * vec4(vertex.position_u.xyz, 1.0)).xyz;
+    const mat3 m = mat3(matrix);
+    const mat3 cofactor = mat3(cross(m[1], m[2]), cross(m[2], m[0]), cross(m[0], m[1]));
+    vertex.normal_v.xyz = normalize(cofactor * vertex.normal_v.xyz);
+    if (vertex.tangent.w != 0.0) vertex.tangent.xyz = normalize(m * vertex.tangent.xyz);
+    vertices[job.target + i] = vertex;
+}

@@ -38,6 +38,7 @@ ShaderCode temporal_comp();
 ShaderCode reflection_trace_comp();
 ShaderCode reflection_filter_comp();
 ShaderCode bloom_shrink_comp();
+ShaderCode deform_comp();
 ShaderCode bloom_grow_comp();
 ShaderCode sky_project_comp();
 ShaderCode sky_filter_comp();

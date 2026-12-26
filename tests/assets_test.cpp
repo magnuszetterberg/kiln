@@ -138,17 +138,17 @@ TEST_CASE("the asset cache reloads changed files and survives broken ones") {
 
     write(folder.path / "a.glb", kiln::read_file(kData / "lamp.glb").value());
     write(folder.path / "b.fbx", kiln::read_file(kData / "maya_cube.fbx").value());
-    REQUIRE(assets.model("b.fbx", errors) != nullptr);
+    REQUIRE(assets.model("b.fbx", "", errors) != nullptr);
     CHECK(assets.meshes().size() == 1);
-    REQUIRE(assets.model("a.glb", errors) != nullptr);
+    REQUIRE(assets.model("a.glb", "", errors) != nullptr);
     const auto before = assets.meshes();
     CHECK(before.size() == 3);
-    const auto* cube = assets.model("b.fbx", errors);
+    const auto* cube = assets.model("b.fbx", "", errors);
     CHECK(assets.meshes() == before);
     CHECK(assets.meshes()[cube->first_mesh] == cube->model.parts[0].geometry);
 
     CHECK(errors.empty());
-    CHECK(assets.model("missing.glb", errors) == nullptr);
+    CHECK(assets.model("missing.glb", "", errors) == nullptr);
     CHECK(errors.size() == 1);
 }
 

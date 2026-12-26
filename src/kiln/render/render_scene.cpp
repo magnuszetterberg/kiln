@@ -52,19 +52,20 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
     scene.materials.emplace_back();
     std::map<std::string, uint32_t> materials = {{"", 0}};
     // Models are used once all are loaded, because loading one can move the others in meshes().
-    std::map<std::string, const AssetCache::LoadedModel*> models;
+    std::map<std::pair<std::string, std::string>, const AssetCache::LoadedModel*> models;
     for (const Entity entity : world.with<Mesh>()) {
         const Mesh& mesh = *world.get<Mesh>(entity);
         const auto [material, added] =
             materials.try_emplace(mesh.material, static_cast<uint32_t>(scene.materials.size()));
         if (added) scene.materials.push_back(assets.material(mesh.material, errors));
-        if (is_builtin_mesh(mesh.source) || models.contains(mesh.source)) continue;
-        models[mesh.source] = assets.model(mesh.source, errors);
+        const std::pair source(mesh.source, mesh.rig);
+        if (is_builtin_mesh(mesh.source) || models.contains(source)) continue;
+        models[source] = assets.model(mesh.source, mesh.rig, errors);
     }
     scene.meshes = assets.meshes();
 
     const std::vector<std::string>& builtin = builtin_meshes();
-    std::map<std::string, uint32_t> model_materials;
+    std::map<const AssetCache::LoadedModel*, uint32_t> model_materials;
     for (const Entity entity : world.with<Mesh>()) {
         const Mesh& mesh = *world.get<Mesh>(entity);
         const glm::mat4 matrix = world.world_matrix(entity);
@@ -78,20 +79,21 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
                                        material, mesh.casts_shadows, id});
             continue;
         }
-        const AssetCache::LoadedModel* loaded = models.at(mesh.source);
+        const AssetCache::LoadedModel* loaded = models.at({mesh.source, mesh.rig});
         if (loaded == nullptr) continue;
         const auto [own_materials, first_use] =
-            model_materials.try_emplace(mesh.source, static_cast<uint32_t>(scene.materials.size()));
+            model_materials.try_emplace(loaded, static_cast<uint32_t>(scene.materials.size()));
         if (first_use) {
             const std::vector<TexturedMaterial>& own = loaded->model.materials;
             scene.materials.insert(scene.materials.end(), own.begin(), own.end());
         }
         uint32_t index = static_cast<uint32_t>(builtin.size()) + loaded->first_mesh;
+        const World::Pose pose = world.pose(entity);
         for (const Model::Part& part : loaded->model.parts) {
             scene.instances.push_back(
                 {matrix, index++,
                  mesh.material.empty() ? own_materials->second + part.material : material,
-                 mesh.casts_shadows, id++});
+                 mesh.casts_shadows, id++, part.geometry->skin.empty() ? nullptr : pose});
         }
     }
 

@@ -21,6 +21,7 @@ Run `kiln schema` once at the start. It prints every component, file format, com
 | `*.scene.json` | Entities by unique name, each with its components |
 | `*.prefab.json` | Entities to make copies of |
 | `*.material.json` | Surface appearance |
+| `*.rig.json`, `*.animation.json` | Bones of a mesh, and how they move |
 | `*.lua` | Behavior |
 | `*.test.lua` | Tests |
 
@@ -150,6 +151,44 @@ kiln inspect meshes/lamp.glb
 * `kiln inspect` prints the size, triangle count, and materials of a mesh file
 * `.gltf`, `.fbx`, and `.obj` files also load. Prefer `.glb`, because an `.obj` file does not say which way is up
 * Meshes and materials reload while the game runs in a window. If a changed file is broken, the last working version stays
+
+## Characters
+
+A character needs a mesh, bones, and animations. Mesh files with a skeleton (`.glb`, `.gltf`, `.fbx`) bring their own. For a mesh from Sculta, write the bones as text:
+
+```json
+{"bones": {
+    "hips": {"position": [0, 0.96, 0], "tail": [0, 1.05, 0], "radius": 0.16},
+    "arm_r": {"parent": "hips", "position": [0.19, 1.46, 0], "tail": [0.45, 1.46, 0], "radius": 0.08}
+}}
+```
+
+```json
+"hero": {"mesh": {"source": "meshes/hero.glb", "rig": "hero.rig.json"},
+         "animator": {"animation": "animations/idle.animation.json"}}
+```
+
+* Model the character with its arms straight out to the sides and its legs apart. Each vertex follows the bones nearest to it, so parts that touch in the mesh stick together
+* `position` is the joint, in the coordinates of the mesh file. `radius` is about half the thickness there
+
+An animation lists poses by time, in degrees compared to how the mesh was made. Bones that a pose leaves out keep moving to their next one:
+
+```json
+{"length": 0.4, "loop": false,
+ "poses": {
+    "0": {"arm_r": [0, 40, -60]},
+    "0.15": {"arm_r": [0, 88, -4], "hips": {"position": [0, -0.05, -0.1]}},
+    "0.4": {"arm_r": [0, 40, -60]}},
+ "events": {"0.15": "hit"}}
+```
+
+* Rotations turn around the joint, along the axes of the mesh. Positive is counter-clockwise when the axis points at you
+* Assigning `entity.animator.animation` fades to another one, and does nothing if it is already playing. `entity:animate(path)` always starts from the beginning, which suits attacks
+* `on_animation_event(name)` and `on_animation_end(animation)` are called in the entity's script. Use an event for the moment a punch lands
+* `entity:bone_position("hand_r")` tells where a bone is. To put a weapon in a hand, use a child with `"bone_attachment": {"bone": "hand_r"}`, and place the weapon below that child
+* `blend_animation` and `blend` mix two animations, such as walking and running, by speed
+* Animations inside a mesh file are called `"#Walk"`. `kiln inspect hero.glb` lists them and the bones
+* Look at every pose once: `kiln run --headless --frames 9 --capture pose.png`
 
 ## Images
 
@@ -282,4 +321,4 @@ end
 
 ## Not available yet
 
-UI images, sliders, toggles, text input, scrolling lists, shared styles, custom fonts, UI in the 3D world, and choosing buttons with the keyboard or a gamepad. Moving characters with a skeleton, particles, and export.
+UI images, sliders, toggles, text input, scrolling lists, shared styles, custom fonts, UI in the 3D world, and choosing buttons with the keyboard or a gamepad. Particles and export.

@@ -4,7 +4,10 @@
 #include <ufbx.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
+#include <cstring>
+#include <functional>
 #include <glm/gtc/type_ptr.hpp>
 #include <map>
 #include <optional>
@@ -56,8 +59,40 @@ void make_flat_normals(Geometry& geometry) {
             flat.indices.push_back(static_cast<uint32_t>(flat.vertices.size()));
             flat.vertices.push_back(corner);
         }
+        for (size_t j = 0; j < 3 && !geometry.skin.empty(); ++j) {
+            flat.skin.push_back(geometry.skin[geometry.indices[i + j]]);
+        }
     }
     geometry = std::move(flat);
+}
+
+BonePose to_pose(const glm::mat4& matrix) {
+    BonePose pose;
+    pose.position = glm::vec3(matrix[3]);
+    glm::mat3 axes(matrix);
+    for (int i = 0; i < 3; ++i) {
+        pose.scale[i] = glm::length(axes[i]);
+        if (pose.scale[i] > 0.0f) axes[i] /= pose.scale[i];
+    }
+    if (glm::determinant(axes) < 0.0f) {
+        pose.scale.x = -pose.scale.x;
+        axes[0] = -axes[0];
+    }
+    pose.rotation = glm::normalize(glm::quat_cast(axes));
+    return pose;
+}
+
+// Attaches a whole mesh to one bone.
+void bind_to_bone(Geometry& geometry, uint32_t bind) {
+    geometry.skin.assign(geometry.vertices.size(), VertexSkin{glm::uvec4(bind, 0, 0, 0)});
+}
+
+// Makes weights add up to 1. Vertices without any follow the first bind.
+void add_skin(Geometry& geometry, VertexSkin skin, uint32_t first_bind) {
+    const float sum = skin.weights.x + skin.weights.y + skin.weights.z + skin.weights.w;
+    skin.weights = sum > 0.0f ? skin.weights / sum : glm::vec4(1.0f, 0.0f, 0.0f, 0.0f);
+    skin.binds += first_bind;
+    geometry.skin.push_back(skin);
 }
 
 struct GltfDeleter {
@@ -87,8 +122,35 @@ std::vector<float> read_floats(const cgltf_accessor& accessor, size_t components
     return values;
 }
 
+// Reads the weights of a skin whose first bind has this number. Returns what is wrong, or nothing.
+std::string read_skin(const cgltf_primitive& primitive, const cgltf_skin& skin, uint32_t first_bind,
+                      Geometry& geometry) {
+    const cgltf_accessor* joints = cgltf_find_accessor(&primitive, cgltf_attribute_type_joints, 0);
+    const cgltf_accessor* weights =
+        cgltf_find_accessor(&primitive, cgltf_attribute_type_weights, 0);
+    const size_t count = geometry.vertices.size();
+    if (joints == nullptr || weights == nullptr || joints->count != count) {
+        return "a skinned mesh has no weights";
+    }
+    const std::vector<float> weight = read_floats(*weights, 4);
+    if (weight.size() != count * 4) return "a skinned mesh has unreadable weights";
+    for (size_t i = 0; i < count; ++i) {
+        VertexSkin vertex;
+        if (cgltf_accessor_read_uint(joints, i, &vertex.binds[0], 4) == 0) {
+            return "a skinned mesh has unreadable joints";
+        }
+        for (int j = 0; j < 4; ++j) {
+            if (vertex.binds[j] >= skin.joints_count) return "a mesh refers to a missing joint";
+        }
+        vertex.weights = glm::make_vec4(&weight[i * 4]);
+        add_skin(geometry, vertex, first_bind);
+    }
+    return {};
+}
+
 // Returns what is wrong, or nothing.
-std::string read_primitive(const cgltf_primitive& primitive, Geometry& geometry) {
+std::string read_primitive(const cgltf_primitive& primitive, const cgltf_skin* skin,
+                           uint32_t first_bind, Geometry& geometry) {
     const cgltf_accessor* positions =
         cgltf_find_accessor(&primitive, cgltf_attribute_type_position, 0);
     const cgltf_accessor* normals = cgltf_find_accessor(&primitive, cgltf_attribute_type_normal, 0);
@@ -110,6 +172,10 @@ std::string read_primitive(const cgltf_primitive& primitive, Geometry& geometry)
         vertex.normal = normal.empty() ? glm::vec3(0.0f) : glm::make_vec3(&normal[i * 3]);
         vertex.u = uv.empty() ? 0.0f : uv[i * 2];
         vertex.v = uv.empty() ? 0.0f : uv[i * 2 + 1];
+    }
+    if (skin != nullptr) {
+        const std::string problem = read_skin(primitive, *skin, first_bind, geometry);
+        if (!problem.empty()) return problem;
     }
     const size_t corners = primitive.indices != nullptr ? primitive.indices->count : count;
     std::vector<uint32_t> order(corners);
@@ -222,7 +288,101 @@ Result<std::string> read_image(const cgltf_image& image, const fs::path& model) 
     return bytes;
 }
 
-Result<Model> load_gltf(const fs::path& path) {
+BonePose rest_of(const cgltf_node& node) {
+    glm::mat4 matrix;
+    cgltf_node_transform_local(&node, glm::value_ptr(matrix));
+    BonePose rest;
+    if (node.has_matrix != 0) return to_pose(matrix);
+    rest.position = glm::make_vec3(node.translation);
+    rest.rotation = glm::normalize(
+        glm::quat(node.rotation[3], node.rotation[0], node.rotation[1], node.rotation[2]));
+    rest.scale = glm::make_vec3(node.scale);
+    return rest;
+}
+
+// Turns one channel of an animation into keys that are connected by straight lines.
+template <typename T, int N>
+void read_keys(const cgltf_animation_sampler& sampler, Animation::Keys<T>& keys, float& length) {
+    const std::vector<float> times = read_floats(*sampler.input, 1);
+    const std::vector<float> values = read_floats(*sampler.output, N);
+    const bool cubic = sampler.interpolation == cgltf_interpolation_type_cubic_spline;
+    // Curves have the slope before and after each value.
+    const size_t stride = cubic ? 3 : 1;
+    if (times.empty() || values.size() < times.size() * stride * N) return;
+    using Numbers = glm::vec<N, float>;
+    const auto number = [&](size_t key, size_t part) {
+        Numbers result;
+        for (int i = 0; i < N; ++i) {
+            result[i] = values[(key * stride + part) * N + static_cast<size_t>(i)];
+        }
+        return result;
+    };
+    const auto add = [&](float time, const Numbers& value) {
+        if constexpr (N == 4) {
+            keys.emplace_back(time, glm::normalize(glm::quat(value.w, value.x, value.y, value.z)));
+        } else {
+            keys.emplace_back(time, value);
+        }
+    };
+    for (size_t i = 0; i < times.size(); ++i) {
+        const Numbers value = number(i, cubic ? 1 : 0);
+        if (i > 0 && sampler.interpolation == cgltf_interpolation_type_step) {
+            add(times[i] - 1e-5f, number(i - 1, 0));
+        }
+        if (i > 0 && cubic) {
+            const float width = times[i] - times[i - 1];
+            const int steps = static_cast<int>(std::ceil(width * 60.0f));
+            for (int step = 1; step < steps; ++step) {
+                const float t = static_cast<float>(step) / static_cast<float>(steps);
+                const float t2 = t * t;
+                const float t3 = t2 * t;
+                add(times[i - 1] + width * t, (2.0f * t3 - 3.0f * t2 + 1.0f) * number(i - 1, 1) +
+                                                  (t3 - 2.0f * t2 + t) * width * number(i - 1, 2) +
+                                                  (3.0f * t2 - 2.0f * t3) * value +
+                                                  (t3 - t2) * width * number(i, 0));
+            }
+        }
+        add(times[i], value);
+    }
+    length = std::max(length, times.back());
+}
+
+std::shared_ptr<const Animation> read_animation(const cgltf_animation& source, size_t index,
+                                                const std::map<const cgltf_node*, int>& bones,
+                                                const Skeleton& skeleton) {
+    Animation animation;
+    animation.name = source.name != nullptr ? source.name : std::to_string(index);
+    animation.length = 0.0f;
+    std::map<int, Animation::Track> tracks;
+    for (size_t i = 0; i < source.channels_count; ++i) {
+        const cgltf_animation_channel& channel = source.channels[i];
+        const auto bone = bones.find(channel.target_node);
+        if (bone == bones.end()) continue;
+        Animation::Track& track = tracks[bone->second];
+        track.bone = skeleton.bones[static_cast<size_t>(bone->second)].name;
+        if (channel.target_path == cgltf_animation_path_type_translation) {
+            read_keys<glm::vec3, 3>(*channel.sampler, track.positions, animation.length);
+        } else if (channel.target_path == cgltf_animation_path_type_rotation) {
+            read_keys<glm::quat, 4>(*channel.sampler, track.rotations, animation.length);
+        } else if (channel.target_path == cgltf_animation_path_type_scale) {
+            read_keys<glm::vec3, 3>(*channel.sampler, track.scales, animation.length);
+        }
+    }
+    for (auto& [bone, track] : tracks) animation.tracks.push_back(std::move(track));
+    animation.length = std::max(animation.length, 0.01f);
+    return std::make_shared<Animation>(std::move(animation));
+}
+
+// Bones are found by name, so names must be unique.
+std::string unique_name(const char* name, size_t length, const Skeleton& skeleton) {
+    std::string base(name, length);
+    if (base.empty()) base = "bone";
+    std::string unique = base;
+    for (int i = 2; skeleton.find(unique) >= 0; ++i) unique = base + "_" + std::to_string(i);
+    return unique;
+}
+
+Result<Model> load_gltf(const fs::path& path, bool with_images) {
     const std::string name = path.generic_string();
     const auto fail = [&](const std::string& problem, const std::string& hint) {
         return Error{"cannot load this mesh file: " + problem, hint, name};
@@ -262,7 +422,9 @@ Result<Model> load_gltf(const fs::path& path) {
             {TexturedMaterial::kNormal, &source.normal_texture},
             {TexturedMaterial::kEmissive, &source.emissive_texture}};
         for (const auto& [slot, view] : views) {
-            if (view->texture == nullptr || view->texture->image == nullptr) continue;
+            if (!with_images || view->texture == nullptr || view->texture->image == nullptr) {
+                continue;
+            }
             const cgltf_image& image = *view->texture->image;
             images.load(&image, slot, material, [&] { return read_image(image, path); });
         }
@@ -286,12 +448,55 @@ Result<Model> load_gltf(const fs::path& path) {
             nodes.insert(nodes.end(), node->children, node->children + node->children_count);
         }
     } else {
-        for (size_t i = 0; i < data->nodes_count; ++i) nodes.push_back(&data->nodes[i]);
+        for (size_t i = 0; i < data->nodes_count; ++i) {
+            if (data->nodes[i].parent == nullptr) nodes.push_back(&data->nodes[i]);
+        }
+        for (size_t i = 0; i < nodes.size(); ++i) {
+            const cgltf_node* node = nodes[i];
+            nodes.insert(nodes.end(), node->children, node->children + node->children_count);
+        }
+    }
+
+    // If anything can move, every node becomes a bone, so animations can move any of them.
+    Skeleton skeleton;
+    std::map<const cgltf_node*, int> bones;
+    if (data->skins_count > 0 || data->animations_count > 0) {
+        for (const cgltf_node* node : nodes) {
+            const auto parent = bones.find(node->parent);
+            const std::string bone =
+                unique_name(node->name != nullptr ? node->name : "",
+                            node->name != nullptr ? std::strlen(node->name) : 0, skeleton);
+            bones[node] = static_cast<int>(skeleton.bones.size());
+            skeleton.bones.push_back(
+                {bone, parent != bones.end() ? parent->second : -1, rest_of(*node)});
+        }
     }
     for (const cgltf_node* node : nodes) {
         if (node->mesh == nullptr) continue;
         glm::mat4 matrix;
         cgltf_node_transform_world(node, glm::value_ptr(matrix));
+        const uint32_t first_bind = static_cast<uint32_t>(skeleton.binds.size());
+        const cgltf_skin* skin = node->skin;
+        if (skin != nullptr && skin->joints_count > 0) {
+            // Vertices of skinned meshes can be in any space. They are moved to where the first
+            // joint puts them, which is their place at rest.
+            std::vector<glm::mat4> inverses(skin->joints_count, glm::mat4(1.0f));
+            for (size_t i = 0; i < skin->joints_count; ++i) {
+                if (skin->inverse_bind_matrices == nullptr) continue;
+                cgltf_accessor_read_float(skin->inverse_bind_matrices, i,
+                                          glm::value_ptr(inverses[i]), 16);
+            }
+            cgltf_node_transform_world(skin->joints[0], glm::value_ptr(matrix));
+            matrix *= inverses[0];
+            for (size_t i = 0; i < skin->joints_count; ++i) {
+                const auto bone = bones.find(skin->joints[i]);
+                if (bone == bones.end()) return fail("a joint is not in the scene", again);
+                skeleton.binds.push_back(
+                    {static_cast<uint32_t>(bone->second), inverses[i] * glm::inverse(matrix)});
+            }
+        } else if (!skeleton.bones.empty()) {
+            skeleton.binds.push_back({static_cast<uint32_t>(bones.at(node)), glm::inverse(matrix)});
+        }
         for (size_t i = 0; i < node->mesh->primitives_count; ++i) {
             const cgltf_primitive& primitive = node->mesh->primitives[i];
             if (primitive.type != cgltf_primitive_type_triangles &&
@@ -300,11 +505,11 @@ Result<Model> load_gltf(const fs::path& path) {
                 continue;
             }
             Geometry geometry;
-            if (const std::string problem = read_primitive(primitive, geometry); !problem.empty()) {
-                return fail(problem, again);
-            }
+            const std::string problem = read_primitive(primitive, skin, first_bind, geometry);
+            if (!problem.empty()) return fail(problem, again);
             if (geometry.indices.empty()) continue;
             transform(geometry, matrix);
+            if (skin == nullptr && !skeleton.bones.empty()) bind_to_bone(geometry, first_bind);
             const uint32_t material =
                 primitive.material != nullptr
                     ? static_cast<uint32_t>(cgltf_material_index(data.get(), primitive.material))
@@ -312,11 +517,17 @@ Result<Model> load_gltf(const fs::path& path) {
             model.parts.push_back({std::make_shared<Geometry>(std::move(geometry)), material});
         }
     }
+    if (skeleton.bones.empty()) return model;
+    for (size_t i = 0; i < data->animations_count; ++i) {
+        model.animations.push_back(read_animation(data->animations[i], i, bones, skeleton));
+    }
+    model.skeleton = std::make_shared<Skeleton>(std::move(skeleton));
     return model;
 }
 
 struct UfbxDeleter {
     void operator()(ufbx_scene* scene) const { ufbx_free_scene(scene); }
+    void operator()(ufbx_baked_anim* animation) const { ufbx_free_baked_anim(animation); }
 };
 
 glm::vec3 to_glm(ufbx_vec3 v) {
@@ -347,7 +558,67 @@ TexturedMaterial read_material(const ufbx_material& source) {
     return material;
 }
 
-Geometry read_part(const ufbx_mesh& mesh, const ufbx_mesh_part& part) {
+glm::quat to_glm(ufbx_quat q) {
+    return glm::normalize(glm::quat(static_cast<float>(q.w), static_cast<float>(q.x),
+                                    static_cast<float>(q.y), static_cast<float>(q.z)));
+}
+
+glm::mat4 to_glm(const ufbx_matrix& source) {
+    glm::mat4 matrix(1.0f);
+    for (int column = 0; column < 4; ++column) {
+        matrix[column] = glm::vec4(to_glm(source.cols[column]), column == 3 ? 1.0f : 0.0f);
+    }
+    return matrix;
+}
+
+const ufbx_skin_deformer* skin_of(const ufbx_mesh& mesh) {
+    if (mesh.skin_deformers.count == 0) return nullptr;
+    const ufbx_skin_deformer* skin = mesh.skin_deformers[0];
+    return skin->clusters.count > 0 ? skin : nullptr;
+}
+
+std::shared_ptr<const Animation> read_animation(const ufbx_scene& scene,
+                                                const ufbx_anim_stack& source,
+                                                const Skeleton& skeleton) {
+    const std::unique_ptr<ufbx_baked_anim, UfbxDeleter> baked(
+        ufbx_bake_anim(&scene, source.anim, nullptr, nullptr));
+    if (baked == nullptr || baked->nodes.count == 0) return nullptr;
+    Animation animation;
+    animation.name = std::string(source.name.data, source.name.length);
+    const auto time_of = [&](double time) {
+        return static_cast<float>(time - baked->playback_time_begin);
+    };
+    for (const ufbx_baked_node& node : baked->nodes) {
+        Animation::Track& track = animation.tracks.emplace_back();
+        track.bone = skeleton.bones[node.typed_id].name;
+        for (const ufbx_baked_vec3& key : node.translation_keys) {
+            track.positions.emplace_back(time_of(key.time), to_glm(key.value));
+        }
+        for (const ufbx_baked_quat& key : node.rotation_keys) {
+            track.rotations.emplace_back(time_of(key.time), to_glm(key.value));
+        }
+        for (const ufbx_baked_vec3& key : node.scale_keys) {
+            track.scales.emplace_back(time_of(key.time), to_glm(key.value));
+        }
+    }
+    animation.length = static_cast<float>(baked->playback_duration);
+    if (animation.length <= 0.0f) {
+        // Not every file says how long its animation is.
+        for (const Animation::Track& track : animation.tracks) {
+            if (!track.rotations.empty()) {
+                animation.length = std::max(animation.length, track.rotations.back().first);
+            }
+            if (!track.positions.empty()) {
+                animation.length = std::max(animation.length, track.positions.back().first);
+            }
+        }
+    }
+    animation.length = std::max(animation.length, 0.01f);
+    return std::make_shared<Animation>(std::move(animation));
+}
+
+Geometry read_part(const ufbx_mesh& mesh, const ufbx_mesh_part& part, uint32_t first_bind) {
+    const ufbx_skin_deformer* skin = skin_of(mesh);
     Geometry geometry;
     std::vector<uint32_t> triangles(mesh.max_face_triangles * 3);
     for (const uint32_t face : part.face_indices) {
@@ -364,6 +635,20 @@ Geometry read_part(const ufbx_mesh& mesh, const ufbx_mesh_part& part) {
                 vertex.v = 1.0f - static_cast<float>(mesh.vertex_uv[corner].y);
             }
             geometry.vertices.push_back(vertex);
+            if (skin == nullptr) continue;
+            VertexSkin weights;
+            weights.weights = glm::vec4(0.0f);
+            const uint32_t index = mesh.vertex_indices[corner];
+            if (index < skin->vertices.count) {
+                const ufbx_skin_vertex& source = skin->vertices[index];
+                // The heaviest come first.
+                for (uint32_t j = 0; j < std::min(source.num_weights, 4u); ++j) {
+                    const ufbx_skin_weight& weight = skin->weights[source.weight_begin + j];
+                    weights.binds[static_cast<int>(j)] = weight.cluster_index;
+                    weights.weights[static_cast<int>(j)] = static_cast<float>(weight.weight);
+                }
+            }
+            add_skin(geometry, weights, first_bind);
         }
     }
     merge_vertices(geometry);
@@ -371,7 +656,7 @@ Geometry read_part(const ufbx_mesh& mesh, const ufbx_mesh_part& part) {
     return geometry;
 }
 
-Result<Model> load_fbx_or_obj(const fs::path& path) {
+Result<Model> load_fbx_or_obj(const fs::path& path, bool with_images) {
     const std::string name = path.generic_string();
     const Result<std::string> file = read_file(path);
     if (!file.ok()) return file.error();
@@ -404,7 +689,7 @@ Result<Model> load_fbx_or_obj(const fs::path& path) {
             {TexturedMaterial::kEmissive, &source->pbr.emission_color}};
         for (const auto& [slot, map] : maps) {
             const ufbx_texture* texture = map->texture;
-            if (texture == nullptr || !map->texture_enabled) continue;
+            if (!with_images || texture == nullptr || !map->texture_enabled) continue;
             images.load(texture, slot, material, [&]() -> Result<std::string> {
                 if (texture->content.size > 0) {
                     return std::string(static_cast<const char*>(texture->content.data),
@@ -420,25 +705,61 @@ Result<Model> load_fbx_or_obj(const fs::path& path) {
     if (images.error()) return *images.error();
     const uint32_t no_material = static_cast<uint32_t>(model.materials.size());
     model.materials.emplace_back();
+    // If anything can move, every node becomes a bone, with the same number.
+    Skeleton skeleton;
+    for (const ufbx_node* node : scene->nodes) {
+        const ufbx_transform& rest = node->local_transform;
+        skeleton.bones.push_back(
+            {unique_name(node->name.data, node->name.length, skeleton),
+             node->parent != nullptr ? static_cast<int>(node->parent->typed_id) : -1,
+             {to_glm(rest.translation), to_glm(rest.rotation), to_glm(rest.scale)}});
+    }
+    for (const ufbx_anim_stack* stack : scene->anim_stacks) {
+        if (auto animation = read_animation(*scene, *stack, skeleton)) {
+            model.animations.push_back(std::move(animation));
+        }
+    }
+    const bool can_move =
+        !model.animations.empty() ||
+        std::any_of(scene->meshes.begin(), scene->meshes.end(),
+                    [](const ufbx_mesh* mesh) { return skin_of(*mesh) != nullptr; });
     for (const ufbx_node* node : scene->nodes) {
         if (node->mesh == nullptr || !node->visible) continue;
-        glm::mat4 matrix(1.0f);
-        for (int column = 0; column < 4; ++column) {
-            matrix[column] =
-                glm::vec4(to_glm(node->geometry_to_world.cols[column]), column == 3 ? 1.0f : 0.0f);
+        glm::mat4 matrix = to_glm(node->geometry_to_world);
+        const ufbx_skin_deformer* skin = skin_of(*node->mesh);
+        const uint32_t first_bind = static_cast<uint32_t>(skeleton.binds.size());
+        if (skin != nullptr) {
+            matrix = to_glm(skin->clusters[0]->geometry_to_world);
+            for (const ufbx_skin_cluster* cluster : skin->clusters) {
+                skeleton.binds.push_back(
+                    {cluster->bone_node->typed_id,
+                     to_glm(cluster->geometry_to_bone) * glm::inverse(matrix)});
+            }
+        } else if (can_move) {
+            skeleton.binds.push_back({node->typed_id, glm::inverse(to_glm(node->node_to_world))});
         }
         for (const ufbx_mesh_part& part : node->mesh->material_parts) {
             if (part.num_triangles == 0) continue;
-            Geometry geometry = read_part(*node->mesh, part);
+            Geometry geometry = read_part(*node->mesh, part, first_bind);
             if (geometry.vertices.empty()) continue;
             transform(geometry, matrix);
+            if (skin == nullptr && can_move) bind_to_bone(geometry, first_bind);
             const uint32_t material = part.index < node->materials.count
                                           ? node->materials[part.index]->typed_id
                                           : no_material;
             model.parts.push_back({std::make_shared<Geometry>(std::move(geometry)), material});
         }
     }
+    if (can_move) model.skeleton = std::make_shared<Skeleton>(std::move(skeleton));
     return model;
+}
+
+float distance_to_line(glm::vec3 point, const Rig::Line& line) {
+    const glm::vec3 along = line.to - line.from;
+    const float length = glm::dot(along, along);
+    const float t =
+        length > 0.0f ? glm::clamp(glm::dot(point - line.from, along) / length, 0.0f, 1.0f) : 0.0f;
+    return glm::distance(point, line.from + along * t);
 }
 
 }  // namespace
@@ -462,14 +783,45 @@ bool is_model_file(const fs::path& path) {
     return std::find(known.begin(), known.end(), path.extension().string()) != known.end();
 }
 
-Result<Model> load_model(const fs::path& path) {
+void apply_rig(Model& model, const Rig& rig) {
+    for (Model::Part& part : model.parts) {
+        Geometry geometry = *part.geometry;
+        geometry.skin.clear();
+        for (const Vertex& vertex : geometry.vertices) {
+            std::vector<std::pair<float, uint32_t>> weights;
+            for (size_t i = 0; i < rig.lines.size(); ++i) {
+                const Rig::Line& line = rig.lines[i];
+                const float radii = distance_to_line(vertex.position, line) / line.radius;
+                // Falls off fast enough that a joint bends in one place, but still smoothly.
+                weights.emplace_back(std::pow(std::max(radii, 0.05f), -6.0f),
+                                     static_cast<uint32_t>(i));
+            }
+            const size_t count = std::min<size_t>(weights.size(), 4);
+            std::partial_sort(weights.begin(), weights.begin() + static_cast<ptrdiff_t>(count),
+                              weights.end(), std::greater<>());
+            VertexSkin skin;
+            skin.weights = glm::vec4(0.0f);
+            for (size_t i = 0; i < count; ++i) {
+                skin.weights[static_cast<int>(i)] = weights[i].first;
+                skin.binds[static_cast<int>(i)] = weights[i].second;
+            }
+            add_skin(geometry, skin, 0);
+        }
+        part.geometry = std::make_shared<Geometry>(std::move(geometry));
+    }
+    model.skeleton = std::make_shared<Skeleton>(rig.skeleton);
+    model.animations.clear();
+}
+
+Result<Model> load_model(const fs::path& path, bool with_images) {
     const std::string suffix = path.extension().string();
     if (!is_model_file(path)) {
         return Error{"\"" + suffix + "\" is not a mesh format Kiln reads",
                      "use .glb, .gltf, .fbx, or .obj", path.generic_string()};
     }
-    Result<Model> model =
-        suffix == ".glb" || suffix == ".gltf" ? load_gltf(path) : load_fbx_or_obj(path);
+    Result<Model> model = suffix == ".glb" || suffix == ".gltf"
+                              ? load_gltf(path, with_images)
+                              : load_fbx_or_obj(path, with_images);
     if (model.ok() && model.value().parts.empty()) {
         return Error{"this mesh file has no visible triangles", "export it again",
                      path.generic_string()};

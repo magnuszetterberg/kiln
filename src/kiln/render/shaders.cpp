@@ -2,6 +2,7 @@
 
 #include "shaders/bloom_grow.comp.h"
 #include "shaders/bloom_shrink.comp.h"
+#include "shaders/deform.comp.h"
 #include "shaders/fullscreen.vert.h"
 #include "shaders/gbuffer.frag.h"
 #include "shaders/gbuffer.vert.h"
@@ -108,6 +109,9 @@ ShaderCode reflection_filter_comp() {
     return {"reflection_filter.comp", k_reflection_filter_comp, sizeof(k_reflection_filter_comp)};
 }
 
+ShaderCode deform_comp() {
+    return {"deform.comp", k_deform_comp, sizeof(k_deform_comp)};
+}
 ShaderCode bloom_shrink_comp() {
     return {"bloom_shrink.comp", k_bloom_shrink_comp, sizeof(k_bloom_shrink_comp)};
 }

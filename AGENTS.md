@@ -20,12 +20,12 @@ Test settings: `KILN_TEST_DEVICE=<part of name>` picks the GPU, and `KILN_TEST_V
 ## Layout
 
 * `src/kiln/core`: types used everywhere
-* `src/kiln/assets`: mesh, image, and sound files, and the cache that reloads changed files
+* `src/kiln/assets`: mesh, animation, image, and sound files, and the cache that reloads changed files
 * `src/kiln/audio`: the sounds of a game, which follow its ticks, and the mixer that makes them heard
 * `src/kiln/platform`: the only place for platform-specific code, one file per platform
 * `src/kiln/render`: Vulkan and NVRHI
 * `src/kiln/scene`: entities, components, and the project, scene, and material formats. Each format and component is described once in a `StructType`, which drives parsing, saving, validation, and `kiln schema`
-* `src/kiln/sim`: the fixed-tick simulation: Lua scripts, physics, and input
+* `src/kiln/sim`: the fixed-tick simulation: Lua scripts, physics, animation, and input
 * `src/kiln/ui`: layout, text, and buttons for game UI
 * `src/kiln/runtime`: the real-time loop that plays a game in a window
 * `src/kiln/cli`: the `kiln` command

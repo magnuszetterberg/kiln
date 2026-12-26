@@ -44,6 +44,9 @@ std::vector<ComponentType> make_component_types() {
             .field(&Mesh::material, "material",
                    "Path of a .material.json file. Empty uses the materials in the mesh file")
             .field(&Mesh::casts_shadows, "casts_shadows", "Whether it blocks light")
+            .field(&Mesh::rig, "rig",
+                   "Path of a .rig.json file with bones, for a mesh file without a skeleton. An "
+                   "animator moves them")
             .build()));
     types.push_back(component<Light>(
         StructBuilder<Light>("light",
@@ -155,6 +158,29 @@ std::vector<ComponentType> make_component_types() {
                    "Share of its turning speed that it loses per second", {.min = 0.0f})
             .field(&RigidBody::center_of_mass, "center_of_mass",
                    "Moves the balance point, in meters. Lower keeps cars from tipping over")
+            .build()));
+    types.push_back(component<Animator>(
+        StructBuilder<Animator>("animator",
+                                "Moves the bones of the entity's mesh. Changing the animation "
+                                "fades to the new one")
+            .field(&Animator::animation, "animation",
+                   "Path of an .animation.json file, or \"#Name\" for one inside the entity's own "
+                   "mesh file, or \"meshes/other.glb#Name\"")
+            .field(&Animator::speed, "speed", "1 is as fast as it was made", {.min = 0.0f})
+            .field(&Animator::fade, "fade", "Seconds that a change to another animation takes",
+                   {.min = 0.0f})
+            .field(&Animator::once, "once", "Stops at the end, even if the animation is a loop")
+            .field(&Animator::blend_animation, "blend_animation",
+                   "Second animation that is mixed in, step by step with the first. For example "
+                   "running, to go with walking")
+            .field(&Animator::blend, "blend", "0 shows only the first animation, 1 only the second",
+                   {.min = 0.0f, .max = 1.0f})
+            .build()));
+    types.push_back(component<BoneAttachment>(
+        StructBuilder<BoneAttachment>("bone_attachment",
+                                      "Keeps the entity at a bone of its parent, for example a "
+                                      "weapon in a hand. Put children below it to place them")
+            .field(&BoneAttachment::bone, "bone", "Name of the bone", {.required = true})
             .build()));
     types.push_back(component<Vehicle>(
         StructBuilder<Vehicle>("vehicle",

@@ -17,10 +17,14 @@ Vertex& corner(const SMikkTSpaceContext* context, int face, int index) {
 
 void merge_vertices(Geometry& geometry) {
     geometry.indices.resize(geometry.vertices.size());
-    const ufbx_vertex_stream stream = {geometry.vertices.data(), geometry.vertices.size(),
-                                       sizeof(Vertex)};
-    geometry.vertices.resize(ufbx_generate_indices(&stream, 1, geometry.indices.data(),
-                                                   geometry.indices.size(), nullptr, nullptr));
+    const bool skinned = !geometry.skin.empty();
+    const ufbx_vertex_stream streams[] = {
+        {geometry.vertices.data(), geometry.vertices.size(), sizeof(Vertex)},
+        {geometry.skin.data(), geometry.skin.size(), sizeof(VertexSkin)}};
+    const size_t count = ufbx_generate_indices(streams, skinned ? 2 : 1, geometry.indices.data(),
+                                               geometry.indices.size(), nullptr, nullptr);
+    geometry.vertices.resize(count);
+    if (skinned) geometry.skin.resize(count);
 }
 
 void make_tangents(Geometry& geometry) {
@@ -34,6 +38,7 @@ void make_tangents(Geometry& geometry) {
     corners.vertices.reserve(geometry.indices.size());
     for (const uint32_t index : geometry.indices) {
         corners.vertices.push_back(geometry.vertices[index]);
+        if (!geometry.skin.empty()) corners.skin.push_back(geometry.skin[index]);
     }
     SMikkTSpaceInterface functions{};
     functions.m_getNumFaces = [](const SMikkTSpaceContext* context) {

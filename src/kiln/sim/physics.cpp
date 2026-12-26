@@ -253,7 +253,7 @@ const Physics::Impl::Triangles& Physics::Impl::triangles(const std::string& sour
         append(make_builtin_mesh(source));
         return result;
     }
-    const Result<Model> model = load_model(root / source);
+    const Result<Model> model = load_model(root / source, false);
     if (!model.ok()) {
         messages.push_back("a collider has no shape: " + model.error().message);
         return result;

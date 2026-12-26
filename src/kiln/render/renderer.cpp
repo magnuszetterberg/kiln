@@ -13,6 +13,7 @@
 
 #include "kiln/assets/geometry.h"
 #include "kiln/core/text.h"
+#include "kiln/render/compute_pass.h"
 #include "kiln/render/post_effects.h"
 #include "kiln/render/probes.h"
 #include "kiln/render/shaders.h"
@@ -45,7 +46,15 @@ struct FrameConstants {
 struct GpuInstance {
     glm::mat4 world;
     glm::mat4 previous_world;
+    // Index of the material, and how much further on in the vertices those of the last frame are.
     glm::uvec4 material;
+};
+struct DeformJob {
+    uint32_t source;
+    uint32_t target;
+    uint32_t count;
+    uint32_t first_skin;
+    uint32_t first_bind;
 };
 struct GpuMaterial {
     glm::vec4 base_color_metallic;
@@ -108,6 +117,8 @@ struct MeshRange {
     uint32_t index_count;
     uint32_t first_index;
     int32_t first_vertex;
+    uint32_t vertex_count;
+    int32_t first_skin;  // -1 if it cannot be deformed
     Bounds bounds;
 };
 
@@ -224,7 +235,9 @@ struct Renderer::Impl {
     uint32_t texture_slot(const std::shared_ptr<const Texture>& texture);
     void remove_unused_textures();
     void make_targets();
-    void upload_meshes(const std::vector<std::shared_ptr<const Geometry>>& added);
+    // Leaves room for this many vertices of deformed meshes.
+    void upload_meshes(const std::vector<std::shared_ptr<const Geometry>>& added, uint32_t room);
+    void run_deform(const std::vector<DeformJob>& jobs, const std::vector<glm::mat4>& binds);
     void make_passes();
     void bind();
     FrameConstants frame_constants(const RenderScene& scene);
@@ -284,6 +297,13 @@ struct Renderer::Impl {
     // Signaled when the GPU finishes a frame. The CPU never gets further ahead than this many.
     std::array<nvrhi::EventQueryHandle, 3> frames_in_flight;
     std::vector<MeshRange> meshes;
+    // Room for the vertices of deformed meshes begins after those of all meshes.
+    uint32_t static_vertices = 0;
+    nvrhi::BufferHandle skins;
+    GrowingBuffer poses{structured_buffer("poses", sizeof(glm::mat4)), {}};
+    ComputePass deform;
+    // By instance id, to know where the vertices were in the last frame.
+    std::unordered_map<uint64_t, World::Pose> previous_poses;
     // The meshes on the GPU after the built-in ones. Kept to notice when the scene's list changes.
     std::vector<std::shared_ptr<const Geometry>> uploaded_meshes;
     GrowingBuffer instances{structured_buffer("instances", sizeof(GpuInstance)), {}};
@@ -416,6 +436,11 @@ void Renderer::Impl::make_shadow_maps(uint32_t count) {
 
 void Renderer::Impl::make_targets() {
     make_shadow_maps(1);
+    using LayoutItem = nvrhi::BindingLayoutItem;
+    deform = ComputePass(
+        rhi, shaders::deform_comp(),
+        {LayoutItem::StructuredBuffer_UAV(0), LayoutItem::StructuredBuffer_SRV(0),
+         LayoutItem::StructuredBuffer_SRV(1), LayoutItem::PushConstants(0, sizeof(DeformJob))});
     nvrhi::SamplerDesc sampler;
     sampler.setAllFilters(true);
     sampler.setAllAddressModes(nvrhi::SamplerAddressMode::Clamp);
@@ -506,7 +531,8 @@ void Renderer::Impl::remove_unused_textures() {
     }
 }
 
-void Renderer::Impl::upload_meshes(const std::vector<std::shared_ptr<const Geometry>>& added) {
+void Renderer::Impl::upload_meshes(const std::vector<std::shared_ptr<const Geometry>>& added,
+                                   uint32_t room) {
     Geometry all;
     meshes.clear();
     const auto add = [&](const Geometry& mesh) {
@@ -515,16 +541,20 @@ void Renderer::Impl::upload_meshes(const std::vector<std::shared_ptr<const Geome
             bounds.low = glm::min(bounds.low, vertex.position);
             bounds.high = glm::max(bounds.high, vertex.position);
         }
-        meshes.push_back({static_cast<uint32_t>(mesh.indices.size()),
-                          static_cast<uint32_t>(all.indices.size()),
-                          static_cast<int32_t>(all.vertices.size()), bounds});
+        meshes.push_back(
+            {static_cast<uint32_t>(mesh.indices.size()), static_cast<uint32_t>(all.indices.size()),
+             static_cast<int32_t>(all.vertices.size()), static_cast<uint32_t>(mesh.vertices.size()),
+             mesh.skin.empty() ? -1 : static_cast<int32_t>(all.skin.size()), bounds});
+        all.skin.insert(all.skin.end(), mesh.skin.begin(), mesh.skin.end());
         all.vertices.insert(all.vertices.end(), mesh.vertices.begin(), mesh.vertices.end());
         all.indices.insert(all.indices.end(), mesh.indices.begin(), mesh.indices.end());
     };
     for (const std::string& name : builtin_meshes()) add(make_builtin_mesh(name));
     for (const std::shared_ptr<const Geometry>& mesh : added) add(*mesh);
     nvrhi::BufferDesc vertex_desc = structured_buffer("vertices", sizeof(Vertex));
-    vertex_desc.byteSize = all.vertices.size() * sizeof(Vertex);
+    static_vertices = static_cast<uint32_t>(all.vertices.size());
+    vertex_desc.byteSize = (all.vertices.size() + room) * sizeof(Vertex);
+    vertex_desc.canHaveUAVs = true;
     vertices = rhi->createBuffer(vertex_desc);
     nvrhi::BufferDesc index_desc;
     index_desc.debugName = "indices";
@@ -534,7 +564,14 @@ void Renderer::Impl::upload_meshes(const std::vector<std::shared_ptr<const Geome
     index_desc.keepInitialState = true;
     indices = rhi->createBuffer(index_desc);
 
-    commands->writeBuffer(vertices, all.vertices.data(), vertex_desc.byteSize);
+    // Buffers cannot be empty.
+    all.skin.resize(std::max<size_t>(all.skin.size(), 1));
+    nvrhi::BufferDesc skin_desc = structured_buffer("skins", sizeof(VertexSkin));
+    skin_desc.byteSize = all.skin.size() * sizeof(VertexSkin);
+    skins = rhi->createBuffer(skin_desc);
+
+    commands->writeBuffer(skins, all.skin.data(), skin_desc.byteSize);
+    commands->writeBuffer(vertices, all.vertices.data(), all.vertices.size() * sizeof(Vertex));
     commands->writeBuffer(indices, all.indices.data(), index_desc.byteSize);
     uploaded_meshes = added;
     ++mesh_version;
@@ -816,10 +853,35 @@ FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
     return frame;
 }
 
+// Writes the vertices of animated meshes, before anything draws them.
+void Renderer::Impl::run_deform(const std::vector<DeformJob>& jobs,
+                                const std::vector<glm::mat4>& binds) {
+    if (jobs.empty()) return;
+    poses.upload(rhi, commands, binds);
+    using Item = nvrhi::BindingSetItem;
+    const nvrhi::BindingSetHandle bindings = deform.bind(
+        {Item::StructuredBuffer_UAV(0, vertices), Item::StructuredBuffer_SRV(0, skins),
+         Item::StructuredBuffer_SRV(1, poses.handle), Item::PushConstants(0, sizeof(DeformJob))});
+    // Every job writes to its own place, so none has to wait for another.
+    commands->setEnableUavBarriersForBuffer(vertices, false);
+    for (const DeformJob& job : jobs)
+        deform.run_groups(commands, bindings, (job.count + 63) / 64, job);
+    commands->setEnableUavBarriersForBuffer(vertices, true);
+}
+
 void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     bool replaced = sky_changed;
     if (meshes.empty() || uploaded_meshes != scene.meshes) {
-        upload_meshes(scene.meshes);
+        upload_meshes(scene.meshes, 0);
+        replaced = true;
+    }
+    uint32_t room = 0;
+    for (const RenderScene::Instance& instance : scene.instances) {
+        // For this frame and the last one.
+        if (instance.pose != nullptr) room += 2 * meshes[instance.mesh].vertex_count;
+    }
+    if ((uint64_t{static_vertices} + room) * sizeof(Vertex) > vertices->getDesc().byteSize) {
+        upload_meshes(scene.meshes, room + room / 2);
         replaced = true;
     }
     const auto kind = [&](const RenderScene::Instance& instance) {
@@ -827,7 +889,8 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     };
     // Group by kind, mesh, and shadows, so each group becomes one indirect draw.
     const auto group = [&](const RenderScene::Instance& instance) {
-        return std::tuple(kind(instance).index(), instance.mesh, instance.casts_shadows);
+        return std::tuple(kind(instance).index(), instance.mesh, instance.casts_shadows,
+                          instance.pose != nullptr ? instance.id : 0);
     };
     std::vector<RenderScene::Instance> sorted = scene.instances;
     std::stable_sort(sorted.begin(), sorted.end(),
@@ -836,8 +899,22 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     std::vector<GpuInstance> gpu_instances;
     std::vector<nvrhi::DrawIndexedIndirectArguments> arguments;
     kind_draws = {};
+    std::vector<DeformJob> jobs;
+    std::vector<glm::mat4> binds;
+    uint32_t next_vertex = static_vertices;
+    // Returns where the deformed vertices will be.
+    const auto add_job = [&](const MeshRange& mesh, const World::Pose& pose) {
+        const uint32_t target = next_vertex;
+        jobs.push_back({static_cast<uint32_t>(mesh.first_vertex), target, mesh.vertex_count,
+                        static_cast<uint32_t>(mesh.first_skin),
+                        static_cast<uint32_t>(binds.size())});
+        binds.insert(binds.end(), pose->begin(), pose->end());
+        next_vertex += mesh.vertex_count;
+        return target;
+    };
     for (size_t i = 0; i < sorted.size(); ++i) {
         const RenderScene::Instance& instance = sorted[i];
+        uint32_t to_previous = 0;
         if (i == 0 || group(sorted[i - 1]) != group(instance)) {
             const MeshRange& mesh = meshes[instance.mesh];
             nvrhi::DrawIndexedIndirectArguments draw;
@@ -846,6 +923,14 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
             draw.startIndexLocation = mesh.first_index;
             draw.baseVertexLocation = mesh.first_vertex;
             draw.startInstanceLocation = static_cast<uint32_t>(i);
+            if (instance.pose != nullptr) {
+                const uint32_t target = add_job(mesh, instance.pose);
+                draw.baseVertexLocation = static_cast<int32_t>(target);
+                const auto before = previous_poses.find(instance.id);
+                if (before != previous_poses.end() && before->second != instance.pose) {
+                    to_previous = add_job(mesh, before->second) - target;
+                }
+            }
             DrawRange& range = kind_draws[kind(instance).index()];
             if (range.count++ == 0) range.first = static_cast<uint32_t>(arguments.size());
             arguments.push_back(draw);
@@ -854,14 +939,17 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         const auto previous = previous_worlds.find(instance.id);
         gpu_instances.push_back(
             {instance.world, previous != previous_worlds.end() ? previous->second : instance.world,
-             glm::uvec4(instance.material, 0, 0, 0)});
+             glm::uvec4(instance.material, to_previous, 0, 0)});
     }
     previous_worlds.clear();
+    previous_poses.clear();
     if (options.antialiasing) {
         for (const RenderScene::Instance& instance : sorted) {
             if (instance.id != 0) previous_worlds[instance.id] = instance.world;
+            if (instance.pose != nullptr) previous_poses[instance.id] = instance.pose;
         }
     }
+    run_deform(jobs, binds);
 
     // Shadow draws are the groups that cast shadows, repeated after the others.
     Bounds casters{glm::vec3(INFINITY), glm::vec3(-INFINITY)};
@@ -869,7 +957,9 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         if (!instance.casts_shadows) continue;
         const Bounds& bounds = meshes[instance.mesh].bounds;
         const glm::vec3 center(instance.world * glm::vec4((bounds.low + bounds.high) * 0.5f, 1.0f));
-        const glm::vec3 half_size = (bounds.high - bounds.low) * 0.5f;
+        glm::vec3 half_size = (bounds.high - bounds.low) * 0.5f;
+        // An arm can reach outside the box that the mesh has at rest.
+        if (instance.pose != nullptr) half_size += glm::length(half_size);
         const glm::vec3 reach = glm::abs(glm::vec3(instance.world[0])) * half_size.x +
                                 glm::abs(glm::vec3(instance.world[1])) * half_size.y +
                                 glm::abs(glm::vec3(instance.world[2])) * half_size.z;
@@ -913,14 +1003,23 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     // What light probes see depends on all of this, and nothing else.
     std::string shapes;
     std::string light_state;
+    // Animated meshes receive bounced light, but do not affect it. They never stand still, so the
+    // probes would never finish.
+    const auto seen_by_probes = [&](size_t draw) {
+        const RenderScene::Instance& instance = sorted[arguments[draw].startInstanceLocation];
+        return instance.pose == nullptr && kind(instance).layer != kSeeThrough;
+    };
     if (scene.probes) {
-        for (const GpuInstance& instance : gpu_instances) {
-            append_bytes(shapes, instance.world);
-            append_bytes(shapes, instance.material);
+        for (size_t i = 0; i < sorted.size(); ++i) {
+            if (sorted[i].pose != nullptr) continue;
+            append_bytes(shapes, gpu_instances[i].world);
+            append_bytes(shapes, gpu_instances[i].material);
         }
         append_bytes(shapes, gpu_materials);
         append_bytes(shapes, mesh_version);
-        for (size_t i = 0; i < visible_draws; ++i) append_bytes(shapes, arguments[i]);
+        for (size_t i = 0; i < visible_draws; ++i) {
+            if (seen_by_probes(i)) append_bytes(shapes, arguments[i]);
+        }
         for (const RenderScene::LightSource& source : scene.lights) {
             const Light& l = source.light;
             for (const float value :
@@ -937,19 +1036,17 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     }
     replaced = probes->update(commands, scene.probes, std::move(shapes), std::move(light_state)) ||
                replaced;
-    probe_draws = {static_cast<uint32_t>(arguments.size()), 0};
+    std::vector<nvrhi::DrawIndexedIndirectArguments> captured;
     uint64_t probe_vertices = 0;
     for (size_t i = 0; i < visible_draws; ++i) {
-        const DrawKind draw = kind(sorted[arguments[i].startInstanceLocation]);
         // See-through surfaces hardly change the light around them.
-        if (draw.layer == kSeeThrough) continue;
-        ++probe_draws.count;
+        if (!seen_by_probes(i)) continue;
+        captured.push_back(arguments[i]);
         probe_vertices += uint64_t{arguments[i].indexCount} * arguments[i].instanceCount;
     }
+    probe_draws = {static_cast<uint32_t>(arguments.size()), static_cast<uint32_t>(captured.size())};
     if (const uint32_t copies = probes->plan_copies(probe_vertices); copies > 0) {
-        for (uint32_t i = 0; i < probe_draws.count; ++i) {
-            // The opaque kinds come first.
-            nvrhi::DrawIndexedIndirectArguments draw = arguments[i];
+        for (nvrhi::DrawIndexedIndirectArguments draw : captured) {
             draw.instanceCount *= copies;
             arguments.push_back(draw);
         }
@@ -1208,7 +1305,7 @@ nvrhi::ITexture* Renderer::final_image() const {
 }
 
 std::vector<std::string> Renderer::target_names() {
-    return {"final", "hdr", "albedo", "normal", "occlusion", "depth"};
+    return {"final", "hdr", "albedo", "normal", "occlusion", "velocity", "depth"};
 }
 
 Result<Image> Renderer::capture(const std::string& target) {
@@ -1217,6 +1314,7 @@ Result<Image> Renderer::capture(const std::string& target) {
     if (target == "hdr") return r.gpu.read_texture(r.temporal ? r.temporal->result() : r.hdr.Get());
     if (target == "albedo") return r.gpu.read_texture(r.albedo);
     if (target == "occlusion") return r.gpu.read_texture(r.occlusion);
+    if (target == "velocity") return r.gpu.read_texture(r.velocity);
     if (target == "normal") return r.gpu.read_texture(r.normal);
     if (target != "depth") {
         return Error{"there is no render target \"" + target + "\"",

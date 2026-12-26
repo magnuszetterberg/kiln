@@ -10,6 +10,7 @@
 #include "kiln/render/renderer.h"
 #include "kiln/runtime/window_loop.h"
 #include "kiln/scene/project.h"
+#include "kiln/sim/animations.h"
 #include "kiln/sim/simulation.h"
 
 namespace kiln {
@@ -92,6 +93,9 @@ LoadedScene load(const Context& context, size_t scene_argument, Errors& errors) 
 int run_capture(Context& context) {
     Errors errors;
     const LoadedScene loaded = load(context, 1, errors);
+    if (!errors.empty()) return report(context, errors);
+    // Animated meshes show the first moment of their animation.
+    Animations(*loaded.world, context.project).update(0.0f, errors);
     if (!errors.empty()) return report(context, errors);
     Json result = {{"ok", true}};
     Ui ui(loaded.settings.width, loaded.settings.height);

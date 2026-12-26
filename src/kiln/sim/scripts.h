@@ -10,6 +10,7 @@
 #include "kiln/audio/audio.h"
 #include "kiln/core/json.h"
 #include "kiln/scene/world.h"
+#include "kiln/sim/animations.h"
 #include "kiln/sim/input.h"
 #include "kiln/sim/physics.h"
 
@@ -19,8 +20,8 @@ namespace kiln {
 class Scripts {
 public:
     // Everything passed in must outlive this object.
-    Scripts(World& world, Physics& physics, Audio& audio, const Input& input,
-            std::filesystem::path root, uint32_t seed);
+    Scripts(World& world, Physics& physics, Animations& animations, Audio& audio,
+            const Input& input, std::filesystem::path root, uint32_t seed);
     ~Scripts();
 
     Scripts(const Scripts&) = delete;
@@ -30,6 +31,9 @@ public:
     void update(uint64_t tick, float dt, Errors& errors);
     // Calls on_collision(other, point, speed) on both entities.
     void collide(const Contact& contact, Errors& errors);
+
+    // Calls on_animation_event(name), or on_animation_end(animation).
+    void animate(const Animations::Event& event, Errors& errors);
 
     // The scene that a script asked for since the last call, or an empty string.
     std::string take_scene_request();

@@ -29,6 +29,7 @@ Result<Entity> World::create(const std::string& name) {
     slot.parent = {};
     slot.prefab = nullptr;
     slot.part_of_prefab = false;
+    slot.pose = nullptr;
     const Entity entity{index, slot.generation};
     by_name_.emplace(name, entity);
     return entity;
@@ -112,6 +113,14 @@ void* World::get(const ComponentType& type, Entity entity) const {
 
 void World::remove(const ComponentType& type, Entity entity) {
     if (alive(entity)) storages_.at(type.id)->remove(entity.index);
+}
+
+void World::set_pose(Entity entity, Pose pose) {
+    if (alive(entity)) slots_[entity.index].pose = std::move(pose);
+}
+
+World::Pose World::pose(Entity entity) const {
+    return alive(entity) ? slots_[entity.index].pose : nullptr;
 }
 
 void World::set_prefab(Entity entity, PrefabUse use) {

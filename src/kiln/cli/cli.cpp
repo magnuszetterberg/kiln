@@ -91,7 +91,16 @@ int inspect_model(Context& context, const std::string& path) {
     const auto list = [](glm::vec3 v) {
         return Json::array({number_to_json(v.x), number_to_json(v.y), number_to_json(v.z)});
     };
-    print(context, {{"min", list(low)}, {"max", list(high)}, {"parts", std::move(parts)}});
+    Json result = {{"min", list(low)}, {"max", list(high)}, {"parts", std::move(parts)}};
+    if (model.skeleton != nullptr) {
+        result["bones"] = model.skeleton->names();
+        result["animations"] = Json::object();
+        for (const auto& animation : model.animations) {
+            result["animations"][animation->name] = {
+                {"seconds", number_to_json(animation->length)}};
+        }
+    }
+    print(context, result);
     return 0;
 }
 
@@ -245,7 +254,10 @@ int run_schema(Context& context) {
                      {{"project", struct_schema(project_type())},
                       {"scene", scene},
                       {"prefab", prefab},
-                      {"material", struct_schema(material_type())}}},
+                      {"material", struct_schema(material_type())},
+                      {"rig_bone", struct_schema(rig_bone_type())},
+                      {"animation", struct_schema(animation_type())},
+                      {"animation_bone", struct_schema(bone_change_type())}}},
                     {"scripting", scripting_schema()},
                     {"commands", std::move(command_list)}});
     return 0;
