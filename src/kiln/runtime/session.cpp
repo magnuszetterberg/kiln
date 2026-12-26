@@ -79,7 +79,8 @@ const std::vector<Session::Command>& Session::command_list() {
          0, 0, &Session::visible},
         {"pick", "pick <x> <y>", "The entity at a pixel, and where in the world that is", 2, 2,
          &Session::pick},
-        {"capture", "capture <file> [target] [WxH]", "Save a picture", 1, 3, &Session::capture},
+        {"capture", "capture <file> [target] [WxH] [x,y,width,height]",
+         "Save a picture, or only the given part of it", 1, 4, &Session::capture},
         {"pause", "pause", "Let a game in a window stand still, so that step works", 0, 0,
          &Session::pause},
         {"resume", "resume",
@@ -353,7 +354,9 @@ Json Session::capture(const Arguments& arguments, const std::string&, Errors& er
     // The reply says where it is, because `kiln send` may run in another folder.
     request.file = fs::absolute(arguments[0]).generic_string();
     for (size_t i = 1; i < arguments.size(); ++i) {
-        if (!parse_size(arguments[i], request.width, request.height)) request.target = arguments[i];
+        const std::string& argument = arguments[i];
+        if (parse_size(argument, request.width, request.height)) continue;
+        if (!parse_crop(argument, request.crop)) request.target = argument;
     }
     return capturer_.capture(simulation_.world(), simulation_.ui(), request, errors);
 }

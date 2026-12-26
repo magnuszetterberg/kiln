@@ -259,3 +259,11 @@ Tiles and depth bins for lights, small point lights without shadows on a floor w
 | UHD Graphics 770 | 10 | 5.0 | 2.9 |
 | UHD Graphics 770 | 100 | 30 | 4.1 |
 | UHD Graphics 770 | 250 | 71 | 6.6 |
+
+What the quality settings save, the rally at 1920x1080 on a GeForce GTX 1080 and at 1280x720 on UHD Graphics 770, all passes, median:
+
+| Setting | GeForce GTX 1080 | UHD Graphics 770 |
+|---|---|---|
+| Defaults | 9.8 | 46.6 |
+| `shadow_resolution` 1024 | 9.3 | 43.8 |
+| `ambient_occlusion` false | 7.2 | 35.7 |

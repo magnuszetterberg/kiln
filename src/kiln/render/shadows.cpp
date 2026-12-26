@@ -37,7 +37,7 @@ DepthRange depth_range(const glm::mat4& rotation, const Bounds& casters) {
 
 // One view of a directional light that covers a box.
 void add_box(const RenderScene::LightSource& source, const Bounds& box, const Bounds& casters,
-             std::vector<ShadowView>& views) {
+             float resolution, std::vector<ShadowView>& views) {
     const glm::mat4 rotation =
         glm::lookAtRH(glm::vec3(0.0f), source.direction, any_up(source.direction));
     const auto [near_plane, far_plane] = depth_range(rotation, casters);
@@ -51,13 +51,12 @@ void add_box(const RenderScene::LightSource& source, const Bounds& box, const Bo
     const glm::vec2 size = high - low;
     const glm::mat4 projection =
         glm::orthoRH_ZO(low.x, high.x, low.y, high.y, far_plane, near_plane);
-    views.push_back({projection * rotation,
-                     glm::vec4(std::max(size.x, size.y) / static_cast<float>(kShadowMapSize),
-                               far_plane - near_plane, 0.0f, 0.0f)});
+    views.push_back({projection * rotation, glm::vec4(std::max(size.x, size.y) / resolution,
+                                                      far_plane - near_plane, 0.0f, 0.0f)});
 }
 
 void add_cascades(const RenderScene& scene, const RenderScene::LightSource& source, float aspect,
-                  const Bounds& casters, std::vector<ShadowView>& views) {
+                  const Bounds& casters, float resolution, std::vector<ShadowView>& views) {
     const glm::mat4 rotation =
         glm::lookAtRH(glm::vec3(0.0f), source.direction, any_up(source.direction));
 
@@ -86,7 +85,7 @@ void add_cascades(const RenderScene& scene, const RenderScene::LightSource& sour
         const float exact = std::sqrt((slice_far - middle) * (slice_far - middle) +
                                       slice_far * slice_far * corner2);
         const float radius = std::ceil(exact * 16.0f) / 16.0f;
-        const float texel = 2.0f * radius / static_cast<float>(kShadowMapSize);
+        const float texel = 2.0f * radius / resolution;
         const glm::vec3 center(rotation * glm::vec4(eye + forward * middle, 1.0f));
         const float x = std::floor(center.x / texel) * texel;
         const float y = std::floor(center.y / texel) * texel;
@@ -100,16 +99,15 @@ void add_cascades(const RenderScene& scene, const RenderScene::LightSource& sour
 }
 
 void add_perspective(const RenderScene::LightSource& source, glm::vec3 forward, float half_width,
-                     std::vector<ShadowView>& views) {
+                     float resolution, std::vector<ShadowView>& views) {
     const float far_plane = source.light.range;
     const float near_plane = std::min(0.02f, far_plane * 0.5f);
     const glm::mat4 projection =
         glm::perspectiveRH_ZO(2.0f * std::atan(half_width), 1.0f, far_plane, near_plane);
     const glm::mat4 view =
         glm::lookAtRH(source.position, source.position + forward, any_up(forward));
-    views.push_back(
-        {projection * view, glm::vec4(2.0f * half_width / static_cast<float>(kShadowMapSize),
-                                      near_plane, far_plane, 0.0f)});
+    views.push_back({projection * view,
+                     glm::vec4(2.0f * half_width / resolution, near_plane, far_plane, 0.0f)});
 }
 
 int views_needed(const Light& light) {
@@ -121,7 +119,9 @@ int views_needed(const Light& light) {
 
 }  // namespace
 
-ShadowPlan plan_shadows(const RenderScene& scene, float aspect, const Bounds& casters) {
+ShadowPlan plan_shadows(const RenderScene& scene, float aspect, const Bounds& casters,
+                        int resolution, bool probes) {
+    const float texels = static_cast<float>(resolution);
     ShadowPlan plan;
     plan.lights.resize(scene.lights.size());
 
@@ -141,17 +141,18 @@ ShadowPlan plan_shadows(const RenderScene& scene, float aspect, const Bounds& ca
         const RenderScene::LightSource& source = scene.lights[index];
         const Light& light = source.light;
         const int count = views_needed(light);
-        const bool for_probes = light.type == LightType::kDirectional && scene.probes.has_value();
+        const bool for_probes =
+            probes && light.type == LightType::kDirectional && scene.probes.has_value();
         const int total = count + (for_probes ? 1 : 0);
         const int first = static_cast<int>(plan.views.size());
         if (!light.shadows || light.intensity <= 0.0f || first + total > kMaxShadowViews) continue;
         if (light.type == LightType::kDirectional) {
-            add_cascades(scene, source, aspect, casters, plan.views);
+            add_cascades(scene, source, aspect, casters, texels, plan.views);
             if (for_probes) {
                 // Probes see a little further than the space between them.
                 const glm::vec3 reach = scene.probes->size * 0.75f + scene.probes->spacing * 2.0f;
                 add_box(source, {scene.probes->center - reach, scene.probes->center + reach},
-                        casters, plan.views);
+                        casters, texels, plan.views);
             }
         } else {
             const glm::vec3 closest = glm::clamp(source.position, casters.low, casters.high);
@@ -159,12 +160,12 @@ ShadowPlan plan_shadows(const RenderScene& scene, float aspect, const Bounds& ca
             if (count == 1) {
                 // A little wider than the cone, so that soft edges have something to sample.
                 const float half_width = std::tan(glm::radians(light.outer_angle)) + 0.05f;
-                add_perspective(source, source.direction, half_width, plan.views);
+                add_perspective(source, source.direction, half_width, texels, plan.views);
             } else {
                 for (const glm::vec3 axis :
                      {glm::vec3(1, 0, 0), glm::vec3(0, 1, 0), glm::vec3(0, 0, 1)}) {
-                    add_perspective(source, axis, 1.0f, plan.views);
-                    add_perspective(source, -axis, 1.0f, plan.views);
+                    add_perspective(source, axis, 1.0f, texels, plan.views);
+                    add_perspective(source, -axis, 1.0f, texels, plan.views);
                 }
             }
         }

@@ -11,6 +11,8 @@ kiln validate
 kiln capture shot.png --size 640x360
 ```
 
+`kiln new` writes a box that turns, a test for it, and an `AGENTS.md` for whoever works on the game later. Add the rules of your game there.
+
 Run `kiln schema` once at the start. It prints every component, file format, command, and script function, so you never have to guess a name.
 
 ## Files
@@ -35,7 +37,7 @@ Paths inside files are relative to the project folder. Leave out fields that hav
 2. `kiln validate` finds wrong names, bad values, missing files, and Lua syntax errors, with file and line
 3. `kiln test` runs the tests, and prints what they `log`
 4. `kiln run --headless --frames 120 --input keys.txt --inspect player` plays the game with scripted keys and prints an entity afterwards
-5. `kiln capture shot.png`, or `--capture shot.png` on `run`, when you need to look. Use a small `--size`
+5. `kiln capture shot.png`, or `--capture shot.png` on `run`, when you need to look. Use a small `--size`, or `--crop 100,40,300,200` for a part of the picture, as x, y, width, and height
 
 `kiln run` without `--headless` opens the game in a window for a person to play. F11 fills the screen. The window shows things between their places in the last two ticks, so motion is smooth on every display. Something that moves more than 6 meters in a tick jumps there.
 
@@ -166,7 +168,7 @@ A car is a dynamic body with a `vehicle`, and an entity with a `wheel` below it 
 
 ## Meshes
 
-Make meshes with [Sculta](https://github.com/wrong-nebula/sculta), and keep the script next to the result:
+Make meshes with [Sculta](https://github.com/wrong-nebula/sculta), and keep the script next to the result. Use version 0.5.1, because the language changes between versions:
 
 ```
 sculta eval --strict --scene --out meshes/lamp.glb --render lamp.png meshes/lamp.sculta
@@ -346,6 +348,9 @@ These settings in `project.json` trade looks for speed:
 * `render_scale`: 0.67 draws less than half as many pixels, and enlarges the picture with little loss while `antialiasing` is on
 * `screen_reflections`: false saves time in scenes without smooth surfaces. Reflections then come from `light_probes` and the sky
 * `antialiasing`: false gives hard edges and grainy soft shadows, and also turns off `screen_reflections`
+* `shadow_resolution`: 1024 instead of 2048 halves the time of the `shadows` pass
+* `ambient_occlusion`: false saves the `occlusion` passes, about a quarter of a frame in `rally`, but things look less connected to the ground
+* `bounced_light`: false ignores `light_probes`. Rooms then get the full light of the sky, so only do this outdoors
 
 `kiln benchmark --size 1920x1080` plays the game without a window and prints how many milliseconds frames cost, on the CPU and the GPU and for every pass. 60 frames per second leave 16.6 ms for each, and both work at the same time.
 

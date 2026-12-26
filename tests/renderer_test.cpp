@@ -348,18 +348,18 @@ TEST_CASE("shadow cascades keep their size and move by whole texels") {
     scene.lights.push_back(
         {kiln::Light{}, glm::vec3(0.0f), glm::normalize(glm::vec3(1, -2, 0.5f))});
     const kiln::Bounds casters{glm::vec3(-50), glm::vec3(50)};
-    const auto before = kiln::plan_shadows(scene, 1.5f, casters);
+    const auto before = kiln::plan_shadows(scene, 1.5f, casters, 2048);
     REQUIRE(before.views.size() == kiln::kShadowCascades);
     scene.camera_world =
         glm::rotate(glm::translate(glm::mat4(1.0f), glm::vec3(1.37f, 0.21f, -0.6f)), 0.7f,
                     glm::vec3(0.3f, 0.9f, 0.1f));
-    const auto after = kiln::plan_shadows(scene, 1.5f, casters);
+    const auto after = kiln::plan_shadows(scene, 1.5f, casters, 2048);
     for (size_t i = 0; i < before.views.size(); ++i) {
         CAPTURE(i);
         CHECK(before.views[i].scale == after.views[i].scale);
         const glm::vec4 moved =
             (after.views[i].view_projection[3] - before.views[i].view_projection[3]) * 0.5f *
-            static_cast<float>(kiln::kShadowMapSize);
+            2048.0f;
         CHECK(std::abs(moved.x - std::round(moved.x)) < 0.05f);
         CHECK(std::abs(moved.y - std::round(moved.y)) < 0.05f);
     }
@@ -372,7 +372,7 @@ TEST_CASE("the closest lights get shadows when there are too many") {
     for (int i = 0; i < 10; ++i) {
         scene.lights.push_back({light, glm::vec3(0, 0, 10 - i), glm::vec3(0, 0, -1)});
     }
-    const auto plan = kiln::plan_shadows(scene, 1.0f, {glm::vec3(-50), glm::vec3(50)});
+    const auto plan = kiln::plan_shadows(scene, 1.0f, {glm::vec3(-50), glm::vec3(50)}, 2048);
     CHECK(plan.views.size() == 30);
     CHECK(plan.lights.front().count == 0);
     CHECK(plan.lights.back().count == 6);
@@ -897,6 +897,37 @@ TEST_CASE_FIXTURE(Fixture, "antialiasing smooths edges, also when the scene is d
         CHECK(image.at(kCenter, kCenter, 0) == doctest::Approx(1.0).epsilon(0.02));
         CHECK(draw("final").width == kSize);
     }
+}
+
+TEST_CASE_FIXTURE(Fixture, "quality settings turn off occlusion and probes, and shrink shadows") {
+    add_shadow_scene(scene);
+    scene.lights.push_back(shadow_light(kiln::LightType::kDirectional));
+    scene.environment = glm::vec3(0.5f);
+    scene.occlusion_radius = 1.0f;
+    const kiln::FloatImage best = draw("hdr");
+    recreate({.shadow_resolution = 512});
+    const kiln::FloatImage coarse = draw("hdr");
+    float largest = 0.0f;
+    float sum = 0.0f;
+    for (size_t i = 0; i < best.values.size(); ++i) {
+        const float difference = std::abs(best.values[i] - coarse.values[i]);
+        largest = std::max(largest, difference);
+        sum += difference;
+    }
+    // Only edges of shadows change.
+    CHECK(largest > 0.0f);
+    CHECK(sum / static_cast<float>(best.values.size()) < 0.02f);
+
+    recreate({.occlusion = false});
+    const kiln::FloatImage open = draw("occlusion");
+    CHECK(*std::min_element(open.values.begin(), open.values.end()) == 1.0f);
+
+    recreate({});
+    const kiln::FloatImage sky_only = draw("hdr");
+    scene.probes = {glm::vec3(0.0f), glm::vec3(4.0f), 1.0f};
+    CHECK(draw("hdr").values != sky_only.values);
+    recreate({.probes = false});
+    CHECK(draw("hdr").values == sky_only.values);
 }
 
 TEST_CASE_FIXTURE(Fixture, "moving things stay sharp and leave no trail") {

@@ -17,7 +17,7 @@ Read `docs/building-games.md` first. Look up names in `docs/reference.md` instea
 
 ## Meshes
 
-Always use Sculta (https://github.com/wrong-nebula/sculta), never Blender or hand-written files. Export `.glb`, and keep the script next to it. Look at every mesh from two sides before using it.
+Always use Sculta 0.5.1 (https://github.com/wrong-nebula/sculta), never Blender or hand-written files. Export `.glb`, and keep the script next to it. Look at every mesh from two sides before using it.
 
 ## Things that go wrong
 

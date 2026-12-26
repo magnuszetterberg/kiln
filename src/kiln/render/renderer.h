@@ -26,6 +26,10 @@ struct RendererOptions {
     bool reflections = false;
     // Scenes are drawn at this share of the width and height, and then enlarged.
     float render_scale = 1.0f;
+    int shadow_resolution = 2048;
+    bool occlusion = true;
+    // Whether to use the light probes of scenes.
+    bool probes = true;
 };
 
 RendererOptions renderer_options(const ProjectSettings& settings);

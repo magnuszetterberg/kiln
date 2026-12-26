@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -22,6 +23,8 @@ public:
         std::string target = "final";
         uint32_t width = 0;  // 0 stands for the size in the project settings
         uint32_t height = 0;
+        // The part to save, as x, y, width, and height in pixels. No width stands for everything.
+        std::array<uint32_t, 4> crop{};
     };
     // Returns the file, the GPU, and how long each pass took.
     Json capture(const World& world, Ui& ui, const Request& request, Errors& errors);
@@ -44,5 +47,7 @@ private:
 
 // Reads "640x360". Returns false for anything else.
 bool parse_size(const std::string& text, uint32_t& width, uint32_t& height);
+// Reads "x,y,width,height".
+bool parse_crop(const std::string& text, std::array<uint32_t, 4>& crop);
 
 }  // namespace kiln

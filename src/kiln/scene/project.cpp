@@ -298,6 +298,14 @@ const StructType& project_type() {
                    "Draw at this share of the window's width and height, then enlarge. 0.67 is "
                    "about twice as fast as 1",
                    {.min = 0.25f, .max = 1.0f})
+            .field(&ProjectSettings::shadow_resolution, "shadow_resolution",
+                   "Width and height of each shadow map in pixels. 1024 is faster than 2048, but "
+                   "shadow edges are softer and less exact",
+                   {.min = 128.0f, .max = 8192.0f})
+            .field(&ProjectSettings::ambient_occlusion, "ambient_occlusion",
+                   "Darken corners and gaps that little light from around gets into")
+            .field(&ProjectSettings::bounced_light, "bounced_light",
+                   "Use the light_probes of scenes. Without them, light from the sky is everywhere")
             .field(&ProjectSettings::audio_groups, "audio_groups",
                    "Volume of each group of sounds, for example {\"music\": 0.5, \"effects\": 1}",
                    {.min = 0.0f, .max = 10.0f})

@@ -16,6 +16,15 @@ endif()
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 set(USE_MSVC_RUNTIME_LIBRARY_DLL OFF CACHE BOOL "" FORCE)
 
+# With debug information, the usual linker on Linux needs 7 seconds for one program, and lld 0.2.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    include(CheckLinkerFlag)
+    check_linker_flag(CXX -fuse-ld=lld KILN_HAS_LLD)
+    if(KILN_HAS_LLD)
+        add_link_options(-fuse-ld=lld)
+    endif()
+endif()
+
 add_subdirectory(third_party)
 
 add_library(kiln_warnings INTERFACE)

@@ -103,6 +103,24 @@ void append_png(void* out, void* data, int size) {
 
 }  // namespace
 
+Result<Image> crop(const Image& image, uint32_t x, uint32_t y, uint32_t width, uint32_t height) {
+    if (x >= image.width || y >= image.height || width == 0 || height == 0) {
+        return Error{
+            "there is nothing to cut out at " + std::to_string(x) + "," + std::to_string(y),
+            "the picture is " + std::to_string(image.width) + "x" + std::to_string(image.height) +
+                " pixels"};
+    }
+    Image out{
+        std::min(width, image.width - x), std::min(height, image.height - y), image.format, {}};
+    const size_t pixel = image.pixels.size() / (size_t{image.width} * image.height);
+    out.pixels.reserve(pixel * out.width * out.height);
+    for (size_t row = y; row < size_t{y} + out.height; ++row) {
+        const std::byte* first = &image.pixels[(row * image.width + x) * pixel];
+        out.pixels.insert(out.pixels.end(), first, first + out.width * pixel);
+    }
+    return out;
+}
+
 Result<FloatImage> to_float(const Image& image) {
     FloatImage out{image.width, image.height, 4, {}};
     if (is_8_bit(image.format)) {

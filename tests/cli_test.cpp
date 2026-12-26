@@ -54,12 +54,20 @@ TEST_CASE("a new project is valid and already formatted") {
         CHECK(project.kiln({"format", file}).code == 0);
         CHECK(kiln::read_file(project.root / file).value() == before);
     }
+    CHECK(project.kiln({"test"}).out == "1 passed, 0 failed\n");
     CHECK(run({"new", project.root.string()}).code == 1);
+}
+
+TEST_CASE("a new project keeps files that are already there") {
+    const TempFolder folder;
+    REQUIRE(!kiln::write_file(folder.path / "AGENTS.md", "mine\n"));
+    CHECK(run({"new", folder.path.string()}).code == 0);
+    CHECK(kiln::read_file(folder.path / "AGENTS.md").value() == "mine\n");
 }
 
 TEST_CASE("inspect lists entities and prints components with defaults") {
     const Project project;
-    CHECK(project.kiln({"inspect"}).out.find("box: transform mesh\n") != std::string::npos);
+    CHECK(project.kiln({"inspect"}).out.find("box: transform mesh script\n") != std::string::npos);
     const Output camera = project.kiln({"inspect", "camera", "camera", "--json"});
     CHECK(camera.out == "{\"fov\":60,\"near\":0.1,\"far\":1000,\"exposure\":0,\"bloom\":0.04}\n");
     const Output typo = project.kiln({"inspect", "bx"});
@@ -120,6 +128,15 @@ TEST_CASE("capture writes an image of the main scene") {
     CHECK(project.kiln({"capture", png, "--target", "depth"}).err.find(".exr") !=
           std::string::npos);
     CHECK(project.kiln({"capture", png, "--size", "64"}).err.find("WIDTHxHEIGHT") !=
+          std::string::npos);
+    CHECK(project.kiln({"capture", png, "--size", "64x32", "--crop", "40,8,100,10"}).code == 0);
+    // The size is in the file's header, after 16 bytes.
+    const std::string part = kiln::read_file(png).value();
+    CHECK(part[19] == 24);
+    CHECK(part[23] == 10);
+    CHECK(project.kiln({"capture", png, "--size", "64x32", "--crop", "64,0,8,8"})
+              .err.find("64x32 pixels") != std::string::npos);
+    CHECK(project.kiln({"capture", png, "--crop", "1,2,3"}).err.find("X,Y,WIDTH,HEIGHT") !=
           std::string::npos);
     CHECK(project.kiln({"validate", "--size", "1x1"}).code == 1);
 }
@@ -208,6 +225,7 @@ TEST_CASE("test runs each test on a fresh scene and reports failures") {
     const auto write = [&](const char* file, const std::string& text) {
         REQUIRE_FALSE(kiln::write_file(project.root / file, text).has_value());
     };
+    fs::remove(project.root / "tests/turn.test.lua");
     CHECK(project.kiln({"test"}).err.find("has no tests") != std::string::npos);
     write("a.test.lua", R"(
         function test_moves() world.find("box").transform.position = vec3(9, 9, 9); step(2)

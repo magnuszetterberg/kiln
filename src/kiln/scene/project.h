@@ -28,6 +28,9 @@ struct ProjectSettings {
     bool antialiasing = true;
     bool screen_reflections = true;
     float render_scale = 1.0f;
+    int shadow_resolution = 2048;
+    bool ambient_occlusion = true;
+    bool bounced_light = true;
     NumbersByName audio_groups;
     NamesByName actions;
 };

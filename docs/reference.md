@@ -10,7 +10,7 @@ Every command accepts `--project <folder>`, which is the current folder by defau
 
 `kiln new <folder>`
 
-Create a project with a small example scene.
+Create a project with a small example: a scene, a script, a test, and AGENTS.md with the most important commands.
 
 ### `kiln validate`
 
@@ -26,13 +26,13 @@ List entities, or print one entity or component. Uses the main scene by default.
 
 ### `kiln capture`
 
-`kiln capture <file.png|file.exr> [scene] [--target <name>] [--size <WxH>] [--gpu <name>]`
+`kiln capture <file.png|file.exr> [scene] [--target <name>] [--size <WxH>] [--crop <x,y,width,height>] [--gpu <name>]`
 
-Render a scene without a window. Targets: final, hdr, albedo, normal, occlusion, depth.
+Render a scene without a window. Targets: final, hdr, albedo, normal, occlusion, depth. --crop saves only a part, such as the bounds that `run --ui` prints.
 
 ### `kiln run`
 
-`kiln run [scene] [--headless] [--listen] [--frames <n>] [--input <file>] [--seed <n>] [--inspect <entity>] [--ui] [--sounds] [--record <file.wav>] [--capture <file>] [--target <name>] [--size <WxH>] [--gpu <name>]`
+`kiln run [scene] [--headless] [--listen] [--frames <n>] [--input <file>] [--seed <n>] [--inspect <entity>] [--ui] [--sounds] [--record <file.wav>] [--capture <file>] [--target <name>] [--size <WxH>] [--crop <x,y,width,height>] [--gpu <name>]`
 
 Play a scene in a window until it is closed. With --headless, simulate --frames ticks (default 60) without a window as fast as possible. --input names a file with lines like "30 press left", "40 mouse 640 360", or "50 click play_button". Afterwards, --inspect prints an entity, --ui lists visible UI with text and bounds, --sounds lists sounds with their state and volume, and --capture saves an image. --record saves everything that was heard. With --listen, the game takes commands from `kiln send`, and changed scenes, prefabs, and scripts are loaded while it runs. Together with --headless, it stands still between commands.
 
@@ -60,7 +60,7 @@ Give commands to a game that was started with --listen. Put each in quotes, for 
 | `sounds` | Sounds with their state and volume |
 | `visible` | Entities in front of the camera, nearest first, with their distance and their bounds on the screen as [x, y, width, height] |
 | `pick <x> <y>` | The entity at a pixel, and where in the world that is |
-| `capture <file> [target] [WxH]` | Save a picture |
+| `capture <file> [target] [WxH] [x,y,width,height]` | Save a picture, or only the given part of it |
 | `pause` | Let a game in a window stand still, so that step works |
 | `resume` | Go on after pause. After a mistake in a script, correcting the file is enough |
 | `reset [scene]` | Start again from tick 0, with this scene or the first one |
@@ -452,6 +452,9 @@ Project settings, stored in project.json
 | `antialiasing` | bool | `true` | Smooth edges and noise by adding up frames |
 | `screen_reflections` | bool | `true` | Smooth surfaces reflect what is on the screen. Needs antialiasing |
 | `render_scale` | number, 0.25 to 1 | `1` | Draw at this share of the window's width and height, then enlarge. 0.67 is about twice as fast as 1 |
+| `shadow_resolution` | int, 128 to 8192 | `2048` | Width and height of each shadow map in pixels. 1024 is faster than 2048, but shadow edges are softer and less exact |
+| `ambient_occlusion` | bool | `true` | Darken corners and gaps that little light from around gets into |
+| `bounced_light` | bool | `true` | Use the light_probes of scenes. Without them, light from the sky is everywhere |
 | `audio_groups` | {name: number}, 0 to 10 | `{}` | Volume of each group of sounds, for example {"music": 0.5, "effects": 1} |
 | `actions` | {name: \[string]} | `{}` | Names for things the player can do, each with the keys, buttons, and axes that do it. A - in front turns the value around, for example {"jump": ["space", "pad1_a"], "steer": ["pad1_left_x", "d", "-a"]} |
 

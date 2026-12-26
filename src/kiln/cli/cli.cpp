@@ -24,6 +24,38 @@ namespace fs = std::filesystem;
 
 const std::vector<Command>& commands();
 
+// What an agent that opens the project later has to know.
+constexpr const char* kGuide = R"(# A game made with Kiln
+
+Kiln games are text files, worked on with one command, `kiln`. There is no editor.
+
+* `kiln schema` prints every component, file format, command, and script function. Read it first
+* `kiln validate` checks all files. `kiln test` runs `tests/*.test.lua`. Do both after every change
+* `kiln run` plays the game in a window. `kiln run --headless --listen &` keeps it running without one, and `kiln send "step 60" "show box"` gives it commands
+* `kiln capture shot.png --size 640x360` makes a picture. Use tests and `kiln inspect` where they can answer the question
+* `kiln export <folder>` makes a program for players
+
+## Rules
+
+* Write a test for every rule of the game
+* Make meshes only with [Sculta](https://github.com/wrong-nebula/sculta) 0.5.1. Export `.glb`, and keep the Sculta script next to it
+)";
+
+constexpr const char* kScript =
+    R"(-- Turns the entity around. Runs on every tick, 60 times per second.
+speed = 45  -- degrees per second
+
+function update(dt)
+    entity.transform.rotation = entity.transform.rotation + vec3(0, speed * dt, 0)
+end
+)";
+
+constexpr const char* kTest = R"(function test_the_box_turns()
+    step(60)
+    expect(math.abs(world.find("box").transform.rotation.y - 45) < 0.1)
+end
+)";
+
 int run_new(Context& context) {
     const fs::path root = context.arguments[0];
     if (fs::exists(root / kProjectFile)) {
@@ -44,11 +76,19 @@ int run_new(Context& context) {
           {"ground", {{"transform", {{"scale", {10, 1, 10}}}}, {"mesh", {{"source", "plane"}}}}},
           {"box",
            {{"transform", {{"position", {0, 0.5, 0}}}},
-            {"mesh", {{"source", "cube"}, {"material", "materials/clay.material.json"}}}}}}}};
-    for (const auto& [path, content] : {std::pair{root / kProjectFile, &project},
-                                        std::pair{root / "materials/clay.material.json", &material},
-                                        std::pair{root / "scenes/main.scene.json", &scene}}) {
-        if (auto error = write_file(path, format_json(*content))) return report(context, {*error});
+            {"mesh", {{"source", "cube"}, {"material", "materials/clay.material.json"}}},
+            {"script", {{"source", "scripts/turn.lua"}}}}}}}};
+    const std::pair<const char*, std::string> files[] = {
+        {kProjectFile, format_json(project)},
+        {"AGENTS.md", kGuide},
+        {"materials/clay.material.json", format_json(material)},
+        {"scenes/main.scene.json", format_json(scene)},
+        {"scripts/turn.lua", kScript},
+        {"tests/turn.test.lua", kTest}};
+    for (const auto& [path, content] : files) {
+        // Notes that are already there may be worth more than these.
+        if (fs::exists(root / path)) continue;
+        if (auto error = write_file(root / path, content)) return report(context, {*error});
     }
     if (context.json) return report(context, {});
     context.out << "created " << root.generic_string() << "\n";
@@ -302,7 +342,10 @@ int run_batch(Context& context) {
 
 const std::vector<Command>& commands() {
     static const std::vector<Command> list = {
-        {"new", "kiln new <folder>", "Create a project with a small example scene", 1, 1, run_new},
+        {"new", "kiln new <folder>",
+         "Create a project with a small example: a scene, a script, a test, and AGENTS.md with the "
+         "most important commands",
+         1, 1, run_new},
         {"validate", "kiln validate", "Check every file of the project", 0, 0, run_validate},
         {"inspect", "kiln inspect [scene|mesh file|sound file] [entity] [component]",
          "List entities, or print one entity or component. Uses the main scene by default. "
@@ -310,16 +353,18 @@ const std::vector<Command>& commands() {
          "print its length and loudness",
          0, 3, run_inspect},
         {"capture",
-         "kiln capture <file.png|file.exr> [scene] [--target <name>] [--size <WxH>] [--gpu <name>]",
-         "Render a scene without a window. Targets: final, hdr, albedo, normal, occlusion, depth",
+         "kiln capture <file.png|file.exr> [scene] [--target <name>] [--size <WxH>] "
+         "[--crop <x,y,width,height>] [--gpu <name>]",
+         "Render a scene without a window. Targets: final, hdr, albedo, normal, occlusion, depth. "
+         "--crop saves only a part, such as the bounds that `run --ui` prints",
          1,
          2,
          run_capture,
-         {"--target", "--size", "--gpu"}},
+         {"--target", "--size", "--crop", "--gpu"}},
         {"run",
          "kiln run [scene] [--headless] [--listen] [--frames <n>] [--input <file>] [--seed <n>] "
          "[--inspect <entity>] [--ui] [--sounds] [--record <file.wav>] [--capture <file>] "
-         "[--target <name>] [--size <WxH>] [--gpu <name>]",
+         "[--target <name>] [--size <WxH>] [--crop <x,y,width,height>] [--gpu <name>]",
          "Play a scene in a window until it is closed. With --headless, simulate --frames ticks "
          "(default 60) without a window as fast as possible. --input names a file with lines like "
          "\"30 press left\", \"40 mouse 640 360\", or \"50 click play_button\". Afterwards, "
@@ -332,7 +377,7 @@ const std::vector<Command>& commands() {
          1,
          run_game,
          {"--headless", "--listen", "--ui", "--sounds", "--record", "--frames", "--input", "--seed",
-          "--inspect", "--capture", "--target", "--size", "--gpu"}},
+          "--inspect", "--capture", "--target", "--size", "--crop", "--gpu"}},
         {"send", "kiln send [command]...",
          "Give commands to a game that was started with --listen. Put each in quotes, for example "
          "kiln send \"step 60\" \"show player\". Without any, reads one per line from standard "

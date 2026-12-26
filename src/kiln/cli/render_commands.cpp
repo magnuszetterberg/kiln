@@ -48,6 +48,12 @@ Json capture(const Context& context, const ProjectSettings& settings, const Worl
             {"invalid size \"" + size + "\"", "write it as WIDTHxHEIGHT, for example 640x360"});
         return {};
     }
+    const std::string part = context.option("--crop");
+    if (!part.empty() && !parse_crop(part, request.crop)) {
+        errors.push_back({"invalid crop \"" + part + "\"",
+                          "write it as X,Y,WIDTH,HEIGHT in pixels, for example 100,40,300,200"});
+        return {};
+    }
     Capturer capturer(context.project, settings, context.option("--gpu"));
     return capturer.capture(world, ui, request, errors);
 }

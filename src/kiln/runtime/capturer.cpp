@@ -15,6 +15,18 @@ bool parse_size(const std::string& text, uint32_t& width, uint32_t& height) {
     return second.ec == std::errc() && second.ptr == end && width > 0 && height > 0;
 }
 
+bool parse_crop(const std::string& text, std::array<uint32_t, 4>& crop) {
+    const char* next = text.data();
+    const char* end = next + text.size();
+    for (size_t i = 0; i < crop.size(); ++i) {
+        if (i > 0 && (next == end || *next++ != ',')) return false;
+        const auto result = std::from_chars(next, end, crop[i]);
+        if (result.ec != std::errc()) return false;
+        next = result.ptr;
+    }
+    return next == end && crop[2] > 0 && crop[3] > 0;
+}
+
 Capturer::Capturer(std::filesystem::path root, const ProjectSettings& settings, std::string gpu)
     : settings_(settings), gpu_(std::move(gpu)), assets_(std::move(root)) {}
 
@@ -52,7 +64,11 @@ Json Capturer::capture(const World& world, Ui& ui, const Request& request, Error
         height_ = height;
     }
     renderer_->render_still(shown);
-    const Result<Image> image = renderer_->capture(request.target);
+    Result<Image> image = renderer_->capture(request.target);
+    if (image.ok() && request.crop[2] > 0) {
+        const auto [x, y, crop_width, crop_height] = request.crop;
+        image = crop(image.value(), x, y, crop_width, crop_height);
+    }
     if (!image.ok()) return fail(image.error());
     if (const auto error = write_image(request.file, image.value())) return fail(*error);
 

@@ -457,8 +457,8 @@ void Renderer::Impl::read_fragment_count() {
 void Renderer::Impl::make_shadow_maps(uint32_t count) {
     nvrhi::TextureDesc desc;
     desc.dimension = nvrhi::TextureDimension::Texture2DArray;
-    desc.width = kShadowMapSize;
-    desc.height = kShadowMapSize;
+    desc.width = static_cast<uint32_t>(options.shadow_resolution);
+    desc.height = desc.width;
     desc.arraySize = count;
     desc.format = nvrhi::Format::D32;
     desc.isRenderTarget = true;
@@ -1154,7 +1154,9 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     }
     ShadowPlan shadows;
     shadows.lights.resize(scene.lights.size());
-    if (casters.low.x <= casters.high.x) shadows = plan_shadows(scene, aspect, casters);
+    if (casters.low.x <= casters.high.x) {
+        shadows = plan_shadows(scene, aspect, casters, options.shadow_resolution, options.probes);
+    }
     shadow_view_count = static_cast<uint32_t>(shadows.views.size());
     shadow_draws.assign(shadows.views.size(), {});
     for (size_t i = 0; i < shadows.views.size(); ++i) {
@@ -1199,7 +1201,8 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         if (group.animated || group.kind.layer == kSeeThrough) continue;
         captured.push_back(group.draw);
     }
-    if (scene.probes) {
+    const auto probe_volume = options.probes ? scene.probes : decltype(scene.probes)();
+    if (probe_volume) {
         for (size_t i = 0; i < sorted.size(); ++i) {
             if (sorted[i].pose != nullptr) continue;
             append_bytes(shapes, gpu_instances[i].world);
@@ -1224,7 +1227,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         append_bytes(light_state, scene.sky_rotation);
         append_bytes(light_state, scene.sky.get());
     }
-    replaced = probes->update(commands, scene.probes, std::move(shapes), std::move(light_state)) ||
+    replaced = probes->update(commands, probe_volume, std::move(shapes), std::move(light_state)) ||
                replaced;
     probes->plan(captured, spheres, hurry, arguments, visible_instances);
     remove_unused_textures();
@@ -1316,7 +1319,8 @@ void Renderer::Impl::draw_shadows() {
     commands->clearDepthStencilTexture(shadow_maps, used, true, 0.0f, false, 0);
     nvrhi::GraphicsState state = pass_state(kShadows);
     state.viewport = {};
-    state.viewport.addViewportAndScissorRect(nvrhi::Viewport(kShadowMapSize, kShadowMapSize));
+    const float size = static_cast<float>(options.shadow_resolution);
+    state.viewport.addViewportAndScissorRect(nvrhi::Viewport(size, size));
     for (uint32_t view = 0; view < shadow_view_count; ++view) {
         state.framebuffer = shadow_framebuffers[view];
         for (const bool solid : {true, false}) {
@@ -1406,6 +1410,9 @@ RendererOptions renderer_options(const ProjectSettings& settings) {
     options.antialiasing = settings.antialiasing;
     options.reflections = settings.screen_reflections;
     options.render_scale = settings.render_scale;
+    options.shadow_resolution = settings.shadow_resolution;
+    options.occlusion = settings.ambient_occlusion;
+    options.probes = settings.bounced_light;
     return options;
 }
 
@@ -1454,6 +1461,7 @@ void Renderer::render(const RenderScene& scene) {
     r.commands->open();
     if (r.frame_number == 0) {
         r.commands->clearTextureFloat(r.no_reflections, nvrhi::AllSubresources, nvrhi::Color(0.0f));
+        r.commands->clearTextureFloat(r.occlusion, nvrhi::AllSubresources, nvrhi::Color(1.0f));
     }
     const auto milliseconds_since = [](std::chrono::steady_clock::time_point start) {
         const auto passed = std::chrono::steady_clock::now() - start;
@@ -1488,7 +1496,7 @@ void Renderer::render(const RenderScene& scene) {
         } else if (index == kTransparent || index == kTransparentResolve) {
             if (r.has_transparent() && index == kTransparent) r.draw_transparent();
             if (r.has_transparent() && index == kTransparentResolve) r.draw_fullscreen(index);
-        } else {
+        } else if (r.options.occlusion || (index != kOcclusion && index != kOcclusionBlur)) {
             r.draw_fullscreen(index);
         }
         r.commands->endTimerQuery(r.passes[i].timer);

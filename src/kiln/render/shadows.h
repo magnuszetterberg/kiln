@@ -34,11 +34,13 @@ struct ShadowPlan {
     std::vector<LightViews> lights;  // one per light in the scene
 };
 
-constexpr int kShadowMapSize = 2048;
 constexpr int kShadowCascades = 4;
 constexpr int kMaxShadowViews = 32;
 
 // Decides which shadow maps to draw. If there are too many, the lights closest to the camera win.
-ShadowPlan plan_shadows(const RenderScene& scene, float aspect, const Bounds& casters);
+// Resolution is the width of each shadow map in pixels. Without probes, the light probes of the
+// scene get no shadow maps.
+ShadowPlan plan_shadows(const RenderScene& scene, float aspect, const Bounds& casters,
+                        int resolution, bool probes = true);
 
 }  // namespace kiln
