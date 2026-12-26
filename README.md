@@ -6,12 +6,12 @@ This repository has the engine and six sample games. To only make games on Linux
 
 ## Build on Windows
 
-Kiln has not been tried on a real Windows computer yet. Results are welcome in `docs/platform-status.md`.
+Kiln has been tried on one computer with Windows 11, see `docs/platform-status.md`. Results from others are welcome there.
 
 1. Install:
-   * Visual Studio 2022 or newer, with "Desktop development with C++". This includes CMake and Ninja
+   * Visual Studio 2022 or newer, or only its [Build Tools](https://visualstudio.microsoft.com/downloads/#build-tools-for-visual-studio-2022), with "Desktop development with C++". This includes CMake and Ninja
    * [Python 3](https://www.python.org/downloads/), with "Add python.exe to PATH"
-   * The [Vulkan SDK](https://vulkan.lunarg.com/sdk/home), for the shader compiler and the checks in the tests
+   * The [Vulkan SDK](https://vulkan.lunarg.com/sdk/home). To build and play, its shader compiler alone is enough: [glslang](https://github.com/KhronosGroup/glslang/releases), with its `bin` folder on the PATH. Without the rest of the SDK, turn off the Vulkan checks before you run the tests: `set KILN_TEST_VALIDATION=0`
    * [Git](https://git-scm.com/downloads/win), and the newest driver of the graphics card
 2. Open "x64 Native Tools Command Prompt for VS" from the Start menu. The usual developer prompt builds for 32 bits, which does not work
 3. Clone this repository, go into its folder, and then:
