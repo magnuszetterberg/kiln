@@ -20,6 +20,7 @@ Run `kiln schema` once at the start. It prints every component, file format, com
 | `project.json` | Name, main scene, window size, tick rate |
 | `*.scene.json` | Entities by unique name, each with its components |
 | `*.prefab.json` | Entities to make copies of |
+| `*.copies.json` | Many places for one mesh, such as the trees of a forest |
 | `*.material.json` | Surface appearance |
 | `*.rig.json`, `*.animation.json` | Bones of a mesh, and how they move |
 | `*.lua` | Behavior |
@@ -152,6 +153,24 @@ kiln inspect meshes/lamp.glb
 * `.gltf`, `.fbx`, and `.obj` files also load. Prefer `.glb`, because an `.obj` file does not say which way is up
 * Meshes and materials reload while the game runs in a window. If a changed file is broken, the last working version stays
 
+## Landscapes and forests
+
+To show a mesh many times, list the places as `[x, y, z, turn, size]` in a `.copies.json` file. Turn and size can be left out:
+
+```json
+{"copies": [[12, 0, -40, 85, 1.2], [15.5, 0.3, -38, 190, 0.9]]}
+```
+
+```json
+"forest": {"mesh": {"source": "meshes/pine.glb", "copies": "forest.copies.json"},
+           "collider": {"shape": "capsule", "radius": 0.3, "height": 4}}
+```
+
+* Write a small program that makes this file, and keep it in the project. 6000 trees with 1000 triangles each take about 2 ms on a GTX 1080
+* A `collider` on the entity applies to every copy. Copies cannot move
+* Only what the camera or a light can see is drawn, so a large landscape is faster as several meshes than as one
+* `max_distance` hides a mesh that is far away, and `min_distance` one that is close. With both, a simple mesh can replace a detailed one
+
 ## Characters
 
 A character needs a mesh, bones, and animations. Mesh files with a skeleton (`.glb`, `.gltf`, `.fbx`) bring their own. For a mesh from Sculta, write the bones as text:
@@ -189,6 +208,26 @@ An animation lists poses by time, in degrees compared to how the mesh was made. 
 * `blend_animation` and `blend` mix two animations, such as walking and running, by speed
 * Animations inside a mesh file are called `"#Walk"`. `kiln inspect hero.glb` lists them and the bones
 * Look at every pose once: `kiln run --headless --frames 9 --capture pose.png`
+
+## Particles
+
+`particles` makes smoke, dust, sparks, rain, and leaves. They start at the entity and fly along its -Z, so turn the entity to aim. `"rotation": [90, 0, 0]` points up.
+
+```json
+"smoke": {"transform": {"position": [0, 1, 0], "rotation": [90, 0, 0]},
+          "particles": {"rate": 25, "life": 4, "speed": 1.6, "spread": 12, "size": 0.5, "end_size": 2.8,
+                        "opacity": 0.7, "gravity": -0.03, "color": [0.35, 0.34, 0.33]}},
+"sparks": {"particles": {"look": "spark", "emitting": false, "life": 0.6, "speed": 6, "spread": 180,
+                         "gravity": 1, "size": 0.03, "end_size": 0.02, "stretch": 0.03,
+                         "color": [1, 0.6, 0.2], "glow": 20}}
+```
+
+* For a single burst, set `emitting` to false and call `entity:emit(30)` from a script
+* For dust behind a wheel, change `emitting`, `rate`, or `opacity` from a script. Particles that already exist follow these changes too, except for speed and life
+* Particles stay behind when their entity moves or is destroyed. `inherit` gives them part of its speed
+* `smoke` receives light and shadows. `glow` makes particles give off light of their own, but does not light things around them. Add a `light` for that
+* Particles do not collide with anything
+* Large ones that cover much of the picture cost the most. A few big ones look better than many small ones
 
 ## Images
 
@@ -321,4 +360,4 @@ end
 
 ## Not available yet
 
-UI images, sliders, toggles, text input, scrolling lists, shared styles, custom fonts, UI in the 3D world, and choosing buttons with the keyboard or a gamepad. Particles and export.
+UI images, sliders, toggles, text input, scrolling lists, shared styles, custom fonts, UI in the 3D world, and choosing buttons with the keyboard or a gamepad. Export.

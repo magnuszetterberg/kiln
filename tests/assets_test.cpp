@@ -14,6 +14,8 @@
 #include "kiln/assets/tangents.h"
 #include "kiln/assets/texture.h"
 #include "kiln/core/text.h"
+#include "kiln/render/render_scene.h"
+#include "kiln/scene/project.h"
 #include "temp_folder.h"
 
 namespace {
@@ -366,4 +368,58 @@ TEST_CASE("mesh files keep their transparency") {
     CHECK(materials.at(1).transparency == kiln::Transparency::kFade);
     CHECK(materials.at(1).opacity == 0.5f);
     CHECK_FALSE(materials.at(1).double_sided);
+}
+
+TEST_CASE("validation finds wrong files with copies, and copies that would have to move") {
+    const TempFolder folder;
+    const auto write = [&](const std::string& name, const std::string& content) {
+        REQUIRE_FALSE(kiln::write_file(folder.path / name, content));
+    };
+    const auto validate = [&](const std::string& copies, const std::string& more = "") {
+        write("trees.copies.json", copies);
+        write("a.scene.json",
+              R"({"entities": {"a": {)" + more +
+                  R"("mesh": {"source": "cube", "copies": "trees.copies.json"}}}})");
+        return kiln::validate_project(folder.path);
+    };
+    write("project.json", R"({"name": "a", "main_scene": "a.scene.json"})");
+    CHECK(validate(R"({"copies": [[1, 2, 3], [1, 2, 3, 90], [1, 2, 3, 90, 0.5]]})").empty());
+    CHECK(validate(R"({"copies": []})").empty());
+    for (const char* wrong :
+         {"[]", R"({"copy": []})", R"({"copies": [[1, 2]]})", R"({"copies": [[1, 2, "a"]]})",
+          R"({"copies": [[1, 2, 3, 0, 0]]})", R"({"copies": [[1, 2, 3, 0, 1, 2]]})"}) {
+        CAPTURE(wrong);
+        const kiln::Errors errors = validate(wrong);
+        REQUIRE(errors.size() == 1);
+        CHECK(errors[0].file.ends_with("trees.copies.json"));
+        CHECK_FALSE(errors[0].hint.empty());
+    }
+    CHECK(validate(R"({"copies": []})", R"("collider": {}, "rigid_body": {}, )").size() == 1);
+}
+
+TEST_CASE("copies are drawn at their places, within the distance limits of the mesh") {
+    const TempFolder folder;
+    const auto write = [&](const std::string& name, const std::string& content) {
+        REQUIRE_FALSE(kiln::write_file(folder.path / name, content));
+    };
+    write("trees.copies.json", R"({"copies": [[0, 0, -5], [0, 0, -15, 90, 2], [0, 0, -50]]})");
+    write("a.scene.json", R"({"entities": {
+        "camera": {"transform": {"position": [0, 0, 10]}, "camera": {}},
+        "trees": {"transform": {"position": [0, 1, 10]},
+                  "mesh": {"source": "cube", "copies": "trees.copies.json",
+                           "min_distance": 10, "max_distance": 40}},
+        "near": {"transform": {"position": [0, 0, 5]},
+                 "mesh": {"source": "cube", "min_distance": 6}}}})");
+    kiln::Errors errors;
+    const auto world = kiln::load_scene(folder.path, folder.path / "a.scene.json", errors);
+    REQUIRE(errors.empty());
+    kiln::AssetCache assets(folder.path);
+    kiln::Ui ui(100, 100);
+    const kiln::RenderScene scene =
+        kiln::extract_render_scene(*world, assets, ui, glm::vec2(100), errors);
+    CHECK(errors.empty());
+    REQUIRE(scene.instances.size() == 1);
+    CHECK(scene.instances[0].world[3] == glm::vec4(0, 1, -5, 1));
+    CHECK(glm::length(scene.instances[0].world[0]) == doctest::Approx(2.0f));
+    CHECK(scene.instances[0].world[0].z == doctest::Approx(-2.0f));
 }

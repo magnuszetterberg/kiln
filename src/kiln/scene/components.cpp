@@ -47,6 +47,16 @@ std::vector<ComponentType> make_component_types() {
             .field(&Mesh::rig, "rig",
                    "Path of a .rig.json file with bones, for a mesh file without a skeleton. An "
                    "animator moves them")
+            .field(&Mesh::copies, "copies",
+                   "Path of a .copies.json file. Shows the mesh at each of its places instead, "
+                   "relative to the entity. A collider is repeated too. Much faster than an entity "
+                   "for each")
+            .field(&Mesh::min_distance, "min_distance",
+                   "Hides it closer to the camera than this, in meters. With max_distance on "
+                   "another entity, a simpler mesh can take over far away",
+                   {.min = 0.0f})
+            .field(&Mesh::max_distance, "max_distance",
+                   "Hides it farther from the camera than this. 0 always shows it", {.min = 0.0f})
             .build()));
     types.push_back(component<Light>(
         StructBuilder<Light>("light",
@@ -175,6 +185,45 @@ std::vector<ComponentType> make_component_types() {
                    "running, to go with walking")
             .field(&Animator::blend, "blend", "0 shows only the first animation, 1 only the second",
                    {.min = 0.0f, .max = 1.0f})
+            .build()));
+    types.push_back(component<Particles>(
+        StructBuilder<Particles>("particles",
+                                 "Many small pictures for smoke, dust, sparks, rain, and leaves. "
+                                 "They start at the entity and fly along its -Z")
+            .choice(&Particles::look, "look", {"smoke", "spark", "image"},
+                    "smoke: soft clouds that light and shadows fall on. spark: small bright dots, "
+                    "or streaks with stretch. image: a picture of your own")
+            .field(&Particles::image, "image",
+                   "Image: path of a .png file. What is see-through in it stays see-through")
+            .field(&Particles::emitting, "emitting",
+                   "Whether new ones keep coming. Without it, only entity:emit(count) makes some")
+            .field(&Particles::rate, "rate", "New particles per second",
+                   {.min = 0.0f, .max = 5000.0f})
+            .field(&Particles::life, "life", "Seconds until they are gone, on average",
+                   {.min = 0.01f, .max = 60.0f})
+            .field(&Particles::speed, "speed", "Meters per second at the start, on average")
+            .field(&Particles::spread, "spread",
+                   "How far they fly away from the direction of the entity, in degrees. 180 is "
+                   "everywhere",
+                   {.min = 0.0f, .max = 180.0f})
+            .field(&Particles::radius, "radius", "They start anywhere in a ball of this size",
+                   {.min = 0.0f})
+            .field(&Particles::inherit, "inherit",
+                   "Share of the entity's own movement that they start with")
+            .field(&Particles::gravity, "gravity",
+                   "1 falls like a stone. Negative rises, like hot smoke")
+            .field(&Particles::drag, "drag", "How quickly air slows them down", {.min = 0.0f})
+            .field(&Particles::size, "size", "Width in meters at the start", {.min = 0.0f})
+            .field(&Particles::end_size, "end_size", "Width in meters at the end", {.min = 0.0f})
+            .field(&Particles::stretch, "stretch",
+                   "Makes streaks as long as they fly in this many seconds", {.min = 0.0f})
+            .field(&Particles::color, "color", "Linear RGB color at the start", {.min = 0.0f})
+            .field(&Particles::end_color, "end_color", "Linear RGB color at the end", {.min = 0.0f})
+            .field(&Particles::opacity, "opacity", "How much they hide, at most",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&Particles::glow, "glow",
+                   "Light they give off, as a multiple of the color. For fire and sparks",
+                   {.min = 0.0f})
             .build()));
     types.push_back(component<BoneAttachment>(
         StructBuilder<BoneAttachment>("bone_attachment",

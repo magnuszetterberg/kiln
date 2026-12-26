@@ -53,6 +53,9 @@ struct RenderScene {
     std::vector<std::shared_ptr<const Geometry>> meshes;
     std::vector<TexturedMaterial> materials;
     std::vector<LightSource> lights;
+    // Particles, and the material that has the image of each batch.
+    std::vector<SpriteBatch> sprites;
+    std::vector<uint32_t> sprite_materials;
     std::vector<UiQuad> ui;
     // Holds the letters used by ui. May be null if there are none.
     const GlyphAtlas* glyphs = nullptr;

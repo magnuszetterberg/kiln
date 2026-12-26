@@ -12,6 +12,7 @@
 #include "kiln/scene/world.h"
 #include "kiln/sim/animations.h"
 #include "kiln/sim/input.h"
+#include "kiln/sim/particles.h"
 #include "kiln/sim/physics.h"
 
 namespace kiln {
@@ -20,8 +21,8 @@ namespace kiln {
 class Scripts {
 public:
     // Everything passed in must outlive this object.
-    Scripts(World& world, Physics& physics, Animations& animations, Audio& audio,
-            const Input& input, std::filesystem::path root, uint32_t seed);
+    Scripts(World& world, Physics& physics, Animations& animations, ParticleSystem& particles,
+            Audio& audio, const Input& input, std::filesystem::path root, uint32_t seed);
     ~Scripts();
 
     Scripts(const Scripts&) = delete;

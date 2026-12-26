@@ -10,6 +10,8 @@
 #include "shaders/lighting.frag.h"
 #include "shaders/occlusion.frag.h"
 #include "shaders/occlusion_blur.frag.h"
+#include "shaders/particle.frag.h"
+#include "shaders/particle.vert.h"
 #include "shaders/present.frag.h"
 #include "shaders/probe_blend.comp.h"
 #include "shaders/probe_capture.frag.h"
@@ -109,6 +111,12 @@ ShaderCode reflection_filter_comp() {
     return {"reflection_filter.comp", k_reflection_filter_comp, sizeof(k_reflection_filter_comp)};
 }
 
+ShaderCode particle_vert() {
+    return {"particle.vert", k_particle_vert, sizeof(k_particle_vert)};
+}
+ShaderCode particle_frag() {
+    return {"particle.frag", k_particle_frag, sizeof(k_particle_frag)};
+}
 ShaderCode deform_comp() {
     return {"deform.comp", k_deform_comp, sizeof(k_deform_comp)};
 }

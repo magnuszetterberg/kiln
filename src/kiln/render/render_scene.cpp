@@ -69,14 +69,39 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
     for (const Entity entity : world.with<Mesh>()) {
         const Mesh& mesh = *world.get<Mesh>(entity);
         const glm::mat4 matrix = world.world_matrix(entity);
+        const auto in_range = [&](const glm::mat4& place) {
+            const float distance =
+                glm::distance(glm::vec3(place[3]), glm::vec3(scene.camera_world[3]));
+            return distance >= mesh.min_distance &&
+                   (mesh.max_distance == 0.0f || distance < mesh.max_distance);
+        };
+        std::shared_ptr<const std::vector<glm::mat4>> copies;
+        if (!mesh.copies.empty()) {
+            copies = assets.copies(mesh.copies, errors);
+            if (copies == nullptr) continue;
+        } else if (!in_range(matrix)) {
+            continue;
+        }
         const uint32_t material = materials.at(mesh.material);
+        const auto add = [&](RenderScene::Instance instance) {
+            if (copies == nullptr) {
+                scene.instances.push_back(std::move(instance));
+                return;
+            }
+            // Copies stand still, so nobody needs to tell them apart.
+            instance.id = 0;
+            for (const glm::mat4& copy : *copies) {
+                instance.world = matrix * copy;
+                if (in_range(instance.world)) scene.instances.push_back(instance);
+            }
+        };
         // Bits 0 to 15 count the parts of the mesh. Bit 63 keeps the first entity from being 0.
         uint64_t id = uint64_t{1} << 63 | uint64_t{entity.generation & 0x7FFF} << 48 |
                       uint64_t{entity.index} << 16;
         const auto name = std::find(builtin.begin(), builtin.end(), mesh.source);
         if (name != builtin.end()) {
-            scene.instances.push_back({matrix, static_cast<uint32_t>(name - builtin.begin()),
-                                       material, mesh.casts_shadows, id});
+            add({matrix, static_cast<uint32_t>(name - builtin.begin()), material,
+                 mesh.casts_shadows, id});
             continue;
         }
         const AssetCache::LoadedModel* loaded = models.at({mesh.source, mesh.rig});
@@ -90,8 +115,7 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
         uint32_t index = static_cast<uint32_t>(builtin.size()) + loaded->first_mesh;
         const World::Pose pose = world.pose(entity);
         for (const Model::Part& part : loaded->model.parts) {
-            scene.instances.push_back(
-                {matrix, index++,
+            add({matrix, index++,
                  mesh.material.empty() ? own_materials->second + part.material : material,
                  mesh.casts_shadows, id++, part.geometry->skin.empty() ? nullptr : pose});
         }
@@ -101,6 +125,14 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
         const glm::mat4 matrix = world.world_matrix(entity);
         scene.lights.push_back({*world.get<Light>(entity), glm::vec3(matrix[3]),
                                 -glm::normalize(glm::vec3(matrix[2]))});
+    }
+    scene.sprites = world.sprites();
+    std::map<std::string, uint32_t> images = {{"", 0}};
+    for (const SpriteBatch& batch : scene.sprites) {
+        const auto [image, added] =
+            images.try_emplace(batch.image, static_cast<uint32_t>(scene.materials.size()));
+        if (added) scene.materials.push_back(assets.image(batch.image, errors));
+        scene.sprite_materials.push_back(image->second);
     }
     ui.set_screen(screen);
     scene.ui = ui.draw(world);

@@ -8,6 +8,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <string>
 
+#include "kiln/render/culling.h"
 #include "kiln/render/image_io.h"
 #include "kiln/render/probes.h"
 #include "kiln/render/shadows.h"
@@ -203,7 +204,7 @@ TEST_CASE_FIXTURE(Fixture, "UI blends over the scene and leaves the image opaque
 
 TEST_CASE_FIXTURE(Fixture, "timings cover every pass, and unknown targets give a suggestion") {
     renderer->render(scene);
-    CHECK(renderer->timings().size() == 13);
+    CHECK(renderer->timings().size() == 14);
     const auto image = renderer->capture("dept");
     REQUIRE_FALSE(image.ok());
     CHECK(image.error().hint == "did you mean \"depth\"?");
@@ -1016,4 +1017,91 @@ TEST_CASE_FIXTURE(Fixture,
     const float view_width =
         2.0f * std::tan(glm::radians(scene.camera.fov) * 0.5f) * depth.at(kCenter, kCenter + 8, 0);
     CHECK(moved == doctest::Approx(0.1f / view_width).epsilon(0.01));
+}
+
+TEST_CASE("culling keeps what a view can see, and drops what it cannot") {
+    // Looks along -Z from the origin, 90 degrees wide and high.
+    const kiln::CullView view = kiln::camera_cull_view(
+        glm::infinitePerspectiveRH_ZO(glm::radians(90.0f), 1.0f, 0.1f), glm::vec3(0.0f), 500.0f);
+    CHECK(kiln::can_see(view, {{0, 0, -10}, 1.0f}));
+    CHECK(kiln::can_see(view, {{0, 0, 0}, 1.0f}));
+    CHECK(kiln::can_see(view, {{10.5f, 0, -10}, 1.0f}));
+    CHECK_FALSE(kiln::can_see(view, {{12, 0, -10}, 1.0f}));
+    CHECK_FALSE(kiln::can_see(view, {{-12, 0, -10}, 1.0f}));
+    CHECK_FALSE(kiln::can_see(view, {{0, 12, -10}, 1.0f}));
+    CHECK_FALSE(kiln::can_see(view, {{0, -12, -10}, 1.0f}));
+    CHECK_FALSE(kiln::can_see(view, {{0, 0, 10}, 1.0f}));
+    // Far away it is visible until it is much smaller than a pixel.
+    CHECK(kiln::can_see(view, {{0, 0, -500}, 0.5f}));
+    CHECK_FALSE(kiln::can_see(view, {{0, 0, -5000}, 0.5f}));
+}
+
+TEST_CASE_FIXTURE(Fixture, "something beside the picture still casts its shadow into it") {
+    // A wall that faces the camera, and a sun from the far right that a box stands in front of.
+    const glm::mat4 one(1.0f);
+    scene.instances.push_back(
+        {glm::scale(glm::translate(one, glm::vec3(0, 0, -1)), glm::vec3(10, 10, 0.1f)), kCube, 0});
+    kiln::Light sun;
+    sun.type = kiln::LightType::kDirectional;
+    scene.lights.push_back({sun, glm::vec3(0), glm::normalize(glm::vec3(-3, 0, -1))});
+    const kiln::FloatImage open = draw("hdr");
+    CHECK(at(open, glm::vec3(0, 0, -0.95f)) > 0.01f);
+    scene.instances.push_back(
+        {glm::scale(glm::translate(one, glm::vec3(6, 0, 1.05f)), glm::vec3(0.5f)), kCube, 0});
+    const kiln::FloatImage image = draw("hdr");
+    CHECK(at(image, glm::vec3(0, 0, -0.95f)) == 0.0f);
+    const glm::vec3 beside(-1.5f, 0, -0.95f);
+    CHECK(at(image, beside) == doctest::Approx(at(open, beside)).epsilon(0.01));
+}
+
+TEST_CASE_FIXTURE(Fixture, "particles hide, glow, and stay behind solid things") {
+    const auto particle = [](glm::vec3 position, glm::vec3 color, float opacity) {
+        kiln::Sprite sprite;
+        sprite.position = position;
+        sprite.size = 1.0f;
+        sprite.color = color;
+        sprite.opacity = opacity;
+        return sprite;
+    };
+    const auto center = [&](uint32_t channel) { return draw("hdr").at(kCenter, kCenter, channel); };
+    const auto show = [&](const std::vector<kiln::Sprite>& sprites, float glow) {
+        scene.sprites = {{kiln::ParticleLook::kSpark, "", glow, sprites}};
+        scene.sprite_materials = {0};
+    };
+    scene.environment = glm::vec3(0.5f);
+    const glm::vec3 red(1, 0, 0);
+    const glm::vec3 green(0, 1, 0);
+
+    CHECK(center(0) == doctest::Approx(0.5f).epsilon(0.01));
+    show({particle({0, 0, 0}, red, 1.0f)}, 0.0f);
+    CHECK(center(0) == doctest::Approx(0.5f).epsilon(0.02));
+    CHECK(center(1) < 0.02f);
+    // The closer one wins, in either order.
+    show({particle({0, 0, 0}, red, 1.0f), particle({0, 0, 1}, green, 1.0f)}, 0.0f);
+    CHECK(center(1) > 0.45f);
+    show({particle({0, 0, 1}, green, 1.0f), particle({0, 0, 0}, red, 1.0f)}, 0.0f);
+    CHECK(center(1) > 0.45f);
+    show({particle({0, 0, 0}, red, 1.0f)}, 9.0f);
+    CHECK(center(0) > 5.0f);
+
+    show({particle({0, 0, 0}, red, 1.0f)}, 9.0f);
+    scene.instances.push_back({glm::translate(glm::mat4(1.0f), glm::vec3(0, 0, 1)), kCube, 0});
+    CHECK(center(0) == doctest::Approx(center(1)).epsilon(0.01));
+}
+
+TEST_CASE_FIXTURE(Fixture, "shadows and lamps change the light on smoke") {
+    kiln::Sprite puff;
+    puff.size = 1.5f;
+    puff.seed = 7;
+    scene.sprites = {{kiln::ParticleLook::kSmoke, "", 0.0f, {puff}}};
+    scene.sprite_materials = {0};
+    kiln::Light sun;
+    sun.type = kiln::LightType::kDirectional;
+    scene.lights.push_back({sun, glm::vec3(0), glm::vec3(0, -1, 0)});
+    const float lit = draw("hdr").at(kCenter, kCenter, 0);
+    CHECK(lit > 0.05f);
+    scene.instances.push_back(
+        {glm::scale(glm::translate(glm::mat4(1.0f), glm::vec3(0, 4, 0)), glm::vec3(8, 0.2f, 8)),
+         kCube, 0});
+    CHECK(draw("hdr").at(kCenter, kCenter, 0) < 0.1f * lit);
 }

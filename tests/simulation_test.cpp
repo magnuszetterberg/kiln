@@ -521,3 +521,86 @@ TEST_CASE("wheels follow the ground and turn, and survive changes to the car") {
     for (const kiln::Error& error : game.errors) CHECK(error.message == "");
     CHECK(game.log() == "rest true\nsteered true\nsame true\nwheels 3\nnone nil\n");
 }
+
+TEST_CASE("every copy of a mesh has a collider, turned and sized like the copy") {
+    Game game(
+        R"({"entities": {
+        "posts": {"transform": {"position": [0, 0, -5]},
+                  "mesh": {"source": "cube", "copies": "posts.copies.json"},
+                  "collider": {"size": [1, 1, 1]}},
+        "a": {"script": {"source": "a.lua"}}}})",
+        {{"posts.copies.json", R"({"copies": [[0, 0, 0], [10, 0, 0, 45], [20, 0, 0, 0, 4]]})"},
+         {"a.lua", R"(
+        function update()
+            for x = 0, 25, 5 do
+                local hit = physics.raycast(vec3(x, 0, 5), vec3(0, 0, -1), 50)
+                log(x .. " " .. (hit and string.format("%.2f", hit.distance) or "nothing"))
+            end
+        end)"}});
+    game.run(2);
+    for (const kiln::Error& error : game.errors) FAIL_CHECK(error.message);
+    const std::string log = game.log();
+    CAPTURE(log);
+    CHECK(log.find("0 9.50") != std::string::npos);
+    CHECK(log.find("5 nothing") != std::string::npos);
+    CHECK(log.find("10 9.29") != std::string::npos);
+    CHECK(log.find("20 8.00") != std::string::npos);
+}
+
+TEST_CASE("particles appear, fall, fade, and end") {
+    Game game(R"({"entities": {
+        "a": {"transform": {"position": [0, 10, 0], "rotation": [90, 0, 0]},
+              "script": {"source": "a.lua"},
+              "particles": {"emitting": false, "life": 0.5, "speed": 2, "spread": 0,
+                            "gravity": 1, "size": 1, "end_size": 3, "opacity": 0.8}}}})",
+              {{"a.lua", R"(
+        function start() entity:emit(20) end)"}});
+    game.run(2);
+    CHECK(game.errors.empty());
+    const auto sprites = [&]() -> std::vector<kiln::Sprite> {
+        const auto& batches = game.simulation->world().sprites();
+        return batches.empty() ? std::vector<kiln::Sprite>() : batches[0].sprites;
+    };
+    REQUIRE(sprites().size() == 20);
+    // Straight up at first.
+    CHECK(sprites()[0].position.y > 10.0f);
+    CHECK(sprites()[0].position.x == doctest::Approx(0.0f));
+    const float young = sprites()[0].size;
+    game.run(18);
+    REQUIRE(sprites().size() == 20);
+    CHECK(sprites()[0].size > young);
+    CHECK(sprites()[0].opacity < 0.8f);
+    game.run(20);
+    CHECK(sprites().empty());
+}
+
+TEST_CASE("particles keep coming at their rate, and stay behind when their entity is gone") {
+    Game game(R"({"entities": {
+        "a": {"transform": {}, "script": {"source": "a.lua"},
+              "particles": {"rate": 90, "life": 5, "speed": 0}}}})",
+              {{"a.lua", R"(
+        local age = 0
+        function update()
+            age = age + 1
+            entity.transform.position = vec3(age, 0, 0)
+            if age == 20 then entity:destroy() end
+        end)"}});
+    game.run(19);
+    REQUIRE(game.simulation->world().sprites().size() == 1);
+    // One and a half per tick, spread evenly over the way.
+    const std::vector<kiln::Sprite>& sprites = game.simulation->world().sprites()[0].sprites;
+    REQUIRE(sprites.size() == 28);
+    for (size_t i = 3; i < sprites.size(); ++i) {
+        const float step = sprites[i].position.x - sprites[i - 1].position.x;
+        CHECK(step >= 0.49f);
+        CHECK(step <= 1.01f);
+    }
+    game.run(10);
+    REQUIRE(game.simulation->world().sprites().size() == 1);
+    CHECK(game.simulation->world().sprites()[0].sprites.size() >= 28);
+    CHECK(game.errors.empty());
+}
+
+TEST_CASE("emit needs particles") {
+    CHECK(error_of("function update() entity:emit(3) end").find("particles") != std::string::npos);
+}

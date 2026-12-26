@@ -38,6 +38,9 @@ struct Mesh {
     std::string material;
     bool casts_shadows = true;
     std::string rig;
+    std::string copies;
+    float min_distance = 0.0f;
+    float max_distance = 0.0f;
 };
 
 struct Animator {
@@ -47,6 +50,29 @@ struct Animator {
     bool once = false;
     std::string blend_animation;
     float blend = 0.0f;
+};
+
+enum class ParticleLook { kSmoke, kSpark, kImage };
+
+struct Particles {
+    ParticleLook look = ParticleLook::kSmoke;
+    std::string image;
+    bool emitting = true;
+    float rate = 20.0f;
+    float life = 1.0f;
+    float speed = 1.0f;
+    float spread = 25.0f;
+    float radius = 0.0f;
+    float inherit = 0.0f;
+    float gravity = 0.0f;
+    float drag = 0.0f;
+    float size = 0.3f;
+    float end_size = 1.0f;
+    float stretch = 0.0f;
+    glm::vec3 color{1.0f};
+    glm::vec3 end_color{1.0f};
+    float opacity = 0.5f;
+    float glow = 0.0f;
 };
 
 // Keeps an entity at a bone of its parent.

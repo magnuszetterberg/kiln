@@ -1,5 +1,7 @@
 #include "kiln/assets/asset_cache.h"
 
+#include "kiln/assets/copies.h"
+
 #include <utility>
 
 #include "kiln/core/text.h"
@@ -74,6 +76,19 @@ std::shared_ptr<const Texture> AssetCache::texture(const std::string& path, Text
     return shared(path, textures_[{path, use}], load, errors);
 }
 
+std::shared_ptr<const std::vector<glm::mat4>> AssetCache::copies(const std::string& path,
+                                                                 Errors& errors) {
+    using Places = std::shared_ptr<const std::vector<glm::mat4>>;
+    const auto load = [](const std::filesystem::path& file) -> Result<Places> {
+        Errors problems;
+        auto places = std::make_shared<std::vector<glm::mat4>>();
+        for (const Copy& copy : load_copies(file, problems)) places->push_back(copy.matrix());
+        if (!problems.empty()) return problems.front();
+        return Places(std::move(places));
+    };
+    return shared(path, copies_[path], load, errors);
+}
+
 std::shared_ptr<const Clip> AssetCache::clip(const std::string& path, Errors& errors) {
     return shared(path, clips_[path], load_clip, errors);
 }
@@ -84,6 +99,16 @@ std::shared_ptr<const Sky> AssetCache::sky(const std::string& path, bool separat
         return load_sky(file, separate_sun);
     };
     return shared(path, skies_[{path, separate_sun}], load, errors);
+}
+
+TexturedMaterial AssetCache::image(const std::string& path, Errors& errors) {
+    TexturedMaterial material;
+    material.base_color = glm::vec3(1.0f);
+    material.transparency = Transparency::kFade;
+    material.base_color_texture = path;
+    material.textures[TexturedMaterial::kBaseColor] =
+        texture(path, TextureUse::kColorAlpha, errors);
+    return material;
 }
 
 const AssetCache::LoadedModel* AssetCache::model(const std::string& path, const std::string& rig,

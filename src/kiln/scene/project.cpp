@@ -4,6 +4,7 @@
 #include <string_view>
 
 #include "kiln/assets/clip.h"
+#include "kiln/assets/copies.h"
 #include "kiln/assets/model.h"
 #include "kiln/assets/sky.h"
 #include "kiln/assets/texture.h"
@@ -57,8 +58,25 @@ void check_components(const fs::path& root, const World& world, Entity entity, c
                                         std::string("there is no ") + what + " \"" + path + "\"",
                                         suggest(path, files_with_suffix(root, suffix))));
     };
+    if (const Mesh* mesh = world.get<Mesh>(entity); mesh != nullptr && !mesh->copies.empty()) {
+        check_file(json_of("mesh"), mesh->copies, kCopiesSuffix, "file with copies");
+        if (const RigidBody* body = world.get<RigidBody>(entity);
+            body != nullptr && body->type != BodyType::kStatic) {
+            errors.push_back(document.error(json_of("mesh"), "a mesh with copies cannot move",
+                                            "remove the rigid_body, or use separate entities"));
+        }
+    }
     if (const Mesh* mesh = world.get<Mesh>(entity); mesh != nullptr && !mesh->rig.empty()) {
         check_file(json_of("mesh"), mesh->rig, kRigSuffix, "rig");
+    }
+    if (const Particles* particles = world.get<Particles>(entity)) {
+        const bool needs_image = particles->look == ParticleLook::kImage;
+        if (needs_image &&
+            (particles->image.empty() || !fs::is_regular_file(root / particles->image))) {
+            errors.push_back(document.error(
+                json_of("particles"), "there is no image \"" + particles->image + "\"",
+                suggest(particles->image, files_with_suffix(root, texture_suffixes()))));
+        }
     }
     if (const Animator* animator = world.get<Animator>(entity)) {
         for (const std::string& animation : {animator->animation, animator->blend_animation}) {
@@ -546,6 +564,9 @@ Errors validate_project(const fs::path& root) {
     }
     for (const std::string& path : files_with_suffix(root, kRigSuffix)) {
         load_rig(root / path, errors);
+    }
+    for (const std::string& path : files_with_suffix(root, kCopiesSuffix)) {
+        load_copies(root / path, errors);
     }
     for (const std::string& path : files_with_suffix(root, kAnimationSuffix)) {
         load_animation(root / path, errors);

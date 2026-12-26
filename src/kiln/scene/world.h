@@ -27,6 +27,22 @@ struct Entity {
 
 // All entities and their components. Component pointers are valid until a component of the same
 // type is added or removed.
+// One particle, ready to draw.
+struct Sprite {
+    glm::vec3 position{0.0f};
+    glm::vec3 motion{0.0f};  // how far it is stretched, in meters
+    float size = 0.0f;
+    glm::vec3 color{1.0f};
+    float opacity = 1.0f;
+    uint32_t seed = 0;
+};
+struct SpriteBatch {
+    ParticleLook look = ParticleLook::kSmoke;
+    std::string image;
+    float glow = 0.0f;
+    std::vector<Sprite> sprites;
+};
+
 class World {
 public:
     World();
@@ -60,6 +76,11 @@ public:
     using Pose = std::shared_ptr<const std::vector<glm::mat4>>;
     void set_pose(Entity entity, Pose pose);
     Pose pose(Entity entity) const;
+
+    // Particles to draw. They belong to no entity.
+    void clear_sprites() { sprites_.clear(); }
+    void add_sprites(SpriteBatch batch) { sprites_.push_back(std::move(batch)); }
+    const std::vector<SpriteBatch>& sprites() const { return sprites_; }
 
     // Fails if the parent is the entity itself or one of its descendants.
     bool set_parent(Entity child, Entity parent);
@@ -106,6 +127,7 @@ private:
     }
 
     std::vector<Slot> slots_;
+    std::vector<SpriteBatch> sprites_;
     std::vector<uint32_t> free_;
     uint64_t next_order_ = 0;
     std::map<std::string, Entity> by_name_;

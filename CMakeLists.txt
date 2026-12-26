@@ -27,7 +27,7 @@ set(KILN_SHADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src/kiln/render/shaders)
 set(KILN_SHADER_HEADERS)
 foreach(shader gbuffer.vert gbuffer.frag gbuffer_cutout.frag fullscreen.vert lighting.frag occlusion.frag
         occlusion_blur.frag present.frag temporal.comp reflection_trace.comp reflection_filter.comp
-        bloom_shrink.comp deform.comp bloom_grow.comp probe_blend.comp probe_capture.frag probe_capture.vert
+        bloom_shrink.comp deform.comp particle.vert particle.frag bloom_grow.comp probe_blend.comp probe_capture.frag probe_capture.vert
         probe_clear.frag probe_clear.vert probe_relight.comp shadow.vert shadow_cutout.vert shadow_cutout.frag sky_filter.comp sky_project.comp tonemap.frag transparent.frag transparent_resolve.frag ui.vert ui.frag)
     set(header ${CMAKE_CURRENT_BINARY_DIR}/generated/shaders/${shader}.h)
     string(REPLACE "." "_" variable k_${shader})
@@ -62,6 +62,7 @@ add_library(kiln STATIC
     src/kiln/assets/animation.cpp
     src/kiln/assets/asset_cache.cpp
     src/kiln/assets/clip.cpp
+    src/kiln/assets/copies.cpp
     src/kiln/assets/geometry.cpp
     src/kiln/assets/model.cpp
     src/kiln/assets/sky.cpp
@@ -76,6 +77,7 @@ add_library(kiln STATIC
     src/kiln/core/json.cpp
     src/kiln/core/text.cpp
     src/kiln/render/compute_pass.cpp
+    src/kiln/render/culling.cpp
     src/kiln/render/gpu_device.cpp
     src/kiln/render/image_io.cpp
     src/kiln/platform/window.cpp
@@ -96,6 +98,7 @@ add_library(kiln STATIC
     src/kiln/sim/animations.cpp
     src/kiln/sim/input.cpp
     src/kiln/sim/lua_vec3.cpp
+    src/kiln/sim/particles.cpp
     src/kiln/sim/physics.cpp
     src/kiln/sim/scripts.cpp
     src/kiln/sim/simulation.cpp

@@ -116,6 +116,22 @@ For each feature: what was considered, what was chosen and why, and its known li
 * **Weights for text rigs:** each vertex follows the nearest bones, measured in radii of the bone. Spreading weights as heat over the surface ([Baran and Popović 2007](https://people.csail.mit.edu/ibaran/papers/2007-SIGGRAPH-Pinocchio.pdf)) also works when limbs are close together, but needs clean, closed meshes and a solver
 * **Limits:** at most 4 bones move a vertex. Joints that twist far get thin, as always when matrices are averaged. Animated meshes do not change bounced light
 
+## Culling
+
+* **Considered:** testing on the CPU, or in a compute shader that writes draw commands
+* **Chosen:** the CPU tests the sphere around every instance against the view of the camera and of every shadow map. Each view gets its own list of visible instances, which shares one vertex shader and one buffer with the others. Things smaller than half a pixel, or 1.5 texels of a shadow map, are left out
+* **Why:** the lists are needed on the CPU anyway to group the draws, and 6000 trees with 1000 triangles take 1.1 ms in the G-buffer and 0.7 ms in 4 shadow maps on a GTX 1080
+* **Shadows:** a directional light has no near limit, because something outside the picture and close to the sun can still cast a shadow into it
+* **Limits:** things behind a hill or wall are still drawn. With far more than 10,000 instances, a compute shader is the better choice
+
+## Particles
+
+* **Considered:** simulation on the GPU, which allows millions, and on the CPU. For light: none, light at every pixel, light at every vertex, and images with light from 6 sides ([Unity](https://unity.com/blog/engine-platform/realistic-smoke-with-6-way-lighting-in-vfx-graph)). [Larsson](https://www.cse.chalmers.se/~uffe/xjobb/Robert%20Larsson-Interactive%20Real-Time%20Smoke%20Rendering.pdf) compares ways to light and shadow smoke
+* **Chosen:** simulation on the CPU in the fixed tick, so that runs repeat exactly and tests can read the result. Pictures that face the camera are sorted from far to near, and drawn once over the finished scene
+* **Light:** measured at each corner, with one look at the shadow map. The pixel shader then treats the puff as a lumpy ball that is brighter toward the sun. The shape comes from noise, so no images are needed
+* **Edges:** particles fade out where they would cut through something, and in front of the camera
+* **Limits:** at most 4000 per emitter. Always in front of see-through surfaces, even if they are behind them. They cast no shadows, and leave no trace in motion vectors, so antialiasing blurs fast ones a little
+
 ## Tonemapping
 
 * **Considered:** Khronos PBR Neutral ([specification](https://github.com/KhronosGroup/ToneMapping)), AgX, and GT7 ([SIGGRAPH 2025 course](https://blog.selfshadow.com/publications/s2025-shading-course/pdi/s2025_pbs_pdi_slides.pdf))

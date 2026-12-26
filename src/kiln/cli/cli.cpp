@@ -249,11 +249,21 @@ int run_schema(Context& context) {
          "Entities to copy into scenes, stored in a .prefab.json file. Same layout as a scene, but "
          "only one entity has no parent. That one gets the name of the copy, and the others "
          "become \"copy/name\""}};
+    const Json copies = {
+        {"doc", "Places for a mesh, stored in a .copies.json file and used by \"copies\" of mesh"},
+        {"fields",
+         {{"copies",
+           {{"type", "array"},
+            {"required", true},
+            {"doc",
+             "One [x, y, z, turn, size] for each copy, in the space of the entity. Turn is in "
+             "degrees around Y. Turn and size may be left out"}}}}}};
     print(context, {{"components", std::move(components)},
                     {"formats",
                      {{"project", struct_schema(project_type())},
                       {"scene", scene},
                       {"prefab", prefab},
+                      {"copies", copies},
                       {"material", struct_schema(material_type())},
                       {"rig_bone", struct_schema(rig_bone_type())},
                       {"animation", struct_schema(animation_type())},

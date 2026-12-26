@@ -11,8 +11,9 @@ Simulation::Simulation(std::unique_ptr<World> world, const std::filesystem::path
       input_(settings.actions),
       physics_(*world_, root),
       animations_(*world_, root),
+      particles_(*world_),
       audio_(root, settings.audio_groups),
-      scripts_(*world_, physics_, animations_, audio_, input_, root, seed),
+      scripts_(*world_, physics_, animations_, particles_, audio_, input_, root, seed),
       ui_(settings.width, settings.height),
       dt_(1.0f / static_cast<float>(settings.tick_rate)) {}
 
@@ -25,6 +26,7 @@ void Simulation::step(Errors& errors) {
         scripts_.animate(event, errors);
     }
     for (const Contact& contact : physics_.step(dt_)) scripts_.collide(contact, errors);
+    particles_.update(dt_);
     audio_.update(*world_, errors);
     input_.end_tick();
     ++tick_;

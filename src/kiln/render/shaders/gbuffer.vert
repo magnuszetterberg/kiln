@@ -2,6 +2,7 @@
 #extension GL_GOOGLE_include_directive : require
 #include "frame.glsl"
 #include "geometry.glsl"
+#include "visible.glsl"
 
 layout(location = 0) out vec3 out_normal;
 layout(location = 1) flat out uint out_material;
@@ -12,7 +13,7 @@ layout(location = 5) out vec3 out_previous;     // place in the last frame, befo
 
 void main() {
     const Vertex vertex = vertices[gl_VertexIndex];
-    const Instance instance = instances[gl_InstanceIndex];
+    const Instance instance = instances[visible[gl_InstanceIndex]];
     gl_Position = frame.view_projection * (instance.world * vec4(vertex.position_u.xyz, 1.0));
 
     // The cofactor matrix keeps normals perpendicular under non-uniform and mirrored scale.

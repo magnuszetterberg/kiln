@@ -18,6 +18,7 @@
 #include <Jolt/Physics/Collision/Shape/MeshShape.h>
 #include <Jolt/Physics/Collision/Shape/OffsetCenterOfMassShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
+#include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/Physics/Vehicle/VehicleCollisionTester.h>
 #include <Jolt/Physics/Vehicle/VehicleConstraint.h>
@@ -31,6 +32,7 @@
 #include <tuple>
 #include <utility>
 
+#include "kiln/assets/copies.h"
 #include "kiln/assets/geometry.h"
 #include "kiln/assets/model.h"
 
@@ -210,6 +212,8 @@ struct Physics::Impl {
     std::string mesh_of(Entity entity, const Collider& collider) const;
     const Triangles& triangles(const std::string& source);
     JPH::ShapeRefC make_shape(const Collider& collider, const std::string& mesh, glm::vec3 scale);
+    JPH::ShapeRefC repeat_shape(const Collider& collider, const std::string& mesh, glm::vec3 scale,
+                                const std::string& copies);
     void sync_vehicle(Entity entity, BodyRecord& record);
     void write_wheels(BodyRecord& record);
     void sync_bodies(float dt);
@@ -294,6 +298,24 @@ JPH::ShapeRefC Physics::Impl::make_shape(const Collider& collider, const std::st
         shape = made.Get();
     }
     return shape;
+}
+
+// One shape with the collider at every place of a .copies.json file.
+JPH::ShapeRefC Physics::Impl::repeat_shape(const Collider& collider, const std::string& mesh,
+                                           glm::vec3 scale, const std::string& copies) {
+    Errors errors;
+    JPH::StaticCompoundShapeSettings all;
+    for (const Copy& copy : load_copies(root / copies, errors)) {
+        all.AddShape(to_jolt(copy.position * scale),
+                     JPH::Quat::sRotation(JPH::Vec3::sAxisY(), glm::radians(copy.turn)),
+                     make_shape(collider, mesh, scale * copy.size));
+    }
+    for (const Error& error : errors) messages.push_back(error.message);
+    const JPH::ShapeSettings::ShapeResult made = all.Create();
+    if (made.IsValid()) return made.Get();
+    messages.push_back("the copies in \"" + copies +
+                       "\" have no collider: " + std::string(made.GetError().c_str()));
+    return new JPH::SphereShape(0.05f);
 }
 
 // Makes the vehicle of a body again if any of its parts have changed, and passes on the controls.
@@ -459,6 +481,11 @@ void Physics::Impl::sync_bodies(float dt) {
                                           ? JPH::EMotionType::Kinematic
                                           : JPH::EMotionType::Static;
             JPH::ShapeRefC shape = make_shape(collider, mesh_of(entity, collider), pose.scale);
+            if (const Mesh* mesh = world.get<Mesh>(entity);
+                mesh != nullptr && !mesh->copies.empty()) {
+                shape = repeat_shape(collider, mesh_of(entity, collider), pose.scale, mesh->copies);
+                motion = JPH::EMotionType::Static;
+            }
             if (body.center_of_mass != glm::vec3(0.0f)) {
                 shape = new JPH::OffsetCenterOfMassShape(shape, to_jolt(body.center_of_mass));
             }

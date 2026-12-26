@@ -1,0 +1,48 @@
+#include "kiln/render/culling.h"
+
+namespace kiln {
+namespace {
+
+// The edges of what a projection shows (Gribb and Hartmann 2001). There is no plane for the near
+// end, because shadow maps must keep what is closer to the light.
+std::array<glm::vec4, 5> planes_of(const glm::mat4& m) {
+    const glm::mat4 rows = glm::transpose(m);
+    std::array<glm::vec4, 5> planes = {rows[3] + rows[0], rows[3] - rows[0], rows[3] + rows[1],
+                                       rows[3] - rows[1], rows[2]};
+    for (glm::vec4& plane : planes) {
+        const float length = glm::length(glm::vec3(plane));
+        // A far plane at infinity has no direction, and nothing is behind it.
+        plane = length > 1e-12f ? plane / length : glm::vec4(0, 0, 0, 1);
+    }
+    return planes;
+}
+
+}  // namespace
+
+CullView camera_cull_view(const glm::mat4& view_projection, glm::vec3 eye, float pixel_scale) {
+    constexpr float kSmallestPixels = 0.5f;
+    return {planes_of(view_projection), eye, 0.0f, kSmallestPixels / pixel_scale};
+}
+
+CullView shadow_cull_view(const ShadowView& view) {
+    // Shadows thinner than this many texels would only be noise.
+    constexpr float kSmallestTexels = 1.5f;
+    CullView cull{planes_of(view.view_projection), glm::vec3(0.0f), 0.0f, 0.0f};
+    const bool directional = view.scale.z == 0.0f;
+    if (directional) cull.smallest = view.scale.x * kSmallestTexels;
+    return cull;
+}
+
+bool can_see(const CullView& view, const Sphere& sphere) {
+    for (const glm::vec4& plane : view.planes) {
+        if (glm::dot(glm::vec3(plane), sphere.center) + plane.w < -sphere.radius) return false;
+    }
+    const float width = 2.0f * sphere.radius;
+    if (width < view.smallest) return false;
+    if (view.smallest_by_distance == 0.0f) return true;
+    const glm::vec3 offset = sphere.center - view.eye;
+    const float limit = width / view.smallest_by_distance;
+    return glm::dot(offset, offset) <= limit * limit;
+}
+
+}  // namespace kiln

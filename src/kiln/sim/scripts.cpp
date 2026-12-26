@@ -29,6 +29,7 @@ struct Host {
     World* world = nullptr;
     Physics* physics = nullptr;
     Animations* animations = nullptr;
+    ParticleSystem* particles = nullptr;
     Audio* audio = nullptr;
     const Input* input = nullptr;
     std::filesystem::path root;
@@ -278,6 +279,14 @@ int entity_animate(lua_State* lua) {
     host(lua).animations->restart(entity);
     return 0;
 }
+int entity_emit(lua_State* lua) {
+    const Entity entity = check_entity(lua, 1);
+    if (host(lua).world->get<Particles>(entity) == nullptr) {
+        fail(lua, "the entity has no particles component");
+    }
+    host(lua).particles->emit(entity, static_cast<int>(luaL_checkinteger(lua, 2)));
+    return 0;
+}
 int entity_animation_time(lua_State* lua) {
     lua_pushnumber(lua, static_cast<lua_Number>(host(lua).animations->time(check_entity(lua, 1))));
     return 1;
@@ -405,6 +414,8 @@ constexpr ScriptFunction kEntityMethods[] = {
      "Play an animation from its beginning, even if it is already playing. Fades like setting "
      "animator.animation",
      entity_animate},
+    {"emit", "entity:emit(count)",
+     "Make this many particles at once, also while its particles are not emitting", entity_emit},
     {"animation_time", "entity:animation_time() -> number",
      "Seconds since its animation started or repeated", entity_animation_time},
     {"bone_position", "entity:bone_position(name) -> vec3",
@@ -1065,12 +1076,13 @@ void Scripts::Impl::stop_removed() {
     }
 }
 
-Scripts::Scripts(World& world, Physics& physics, Animations& animations, Audio& audio,
-                 const Input& input, std::filesystem::path root, uint32_t seed)
+Scripts::Scripts(World& world, Physics& physics, Animations& animations, ParticleSystem& particles,
+                 Audio& audio, const Input& input, std::filesystem::path root, uint32_t seed)
     : impl_(std::make_unique<Impl>()) {
     impl_->host.world = &world;
     impl_->host.physics = &physics;
     impl_->host.animations = &animations;
+    impl_->host.particles = &particles;
     impl_->host.audio = &audio;
     impl_->host.input = &input;
     impl_->host.root = root;
