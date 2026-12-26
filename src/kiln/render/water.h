@@ -34,7 +34,8 @@ public:
         nvrhi::ITexture* behind;  // the picture without water
     };
     void bind(const ProbeField& probes, const ProbeField::Resources& around, const Resources& r);
-    void render(nvrhi::ICommandList* commands);
+    // Only draws what is in the area.
+    void render(nvrhi::ICommandList* commands, const nvrhi::Rect& area);
     bool ready() const;
 
 private:

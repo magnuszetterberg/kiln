@@ -100,6 +100,11 @@ looks = [("glaze", {"base_color": [0.55, 0.02, 0.02], "roughness": 0.04}), ("pai
 for i, (name, fields) in enumerate(looks):
     e[f"ball_{i + 1}"] = {"transform": at(X - 1.65 + 1.1 * (i % 4), 2.55 - 0.9 * (i // 4) + 0.33, -4.1, scale=0.66),
                           "mesh": {"source": "sphere", "material": material(name, **fields)}}
+    if "finish" in fields:
+        # The left side of the split picture shows the same without the finish.
+        plain = {key: value for key, value in fields.items() if key in ("base_color", "metallic", "roughness")}
+        e[f"ball_{i + 1}_plain"] = {**e[f"ball_{i + 1}"], "mesh": {"source": "sphere", "material": material(name + "_plain", **plain)}, "compare_side": {"side": "left"}}
+        e[f"ball_{i + 1}"]["compare_side"] = {"side": "right"}
 
 e["shelf_light"] = {"transform": at(X, 3.6, 0.4, [-22, 0, 0]),
                     "light": {"type": "area", "width": 2.4, "height": 0.5, "intensity": 30, "range": 7, "color": [1, 0.93, 0.85]}}
@@ -233,7 +238,7 @@ e["swarm"] = {"transform": at(13.4, 0.15, -3.1, [90, 0, 0]),
 e["motes"] = {"transform": at(0, 2.2, 0),
               "swarm": {"look": "solid", "count": 40000, "fill": True, "box": [44, 4.2, 9], "speed": 0.02, "turbulence": 0.3, "turbulence_size": 1.2,
                         "turbulence_speed": 0.25, "size": 0.002, "color": [1, 0.95, 0.85]}}
-e["camera"] = {"transform": at(0, 1.8, 4.6), "camera": {"fov": 48, "far": 400, "exposure": 0.6}, "auto_exposure": {"strength": 0.6},
+e["camera"] = {"transform": at(0, 1.8, 4.6), "camera": {"fov": 48, "far": 400, "exposure": 0.6}, "auto_exposure": {"strength": 0.6}, "compare": {"split": 0, "angle": 8},
                "film": {"look": "neutral", "vignette": 0.25, "grain": 0.015}, "audio_listener": {}}
 # Its surroundings are drawn live, so visitors see the room behind them in it.
 e["ball_5"]["mirror"] = {"radius": 0.4}
@@ -290,6 +295,7 @@ def toggle(name, parent, text, on):
 
 group("materials")
 slider("turn", "controls_materials", "Turn the shelf light", -45, 45, 20)
+slider("split", "controls_materials", "Left of the line: no finishes", 0, 1, 0)
 group("lights")
 toggle("use_window", "controls_lights", "Area light", True)
 toggle("use_spot", "controls_lights", "Spot light", True)

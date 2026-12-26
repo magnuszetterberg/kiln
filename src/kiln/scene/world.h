@@ -41,6 +41,7 @@ struct SpriteBatch {
     std::string image;
     float glow = 0.0f;
     std::vector<Sprite> sprites;
+    Entity emitter = {};
 };
 
 // All entities and their components. Component pointers are valid until a component of the same
@@ -87,7 +88,7 @@ public:
     void cut() { ++cuts_; }
     uint64_t cuts() const { return cuts_; }
 
-    // Particles to draw. They belong to no entity.
+    // Particles to draw. Their emitters may be gone.
     void clear_sprites() { sprites_.clear(); }
     void add_sprites(SpriteBatch batch) { sprites_.push_back(std::move(batch)); }
     const std::vector<SpriteBatch>& sprites() const { return sprites_; }

@@ -1,0 +1,8 @@
+{
+  "base_color": [0.9, 0.88, 0.85],
+  "metallic": 1,
+  "roughness": 0.06,
+  "shader": "shaders/liquid.glsl",
+  "parameters": {"strength": 0.02},
+  "reach": 0.05
+}

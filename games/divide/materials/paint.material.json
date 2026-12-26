@@ -1,0 +1,7 @@
+{
+  "base_color": [0.42, 0.012, 0.01],
+  "metallic": 0.65,
+  "roughness": 0.38,
+  "finish": "clear_coat",
+  "finish_roughness": 0.03
+}

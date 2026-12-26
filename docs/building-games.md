@@ -1,6 +1,6 @@
 # How to build a game with Kiln
 
-This guide is for an LLM agent. A Kiln game is a folder of text files, and `kiln` is the only tool you need. `games` has complete examples: `showcase` uses every component and script function once, so search it to see how one is used. `blocks` is small. `drone` flies through a real place, `rally` has a car, a landscape, and a co-driver, `brawler` has animated characters and two players on one screen, and `momentum` is a film that plays in the engine, with cuts, lenses, and slow motion. The Kiln package has all but `momentum`, which is too large.
+This guide is for an LLM agent. A Kiln game is a folder of text files, and `kiln` is the only tool you need. `games` has complete examples: `showcase` uses every component and script function once, so search it to see how one is used. `blocks` is small. `drone` flies through a real place, `rally` has a car, a landscape, and a co-driver, `brawler` has animated characters and two players on one screen, `momentum` is a film that plays in the engine, with cuts, lenses, and slow motion, and `divide` is one that compares two versions of each scene. The Kiln package has all but the two films, which are too large.
 
 ## Start
 
@@ -498,6 +498,23 @@ mkfifo film.y4m
 ffmpeg -i film.y4m -c:v libx264 -crf 16 -pix_fmt yuv420p film.mp4 &
 kiln run --headless --film film.y4m --record film.wav
 ```
+
+## Comparing
+
+A line can divide the picture, with something different on each side: a scene before and after a change, two materials, or two settings. Both sides are drawn in every frame, from one game and one place.
+
+```
+"camera": {"camera": {}, "compare": {"split": 0.5, "angle": 8}},
+"old": {"mesh": {"source": "sphere", "material": "materials/old.material.json"}, "compare_side": {"side": "left"}},
+"new": {"mesh": {"source": "sphere", "material": "materials/new.material.json"}, "compare_side": {"side": "right"}}
+```
+
+* `compare_side` also counts for the children of an entity. Everything without it is on both sides, and while `split` is 0, only the right side is drawn
+* Scripts can move the line: `camera.compare.split = 0.7`
+* `left_camera` names an entity whose `camera`, `film`, and `auto_exposure` the left side uses. It looks from the same place, so this compares lenses, exposure, or looks
+* Sounds, physics, and scripts do not know about sides. A thing on both sides with a body needs one body, and two children with a `mesh`
+* A `text` with `{left_ms}` and `{right_ms}` shows what each side takes on the GPU, and `{left_triangles}` and `{right_triangles}` what it draws. `{fps}`, `{right_ms}`, and `{right_triangles}` also work without a split
+* Two sides cost more than one: some work, such as shadow maps, is done for each of them. The rest depends on how much of the picture a side has
 
 ## Speed and quality
 

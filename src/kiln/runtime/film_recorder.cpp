@@ -36,6 +36,7 @@ void FilmRecorder::add(const World& world, Ui& ui, Errors& errors) {
     if (!errors.empty()) return;
     scene.frame_seconds = frame_seconds_;
     renderer_->render(scene);
+    meter_.add(ui, *renderer_, frame_seconds_);
     const Result<Image> image = renderer_->capture("final");
     if (!image.ok()) return errors.push_back(image.error());
     file_ << "FRAME\n" << to_yuv420(image.value());

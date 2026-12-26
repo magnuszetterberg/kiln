@@ -494,6 +494,58 @@ TEST_CASE("the picture has copies at their places, but nothing hidden, too far, 
     CHECK(scene.instances[0].world[0].z == doctest::Approx(-2.0f));
 }
 
+TEST_CASE("a split picture has different things and another camera on the left") {
+    const TempFolder folder;
+    const auto load = [&](const std::string& compare) {
+        REQUIRE_FALSE(kiln::write_file(folder.path / "a.scene.json", R"({"entities": {
+            "camera": {"transform": {"position": [0, 0, 10]}, "camera": {"exposure": 1},
+                       "film": {"grain": 0.5})" + compare + R"(},
+            "old": {"transform": {"position": [5, 0, 0]}, "camera": {"exposure": 2}},
+            "both": {"mesh": {"source": "cube"}},
+            "before": {"compare_side": {"side": "left"}, "light": {"type": "point"}},
+            "part": {"parent": "before", "mesh": {"source": "sphere"}},
+            "sky": {"parent": "before", "environment": {"color": [1, 0, 0]}},
+            "after": {"compare_side": {"side": "right"}, "mesh": {"source": "plane"}}}})"));
+        kiln::Errors errors;
+        auto world = kiln::load_scene(folder.path, folder.path / "a.scene.json", errors);
+        REQUIRE(errors.empty());
+        return world;
+    };
+    kiln::AssetCache assets(folder.path);
+    kiln::Ui ui(100, 100);
+    kiln::Errors errors;
+    const auto seen = [&](const std::string& compare) {
+        return kiln::extract_render_scene(*load(compare), assets, ui, glm::vec2(100), errors);
+    };
+    for (const char* compare : {"", R"(, "compare": {"split": 0})"}) {
+        const kiln::RenderScene plain = seen(compare);
+        CHECK_FALSE(plain.comparison);
+        CHECK(plain.instances.size() == 2);
+        CHECK(plain.lights.empty());
+    }
+    const kiln::RenderScene right =
+        seen(R"(, "compare": {"left_camera": "old", "left_draws_all": true})");
+    REQUIRE(errors.empty());
+    REQUIRE(right.comparison);
+    const kiln::RenderScene& left = *right.comparison->left;
+    CHECK(right.instances.size() == 2);
+    CHECK(right.environment == glm::vec3(0.0f));
+    CHECK(right.camera.exposure == 1.0f);
+    CHECK_FALSE(right.draws_all);
+    CHECK(left.instances.size() == 2);
+    CHECK(left.instances[0].entity != left.instances[1].entity);
+    CHECK(left.lights.size() == 1);
+    CHECK(left.environment.r > 0.0f);
+    CHECK(left.camera.exposure == 2.0f);
+    CHECK_FALSE(left.film);
+    CHECK(left.draws_all);
+    CHECK(left.camera_world == right.camera_world);
+
+    seen(R"(, "compare": {"left_camera": "both"})");
+    REQUIRE(errors.size() == 1);
+    CHECK(errors[0].message.find("both") != std::string::npos);
+}
+
 TEST_CASE("a terrain follows its image at every level of detail") {
     const TempFolder folder;
     const auto write = [&](const std::string& name, const std::string& content) {

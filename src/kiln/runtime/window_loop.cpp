@@ -14,6 +14,7 @@
 #include "kiln/ros/node.h"
 #include "kiln/runtime/debug_overlay.h"
 #include "kiln/runtime/session.h"
+#include "kiln/runtime/work_meter.h"
 
 namespace kiln {
 namespace {
@@ -63,6 +64,7 @@ void run_in_window(Simulation& simulation, const ProjectSettings& settings,
         return std::chrono::duration<double, std::milli>(Clock::now() - start).count();
     };
     std::unique_ptr<Renderer> renderer;
+    WorkMeter meter;
     Window::Size rendered_size;
     const Seconds tick_length(1.0 / settings.tick_rate);
     // After a long pause, such as the window being dragged, the game slows down instead of jumping.
@@ -165,6 +167,7 @@ void run_in_window(Simulation& simulation, const ProjectSettings& settings,
                 scene, simulation.ui(), passed, times, [&] { return renderer->timings(); }, errors);
         }
         renderer->render(scene);
+        meter.add(simulation.ui(), *renderer, passed);
         times.render = milliseconds_since(drawing);
         if (auto error = presenter.value()->present(renderer->final_image())) {
             errors.push_back(*error);

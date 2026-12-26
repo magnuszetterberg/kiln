@@ -22,37 +22,62 @@ void RenderScene::set_atmosphere(const Atmosphere& settings) {
     }
 }
 
-RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui, glm::vec2 screen,
-                                 Errors& errors) {
-    RenderScene scene;
-    const Entity camera = main_camera(world);
-    if (!world.alive(camera)) {
-        errors.push_back({"the scene has no camera", "add a camera component to an entity"});
-        return scene;
+namespace {
+
+// What can be seen on one side of the picture.
+class Shown {
+public:
+    Shown(const World& world, PictureSide side)
+        : world_(world), side_(side), has_sides_(!world.with<CompareSide>().empty()) {}
+
+    bool operator()(Entity entity) const {
+        for (; has_sides_ && world_.alive(entity); entity = world_.parent(entity)) {
+            const CompareSide* const only = world_.get<CompareSide>(entity);
+            if (only != nullptr && only->side != side_) return false;
+        }
+        return true;
     }
-    scene.camera = *world.get<Camera>(camera);
-    scene.camera_world = world.world_matrix(camera);
+    template <typename T>
+    std::vector<Entity> with() const {
+        std::vector<Entity> found = world_.with<T>();
+        std::erase_if(found, [&](Entity entity) { return !(*this)(entity); });
+        return found;
+    }
+
+private:
+    const World& world_;
+    PictureSide side_;
+    bool has_sides_;
+};
+
+// Everything but the UI. The settings of the camera are those of the lens.
+RenderScene extract_side(const World& world, AssetCache& assets, PictureSide side, Entity lens,
+                         const glm::mat4& camera_world, Errors& errors) {
+    const Shown shown(world, side);
+    RenderScene scene;
+    scene.camera = *world.get<Camera>(lens);
+    scene.camera_world = camera_world;
     scene.time = world.time();
     scene.cut = world.cuts();
-    if (const AutoExposure* found = world.get<AutoExposure>(camera)) scene.auto_exposure = *found;
-    if (const Film* film = world.get<Film>(camera)) {
+    if (const AutoExposure* found = world.get<AutoExposure>(lens)) scene.auto_exposure = *found;
+    if (const Film* film = world.get<Film>(lens)) {
         scene.film = *film;
         if (!film->shader.empty()) scene.picture_shader = assets.shader(film->shader, errors);
         if (scene.picture_shader) {
             scene.picture_values = scene.picture_shader->values(film->parameters);
         }
     }
-    const std::vector<Entity> mirrors = world.with<Mirror>();
+    const std::vector<Entity> mirrors = shown.with<Mirror>();
     for (const Entity entity : mirrors) {
         const Mirror& mirror = *world.get<Mirror>(entity);
         scene.mirrors.push_back(
             {glm::vec3(world.world_matrix(entity)[3]), mirror.radius, mirror.resolution});
     }
-    for (const Entity entity : world.with<Water>()) {
+    for (const Entity entity : shown.with<Water>()) {
         scene.waters.push_back(
             {water_place(world.world_matrix(entity)), *world.get<Water>(entity)});
     }
-    for (const Entity entity : world.with<Swarm>()) {
+    for (const Entity entity : shown.with<Swarm>()) {
         scene.swarms.push_back({world.world_matrix(entity), *world.get<Swarm>(entity)});
     }
     const auto mirror_of = [&](Entity entity) {
@@ -63,8 +88,8 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
         return -1;
     };
 
-    const std::vector<Entity> atmospheres = world.with<Atmosphere>();
-    if (const std::vector<Entity> found = world.with<Environment>(); !found.empty()) {
+    const std::vector<Entity> atmospheres = shown.with<Atmosphere>();
+    if (const std::vector<Entity> found = shown.with<Environment>(); !found.empty()) {
         const Environment& environment = *world.get<Environment>(found.front());
         scene.environment = environment.color * environment.intensity;
         scene.occlusion_radius = environment.occlusion_radius;
@@ -87,20 +112,20 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
     }
 
     if (!atmospheres.empty()) {
-        if (world.with<Environment>().empty()) {
+        if (shown.with<Environment>().empty()) {
             scene.environment = glm::vec3(1.0f);
             scene.occlusion_radius = Environment().occlusion_radius;
         }
         scene.set_atmosphere(*world.get<Atmosphere>(atmospheres.front()));
     }
 
-    for (const Entity entity : world.with<LightProbes>()) {
+    for (const Entity entity : shown.with<LightProbes>()) {
         const LightProbes& probes = *world.get<LightProbes>(entity);
         const glm::vec3 center(world.world_matrix(entity)[3]);
         scene.probes.push_back({center, probes.size, probes.spacing});
     }
 
-    if (const std::vector<Entity> found = world.with<Fog>(); !found.empty()) {
+    if (const std::vector<Entity> found = shown.with<Fog>(); !found.empty()) {
         scene.fog = *world.get<Fog>(found.front());
         scene.fog.height += world.world_matrix(found.front())[3].y;
     }
@@ -115,7 +140,7 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
     };
     // Models are used once all are loaded, because loading one can move the others in meshes().
     std::map<std::pair<std::string, std::string>, const AssetCache::LoadedModel*> models;
-    for (const Entity entity : world.with<Mesh>()) {
+    for (const Entity entity : shown.with<Mesh>()) {
         const Mesh& mesh = *world.get<Mesh>(entity);
         add_material(mesh.material);
         const std::pair source(mesh.source, mesh.rig);
@@ -134,7 +159,7 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
 
     const std::vector<std::string>& builtin = builtin_meshes();
     std::map<const AssetCache::LoadedModel*, uint32_t> model_materials;
-    for (const Entity entity : world.with<Mesh>()) {
+    for (const Entity entity : shown.with<Mesh>()) {
         const Mesh& mesh = *world.get<Mesh>(entity);
         // Its files were loaded above all the same, so that showing it later causes no pause.
         if (!mesh.visible) continue;
@@ -210,7 +235,7 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
         }
     }
 
-    std::vector<Entity> decals = world.with<Decal>();
+    std::vector<Entity> decals = shown.with<Decal>();
     std::stable_sort(decals.begin(), decals.end(), [&](Entity a, Entity b) {
         return world.get<Decal>(a)->order < world.get<Decal>(b)->order;
     });
@@ -221,7 +246,7 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
                                 add_material(decal.material), decal.opacity, decal.angle});
     }
 
-    for (const Entity entity : world.with<Light>()) {
+    for (const Entity entity : shown.with<Light>()) {
         const Light& light = *world.get<Light>(entity);
         // A light that is off must not cost anything, least of all its shadows.
         if (light.intensity == 0.0f || light.color == glm::vec3(0.0f)) continue;
@@ -229,10 +254,11 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
         scene.lights.push_back({light, glm::vec3(matrix[3]), -glm::normalize(glm::vec3(matrix[2])),
                                 glm::normalize(glm::vec3(matrix[0]))});
     }
-    scene.sprites = world.sprites();
-    for (SpriteBatch& batch : scene.sprites) {
+    for (SpriteBatch batch : world.sprites()) {
+        if (!shown(batch.emitter)) continue;
         for (Sprite& sprite : batch.sprites)
             sprite.position -= sprite.step * (1.0f - world.blend());
+        scene.sprites.push_back(std::move(batch));
     }
     std::map<std::string, uint32_t> images = {{"", 0}};
     for (const SpriteBatch& batch : scene.sprites) {
@@ -241,19 +267,48 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
         if (added) scene.materials.push_back(assets.image(batch.image, errors));
         scene.sprite_materials.push_back(image->second);
     }
+    return scene;
+}
+
+void add_ui(RenderScene& scene, const World& world, AssetCache& assets, Ui& ui, glm::vec2 screen,
+            Errors& errors) {
     ui.set_screen(screen);
     std::vector<std::string> ui_images;
     scene.ui = ui.draw(world, ui_images, errors);
-    for (const std::string& path : ui_images) {
-        const auto [image, added] =
-            images.try_emplace(path, static_cast<uint32_t>(scene.materials.size()));
-        if (added) scene.materials.push_back(assets.image(path, errors));
-    }
+    const size_t first = scene.materials.size();
+    for (const std::string& path : ui_images) scene.materials.push_back(assets.image(path, errors));
     for (UiQuad& quad : scene.ui) {
-        if (quad.kind != UiQuad::kImage) continue;
-        quad.image = static_cast<float>(images.at(ui_images[static_cast<size_t>(quad.image)]));
+        if (quad.kind == UiQuad::kImage) quad.image += static_cast<float>(first);
     }
     scene.glyphs = &ui.atlas();
+}
+
+}  // namespace
+
+RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui, glm::vec2 screen,
+                                 Errors& errors) {
+    const Entity camera = main_camera(world);
+    if (!world.alive(camera)) {
+        errors.push_back({"the scene has no camera", "add a camera component to an entity"});
+        return {};
+    }
+    const glm::mat4 place = world.world_matrix(camera);
+    RenderScene scene = extract_side(world, assets, PictureSide::kRight, camera, place, errors);
+    const Compare* const compare = world.get<Compare>(camera);
+    if (compare != nullptr && compare->split > 0.0f) {
+        Entity lens = camera;
+        if (!compare->left_camera.empty()) lens = world.find(compare->left_camera);
+        if (world.get<Camera>(lens) == nullptr) {
+            errors.push_back({"compare: there is no camera \"" + compare->left_camera + "\"",
+                              "left_camera must be the name of an entity with a camera"});
+            return scene;
+        }
+        auto left = std::make_shared<RenderScene>(
+            extract_side(world, assets, PictureSide::kLeft, lens, place, errors));
+        left->draws_all = compare->left_draws_all;
+        scene.comparison = {*compare, std::move(left)};
+    }
+    add_ui(scene, world, assets, ui, screen, errors);
     return scene;
 }
 

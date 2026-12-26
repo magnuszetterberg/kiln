@@ -1043,6 +1043,24 @@ TEST_CASE_FIXTURE(Fixture, "light bounces in a room, and the sky does not leak i
     CHECK(open.at(kCenter, kCenter, 2) < 0.8f);
 }
 
+TEST_CASE_FIXTURE(Fixture, "light probes rest while lamps move far away from them") {
+    scene.probes = {{glm::vec3(0.0f), glm::vec3(2.0f), 1.0f}};
+    scene.materials.resize(1);
+    scene.instances.push_back({glm::mat4(1.0f), kCube, 0});
+    kiln::Light light;
+    light.type = kiln::LightType::kPoint;
+    light.range = 5.0f;
+    scene.lights = {{light, glm::vec3(0, 0, 3)}, {light, glm::vec3(100, 0, 0)}};
+    draw("hdr");
+    REQUIRE(renderer->settled());
+    scene.lights[1].position.x = 101.0f;
+    renderer->render(scene);
+    CHECK(renderer->settled());
+    scene.lights[0].position.x = 1.0f;
+    renderer->render(scene);
+    CHECK_FALSE(renderer->settled());
+}
+
 // Light that changes from one probe to the next must not show where cells or boxes end. The camera
 // looks at a partition next to shelves, where many probes have no clear view.
 TEST_CASE_FIXTURE(Fixture, "bounced light has no edges between probes, or where boxes meet") {
@@ -1462,6 +1480,89 @@ TEST_CASE_FIXTURE(Fixture, "shadows and lamps change the light on smoke") {
         {glm::scale(glm::translate(glm::mat4(1.0f), glm::vec3(0, 4, 0)), glm::vec3(8, 0.2f, 8)),
          kCube, 0});
     CHECK(draw("hdr").at(kCenter, kCenter, 0) < 0.1f * lit);
+}
+
+TEST_CASE_FIXTURE(Fixture, "a split picture shows on each side what it shows alone") {
+    scene.materials[0].emissive = glm::vec3(0.5f, 0.0f, 0.0f);
+    scene.environment = glm::vec3(0.3f);
+    scene.camera.bloom = 0.0f;
+    add_shadow_scene(scene);
+    auto other = std::make_shared<kiln::RenderScene>(scene);
+    other->materials[0].emissive = glm::vec3(0.0f, 0.5f, 0.0f);
+    other->instances[1].world =
+        glm::translate(glm::mat4(1.0f), glm::vec3(-0.6f, 0.2f, 0)) * glm::mat4(glm::mat3(0.3f));
+    for (const bool smooth : {false, true}) {
+        CAPTURE(smooth);
+        const kiln::RendererOptions options{.antialiasing = smooth};
+        recreate(options);
+        scene.comparison.reset();
+        const kiln::FloatImage right = still("final");
+        const kiln::FloatImage left = [&] {
+            renderer->render_still(*other);
+            return kiln::to_float(renderer->capture("final").value()).value();
+        }();
+        recreate(options);
+        kiln::Compare settings;
+        settings.angle = 20.0f;
+        settings.line = 2.0f;
+        settings.line_color = glm::vec3(0.0f, 0.0f, 1.0f);
+        scene.comparison = {settings, other};
+        // A person sees the first line after some pictures with the line elsewhere.
+        for (const float split : {0.2f, 0.5f}) {
+            scene.comparison->settings.split = split;
+            for (int frame = 0; frame < 3; ++frame) renderer->render(scene);
+        }
+        const kiln::FloatImage both = still("final");
+        for (const uint32_t y : {4u, kCenter, kSize - 5}) {
+            CAPTURE(y);
+            // It leans to the right at the bottom.
+            const float down = static_cast<float>(y) + 0.5f - 0.5f * static_cast<float>(kSize);
+            const float line =
+                0.5f * static_cast<float>(kSize) + down * std::tan(glm::radians(settings.angle));
+            bool found = false;
+            for (uint32_t x = 0; x < kSize; ++x) {
+                CAPTURE(x);
+                const float away = static_cast<float>(x) + 0.5f - line;
+                if (std::abs(away) < 0.5f) {
+                    CHECK(both.at(x, y, 2) > 0.6f);
+                    found = true;
+                }
+                if (std::abs(away) < 2.5f) continue;
+                const kiln::FloatImage& alone = away < 0.0f ? left : right;
+                for (uint32_t channel = 0; channel < 3; ++channel) {
+                    CHECK(both.at(x, y, channel) ==
+                          doctest::Approx(alone.at(x, y, channel)).epsilon(0.02));
+                }
+            }
+            CHECK(found);
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "each side of a split picture says how much work it was") {
+    scene.instances.push_back(
+        {glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.0f, -40.0f)), kSphere, 0});
+    const uint32_t alone = [&] {
+        renderer->render(scene);
+        return renderer->shown_triangles();
+    }();
+    CHECK(renderer->work()[0].triangles == 0);
+    CHECK(renderer->work()[1].triangles == alone);
+
+    auto other = std::make_shared<kiln::RenderScene>(scene);
+    other->draws_all = true;
+    scene.comparison = {kiln::Compare(), other};
+    for (int frame = 0; frame < 5; ++frame) renderer->render(scene);
+    const std::array<kiln::SideWork, 2> work = renderer->work();
+    CHECK(work[1].triangles == alone);
+    CHECK(work[0].triangles > 2 * alone);
+    CHECK(renderer->shown_triangles() == work[0].triangles + work[1].triangles);
+    CHECK(work[0].gpu_ms > 0.0f);
+    CHECK(work[1].gpu_ms > 0.0f);
+
+    scene.comparison.reset();
+    renderer->render(scene);
+    CHECK(renderer->work()[0].triangles == 0);
 }
 
 TEST_CASE_FIXTURE(Fixture, "UI shows images, tinted and turned") {

@@ -68,6 +68,8 @@ struct FrameConstants {
     CustomShader::Values picture_parameters;
     SkyPainter::Constants sky_painter;
     glm::vec4 mirror;
+    glm::vec4 seen;
+    glm::vec4 compare_line;
 };
 struct GpuInstance {
     glm::mat4 world;
@@ -229,7 +231,8 @@ struct Pass {
     nvrhi::BindingSetHandle bindings;
     nvrhi::GraphicsPipelineHandle pipeline;
     nvrhi::FramebufferHandle framebuffer;
-    nvrhi::TimerQueryHandle timer;
+    // One for each frame that the GPU may still be busy with.
+    std::array<nvrhi::TimerQueryHandle, ExposureMeter::kFrames> timers;
     float cpu_ms = 0.0f;
 };
 
@@ -351,6 +354,19 @@ float perspective_distance(float depth, float near_plane, float far_plane) {
     return near_plane * far_plane / (near_plane + depth * (far_plane - near_plane));
 }
 
+// Whether light probes have to follow what a light does. What it shines on can look so small from
+// all of them that its bounces are too weak to see.
+bool matters_to(const std::vector<RenderScene::ProbeVolume>& volumes,
+                const RenderScene::LightSource& source) {
+    constexpr float kSmallest = 0.12f;  // reach by distance
+    if (source.light.type == LightType::kDirectional) return true;
+    return std::any_of(volumes.begin(), volumes.end(), [&](const auto& volume) {
+        const glm::vec3 nearest = glm::clamp(source.position, volume.center - volume.size * 0.5f,
+                                             volume.center + volume.size * 0.5f);
+        return source.light.range > kSmallest * glm::distance(source.position, nearest);
+    });
+}
+
 }  // namespace
 
 struct Renderer::Impl {
@@ -427,7 +443,20 @@ struct Renderer::Impl {
         meter.forget();
         auto_exposure.reset();
     }
+    // Forgets even more, and does a lot in each frame until the picture is settled.
+    void begin_still() {
+        start_over();
+        shadow_atlas->clear();
+        still_frames = 0;
+        hurry = true;
+    }
     void draw_fullscreen(PassIndex index);
+    // The part of a target of this size that is seen.
+    nvrhi::Rect seen_area(uint32_t across, uint32_t down) const {
+        const float whole = static_cast<float>(across);
+        return {static_cast<int>(std::floor(seen_part.x * whole)),
+                static_cast<int>(std::ceil(seen_part.y * whole)), 0, static_cast<int>(down)};
+    }
     void upload_glyphs(const GlyphAtlas& atlas);
     void draw_quads(PassIndex index, uint32_t count);
     nvrhi::GraphicsState pass_state(PassIndex index) const;
@@ -516,6 +545,13 @@ struct Renderer::Impl {
     std::unique_ptr<LightShafts> shafts;
     bool has_shafts = false;
     uint64_t cut = 0;
+    // Draws the left side of a scene that is compared with another one, as if it were alone.
+    std::unique_ptr<Renderer> left;
+    bool left_is_new = false;
+    uint64_t left_drawn = 0;  // how many frames there were when it was last used
+    bool shows_left = false;
+    glm::vec2 seen_part{0.0f, 1.0f};  // from and to, as shares of the width
+    float gpu_ms = 0.0f;              // of a few frames ago
     float bloom_strength = 0.0f;
     std::unordered_map<uint64_t, glm::mat4> previous_worlds;  // by instance id
     glm::mat4 previous_view_projection{1.0f};
@@ -958,7 +994,7 @@ void Renderer::Impl::make_passes() {
         {},
         {},
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1),
-         Item::Texture_SRV(2), Item::Sampler(0)},
+         Item::Texture_SRV(2), Item::Texture_SRV(3), Item::Sampler(0)},
         {Item::VolatileConstantBuffer(0), Item::StructuredBuffer_SRV(0), Item::Texture_SRV(1),
          Item::StructuredBuffer_SRV(2), Item::Sampler(0)},
     };
@@ -1024,7 +1060,7 @@ void Renderer::Impl::make_passes() {
 
     for (int i = 0; i < kPassCount; ++i) {
         Pass& pass = passes[i];
-        pass.timer = rhi->createTimerQuery();
+        for (nvrhi::TimerQueryHandle& timer : pass.timers) timer = rhi->createTimerQuery();
         if (!is_drawn_here(i)) continue;
         nvrhi::BindingLayoutDesc layout;
         layout.visibility = nvrhi::ShaderType::AllGraphics;
@@ -1303,6 +1339,7 @@ void Renderer::Impl::bind() {
         {},
         {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, lens.result()),
          Item::Texture_SRV(1, bloom.result()), Item::Texture_SRV(2, depth),
+         Item::Texture_SRV(3, left ? left->final_image() : no_reflections.Get()),
          Item::Sampler(0, bloom.sampler())},
         {Item::ConstantBuffer(0, frame_buffer), Item::StructuredBuffer_SRV(0, quads.handle),
          Item::Texture_SRV(1, glyphs), Item::StructuredBuffer_SRV(2, materials.handle),
@@ -1408,6 +1445,13 @@ FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
         const RenderScene::MirrorPlace& place = scene.mirrors[static_cast<size_t>(shown_mirror)];
         frame.mirror = glm::vec4(place.position, place.radius);
     }
+    frame.seen = glm::vec4(seen_part, -1.0f, 0.0f);
+    if (shows_left) {
+        const Compare& compare = scene.comparison->settings;
+        frame.seen.z = compare.split;
+        frame.seen.w = std::tan(glm::radians(compare.angle));
+        frame.compare_line = glm::vec4(compare.line_color, 0.5f * compare.line);
+    }
     frame.inverse_view_projection = glm::inverse(frame.view_projection);
     frame.camera_position = scene.camera_world[3];
     frame.environment = glm::vec4(scene.environment, 0.0f);
@@ -1475,7 +1519,7 @@ void Renderer::Impl::run_deform(const std::vector<DeformJob>& jobs,
 }
 
 void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
-    bool replaced = sky_changed;
+    bool replaced = std::exchange(left_is_new, false) || sky_changed;
     if (meshes.empty() || uploaded_meshes != scene.meshes) {
         upload_meshes(scene.meshes, 0);
         replaced = true;
@@ -1623,7 +1667,8 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     const auto level_of = [&](const MeshRange& mesh, const Sphere& sphere, float scale) {
         const float away =
             glm::distance(sphere.center, glm::vec3(scene.camera_world[3])) - sphere.radius;
-        const float allowed = options.level_error * away / (pixels_at_one_meter * scale);
+        const float error = scene.draws_all ? 0.0f : options.level_error;
+        const float allowed = error * away / (pixels_at_one_meter * scale);
         return static_cast<uint8_t>(level_for(mesh.levels, allowed));
     };
     for (const RenderScene::Instance& instance : sorted) {
@@ -1700,7 +1745,8 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     }
     std::vector<HiddenCulling::Candidate> candidates;
     // A still picture must not depend on the order in which the GPU finds things.
-    if (!hurry && shown_meshes.triangles >= options.hidden_culling_from && !arguments.empty()) {
+    if (!hurry && !scene.draws_all && shown_meshes.triangles >= options.hidden_culling_from &&
+        !arguments.empty()) {
         candidates.reserve(visible_instances.size());
         const size_t see_through = DrawKind{kSeeThrough}.index();
         for (const DrawBatch& batch : camera_draws) {
@@ -1848,6 +1894,8 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         append_bytes(shapes, gpu_materials);
         append_bytes(shapes, mesh_version);
         for (const RenderScene::LightSource& source : scene.lights) {
+            // In a hurry, the result must not depend on what came before.
+            if (!hurry && !matters_to(probe_volumes, source)) continue;
             const Light& l = source.light;
             for (const float value :
                  {static_cast<float>(l.type), l.color.r, l.color.g, l.color.b, l.intensity, l.range,
@@ -2018,13 +2066,16 @@ nvrhi::GraphicsState Renderer::Impl::pass_state(PassIndex index) const {
     if (index == kTonemap || index == kUi) {
         const glm::vec2 low(corner);
         const glm::vec2 high = low + glm::vec2(output_width, output_height);
-        state.viewport.addViewportAndScissorRect(
-            nvrhi::Viewport(low.x, high.x, low.y, high.y, 0.0f, 1.0f));
+        state.viewport.addViewport(nvrhi::Viewport(low.x, high.x, low.y, high.y, 0.0f, 1.0f));
+        // The right side adds the left one, and its UI is on both.
+        state.viewport.addScissorRect({static_cast<int>(low.x), static_cast<int>(high.x),
+                                       static_cast<int>(low.y), static_cast<int>(high.y)});
         return state;
     }
     const nvrhi::FramebufferInfoEx& size = pass.framebuffer->getFramebufferInfo();
-    state.viewport.addViewportAndScissorRect(
+    state.viewport.addViewport(
         nvrhi::Viewport(static_cast<float>(size.width), static_cast<float>(size.height)));
+    state.viewport.addScissorRect(seen_area(size.width, size.height));
     return state;
 }
 
@@ -2208,7 +2259,38 @@ Result<std::unique_ptr<Renderer>> Renderer::create(GpuDevice& device, uint32_t w
 }
 
 void Renderer::render(const RenderScene& scene) {
+    render_part(scene, render_left(scene));
+    impl_->left_drawn = impl_->frame_number;
+}
+
+glm::vec2 Renderer::render_left(const RenderScene& scene) {
     Impl& r = *impl_;
+    r.shows_left = false;
+    if (!scene.comparison) return {0.0f, 1.0f};
+    if (!r.left) {
+        auto made = create(r.gpu, r.screen.x, r.screen.y, r.options);
+        // This one was made in the same way, so there is only too little memory for two.
+        if (!made.ok()) return {0.0f, 1.0f};
+        r.left = std::move(made.value());
+        r.left_is_new = true;
+        if (r.hurry) r.left->impl_->begin_still();
+    } else if (r.left_drawn != r.frame_number) {
+        r.left->impl_->start_over();
+    }
+    r.shows_left = true;
+    const Compare& compare = scene.comparison->settings;
+    const float across = static_cast<float>(r.output_width);
+    const float lean = 0.5f * std::abs(std::tan(glm::radians(compare.angle))) *
+                       static_cast<float>(r.output_height) / across;
+    // Blur and filters look at what is next to a pixel.
+    const float more = lean + std::max(0.025f, 16.0f / across);
+    r.left->render_part(*scene.comparison->left, {0.0f, std::min(compare.split + more, 1.0f)});
+    return {std::max(compare.split - more, 0.0f), 1.0f};
+}
+
+void Renderer::render_part(const RenderScene& scene, glm::vec2 seen) {
+    Impl& r = *impl_;
+    r.seen_part = seen;
     if (scene.cut != r.cut) {
         r.cut = scene.cut;
         r.start_over();
@@ -2230,6 +2312,12 @@ void Renderer::draw(const RenderScene& scene) {
     // Returns at once if the query was never used.
     r.rhi->waitEventQuery(finished);
     r.rhi->resetEventQuery(finished);
+    const size_t slot = r.frame_number % r.frames_in_flight.size();
+    if (r.frame_number >= r.frames_in_flight.size()) {
+        float seconds = 0.0f;
+        for (const Pass& pass : r.passes) seconds += r.rhi->getTimerQueryTime(pass.timers[slot]);
+        r.gpu_ms = seconds * 1000.0f;
+    }
     r.commands->open();
     if (r.frame_number == 0) {
         r.commands->clearTextureFloat(r.no_reflections, nvrhi::AllSubresources, nvrhi::Color(0.0f));
@@ -2252,9 +2340,9 @@ void Renderer::draw(const RenderScene& scene) {
     for (int i = 0; i < kPassCount; ++i) {
         const PassIndex index = static_cast<PassIndex>(i);
         const auto start = std::chrono::steady_clock::now();
-        r.rhi->resetTimerQuery(r.passes[i].timer);
+        r.rhi->resetTimerQuery(r.passes[i].timers[slot]);
         r.commands->beginMarker(kPassNames[i]);
-        r.commands->beginTimerQuery(r.passes[i].timer);
+        r.commands->beginTimerQuery(r.passes[i].timers[slot]);
         if (index == kGbuffer) {
             r.draw_meshes();
             if (r.swarms)
@@ -2292,13 +2380,13 @@ void Renderer::draw(const RenderScene& scene) {
         } else if (index == kPictureCopy) {
             if (r.needs_copy || r.shows_water()) r.picture_copy->run(r.commands, r.hdr);
         } else if (index == kWater) {
-            if (r.shows_water()) r.water->render(r.commands);
+            if (r.shows_water()) r.water->render(r.commands, r.seen_area(r.width, r.height));
             // For glass in front of the water.
             if (r.shows_water() && r.needs_copy) r.picture_copy->run(r.commands, r.hdr);
         } else if (r.options.occlusion || (index != kOcclusion && index != kOcclusionBlur)) {
             r.draw_fullscreen(index);
         }
-        r.commands->endTimerQuery(r.passes[i].timer);
+        r.commands->endTimerQuery(r.passes[i].timers[slot]);
         r.commands->endMarker();
         r.passes[i].cpu_ms = milliseconds_since(start);
     }
@@ -2311,14 +2399,13 @@ void Renderer::draw(const RenderScene& scene) {
 }
 
 void Renderer::render_still(const RenderScene& scene) {
-    impl_->start_over();
-    impl_->shadow_atlas->clear();
-    impl_->still_frames = 0;
-    impl_->hurry = true;
+    impl_->begin_still();
+    if (impl_->left) impl_->left->impl_->begin_still();
     do {
         render(scene);
-    } while (!settled());
+    } while (!settled() || (impl_->shows_left && !impl_->left->settled()));
     impl_->hurry = false;
+    if (impl_->left) impl_->left->impl_->hurry = false;
 }
 
 bool Renderer::settled() const {
@@ -2326,8 +2413,16 @@ bool Renderer::settled() const {
     return impl_->still_frames >= needed;
 }
 
+std::array<SideWork, 2> Renderer::work() const {
+    std::array<SideWork, 2> sides{};
+    sides[1] = {impl_->gpu_ms, impl_->shown_meshes.triangles};
+    if (impl_->shows_left) sides[0] = impl_->left->work()[1];
+    return sides;
+}
+
 uint32_t Renderer::shown_triangles() const {
-    return impl_->shown_meshes.triangles;
+    const std::array<SideWork, 2> sides = work();
+    return sides[0].triangles + sides[1].triangles;
 }
 
 nvrhi::ITexture* Renderer::final_image() const {
@@ -2376,8 +2471,17 @@ std::vector<PassTiming> Renderer::timings() {
     impl_->rhi->waitForIdle();
     std::vector<PassTiming> list;
     for (int i = 0; i < kPassCount; ++i) {
-        const float seconds = impl_->rhi->getTimerQueryTime(impl_->passes[i].timer);
-        list.push_back({kPassNames[i], seconds * 1000.0f, impl_->passes[i].cpu_ms});
+        const Pass& pass = impl_->passes[i];
+        const size_t slot = (impl_->frame_number - 1) % pass.timers.size();
+        const float seconds = impl_->rhi->getTimerQueryTime(pass.timers[slot]);
+        list.push_back({kPassNames[i], seconds * 1000.0f, pass.cpu_ms});
+    }
+    if (impl_->shows_left) {
+        const std::vector<PassTiming> left = impl_->left->timings();
+        for (size_t i = 0; i < list.size(); ++i) {
+            list[i].gpu_ms += left[i].gpu_ms;
+            list[i].cpu_ms += left[i].cpu_ms;
+        }
     }
     return list;
 }

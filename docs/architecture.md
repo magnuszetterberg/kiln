@@ -52,6 +52,8 @@ While a material in the scene has a `finish`, `gbuffer` and `lighting` use other
 
 Shaders of games are functions that `CustomShader` puts into `gbuffer`, `shadows`, `transparent`, and `tonemap`. `Renderer` makes these pipelines when they are first needed.
 
+For a camera with `compare`, `extract_render_scene` makes a second scene with what is on the left. A second `Renderer` inside the first one draws it, with its own history, probes, and shadow maps. Each side only draws its part of the screen (`seen_part`), and `tonemap` puts both together.
+
 All of them have the size of the picture. If `picture_aspect` leaves bars, only the last two draw into the larger target that the window shows.
 
 The window loop runs ticks at the fixed rate and draws as often as the display wants. Between two ticks, things are drawn between their places.

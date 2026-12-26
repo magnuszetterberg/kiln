@@ -81,6 +81,10 @@ public:
     // Images are numbered as in this list, which may be about to get longer.
     std::vector<UiQuad> draw(const World& world, std::vector<std::string>& images, Errors& errors);
     const GlyphAtlas& atlas() const { return atlas_; }
+    // Texts show this wherever they have the name in curly brackets, but not what players type.
+    void set_number(const std::string& name, std::string value) {
+        numbers_[name] = std::move(value);
+    }
 
     // Reacts to the mouse, keys, and gamepads of this tick.
     std::vector<UiEvent> update(World& world, const Input& input, Errors& errors);
@@ -111,6 +115,7 @@ private:
     // How much room the children of a box need.
     glm::vec2 measure_children(const World& world, const Children& children, Entity entity,
                                glm::vec2 inner);
+    Text with_numbers(const Text& text) const;
     int text_size(const Text& text) const;
     float advance(const Text& text, char32_t previous, char32_t character);
     std::vector<Line> break_lines(const Text& text, float max_width);
@@ -130,6 +135,12 @@ private:
     GlyphAtlas atlas_;
     std::filesystem::path root_;
     std::map<std::string, size_t> fonts_;
+    // About the pictures, which are not known at first.
+    std::map<std::string, std::string> numbers_ = {{"left_ms", "-"},
+                                                   {"left_triangles", "-"},
+                                                   {"right_ms", "-"},
+                                                   {"right_triangles", "-"},
+                                                   {"fps", "-"}};
     Errors font_errors_;
     Entity hovered_;
     Entity pressed_;

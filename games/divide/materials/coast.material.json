@@ -1,0 +1,5 @@
+{
+  "base_color": [1, 1, 1],
+  "layers": ["materials/grass.material.json", "materials/rock.material.json"],
+  "layer_weights": "terrain/coast_layers.png"
+}

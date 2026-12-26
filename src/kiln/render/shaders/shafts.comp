@@ -42,6 +42,7 @@ void main() {
     const ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
     const ivec2 size = imageSize(result);
     if (any(greaterThanEqual(pixel, size))) return;
+    if (is_out_of_sight((float(pixel.x) + 0.5) / float(size.x))) return;
     const vec2 place = (vec2(pixel) + 0.5) * frame.target_size / vec2(size);
     const float depth = texelFetch(depth_buffer, ivec2(place), 0).r;
     const vec3 eye = frame.camera_position.xyz;

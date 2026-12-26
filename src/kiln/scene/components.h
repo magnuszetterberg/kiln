@@ -43,6 +43,20 @@ struct AutoExposure {
     float to_bright = 0.8f;
 };
 
+// Splits the picture of a camera in two, to compare what each side shows.
+struct Compare {
+    float split = 0.5f;
+    float angle = 0.0f;
+    float line = 3.0f;
+    glm::vec3 line_color{1.0f};
+    std::string left_camera;
+    bool left_draws_all = false;
+};
+enum class PictureSide { kLeft, kRight };
+struct CompareSide {
+    PictureSide side = PictureSide::kLeft;
+};
+
 enum class FilmLook { kNeutral, kFilm };
 
 // How the picture of a camera is finished.

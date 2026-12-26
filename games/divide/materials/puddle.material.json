@@ -1,0 +1,6 @@
+{
+  "base_color": [0.012, 0.013, 0.015],
+  "roughness": 0.03,
+  "base_color_texture": "textures/puddle.png",
+  "transparency": "fade"
+}

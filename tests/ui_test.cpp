@@ -53,6 +53,18 @@ struct Screen {
 
 }  // namespace
 
+TEST_CASE("texts show numbers about the picture") {
+    Screen screen;
+    const auto text = screen.add("text", {});
+    screen.write(text, "{fps} of {fps}, {x}");
+    screen.ui.set_number("fps", "60");
+    const auto same = screen.add("same", {});
+    screen.write(same, "60 of 60, {x}");
+    CHECK(screen.rect(text).size == screen.rect(same).size);
+    // Ten letters each, because spaces are not drawn.
+    CHECK(screen.draw().size() == 2 * 10);
+}
+
 TEST_CASE("anchors place elements, and the screen size scales them") {
     Screen screen;
     const auto corner = screen.add(

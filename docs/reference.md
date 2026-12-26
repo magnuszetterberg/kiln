@@ -148,6 +148,27 @@ Lets a camera get used to dark and bright places, as eyes do. Goes on the entity
 | `to_dark` | number, at least 0 | `2.5` | Seconds to get used to a darker place |
 | `to_bright` | number, at least 0 | `0.8` | Seconds to get used to a brighter place |
 
+### `compare`
+
+Splits the picture in two, to show the same place with and without something. Goes on the entity with the camera. Entities with compare_side are only seen on one side. The game runs once, and both sides look from the same place
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `split` | number, 0 to 1 | `0.5` | How much of the width belongs to the left side. 0 only shows the right side, and costs nothing |
+| `angle` | number, -60 to 60 | `0` | Degrees that the line between the sides leans |
+| `line` | number, 0 to 100 | `3` | Width of the line in pixels of the finished picture |
+| `line_color` | \[x, y, z] | `[1, 1, 1]` | Color of the line, from 0 to 1 |
+| `left_camera` | string | `""` | Name of an entity with another camera. The left side uses its camera, film, and auto_exposure, but not its place. Empty uses those of this one |
+| `left_draws_all` | bool | `false` | The left side also draws what is hidden behind other things, and all triangles of things that are far away. Looks the same, and shows what this costs |
+
+### `compare_side`
+
+Only shows this entity, and those below it, on one side of a picture that is split by compare. Where no picture is split, everything is on the right. Only for what is seen: sounds, physics, and scripts are the same for both sides
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `side` | `left`, `right` | `"left"` | The side that shows it |
+
 ### `film`
 
 Finishes the picture like film. Goes on the entity with the camera
@@ -536,7 +557,7 @@ Text inside the entity's ui rectangle
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
-| `value` | string | `""` | The text. Use \n for a new line |
+| `value` | string | `""` | The text. Use \n for a new line. {fps}, {right_ms}, and {right_triangles} become the pictures per second, and how many milliseconds of the GPU and triangles a picture takes. With compare, there are also {left_ms} and {left_triangles} |
 | `size` | number, 1 to 512 | `24` | Font size in pixels |
 | `color` | \[x, y, z], 0 to 1 | `[1, 1, 1]` | Linear RGB color, each 0 to 1 |
 | `bold` | bool | `false` | Use the bold font |

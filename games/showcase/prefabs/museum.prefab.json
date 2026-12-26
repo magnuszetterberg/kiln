@@ -147,12 +147,26 @@
     "ball_2": {
       "parent": "museum",
       "transform": {"position": [-18.55, 2.88, -4.1], "scale": [0.66, 0.66, 0.66]},
+      "compare_side": {"side": "right"},
       "mesh": {"source": "sphere", "material": "materials/paint.material.json"}
+    },
+    "ball_2_plain": {
+      "parent": "museum",
+      "transform": {"position": [-18.55, 2.88, -4.1], "scale": [0.66, 0.66, 0.66]},
+      "compare_side": {},
+      "mesh": {"source": "sphere", "material": "materials/paint_plain.material.json"}
     },
     "ball_3": {
       "parent": "museum",
       "transform": {"position": [-17.45, 2.88, -4.1], "scale": [0.66, 0.66, 0.66]},
+      "compare_side": {"side": "right"},
       "mesh": {"source": "sphere", "material": "materials/velvet.material.json"}
+    },
+    "ball_3_plain": {
+      "parent": "museum",
+      "transform": {"position": [-17.45, 2.88, -4.1], "scale": [0.66, 0.66, 0.66]},
+      "compare_side": {},
+      "mesh": {"source": "sphere", "material": "materials/velvet_plain.material.json"}
     },
     "ball_4": {
       "parent": "museum",
@@ -173,7 +187,14 @@
     "ball_7": {
       "parent": "museum",
       "transform": {"position": [-17.45, 1.98, -4.1], "scale": [0.66, 0.66, 0.66]},
+      "compare_side": {"side": "right"},
       "mesh": {"source": "sphere", "material": "materials/copper.material.json"}
+    },
+    "ball_7_plain": {
+      "parent": "museum",
+      "transform": {"position": [-17.45, 1.98, -4.1], "scale": [0.66, 0.66, 0.66]},
+      "compare_side": {},
+      "mesh": {"source": "sphere", "material": "materials/copper_plain.material.json"}
     },
     "ball_8": {
       "parent": "museum",
@@ -198,7 +219,14 @@
     "ball_12": {
       "parent": "museum",
       "transform": {"position": [-16.35, 1.08, -4.1], "scale": [0.66, 0.66, 0.66]},
+      "compare_side": {"side": "right"},
       "mesh": {"source": "sphere", "material": "materials/wax.material.json"}
+    },
+    "ball_12_plain": {
+      "parent": "museum",
+      "transform": {"position": [-16.35, 1.08, -4.1], "scale": [0.66, 0.66, 0.66]},
+      "compare_side": {},
+      "mesh": {"source": "sphere", "material": "materials/wax_plain.material.json"}
     },
     "shelf_light": {
       "parent": "museum",
@@ -1022,6 +1050,7 @@
       "transform": {"position": [0, 1.8, 4.6]},
       "camera": {"fov": 48, "far": 400, "exposure": 0.6},
       "auto_exposure": {"strength": 0.6},
+      "compare": {"split": 0, "angle": 8},
       "film": {"look": "neutral", "vignette": 0.25, "grain": 0.015},
       "audio_listener": {}
     },
@@ -1098,6 +1127,16 @@
         "track_color": [0.05, 0.05, 0.06],
         "fill_color": [0.75, 0.42, 0.1]
       }
+    },
+    "split_text": {
+      "parent": "controls_materials",
+      "ui": {},
+      "text": {"value": "Left of the line: no finishes", "size": 17, "color": [0.55, 0.56, 0.58]}
+    },
+    "split": {
+      "parent": "controls_materials",
+      "ui": {"height": 22, "fill_x": true},
+      "slider": {"track_color": [0.05, 0.05, 0.06], "fill_color": [0.75, 0.42, 0.1]}
     },
     "controls_lights": {
       "parent": "controls",

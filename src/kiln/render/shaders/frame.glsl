@@ -39,7 +39,15 @@ layout(set = 0, binding = 256, std140) uniform Frame {
     vec4 cloud_move;     // along X and Z. z: how far stars turned
     vec4 cloud_shade;    // middle of the shade of clouds along X and Z, half its width, and height
     vec4 mirror;  // middle and radius of what reflects its surroundings. No radius if there is none
+    vec4 seen;    // which part of the width is seen, from and to. z: where the line is that splits
+                  // the picture, or below 0. w: how far it goes to the side for each pixel down
+    vec4 compare_line;  // color and half of the width of that line
 } frame;
+
+// For what is drawn by somebody else. Takes a share of the width.
+bool is_out_of_sight(float across) {
+    return across < frame.seen.x || across > frame.seen.y;
+}
 
 // Where a pixel's surface is, given its position in pixels and its depth.
 vec3 world_position(vec2 pixel, float depth) {

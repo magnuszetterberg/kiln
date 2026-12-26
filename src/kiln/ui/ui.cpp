@@ -94,6 +94,18 @@ Ui::Ui(int design_width, int design_height, std::filesystem::path root)
       screen_(design_),
       root_(std::move(root)) {}
 
+Text Ui::with_numbers(const Text& text) const {
+    Text filled = text;
+    for (const auto& [name, value] : numbers_) {
+        const std::string mark = "{" + name + "}";
+        for (size_t at = 0; (at = filled.value.find(mark, at)) != std::string::npos;) {
+            filled.value.replace(at, mark.size(), value);
+            at += value.size();
+        }
+    }
+    return filled;
+}
+
 float Ui::scale() const {
     return std::min(screen_.x / design_.x, screen_.y / design_.y);
 }
@@ -216,7 +228,8 @@ glm::vec2 Ui::measure(const World& world, const Children& children, Entity entit
     if (const Text* text = world.get<Text>(entity)) {
         const bool one_line = world.get<TextInput>(entity) != nullptr;
         const float max_width = size.x > 0.0f && !one_line ? size.x - border.x : kNoLimit;
-        const std::vector<Line> lines = break_lines(*text, max_width);
+        const std::vector<Line> lines =
+            break_lines(one_line ? *text : with_numbers(*text), max_width);
         for (const Line& line : lines) content.x = std::max(content.x, std::ceil(line.width));
         if (one_line) content.x = kTextInputWidth * scale();
         content.y = std::ceil(atlas_.metrics(font(*text), text_size(*text)).line_height *
@@ -447,14 +460,15 @@ std::vector<UiQuad> Ui::draw(const World& world, std::vector<std::string>& image
                 set_clip(quads, letters, overlap(clip, area));
                 continue;
             }
+            const Text filled = with_numbers(*text);
             if (text->shadow > 0.0f) {
                 const float size = text->size * scale();
                 const int radius = std::clamp(static_cast<int>(size * 0.07f), 1, 12);
                 const float down = std::round(size * 0.04f);
-                draw_text(*text, {area.position + glm::vec2(0.0f, down), area.size},
+                draw_text(filled, {area.position + glm::vec2(0.0f, down), area.size},
                           glm::vec3(0.0f), text->shadow * text->opacity, radius, quads);
             }
-            draw_text(*text, area, text->color, text->opacity, 0, quads);
+            draw_text(filled, area, text->color, text->opacity, 0, quads);
         }
         set_clip(quads, first, clip);
     }

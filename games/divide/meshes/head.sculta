@@ -1,0 +1,22 @@
+# A calm face with closed eyes, on a neck that ends in a clean cut. It looks toward +Y, and is 1 m tall.
+units("m")
+def both(p) = union([p, p | scale(-1, 1, 1)])
+def egg(r, sx, sy, sz, x, y, z) = sphere(r, at=(0, 0, 0)) | scale(sx, sy, sz) | move(x, y, z)
+
+
+_skull = egg(0.30, 0.90, 1.10, 1.02, 0, -0.03, 0.70) | smooth_add(egg(0.225, 0.98, 1.0, 1.25, 0, 0.045, 0.53), 0.12, voxel_size=0.007)
+_jaw = _skull | smooth_add(egg(0.105, 1.25, 0.95, 0.85, 0, 0.205, 0.292), 0.10, voxel_size=0.007) | smooth_add(both(egg(0.075, 0.9, 1.0, 1.0, 0.150, 0.03, 0.40)), 0.10, voxel_size=0.007)
+_cheeks = _jaw | smooth_add(both(egg(0.072, 1.1, 0.7, 0.75, 0.135, 0.195, 0.545)), 0.08, voxel_size=0.007)
+_muzzle = _cheeks | smooth_add(egg(0.085, 1.0, 0.7, 0.85, 0, 0.262, 0.412), 0.07, voxel_size=0.007)
+_brow = _muzzle | smooth_add(both(tube([(0.02, 0.335, 0.668), (0.09, 0.328, 0.690), (0.175, 0.268, 0.672)], r=0.020)), 0.05, voxel_size=0.006)
+_sockets = _brow | smooth_cut(both(egg(0.062, 1.15, 0.62, 0.62, 0.103, 0.345, 0.612)), 0.045, voxel_size=0.006)
+_lids = _sockets | smooth_add(both(egg(0.050, 1.05, 0.72, 0.60, 0.102, 0.262, 0.605)), 0.016, voxel_size=0.005)
+_nose = tube([(0, 0.322, 0.665), (0, 0.356, 0.60), (0, 0.398, 0.527)], r=0.024) | smooth_add(egg(0.036, 1.0, 0.95, 0.85, 0, 0.398, 0.512), 0.03, voxel_size=0.005) | smooth_add(both(egg(0.024, 0.95, 1.1, 0.85, 0.041, 0.356, 0.501)), 0.022, voxel_size=0.005)
+_faced = _lids | smooth_add(_nose, 0.035, voxel_size=0.005) | smooth_cut(both(egg(0.0095, 1.0, 1.4, 0.8, 0.022, 0.380, 0.480)), 0.008, voxel_size=0.004)
+_upper = both(tube([(0, 0.347, 0.414), (0.022, 0.349, 0.422), (0.052, 0.334, 0.412), (0.086, 0.300, 0.400)], r=0.0165))
+_lower = tube([(-0.070, 0.306, 0.389), (-0.03, 0.337, 0.372), (0.03, 0.337, 0.372), (0.070, 0.306, 0.389)], r=0.0215)
+_lips = _faced | smooth_add(_upper, 0.018, voxel_size=0.004) | smooth_add(_lower, 0.020, voxel_size=0.004) | smooth_cut(both(tube([(0, 0.360, 0.397), (0.030, 0.355, 0.398), (0.060, 0.337, 0.397), (0.096, 0.306, 0.393)], r=0.0085)), 0.012, voxel_size=0.004)
+_slits = _lips | smooth_cut(both(tube([(0.058, 0.292, 0.597), (0.085, 0.304, 0.587), (0.120, 0.299, 0.587), (0.148, 0.276, 0.594)], r=0.0060)), 0.006, voxel_size=0.004)
+_ear = egg(0.075, 0.34, 0.62, 1.0, 0.285, -0.03, 0.585) | smooth_cut(egg(0.050, 0.32, 0.60, 1.0, 0.315, -0.018, 0.592), 0.012, voxel_size=0.004) | smooth_add(egg(0.022, 0.5, 0.8, 1.0, 0.268, -0.005, 0.528), 0.02, voxel_size=0.004)
+_neck = tube([(0, -0.09, 0.42), (0, -0.10, 0.22), (0, -0.115, -0.02)], r=0.135) | smooth_add(both(tube([(0.15, -0.02, 0.36), (0.09, 0.0, 0.16), (0.035, 0.03, 0.0)], r=0.030)), 0.05, voxel_size=0.006)
+face = _slits | smooth_add(both(_ear), 0.022, voxel_size=0.005) | smooth_add(_neck, 0.07, voxel_size=0.006) | cut(box(2, 2, 0.4, at=(0, 0, -0.14))) | mat("skin", color=(0.62, 0.36, 0.25), roughness=0.42) | smooth(70)

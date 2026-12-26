@@ -62,6 +62,7 @@ function show(number)
     -- The current one stays in the middle of the list.
     part("list").scroll.offset = math.max(0, here - 2) * ROW
     part("map").ui.visible = exhibit.name == "garden"
+    part("camera").compare.split = exhibit.name == "materials" and part("split").slider.value or 0
     if exhibit.name == "sound" and not audio.playing(part("music")) then part("music"):call("begin") end
 end
 
@@ -159,6 +160,8 @@ function on_change(element)
     local name = element.name:match("[^/]+$")
     if name == "turn" then
         part("shelf_light").transform.rotation = vec3(-22, -element.slider.value, 0)
+    elseif name == "split" then
+        part("camera").compare.split = element.slider.value
     elseif name == "use_window" then
         part("window").light.intensity = element.toggle.on and 7.5 or 0
         part("window_glass").mesh.visible = element.toggle.on

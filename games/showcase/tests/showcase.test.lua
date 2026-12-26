@@ -182,6 +182,18 @@ function test_sensor_counts()
     expect(part("counter_label").text.value == "1 thing", part("counter_label").text.value)
 end
 
+function test_a_line_divides_the_shelf()
+    local compare = part("camera").compare
+    expect(compare.split == 0)
+    click("museum/split")
+    tap("right", 10)
+    expect(compare.split > 0.3, "the line is at " .. compare.split)
+    visit("Lights")
+    expect(compare.split == 0, "the line is still there")
+    visit("Materials")
+    expect(compare.split > 0.3)
+end
+
 function test_music_pauses()
     visit("Sound")
     step(5)

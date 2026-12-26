@@ -1,0 +1,8 @@
+{
+  "base_color": [1, 1, 1],
+  "roughness": 0.45,
+  "base_color_texture": "textures/hangar_concrete_floor_color.jpg",
+  "metallic_roughness_texture": "textures/hangar_concrete_floor_rough.jpg",
+  "normal_texture": "textures/hangar_concrete_floor_normal.jpg",
+  "tiling": 10
+}

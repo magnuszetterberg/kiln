@@ -1,0 +1,5 @@
+# A round paper lamp, 0.5 m wide, that hangs from the origin.
+units("m")
+paper = sphere(0.25, at=(0, 0, 0)) | scale(1, 1, 0.85) | move(0, 0, -0.45) | mat("paper", color=(1, 0.75, 0.45), emissive=(1, 0.45, 0.14), emissive_strength=5, roughness=0.8) | smooth(60)
+rings = [pipe(0.253 * cos(a * 0.0174533), 0.253 * cos(a * 0.0174533) - 0.010, 0.008, segs=40, at=(0, 0, 0.2125 * sin(a * 0.0174533) - 0.45)) for a in [-54, -36, -18, 0, 18, 36, 54]] | mat("wire", color=(0.10, 0.04, 0.02), roughness=0.7)
+caps = [cyl(0.10, 0.05, segs=24, at=(0, 0, -0.23)), cyl(0.10, 0.05, segs=24, at=(0, 0, -0.67)), cyl(0.008, 0.24, segs=8, at=(0, 0, -0.10))] | mat("cap", color=(0.02, 0.015, 0.012), roughness=0.4)

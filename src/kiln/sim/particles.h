@@ -28,6 +28,7 @@ private:
         uint32_t seed;
     };
     struct Emitter {
+        Entity entity;
         Particles settings;
         std::vector<Particle> particles;
         glm::vec3 position{0.0f};  // in the last tick

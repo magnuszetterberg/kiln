@@ -177,6 +177,7 @@ add_library(kiln STATIC
     src/kiln/ros/urdf.cpp
     src/kiln/runtime/benchmark.cpp
     src/kiln/runtime/capturer.cpp
+    src/kiln/runtime/work_meter.cpp
     src/kiln/runtime/film_recorder.cpp
     src/kiln/runtime/player.cpp
     src/kiln/runtime/session.cpp
@@ -303,7 +304,7 @@ if(KILN_XVFB)
 endif()
 
 # The sample games are tested through the same command that agents use.
-foreach(game showcase blocks drone rally brawler momentum)
+foreach(game showcase blocks drone rally brawler momentum divide)
     add_test(NAME game_${game}
         COMMAND kiln_cli test --project ${CMAKE_CURRENT_SOURCE_DIR}/games/${game})
     set_tests_properties(game_${game} PROPERTIES TIMEOUT 120)

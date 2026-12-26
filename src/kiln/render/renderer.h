@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -16,6 +17,12 @@ struct PassTiming {
     std::string pass;
     float gpu_ms = 0.0f;
     float cpu_ms = 0.0f;  // to record the commands
+};
+
+// What one side of the picture took a few frames ago.
+struct SideWork {
+    float gpu_ms = 0.0f;
+    uint32_t triangles = 0;
 };
 
 struct RendererOptions {
@@ -62,6 +69,10 @@ public:
     // each frame, so this is faster than waiting for it with render().
     void render_still(const RenderScene& scene);
 
+    // Of the left side and the right one. Only the right one has work if the scene is not compared
+    // with another one. Does not wait for the GPU.
+    std::array<SideWork, 2> work() const;
+
     // How many triangles the camera was given, without those that are known to be hidden. If they
     // are left out, this is the number of a few frames ago.
     uint32_t shown_triangles() const;
@@ -75,12 +86,17 @@ public:
     // of ShadowPlan, with meters from the plane of the light.
     Result<Image> capture(const std::string& target);
 
-    // GPU time of each pass in the last rendered frame. Waits for the GPU.
+    // GPU time of each pass in the last rendered frame, of both sides together. Waits for the GPU.
     std::vector<PassTiming> timings();
 
 private:
     struct Impl;
     explicit Renderer(std::unique_ptr<Impl> impl);
+    // Draws the left side of a scene that is compared, and returns which part of the width the
+    // rest has to draw.
+    glm::vec2 render_left(const RenderScene& scene);
+    // Only what is seen has to be right: from and to, as shares of the width.
+    void render_part(const RenderScene& scene, glm::vec2 seen);
     void draw(const RenderScene& scene);
 
     std::unique_ptr<Impl> impl_;

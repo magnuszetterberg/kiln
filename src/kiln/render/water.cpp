@@ -434,7 +434,7 @@ void WaterPass::bind(const ProbeField& probes, const ProbeField::Resources& arou
     }
 }
 
-void WaterPass::render(nvrhi::ICommandList* commands) {
+void WaterPass::render(nvrhi::ICommandList* commands, const nvrhi::Rect& area) {
     if (!shown()) return;
     const WaveJob job{0, count_, {}};
     // Without a picture before this one, the waves were where they are.
@@ -451,9 +451,9 @@ void WaterPass::render(nvrhi::ICommandList* commands) {
         find_foam_.run(commands, foam_bindings_[level], size, size, count_ * 2, job);
     }
     nvrhi::ViewportState viewport;
-    viewport.addViewportAndScissorRect(
-        nvrhi::Viewport(static_cast<float>(picture_->getDesc().width),
-                        static_cast<float>(picture_->getDesc().height)));
+    viewport.addViewport(nvrhi::Viewport(static_cast<float>(picture_->getDesc().width),
+                                         static_cast<float>(picture_->getDesc().height)));
+    viewport.addScissorRect(area);
     if (part_count_ > 0) {
         commands->copyTexture(solid_depth_, nvrhi::TextureSlice(), depth_, nvrhi::TextureSlice());
         nvrhi::GraphicsState state;

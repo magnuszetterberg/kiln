@@ -2,6 +2,8 @@
 
 #include <doctest/doctest.h>
 
+#include "kiln/runtime/work_meter.h"
+
 namespace {
 
 kiln::Json result(double cpu, double gpu, double shadows) {
@@ -44,4 +46,11 @@ TEST_CASE("a benchmark fails when something is slower than in the baseline") {
     errors.clear();
     kiln::check_baseline(result(9, 9, 9), kiln::Json::object(), 0.25, errors);
     CHECK(errors.size() == 1);
+}
+
+TEST_CASE("large numbers get commas") {
+    CHECK(kiln::with_commas(0) == "0");
+    CHECK(kiln::with_commas(999) == "999");
+    CHECK(kiln::with_commas(1000) == "1,000");
+    CHECK(kiln::with_commas(12345678) == "12,345,678");
 }

@@ -1,0 +1,7 @@
+{
+  "base_color": [0.85, 0.8, 0.76],
+  "roughness": 1,
+  "base_color_texture": "textures/dark_brick_wall_diff.jpg",
+  "normal_texture": "textures/dark_brick_wall_nor_gl.jpg",
+  "tiling": 4
+}

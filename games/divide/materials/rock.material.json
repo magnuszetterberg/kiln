@@ -1,0 +1,7 @@
+{
+  "base_color": [0.8, 0.76, 0.72],
+  "roughness": 0.92,
+  "base_color_texture": "textures/aerial_rocks_02_diff.jpg",
+  "normal_texture": "textures/aerial_rocks_02_nor_gl.jpg",
+  "tiling": 130
+}

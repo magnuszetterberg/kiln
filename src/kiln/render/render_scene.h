@@ -78,6 +78,12 @@ struct RenderScene {
         Swarm swarm;
     };
 
+    // Another scene that takes the left side of the picture.
+    struct Comparison {
+        Compare settings;
+        std::shared_ptr<const RenderScene> left;
+    };
+
     // Adds the sky, and its sun and moon to the lights. After the environment is known.
     void set_atmosphere(const Atmosphere& settings);
 
@@ -103,6 +109,8 @@ struct RenderScene {
     std::vector<SwarmPlace> swarms;
     std::optional<Air> air;  // instead of the sky image
     double time = 0.0;       // in seconds, for waves
+    std::optional<Comparison> comparison;
+    bool draws_all = false;  // also what is hidden, and all triangles of what is far away
     std::vector<Instance> instances;
     std::vector<std::shared_ptr<const Geometry>> meshes;
     std::vector<TexturedMaterial> materials;

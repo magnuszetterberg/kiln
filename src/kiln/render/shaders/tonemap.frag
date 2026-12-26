@@ -5,6 +5,8 @@
 
 layout(set = 0, binding = 0) uniform texture2D hdr;
 layout(set = 0, binding = 1) uniform texture2D glow;
+// The finished left side, if the picture is split.
+layout(set = 0, binding = 3) uniform texture2D left_picture;
 #ifdef CUSTOM
 layout(set = 0, binding = 2) uniform texture2D depth_buffer;
 #endif
@@ -186,6 +188,19 @@ float distance_at(vec2 uv) {
 #endif
 
 void main() {
+    const bool split = frame.seen.z >= 0.0;
+    // How far to the right of the line this is, in pixels.
+    const vec2 from_line = (in_uv - vec2(frame.seen.z, 0.5)) * frame.output_size_bloom.xy;
+    const float right = (from_line.x - from_line.y * frame.seen.w) /
+                        sqrt(1.0 + frame.seen.w * frame.seen.w);
+    const float line = split ? clamp(frame.compare_line.w - abs(right) + 0.5, 0.0, 1.0) *
+                                   min(2.0 * frame.compare_line.w, 1.0)
+                             : 0.0;
+    if (split && right < 0.0) {
+        const vec3 left = texelFetch(left_picture, ivec2(gl_FragCoord.xy), 0).rgb;
+        out_color = vec4(mix(left, frame.compare_line.rgb, line), 1.0);
+        return;
+    }
 #ifdef CUSTOM
     vec3 value = max(custom_picture(in_uv), 0.0);
 #else
@@ -201,5 +216,5 @@ void main() {
         value = pow(clamp(shown, 0.0, 1.0), vec3(2.2));
     }
     // The target is sRGB, so the hardware applies the transfer curve.
-    out_color = vec4(value, 1.0);
+    out_color = vec4(mix(value, frame.compare_line.rgb, line), 1.0);
 }

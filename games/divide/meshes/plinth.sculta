@@ -1,0 +1,3 @@
+# What the heads stand on, 1.1 m tall.
+units("m")
+plinth = [box(0.62, 0.62, 0.10, at=(0, 0, 0.05)), box(0.52, 0.52, 0.94, at=(0, 0, 0.55)), box(0.60, 0.60, 0.08, at=(0, 0, 1.06))] | bevel("all", 0.012, segs=2) | mat("stone", color=(0.55, 0.54, 0.52), roughness=0.55)

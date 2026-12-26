@@ -68,6 +68,38 @@ std::vector<ComponentType> make_component_types() {
             .field(&AutoExposure::to_bright, "to_bright", "Seconds to get used to a brighter place",
                    {.min = 0.0f})
             .build()));
+    types.push_back(component<Compare>(
+        StructBuilder<Compare>(
+            "compare",
+            "Splits the picture in two, to show the same place with and without something. Goes on "
+            "the entity with the camera. Entities with compare_side are only seen on one side. The "
+            "game runs once, and both sides look from the same place")
+            .field(&Compare::split, "split",
+                   "How much of the width belongs to the left side. 0 only shows the right side, "
+                   "and costs nothing",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&Compare::angle, "angle", "Degrees that the line between the sides leans",
+                   {.min = -60.0f, .max = 60.0f})
+            .field(&Compare::line, "line", "Width of the line in pixels of the finished picture",
+                   {.min = 0.0f, .max = 100.0f})
+            .field(&Compare::line_color, "line_color", "Color of the line, from 0 to 1")
+            .field(
+                &Compare::left_camera, "left_camera",
+                "Name of an entity with another camera. The left side uses its camera, film, and "
+                "auto_exposure, but not its place. Empty uses those of this one")
+            .field(&Compare::left_draws_all, "left_draws_all",
+                   "The left side also draws what is hidden behind other things, and all triangles "
+                   "of things that are far away. Looks the same, and shows what this costs")
+            .build()));
+    types.push_back(component<CompareSide>(
+        StructBuilder<CompareSide>(
+            "compare_side",
+            "Only shows this entity, and those below it, on one side of a picture that is split by "
+            "compare. Where no picture is split, everything is on the right. Only for what is "
+            "seen: "
+            "sounds, physics, and scripts are the same for both sides")
+            .choice(&CompareSide::side, "side", {"left", "right"}, "The side that shows it")
+            .build()));
     types.push_back(component<Film>(
         StructBuilder<Film>("film",
                             "Finishes the picture like film. Goes on the entity with the camera")
@@ -653,7 +685,11 @@ std::vector<ComponentType> make_component_types() {
             .build()));
     types.push_back(component<Text>(
         StructBuilder<Text>("text", "Text inside the entity's ui rectangle")
-            .field(&Text::value, "value", "The text. Use \\n for a new line")
+            .field(&Text::value, "value",
+                   "The text. Use \\n for a new line. {fps}, {right_ms}, and {right_triangles} "
+                   "become the pictures per second, and how many milliseconds of the GPU and "
+                   "triangles a picture takes. With compare, there are also {left_ms} and "
+                   "{left_triangles}")
             .field(&Text::size, "size", "Font size in pixels", {.min = 1.0f, .max = 512.0f})
             .field(&Text::color, "color", "Linear RGB color, each 0 to 1",
                    {.min = 0.0f, .max = 1.0f})

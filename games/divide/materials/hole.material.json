@@ -1,0 +1,7 @@
+{
+  "base_color": [1, 1, 1],
+  "roughness": 0.9,
+  "base_color_texture": "textures/hole.png",
+  "normal_texture": "textures/hole_normal.png",
+  "transparency": "fade"
+}

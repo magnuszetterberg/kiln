@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "kiln/render/renderer.h"
+#include "kiln/runtime/work_meter.h"
 
 namespace kiln {
 
@@ -30,6 +31,7 @@ private:
     std::ofstream file_;
     std::unique_ptr<GpuDevice> device_;
     std::unique_ptr<Renderer> renderer_;
+    WorkMeter meter_;
     float frame_seconds_ = 0.0f;
     glm::vec2 screen_{0.0f};
 };

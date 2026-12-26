@@ -61,6 +61,11 @@ void main() {
     const ivec2 size = imageSize(result);
     if (any(greaterThanEqual(pixel, size))) return;
     const vec2 uv = (vec2(pixel) + 0.5) / vec2(size);
+    if (is_out_of_sight(uv.x)) {
+        // Starts from nothing once it is seen.
+        imageStore(result, pixel, vec4(0.0));
+        return;
+    }
     const vec2 place = uv * frame.target_size + frame.jitter.xy;
     const ivec2 nearest = ivec2(floor(place));
     const ivec2 last = ivec2(frame.target_size) - 1;

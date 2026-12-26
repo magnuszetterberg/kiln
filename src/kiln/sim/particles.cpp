@@ -65,6 +65,7 @@ void ParticleSystem::show(const Emitter& emitter, float dt) {
     if (emitter.particles.empty()) return;
     const Particles& settings = emitter.settings;
     SpriteBatch batch;
+    batch.emitter = emitter.entity;
     batch.look = settings.look;
     batch.image = settings.image;
     batch.glow = settings.glow;
@@ -87,6 +88,7 @@ void ParticleSystem::show(const Emitter& emitter, float dt) {
 void ParticleSystem::update(float dt) {
     for (const Entity entity : world_.with<Particles>()) {
         Emitter& emitter = emitters_[key_of(entity)];
+        emitter.entity = entity;
         emitter.settings = *world_.get<Particles>(entity);
         const glm::mat4 matrix = world_.world_matrix(entity);
         const glm::vec3 position(matrix[3]);

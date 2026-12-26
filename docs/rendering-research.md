@@ -117,7 +117,7 @@ For each feature: what was considered, what was chosen and why, and its known li
 * **Moved probes**: a probe inside something, or very close to it, moves by up to 0.45 of the spacing, as in [Majercik et al. 2021](https://jcgt.org/published/0010/02/01/). Those at the sides of a box only move inward, or they would bring in light from outside the walls
 * **Movement**: each probe adds up how far things have moved in its view, by distance, and only takes new pictures after about half a pixel. Before, anything that moved anywhere made all pictures out of date, and a game with physics never got to the end. New light is mixed with the old one, so that steps do not show
 * **Limits**: light is smooth between probes, so small gaps and thin objects can be missed. A small and very bright thing covers a few pixels of a probe's picture, and more or fewer of them from the next probe, so a fine grid shows blotches around it. It should get a light, and glow less itself. Every probe draws all it can see, also through walls, so scenes with millions of triangles take long to update
-* **Speed**: each of the 6 views only draws what is inside it and looks larger than a pixel, with simpler meshes far away. The CPU finds that out, because it has the spheres for other culling anyway. Work is limited in each frame while a game runs, 8 times higher until all probes have pictures, and 32 times higher for pictures that nobody waits for
+* **Speed**: each of the 6 views only draws what is inside it and looks larger than a pixel, with simpler meshes far away. The CPU finds that out, because it has the spheres for other culling anyway. Work is limited in each frame while a game runs, 8 times higher until all probes have pictures, and 32 times higher for pictures that nobody waits for Lamps only count as changes if what they light looks large enough from a box, so a lamp that moves far away leaves the probes at rest
 
 ## Antialiasing and upscaling
 
@@ -469,3 +469,13 @@ A million particles of a `swarm`, the pass that draws them and all passes. The s
 | Solid, snow all around | 0.7 of 7.0 | 5.8 of 20.4 |
 | Glowing dots | 0.6 of 4.0 | 5.0 of 13.4 |
 | Glowing streaks of an explosion, all over the screen | 3.8 of 8.6 | 24.3 of 36.2 |
+
+Glass that bends light, a ball that fills the height of the picture in front of a wall. The copies of the picture are the fixed cost, once there is any such material:
+
+| Scene | GeForce GTX 1080, 1920x1080 | UHD Graphics 770, 960x540 |
+|---|---|---|
+| Plain glass, `picture copy` and `transparent` | 0.00 and 0.50 | 0.00 and 2.06 |
+| It bends light | 0.22 and 0.62 | 0.24 and 2.10 |
+| It also blurs | 0.22 and 0.61 | 0.25 and 2.10 |
+
+A picture that is split by `compare`, 1920x1080 on a GeForce GTX 1080. The first exhibit of the showcase takes 17.3 without a line and 23.3 with one. The film `divide`, with other things on each side, a new picture on most beats, and a `render_scale` of 0.58, has a median of 10.1, and 16.0 for the slowest 5%.
