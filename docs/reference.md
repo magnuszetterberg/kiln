@@ -604,7 +604,7 @@ Project settings, stored in project.json
 | `screen_reflections` | bool | `true` | Smooth surfaces reflect what is on the screen. Needs antialiasing |
 | `picture_aspect` | number, 0 to 10 | `0` | Shape of the picture as width / height, with black bars around it: 2.39 for cinema, 1.78 for television. Everything, also UI, stays between the bars, and what they cover costs no time. 0 fills the window |
 | `render_scale` | number, 0.25 to 1 | `1` | Draw at this share of the window's width and height, then enlarge. 0.67 is about twice as fast as 1 |
-| `shadow_resolution` | int, 128 to 8192 | `2048` | Width and height of each shadow map in pixels. 1024 is faster than 2048, but shadow edges are softer and less exact |
+| `shadow_resolution` | int, 128 to 8192 | `2048` | Largest width and height of a shadow map in pixels. 1024 is faster than 2048, but shadow edges are softer and less exact |
 | `ambient_occlusion` | bool | `true` | Darken corners and gaps that little light from around gets into |
 | `bounced_light` | bool | `true` | Use the light_probes of scenes. Without them, light from the sky is everywhere |
 | `audio_groups` | {name: number}, 0 to 10 | `{}` | Volume of each group of sounds, for example {"music": 0.5, "effects": 1} |

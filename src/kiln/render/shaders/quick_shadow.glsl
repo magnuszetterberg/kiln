@@ -16,6 +16,5 @@ float quick_visibility(Light light, vec3 position) {
         view += cube_face(position - light.position_range.xyz);
     }
     const vec3 point = shadow_position(view, position);
-    return 1.0 - textureGrad(sampler2DArrayShadow(shadow_maps, shadow_sampler),
-                             vec4(point.xy, float(view), point.z), vec2(0.0), vec2(0.0));
+    return 1.0 - shadow_at(view, point);
 }

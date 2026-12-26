@@ -31,6 +31,19 @@ uint cube_face(vec3 direction) {
     return direction.z > 0.0 ? 4 : 5;
 }
 
+// Where to read the map of a view. Stays inside of it, because other maps are next to it.
+vec3 shadow_place(uint view, vec2 place) {
+    const vec4 tile = shadow_views[view].tile;
+    const float margin = 1.0 / float(textureSize(shadow_maps, 0).x);
+    return vec3(tile.xy + clamp(place * tile.z, margin, tile.z - margin), tile.w);
+}
+
+// How much is closer to the light than a point, 0 to 1. Blends the 4 nearest texels.
+float shadow_at(uint view, vec3 point) {
+    return textureGrad(sampler2DArrayShadow(shadow_maps, shadow_sampler),
+                       vec4(shadow_place(view, point.xy), point.z), vec2(0.0), vec2(0.0));
+}
+
 vec3 shadow_position(uint view, vec3 position) {
     const vec4 clip = shadow_views[view].view_projection * vec4(position, 1.0);
     const vec3 ndc = clip.xyz / clip.w;
@@ -80,7 +93,8 @@ float light_visibility(ShadowReceiver r, float light_size, vec2 pixel) {
         for (; cascade < r.view_count; ++cascade) {
             const uint view = r.first_view + cascade;
             texel = shadow_views[view].scale.x;
-            const float half_size = 0.5 * texel * float(textureSize(shadow_maps, 0).x);
+            const float half_size =
+                0.5 * texel * float(textureSize(shadow_maps, 0).x) * shadow_views[view].tile.z;
             const vec2 center = abs(shadow_position(view, r.position).xy * 2.0 - 1.0);
             const float edge = max(center.x, center.y) + max(search, 4.0 * texel) / half_size;
             const bool last = cascade + 1 == r.view_count;
@@ -115,7 +129,7 @@ float light_visibility(ShadowReceiver r, float light_size, vec2 pixel) {
         uint view;
         const vec3 point = shadow_sample(r, basis, offset, view);
         const vec4 depth = textureGather(sampler2DArray(shadow_maps, sky_sampler),
-                                         vec3(point.xy, float(view)));
+                                         shadow_place(view, point.xy));
         const vec4 sample_gap =
             directional ? (depth - point.z) * shadow_views[view].scale.y
                         : r.light_distance * (1.0 - perspective_distance(view, depth) /
@@ -143,9 +157,7 @@ float light_visibility(ShadowReceiver r, float light_size, vec2 pixel) {
         ++samples;
         uint view;
         const vec3 point = shadow_sample(r, basis, disk * radius, view);
-        // The sampler returns 1 where the map is closer to the light than the point.
-        shadow += textureGrad(sampler2DArrayShadow(shadow_maps, shadow_sampler),
-                              vec4(point.xy, float(view), point.z), vec2(0.0), vec2(0.0));
+        shadow += shadow_at(view, point);
     }
     return mix(1.0 - shadow / float(samples), 1.0, fade);
 }

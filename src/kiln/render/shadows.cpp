@@ -31,8 +31,10 @@ DepthRange depth_range(const glm::mat4& rotation, const Bounds& casters) {
         nearest = std::max(nearest, z);
         farthest = std::min(farthest, z);
     }
-    const float margin = 0.01f + 0.001f * (nearest - farthest);
-    return {-nearest - margin, -farthest + margin};
+    // In large steps, so that one thing that moves does not change the maps of everything else.
+    const float step = std::exp2(std::ceil(std::log2(nearest - farthest + 0.01f)) - 5.0f);
+    return {(std::floor(-nearest / step) - 0.1f) * step,
+            (std::ceil(-farthest / step) + 0.1f) * step};
 }
 
 // One view of a directional light that covers a box.
@@ -117,10 +119,49 @@ int views_needed(const Light& light) {
     return narrow ? 1 : 6;
 }
 
+// How wide a map must be for its texels to be about as large as the pixels of the picture.
+uint32_t size_for(const RenderScene& scene, const RenderScene::LightSource& source, float detail,
+                  uint32_t resolution) {
+    const glm::vec3 offset = source.position - glm::vec3(scene.camera_world[3]);
+    const float range = source.light.range;
+    const uint32_t smallest = std::max(resolution >> (kShadowSizes - 1), 1u);
+    // Behind the camera, only light probes and reflections notice it.
+    if (glm::dot(offset, -glm::vec3(scene.camera_world[2])) < -range) return smallest;
+    // Typical surfaces are half as far away from the light as it reaches.
+    const float distance = std::max(glm::length(offset) - 0.5f * range, 0.25f * range);
+    const bool narrow = views_needed(source.light) == 1;
+    const float width = narrow ? std::tan(glm::radians(source.light.outer_angle)) : 1.0f;
+    const float wanted = width * range * detail / distance;
+    uint32_t size = resolution;
+    while (size > smallest && static_cast<float>(size / 2) >= wanted) size /= 2;
+    return size;
+}
+
+// Makes maps smaller until there is room for all. Those of the sun only if nothing else helps.
+void make_fit(ShadowPlan& plan, uint32_t resolution) {
+    const uint64_t layer = uint64_t{resolution} * resolution;
+    const uint32_t smallest = std::max(resolution >> (kShadowSizes - 1), 1u);
+    while (true) {
+        uint64_t total = 0;
+        for (const uint32_t size : plan.sizes) total += uint64_t{size} * size;
+        if (total <= kMaxShadowLayers * layer) return;
+        const auto is_sun = [&](size_t i) { return plan.views[i].scale.z == 0.0f; };
+        bool only_suns = true;
+        for (size_t i = 0; i < plan.views.size(); ++i) {
+            only_suns = only_suns && (is_sun(i) || plan.sizes[i] <= smallest);
+        }
+        for (size_t i = 0; i < plan.views.size(); ++i) {
+            if (is_sun(i) != only_suns || plan.sizes[i] <= smallest) continue;
+            plan.sizes[i] /= 2;
+            plan.views[i].scale.x *= 2.0f;
+        }
+    }
+}
+
 }  // namespace
 
 ShadowPlan plan_shadows(const RenderScene& scene, float aspect, const Bounds& casters,
-                        int resolution, bool probes) {
+                        int resolution, float detail, bool probes) {
     const float texels = static_cast<float>(resolution);
     ShadowPlan plan;
     plan.lights.resize(scene.lights.size());
@@ -159,22 +200,28 @@ ShadowPlan plan_shadows(const RenderScene& scene, float aspect, const Bounds& ca
                 add_box(source, around, casters, texels, plan.views);
             }
         } else {
+            const uint32_t size =
+                size_for(scene, source, detail, static_cast<uint32_t>(resolution));
+            const float size_in_texels = static_cast<float>(size);
             const glm::vec3 closest = glm::clamp(source.position, casters.low, casters.high);
             if (glm::distance(closest, source.position) > light.range) continue;
             if (count == 1) {
                 // A little wider than the cone, so that soft edges have something to sample.
                 const float half_width = std::tan(glm::radians(light.outer_angle)) + 0.05f;
-                add_perspective(source, source.direction, half_width, texels, plan.views);
+                add_perspective(source, source.direction, half_width, size_in_texels, plan.views);
             } else {
                 for (const glm::vec3 axis :
                      {glm::vec3(1, 0, 0), glm::vec3(0, 1, 0), glm::vec3(0, 0, 1)}) {
-                    add_perspective(source, axis, 1.0f, texels, plan.views);
-                    add_perspective(source, -axis, 1.0f, texels, plan.views);
+                    add_perspective(source, axis, 1.0f, size_in_texels, plan.views);
+                    add_perspective(source, -axis, 1.0f, size_in_texels, plan.views);
                 }
             }
+            plan.sizes.resize(plan.views.size(), size);
         }
+        plan.sizes.resize(plan.views.size(), static_cast<uint32_t>(resolution));
         plan.lights[index] = {first, count, for_probes ? first + count : first};
     }
+    make_fit(plan, static_cast<uint32_t>(resolution));
     return plan;
 }
 

@@ -36,6 +36,14 @@ Geometry make_cube() {
     return cube;
 }
 
+// Points on a circle. The last one is exactly the first one, because light would shine through even
+// the smallest crack between them.
+glm::vec2 on_circle(uint32_t segment, uint32_t segments) {
+    const float around = static_cast<float>(segment % segments) / static_cast<float>(segments) *
+                         glm::two_pi<float>();
+    return {std::sin(around), std::cos(around)};
+}
+
 Geometry make_sphere() {
     constexpr uint32_t kRings = 32;
     constexpr uint32_t kSegments = 64;
@@ -43,11 +51,11 @@ Geometry make_sphere() {
     for (uint32_t ring = 0; ring <= kRings; ++ring) {
         const float v = static_cast<float>(ring) / static_cast<float>(kRings);
         const float polar = v * glm::pi<float>();
+        const float width = ring == kRings ? 0.0f : std::sin(polar);
         for (uint32_t segment = 0; segment <= kSegments; ++segment) {
             const float u = static_cast<float>(segment) / static_cast<float>(kSegments);
-            const float around = u * glm::two_pi<float>();
-            const glm::vec3 normal(std::sin(polar) * std::sin(around), std::cos(polar),
-                                   std::sin(polar) * std::cos(around));
+            const glm::vec2 side = width * on_circle(segment, kSegments);
+            const glm::vec3 normal(side.x, std::cos(polar), side.y);
             sphere.vertices.push_back({normal * 0.5f, u, normal, v});
         }
     }
@@ -70,9 +78,8 @@ Geometry make_cylinder() {
     constexpr uint32_t kSegments = 48;
     Geometry cylinder;
     const auto direction = [](uint32_t segment) {
-        const float around =
-            static_cast<float>(segment) / static_cast<float>(kSegments) * glm::two_pi<float>();
-        return glm::vec3(std::sin(around), 0.0f, std::cos(around));
+        const glm::vec2 side = on_circle(segment, kSegments);
+        return glm::vec3(side.x, 0.0f, side.y);
     };
     for (uint32_t segment = 0; segment <= kSegments; ++segment) {
         const glm::vec3 normal = direction(segment);

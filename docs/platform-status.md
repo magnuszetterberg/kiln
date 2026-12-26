@@ -33,6 +33,7 @@ First results from Windows, at commit 1a1ff23: Windows 11, Visual C++ 14.44 (Bui
 | Sliders, toggles, text input, and scrolling lists | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
 | Area lights, and tiles for many lights | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
 | Shadows for all light types | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
+| Shadows for a hundred lights, drawn only when something changes | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified |
 | Ambient occlusion | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
 | Mesh files (.glb, .gltf, .fbx, .obj, .stl) and reloading of changed meshes and materials | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
 | Material images and normal maps | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |

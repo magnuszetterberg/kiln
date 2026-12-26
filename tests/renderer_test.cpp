@@ -12,6 +12,7 @@
 #include "kiln/render/culling.h"
 #include "kiln/render/image_io.h"
 #include "kiln/render/probes.h"
+#include "kiln/render/shadow_atlas.h"
 #include "kiln/render/shadows.h"
 #include "temp_folder.h"
 
@@ -295,9 +296,12 @@ TEST_CASE_FIXTURE(Fixture, "shadow maps can be captured, with meters from the li
     add_shadow_scene(scene);
     scene.lights = {shadow_light(kiln::LightType::kSpot)};
     const kiln::FloatImage spot = draw("shadow_0");
-    REQUIRE(spot.width == 2048);
+    // Not larger than the small picture needs.
+    REQUIRE(spot.width >= 128);
+    REQUIRE(spot.width < 2048);
     // The light looks at an edge of the cube, 0.8 meters away in X and in Z.
-    CHECK(spot.at(1024, 1024, 0) == doctest::Approx(0.8 * std::sqrt(2.0)).epsilon(0.005));
+    CHECK(spot.at(spot.width / 2, spot.width / 2, 0) ==
+          doctest::Approx(0.8 * std::sqrt(2.0)).epsilon(0.005));
     CHECK(renderer->capture("shadow_1").error().message == "there is no shadow map \"shadow_1\"");
 
     scene.lights = {shadow_light(kiln::LightType::kDirectional)};
@@ -388,12 +392,12 @@ TEST_CASE("shadow cascades keep their size and move by whole texels") {
     scene.lights.push_back(
         {kiln::Light{}, glm::vec3(0.0f), glm::normalize(glm::vec3(1, -2, 0.5f))});
     const kiln::Bounds casters{glm::vec3(-50), glm::vec3(50)};
-    const auto before = kiln::plan_shadows(scene, 1.5f, casters, 2048);
+    const auto before = kiln::plan_shadows(scene, 1.5f, casters, 2048, 1000.0f);
     REQUIRE(before.views.size() == kiln::kShadowCascades);
     scene.camera_world =
         glm::rotate(glm::translate(glm::mat4(1.0f), glm::vec3(1.37f, 0.21f, -0.6f)), 0.7f,
                     glm::vec3(0.3f, 0.9f, 0.1f));
-    const auto after = kiln::plan_shadows(scene, 1.5f, casters, 2048);
+    const auto after = kiln::plan_shadows(scene, 1.5f, casters, 2048, 1000.0f);
     for (size_t i = 0; i < before.views.size(); ++i) {
         CAPTURE(i);
         CHECK(before.views[i].scale == after.views[i].scale);
@@ -409,13 +413,146 @@ TEST_CASE("the closest lights get shadows when there are too many") {
     kiln::RenderScene scene;
     kiln::Light light;
     light.type = kiln::LightType::kPoint;
-    for (int i = 0; i < 10; ++i) {
-        scene.lights.push_back({light, glm::vec3(0, 0, 10 - i), glm::vec3(0, 0, -1)});
+    for (int i = 0; i < 200; ++i) {
+        const float away = 0.1f * static_cast<float>(200 - i);
+        scene.lights.push_back({light, glm::vec3(0, 0, -away), glm::vec3(0, 0, -1)});
     }
-    const auto plan = kiln::plan_shadows(scene, 1.0f, {glm::vec3(-50), glm::vec3(50)}, 2048);
-    CHECK(plan.views.size() == 30);
+    const kiln::Bounds casters{glm::vec3(-50), glm::vec3(50)};
+    const auto plan = kiln::plan_shadows(scene, 1.0f, casters, 2048, 1000.0f);
+    CHECK(plan.views.size() == kiln::kMaxShadowViews / 6 * 6);
     CHECK(plan.lights.front().count == 0);
     CHECK(plan.lights.back().count == 6);
+}
+
+TEST_CASE("shadow maps are as large as they look, and fit into a few layers") {
+    kiln::RenderScene scene;
+    kiln::Light lamp;
+    lamp.type = kiln::LightType::kPoint;
+    lamp.range = 4.0f;
+    scene.lights = {{lamp, glm::vec3(0, 0, -3)}, {lamp, glm::vec3(0, 0, -60)}};
+    scene.lights.push_back({kiln::Light{}, glm::vec3(0), glm::vec3(0, -1, 0)});
+    const kiln::Bounds casters{glm::vec3(-100), glm::vec3(100)};
+    auto plan = kiln::plan_shadows(scene, 1.0f, casters, 2048, 1000.0f);
+    const auto size = [&](size_t light) {
+        return plan.sizes[static_cast<size_t>(plan.lights[light].first)];
+    };
+    CHECK(size(0) == 2048);
+    CHECK(size(1) == 128);
+    CHECK(size(2) == 2048);
+
+    // More suns than there are layers for.
+    scene.lights.assign(5, {kiln::Light{}, glm::vec3(0), glm::vec3(0, -1, 0)});
+    scene.lights.push_back({lamp, glm::vec3(0, 0, -3)});
+    plan = kiln::plan_shadows(scene, 1.0f, casters, 2048, 1000.0f);
+    CHECK(size(0) == 1024);
+    CHECK(size(5) == 128);
+    CHECK(plan.views.size() >= 26);
+
+    // A street of lamps next to the camera. All get maps, and no two maps overlap.
+    scene.lights.clear();
+    for (int i = 0; i < 100; ++i) {
+        const float along = 0.2f * static_cast<float>(i);
+        scene.lights.push_back({lamp, glm::vec3(2, 0, -along), glm::vec3(0, 0, -1)});
+    }
+    kiln::ShadowAtlas atlas(2048);
+    for (int frame = 0; frame < 20; ++frame) {
+        CAPTURE(frame);
+        scene.camera_world[3].z = -0.9f * static_cast<float>(frame);
+        // Some lamps move, so that their maps have to change places.
+        for (size_t i = 0; i < 100; i += 7) scene.lights[i].position.y += 0.1f;
+        plan = kiln::plan_shadows(scene, 1.0f, casters, 2048, 1000.0f);
+        REQUIRE(plan.views.size() == 600);
+        atlas.place(plan);
+        CHECK(atlas.layers() <= kiln::kMaxShadowLayers);
+        std::vector<bool> taken(size_t{atlas.layers()} * 16 * 16);
+        int overlaps = 0;
+        for (size_t view = 0; view < plan.views.size(); ++view) {
+            const kiln::ShadowAtlas::Tile& tile = atlas.tile(view);
+            for (uint32_t y = tile.y / 128; y < (tile.y + tile.size) / 128; ++y) {
+                for (uint32_t x = tile.x / 128; x < (tile.x + tile.size) / 128; ++x) {
+                    const size_t place = (tile.layer * 16 + y) * 16 + x;
+                    if (taken[place]) ++overlaps;
+                    taken[place] = true;
+                }
+            }
+        }
+        CHECK(overlaps == 0);
+    }
+}
+
+TEST_CASE("a shadow map is only drawn again when it would change") {
+    kiln::RenderScene scene;
+    kiln::Light lamp;
+    lamp.type = kiln::LightType::kSpot;
+    scene.lights = {{lamp, glm::vec3(0, 2, 0), glm::vec3(0, -1, 0)},
+                    {lamp, glm::vec3(5, 2, 0), glm::vec3(0, -1, 0)}};
+    const kiln::Bounds casters{glm::vec3(-9), glm::vec3(9)};
+    kiln::ShadowAtlas atlas(2048);
+    const auto place = [&] {
+        auto plan = kiln::plan_shadows(scene, 1.0f, casters, 2048, 1000.0f);
+        atlas.place(plan);
+        REQUIRE(plan.views.size() == 2);
+    };
+    place();
+    CHECK_FALSE(atlas.same_nearby(0, 1));
+    CHECK_FALSE(atlas.same_contents(0, 1, 7));
+    CHECK_FALSE(atlas.same_contents(1, 1, 7));
+    place();
+    CHECK(atlas.same_nearby(0, 1));
+    // Something moved near the light, but not in its cone.
+    CHECK_FALSE(atlas.same_nearby(0, 2));
+    CHECK(atlas.same_contents(0, 2, 7));
+    CHECK_FALSE(atlas.same_contents(0, 3, 8));
+    // Only the second light moves.
+    scene.lights[1].position.x = 4.0f;
+    place();
+    CHECK(atlas.same_nearby(0, 3));
+    CHECK_FALSE(atlas.same_nearby(1, 1));
+    atlas.clear();
+    place();
+    CHECK_FALSE(atlas.same_nearby(0, 3));
+}
+
+// Lamps in a row, each above its own cube on a long floor.
+TEST_CASE_FIXTURE(Fixture, "a hundred lights cast shadows, also after something moves") {
+    scene.camera_world = glm::lookAt(glm::vec3(0, 30, 0.1f), glm::vec3(0), glm::vec3(0, 1, 0));
+    scene.camera_world = glm::inverse(scene.camera_world);
+    const glm::mat4 one(1.0f);
+    scene.instances = {
+        {glm::scale(glm::translate(one, glm::vec3(0, -0.05f, 0)), glm::vec3(60, 0.1f, 60)), kCube,
+         0}};
+    const auto place = [](int i) {
+        return glm::vec3(3.0f * static_cast<float>(i % 10 - 5) + 1.5f, 0,
+                         3.0f * static_cast<float>(i / 10 - 5) + 1.5f);
+    };
+    for (int i = 0; i < 100; ++i) {
+        scene.instances.push_back(
+            {glm::scale(glm::translate(one, place(i) + glm::vec3(0, 1, 0)), glm::vec3(1.2f)), kCube,
+             0});
+        kiln::Light lamp;
+        lamp.type = kiln::LightType::kPoint;
+        lamp.range = 4.0f;
+        scene.lights.push_back({lamp, place(i) + glm::vec3(0, 3, 0), glm::vec3(0, -1, 0)});
+    }
+    // Under each cube it is dark. The camera sees the cubes from above, so look at what each light
+    // does to the floor beside its cube, which the cube covers.
+    const auto brightness = [&](glm::vec3 point) {
+        const float half_height = 30.0f * std::tan(glm::radians(30.0f));
+        const glm::vec2 spot = glm::vec2(point.x, point.z) / half_height * 0.5f + 0.5f;
+        const kiln::FloatImage image = draw("hdr");
+        return image.at(static_cast<uint32_t>(spot.x * kSize),
+                        static_cast<uint32_t>(spot.y * kSize), 0);
+    };
+    const glm::vec3 beside = place(55) + glm::vec3(0.95f, 0, 0);
+    const float covered = brightness(beside);
+    scene.instances[56].casts_shadows = false;
+    const float open = brightness(beside);
+    CHECK(covered < 0.6f * open);
+    scene.instances[56].casts_shadows = true;
+    CHECK(brightness(beside) == doctest::Approx(covered).epsilon(0.02));
+    // The cube moves away, and its shadow with it.
+    scene.instances[56].world[3].y = 20.0f;
+    CHECK(brightness(beside) > 0.9f * open);
 }
 
 // Two large walls meet at a right angle, with the corner in the center of the image and both walls
@@ -440,6 +577,33 @@ TEST_CASE_FIXTURE(Fixture, "occlusion is one half in a corner, and nothing on an
     CHECK(corner.at(kCenter + 12, kCenter, 0) > corner.at(kCenter + 1, kCenter, 0) + 0.1f);
     scene.occlusion_radius = 0.0f;
     CHECK(draw("occlusion").at(kCenter, kCenter, 0) == 1.0f);
+}
+
+// Along a wall that meets a floor, every place at the same height is equally dark.
+TEST_CASE_FIXTURE(Fixture, "occlusion has no stripes") {
+    scene.environment = glm::vec3(1.0f);
+    scene.occlusion_radius = 1.0f;
+    const glm::mat4 one(1.0f);
+    scene.instances = {
+        {glm::scale(glm::translate(one, glm::vec3(0, 0, -1)), glm::vec3(20, 20, 0.1f)), kCube, 0},
+        {glm::scale(glm::translate(one, glm::vec3(0, -1, 0)), glm::vec3(20, 0.1f, 20)), kCube, 0}};
+    recreate({.antialiasing = true, .render_scale = 1.0f});
+    const kiln::FloatImage image = still("occlusion");
+    float widest = 0.0f;
+    float darkest = 1.0f;
+    for (uint32_t y = 8; y < 46; ++y) {
+        float low = 1.0f;
+        float high = 0.0f;
+        for (uint32_t x = 16; x < 48; ++x) {
+            low = std::min(low, image.at(x, y, 0));
+            high = std::max(high, image.at(x, y, 0));
+        }
+        widest = std::max(widest, high - low);
+        darkest = std::min(darkest, low);
+    }
+    CAPTURE(darkest);
+    CHECK(darkest < 0.8f);
+    CHECK(widest < 0.05f);
 }
 
 TEST_CASE_FIXTURE(Fixture, "a thin object in the distance does not darken what is behind it") {

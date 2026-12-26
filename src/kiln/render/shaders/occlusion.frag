@@ -3,7 +3,6 @@
 #extension GL_EXT_samplerless_texture_functions : require
 #include "directions.glsl"
 #include "frame.glsl"
-#include "noise.glsl"
 
 // How much of the surroundings each point sees, found by searching the depth buffer (visibility
 // bitmask, Therrien et al. 2023). The space above a point is cut into slices that contain the view
@@ -43,11 +42,13 @@ void main() {
     // Surfaces are assumed to be this thick, so light can pass behind thin objects.
     const float thickness = 0.25 * radius;
 
-    // Every pixel in a 4x4 block looks in different directions. The blur pass combines them.
+    // Every pixel in a 4x4 block looks in different directions, and at different distances. The blur
+    // pass combines them. Noise that does not follow the blocks would be left over as stripes.
     const int order[16] = int[](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
     const float turn = (float(order[(pixel.y & 3) * 4 + (pixel.x & 3)]) + 0.5) / 16.0 +
                        0.618034 * mod(frame.jitter.z, 64.0);
-    const float noise = gradient_noise(gl_FragCoord.xy);
+    const float noise = (float(order[(pixel.x & 3) * 4 + (pixel.y & 3)]) + 0.5) / 16.0 +
+                        0.754878 * mod(frame.jitter.z, 64.0);
 
     float visible = 0.0;
     float total = 0.0;

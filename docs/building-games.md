@@ -468,7 +468,7 @@ These settings in `project.json` trade looks for speed:
 * `render_scale`: 0.67 draws less than half as many pixels, and enlarges the picture with little loss while `antialiasing` is on
 * `screen_reflections`: false saves time in scenes without smooth surfaces. Reflections then come from `light_probes` and the sky
 * `antialiasing`: false gives hard edges and grainy soft shadows, and also turns off `screen_reflections`
-* `shadow_resolution`: 1024 instead of 2048 halves the time of the `shadows` pass
+* `shadow_resolution`: 1024 instead of 2048 halves the time of the `shadows` pass in games where much moves
 * `ambient_occlusion`: false saves the `occlusion` passes, about a quarter of a frame in `rally`, but things look less connected to the ground
 * `bounced_light`: false ignores `light_probes`. Rooms then get the full light of the sky, so only do this outdoors
 
@@ -495,7 +495,8 @@ Every light casts shadows unless its `shadows` is false, and every mesh blocks l
 * Softness comes from the size of the light: `angle` for directional lights, `radius` for point and spot lights, and the rectangle of area lights
 * Set `casts_shadows` to false on a mesh that a light sits inside, such as a lamp
 * If shadows look coarse, lower the directional light's `shadow_distance`
-* There is room for 32 shadow maps. A directional light uses 4, or 5 in a scene with `light_probes`, a point or area light 6, and a spot light 1, or 6 if `outer_angle` is over 60. Beyond that, the lights farthest from the camera cast no shadows
+* A hundred lights and more can cast shadows at the same time. Each gets shadow maps as detailed as it looks from the camera. If memory runs short, all of them get coarser, and only then do the lights farthest from the camera lose their shadows
+* A shadow map is only drawn again when something moves in the light, or the light itself does. Still lights cost no time in the `shadows` pass, so a lamp that swings costs more than one that hangs still
 
 Creases and contact points also darken by themselves, because they see less of the `environment` light. Set its `occlusion_radius` to about the size of the objects in the scene, or to 0 to turn this off. `kiln capture out.png --target occlusion` shows only this effect. `--target shadow_0` with an `.exr` file shows the first shadow map.
 

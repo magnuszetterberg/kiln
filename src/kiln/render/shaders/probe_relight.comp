@@ -30,8 +30,7 @@ float quick_visibility(Light light, vec3 position, vec3 normal, vec3 to_light) {
     texel *= shadow_views[view].scale.x;
     const vec3 point = shadow_position(view, position + normal * texel * 2.5);
     if (any(notEqual(clamp(point.xy, 0.0, 1.0), point.xy))) return 1.0;
-    return 1.0 - textureGrad(sampler2DArrayShadow(shadow_maps, shadow_sampler),
-                             vec4(point.xy, float(view), point.z), vec2(0.0), vec2(0.0));
+    return 1.0 - shadow_at(view, point);
 }
 
 void main() {

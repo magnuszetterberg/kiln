@@ -65,15 +65,17 @@ For each feature: what was considered, what was chosen and why, and its known li
 * **Our additions:** filter samples are placed on the receiver's own plane, taken from the G-buffer normal, so that wide filters do not make surfaces shadow themselves. Blockers only count if they are close enough to the center to cover part of the light
 * **Speed:** 8 samples of 4 texels each look for blockers, and up to 10 soften the edge. The first 5 of these cover the whole disk, and the rest are skipped if they agree. Antialiasing adds up frames with different noise, which hides the difference. Reading the maps takes nearly all the time, not the calculations around it, so pixels take turns with only 4 rotations of the samples. Every other pixel then reads almost the same texels, which are still in the cache
 * **Tried and dropped:** ending the search for blockers after 4 clear answers, which adds visible noise at sharp edges. Fewer calculations for each sample, which changed nothing. Smaller copies of the maps for wide searches, as [described here](https://assassin-plus.github.io/posts/Percentage-Closer-Soft-Shadows), would help the cache less than the rotations already do
-* **Limits:** every light with shadows costs time at each pixel it reaches. Slow on integrated GPUs, see Measurements
-* **Revisit:** virtual shadow maps, once there is dense geometry
+* **Many lights:** all maps are tiles of a few large images, an atlas as in [Unity](https://docs.unity3d.com/Packages/com.unity.render-pipelines.high-definition@17.1/manual/Shadows-in-HDRP) and [Flax](https://docs.flaxengine.com/manual/graphics/lighting/shadows.html). The size of a tile follows from how large the light's reach is on the screen, and all tiles shrink together if they do not fit
+* **Only what changed:** a map is kept until something in its light changes, as in [Cyberpunk 2077](https://history.siggraph.org/wp-content/uploads/2022/06/2021-Talks-Dybisz_Shadows-Optimizations-in-Cyberpunk-2077.pdf). There, still and moving things have separate maps. Here, a number is computed from the shape, place, and pose of everything in the light, and the map is drawn again when that number differs. This finds every kind of change without marking anything as still
+* **Limits:** every light with shadows costs time at each pixel it reaches. Slow on integrated GPUs, see Measurements. A light in which something moves is drawn again completely
+* **Revisit:** virtual shadow maps, once there is dense geometry. They also help [with many lights](https://www.cse.chalmers.se/~uffe/More%20Efficient%20Virtual%20Shadow%20Maps%20for%20Many%20Lights.pdf)
 
 ## Ambient occlusion
 
 * **Considered:** GTAO (Jimenez et al. 2016, open implementation: [XeGTAO](https://github.com/GameTechDev/XeGTAO)) and visibility bitmasks ([Therrien, Levesque, and Gilet 2023](https://arxiv.org/abs/2301.11376))
 * **Chosen:** visibility bitmasks. They cost about the same as GTAO, but light can pass behind thin objects, so wide radii do not darken too much
 * **Our addition:** sectors are spaced by how much they matter to a diffuse surface, instead of evenly by angle. The result then has known correct values to test against
-* **Noise:** 2 slices with 12 samples per pixel. Each pixel in a 4x4 block looks in different directions, and a 5x5 blur that respects edges combines them
+* **Noise:** 2 slices with 12 samples per pixel. Each pixel in a 4x4 block looks in different directions and starts at a different distance, and a 5x5 blur that respects edges combines them. The distances first came from interleaved gradient noise. It does not repeat every 4 pixels, so the blur left diagonal stripes on walls. The difference along a wall went from 0.055 to 0.012
 * **Use:** occlusion only affects light from the environment. Diffuse light uses the multi-bounce fit from Jimenez et al. 2016, and reflections the fit from Lagarde and de Rousiers 2014
 * **Verified:** close to 0.5 in a right-angled corner, over 0.98 on an open wall and a floor seen at a flat angle, and a sphere in uniform light is unchanged
 * **Limits:** only what is on screen can occlude. The radius shrinks when the camera is very close to a surface. Some grain remains until there is temporal anti-aliasing
@@ -383,3 +385,14 @@ Finishes, the showcase at 1920x1080 on a GeForce GTX 1080 and at 960x540 on UHD 
 | GeForce GTX 1080, with | 0.27 | 6.7 | 15.4 |
 | UHD Graphics 770, without | 0.84 | 9.0 | 65.8 |
 | UHD Graphics 770, with | 0.90 | 10.2 | 67.1 |
+
+Shadow maps that are only drawn when something changes, median at 1920x1080 if nothing else is given. The lamps are point lights with a range of 5 meters over 400 objects. Before, only 5 of the 100 had shadows:
+
+| Scene | GPU | Shadows before | after | Lighting before | after | All passes before | after |
+|---|---|---|---|---|---|---|---|
+| Showcase | GeForce GTX 1080 | 2.2 | 0.3 | | | 18.5 | 16.8 |
+| Showcase, 960x540 | UHD Graphics 770 | 35.0 | 2.8 | | | 75.4 | 44.3 |
+| 100 lamps, all still | GeForce GTX 1080 | | 0.0 | 1.4 | 6.8 | 6.8 | 11.8 |
+| 100 lamps, all still | UHD Graphics 770 | 13.5 | 0.0 | 10.1 | 41.9 | 66.7 | 84.8 |
+| 100 lamps, 100 objects move | GeForce GTX 1080 | | 0.6 | 1.4 | 6.8 | 6.8 | 12.4 |
+| 100 lamps, 100 objects move | UHD Graphics 770 | 13.5 | 5.0 | 10.0 | 41.8 | 66.8 | 89.8 |

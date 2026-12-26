@@ -1,12 +1,15 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <numbers>
 #include <string>
+#include <utility>
 
 #include "kiln/assets/asset_cache.h"
 #include "kiln/assets/levels.h"
@@ -241,6 +244,27 @@ TEST_CASE("tangents follow the image across a surface") {
     }
     kiln::make_tangents(no_uvs);
     CHECK(no_uvs.vertices[0].tangent == glm::vec4(0.0f));
+}
+
+TEST_CASE("solid shapes have no cracks") {
+    using Point = std::array<float, 3>;
+    for (const char* name : {"cube", "sphere", "cylinder"}) {
+        CAPTURE(name);
+        const kiln::Geometry mesh = kiln::make_builtin_mesh(name);
+        // Every edge is shared by two triangles, which go along it in opposite directions.
+        std::map<std::pair<Point, Point>, int> edges;
+        const auto point = [&](size_t index) {
+            const glm::vec3 position = mesh.vertices[mesh.indices[index]].position;
+            return Point{position.x, position.y, position.z};
+        };
+        for (size_t i = 0; i < mesh.indices.size(); ++i) {
+            const Point from = point(i);
+            const Point to = point(i % 3 == 2 ? i - 2 : i + 1);
+            ++edges[{from, to}];
+            --edges[{to, from}];
+        }
+        CHECK(std::ranges::count_if(edges, [](const auto& edge) { return edge.second != 0; }) == 0);
+    }
 }
 
 TEST_CASE("validation finds missing and damaged images") {

@@ -160,6 +160,7 @@ add_library(kiln STATIC
     src/kiln/render/renderer.cpp
     src/kiln/render/scene_queries.cpp
     src/kiln/render/shaders.cpp
+    src/kiln/render/shadow_atlas.cpp
     src/kiln/render/shadows.cpp
     src/kiln/render/sky_maps.cpp
     src/kiln/render/surroundings.cpp

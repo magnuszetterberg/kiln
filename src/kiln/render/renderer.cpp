@@ -17,16 +17,19 @@
 
 #include "kiln/assets/geometry.h"
 #include "kiln/assets/levels.h"
+#include "kiln/core/hash.h"
 #include "kiln/core/text.h"
 #include "kiln/render/compute_pass.h"
 #include "kiln/render/culling.h"
 #include "kiln/render/hidden_culling.h"
+#include "kiln/render/image_io.h"
 #include "kiln/render/lens.h"
 #include "kiln/render/light_grid.h"
 #include "kiln/render/mirror.h"
 #include "kiln/render/post_effects.h"
 #include "kiln/render/probes.h"
 #include "kiln/render/shaders.h"
+#include "kiln/render/shadow_atlas.h"
 #include "kiln/render/shadows.h"
 #include "kiln/render/sky_maps.h"
 
@@ -352,7 +355,11 @@ struct Renderer::Impl {
           output_height(picture.size.y),
           sky_maps(rhi),
           bloom(rhi, output_width, output_height),
-          lens(rhi, output_width, output_height) {}
+          lens(rhi, output_width, output_height) {
+        // Small shadow maps divide a large one evenly.
+        constexpr int kSmallest = 1 << (kShadowSizes - 1);
+        options.shadow_resolution = std::max(options.shadow_resolution / kSmallest, 1) * kSmallest;
+    }
 
     uint32_t scaled(uint32_t size) const {
         const float exact = static_cast<float>(size) * std::clamp(options.render_scale, 0.1f, 1.0f);
@@ -491,9 +498,9 @@ struct Renderer::Impl {
     uint32_t still_frames = 0;  // since the light probes last changed
     bool hurry = false;         // frames may take long
     std::unique_ptr<ProbeField> probes;
-    uint64_t mesh_version = 0;  // counts the uploads
-    uint32_t shadow_view_count = 0;
+    uint64_t mesh_version = 0;              // counts the uploads
     std::vector<ShadowView> shown_shadows;  // of the last frame
+    std::vector<ShadowAtlas::Tile> shown_shadow_tiles;
     GrowingBuffer draws;
     GrowingBuffer sprites{structured_buffer("particles", sizeof(GpuSprite)), {}};
     uint32_t sprite_count = 0;
@@ -511,6 +518,7 @@ struct Renderer::Impl {
     Pass passes[kPassCount];
     std::array<nvrhi::GraphicsPipelineHandle, kKindCount> pipelines;
     nvrhi::GraphicsPipelineHandle shadow_cutout_pipeline;
+    nvrhi::GraphicsPipelineHandle shadow_clear_pipeline;  // for a part of a layer
     nvrhi::GraphicsPipelineHandle area_lighting_pipeline;
     bool has_area_lights = false;
     // For scenes in which a material has a finish. Made when the first one is seen.
@@ -547,8 +555,14 @@ struct Renderer::Impl {
     uint32_t late_draws = 0;
     HiddenCulling::View culling_view;
     HiddenCulling::Shown shown_meshes;
-    // For each shadow map. The kind is 0 for solid meshes, and 1 for everything else.
-    std::vector<std::vector<DrawBatch>> shadow_draws;
+    // For each shadow map that has changed. The kind is 0 for solid meshes, and 1 for everything
+    // else.
+    struct ShadowDraw {
+        uint32_t view;
+        std::vector<DrawBatch> batches;
+    };
+    std::vector<ShadowDraw> shadow_draws;
+    std::optional<ShadowAtlas> shadow_atlas;
     Camera camera;
 };
 
@@ -640,6 +654,7 @@ void Renderer::Impl::make_shadow_maps(uint32_t count) {
 }
 
 void Renderer::Impl::make_targets() {
+    shadow_atlas.emplace(static_cast<uint32_t>(options.shadow_resolution));
     make_shadow_maps(1);
     using LayoutItem = nvrhi::BindingLayoutItem;
     deform = ComputePass(
@@ -1041,6 +1056,11 @@ void Renderer::Impl::make_passes() {
             desc.VS = make_shader(shaders::shadow_cutout_vert(), nvrhi::ShaderType::Vertex);
             desc.PS = make_shader(shaders::shadow_cutout_frag(), nvrhi::ShaderType::Pixel);
             shadow_cutout_pipeline = rhi->createGraphicsPipeline(desc, info);
+            nvrhi::GraphicsPipelineDesc clear;
+            clear.VS = make_shader(shaders::fullscreen_vert(), nvrhi::ShaderType::Vertex);
+            clear.renderState.rasterState.cullMode = nvrhi::RasterCullMode::None;
+            clear.renderState.depthStencilState.depthFunc = nvrhi::ComparisonFunc::Always;
+            shadow_clear_pipeline = rhi->createGraphicsPipeline(clear, info);
         } else if (i == kLighting) {
             desc.PS = make_shader(shaders::lighting_area_frag(), nvrhi::ShaderType::Pixel);
             area_lighting_pipeline = rhi->createGraphicsPipeline(desc, info);
@@ -1557,10 +1577,12 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     // Adds draws of what a view can see of a group, one for each level. Returns how many.
     std::vector<uint32_t> visible_instances;
     std::vector<std::vector<uint32_t>> by_level;
-    const auto add_visible = [&](const Group& group, const CullView& view) {
+    const auto add_visible = [&](const Group& group, const CullView& view,
+                                 const std::vector<bool>* shown) {
         by_level.assign(group.levels.size() + 1, {});
         for (uint32_t i = 0; i < group.draw.instanceCount; ++i) {
             const uint32_t instance = group.draw.startInstanceLocation + i;
+            if (shown != nullptr && !(*shown)[instance]) continue;
             if (can_see(view, spheres[instance])) by_level[levels[instance]].push_back(instance);
         }
         uint32_t added = 0;
@@ -1589,9 +1611,9 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                          0.5f * static_cast<float>(height) * projection[1][1]);
     // Draws with the same pipeline follow each other, because groups are sorted by it.
     const auto add_to = [&](std::vector<DrawBatch>& batches, const Group& group, size_t which,
-                            const CullView& view) {
+                            const CullView& view, const std::vector<bool>* shown = nullptr) {
         const uint32_t next = static_cast<uint32_t>(arguments.size());
-        const uint32_t added = add_visible(group, view);
+        const uint32_t added = add_visible(group, view, shown);
         if (added == 0) return;
         if (batches.empty() || batches.back().kind != which ||
             batches.back().shader != group.shader) {
@@ -1633,23 +1655,6 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         }
         visible_instances.resize(size_t{places} * 2);
     }
-    ShadowPlan shadows;
-    shadows.lights.resize(scene.lights.size());
-    if (casters.low.x <= casters.high.x) {
-        shadows = plan_shadows(scene, aspect, casters, options.shadow_resolution, options.probes);
-    }
-    shadow_view_count = static_cast<uint32_t>(shadows.views.size());
-    shadow_draws.assign(shadows.views.size(), {});
-    for (size_t i = 0; i < shadows.views.size(); ++i) {
-        const CullView light = shadow_cull_view(shadows.views[i]);
-        for (const bool solid : {true, false}) {
-            for (const Group& group : groups) {
-                if (!group.casts_shadows || (group.kind.layer == kSolid) != solid) continue;
-                add_to(shadow_draws[i], group, solid ? 0 : 1, light);
-            }
-        }
-    }
-
     std::vector<GpuMaterial> gpu_materials;
     for (const TexturedMaterial& material : scene.materials) {
         glm::uvec4 slots{};
@@ -1668,6 +1673,85 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
              glm::uvec4(texture_slot(material.weights),
                         std::min(material.layers.size(), Material::kMaxLayers), 0, 0),
              surface_finish(material), material.custom_values});
+    }
+
+    // What shows in a shadow map of each instance. Two that look the same have the same number.
+    std::vector<uint64_t> looks(sorted.size(), 0);
+    for (size_t i = 0; i < sorted.size(); ++i) {
+        const RenderScene::Instance& instance = sorted[i];
+        if (!instance.casts_shadows) continue;
+        const uint64_t parts[] = {mesh_version, instance.mesh, levels[i], instance.material};
+        uint64_t look = hash_bytes(hash_bytes(0, parts, sizeof(parts)), &instance.world,
+                                   sizeof(instance.world));
+        if (instance.pose != nullptr) {
+            look =
+                hash_bytes(look, instance.pose->data(), instance.pose->size() * sizeof(glm::mat4));
+        }
+        const TexturedMaterial& material = scene.materials[instance.material];
+        if (material.transparency != Transparency::kNone || material.custom) {
+            look = hash_bytes(look, &gpu_materials[instance.material], sizeof(GpuMaterial));
+        }
+        // Such as leaves in the wind.
+        if (material.custom && material.custom->has_vertex()) {
+            look = hash_bytes(look, &scene.time, sizeof(scene.time));
+        }
+        looks[i] = look;
+    }
+    ShadowPlan shadows;
+    shadows.lights.resize(scene.lights.size());
+    if (casters.low.x <= casters.high.x) {
+        shadows = plan_shadows(scene, aspect, casters, options.shadow_resolution,
+                               pixels_at_one_meter, options.probes);
+    }
+    shadow_atlas->place(shadows);
+    if (shadow_atlas->layers() > shadow_framebuffers.size()) {
+        make_shadow_maps(shadow_atlas->layers());
+        shadow_atlas->forget_contents();
+        replaced = true;
+    }
+    shadow_draws.clear();
+    shown_shadow_tiles.clear();
+    for (size_t i = 0; i < shadows.views.size(); ++i) {
+        shown_shadow_tiles.push_back(shadow_atlas->tile(i));
+    }
+    for (size_t light = 0; light < scene.lights.size(); ++light) {
+        const ShadowPlan::LightViews& views = shadows.lights[light];
+        if (views.count == 0) continue;
+        const RenderScene::LightSource& source = scene.lights[light];
+        const bool directional = source.light.type == LightType::kDirectional;
+        std::vector<bool> near_light(sorted.size());
+        uint64_t nearby = 0;
+        for (size_t i = 0; i < sorted.size(); ++i) {
+            if (!sorted[i].casts_shadows) continue;
+            near_light[i] = directional || glm::distance(spheres[i].center, source.position) <
+                                               spheres[i].radius + source.light.range;
+            if (near_light[i]) nearby = mix_hash(nearby, looks[i]);
+        }
+        const int end = std::max(views.first + views.count, views.probes + 1);
+        for (size_t view = static_cast<size_t>(views.first); view < static_cast<size_t>(end);
+             ++view) {
+            if (shadow_atlas->same_nearby(view, nearby)) continue;
+            const CullView seen = shadow_cull_view(shadows.views[view]);
+            const size_t first_draw = arguments.size();
+            const size_t first_visible = visible_instances.size();
+            ShadowDraw draw{static_cast<uint32_t>(view), {}};
+            for (const bool solid : {true, false}) {
+                for (const Group& group : groups) {
+                    if (!group.casts_shadows || (group.kind.layer == kSolid) != solid) continue;
+                    add_to(draw.batches, group, solid ? 0 : 1, seen, &near_light);
+                }
+            }
+            uint64_t contents = 0;
+            for (size_t i = first_visible; i < visible_instances.size(); ++i) {
+                contents = mix_hash(contents, looks[visible_instances[i]]);
+            }
+            if (shadow_atlas->same_contents(view, nearby, contents)) {
+                arguments.resize(first_draw);
+                visible_instances.resize(first_visible);
+            } else {
+                shadow_draws.push_back(std::move(draw));
+            }
+        }
     }
 
     // What light probes see depends on all of this, and nothing else.
@@ -1802,10 +1886,6 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     replaced = quads.upload(rhi, commands, scene.ui) || replaced;
     replaced = shadow_views.upload(rhi, commands, shadows.views) || replaced;
     shown_shadows = std::move(shadows.views);
-    if (shadow_view_count > shadow_framebuffers.size()) {
-        make_shadow_maps(shadow_view_count);
-        replaced = true;
-    }
     const nvrhi::BufferHandle old_fragments = fragments;
     read_fragment_count();
     if (has_transparent() && fragments->getDesc().byteSize == kFragmentSize) {
@@ -1857,16 +1937,28 @@ void Renderer::Impl::draw_range(DrawRange range) {
 }
 
 void Renderer::Impl::draw_shadows() {
-    if (shadow_view_count == 0) return;
-    const nvrhi::TextureSubresourceSet used(0, 1, 0, shadow_view_count);
-    commands->clearDepthStencilTexture(shadow_maps, used, true, 0.0f, false, 0);
     nvrhi::GraphicsState state = pass_state(kShadows);
-    state.viewport = {};
-    const float size = static_cast<float>(options.shadow_resolution);
-    state.viewport.addViewportAndScissorRect(nvrhi::Viewport(size, size));
-    for (uint32_t view = 0; view < shadow_view_count; ++view) {
-        state.framebuffer = shadow_framebuffers[view];
-        for (const DrawBatch& batch : shadow_draws[view]) {
+    for (const auto& [view, batches] : shadow_draws) {
+        const ShadowAtlas::Tile& tile = shown_shadow_tiles[view];
+        state.framebuffer = shadow_framebuffers[tile.layer];
+        const nvrhi::Viewport area(
+            static_cast<float>(tile.x), static_cast<float>(tile.x + tile.size),
+            static_cast<float>(tile.y), static_cast<float>(tile.y + tile.size), 0.0f, 1.0f);
+        state.viewport = {};
+        state.viewport.addViewportAndScissorRect(area);
+        if (tile.size == static_cast<uint32_t>(options.shadow_resolution)) {
+            commands->clearDepthStencilTexture(shadow_maps,
+                                               nvrhi::TextureSubresourceSet(0, 1, tile.layer, 1),
+                                               true, 0.0f, false, 0);
+        } else {
+            nvrhi::GraphicsState clear;
+            clear.pipeline = shadow_clear_pipeline;
+            clear.framebuffer = state.framebuffer;
+            clear.viewport = state.viewport;
+            commands->setGraphicsState(clear);
+            commands->draw(nvrhi::DrawArguments().setVertexCount(3));
+        }
+        for (const DrawBatch& batch : batches) {
             state.pipeline = shadow_pipeline(batch.kind == 0, batch.shader);
             commands->setGraphicsState(state);
             commands->setPushConstants(&view, sizeof(view));
@@ -2007,8 +2099,8 @@ Result<std::unique_ptr<Renderer>> Renderer::create(GpuDevice& device, uint32_t w
                     [](const Pass& pass) { return !pass.layout || pass.pipeline != nullptr; }) &&
         std::all_of(impl->pipelines.begin(), impl->pipelines.end(),
                     [](const auto& pipeline) { return pipeline != nullptr; });
-    if (!complete || !impl->shadow_cutout_pipeline || !impl->area_lighting_pipeline ||
-        !impl->sky_maps.ready()) {
+    if (!complete || !impl->shadow_cutout_pipeline || !impl->shadow_clear_pipeline ||
+        !impl->area_lighting_pipeline || !impl->sky_maps.ready()) {
         return Error{"cannot create a render pipeline on " + device.info().name,
                      "update the GPU driver"};
     }
@@ -2093,6 +2185,7 @@ void Renderer::render(const RenderScene& scene) {
 
 void Renderer::render_still(const RenderScene& scene) {
     impl_->start_over();
+    impl_->shadow_atlas->clear();
     impl_->still_frames = 0;
     impl_->hurry = true;
     do {
@@ -2135,7 +2228,10 @@ Result<Image> Renderer::capture(const std::string& target) {
     for (size_t i = 0; i < r.shown_shadows.size(); ++i) {
         if (target != shadow + std::to_string(i)) continue;
         const glm::vec4 scale = r.shown_shadows[i].scale;
-        return in_meters(r.gpu.read_texture(r.shadow_maps, static_cast<uint32_t>(i)),
+        const ShadowAtlas::Tile& tile = r.shown_shadow_tiles[i];
+        Result<Image> layer = r.gpu.read_texture(r.shadow_maps, tile.layer);
+        if (!layer.ok()) return layer;
+        return in_meters(crop(layer.value(), tile.x, tile.y, tile.size, tile.size),
                          [&](float depth) {
                              return scale.z > 0.0f ? perspective_distance(depth, scale.y, scale.z)
                                                    : (1.0f - depth) * scale.y;

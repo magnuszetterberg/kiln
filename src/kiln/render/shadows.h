@@ -19,6 +19,8 @@ struct ShadowView {
     // y: depth range in meters for directional lights, or the near plane for others.
     // z: the far plane, for point and spot lights.
     glm::vec4 scale;
+    // Where the map is: x and y of its corner, and its size, as shares of a layer. w: the layer.
+    glm::vec4 tile{0.0f, 0.0f, 1.0f, 0.0f};
 };
 
 struct ShadowPlan {
@@ -31,16 +33,22 @@ struct ShadowPlan {
         int probes = 0;
     };
     std::vector<ShadowView> views;
+    std::vector<uint32_t> sizes;     // width of each map in pixels
     std::vector<LightViews> lights;  // one per light in the scene
 };
 
 constexpr int kShadowCascades = 4;
-constexpr int kMaxShadowViews = 32;
+constexpr int kMaxShadowViews = 1024;
+// Maps are as wide as the resolution, or one half, a quarter, an eighth, or a sixteenth of it.
+constexpr uint32_t kShadowSizes = 5;
+// All maps together take at most as much memory as this many of the largest ones.
+constexpr uint32_t kMaxShadowLayers = 16;
 
 // Decides which shadow maps to draw. If there are too many, the lights closest to the camera win.
-// Resolution is the width of each shadow map in pixels. Without probes, the light probes of the
-// scene get no shadow maps.
+// Resolution is the width of the largest shadow maps in pixels. Lights that are far away or do not
+// reach far get smaller ones. Detail is how many pixels a meter covers in the picture, at a
+// distance of one meter. Without probes, the light probes of the scene get no shadow maps.
 ShadowPlan plan_shadows(const RenderScene& scene, float aspect, const Bounds& casters,
-                        int resolution, bool probes = true);
+                        int resolution, float detail, bool probes = true);
 
 }  // namespace kiln
