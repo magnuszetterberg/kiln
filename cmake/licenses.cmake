@@ -1,10 +1,12 @@
 # Collects the licenses of everything that is part of an exported game in one file.
 function(kiln_write_licenses output)
     set(root ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
-    set(text "This game was made with Kiln, which contains the following software.\n")
+    set(text "This game was made with Kiln, which contains the following software. The game itself is not part of this.\n")
     macro(add_license name content)
         string(APPEND text "\n================ ${name} ================\n\n${content}\n")
     endmacro()
+    file(READ ${CMAKE_CURRENT_SOURCE_DIR}/LICENSE content)
+    add_license("Kiln" "${content}")
     foreach(file cgltf/LICENSE glfw/LICENSE.md glm/copying.txt jolt/LICENSE json/LICENSE.MIT miniaudio/LICENSE
             noto/LICENSE nvrhi/LICENSE.txt nvrhi/ThirdPartyLicenses.txt stb/LICENSE ufbx/LICENSE vulkan-headers/LICENSE.md)
         file(READ ${root}/${file} content)

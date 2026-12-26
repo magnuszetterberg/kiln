@@ -81,7 +81,7 @@ Any game or scene must be able to run with no window and no display server, whil
 * Build a small complete sample game (e.g. Blocks) using only the CLI and text files, as proof the workflow works end to end; keep it in the repo and run it headless in CI
 * Create AGENTS.md and relevant skills containing concrete development guidelines, for both developing the engine and building games with it
 * Code style: pick one consistent modern C++ style, document it in AGENTS.md, and enforce it with a checked-in `.clang-format` that is checked in CI
-* Commit to the local git repository in the working directory; there is no remote, so do not push
+* Commit to the local git repository in the working directory; push to the private GitHub remote only when asked
 * IMPORTANT: before every commit, do a code review and confirm the changes follow the code style, meet production quality, and have passing tests
 
 ## Platform parity (Windows and Linux)

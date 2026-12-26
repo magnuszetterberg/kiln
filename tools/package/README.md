@@ -78,11 +78,18 @@ Kiln loads `.glb`, `.gltf`, `.fbx`, `.obj`, and `.stl` files. To make new models
 | `docs/building-games.md` | How everything works |
 | `docs/reference.md` | Every component, command, file format, and script function |
 | `AGENTS.md`, `CLAUDE.md`, `.claude` | Instructions for the agent |
-| `licenses.txt` | Licenses of the software inside Kiln |
+| `LICENSE` | The license of Kiln |
+| `licenses.txt` | The same, and the licenses of the software inside Kiln |
 
 There is no version for Windows or Mac yet, and this one cannot connect to ROS 2.
 
 Without an agent, you can also write games by hand. They are scenes in JSON and scripts in Lua. Begin with `kiln new games/mygame`, and then read `docs/building-games.md`.
+
+## License
+
+Kiln has the MIT license: use it, change it, and pass it on, also for money, as long as its license comes along. The games that you make are yours. `kiln export` adds `licenses.txt` for you, so leave that file in.
+
+The pictures, fonts, and recordings in the sample games come from others. The README of each game names them.
 
 ## If something goes wrong
 

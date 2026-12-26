@@ -2,6 +2,8 @@
 
 A feature is done when `scripts/ci` passes on both platforms.
 
+Nobody has run Kiln on a real Windows computer yet. A build for Windows with MinGW on Linux compiles without warnings. Under Wine 11, it passes the renderer, window, and game tests on a GTX 1080, and `kiln export` works. `kiln run --listen` cannot work there, because Wine has no local sockets. Visual C++ has not been tried.
+
 | Feature | Linux | Windows |
 |---|---|---|
 | Headless Vulkan device and color readback | passes (GCC 13, Clang 18) | unverified on Windows |

@@ -12,7 +12,7 @@ A 3D game engine operated by LLM agents through text files and one CLI. The full
 | `scripts/package` | Make an archive in `build/package` for people who want to make games, and try it on a bare Ubuntu 24.04. Linux only, needs Docker |
 | `scripts/ci` | Format check, plus build and test with every compiler for this platform. Must pass before every commit |
 
-On Linux, `format` and `ci` run in the Ubuntu 24.04 container from `tools/ci` (needs Docker), with a software Vulkan driver. `ci` also builds the ROS 2 module and runs `tests/ros` in a second container with ROS 2 Jazzy. On Windows, run from a Visual Studio developer prompt with Ninja and clang-format 18 on the path. CI logs are in `build/logs`.
+On Linux, `format` and `ci` run in the Ubuntu 24.04 container from `tools/ci` (needs Docker), with a software Vulkan driver. `ci` also builds the ROS 2 module and runs `tests/ros` in a second container with ROS 2 Jazzy. On Windows, run from an "x64 Native Tools Command Prompt for VS" with the Vulkan SDK, Ninja and clang-format 18 on the path. CI logs are in `build/logs`.
 
 Test settings: `KILN_TEST_DEVICE=<part of name>` picks the GPU, and `KILN_TEST_VALIDATION=0` allows running without the Vulkan validation layers. The window tests only run with `KILN_TEST_WINDOW=1`, because they open a window. `ctest` sets it where a virtual display (`xvfb-run`) is available.
 

@@ -31,7 +31,9 @@ add_subdirectory(third_party)
 
 add_library(kiln_warnings INTERFACE)
 if(MSVC)
-    target_compile_options(kiln_warnings INTERFACE /W4 /WX /permissive- /utf-8)
+    target_compile_options(kiln_warnings INTERFACE /W4 /WX /permissive- /utf-8 /bigobj)
+    # Visual C++ warns about standard functions such as std::getenv, for which only it has another.
+    target_compile_definitions(kiln_warnings INTERFACE _CRT_SECURE_NO_WARNINGS)
 else()
     target_compile_options(kiln_warnings INTERFACE -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Werror)
 endif()

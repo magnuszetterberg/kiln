@@ -186,10 +186,7 @@ def package():
     for path in filter(None, listed.stdout.decode().split("\0")):
         (target / path).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / path, target / path)
-    if (ROOT / "LICENSE").exists():
-        shutil.copy2(ROOT / "LICENSE", target / "LICENSE")
-    else:
-        print("package: there is no LICENSE, so nobody is told what they may do with Kiln")
+    shutil.copy2(ROOT / "LICENSE", target / "LICENSE")
     home = str(Path.home()).encode()
     leaks = [path for path in target.rglob("*") if path.is_file() and home in path.read_bytes()]
     if leaks:
