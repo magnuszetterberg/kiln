@@ -39,6 +39,8 @@ Paths inside files are relative to the project folder. Leave out fields that hav
 
 `kiln run` without `--headless` opens the game in a window for a person to play. F11 fills the screen. The window shows things between their places in the last two ticks, so motion is smooth on every display. Something that moves more than 6 meters in a tick jumps there.
 
+For the person who watches, F3 shows how long the parts of a frame take, and F4 flies around with a free camera while the game goes on: W, A, S, D, Q, and E to move, shift for faster, the wheel to change the speed, and drag with the mouse to look. The game gets no keys meanwhile, so do not use F3 and F4 in a game. Exported games do not have this.
+
 Prefer tests and `--inspect` over images: they are exact and cost less to read. Every command accepts `--json`, and fails with a non-zero exit code. `kiln batch` runs one command per line from standard input.
 
 An input file has one event per line, by tick (60 per second by default):

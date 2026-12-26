@@ -11,9 +11,18 @@
 #include "kiln/platform/window.h"
 #include "kiln/render/presenter.h"
 #include "kiln/render/renderer.h"
+#include "kiln/runtime/debug_overlay.h"
 #include "kiln/runtime/session.h"
 
 namespace kiln {
+namespace {
+
+glm::mat4 game_camera(const World& world) {
+    const std::vector<Entity> cameras = world.with<Camera>();
+    return cameras.empty() ? glm::mat4(1.0f) : world.world_matrix(cameras.front());
+}
+
+}  // namespace
 
 void run_in_window(Simulation& simulation, const ProjectSettings& settings,
                    const std::filesystem::path& root, const WindowOptions& options,
@@ -47,6 +56,11 @@ void run_in_window(Simulation& simulation, const ProjectSettings& settings,
     }
 
     AssetCache assets(root);
+    DebugOverlay overlay;
+    DebugOverlay::Times times;
+    const auto milliseconds_since = [](Clock::time_point start) {
+        return std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+    };
     std::unique_ptr<Renderer> renderer;
     Window::Size rendered_size;
     const Seconds tick_length(1.0 / settings.tick_rate);
@@ -64,8 +78,12 @@ void run_in_window(Simulation& simulation, const ProjectSettings& settings,
         pending = Seconds(0);
     };
     while (!finished && errors.empty() && !window.value()->should_close()) {
-        window.value()->poll(simulation.input());
+        window.value()->poll(overlay.input(simulation.input()));
         const Clock::time_point now = Clock::now();
+        const float passed = std::chrono::duration<float>(now - last).count();
+        if (options.debug) {
+            overlay.update(simulation.input(), game_camera(simulation.world()), passed);
+        }
         pending = std::min(pending + Seconds(now - last), max_catch_up);
         last = now;
         if (Session* session = options.session) {
@@ -84,6 +102,7 @@ void run_in_window(Simulation& simulation, const ProjectSettings& settings,
             finished = simulation.scripts().quit() ||
                        (options.max_ticks > 0 && simulation.tick() >= options.max_ticks);
         }
+        times.simulate = milliseconds_since(now);
         std::vector<std::string> lines = simulation.take_log();
         for (const std::string& line : lines) log(line);
         if (options.session != nullptr) options.session->add_log(std::move(lines));
@@ -109,7 +128,8 @@ void run_in_window(Simulation& simulation, const ProjectSettings& settings,
         }
         // Shows the moment that is as far between the last two ticks as the clock is.
         simulation.world().set_blend(static_cast<float>(std::min(pending / tick_length, 1.0)));
-        const RenderScene scene = extract_render_scene(
+        const Clock::time_point collecting = Clock::now();
+        RenderScene scene = extract_render_scene(
             simulation.world(), assets, simulation.ui(),
             {static_cast<float>(size.width), static_cast<float>(size.height)}, errors);
         simulation.world().set_blend(1.0f);
@@ -124,7 +144,15 @@ void run_in_window(Simulation& simulation, const ProjectSettings& settings,
             continue;
         }
         if (!errors.empty()) break;
+        const Clock::time_point drawing = Clock::now();
+        times.collect = std::chrono::duration<double, std::milli>(drawing - collecting).count();
+        if (options.debug) {
+            // Drawing has not happened yet, so its time is the one of the last frame.
+            overlay.apply(
+                scene, simulation.ui(), passed, times, [&] { return renderer->timings(); }, errors);
+        }
         renderer->render(scene);
+        times.render = milliseconds_since(drawing);
         if (auto error = presenter.value()->present(renderer->final_image())) {
             errors.push_back(*error);
         }

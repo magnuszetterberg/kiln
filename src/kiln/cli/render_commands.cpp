@@ -165,7 +165,8 @@ int run_game(Context& context) {
         }
     } else {
         run_in_window(simulation, loaded.settings, context.project,
-                      {context.option("--gpu"), frames, {}, session.get()}, write_log, errors);
+                      {context.option("--gpu"), frames, {}, true, session.get()}, write_log,
+                      errors);
     }
     if (!errors.empty()) return report(context, errors);
 

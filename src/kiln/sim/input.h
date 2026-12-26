@@ -27,6 +27,8 @@ public:
     void set_connected(int gamepad, bool connected);
     // Finds out which actions changed. Must be called when a tick begins.
     void begin_tick();
+    // Lets go of all keys, sticks, and triggers.
+    void release_all();
     // Forgets the changes of the last tick. Held keys stay held.
     void end_tick();
 

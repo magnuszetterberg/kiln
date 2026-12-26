@@ -14,6 +14,7 @@ A feature is done when `scripts/ci` passes on both platforms.
 | Characters: text rigs and animations, glTF and FBX skeletons, blending, and events | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
 | `kiln export` and the player | passes (GCC 13, Clang 18) | unverified on Windows |
 | `kiln run --listen`, `kiln send`, and loading changed scripts and scenes | passes (GCC 13, Clang 18) | unverified on Windows |
+| Statistics and free camera in the window (F3, F4) | passes on a virtual X11 display (GCC 13, Clang 18; GTX 1080) | unverified on Windows |
 | `kiln benchmark` | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
 | Gamepads in the window | builds, but not tried with a real gamepad | unverified on Windows |
 | Sample games: showcase, rally, drone, and brawler | passes (GCC 13, Clang 18; GTX 1080, UHD 770) | unverified on Windows |

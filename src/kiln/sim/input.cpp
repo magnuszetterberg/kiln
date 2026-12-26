@@ -16,6 +16,11 @@ void Input::release(const std::string& key) {
     if (down_.erase(key) > 0) released_.insert(key);
 }
 
+void Input::release_all() {
+    while (!down_.empty()) release(std::string(*down_.begin()));
+    axes_.clear();
+}
+
 void Input::set_connected(int gamepad, bool connected) {
     connected_[static_cast<size_t>(gamepad)] = connected;
 }

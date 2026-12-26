@@ -20,6 +20,8 @@ struct WindowOptions {
     uint32_t max_ticks = 0;
     // Where saved.set keeps its values. Empty stands for save.json in the project.
     std::filesystem::path save_file;
+    // Whether F3 and F4 show statistics and a free camera.
+    bool debug = false;
     // Takes commands while the game runs. May be null.
     Session* session = nullptr;
 };
