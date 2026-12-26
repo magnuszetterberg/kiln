@@ -1,0 +1,12 @@
+{
+ "base_color": [
+  0.8,
+  0.78,
+  0.75
+ ],
+ "roughness": 0.35,
+ "tiling": 6,
+ "base_color_texture": "textures/concrete_pavement_02_diff.jpg",
+ "normal_texture": "textures/concrete_pavement_02_nor_gl.jpg",
+ "normal_strength": 0.4
+}

@@ -156,13 +156,16 @@ add_executable(kiln_tests
     tests/renderer_test.cpp
     tests/scene_test.cpp
     tests/session_test.cpp
+    tests/showcase_test.cpp
     tests/simulation_test.cpp
     tests/ui_test.cpp
     tests/window_test.cpp)
 target_link_libraries(kiln_tests PRIVATE kiln doctest Vulkan::Headers kiln_warnings)
-target_compile_definitions(kiln_tests PRIVATE KILN_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data")
+target_compile_definitions(kiln_tests PRIVATE
+    KILN_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data"
+    KILN_TEST_GAMES="${CMAKE_CURRENT_SOURCE_DIR}/games")
 # One ctest entry per file, so they run in parallel.
-foreach(name assets audio benchmark cli gpu_device light_grid scene session simulation ui)
+foreach(name animation assets audio benchmark cli gpu_device light_grid scene session showcase simulation ui)
     add_test(NAME ${name} COMMAND kiln_tests --source-file=*${name}_test.cpp)
     set_tests_properties(${name} PROPERTIES TIMEOUT 120 FAIL_REGULAR_EXPRESSION "test cases: +0 ")
 endforeach()
@@ -195,7 +198,7 @@ if(KILN_XVFB)
 endif()
 
 # The sample games are tested through the same command that agents use.
-foreach(game blocks drone rally brawler)
+foreach(game showcase blocks drone rally brawler)
     add_test(NAME game_${game}
         COMMAND kiln_cli test --project ${CMAKE_CURRENT_SOURCE_DIR}/games/${game})
     set_tests_properties(game_${game} PROPERTIES TIMEOUT 120)

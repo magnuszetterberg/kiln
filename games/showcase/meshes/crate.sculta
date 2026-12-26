@@ -1,0 +1,5 @@
+# A wooden box, which breaks.
+# Made by tools/make_city.py. Change it there.
+units("m")
+core = box(0.70, 0.70, 0.70, at=(0, 0, 0.37)) | mat("wood", color=(0.26, 0.15, 0.07), roughness=0.85)
+edges = union([box(0.78, 0.10, 0.10, at=(0, 0.34 * s, 0.37 + 0.32 * t)) for s in [-1, 1] for t in [-1, 1]] + [box(0.10, 0.10, 0.74, at=(0.34 * s, 0.34 * t, 0.37)) for s in [-1, 1] for t in [-1, 1]] + [box(0.10, 0.78, 0.10, at=(0.34 * s, 0, 0.37 + 0.32 * t)) for s in [-1, 1] for t in [-1, 1]]) | mat("plank", color=(0.38, 0.23, 0.11), roughness=0.85)

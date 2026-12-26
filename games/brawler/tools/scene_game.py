@@ -1,7 +1,6 @@
 # Part of make_scene.py: fighters, effects, sounds, the display, and the menu.
 
 BANGERS, PIXEL = "fonts/Bangers-Regular.ttf", "fonts/PressStart2P-Regular.ttf"
-HIDDEN = 0.001
 
 for kind in ("rico", "maya", "spike", "vex", "rocko", "crusher", "baron"):
     parts = {"body": {"mesh": {"source": f"meshes/{kind}.glb", "rig": "fighter.rig.json"},
@@ -9,7 +8,7 @@ for kind in ("rico", "maya", "spike", "vex", "rocko", "crusher", "baron"):
              "hand": {"parent": "body", "bone_attachment": {"bone": "hand_r"}}}
     for weapon in ("bat", "pipe", "knife"):
         parts[weapon] = {"parent": "hand", "transform": {"position": [0.07, 0, 0], "rotation": [-20, 0, 0]},
-                         "mesh": {"source": f"meshes/{weapon}.glb", "max_distance": HIDDEN}}
+                         "mesh": {"source": f"meshes/{weapon}.glb", "visible": False}}
     write(f"prefabs/{kind}.prefab.json", {"entities": parts})
 
 entities["ground"] = {"transform": {"position": [40, -0.5, 0], "scale": [150, 1, 30]}, "collider": {}}

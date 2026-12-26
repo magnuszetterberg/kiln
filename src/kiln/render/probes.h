@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "kiln/render/compute_pass.h"
+#include "kiln/render/culling.h"
 #include "kiln/render/render_scene.h"
 
 namespace kiln {
@@ -36,6 +37,7 @@ public:
         nvrhi::IBuffer* indices;
         nvrhi::IBuffer* instances;
         nvrhi::IBuffer* materials;
+        nvrhi::IBuffer* visible;
         nvrhi::IBuffer* lights;
         nvrhi::IBuffer* shadow_views;
         nvrhi::ITexture* shadow_maps;
@@ -54,12 +56,16 @@ public:
     bool update(nvrhi::ICommandList* commands,
                 const std::optional<RenderScene::ProbeVolume>& volume, std::string shapes,
                 std::string light);
-    // How often each instance must be drawn this frame, given the number of vertices in one view.
-    uint32_t plan_copies(uint64_t vertices);
+    using Draw = nvrhi::DrawIndexedIndirectArguments;
+    // Chooses the work of this frame. Surfaces are what probes can see, with a sphere around each
+    // instance. Adds draws, and pairs of numbers to the list of visible instances. In a hurry, a
+    // frame may take long, but fewer are needed.
+    void plan(const std::vector<Draw>& surfaces, const std::vector<Sphere>& spheres, bool hurry,
+              std::vector<Draw>& draws, std::vector<uint32_t>& visible);
     void bind(const Resources& resources);
-    // The draws are for plan_copies copies of every instance.
+    // Does what was planned. The buffer has the draws that plan() has added to.
     void render(nvrhi::ICommandList* commands, nvrhi::IDescriptorTable* material_images,
-                nvrhi::IBuffer* draws, uint32_t first_draw, uint32_t draw_count);
+                nvrhi::IBuffer* draws);
 
     const Grid& grid() const { return grid_; }
     // Whether more frames would not change anything, as long as the scene stays the same.
@@ -106,8 +112,11 @@ private:
     uint32_t next_capture_ = 0;   // probe
     uint32_t captures_left_ = 0;  // probes whose pictures are out of date
     uint32_t planned_ = 0;        // captures in this frame
-    uint32_t next_update_ = 0;    // probe
-    uint32_t updates_left_ = 0;   // probes whose light is out of date, counting every bounce
+    uint32_t first_draw_ = 0;
+    uint32_t draw_count_ = 0;
+    uint32_t affordable_updates_ = 0;
+    uint32_t next_update_ = 0;   // probe
+    uint32_t updates_left_ = 0;  // probes whose light is out of date, counting every bounce
 };
 
 }  // namespace kiln

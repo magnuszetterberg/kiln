@@ -81,6 +81,8 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
     std::map<const AssetCache::LoadedModel*, uint32_t> model_materials;
     for (const Entity entity : world.with<Mesh>()) {
         const Mesh& mesh = *world.get<Mesh>(entity);
+        // Its files were loaded above all the same, so that showing it later causes no pause.
+        if (!mesh.visible) continue;
         const glm::mat4 matrix = world.world_matrix(entity);
         const auto in_range = [&](const glm::mat4& place) {
             const float distance =
@@ -143,9 +145,11 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
     }
 
     for (const Entity entity : world.with<Light>()) {
+        const Light& light = *world.get<Light>(entity);
+        // A light that is off must not cost anything, least of all its shadows.
+        if (light.intensity == 0.0f || light.color == glm::vec3(0.0f)) continue;
         const glm::mat4 matrix = world.world_matrix(entity);
-        scene.lights.push_back({*world.get<Light>(entity), glm::vec3(matrix[3]),
-                                -glm::normalize(glm::vec3(matrix[2])),
+        scene.lights.push_back({light, glm::vec3(matrix[3]), -glm::normalize(glm::vec3(matrix[2])),
                                 glm::normalize(glm::vec3(matrix[0]))});
     }
     scene.sprites = world.sprites();

@@ -1,0 +1,10 @@
+# The museum: a long hall with seven bays, open to the garden behind the visitor.
+units("m")
+_bays = [-18, -12, -6, 0, 6, 12, 18]
+back = box(42.6, 0.3, 5.2, at=(0, 5.15, 2.6)) | mat("wall", color=(0.80, 0.78, 0.74), roughness=0.9)
+ends = union([box(0.3, 10.6, 5.2, at=(21.15 * s, 0, 2.6)) for s in [-1, 1]]) | mat("wall", color=(0.80, 0.78, 0.74), roughness=0.9)
+fins = box(0.24, 3.4, 5.0, at=[(-15, 3.3, 2.5), (-9, 3.3, 2.5), (-3, 3.3, 2.5), (3, 3.3, 2.5), (9, 3.3, 2.5), (15, 3.3, 2.5)]) | mat("fin", color=(0.62, 0.60, 0.56), roughness=0.9)
+roof = union([box(42.6, 5.4, 0.3, at=(0, 2.6, 5.15)), box(42.6, 1.2, 0.3, at=(0, -4.7, 5.15))] + [box(1.4, 4.2, 0.3, at=(-21 + i * 6, -2.0, 5.15)) for i in range(8)]) | mat("roof", color=(0.55, 0.53, 0.50), roughness=0.9)
+beams = union([box(0.16, 10.0, 0.34, at=(-20.2 + i * 1.2, 0, 4.86)) for i in range(35)]) | mat("oak", color=(0.36, 0.19, 0.085), roughness=0.55)
+columns = union([box(0.22, 0.22, 5.0, at=(-21 + i * 6, -5.1, 2.5)) for i in range(8)] + [box(42.4, 0.22, 0.3, at=(0, -5.1, 4.85))]) | mat("steel", color=(0.03, 0.03, 0.035), roughness=0.4, metallic=0.6)
+skirting = box(42.0, 0.05, 0.14, at=(0, 4.97, 0.07)) | mat("oak", color=(0.36, 0.19, 0.085), roughness=0.55)

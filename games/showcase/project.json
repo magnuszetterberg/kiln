@@ -1,0 +1,14 @@
+{
+  "name": "Kiln showcase",
+  "main_scene": "scenes/main.scene.json",
+  "render_scale": 0.85,
+  "audio_groups": {"effects": 0.9, "music": 0.7},
+  "actions": {
+    "grab": ["mouse_left"],
+    "leave": ["escape"],
+    "next": ["e", "page_down", "pad1_right_shoulder"],
+    "previous": ["q", "page_up", "pad1_left_shoulder"],
+    "tour": ["t"],
+    "zoom": ["wheel", "pad1_right_y"]
+  }
+}

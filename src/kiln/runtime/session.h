@@ -41,6 +41,9 @@ public:
 
     // One line for each command, for the documentation.
     static std::vector<std::pair<std::string, std::string>> commands();
+    // The arguments of `kiln send` as lines for answer(). Each is a command, but a single command
+    // may also come without quotes, such as step 60.
+    static std::string to_lines(const std::vector<std::string>& arguments);
 
 private:
     using Arguments = std::vector<std::string>;

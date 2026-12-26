@@ -36,6 +36,7 @@ glm::vec3 to_degrees(const glm::quat& rotation);
 struct Mesh {
     std::string source;
     std::string material;
+    bool visible = true;
     bool casts_shadows = true;
     std::string rig;
     std::string copies;

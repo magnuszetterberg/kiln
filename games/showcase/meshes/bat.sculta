@@ -1,0 +1,5 @@
+# A baseball bat.
+# Made by tools/make_city.py. Change it there.
+units("m")
+bat = revolve([(0.0, -0.10), (0.024, -0.10), (0.018, -0.07), (0.017, 0.18), (0.034, 0.55), (0.036, 0.72), (0.0, 0.75)], segs=16) | mat("wood", color=(0.50, 0.28, 0.12), roughness=0.4)
+grip = cyl(0.021, 0.20, segs=14, at=(0, 0, 0.03)) | mat("grip", color=(0.02, 0.02, 0.02), roughness=0.8)

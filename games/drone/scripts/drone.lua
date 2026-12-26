@@ -107,7 +107,7 @@ local function turn_props(dt)
         local prop, blur = entity:child("prop_" .. i), entity:child("blur_" .. i)
         local way = (i == 1 or i == 4) and 1 or -1
         prop.transform.rotation = vec3(0, prop.transform.rotation.y + way * spin * 47 * 60 * dt, 0)
-        blur.mesh.max_distance = spin > 0.5 and not shared.camera.on_board and 60 or 0.001
+        blur.mesh.visible = spin > 0.5 and not shared.camera.on_board
     end
 end
 

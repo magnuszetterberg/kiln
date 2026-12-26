@@ -58,7 +58,7 @@ local function set_daytime()
     for _, name in ipairs({"lamp_left", "lamp_right"}) do
         car():child(name).light.intensity = 15000 * look.lamps
     end
-    car():child("lights").mesh.max_distance = look.lamps > 0 and 0 or 0.001
+    car():child("lights").mesh.visible = look.lamps > 0
     world.find("camera").camera.exposure = look.name == "NIGHT" and 0.6 or 0
 end
 

@@ -27,9 +27,9 @@ function fight.set(f, state)
 end
 
 function fight.show(f, on)
-    f.entity.mesh.max_distance = on and 0 or 0.001
+    f.entity.mesh.visible = on
     for _, name in ipairs({"bat", "pipe", "knife"}) do
-        f.entity:child(name).mesh.max_distance = on and f.weapon == name and 0 or 0.001
+        f.entity:child(name).mesh.visible = on and f.weapon == name
     end
 end
 

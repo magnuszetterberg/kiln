@@ -1,0 +1,10 @@
+{
+ "base_color": [
+  0.1,
+  0.3,
+  0.9
+ ],
+ "roughness": 0.03,
+ "transparency": "glass",
+ "opacity": 0.35
+}

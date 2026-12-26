@@ -81,7 +81,7 @@ car = {
             "collider": {"shape": "hull", "source": "meshes/car_hull.glb", "friction": 0.35, "bounce": 0.1},
             "script": {"source": "scripts/car.lua"}},
     "body": {"parent": "car", "transform": {"position": [0, -0.55, 0]}, "mesh": {"source": "meshes/car.glb"}},
-    "lights": {"parent": "car", "transform": {"position": [0, -0.55, 0]}, "mesh": {"source": "meshes/lights.glb", "max_distance": 0.001}},
+    "lights": {"parent": "car", "transform": {"position": [0, -0.55, 0]}, "mesh": {"source": "meshes/lights.glb", "visible": False}},
     "flame": {"parent": "car", "transform": {"position": [-0.42, -0.25, 2.2], "rotation": [0, 180, 0]},
               "particles": {"look": "spark", "emitting": False, "life": 0.09, "speed": 5, "spread": 16, "inherit": 1,
                             "size": 0.12, "end_size": 0.03, "color": [1, 0.55, 0.15], "end_color": [1, 0.2, 0.05], "glow": 14}},

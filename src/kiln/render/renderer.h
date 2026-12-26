@@ -47,8 +47,9 @@ public:
     // antialiasing need several frames.
     bool settled() const;
 
-    // The next frame shows nothing of the ones before. For pictures that do not follow each other.
-    void start_over();
+    // Draws a picture that does not follow the ones before, until it is settled. Does more work in
+    // each frame, so this is faster than waiting for it with render().
+    void render_still(const RenderScene& scene);
 
     // The finished picture of the last rendered frame.
     nvrhi::ITexture* final_image() const;

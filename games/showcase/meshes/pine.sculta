@@ -1,0 +1,7 @@
+# A tall pine with a bare trunk, as in the north.
+units("m")
+def puff(x, y, z, r, s) = icosphere(1, subdiv=1) | deform("noise", amount=0.22, scale=1.3, seed=s) | scale(r, r, r * 0.55) | move(x, y, z)
+trunk_low = tube([(0, 0, -0.5), (0.05, 0, 3.0), (0.0, 0.08, 5.0)], r=0.17, segs=7) | mat("bark", color=(0.12, 0.085, 0.065), roughness=0.95)
+trunk_top = tube([(0.0, 0.08, 4.9), (0.12, 0.0, 8.0), (0.05, 0.05, 11.0)], r=0.115, segs=6) | mat("bark_red", color=(0.36, 0.16, 0.06), roughness=0.9)
+limbs = [tube([(0.08, 0.02, z), (cos(a) * 1.3, sin(a) * 1.3, z + 0.5)], r=0.04, segs=6) for (z, a) in [(7.0, 0.4), (7.9, 2.6), (8.6, 4.4), (6.2, 3.4)]] | mat("bark_red", color=(0.36, 0.16, 0.06), roughness=0.9)
+crown = [puff(0, 0, 11.0, 1.35, 1), puff(1.1, 0.5, 9.9, 1.25, 2), puff(-1.1, 0.7, 9.3, 1.3, 3), puff(-0.3, -1.2, 9.6, 1.2, 4), puff(1.3, 0.5, 7.7, 0.95, 5), puff(-1.2, 0.8, 8.2, 0.85, 6), puff(-1.2, -0.4, 6.8, 0.7, 7)] | mat("needles", color=(0.10, 0.17, 0.055), roughness=0.9)

@@ -33,15 +33,18 @@ void Simulation::step(Errors& errors) {
     State& s = *state_;
     s.world->keep_transforms();
     s.input.begin_tick();
+    s.input.set_screen(s.ui.screen());
     s.audio.advance(*s.world, dt_);
     s.scripts.update(s.tick, dt_, errors);
     for (const UiEvent& event : s.ui.update(*s.world, s.input, errors)) {
         s.scripts.notify(event.element, event.callback(), errors);
     }
     s.input.set_typing(s.ui.typing());
-    for (const Animations::Event& event : s.animations.update(dt_, errors)) {
-        s.scripts.animate(event, errors);
+    std::vector<Animations::Event> events = std::exchange(s.first_events, {});
+    for (Animations::Event& event : s.animations.update(dt_, errors)) {
+        events.push_back(std::move(event));
     }
+    for (const Animations::Event& event : events) s.scripts.animate(event, errors);
     for (const Contact& contact : s.physics.step(dt_)) s.scripts.collide(contact, errors);
     s.particles.update(dt_);
     s.audio.update(*s.world, errors);
@@ -58,6 +61,9 @@ void Simulation::change_scene(const std::string& path, Errors& errors) {
     for (const Entity entity : world.entities()) world.destroy(entity);
     state_->scene = path;
     SceneLoader(root_).load(world, root_ / path, errors);
+    state_->physics.prepare();
+    // The picture of this tick already shows the new scene, so it needs poses.
+    state_->first_events = state_->animations.update(0.0f, errors);
 }
 
 std::vector<std::string> Simulation::take_log() {

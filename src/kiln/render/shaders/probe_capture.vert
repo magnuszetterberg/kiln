@@ -6,7 +6,10 @@
 #include "cube.glsl"
 #include "probe_layout.glsl"
 
-// Draws every instance once for each face of each probe, all into one large picture.
+// Pairs of an instance and one of the six faces of a new probe that sees it.
+layout(set = 0, binding = 6, std430) readonly buffer Seen { uvec2 seen[]; };
+
+// Draws all faces of all new probes into one large picture.
 layout(push_constant) uniform Capture {
     uint first_probe;
     uint probe_count;
@@ -26,11 +29,10 @@ out gl_PerVertex {
 const float kNear = 0.01;
 
 void main() {
-    const uint faces = capture.probe_count * 6;
-    const uint copy = uint(gl_InstanceIndex - gl_BaseInstance);
-    const Instance instance = instances[gl_BaseInstance + copy / faces];
-    const uint probe = capture.first_probe + copy % faces / 6;
-    const uint face = copy % 6;
+    const uvec2 pair = seen[gl_InstanceIndex];
+    const Instance instance = instances[pair.x];
+    const uint probe = capture.first_probe + pair.y / 6;
+    const uint face = pair.y % 6;
     const Vertex vertex = vertices[gl_VertexIndex];
 
     const vec3 position = (instance.world * vec4(vertex.position_u.xyz, 1.0)).xyz;

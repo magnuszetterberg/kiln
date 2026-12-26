@@ -3,7 +3,7 @@ name: build-kiln-game
 description: Make or change a game with the Kiln engine, from an idea to an exported program. Use for anything in `games`, and whenever someone asks for a game.
 ---
 
-Read `docs/building-games.md` first. Look up names in `docs/reference.md` instead of guessing them.
+Read `docs/building-games.md` first. Look up names in `docs/reference.md` instead of guessing them, and search `games/showcase` for an example of each.
 
 ## Order of work
 

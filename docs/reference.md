@@ -134,6 +134,7 @@ Draws a mesh at the entity's transform
 |---|---|---|---|
 | `source` | string | required | cube, sphere, plane, or the path of a .glb, .gltf, .fbx, or .obj file |
 | `material` | string | `""` | Path of a .material.json file. Empty uses the materials in the mesh file |
+| `visible` | bool | `true` | false hides it. Its children and collider stay |
 | `casts_shadows` | bool | `true` | Whether it blocks light |
 | `rig` | string | `""` | Path of a .rig.json file with bones, for a mesh file without a skeleton. An animator moves them |
 | `copies` | string | `""` | Path of a .copies.json file. Shows the mesh at each of its places instead, relative to the entity. A collider is repeated too. Much faster than an entity for each |
@@ -571,6 +572,7 @@ Lua 5.5. A script is attached with the script component, and its global variable
 | `world.load_scene(path)` | At the end of this tick, replace all entities by those of another scene. The shared table keeps its values |
 | `world.quit()` | End the game after this tick, and close its window |
 | `input.mouse() -> x, y` | Mouse position in screen pixels from the top left corner |
+| `input.mouse_ray() -> origin, direction` | The line from the camera through the mouse, for physics.raycast. Finds what the player points at. nil without a camera |
 | `input.down(name) -> bool` | Whether a key, button, or action is held |
 | `input.pressed(name) -> bool` | Whether it went down this tick |
 | `input.released(name) -> bool` | Whether it went up this tick |
@@ -628,6 +630,7 @@ Libraries: math, string, table, and utf8 from standard Lua. math.random is seede
 | `tap(key, n)` | Press and release a key n times (default 1), taking 2 ticks each |
 | `click(name)` | Click the visible UI button of this entity, and advance one tick. Selects a slider, and starts typing in a text_input |
 | `type_text(text)` | Type into the text_input that was clicked, in one tick |
+| `move_mouse(x, y)` | Move the mouse to this pixel |
 | `expect(condition, message)` | Fail the test if the condition is false or nil |
 
 ## Keys and axes

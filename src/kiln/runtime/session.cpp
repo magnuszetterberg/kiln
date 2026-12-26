@@ -98,6 +98,26 @@ std::vector<std::pair<std::string, std::string>> Session::commands() {
     return result;
 }
 
+std::string Session::to_lines(const std::vector<std::string>& arguments) {
+    const auto command = [](const std::string& name) {
+        const std::vector<Command>& list = command_list();
+        return std::find_if(list.begin(), list.end(),
+                            [&](const Command& each) { return each.name == name; });
+    };
+    const auto none = command_list().end();
+    const bool words = std::none_of(arguments.begin(), arguments.end(), [](const auto& argument) {
+        return argument.find(' ') != std::string::npos;
+    });
+    bool single = false;
+    if (words && arguments.size() > 1) {
+        const auto first = command(arguments[0]);
+        single = first != none && (first->min_arguments > 0 || command(arguments[1]) == none);
+    }
+    std::string lines;
+    for (const std::string& argument : arguments) lines += argument + (single ? ' ' : '\n');
+    return lines;
+}
+
 Session::Session(fs::path root, const ProjectSettings& settings, std::string gpu,
                  Simulation& simulation)
     : root_(std::move(root)),

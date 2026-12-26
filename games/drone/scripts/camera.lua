@@ -29,9 +29,9 @@ function cut() position = nil end
 
 local function show_drone(drone, visible)
     shared.camera.on_board = not visible
-    drone.mesh.max_distance = visible and 0 or 0.001
+    drone.mesh.visible = visible
     for i = 1, 4 do
-        drone:child("prop_" .. i).mesh.max_distance = visible and 60 or 0.001
+        drone:child("prop_" .. i).mesh.visible = visible
     end
 end
 

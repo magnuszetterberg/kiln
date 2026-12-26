@@ -1,0 +1,4 @@
+# A round stand with a brass edge.
+units("m")
+stand = cyl(1.0, 0.22, segs=64, at=(0, 0, 0.11)) | bevel("sharp", 0.02) | mat("stand", color=(0.07, 0.07, 0.075), roughness=0.35)
+edge = cut(cyl(1.02, 0.03, segs=64, at=(0, 0, 0.18)), cyl(0.98, 0.1, segs=64, at=(0, 0, 0.18))) | mat("brass", color=(0.75, 0.50, 0.20), roughness=0.25, metallic=1.0)

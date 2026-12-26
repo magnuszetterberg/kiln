@@ -12,8 +12,9 @@ description: Change the Kiln engine itself, in `src`, `tests`, `scripts`, or `cm
 3. `scripts/build`, then `build/local/kiln_tests -tc="part of a name*"` for the tests in question
 4. For performance: `kiln benchmark` before and after, on a fast and on an integrated GPU, and record both
 5. Look at a real game with `kiln capture --project games/brawler`, because tests do not see everything
-6. Update `docs/building-games.md` for whoever makes games, run `scripts/reference.py`, and add a row to `docs/platform-status.md`
-7. `scripts/ci`, review the diff, commit
+6. Use new components and script functions in `games/showcase`. `tests/showcase_test.cpp` lists what is missing
+7. Update `docs/building-games.md` for whoever makes games, run `scripts/reference.py`, and add a row to `docs/platform-status.md`
+8. `scripts/ci`, review the diff, commit
 
 ## Things that go wrong
 

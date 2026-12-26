@@ -53,7 +53,7 @@
    },
    "mesh": {
     "source": "meshes/lights.glb",
-    "max_distance": 0.001
+    "visible": false
    }
   },
   "flame": {

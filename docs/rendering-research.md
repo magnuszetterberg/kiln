@@ -52,7 +52,8 @@ For each feature: what was considered, what was chosen and why, and its known li
 * **Chosen:** four cascades for directional lights, one map for spot lights, and six for point lights. Each cascade is fitted to a sphere and moves by whole texels, so edges do not crawl when the camera moves
 * **Soft edges:** percentage-closer soft shadows ([Fernando, NVIDIA](https://developer.download.nvidia.com/shaderlibrary/docs/shadow_PCSS.pdf)) with samples on a Vogel disk, rotated by noise in each pixel ([overview](https://gamedev.net/tutorials/programming/graphics/contact-hardening-soft-shadows-made-fast-r4906))
 * **Our additions:** filter samples are placed on the receiver's own plane, taken from the G-buffer normal, so that wide filters do not make surfaces shadow themselves. Blockers only count if they are close enough to the center to cover part of the light
-* **Speed:** 16 samples look for blockers, and up to 20 soften the edge. The first 8 of these cover the whole disk, and the rest are skipped if they agree. Antialiasing adds up frames with different noise, which hides the difference
+* **Speed:** 8 samples of 4 texels each look for blockers, and up to 10 soften the edge. The first 5 of these cover the whole disk, and the rest are skipped if they agree. Antialiasing adds up frames with different noise, which hides the difference. Reading the maps takes nearly all the time, not the calculations around it, so pixels take turns with only 4 rotations of the samples. Every other pixel then reads almost the same texels, which are still in the cache
+* **Tried and dropped:** ending the search for blockers after 4 clear answers, which adds visible noise at sharp edges. Fewer calculations for each sample, which changed nothing. Smaller copies of the maps for wide searches, as [described here](https://assassin-plus.github.io/posts/Percentage-Closer-Soft-Shadows), would help the cache less than the rotations already do
 * **Limits:** every light with shadows costs time at each pixel it reaches. Slow on integrated GPUs, see Measurements
 * **Revisit:** virtual shadow maps, once there is dense geometry
 
@@ -89,7 +90,8 @@ For each feature: what was considered, what was chosen and why, and its known li
 * **Why**: hardware ray tracing is ruled out, and this needs only plain drawing and small compute passes, so it runs on every Vulkan 1.3 GPU. The distances stop light from passing through walls. All light comes from the scene itself, so there is no noise and nothing to bake
 * **Considered**: [ray marching through distance fields (SDFDDGI)](https://arxiv.org/pdf/2007.14394) and [FidelityFX Brixelizer](https://gpuopen.com/download/GDC2024_GI_with_AMD_FidelityFX_Brixelizer.pdf), which need distance fields for every mesh and have trouble with thin walls. [GI-1.0](https://gpuopen.com/download/GPUOpen2022_GI1_0.pdf) needs ray tracing for its best quality and a denoiser
 * **Own additions**: the directional light gets one more shadow map that covers the whole box, because cascades only cover what the camera sees. Low shares of the visibility test count as none, which removes the last leaks. Probes start dark instead of with the light of the sky, which would take many bounces to fade from a closed room. The same probes also store a blurry reflection and how much of the sky is visible in each direction, so the sky reflects through a window but not through a wall
-* **Limits**: light is smooth between probes, so small gaps and thin objects can be missed. Every probe draws the whole scene, so scenes with millions of triangles take long to update
+* **Limits**: light is smooth between probes, so small gaps and thin objects can be missed. Every probe draws all it can see, also through walls, so scenes with millions of triangles take long to update
+* **Speed**: each of the 6 views only draws what is inside it and looks larger than half a pixel. The CPU finds that out, because it has the spheres for other culling anyway. Work is limited in each frame while a game runs, and 16 times higher for pictures that nobody waits for
 
 ## Antialiasing and upscaling
 
@@ -174,6 +176,17 @@ For each feature: what was considered, what was chosen and why, and its known li
 * **Chosen:** exact-size glyphs on whole pixels. This is the sharpest option for small UI text, and the simplest
 * **Limits:** every size in use takes atlas space, and text cannot be scaled smoothly or placed in the 3D world. Slug is the candidate if that is needed. No support for scripts that need shaping, such as Arabic
 
+## Frame budgets
+
+Each frame has 16.6 ms on the CPU and on the GPU for 60 frames per second. `kiln benchmark --budget 16.6` checks this for a game. The slowest 5% of the frames, in milliseconds on the GPU:
+
+| Hardware | Setting | Showcase, lights | Rally | Drone | Brawler | Blocks |
+|---|---|---|---|---|---|---|
+| GeForce GTX 1080 | 1920x1080 | 15.6 | 11.4 | 6.1 | 12.0 | 2.9 |
+| UHD Graphics 770 | 1280x720 | 77.6 | 51.4 | 33.6 | 49.0 | 10.5 |
+
+A GPU like the GTX 1080 or faster is the target. Integrated GPUs work, but only simple games reach 60 frames per second on them. `scripts/ci` compares the small scene of Blocks with earlier results on the same machine.
+
 ## Measurements
 
 First renderer, 6-object scene with 2 lights at 960x540, one frame, GPU time in milliseconds:
@@ -224,6 +237,17 @@ Fewer samples for shadows and half as many reflection rays, a wet street at nigh
 |---|---|---|---|
 | Before | 7.0 | 12.0 | 24.1 |
 | After | 4.4 | 8.5 | 17.9 |
+
+Fewer and more orderly reads of the shadow maps, at 1920x1080, lighting pass. The error is the difference to 400 samples, as a share of full brightness:
+
+| Scene | GPU | Before | After | Error before | Error after |
+|---|---|---|---|---|---|
+| Showcase, lights | GeForce GTX 1080 | 31.7 | 13.2 | 0.0019 | 0.0031 |
+| Showcase, lights | UHD Graphics 770 | 120 | 74 | | |
+
+All passes of the brawler went from 14.4 to 12.2, and of the rally from 12.7 to 11.2.
+
+Culling for light probes, a still picture of the showcase with 1700 probes, 260 trees, and a landscape at 1280x720, in seconds: 28.9 before and 3.3 after on a GeForce GTX 1080.
 
 Tiles and depth bins for lights, small point lights without shadows on a floor with 60 boxes at 1920x1080, lighting pass:
 

@@ -60,6 +60,7 @@ private:
         Scripts scripts;
         Ui ui;
         uint64_t tick = 0;
+        std::vector<Animations::Event> first_events;  // of a scene that was just loaded
     };
 
     void change_scene(const std::string& path, Errors& errors);

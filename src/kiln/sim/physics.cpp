@@ -241,6 +241,7 @@ struct Physics::Impl {
     void sync_vehicle(Entity entity, BodyRecord& record);
     void write_wheels(BodyRecord& record);
     void sync_bodies(float dt);
+    void sync_body(Entity entity, float dt);
     void write_transforms();
     BodyRecord* moving(Entity entity);
 
@@ -484,107 +485,106 @@ void Physics::Impl::sync_bodies(float dt) {
         remove(it->second);
         it = records.erase(it);
     }
-    for (const Entity entity : world.with<Collider>()) {
-        const Collider& collider = *world.get<Collider>(entity);
-        const RigidBody* component = world.get<RigidBody>(entity);
-        RigidBody body;
-        body.type = BodyType::kStatic;
-        if (component != nullptr) body = *component;
-        const Pose pose = decompose(world.world_matrix(entity));
-        const uint64_t key = pack(entity);
-        auto found = records.find(key);
+    for (const Entity entity : world.with<Collider>()) sync_body(entity, dt);
+}
 
-        glm::vec3 velocity(0.0f);
-        glm::vec3 turning(0.0f);
-        std::map<uint64_t, glm::vec3> rests;
-        if (found != records.end() &&
-            (found->second.collider != collider || found->second.body != body ||
-             !same_scale(found->second.pose.scale, pose.scale))) {
-            velocity = to_glm(bodies().GetLinearVelocity(found->second.id));
-            turning = to_glm(bodies().GetAngularVelocity(found->second.id));
-            rests = std::move(found->second.rests);
-            remove(found->second);
-            records.erase(found);
-            found = records.end();
-        }
-        if (found == records.end()) {
-            JPH::EMotionType motion = body.type == BodyType::kDynamic ? JPH::EMotionType::Dynamic
-                                      : body.type == BodyType::kKinematic
-                                          ? JPH::EMotionType::Kinematic
-                                          : JPH::EMotionType::Static;
-            JPH::ShapeRefC shape = make_shape(collider, mesh_of(entity, collider), pose.scale);
-            if (const Mesh* mesh = world.get<Mesh>(entity);
-                mesh != nullptr && !mesh->copies.empty()) {
-                shape = repeat_shape(collider, mesh_of(entity, collider), pose.scale, mesh->copies);
-                motion = JPH::EMotionType::Static;
-            }
-            if (body.center_of_mass != glm::vec3(0.0f)) {
-                shape = new JPH::OffsetCenterOfMassShape(shape, to_jolt(body.center_of_mass));
-            }
-            if (collider.shape == ColliderShape::kMesh && motion != JPH::EMotionType::Static) {
-                messages.push_back("\"" + world.name(entity) +
-                                   "\" has a mesh collider, so it cannot move (use a hull)");
-                motion = JPH::EMotionType::Static;
-            }
-            JPH::BodyCreationSettings settings(
-                shape, to_jolt(pose.position), to_jolt(pose.rotation), motion,
-                motion == JPH::EMotionType::Static ? kFixedLayer : kMovingLayer);
-            settings.mUserData = key;
-            settings.mIsSensor = collider.sensor;
-            settings.mFriction = collider.friction;
-            settings.mRestitution = collider.bounce;
-            settings.mGravityFactor = body.gravity;
-            settings.mLinearDamping = body.damping;
-            settings.mAngularDamping = body.angular_damping;
-            // Thin walls must stop fast things.
-            if (motion == JPH::EMotionType::Dynamic) {
-                settings.mMotionQuality = JPH::EMotionQuality::LinearCast;
-            }
-            if (motion != JPH::EMotionType::Static)
-                settings.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
-            settings.mMassPropertiesOverride.mMass = body.mass;
-            if (body.lock_rotation) {
-                settings.mAllowedDOFs = JPH::EAllowedDOFs::TranslationX |
-                                        JPH::EAllowedDOFs::TranslationY |
-                                        JPH::EAllowedDOFs::TranslationZ;
-            }
-            if (motion != JPH::EMotionType::Static) {
-                settings.mLinearVelocity = to_jolt(velocity);
-                settings.mAngularVelocity = to_jolt(turning);
-            }
-            const JPH::BodyID id = bodies().CreateAndAddBody(settings, JPH::EActivation::Activate);
-            if (id.IsInvalid()) continue;  // The body limit is reached.
-            const Transform* transform = world.get<Transform>(entity);
-            BodyRecord& record = records[key];
-            record.id = id;
-            record.collider = collider;
-            record.body = body;
-            record.pose = pose;
-            if (transform != nullptr) record.written = *transform;
-            record.rests = std::move(rests);
-            sync_vehicle(entity, record);
-            continue;
-        }
-        BodyRecord& record = found->second;
-        if (body.type == BodyType::kKinematic) {
-            bodies().MoveKinematic(record.id, to_jolt(pose.position), to_jolt(pose.rotation), dt);
-        } else if (body.type == BodyType::kStatic) {
-            if (pose != record.pose) {
-                bodies().SetPositionAndRotation(record.id, to_jolt(pose.position),
-                                                to_jolt(pose.rotation),
-                                                JPH::EActivation::DontActivate);
-            }
-        } else {
-            // Only a script can have changed the transform since it was last written.
-            const Transform* transform = world.get<Transform>(entity);
-            if (transform != nullptr && *transform != record.written) {
-                bodies().SetPositionAndRotation(record.id, to_jolt(pose.position),
-                                                to_jolt(pose.rotation), JPH::EActivation::Activate);
-            }
-        }
-        record.pose = pose;
-        sync_vehicle(entity, record);
+void Physics::Impl::sync_body(Entity entity, float dt) {
+    const Collider& collider = *world.get<Collider>(entity);
+    const RigidBody* component = world.get<RigidBody>(entity);
+    RigidBody body;
+    body.type = BodyType::kStatic;
+    if (component != nullptr) body = *component;
+    const Pose pose = decompose(world.world_matrix(entity));
+    const uint64_t key = pack(entity);
+    auto found = records.find(key);
+
+    glm::vec3 velocity(0.0f);
+    glm::vec3 turning(0.0f);
+    std::map<uint64_t, glm::vec3> rests;
+    if (found != records.end() &&
+        (found->second.collider != collider || found->second.body != body ||
+         !same_scale(found->second.pose.scale, pose.scale))) {
+        velocity = to_glm(bodies().GetLinearVelocity(found->second.id));
+        turning = to_glm(bodies().GetAngularVelocity(found->second.id));
+        rests = std::move(found->second.rests);
+        remove(found->second);
+        records.erase(found);
+        found = records.end();
     }
+    if (found == records.end()) {
+        JPH::EMotionType motion = body.type == BodyType::kDynamic     ? JPH::EMotionType::Dynamic
+                                  : body.type == BodyType::kKinematic ? JPH::EMotionType::Kinematic
+                                                                      : JPH::EMotionType::Static;
+        JPH::ShapeRefC shape = make_shape(collider, mesh_of(entity, collider), pose.scale);
+        if (const Mesh* mesh = world.get<Mesh>(entity); mesh != nullptr && !mesh->copies.empty()) {
+            shape = repeat_shape(collider, mesh_of(entity, collider), pose.scale, mesh->copies);
+            motion = JPH::EMotionType::Static;
+        }
+        if (body.center_of_mass != glm::vec3(0.0f)) {
+            shape = new JPH::OffsetCenterOfMassShape(shape, to_jolt(body.center_of_mass));
+        }
+        if (collider.shape == ColliderShape::kMesh && motion != JPH::EMotionType::Static) {
+            messages.push_back("\"" + world.name(entity) +
+                               "\" has a mesh collider, so it cannot move (use a hull)");
+            motion = JPH::EMotionType::Static;
+        }
+        JPH::BodyCreationSettings settings(
+            shape, to_jolt(pose.position), to_jolt(pose.rotation), motion,
+            motion == JPH::EMotionType::Static ? kFixedLayer : kMovingLayer);
+        settings.mUserData = key;
+        settings.mIsSensor = collider.sensor;
+        settings.mFriction = collider.friction;
+        settings.mRestitution = collider.bounce;
+        settings.mGravityFactor = body.gravity;
+        settings.mLinearDamping = body.damping;
+        settings.mAngularDamping = body.angular_damping;
+        // Thin walls must stop fast things.
+        if (motion == JPH::EMotionType::Dynamic) {
+            settings.mMotionQuality = JPH::EMotionQuality::LinearCast;
+        }
+        if (motion != JPH::EMotionType::Static)
+            settings.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
+        settings.mMassPropertiesOverride.mMass = body.mass;
+        if (body.lock_rotation) {
+            settings.mAllowedDOFs = JPH::EAllowedDOFs::TranslationX |
+                                    JPH::EAllowedDOFs::TranslationY |
+                                    JPH::EAllowedDOFs::TranslationZ;
+        }
+        if (motion != JPH::EMotionType::Static) {
+            settings.mLinearVelocity = to_jolt(velocity);
+            settings.mAngularVelocity = to_jolt(turning);
+        }
+        const JPH::BodyID id = bodies().CreateAndAddBody(settings, JPH::EActivation::Activate);
+        if (id.IsInvalid()) return;  // The body limit is reached.
+        const Transform* transform = world.get<Transform>(entity);
+        BodyRecord& record = records[key];
+        record.id = id;
+        record.collider = collider;
+        record.body = body;
+        record.pose = pose;
+        if (transform != nullptr) record.written = *transform;
+        record.rests = std::move(rests);
+        sync_vehicle(entity, record);
+        return;
+    }
+    BodyRecord& record = found->second;
+    if (body.type == BodyType::kKinematic) {
+        bodies().MoveKinematic(record.id, to_jolt(pose.position), to_jolt(pose.rotation), dt);
+    } else if (body.type == BodyType::kStatic) {
+        if (pose != record.pose) {
+            bodies().SetPositionAndRotation(record.id, to_jolt(pose.position),
+                                            to_jolt(pose.rotation), JPH::EActivation::DontActivate);
+        }
+    } else {
+        // Only a script can have changed the transform since it was last written.
+        const Transform* transform = world.get<Transform>(entity);
+        if (transform != nullptr && *transform != record.written) {
+            bodies().SetPositionAndRotation(record.id, to_jolt(pose.position),
+                                            to_jolt(pose.rotation), JPH::EActivation::Activate);
+        }
+    }
+    record.pose = pose;
+    sync_vehicle(entity, record);
 }
 
 void Physics::Impl::write_transforms() {
@@ -611,7 +611,12 @@ void Physics::Impl::write_transforms() {
 }
 
 Physics::Impl::BodyRecord* Physics::Impl::moving(Entity entity) {
-    const auto found = records.find(pack(entity));
+    auto found = records.find(pack(entity));
+    if (found == records.end() && world.get<Collider>(entity) != nullptr) {
+        // A script has just created it, and wants to give it a speed.
+        sync_body(entity, 1.0f);
+        found = records.find(pack(entity));
+    }
     if (found == records.end() || found->second.body.type == BodyType::kStatic) return nullptr;
     return &found->second;
 }
@@ -619,7 +624,10 @@ Physics::Impl::BodyRecord* Physics::Impl::moving(Entity entity) {
 Physics::Physics(World& world, std::filesystem::path root) {
     initialize_jolt();
     impl_ = std::make_unique<Impl>(world, std::move(root));
-    // Bodies exist from the start, so scripts can cast rays and set velocities on the first tick.
+    prepare();
+}
+
+void Physics::prepare() {
     impl_->sync_bodies(1.0f);
 }
 

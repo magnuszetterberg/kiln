@@ -1,0 +1,186 @@
+{
+ "entities": {
+  "car": {
+   "transform": {},
+   "vehicle": {
+    "engine_torque": 300,
+    "max_rpm": 6500,
+    "gear_ratio": 4.5,
+    "anti_roll": 2500
+   },
+   "rigid_body": {
+    "mass": 1230,
+    "center_of_mass": [
+     0,
+     -0.24,
+     0
+    ]
+   },
+   "collider": {
+    "shape": "hull",
+    "source": "meshes/car_hull.glb",
+    "friction": 0.35
+   },
+   "script": {
+    "source": "scripts/car.lua"
+   }
+  },
+  "body": {
+   "parent": "car",
+   "transform": {
+    "position": [
+     0,
+     -0.55,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car.glb"
+   }
+  },
+  "engine": {
+   "parent": "car",
+   "audio_source": {
+    "clip": "sounds/engine_load.wav",
+    "loop": true,
+    "volume": 0.5,
+    "spatial": true,
+    "min_distance": 3,
+    "max_distance": 60,
+    "group": "effects"
+   }
+  },
+  "dust": {
+   "parent": "car",
+   "transform": {
+    "position": [
+     0,
+     -0.45,
+     1.6
+    ],
+    "rotation": [
+     30,
+     180,
+     0
+    ]
+   },
+   "particles": {
+    "rate": 26,
+    "emitting": false,
+    "life": 1.8,
+    "speed": 1.2,
+    "spread": 45,
+    "radius": 0.6,
+    "inherit": 0.1,
+    "drag": 1.2,
+    "size": 0.5,
+    "end_size": 2.6,
+    "opacity": 0.16,
+    "color": [
+     0.5,
+     0.44,
+     0.36
+    ],
+    "end_color": [
+     0.55,
+     0.5,
+     0.44
+    ]
+   }
+  },
+  "wheel_1": {
+   "parent": "car",
+   "transform": {
+    "position": [
+     -0.79,
+     -0.215,
+     -1.275
+    ]
+   },
+   "wheel": {
+    "radius": 0.335,
+    "width": 0.21,
+    "driven": true,
+    "travel": 0.26,
+    "stiffness": 2.0,
+    "damping": 0.55,
+    "brake_torque": 1900,
+    "max_steer": 34
+   },
+   "mesh": {
+    "source": "meshes/wheel.glb"
+   }
+  },
+  "wheel_2": {
+   "parent": "car",
+   "transform": {
+    "position": [
+     0.79,
+     -0.215,
+     -1.275
+    ]
+   },
+   "wheel": {
+    "radius": 0.335,
+    "width": 0.21,
+    "driven": true,
+    "travel": 0.26,
+    "stiffness": 2.0,
+    "damping": 0.55,
+    "brake_torque": 1900,
+    "max_steer": 34
+   },
+   "mesh": {
+    "source": "meshes/wheel.glb"
+   }
+  },
+  "wheel_3": {
+   "parent": "car",
+   "transform": {
+    "position": [
+     -0.79,
+     -0.215,
+     1.275
+    ]
+   },
+   "wheel": {
+    "radius": 0.335,
+    "width": 0.21,
+    "driven": true,
+    "travel": 0.26,
+    "stiffness": 2.0,
+    "damping": 0.55,
+    "brake_torque": 1900,
+    "handbrake_torque": 4000,
+    "grip": 1.1
+   },
+   "mesh": {
+    "source": "meshes/wheel.glb"
+   }
+  },
+  "wheel_4": {
+   "parent": "car",
+   "transform": {
+    "position": [
+     0.79,
+     -0.215,
+     1.275
+    ]
+   },
+   "wheel": {
+    "radius": 0.335,
+    "width": 0.21,
+    "driven": true,
+    "travel": 0.26,
+    "stiffness": 2.0,
+    "damping": 0.55,
+    "brake_torque": 1900,
+    "handbrake_torque": 4000,
+    "grip": 1.1
+   },
+   "mesh": {
+    "source": "meshes/wheel.glb"
+   }
+  }
+ }
+}

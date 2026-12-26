@@ -819,6 +819,12 @@ TEST_CASE_FIXTURE(Fixture, "light bounces in a room, and the sky does not leak i
     CHECK(lit.at(left, kCenter, 0) > 5.0f * lit.at(left, kCenter, 1));
     CHECK(lit.at(left, kCenter, 0) > lit.at(kSize - left, kCenter, 0));
 
+    // Far fewer frames with more work in each lead to the same light.
+    recreate({});
+    renderer->render_still(scene);
+    const kiln::FloatImage still = kiln::to_float(renderer->capture("hdr").value()).value();
+    CHECK(still.at(left, kCenter, 0) == doctest::Approx(lit.at(left, kCenter, 0)).epsilon(0.01));
+
     // Turned off, all of it goes away again.
     scene.lights.clear();
     CHECK(brightest(draw("hdr")) < 0.002f);
@@ -1182,7 +1188,7 @@ TEST_CASE_FIXTURE(Fixture, "waves tilt a surface, and move") {
     CHECK(change > 0.05f);
 }
 
-TEST_CASE_FIXTURE(Fixture, "a renderer that starts over shows nothing of the pictures before") {
+TEST_CASE_FIXTURE(Fixture, "a still picture shows nothing of the pictures before") {
     kiln::RendererOptions options;
     options.antialiasing = true;
     options.reflections = true;
@@ -1192,11 +1198,10 @@ TEST_CASE_FIXTURE(Fixture, "a renderer that starts over shows nothing of the pic
     scene.instances.push_back({glm::mat4(1.0f), kCube, 0, true, 1});
     const kiln::FloatImage first = draw("hdr");
     scene.instances[0].world = glm::translate(glm::mat4(1.0f), glm::vec3(0.7f, 0.2f, 0.0f));
-    renderer->start_over();
-    draw("hdr");
+    renderer->render_still(scene);
     scene.instances[0].world = glm::mat4(1.0f);
-    renderer->start_over();
-    const kiln::FloatImage again = draw("hdr");
+    renderer->render_still(scene);
+    const kiln::FloatImage again = kiln::to_float(renderer->capture("hdr").value()).value();
     float difference = 0.0f;
     for (size_t i = 0; i < first.values.size(); ++i) {
         difference = std::max(difference, std::abs(first.values[i] - again.values[i]));

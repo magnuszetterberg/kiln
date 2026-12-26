@@ -1,0 +1,2372 @@
+{
+ "entities": {
+  "museum": {
+   "transform": {},
+   "script": {
+    "source": "scripts/museum.lua"
+   }
+  },
+  "hall": {
+   "transform": {
+    "position": [
+     0,
+     0,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/hall.glb"
+   },
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "museum"
+  },
+  "floor": {
+   "transform": {
+    "position": [
+     0,
+     -0.25,
+     0
+    ],
+    "scale": [
+     42.6,
+     0.52,
+     10.6
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/floor.material.json"
+   },
+   "collider": {
+    "friction": 0.8
+   },
+   "parent": "museum"
+  },
+  "letters": {
+   "transform": {
+    "position": [
+     0,
+     3.75,
+     -4.85
+    ]
+   },
+   "mesh": {
+    "source": "meshes/letters.glb"
+   },
+   "parent": "museum"
+  },
+  "land": {
+   "transform": {
+    "position": [
+     0,
+     -5.02,
+     32
+    ]
+   },
+   "mesh": {
+    "source": "terrain/land.terrain.json",
+    "material": "materials/land.material.json"
+   },
+   "collider": {
+    "shape": "mesh",
+    "friction": 1
+   },
+   "parent": "museum"
+  },
+  "pines": {
+   "parent": "land",
+   "mesh": {
+    "source": "meshes/pine.glb",
+    "copies": "terrain/pines.copies.json"
+   },
+   "collider": {
+    "shape": "capsule",
+    "radius": 0.25,
+    "height": 5
+   }
+  },
+  "rocks": {
+   "parent": "land",
+   "mesh": {
+    "source": "meshes/rock.glb",
+    "copies": "terrain/rocks.copies.json"
+   }
+  },
+  "lake": {
+   "transform": {
+    "position": [
+     0,
+     -0.75,
+     32
+    ],
+    "scale": [
+     34,
+     1,
+     34
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "casts_shadows": false,
+    "material": "materials/water.material.json"
+   },
+   "parent": "museum"
+  },
+  "car": {
+   "prefab": "prefabs/car.prefab.json",
+   "transform": {
+    "position": [
+     21,
+     0.7,
+     32
+    ]
+   },
+   "parent": "museum"
+  },
+  "bounce": {
+   "transform": {
+    "position": [
+     0,
+     2.6,
+     0
+    ]
+   },
+   "light_probes": {
+    "size": [
+     43,
+     5.6,
+     12
+    ],
+    "spacing": 1.3
+   },
+   "parent": "museum"
+  },
+  "shelf_1": {
+   "transform": {
+    "position": [
+     -18,
+     0.71,
+     -4.2
+    ],
+    "scale": [
+     4.4,
+     0.08,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/wood.material.json"
+   },
+   "parent": "museum"
+  },
+  "shelf_2": {
+   "transform": {
+    "position": [
+     -18,
+     1.6099999999999999,
+     -4.2
+    ],
+    "scale": [
+     4.4,
+     0.08,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/wood.material.json"
+   },
+   "parent": "museum"
+  },
+  "shelf_3": {
+   "transform": {
+    "position": [
+     -18,
+     2.51,
+     -4.2
+    ],
+    "scale": [
+     4.4,
+     0.08,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/wood.material.json"
+   },
+   "parent": "museum"
+  },
+  "ball_1": {
+   "transform": {
+    "position": [
+     -19.65,
+     2.88,
+     -4.1
+    ],
+    "scale": [
+     0.66,
+     0.66,
+     0.66
+    ]
+   },
+   "mesh": {
+    "source": "sphere",
+    "material": "materials/glaze.material.json"
+   },
+   "parent": "museum"
+  },
+  "ball_2": {
+   "transform": {
+    "position": [
+     -18.549999999999997,
+     2.88,
+     -4.1
+    ],
+    "scale": [
+     0.66,
+     0.66,
+     0.66
+    ]
+   },
+   "mesh": {
+    "source": "sphere",
+    "material": "materials/satin.material.json"
+   },
+   "parent": "museum"
+  },
+  "ball_3": {
+   "transform": {
+    "position": [
+     -17.45,
+     2.88,
+     -4.1
+    ],
+    "scale": [
+     0.66,
+     0.66,
+     0.66
+    ]
+   },
+   "mesh": {
+    "source": "sphere",
+    "material": "materials/chalk.material.json"
+   },
+   "parent": "museum"
+  },
+  "ball_4": {
+   "transform": {
+    "position": [
+     -16.349999999999998,
+     2.88,
+     -4.1
+    ],
+    "scale": [
+     0.66,
+     0.66,
+     0.66
+    ]
+   },
+   "mesh": {
+    "source": "sphere",
+    "material": "materials/glow.material.json"
+   },
+   "parent": "museum"
+  },
+  "ball_5": {
+   "transform": {
+    "position": [
+     -19.65,
+     1.98,
+     -4.1
+    ],
+    "scale": [
+     0.66,
+     0.66,
+     0.66
+    ]
+   },
+   "mesh": {
+    "source": "sphere",
+    "material": "materials/mirror.material.json"
+   },
+   "parent": "museum"
+  },
+  "ball_6": {
+   "transform": {
+    "position": [
+     -18.549999999999997,
+     1.98,
+     -4.1
+    ],
+    "scale": [
+     0.66,
+     0.66,
+     0.66
+    ]
+   },
+   "mesh": {
+    "source": "sphere",
+    "material": "materials/gold.material.json"
+   },
+   "parent": "museum"
+  },
+  "ball_7": {
+   "transform": {
+    "position": [
+     -17.45,
+     1.98,
+     -4.1
+    ],
+    "scale": [
+     0.66,
+     0.66,
+     0.66
+    ]
+   },
+   "mesh": {
+    "source": "sphere",
+    "material": "materials/copper.material.json"
+   },
+   "parent": "museum"
+  },
+  "ball_8": {
+   "transform": {
+    "position": [
+     -16.349999999999998,
+     1.98,
+     -4.1
+    ],
+    "scale": [
+     0.66,
+     0.66,
+     0.66
+    ]
+   },
+   "mesh": {
+    "source": "sphere",
+    "material": "materials/pattern.material.json"
+   },
+   "parent": "museum"
+  },
+  "ball_9": {
+   "transform": {
+    "position": [
+     -19.65,
+     1.0799999999999998,
+     -4.1
+    ],
+    "scale": [
+     0.66,
+     0.66,
+     0.66
+    ]
+   },
+   "mesh": {
+    "source": "sphere",
+    "material": "materials/brick.material.json"
+   },
+   "parent": "museum"
+  },
+  "ball_10": {
+   "transform": {
+    "position": [
+     -18.549999999999997,
+     1.0799999999999998,
+     -4.1
+    ],
+    "scale": [
+     0.66,
+     0.66,
+     0.66
+    ]
+   },
+   "mesh": {
+    "source": "sphere",
+    "material": "materials/bricks_deep.material.json"
+   },
+   "parent": "museum"
+  },
+  "ball_11": {
+   "transform": {
+    "position": [
+     -17.45,
+     1.0799999999999998,
+     -4.1
+    ],
+    "scale": [
+     0.66,
+     0.66,
+     0.66
+    ]
+   },
+   "mesh": {
+    "source": "sphere",
+    "material": "materials/stones.material.json"
+   },
+   "parent": "museum"
+  },
+  "ball_12": {
+   "transform": {
+    "position": [
+     -16.349999999999998,
+     1.0799999999999998,
+     -4.1
+    ],
+    "scale": [
+     0.66,
+     0.66,
+     0.66
+    ]
+   },
+   "mesh": {
+    "source": "sphere",
+    "material": "materials/rubber.material.json"
+   },
+   "parent": "museum"
+  },
+  "shelf_light": {
+   "transform": {
+    "position": [
+     -18,
+     3.6,
+     0.4
+    ],
+    "rotation": [
+     -22,
+     0,
+     0
+    ]
+   },
+   "light": {
+    "type": "area",
+    "width": 2.4,
+    "height": 0.5,
+    "intensity": 30,
+    "range": 7,
+    "color": [
+     1,
+     0.93,
+     0.85
+    ]
+   },
+   "parent": "museum"
+  },
+  "stage": {
+   "transform": {
+    "position": [
+     -12,
+     0.1,
+     -3.6
+    ],
+    "scale": [
+     5.6,
+     0.2,
+     2.6
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/plaster.material.json"
+   },
+   "parent": "museum"
+  },
+  "statue_1": {
+   "transform": {
+    "position": [
+     -13.5,
+     0.55,
+     -3.7
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ],
+    "scale": [
+     0.7,
+     0.7,
+     0.7
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/plaster.material.json"
+   },
+   "parent": "museum"
+  },
+  "statue_2": {
+   "transform": {
+    "position": [
+     -12,
+     0.65,
+     -3.7
+    ],
+    "rotation": [
+     0,
+     30,
+     0
+    ],
+    "scale": [
+     0.9,
+     0.9,
+     0.9
+    ]
+   },
+   "mesh": {
+    "source": "sphere",
+    "material": "materials/plaster.material.json"
+   },
+   "parent": "museum"
+  },
+  "statue_3": {
+   "transform": {
+    "position": [
+     -10.5,
+     0.5,
+     -3.7
+    ],
+    "rotation": [
+     0,
+     60,
+     0
+    ],
+    "scale": [
+     0.6,
+     0.6,
+     0.6
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/plaster.material.json"
+   },
+   "parent": "museum"
+  },
+  "window": {
+   "transform": {
+    "position": [
+     -14.7,
+     1.6,
+     -3.4
+    ],
+    "rotation": [
+     0,
+     -90,
+     0
+    ]
+   },
+   "light": {
+    "type": "area",
+    "width": 1.6,
+    "height": 1.8,
+    "intensity": 7.5,
+    "range": 6,
+    "color": [
+     0.45,
+     0.7,
+     1
+    ]
+   },
+   "parent": "museum"
+  },
+  "window_glass": {
+   "parent": "window",
+   "transform": {
+    "position": [
+     0,
+     0,
+     0.03
+    ],
+    "scale": [
+     1.6,
+     1.8,
+     0.03
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "casts_shadows": false,
+    "material": "materials/window.material.json"
+   }
+  },
+  "spot": {
+   "transform": {
+    "position": [
+     -10.6,
+     4.4,
+     -2.2
+    ],
+    "rotation": [
+     -68,
+     15,
+     0
+    ]
+   },
+   "light": {
+    "type": "spot",
+    "intensity": 64,
+    "range": 7,
+    "inner_angle": 10,
+    "outer_angle": 19,
+    "color": [
+     1,
+     0.55,
+     0.25
+    ]
+   },
+   "parent": "museum"
+  },
+  "lantern": {
+   "transform": {
+    "position": [
+     -12,
+     1.9,
+     -3.2
+    ]
+   },
+   "script": {
+    "source": "scripts/lantern.lua"
+   },
+   "light": {
+    "type": "point",
+    "intensity": 3,
+    "range": 6,
+    "radius": 0.08,
+    "color": [
+     1,
+     0.3,
+     0.75
+    ]
+   },
+   "parent": "museum"
+  },
+  "lantern_ball": {
+   "parent": "lantern",
+   "transform": {
+    "scale": [
+     0.16,
+     0.16,
+     0.16
+    ]
+   },
+   "mesh": {
+    "source": "sphere",
+    "casts_shadows": false,
+    "material": "materials/lantern.material.json"
+   }
+  },
+  "moon": {
+   "transform": {
+    "rotation": [
+     -40,
+     150,
+     0
+    ]
+   },
+   "light": {
+    "type": "directional",
+    "intensity": 0.0,
+    "color": [
+     0.6,
+     0.75,
+     1
+    ],
+    "angle": 1,
+    "shadow_distance": 40
+   },
+   "parent": "museum"
+  },
+  "glass_1": {
+   "transform": {
+    "position": [
+     -7.6,
+     1.25,
+     -2.2
+    ],
+    "scale": [
+     0.9,
+     0.9,
+     0.9
+    ]
+   },
+   "mesh": {
+    "source": "sphere",
+    "material": "materials/glass_1.material.json"
+   },
+   "parent": "museum"
+  },
+  "glass_foot_1": {
+   "transform": {
+    "position": [
+     -7.6,
+     0.4,
+     -2.2
+    ],
+    "scale": [
+     0.5,
+     0.8,
+     0.5
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "parent": "museum"
+  },
+  "glass_2": {
+   "transform": {
+    "position": [
+     -6,
+     1.25,
+     -2.2
+    ],
+    "scale": [
+     0.9,
+     0.9,
+     0.9
+    ]
+   },
+   "mesh": {
+    "source": "sphere",
+    "material": "materials/glass_2.material.json"
+   },
+   "parent": "museum"
+  },
+  "glass_foot_2": {
+   "transform": {
+    "position": [
+     -6,
+     0.4,
+     -2.2
+    ],
+    "scale": [
+     0.5,
+     0.8,
+     0.5
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "parent": "museum"
+  },
+  "glass_3": {
+   "transform": {
+    "position": [
+     -4.4,
+     1.25,
+     -2.2
+    ],
+    "scale": [
+     0.9,
+     0.9,
+     0.9
+    ]
+   },
+   "mesh": {
+    "source": "sphere",
+    "material": "materials/glass_3.material.json"
+   },
+   "parent": "museum"
+  },
+  "glass_foot_3": {
+   "transform": {
+    "position": [
+     -4.4,
+     0.4,
+     -2.2
+    ],
+    "scale": [
+     0.5,
+     0.8,
+     0.5
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "parent": "museum"
+  },
+  "holes": {
+   "transform": {
+    "position": [
+     -6,
+     1.9,
+     -3.6
+    ],
+    "scale": [
+     3.6,
+     2.4,
+     0.02
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/holes.material.json"
+   },
+   "parent": "museum"
+  },
+  "behind": {
+   "transform": {
+    "position": [
+     -6,
+     1.9,
+     -4.7
+    ]
+   },
+   "light": {
+    "type": "point",
+    "intensity": 10,
+    "range": 6,
+    "color": [
+     1,
+     0.75,
+     0.45
+    ]
+   },
+   "parent": "museum"
+  },
+  "ghost": {
+   "transform": {
+    "position": [
+     -6,
+     3.2,
+     -2.2
+    ],
+    "scale": [
+     0.5,
+     0.5,
+     0.5
+    ]
+   },
+   "script": {
+    "source": "scripts/ghost.lua"
+   },
+   "mesh": {
+    "source": "cube",
+    "casts_shadows": false,
+    "material": "materials/ghost.material.json"
+   },
+   "parent": "museum"
+  },
+  "plinth": {
+   "transform": {
+    "position": [
+     0,
+     0,
+     -2.4
+    ]
+   },
+   "mesh": {
+    "source": "meshes/plinth.glb"
+   },
+   "parent": "museum"
+  },
+  "fighter": {
+   "transform": {
+    "position": [
+     0,
+     0.22,
+     -2.4
+    ],
+    "rotation": [
+     0,
+     180,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/rico.glb",
+    "rig": "fighter.rig.json"
+   },
+   "animator": {
+    "animation": "animations/idle.animation.json"
+   },
+   "script": {
+    "source": "scripts/fighter.lua"
+   },
+   "parent": "museum"
+  },
+  "hand": {
+   "parent": "fighter",
+   "bone_attachment": {
+    "bone": "hand_r"
+   }
+  },
+  "bat": {
+   "parent": "hand",
+   "transform": {
+    "position": [
+     0.07,
+     0,
+     0
+    ],
+    "rotation": [
+     -20,
+     0,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/bat.glb",
+    "visible": false
+   }
+  },
+  "trail": {
+   "particles": {
+    "look": "spark",
+    "emitting": false,
+    "life": 0.35,
+    "speed": 0.4,
+    "spread": 180,
+    "size": 0.05,
+    "end_size": 0.01,
+    "color": [
+     1,
+     0.6,
+     0.2
+    ],
+    "end_color": [
+     1,
+     0.15,
+     0.03
+    ],
+    "glow": 14,
+    "opacity": 1
+   },
+   "transform": {},
+   "parent": "museum"
+  },
+  "fighter_light": {
+   "transform": {
+    "position": [
+     1.2,
+     4.3,
+     0.6
+    ],
+    "rotation": [
+     -52,
+     20,
+     0
+    ]
+   },
+   "light": {
+    "type": "spot",
+    "intensity": 78,
+    "range": 7.5,
+    "inner_angle": 12,
+    "outer_angle": 22,
+    "color": [
+     1,
+     0.93,
+     0.82
+    ]
+   },
+   "parent": "museum"
+  },
+  "yard": {
+   "transform": {
+    "position": [
+     6,
+     0.1,
+     -3.0
+    ],
+    "scale": [
+     5.5,
+     0.2,
+     3.6
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/wood.material.json"
+   },
+   "collider": {
+    "friction": 0.7
+   },
+   "rigid_body": {
+    "type": "static"
+   },
+   "script": {
+    "source": "scripts/yard.lua"
+   },
+   "parent": "museum"
+  },
+  "edge_left": {
+   "transform": {
+    "position": [
+     3.3,
+     0.32,
+     -3.0
+    ],
+    "scale": [
+     0.1,
+     0.36,
+     3.6
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "collider": {},
+   "parent": "museum"
+  },
+  "edge_right": {
+   "transform": {
+    "position": [
+     8.7,
+     0.32,
+     -3.0
+    ],
+    "scale": [
+     0.1,
+     0.36,
+     3.6
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "collider": {},
+   "parent": "museum"
+  },
+  "edge_front": {
+   "transform": {
+    "position": [
+     6,
+     0.32,
+     -1.2
+    ],
+    "scale": [
+     5.5,
+     0.36,
+     0.1
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "collider": {},
+   "parent": "museum"
+  },
+  "pusher": {
+   "transform": {
+    "position": [
+     3.8,
+     0.5,
+     -3.2
+    ],
+    "scale": [
+     0.3,
+     0.5,
+     2.2
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/steel.material.json"
+   },
+   "collider": {},
+   "rigid_body": {
+    "type": "kinematic"
+   },
+   "parent": "museum"
+  },
+  "counter": {
+   "transform": {
+    "position": [
+     7.7,
+     0.9,
+     -3.0
+    ],
+    "scale": [
+     1.8,
+     1.4,
+     3.2
+    ]
+   },
+   "collider": {
+    "sensor": true
+   },
+   "script": {
+    "source": "scripts/counter.lua"
+   },
+   "parent": "museum"
+  },
+  "counter_label": {
+   "parent": "counter",
+   "ui": {
+    "follow": true,
+    "y": -40,
+    "anchor": "bottom"
+   },
+   "text": {
+    "value": "",
+    "size": 22,
+    "shadow": 0.8,
+    "align": "center"
+   }
+  },
+  "top": {
+   "transform": {
+    "position": [
+     5.0,
+     2.6,
+     -4.2
+    ],
+    "scale": [
+     0.7,
+     0.12,
+     0.7
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/gold.material.json"
+   },
+   "collider": {},
+   "rigid_body": {
+    "gravity": 0,
+    "damping": 0.8,
+    "angular_damping": 0.02,
+    "mass": 2
+   },
+   "parent": "museum"
+  },
+  "yard_light": {
+   "transform": {
+    "position": [
+     6.4,
+     4.4,
+     0.9
+    ],
+    "rotation": [
+     -55,
+     0,
+     0
+    ]
+   },
+   "light": {
+    "type": "spot",
+    "intensity": 38,
+    "range": 7.5,
+    "inner_angle": 15,
+    "outer_angle": 42,
+    "color": [
+     1,
+     0.9,
+     0.78
+    ]
+   },
+   "parent": "museum"
+  },
+  "particle_light": {
+   "transform": {
+    "position": [
+     12.4,
+     4.4,
+     0.9
+    ],
+    "rotation": [
+     -55,
+     0,
+     0
+    ]
+   },
+   "light": {
+    "type": "spot",
+    "intensity": 8,
+    "range": 7.5,
+    "inner_angle": 15,
+    "outer_angle": 42,
+    "color": [
+     1,
+     0.9,
+     0.78
+    ]
+   },
+   "parent": "museum"
+  },
+  "stage_light": {
+   "transform": {
+    "position": [
+     18.4,
+     4.4,
+     0.9
+    ],
+    "rotation": [
+     -55,
+     0,
+     0
+    ]
+   },
+   "light": {
+    "type": "spot",
+    "intensity": 38,
+    "range": 7.5,
+    "inner_angle": 15,
+    "outer_angle": 42,
+    "color": [
+     1,
+     0.9,
+     0.78
+    ]
+   },
+   "parent": "museum"
+  },
+  "bowl": {
+   "transform": {
+    "position": [
+     10.8,
+     0,
+     -2.8
+    ]
+   },
+   "mesh": {
+    "source": "meshes/bowl.glb"
+   },
+   "collider": {
+    "shape": "hull"
+   },
+   "parent": "museum"
+  },
+  "fire": {
+   "parent": "bowl",
+   "transform": {
+    "position": [
+     0,
+     0.86,
+     0
+    ],
+    "rotation": [
+     90,
+     0,
+     0
+    ]
+   },
+   "particles": {
+    "rate": 90,
+    "life": 0.6,
+    "speed": 1.5,
+    "spread": 10,
+    "radius": 0.24,
+    "gravity": -0.12,
+    "size": 0.5,
+    "end_size": 0.3,
+    "color": [
+     1,
+     0.36,
+     0.06
+    ],
+    "end_color": [
+     1,
+     0.08,
+     0.01
+    ],
+    "glow": 5,
+    "opacity": 0.16
+   }
+  },
+  "smoke": {
+   "parent": "bowl",
+   "transform": {
+    "position": [
+     0,
+     1.6,
+     0
+    ],
+    "rotation": [
+     90,
+     0,
+     0
+    ]
+   },
+   "particles": {
+    "rate": 9,
+    "life": 3,
+    "speed": 0.8,
+    "spread": 14,
+    "radius": 0.15,
+    "gravity": -0.02,
+    "size": 0.35,
+    "end_size": 1.3,
+    "color": [
+     0.12,
+     0.12,
+     0.12
+    ],
+    "end_color": [
+     0.25,
+     0.25,
+     0.25
+    ],
+    "opacity": 0.16
+   }
+  },
+  "embers": {
+   "parent": "bowl",
+   "transform": {
+    "position": [
+     0,
+     0.95,
+     0
+    ],
+    "rotation": [
+     90,
+     0,
+     0
+    ]
+   },
+   "particles": {
+    "look": "spark",
+    "rate": 22,
+    "life": 1.3,
+    "speed": 2.1,
+    "spread": 24,
+    "radius": 0.2,
+    "drag": 0.7,
+    "gravity": -0.05,
+    "size": 0.022,
+    "end_size": 0.008,
+    "stretch": 0.03,
+    "color": [
+     1,
+     0.6,
+     0.2
+    ],
+    "end_color": [
+     1,
+     0.15,
+     0.02
+    ],
+    "glow": 22,
+    "opacity": 1
+   }
+  },
+  "fire_light": {
+   "parent": "bowl",
+   "transform": {
+    "position": [
+     0,
+     1.35,
+     0
+    ]
+   },
+   "light": {
+    "type": "point",
+    "color": [
+     1,
+     0.42,
+     0.13
+    ],
+    "intensity": 9,
+    "range": 8,
+    "radius": 0.15
+   }
+  },
+  "leaves": {
+   "transform": {
+    "position": [
+     13.4,
+     4.3,
+     -3.0
+    ],
+    "rotation": [
+     -90,
+     0,
+     0
+    ]
+   },
+   "particles": {
+    "look": "image",
+    "image": "textures/leaf.png",
+    "rate": 14,
+    "life": 5.2,
+    "speed": 0.5,
+    "spread": 60,
+    "radius": 1.1,
+    "gravity": 0.03,
+    "drag": 0.6,
+    "size": 0.17,
+    "end_size": 0.17,
+    "opacity": 1,
+    "color": [
+     0.8,
+     0.32,
+     0.04
+    ],
+    "end_color": [
+     0.55,
+     0.14,
+     0.02
+    ]
+   },
+   "parent": "museum"
+  },
+  "fountain": {
+   "transform": {
+    "position": [
+     13.4,
+     0.3,
+     -3.4
+    ],
+    "rotation": [
+     90,
+     0,
+     0
+    ]
+   },
+   "particles": {
+    "look": "spark",
+    "emitting": false,
+    "life": 1.3,
+    "speed": 5.2,
+    "spread": 11,
+    "gravity": 1,
+    "size": 0.04,
+    "end_size": 0.03,
+    "stretch": 0.03,
+    "color": [
+     0.4,
+     0.7,
+     1
+    ],
+    "end_color": [
+     0.7,
+     0.3,
+     1
+    ],
+    "glow": 9,
+    "opacity": 1
+   },
+   "parent": "museum"
+  },
+  "speaker_left": {
+   "transform": {
+    "position": [
+     16.7,
+     0.02,
+     -3.6
+    ]
+   },
+   "mesh": {
+    "source": "meshes/speaker.glb"
+   },
+   "collider": {
+    "shape": "hull"
+   },
+   "parent": "museum"
+  },
+  "speaker_right": {
+   "transform": {
+    "position": [
+     19.3,
+     0.02,
+     -3.6
+    ]
+   },
+   "mesh": {
+    "source": "meshes/speaker.glb"
+   },
+   "collider": {
+    "shape": "hull"
+   },
+   "parent": "museum"
+  },
+  "music": {
+   "transform": {
+    "position": [
+     18,
+     1.2,
+     -3.4
+    ]
+   },
+   "script": {
+    "source": "scripts/music.lua"
+   },
+   "audio_source": {
+    "clip": "sounds/music_menu.ogg",
+    "loop": true,
+    "play_on_start": false,
+    "spatial": true,
+    "min_distance": 3,
+    "max_distance": 26,
+    "group": "music"
+   },
+   "parent": "museum"
+  },
+  "bar_1": {
+   "parent": "music",
+   "transform": {
+    "position": [
+     -0.77,
+     0,
+     0
+    ],
+    "scale": [
+     0.15,
+     0.1,
+     0.15
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/bar_1.material.json"
+   }
+  },
+  "bar_2": {
+   "parent": "music",
+   "transform": {
+    "position": [
+     -0.55,
+     0,
+     0
+    ],
+    "scale": [
+     0.15,
+     0.1,
+     0.15
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/bar_2.material.json"
+   }
+  },
+  "bar_3": {
+   "parent": "music",
+   "transform": {
+    "position": [
+     -0.33,
+     0,
+     0
+    ],
+    "scale": [
+     0.15,
+     0.1,
+     0.15
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/bar_3.material.json"
+   }
+  },
+  "bar_4": {
+   "parent": "music",
+   "transform": {
+    "position": [
+     -0.10999999999999999,
+     0,
+     0
+    ],
+    "scale": [
+     0.15,
+     0.1,
+     0.15
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/bar_4.material.json"
+   }
+  },
+  "bar_5": {
+   "parent": "music",
+   "transform": {
+    "position": [
+     0.10999999999999999,
+     0,
+     0
+    ],
+    "scale": [
+     0.15,
+     0.1,
+     0.15
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/bar_5.material.json"
+   }
+  },
+  "bar_6": {
+   "parent": "music",
+   "transform": {
+    "position": [
+     0.33000000000000007,
+     0,
+     0
+    ],
+    "scale": [
+     0.15,
+     0.1,
+     0.15
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/bar_6.material.json"
+   }
+  },
+  "bar_7": {
+   "parent": "music",
+   "transform": {
+    "position": [
+     0.55,
+     0,
+     0
+    ],
+    "scale": [
+     0.15,
+     0.1,
+     0.15
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/bar_7.material.json"
+   }
+  },
+  "bar_8": {
+   "parent": "music",
+   "transform": {
+    "position": [
+     0.77,
+     0,
+     0
+    ],
+    "scale": [
+     0.15,
+     0.1,
+     0.15
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/bar_8.material.json"
+   }
+  },
+  "camera": {
+   "transform": {
+    "position": [
+     0,
+     1.8,
+     4.6
+    ]
+   },
+   "camera": {
+    "fov": 48,
+    "far": 400,
+    "exposure": 0.6
+   },
+   "audio_listener": {},
+   "parent": "museum"
+  },
+  "guide": {
+   "ui": {
+    "x": 24,
+    "y": 24,
+    "width": 330,
+    "height": 672,
+    "stack": "column",
+    "gap": 10,
+    "padding": 18,
+    "color": [
+     0.008,
+     0.009,
+     0.011
+    ],
+    "opacity": 0.86,
+    "corner_radius": 14
+   },
+   "parent": "museum"
+  },
+  "title": {
+   "parent": "guide",
+   "ui": {},
+   "text": {
+    "value": "",
+    "size": 28,
+    "bold": true
+   }
+  },
+  "about": {
+   "parent": "guide",
+   "ui": {
+    "fill_x": true,
+    "height": 118
+   },
+   "text": {
+    "value": "",
+    "size": 18,
+    "color": [
+     0.55,
+     0.56,
+     0.58
+    ]
+   }
+  },
+  "controls": {
+   "parent": "guide",
+   "ui": {
+    "fill_x": true,
+    "height": 172,
+    "stack": "column",
+    "gap": 8
+   }
+  },
+  "list_title": {
+   "parent": "guide",
+   "ui": {},
+   "text": {
+    "value": "Exhibits",
+    "size": 18,
+    "color": [
+     0.75,
+     0.42,
+     0.1
+    ]
+   }
+  },
+  "list": {
+   "parent": "guide",
+   "ui": {
+    "fill_x": true,
+    "height": 146,
+    "stack": "column",
+    "gap": 6
+   },
+   "scroll": {
+    "bar_color": [
+     0.75,
+     0.42,
+     0.1
+    ]
+   }
+  },
+  "bottom_row": {
+   "parent": "guide",
+   "ui": {
+    "fill_x": true,
+    "stack": "row",
+    "gap": 8
+   }
+  },
+  "tour": {
+   "prefab": "styles/button.prefab.json",
+   "parent": "bottom_row",
+   "ui": {
+    "fill_x": false,
+    "width": 92
+   },
+   "text": {
+    "value": "Tour"
+   }
+  },
+  "evening": {
+   "prefab": "styles/button.prefab.json",
+   "parent": "bottom_row",
+   "ui": {
+    "fill_x": false,
+    "width": 104
+   },
+   "text": {
+    "value": "Evening"
+   }
+  },
+  "leave": {
+   "prefab": "styles/button.prefab.json",
+   "parent": "bottom_row",
+   "ui": {
+    "fill_x": false,
+    "width": 82
+   },
+   "text": {
+    "value": "Leave"
+   }
+  },
+  "controls_materials": {
+   "parent": "controls",
+   "ui": {
+    "fill_x": true,
+    "stack": "column",
+    "gap": 8,
+    "visible": false
+   }
+  },
+  "turn_text": {
+   "parent": "controls_materials",
+   "ui": {},
+   "text": {
+    "value": "Turn the shelf light",
+    "size": 17,
+    "color": [
+     0.55,
+     0.56,
+     0.58
+    ]
+   }
+  },
+  "turn": {
+   "parent": "controls_materials",
+   "ui": {
+    "fill_x": true,
+    "height": 22
+   },
+   "slider": {
+    "min": -45,
+    "max": 45,
+    "value": 20,
+    "step": 0,
+    "track_color": [
+     0.05,
+     0.05,
+     0.06
+    ],
+    "fill_color": [
+     0.75,
+     0.42,
+     0.1
+    ]
+   }
+  },
+  "controls_lights": {
+   "parent": "controls",
+   "ui": {
+    "fill_x": true,
+    "stack": "column",
+    "gap": 8,
+    "visible": false
+   }
+  },
+  "use_window_row": {
+   "parent": "controls_lights",
+   "ui": {
+    "fill_x": true,
+    "stack": "row",
+    "gap": 12
+   }
+  },
+  "use_window": {
+   "parent": "use_window_row",
+   "ui": {
+    "width": 48,
+    "height": 24
+   },
+   "toggle": {
+    "on": true,
+    "on_color": [
+     0.75,
+     0.42,
+     0.1
+    ]
+   }
+  },
+  "use_window_text": {
+   "parent": "use_window_row",
+   "ui": {},
+   "text": {
+    "value": "Area light",
+    "size": 18
+   }
+  },
+  "use_spot_row": {
+   "parent": "controls_lights",
+   "ui": {
+    "fill_x": true,
+    "stack": "row",
+    "gap": 12
+   }
+  },
+  "use_spot": {
+   "parent": "use_spot_row",
+   "ui": {
+    "width": 48,
+    "height": 24
+   },
+   "toggle": {
+    "on": true,
+    "on_color": [
+     0.75,
+     0.42,
+     0.1
+    ]
+   }
+  },
+  "use_spot_text": {
+   "parent": "use_spot_row",
+   "ui": {},
+   "text": {
+    "value": "Spot light",
+    "size": 18
+   }
+  },
+  "use_lantern_row": {
+   "parent": "controls_lights",
+   "ui": {
+    "fill_x": true,
+    "stack": "row",
+    "gap": 12
+   }
+  },
+  "use_lantern": {
+   "parent": "use_lantern_row",
+   "ui": {
+    "width": 48,
+    "height": 24
+   },
+   "toggle": {
+    "on": true,
+    "on_color": [
+     0.75,
+     0.42,
+     0.1
+    ]
+   }
+  },
+  "use_lantern_text": {
+   "parent": "use_lantern_row",
+   "ui": {},
+   "text": {
+    "value": "Point light",
+    "size": 18
+   }
+  },
+  "controls_glass": {
+   "parent": "controls",
+   "ui": {
+    "fill_x": true,
+    "stack": "column",
+    "gap": 8,
+    "visible": false
+   }
+  },
+  "size_text": {
+   "parent": "controls_glass",
+   "ui": {},
+   "text": {
+    "value": "Size of the ghost",
+    "size": 17,
+    "color": [
+     0.55,
+     0.56,
+     0.58
+    ]
+   }
+  },
+  "size": {
+   "parent": "controls_glass",
+   "ui": {
+    "fill_x": true,
+    "height": 22
+   },
+   "slider": {
+    "min": 0.2,
+    "max": 0.9,
+    "value": 0.5,
+    "step": 0,
+    "track_color": [
+     0.05,
+     0.05,
+     0.06
+    ],
+    "fill_color": [
+     0.75,
+     0.42,
+     0.1
+    ]
+   }
+  },
+  "controls_fighter": {
+   "parent": "controls",
+   "ui": {
+    "fill_x": true,
+    "stack": "column",
+    "gap": 8,
+    "visible": false
+   }
+  },
+  "pace_text": {
+   "parent": "controls_fighter",
+   "ui": {},
+   "text": {
+    "value": "Stand, walk, run",
+    "size": 17,
+    "color": [
+     0.55,
+     0.56,
+     0.58
+    ]
+   }
+  },
+  "pace": {
+   "parent": "controls_fighter",
+   "ui": {
+    "fill_x": true,
+    "height": 22
+   },
+   "slider": {
+    "min": 0,
+    "max": 2,
+    "value": 0,
+    "step": 0,
+    "track_color": [
+     0.05,
+     0.05,
+     0.06
+    ],
+    "fill_color": [
+     0.75,
+     0.42,
+     0.1
+    ]
+   }
+  },
+  "moves": {
+   "parent": "controls_fighter",
+   "ui": {
+    "fill_x": true,
+    "stack": "row",
+    "gap": 8
+   }
+  },
+  "move_jab": {
+   "prefab": "styles/button.prefab.json",
+   "parent": "moves",
+   "ui": {
+    "fill_x": false
+   },
+   "text": {
+    "value": "Jab"
+   }
+  },
+  "move_kick": {
+   "prefab": "styles/button.prefab.json",
+   "parent": "moves",
+   "ui": {
+    "fill_x": false
+   },
+   "text": {
+    "value": "Kick"
+   }
+  },
+  "move_spin": {
+   "prefab": "styles/button.prefab.json",
+   "parent": "moves",
+   "ui": {
+    "fill_x": false
+   },
+   "text": {
+    "value": "Spin"
+   }
+  },
+  "use_bat_row": {
+   "parent": "controls_fighter",
+   "ui": {
+    "fill_x": true,
+    "stack": "row",
+    "gap": 12
+   }
+  },
+  "use_bat": {
+   "parent": "use_bat_row",
+   "ui": {
+    "width": 48,
+    "height": 24
+   },
+   "toggle": {
+    "on": false,
+    "on_color": [
+     0.75,
+     0.42,
+     0.1
+    ]
+   }
+  },
+  "use_bat_text": {
+   "parent": "use_bat_row",
+   "ui": {},
+   "text": {
+    "value": "Hold the bat",
+    "size": 18
+   }
+  },
+  "controls_physics": {
+   "parent": "controls",
+   "ui": {
+    "fill_x": true,
+    "stack": "column",
+    "gap": 8,
+    "visible": false
+   }
+  },
+  "stack": {
+   "prefab": "styles/button.prefab.json",
+   "parent": "controls_physics",
+   "ui": {},
+   "text": {
+    "value": "Stack the crates again"
+   }
+  },
+  "shake": {
+   "prefab": "styles/button.prefab.json",
+   "parent": "controls_physics",
+   "ui": {},
+   "text": {
+    "value": "Shake"
+   }
+  },
+  "controls_particles": {
+   "parent": "controls",
+   "ui": {
+    "fill_x": true,
+    "stack": "column",
+    "gap": 8,
+    "visible": false
+   }
+  },
+  "burst": {
+   "prefab": "styles/button.prefab.json",
+   "parent": "controls_particles",
+   "ui": {},
+   "text": {
+    "value": "Fountain"
+   }
+  },
+  "use_fire_row": {
+   "parent": "controls_particles",
+   "ui": {
+    "fill_x": true,
+    "stack": "row",
+    "gap": 12
+   }
+  },
+  "use_fire": {
+   "parent": "use_fire_row",
+   "ui": {
+    "width": 48,
+    "height": 24
+   },
+   "toggle": {
+    "on": true,
+    "on_color": [
+     0.75,
+     0.42,
+     0.1
+    ]
+   }
+  },
+  "use_fire_text": {
+   "parent": "use_fire_row",
+   "ui": {},
+   "text": {
+    "value": "Fire",
+    "size": 18
+   }
+  },
+  "controls_sound": {
+   "parent": "controls",
+   "ui": {
+    "fill_x": true,
+    "stack": "column",
+    "gap": 8,
+    "visible": false
+   }
+  },
+  "volume_text": {
+   "parent": "controls_sound",
+   "ui": {},
+   "text": {
+    "value": "Music volume",
+    "size": 17,
+    "color": [
+     0.55,
+     0.56,
+     0.58
+    ]
+   }
+  },
+  "volume": {
+   "parent": "controls_sound",
+   "ui": {
+    "fill_x": true,
+    "height": 22
+   },
+   "slider": {
+    "min": 0,
+    "max": 1,
+    "value": 0.7,
+    "step": 0.05,
+    "track_color": [
+     0.05,
+     0.05,
+     0.06
+    ],
+    "fill_color": [
+     0.75,
+     0.42,
+     0.1
+    ]
+   }
+  },
+  "pitch_text": {
+   "parent": "controls_sound",
+   "ui": {},
+   "text": {
+    "value": "Speed",
+    "size": 17,
+    "color": [
+     0.55,
+     0.56,
+     0.58
+    ]
+   }
+  },
+  "pitch": {
+   "parent": "controls_sound",
+   "ui": {
+    "fill_x": true,
+    "height": 22
+   },
+   "slider": {
+    "min": 0.5,
+    "max": 1.5,
+    "value": 1,
+    "step": 0.1,
+    "track_color": [
+     0.05,
+     0.05,
+     0.06
+    ],
+    "fill_color": [
+     0.75,
+     0.42,
+     0.1
+    ]
+   }
+  },
+  "pause": {
+   "prefab": "styles/button.prefab.json",
+   "parent": "controls_sound",
+   "ui": {},
+   "text": {
+    "value": "Pause"
+   }
+  },
+  "controls_garden": {
+   "parent": "controls",
+   "ui": {
+    "fill_x": true,
+    "stack": "column",
+    "gap": 8,
+    "visible": false
+   }
+  },
+  "visitor_text": {
+   "parent": "controls_garden",
+   "ui": {},
+   "text": {
+    "value": "Write your name in the guest book",
+    "size": 17,
+    "color": [
+     0.55,
+     0.56,
+     0.58
+    ]
+   }
+  },
+  "visitor": {
+   "parent": "controls_garden",
+   "ui": {
+    "fill_x": true,
+    "padding": 9,
+    "color": [
+     0.03,
+     0.03,
+     0.035
+    ],
+    "opacity": 1,
+    "corner_radius": 8
+   },
+   "text": {
+    "value": "",
+    "size": 19
+   },
+   "text_input": {
+    "placeholder": "Your name",
+    "max_length": 20
+   }
+  },
+  "speed": {
+   "parent": "controls_garden",
+   "ui": {},
+   "text": {
+    "value": "",
+    "size": 18
+   }
+  },
+  "map": {
+   "ui": {
+    "anchor": "top_right",
+    "x": -24,
+    "y": 24,
+    "width": 170,
+    "height": 170,
+    "visible": false
+   },
+   "image": {
+    "source": "terrain/heights.png",
+    "color": [
+     0.55,
+     0.8,
+     0.35
+    ],
+    "opacity": 0.85
+   },
+   "parent": "museum"
+  },
+  "map_car": {
+   "parent": "map",
+   "ui": {
+    "width": 10,
+    "height": 10,
+    "color": [
+     1,
+     0.1,
+     0.05
+    ],
+    "opacity": 1,
+    "corner_radius": 5
+   }
+  },
+  "message": {
+   "parent": "museum",
+   "ui": {
+    "anchor": "bottom_right",
+    "x": -28,
+    "y": -24
+   },
+   "text": {
+    "value": "",
+    "size": 17,
+    "color": [
+     0.75,
+     0.42,
+     0.1
+    ],
+    "shadow": 0.8
+   }
+  }
+ }
+}

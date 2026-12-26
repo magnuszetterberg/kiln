@@ -1,0 +1,21 @@
+{
+ "entities": {
+  "crate": {
+   "transform": {},
+   "mesh": {
+    "source": "meshes/crate.glb"
+   },
+   "script": {
+    "source": "scripts/crate.lua"
+   },
+   "collider": {
+    "shape": "hull",
+    "friction": 0.6,
+    "bounce": 0.05
+   },
+   "rigid_body": {
+    "mass": 12
+   }
+  }
+ }
+}

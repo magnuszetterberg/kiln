@@ -3,9 +3,9 @@
 #include "noise.glsl"
 
 // Antialiasing adds up frames with different noise, so that few samples are enough.
-const int kBlockerSamples = 16;
-const int kFilterSamples = 20;
-const int kFirstSamples = 8;
+const int kBlockerSamples = 8;  // of 4 texels each
+const int kFilterSamples = 10;
+const int kFirstSamples = 5;
 
 // Points spread evenly over a disk with radius 1.
 vec2 disk_point(int i, int count, float rotation) {
@@ -52,16 +52,16 @@ vec3 shadow_sample(ShadowReceiver r, mat2x3 basis, vec2 offset, out uint view) {
     return shadow_position(view, position);
 }
 
-float perspective_distance(uint view, float depth) {
+vec4 perspective_distance(uint view, vec4 depth) {
     const float near = shadow_views[view].scale.y;
     const float far = shadow_views[view].scale.z;
     return near * far / (near + depth * (far - near));
 }
 
 // Width of the soft edge at the receiver, given the distance from there to the blocker.
-float blur_radius(float light_size, float gap, float light_distance) {
+vec4 blur_radius(float light_size, vec4 gap, float light_distance) {
     return light_distance == 0.0 ? light_size * gap
-                                 : light_size * gap / max(light_distance - gap, 1e-3);
+                                 : light_size * gap / max(light_distance - gap, vec4(1e-3));
 }
 
 // Returns the fraction of the light that reaches the receiver. For directional lights, light_size is
@@ -99,8 +99,11 @@ float light_visibility(ShadowReceiver r, float light_size, vec2 pixel) {
     const vec3 up = abs(r.to_light.y) < 0.99 ? vec3(0, 1, 0) : vec3(1, 0, 0);
     const vec3 tangent = normalize(cross(up, r.to_light));
     const mat2x3 basis = mat2x3(tangent, cross(r.to_light, tangent));
-    const float rotation = noise * 2.0 * kPi;
-    const int size = textureSize(shadow_maps, 0).x;
+    // Neighbors take turns with four rotations, so that every other pixel reads almost the same
+    // texels. That is much faster than a rotation for each. All of them turn with every frame.
+    const ivec2 place = ivec2(pixel) & 1;
+    const float rotation = (float(place.x * 2 + (place.x ^ place.y)) * 0.25 +
+                            0.618034 * mod(frame.jitter.z, 64.0)) * 2.0 * kPi;
     search = max(search, 2.0 * texel);
 
     float gap = 0.0;
@@ -111,22 +114,22 @@ float light_visibility(ShadowReceiver r, float light_size, vec2 pixel) {
         const vec2 offset = disk * dot(disk, disk) * search;
         uint view;
         const vec3 point = shadow_sample(r, basis, offset, view);
-        const ivec2 place = clamp(ivec2(point.xy * float(size)), ivec2(0), ivec2(size - 1));
-        const float depth = texelFetch(shadow_maps, ivec3(place, view), 0).r;
-        if (depth <= point.z) continue;
-        const float sample_gap =
+        const vec4 depth = textureGather(sampler2DArray(shadow_maps, sky_sampler),
+                                         vec3(point.xy, float(view)));
+        const vec4 sample_gap =
             directional ? (depth - point.z) * shadow_views[view].scale.y
                         : r.light_distance * (1.0 - perspective_distance(view, depth) /
-                                                        perspective_distance(view, point.z));
+                                                        perspective_distance(view, vec4(point.z)));
         // Skip what is too far to the side to cover any part of the light.
-        const float reach = blur_radius(light_size, sample_gap, r.light_distance);
-        if (length(offset) > 1.5 * reach + 2.0 * texel) continue;
-        blockers += 1.0;
-        gap += sample_gap;
+        const vec4 reach = 1.5 * blur_radius(light_size, sample_gap, r.light_distance) + 2.0 * texel;
+        const vec4 blocks = vec4(greaterThan(depth, vec4(point.z))) *
+                            vec4(greaterThanEqual(reach, vec4(length(offset))));
+        blockers += dot(blocks, vec4(1.0));
+        gap += dot(blocks, sample_gap);
     }
     if (blockers == 0.0) return 1.0;
     const float radius =
-        clamp(blur_radius(light_size, gap / blockers, r.light_distance), texel, search);
+        clamp(blur_radius(light_size, vec4(gap / blockers), r.light_distance).x, texel, search);
 
     float shadow = 0.0;
     int samples = 0;

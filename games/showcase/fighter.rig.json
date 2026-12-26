@@ -1,0 +1,227 @@
+{
+ "bones": {
+  "hips": {
+   "position": [
+    0,
+    0.96,
+    0
+   ],
+   "tail": [
+    0,
+    1.05,
+    0
+   ],
+   "radius": 0.16
+  },
+  "spine": {
+   "parent": "hips",
+   "position": [
+    0,
+    1.08,
+    0
+   ],
+   "tail": [
+    0,
+    1.22,
+    0
+   ],
+   "radius": 0.16
+  },
+  "chest": {
+   "parent": "spine",
+   "position": [
+    0,
+    1.25,
+    0
+   ],
+   "tail": [
+    0,
+    1.46,
+    0
+   ],
+   "radius": 0.19
+  },
+  "head": {
+   "parent": "chest",
+   "position": [
+    0,
+    1.57,
+    0
+   ],
+   "tail": [
+    0,
+    1.8,
+    0
+   ],
+   "radius": 0.12
+  },
+  "arm_r": {
+   "parent": "chest",
+   "position": [
+    0.19,
+    1.46,
+    0
+   ],
+   "tail": [
+    0.44,
+    1.46,
+    0.01
+   ],
+   "radius": 0.075
+  },
+  "forearm_r": {
+   "parent": "arm_r",
+   "position": [
+    0.45,
+    1.46,
+    0.01
+   ],
+   "tail": [
+    0.68,
+    1.46,
+    0
+   ],
+   "radius": 0.055
+  },
+  "hand_r": {
+   "parent": "forearm_r",
+   "position": [
+    0.7,
+    1.46,
+    0
+   ],
+   "tail": [
+    0.8,
+    1.46,
+    0
+   ],
+   "radius": 0.06
+  },
+  "leg_r": {
+   "parent": "hips",
+   "position": [
+    0.115,
+    0.9,
+    0
+   ],
+   "tail": [
+    0.153,
+    0.52,
+    -0.013
+   ],
+   "radius": 0.095
+  },
+  "shin_r": {
+   "parent": "leg_r",
+   "position": [
+    0.155,
+    0.5,
+    -0.015
+   ],
+   "tail": [
+    0.188,
+    0.17,
+    0.018
+   ],
+   "radius": 0.066
+  },
+  "foot_r": {
+   "parent": "shin_r",
+   "position": [
+    0.19,
+    0.12,
+    0.022
+   ],
+   "tail": [
+    0.195,
+    0.04,
+    -0.14
+   ],
+   "radius": 0.065
+  },
+  "arm_l": {
+   "parent": "chest",
+   "position": [
+    -0.19,
+    1.46,
+    0
+   ],
+   "tail": [
+    -0.44,
+    1.46,
+    0.01
+   ],
+   "radius": 0.075
+  },
+  "forearm_l": {
+   "parent": "arm_l",
+   "position": [
+    -0.45,
+    1.46,
+    0.01
+   ],
+   "tail": [
+    -0.68,
+    1.46,
+    0
+   ],
+   "radius": 0.055
+  },
+  "hand_l": {
+   "parent": "forearm_l",
+   "position": [
+    -0.7,
+    1.46,
+    0
+   ],
+   "tail": [
+    -0.8,
+    1.46,
+    0
+   ],
+   "radius": 0.06
+  },
+  "leg_l": {
+   "parent": "hips",
+   "position": [
+    -0.115,
+    0.9,
+    0
+   ],
+   "tail": [
+    -0.153,
+    0.52,
+    -0.013
+   ],
+   "radius": 0.095
+  },
+  "shin_l": {
+   "parent": "leg_l",
+   "position": [
+    -0.155,
+    0.5,
+    -0.015
+   ],
+   "tail": [
+    -0.188,
+    0.17,
+    0.018
+   ],
+   "radius": 0.066
+  },
+  "foot_l": {
+   "parent": "shin_l",
+   "position": [
+    -0.19,
+    0.12,
+    0.022
+   ],
+   "tail": [
+    -0.195,
+    0.04,
+    -0.14
+   ],
+   "radius": 0.065
+  }
+ }
+}

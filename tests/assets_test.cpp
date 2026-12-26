@@ -398,7 +398,7 @@ TEST_CASE("validation finds wrong files with copies, and copies that would have 
     CHECK(validate(R"({"copies": []})", R"("collider": {}, "rigid_body": {}, )").size() == 1);
 }
 
-TEST_CASE("copies are drawn at their places, within the distance limits of the mesh") {
+TEST_CASE("the picture has copies at their places, but nothing hidden, too far, or turned off") {
     const TempFolder folder;
     const auto write = [&](const std::string& name, const std::string& content) {
         REQUIRE_FALSE(kiln::write_file(folder.path / name, content));
@@ -410,7 +410,10 @@ TEST_CASE("copies are drawn at their places, within the distance limits of the m
                   "mesh": {"source": "cube", "copies": "trees.copies.json",
                            "min_distance": 10, "max_distance": 40}},
         "near": {"transform": {"position": [0, 0, 5]},
-                 "mesh": {"source": "cube", "min_distance": 6}}}})");
+                 "mesh": {"source": "cube", "min_distance": 6}},
+        "hidden": {"mesh": {"source": "cube", "visible": false}},
+        "off": {"light": {"type": "point", "intensity": 0}},
+        "on": {"light": {"type": "point"}}}})");
     kiln::Errors errors;
     const auto world = kiln::load_scene(folder.path, folder.path / "a.scene.json", errors);
     REQUIRE(errors.empty());
@@ -419,6 +422,7 @@ TEST_CASE("copies are drawn at their places, within the distance limits of the m
     const kiln::RenderScene scene =
         kiln::extract_render_scene(*world, assets, ui, glm::vec2(100), errors);
     CHECK(errors.empty());
+    CHECK(scene.lights.size() == 1);
     REQUIRE(scene.instances.size() == 1);
     CHECK(scene.instances[0].world[3] == glm::vec4(0, 1, -5, 1));
     CHECK(glm::length(scene.instances[0].world[0]) == doctest::Approx(2.0f));

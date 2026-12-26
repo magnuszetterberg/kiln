@@ -1,6 +1,6 @@
 # How to build a game with Kiln
 
-This guide is for an LLM agent. A Kiln game is a folder of text files, and `kiln` is the only tool you need. `games` has complete examples: `blocks` is small. `drone` flies through a real place, `rally` has a car, a landscape, and a co-driver, and `brawler` has animated characters and two players on one screen.
+This guide is for an LLM agent. A Kiln game is a folder of text files, and `kiln` is the only tool you need. `games` has complete examples: `showcase` uses every component and script function once, so search it to see how one is used. `blocks` is small. `drone` flies through a real place, `rally` has a car, a landscape, and a co-driver, and `brawler` has animated characters and two players on one screen.
 
 ## Start
 
@@ -62,7 +62,7 @@ kiln send quit
 ```
 
 * Without `--headless`, the game runs in a window while it takes commands. `pause` makes it stand still, so that `step` is exact
-* Each argument is one command. The first that fails ends the call with a non-zero exit code
+* Each argument is one command, so put quotes around it. Only a single command works without them, as in `kiln send step 60`. The first that fails ends the call with a non-zero exit code
 * Changed scripts, scenes, and prefabs are loaded before the next command. Meshes, images, materials, and sounds are too. A changed script keeps its variables: its top-level code runs again, but `start` does not
 * In a changed scene, only what is different in the file changes in the game, so a player who has moved stays there. `reset` starts from the beginning
 * After a mistake in a script, the game in the window waits until the file is corrected
@@ -217,7 +217,7 @@ To show a mesh many times, list the places as `[x, y, z, turn, size]` in a `.cop
 * Write a small program that makes this file, and keep it in the project. 6000 trees with 1000 triangles each take about 2 ms on a GTX 1080
 * A `collider` on the entity applies to every copy. Copies cannot move
 * Only what the camera or a light can see is drawn, so a large landscape is faster as several meshes than as one
-* `max_distance` hides a mesh that is far away, and `min_distance` one that is close. With both, a simple mesh can replace a detailed one
+* `visible` hides a mesh from a script, for example a weapon that nobody holds. `max_distance` hides one that is far away, and `min_distance` one that is close. With both, a simple mesh can replace a detailed one
 
 ## Characters
 
@@ -356,7 +356,8 @@ These settings in `project.json` trade looks for speed:
 * `directional` lights such as the sun reach everything. `point` lights shine in all directions, `spot` lights in a cone, and `area` lights from one side of a rectangle, which suits windows, screens, and neon tubes
 * Hundreds of small lights are fine if their `range` is short and `shadows` is false. Only the lights that reach a pixel cost time
 * A light is invisible itself. Put a mesh with an `emissive` material at the same place, with `casts_shadows` set to false
-* An area light with shadows costs about ten times as much as one without. Give shadows only to the most important one
+* Shadows cost far more than the light. Each light with shadows takes about 1.5 ms at 1920x1080 on a GTX 1080 where it covers the screen, also behind walls. A shorter `range` helps, and so does `"shadows": false` on lights that only fill dark corners
+* A light with `intensity` 0 costs nothing, so switch lights that way
 
 ## Shadows
 
@@ -421,6 +422,7 @@ Elements that hold a value need no `button`. They are selected in the same way, 
 | `"text_input": {"placeholder": "Your name"}` with `"text": {}` | Clicks it or presses enter, then types. Enter calls `on_submit(element)` | `.text.value` |
 
 * `"scroll": {}` on a box with a `height` cuts off children that do not fit. The mouse wheel moves them, and selecting one with the keys brings it into view
+* To click on things in the world, use `physics.raycast(input.mouse_ray())`, after checking with `input.mouse()` that the mouse is not over a menu
 * `on_select(element)` is called when the mouse, keys, or a gamepad reach an element, for example to play a sound
 * While `input.typing()` is true, letters belong to a text input, so do not steer with them
 * Players without a keyboard cannot type. Offer a list of names for gamepads

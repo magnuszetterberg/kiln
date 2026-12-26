@@ -667,9 +667,27 @@ int input_mouse(lua_State* lua) {
     lua_pushnumber(lua, static_cast<lua_Number>(mouse.y));
     return 2;
 }
+int input_mouse_ray(lua_State* lua) {
+    const World& world = *host(lua).world;
+    const std::vector<Entity> cameras = world.with<Camera>();
+    if (cameras.empty()) return 0;
+    const glm::vec2 screen = host(lua).input->screen();
+    // From the middle, with up as positive, and 1 at the top.
+    const glm::vec2 at =
+        (host(lua).input->mouse() - screen * 0.5f) / (screen.y * 0.5f) * glm::vec2(1, -1);
+    const float reach = std::tan(glm::radians(world.get<Camera>(cameras.front())->fov) * 0.5f);
+    const glm::mat4 camera = world.world_matrix(cameras.front());
+    push_vec3(lua, glm::vec3(camera[3]));
+    push_vec3(lua, glm::normalize(glm::mat3(camera) * glm::vec3(at * reach, -1.0f)));
+    return 2;
+}
 constexpr ScriptFunction kInputFunctions[] = {
     {"mouse", "input.mouse() -> x, y", "Mouse position in screen pixels from the top left corner",
      input_mouse},
+    {"mouse_ray", "input.mouse_ray() -> origin, direction",
+     "The line from the camera through the mouse, for physics.raycast. Finds what the player "
+     "points at. nil without a camera",
+     input_mouse_ray},
     {"down", "input.down(name) -> bool", "Whether a key, button, or action is held", input_down},
     {"pressed", "input.pressed(name) -> bool", "Whether it went down this tick", input_pressed},
     {"released", "input.released(name) -> bool", "Whether it went up this tick", input_released},
@@ -942,6 +960,10 @@ int test_click(lua_State* lua) {
     lua_settop(lua, 0);
     return test_step(lua);
 }
+int test_move_mouse(lua_State* lua) {
+    host(lua).keys->move_mouse({luaL_checknumber(lua, 1), luaL_checknumber(lua, 2)});
+    return 0;
+}
 int test_expect(lua_State* lua) {
     if (lua_toboolean(lua, 1) == 0) fail(lua, luaL_optstring(lua, 2, "expectation failed"));
     return 0;
@@ -960,6 +982,7 @@ constexpr ScriptFunction kTestFunctions[] = {
      test_click},
     {"type_text", "type_text(text)", "Type into the text_input that was clicked, in one tick",
      test_type_text},
+    {"move_mouse", "move_mouse(x, y)", "Move the mouse to this pixel", test_move_mouse},
     {"expect", "expect(condition, message)", "Fail the test if the condition is false or nil",
      test_expect},
 };

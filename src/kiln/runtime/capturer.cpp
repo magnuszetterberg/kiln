@@ -51,10 +51,7 @@ Json Capturer::capture(const World& world, Ui& ui, const Request& request, Error
         width_ = width;
         height_ = height;
     }
-    renderer_->start_over();
-    do {
-        renderer_->render(shown);
-    } while (!renderer_->settled());
+    renderer_->render_still(shown);
     const Result<Image> image = renderer_->capture(request.target);
     if (!image.ok()) return fail(image.error());
     if (const auto error = write_image(request.file, image.value())) return fail(*error);

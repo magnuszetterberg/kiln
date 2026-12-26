@@ -43,6 +43,7 @@ std::vector<ComponentType> make_component_types() {
                    {.required = true})
             .field(&Mesh::material, "material",
                    "Path of a .material.json file. Empty uses the materials in the mesh file")
+            .field(&Mesh::visible, "visible", "false hides it. Its children and collider stay")
             .field(&Mesh::casts_shadows, "casts_shadows", "Whether it blocks light")
             .field(&Mesh::rig, "rig",
                    "Path of a .rig.json file with bones, for a mesh file without a skeleton. An "

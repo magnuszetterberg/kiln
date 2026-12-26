@@ -359,6 +359,48 @@ TEST_CASE("a script can change the scene") {
           std::string::npos);
 }
 
+TEST_CASE("bodies are ready as soon as a script uses them") {
+    // In a scene that was just loaded, and for something that was just created.
+    const std::string floor = R"("floor": {"transform": {"position": [0, -1, 0]}, "collider": {}})";
+    Game game(kOneScript, {{"b.scene.json", R"({"entities": {)" + floor + R"(,
+        "b": {"script": {"source": "b.lua"}}}})"},
+                           {"a.lua", "function start() world.load_scene('b.scene.json') end"},
+                           {"b.lua", R"(
+        function start()
+            local below = physics.raycast(vec3(0, 5, 0), vec3(0, -1, 0))
+            log(below and below.entity.name)
+            local ball = world.spawn("ball", {collider = {shape = "sphere"}, transform = {position = {0, 9, 0}},
+                                              rigid_body = {gravity = 0, damping = 0}})
+            ball:set_velocity(vec3(6, 0, 0))
+            log(ball:velocity().x)
+        end)"}});
+    game.run(12);
+    CHECK(game.errors.empty());
+    CHECK(game.log() == "floor\n6.0\n");
+    // Gone ahead in all ticks but the one that loaded the scene.
+    CHECK(game.position("ball").x == doctest::Approx(6.0f * 11 / 60).epsilon(0.001));
+}
+
+TEST_CASE("the mouse points at things in the world") {
+    Game game(R"({"entities": {
+        "camera": {"transform": {"position": [0, 2, 0], "rotation": [0, 90, 0]}, "camera": {"fov": 90}},
+        "target": {"transform": {"position": [-10, 12, 0]}, "collider": {}},
+        "a": {"script": {"source": "a.lua"}}}})",
+              {{"a.lua", R"(
+        function update()
+            local origin, direction = input.mouse_ray()
+            local hit = physics.raycast(origin, direction)
+            log(origin.y, string.format("%.2f %.2f", direction.x, direction.y), hit and hit.entity.name)
+        end)"}});
+    game.simulation->ui().set_screen({800, 400});
+    game.simulation->input().move_mouse({400, 0});  // the middle of the upper edge
+    game.run(1);
+    game.simulation->input().move_mouse({400, 200});
+    game.run(1);
+    CHECK(game.errors.empty());
+    CHECK(game.log() == "2.0 -0.71 0.71 target\n2.0 -1.00 0.00 nil\n");
+}
+
 TEST_CASE("directions and places are relative to an entity") {
     Game game(R"({"entities": {
         "base": {"transform": {"position": [0, 1, 0], "rotation": [0, 90, 0], "scale": [2, 2, 2]}},

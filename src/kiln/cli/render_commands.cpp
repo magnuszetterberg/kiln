@@ -246,8 +246,7 @@ int run_benchmark_command(Context& context) {
 }
 
 int run_send(Context& context) {
-    std::string commands;
-    for (const std::string& argument : context.arguments) commands += argument + "\n";
+    std::string commands = Session::to_lines(context.arguments);
     if (context.arguments.empty()) {
         for (std::string line; std::getline(context.in, line);) commands += line + "\n";
     }

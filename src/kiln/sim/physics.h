@@ -46,6 +46,10 @@ public:
     Physics(World& world, std::filesystem::path root);
     ~Physics();
 
+    // Makes bodies for a scene that was just loaded, so that scripts can cast rays and use vehicles
+    // in its first tick.
+    void prepare();
+
     Physics(const Physics&) = delete;
     Physics& operator=(const Physics&) = delete;
 

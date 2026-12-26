@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <utility>
 
 #include "kiln/render/shaders.h"
@@ -21,6 +22,12 @@ enum Kind : uint32_t { kIrradiance, kReflection, kDistance, kKindCount };
 // Limits on the work in one frame, so that it stays short.
 constexpr uint64_t kVerticesPerFrame = 2'000'000;
 constexpr uint32_t kUpdatesPerFrame = 256;
+// Checking what a probe sees takes time too, about as long as this many vertices.
+constexpr uint64_t kVerticesPerCheck = 16;
+// Times more work in a frame when nobody waits for the next one.
+constexpr uint32_t kHurry = 16;
+// Things that look smaller than this are left out: radius by distance. A pixel is 0.17 wide.
+constexpr float kSmallest = 0.04f;
 // After this many bounces, the rest is too weak to see.
 constexpr uint32_t kBounces = 24;
 
@@ -33,6 +40,21 @@ struct BlendConstants {
     uint32_t first_probe;
     uint32_t kind;
 };
+
+// One bit for each face of a probe that a sphere may be on. Must match cube_project in cube.glsl.
+uint32_t faces_that_see(glm::vec3 offset, float radius) {
+    if (radius < kSmallest * glm::length(offset)) return 0;
+    uint32_t faces = 0;
+    // The sides of a face are planes at 45 degrees.
+    const float reach = radius * std::numbers::sqrt2_v<float>;
+    for (int axis = 0; axis < 3; ++axis) {
+        const float aside =
+            std::max(std::abs(offset[(axis + 1) % 3]), std::abs(offset[(axis + 2) % 3]));
+        if (offset[axis] + reach > aside) faces |= 1u << (axis * 2);
+        if (-offset[axis] + reach > aside) faces |= 2u << (axis * 2);
+    }
+    return faces;
+}
 
 }  // namespace
 
@@ -63,10 +85,13 @@ ProbeField::ProbeField(nvrhi::IDevice* device, nvrhi::IBindingLayout* material_i
     };
     nvrhi::BindingLayoutDesc layout;
     layout.visibility = nvrhi::ShaderType::AllGraphics;
-    layout.bindings = {
-        Item::VolatileConstantBuffer(0), Item::PushConstants(1, sizeof(CaptureConstants)),
-        Item::StructuredBuffer_SRV(0),   Item::StructuredBuffer_SRV(1),
-        Item::StructuredBuffer_SRV(2),   Item::Sampler(0)};
+    layout.bindings = {Item::VolatileConstantBuffer(0),
+                       Item::PushConstants(1, sizeof(CaptureConstants)),
+                       Item::StructuredBuffer_SRV(0),
+                       Item::StructuredBuffer_SRV(1),
+                       Item::StructuredBuffer_SRV(2),
+                       Item::StructuredBuffer_SRV(6),
+                       Item::Sampler(0)};
     capture_layout_ = device->createBindingLayout(layout);
     nvrhi::GraphicsPipelineDesc capture;
     capture.VS = make_shader(shaders::probe_capture_vert(), nvrhi::ShaderType::Vertex);
@@ -171,12 +196,45 @@ bool ProbeField::update(nvrhi::ICommandList* commands,
     return replaced;
 }
 
-uint32_t ProbeField::plan_copies(uint64_t vertices) {
-    const uint64_t affordable = kVerticesPerFrame / std::max<uint64_t>(vertices * 6, 1);
-    const uint32_t before_end = grid_.total() - next_capture_;
-    planned_ = std::min({captures_left_, before_end,
-                         static_cast<uint32_t>(std::clamp<uint64_t>(affordable, 1, kMaxProbes))});
-    return planned_ * 6;
+void ProbeField::plan(const std::vector<Draw>& surfaces, const std::vector<Sphere>& spheres,
+                      bool hurry, std::vector<Draw>& draws, std::vector<uint32_t>& visible) {
+    const uint32_t most = std::min(captures_left_, grid_.total() - next_capture_);
+    const uint64_t affordable = kVerticesPerFrame * (hurry ? kHurry : 1);
+    affordable_updates_ = kUpdatesPerFrame * (hurry ? kHurry : 1);
+    first_draw_ = static_cast<uint32_t>(draws.size());
+    std::vector<std::vector<glm::uvec2>> seen(surfaces.size());
+    uint64_t cost = 0;
+    for (planned_ = 0; planned_ < most && cost < affordable; ++planned_) {
+        const uint32_t probe = next_capture_ + planned_;
+        const glm::uvec3 cell(probe % grid_.counts.x, probe / grid_.counts.x % grid_.counts.y,
+                              probe / (grid_.counts.x * grid_.counts.y));
+        const glm::vec3 position = grid_.origin + glm::vec3(cell) * grid_.spacing;
+        for (size_t i = 0; i < surfaces.size(); ++i) {
+            const Draw& surface = surfaces[i];
+            const size_t before = seen[i].size();
+            for (uint32_t k = 0; k < surface.instanceCount; ++k) {
+                const uint32_t instance = surface.startInstanceLocation + k;
+                const Sphere& sphere = spheres[instance];
+                const uint32_t faces = faces_that_see(sphere.center - position, sphere.radius);
+                for (uint32_t face = 0; face < 6; ++face) {
+                    if (faces >> face & 1) seen[i].emplace_back(instance, planned_ * 6 + face);
+                }
+            }
+            cost += (seen[i].size() - before) * surface.indexCount +
+                    surface.instanceCount * kVerticesPerCheck;
+        }
+    }
+    // The shader reads pairs.
+    if (visible.size() % 2 != 0) visible.push_back(0);
+    for (size_t i = 0; i < surfaces.size(); ++i) {
+        if (seen[i].empty()) continue;
+        Draw draw = surfaces[i];
+        draw.startInstanceLocation = static_cast<uint32_t>(visible.size() / 2);
+        draw.instanceCount = static_cast<uint32_t>(seen[i].size());
+        draws.push_back(draw);
+        for (const glm::uvec2 pair : seen[i]) visible.insert(visible.end(), {pair.x, pair.y});
+    }
+    draw_count_ = static_cast<uint32_t>(draws.size()) - first_draw_;
 }
 
 void ProbeField::bind(const Resources& r) {
@@ -188,6 +246,7 @@ void ProbeField::bind(const Resources& r) {
                         Item::StructuredBuffer_SRV(0, r.vertices),
                         Item::StructuredBuffer_SRV(1, r.instances),
                         Item::StructuredBuffer_SRV(2, r.materials),
+                        Item::StructuredBuffer_SRV(6, r.visible),
                         Item::Sampler(0, r.material_sampler)};
     capture_bindings_ = device_->createBindingSet(capture, capture_layout_);
     relight_bindings_ = relight_.bind(
@@ -216,7 +275,7 @@ void ProbeField::blend(nvrhi::ICommandList* commands, uint32_t kind, uint32_t fi
 }
 
 void ProbeField::render(nvrhi::ICommandList* commands, nvrhi::IDescriptorTable* material_images,
-                        nvrhi::IBuffer* draws, uint32_t first_draw, uint32_t draw_count) {
+                        nvrhi::IBuffer* draws) {
     if (planned_ > 0) {
         const nvrhi::TextureDesc& target = seen_color_->getDesc();
         const float width = static_cast<float>(target.width);
@@ -230,16 +289,15 @@ void ProbeField::render(nvrhi::ICommandList* commands, nvrhi::IDescriptorTable* 
         commands->setGraphicsState(state);
         commands->setPushConstants(&constants, sizeof(constants));
         commands->draw(nvrhi::DrawArguments().setVertexCount(6).setInstanceCount(planned_));
-        if (draw_count > 0) {
+        if (draw_count_ > 0) {
             state.pipeline = capture_pipeline_;
             state.bindings = {capture_bindings_, material_images};
             state.indexBuffer = {indices_, nvrhi::Format::R32_UINT, 0};
             state.indirectParams = draws;
             commands->setGraphicsState(state);
             commands->setPushConstants(&constants, sizeof(constants));
-            commands->drawIndexedIndirect(
-                first_draw * static_cast<uint32_t>(sizeof(nvrhi::DrawIndexedIndirectArguments)),
-                draw_count);
+            commands->drawIndexedIndirect(first_draw_ * static_cast<uint32_t>(sizeof(Draw)),
+                                          draw_count_);
         }
         blend(commands, kDistance, next_capture_, planned_);
         captured_ = std::max(captured_, next_capture_ + planned_);
@@ -249,7 +307,7 @@ void ProbeField::render(nvrhi::ICommandList* commands, nvrhi::IDescriptorTable* 
 
     if (updates_left_ == 0 || captured_ == 0) return;
     if (next_update_ >= captured_) next_update_ = 0;
-    const uint32_t count = std::min({kUpdatesPerFrame, updates_left_, captured_ - next_update_});
+    const uint32_t count = std::min({affordable_updates_, updates_left_, captured_ - next_update_});
     relight_.run(commands, relight_bindings_, kFaceSize * 6, kFaceSize, count, next_update_);
     blend(commands, kIrradiance, next_update_, count);
     blend(commands, kReflection, next_update_, count);

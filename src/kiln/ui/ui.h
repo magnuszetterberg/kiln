@@ -74,6 +74,7 @@ public:
     Ui(int design_width, int design_height, std::filesystem::path root = {});
 
     void set_screen(glm::vec2 size) { screen_ = size; }
+    glm::vec2 screen() const { return screen_; }
 
     // Visible elements, back to front.
     std::vector<UiElement> layout(const World& world);

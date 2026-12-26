@@ -33,6 +33,9 @@ public:
     // In screen pixels from the top left corner.
     void move_mouse(glm::vec2 position) { mouse_ = position; }
     glm::vec2 mouse() const { return mouse_; }
+    // Size of the screen that the mouse is on.
+    void set_screen(glm::vec2 size) { screen_ = size; }
+    glm::vec2 screen() const { return screen_; }
 
     // Turns the mouse wheel during this tick. Away from the player is positive.
     void scroll(float steps) { axes_["wheel"] += steps; }
@@ -67,6 +70,7 @@ private:
     std::array<bool, kMaxGamepads> connected_{};
     std::vector<std::string> clicks_;
     glm::vec2 mouse_{-1.0f};
+    glm::vec2 screen_{1.0f};
     std::string typed_;
     bool typing_ = false;
 };

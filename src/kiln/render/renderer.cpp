@@ -358,8 +358,8 @@ struct Renderer::Impl {
     glm::mat4 previous_view_projection{1.0f};
     uint64_t first_frame = 0;   // since start_over
     uint32_t still_frames = 0;  // since the light probes last changed
+    bool hurry = false;         // frames may take long
     std::unique_ptr<ProbeField> probes;
-    DrawRange probe_draws;
     uint64_t mesh_version = 0;  // counts the uploads
     uint32_t shadow_view_count = 0;
     GrowingBuffer draws;
@@ -916,9 +916,9 @@ void Renderer::Impl::bind() {
     if (temporal) temporal->bind(frame_buffer, hdr, depth, velocity);
     if (reflections) reflections->bind({frame_buffer, normal, depth, velocity, picture});
     probes->bind({frame_buffer, vertices, indices, instances.handle, materials.handle,
-                  lights.handle, shadow_views.handle, shadow_maps, sky_maps.background(),
-                  sky_maps.reflection(), sky_maps.diffuse(), material_sampler, shadow_sampler,
-                  sky_maps.sampler()});
+                  visible.handle, lights.handle, shadow_views.handle, shadow_maps,
+                  sky_maps.background(), sky_maps.reflection(), sky_maps.diffuse(),
+                  material_sampler, shadow_sampler, sky_maps.sampler()});
 }
 
 FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
@@ -1195,11 +1195,9 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     // probes would never finish.
     // See-through surfaces hardly change the light around them.
     std::vector<nvrhi::DrawIndexedIndirectArguments> captured;
-    uint64_t probe_vertices = 0;
     for (const Group& group : groups) {
         if (group.animated || group.kind.layer == kSeeThrough) continue;
         captured.push_back(group.draw);
-        probe_vertices += uint64_t{group.draw.indexCount} * group.draw.instanceCount;
     }
     if (scene.probes) {
         for (size_t i = 0; i < sorted.size(); ++i) {
@@ -1228,13 +1226,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     }
     replaced = probes->update(commands, scene.probes, std::move(shapes), std::move(light_state)) ||
                replaced;
-    probe_draws = {static_cast<uint32_t>(arguments.size()), static_cast<uint32_t>(captured.size())};
-    if (const uint32_t copies = probes->plan_copies(probe_vertices); copies > 0) {
-        for (nvrhi::DrawIndexedIndirectArguments draw : captured) {
-            draw.instanceCount *= copies;
-            arguments.push_back(draw);
-        }
-    }
+    probes->plan(captured, spheres, hurry, arguments, visible_instances);
     remove_unused_textures();
     std::vector<GpuLight> gpu_lights;
     has_area_lights = false;
@@ -1339,7 +1331,7 @@ void Renderer::Impl::draw_shadows() {
 }
 
 void Renderer::Impl::draw_probes() {
-    probes->render(commands, texture_table, draws.handle, probe_draws.first, probe_draws.count);
+    probes->render(commands, texture_table, draws.handle);
 }
 
 void Renderer::Impl::draw_meshes() {
@@ -1511,11 +1503,16 @@ void Renderer::render(const RenderScene& scene) {
     r.rhi->runGarbageCollection();
 }
 
-void Renderer::start_over() {
+void Renderer::render_still(const RenderScene& scene) {
     impl_->first_frame = impl_->frame_number;
     impl_->still_frames = 0;
     impl_->previous_worlds.clear();
     impl_->previous_poses.clear();
+    impl_->hurry = true;
+    do {
+        render(scene);
+    } while (!settled());
+    impl_->hurry = false;
 }
 
 bool Renderer::settled() const {

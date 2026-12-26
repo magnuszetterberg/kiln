@@ -225,3 +225,13 @@ TEST_CASE_FIXTURE(Game, "other programs can ask, and only one game listens for a
     session.reset();
     CHECK(kiln::Session::open(root, settings, "", *simulation).ok());
 }
+
+TEST_CASE("a single command needs no quotes") {
+    const auto lines = &kiln::Session::to_lines;
+    CHECK(lines({"step", "60"}) == "step 60 ");
+    CHECK(lines({"click", "pause"}) == "click pause ");
+    CHECK(lines({"pause", "step"}) == "pause\nstep\n");
+    CHECK(lines({"step 60", "list"}) == "step 60\nlist\n");
+    CHECK(lines({"typo", "list"}) == "typo\nlist\n");
+    CHECK(lines({}).empty());
+}

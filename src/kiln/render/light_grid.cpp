@@ -4,13 +4,10 @@
 #include <cmath>
 #include <numbers>
 
+#include "kiln/render/culling.h"
+
 namespace kiln {
 namespace {
-
-struct Sphere {
-    glm::vec3 center;
-    float radius;
-};
 
 // Holds everything that a light reaches.
 Sphere reach_of(const RenderScene::LightSource& source) {
