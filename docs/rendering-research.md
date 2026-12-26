@@ -214,9 +214,15 @@ For each feature: what was considered, what was chosen and why, and its known li
 
 ## Water
 
-* **Considered:** waves from a Fourier transform ([Tessendorf 2004](https://jtessen.people.clemson.edu/reports/papers_files/coursenotes2004.pdf)), and moving noise
-* **Chosen:** 7 sizes of noise that tilt the surface, each moving at the speed that waves of its length have in deep water. No images or extra passes. Waves smaller than a pixel become roughness, which gives the long glitter toward the sun
-* **Limits:** the surface itself stays flat, and there is no foam, refraction, or color by depth
+* **Considered:** waves from a Fourier transform ([Tessendorf 2004](https://jtessen.people.clemson.edu/reports/papers_files/coursenotes2004.pdf), [GodotOceanWaves](https://github.com/sebbasim/GodotOceanWaves)), a sum of single waves, and moving noise. [Darles et al. 2011](https://arxiv.org/pdf/1109.6494) and [Gamper 2018](https://www.cg.tuwien.ac.at/research/publications/2018/GAMPER-2018-OSG/GAMPER-2018-OSG-thesis.pdf) compare them
+* **Chosen:** a sum of 192 waves in 4 sizes. A Fourier transform allows thousands, but then the CPU does not know them without reading back from the GPU, one or more frames late. Scripts and floating things here use exactly the waves on the screen, in the same tick, and the same on every machine
+* **Waves:** heights follow measurements of the North Sea (JONSWAP) for the wind and the open water. Short waves are limited so that slopes vary as much as Cox and Munk measured in 1954 from the glitter of the sun
+* **Drawing:** each size repeats after a tile. A compute shader adds up its 48 waves in an image of 256x256, and in all smaller versions of it. A grid that is finer near the camera moves with them. Slopes come from the images at each pixel, and those too small to see become roughness
+* **Foam:** where waves push the surface together. How much of the sea it covers follows [Monahan](https://doi.org/10.1175/1520-0485(1980)010<2094:OPLDOO>2.0.CO;2) for the wind. It stays for a while, which is found by looking at the waves of the last 1.4 seconds, so that pictures do not depend on what was drawn before
+* **Light:** what is below is looked up where the bent light comes from, and loses its colors with the way through the water. Waves collect light on the ground like lenses, from how much they curve. Reflections come from the screen if possible
+* **Tried and dropped:** 24 longer steps for reflections, which looked the same as 14 and took 2 ms more on a GTX 1080
+* **Limits:** waves do not get lower or slower toward the shore, or bend around things. Mirrors and light probes do not see water
+* **Cheap water:** materials with `waves` stay. They tilt a flat surface with 7 sizes of noise, each moving at the speed that waves of its length have in deep water
 
 ## Particles
 
@@ -396,3 +402,12 @@ Shadow maps that are only drawn when something changes, median at 1920x1080 if n
 | 100 lamps, all still | UHD Graphics 770 | 13.5 | 0.0 | 10.1 | 41.9 | 66.7 | 84.8 |
 | 100 lamps, 100 objects move | GeForce GTX 1080 | | 0.6 | 1.4 | 6.8 | 6.8 | 12.4 |
 | 100 lamps, 100 objects move | UHD Graphics 770 | 13.5 | 5.0 | 10.0 | 41.8 | 66.8 | 89.8 |
+
+Water, `water` pass in milliseconds. The images of the waves are the part that does not depend on the size of the picture:
+
+| Scene | GeForce GTX 1080, 1920x1080 | UHD Graphics 770, 960x540 |
+|---|---|---|
+| Images of the waves only | 0.8 | 4.0 |
+| Storm, most of the screen | 5.7 | 18.9 |
+| Lake with ground below, most of the screen | 6.8 | 21.7 |
+| The drone game, before and after, all passes | 6.1 and 11.9 | 20.8 and 35.4 |

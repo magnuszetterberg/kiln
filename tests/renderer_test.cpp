@@ -1,4 +1,5 @@
 #include "kiln/render/renderer.h"
+#include "kiln/assets/waves.h"
 
 #include <doctest/doctest.h>
 
@@ -221,7 +222,7 @@ TEST_CASE_FIXTURE(Fixture, "UI blends over the scene and leaves the image opaque
 
 TEST_CASE_FIXTURE(Fixture, "timings cover every pass, and unknown targets give a suggestion") {
     renderer->render(scene);
-    CHECK(renderer->timings().size() == 19);
+    CHECK(renderer->timings().size() == 20);
     const auto image = renderer->capture("dept");
     REQUIRE_FALSE(image.ok());
     CHECK(image.error().hint == "did you mean \"depth\"?");
@@ -2285,4 +2286,86 @@ TEST_CASE_FIXTURE(Fixture,
               doctest::Approx(plain.at(kCenter, kCenter, channel)).epsilon(0.03));
         CHECK(bent.at(2, 2, channel) == doctest::Approx(0.5).epsilon(0.001));
     }
+}
+
+// Straight down from above, with the camera's up toward -Z.
+static glm::mat4 looking_down(float height) {
+    return glm::inverse(glm::lookAt(glm::vec3(0, height, 0), glm::vec3(0), glm::vec3(0, 0, -1)));
+}
+
+TEST_CASE_FIXTURE(Fixture, "the waves on the screen are the ones that scripts know") {
+    kiln::Water water;
+    water.width = water.length = 400.0f;
+    water.wind = 12.0f;
+    water.fetch = 5000.0f;
+    water.direction = 30.0f;
+    // The middle is somewhere else, and turned.
+    const glm::mat4 entity = glm::rotate(glm::translate(glm::mat4(1.0f), glm::vec3(20, 1, -7)),
+                                         glm::radians(40.0f), glm::vec3(0, 1, 0));
+    const kiln::WaveSet waves = kiln::make_waves(water);
+    REQUIRE(waves.typical_height > 0.1f);
+    scene.waters = {{kiln::water_place(entity), water}};
+    constexpr float kHeight = 12.0f;
+    scene.camera_world = looking_down(kHeight);
+    const float half_width = std::tan(glm::radians(scene.camera.fov) * 0.5f);
+    for (const double time : {0.0, 3.7, 5000.25}) {
+        CAPTURE(time);
+        scene.time = time;
+        const kiln::FloatImage depth = draw("depth");
+        double difference = 0.0;
+        double height = 0.0;
+        for (uint32_t y = 2; y < kSize; y += 5) {
+            for (uint32_t x = 2; x < kSize; x += 5) {
+                const float away = depth.at(x, y, 0);
+                const glm::vec2 off =
+                    (2.0f * (glm::vec2(x, y) + 0.5f) / static_cast<float>(kSize) - 1.0f) *
+                    half_width * away;
+                const glm::vec3 seen(off.x, kHeight - away, off.y);
+                const glm::vec3 local(glm::inverse(scene.waters[0].place) * glm::vec4(seen, 1.0f));
+                const float expected =
+                    kiln::waves_at(water, waves, {local.x, local.z}, time).height;
+                difference =
+                    std::max(difference, static_cast<double>(std::abs(expected - local.y)));
+                height = std::max(height, static_cast<double>(std::abs(expected)));
+            }
+        }
+        CHECK(height > 0.15);
+        CHECK(difference < 0.04);
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "deep water hides the ground, and clear water does not") {
+    scene.environment = glm::vec3(1.0f);
+    scene.materials[0].base_color = {1.0f, 0.2f, 0.1f};
+    kiln::Water water;
+    water.width = water.length = 30.0f;
+    water.wind = 0.0f;
+    water.foam = 0.0f;
+    water.color = {0.0f, 0.2f, 0.4f};
+    scene.camera_world = looking_down(3.0f);
+    const auto color_of = [&](float ground, float clarity) {
+        scene.instances = {{glm::scale(glm::translate(glm::mat4(1.0f), glm::vec3(0, ground, 0)),
+                                       glm::vec3(60, 1, 60)),
+                            kCube, 0}};
+        water.clarity = clarity;
+        scene.waters = {{glm::mat4(1.0f), water}};
+        const kiln::FloatImage image = draw("hdr");
+        return glm::vec3(image.at(kCenter, kCenter, 0), image.at(kCenter, kCenter, 1),
+                         image.at(kCenter, kCenter, 2));
+    };
+    const glm::vec3 dry = color_of(0.5f, 5.0f);
+    CHECK(dry.r > 4.0f * dry.b);
+    const glm::vec3 shallow = color_of(-0.55f, 20.0f);
+    CHECK(shallow.r > 0.8f * dry.r);
+    const glm::vec3 deep = color_of(-10.0f, 5.0f);
+    // Only its own color, and the reflection of the sky.
+    CHECK(deep.b == doctest::Approx(0.4 + 0.02).epsilon(0.05));
+    CHECK(deep.r < 0.05f);
+    // Seen from below the surface, everything far away has that color too.
+    water.clarity = 1.0f;
+    scene.waters = {{glm::mat4(1.0f), water}};
+    scene.camera_world = glm::translate(glm::mat4(1.0f), glm::vec3(0, -1, 0));
+    const kiln::FloatImage inside = draw("hdr");
+    CHECK(inside.at(kCenter, kSize - 4, 2) > 5.0f * inside.at(kCenter, kSize - 4, 0));
+    CHECK(inside.at(kCenter, kSize - 4, 2) > 0.1f);
 }

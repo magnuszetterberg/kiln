@@ -44,8 +44,8 @@ entities = {
              "mesh": {"source": "terrain/golden_gate.terrain.json",
                       "material": "materials/aerial.material.json"},
              "collider": {"shape": "mesh", "friction": 1}},
-    "sea": {"transform": {"scale": [60000, 1, 60000]},
-            "mesh": {"source": "plane", "material": "materials/sea.material.json", "casts_shadows": False}},
+    "sea": {"water": {"width": 60000, "length": 60000, "wind": 7, "direction": 60, "fetch": 15000, "clarity": 6,
+                      "color": [0.015, 0.075, 0.08]}},
     "tower_north": {"transform": on_bridge(bridge.LENGTH / 2),
                     "mesh": {"source": "meshes/tower.glb"}, "collider": solid},
     "tower_south": {"transform": on_bridge(-bridge.LENGTH / 2),
@@ -204,7 +204,6 @@ write("project.json", {
 write("terrain/golden_gate.terrain.json", {"heights": "terrain/height.png", "size": [6000, 300, 6000]})
 materials = {
     "aerial": {"base_color": [1, 1, 1], "roughness": 0.95, "base_color_texture": "terrain/aerial.jpg"},
-    "sea": {"base_color": [0.010, 0.040, 0.045], "roughness": 0.08, "waves": 0.45, "wave_length": 40},
     "blur": {"base_color": [0.1, 0.5, 0.8], "roughness": 0.5, "transparency": "fade", "opacity": 0.12, "double_sided": True},
     "gate_next": {"base_color": [0.02, 0.02, 0.02], "emissive": [22, 6, 0.4]},
     "gate_later": {"base_color": [0.02, 0.02, 0.02], "emissive": [0.5, 3.4, 5.5]},

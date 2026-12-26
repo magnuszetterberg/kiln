@@ -1,4 +1,5 @@
 #include "kiln/sim/simulation.h"
+#include "kiln/assets/waves.h"
 
 #include <doctest/doctest.h>
 
@@ -950,4 +951,55 @@ TEST_CASE("a joint can start away from zero") {
     game.simulation->world().get<kiln::Joint>(arm)->target = 0.0f;
     game.run(120);
     CHECK(place() == doctest::Approx(40.0f).epsilon(0.02));
+}
+
+TEST_CASE("wind makes waves as high as on a real sea") {
+    kiln::Water water;
+    water.wind = 10.0f;
+    water.fetch = 1e6f;
+    // Four times the usual height is what sailors call the height of the waves. Tables say 2.1 to
+    // 2.5 meters.
+    const kiln::WaveSet sea = kiln::make_waves(water);
+    CHECK(4.0f * sea.typical_height > 1.8f);
+    CHECK(4.0f * sea.typical_height < 2.8f);
+    // Slopes from photos of the glitter of the sun: 0.003 + 0.00512 * wind.
+    float slopes = 0.0f;
+    for (const kiln::Wave& wave : sea.waves) {
+        slopes += 0.5f * wave.height * wave.height * wave.per_meter * wave.per_meter;
+    }
+    CHECK(slopes == doctest::Approx(0.054).epsilon(0.3));
+    water.fetch = 100.0f;
+    CHECK(4.0f * kiln::make_waves(water).typical_height < 0.3f);
+    // The normal fits the height next to it.
+    const auto height = [&](float x, float z) {
+        return kiln::waves_at(water, sea, {x, z}, 2.0).height;
+    };
+    const glm::vec3 normal = kiln::waves_at(water, sea, {3, 4}, 2.0).normal;
+    CHECK(-normal.x / normal.y ==
+          doctest::Approx((height(3.01f, 4) - height(2.99f, 4)) / 0.02f).epsilon(0.05));
+    CHECK(-normal.z / normal.y ==
+          doctest::Approx((height(3, 4.01f) - height(3, 3.99f)) / 0.02f).epsilon(0.05));
+}
+
+TEST_CASE("light things float, and scripts know how high the water is") {
+    Game game(R"({"entities": {
+        "lake": {"transform": {"position": [0, 2, 0]}, "water": {"wind": 0}},
+        "wood": {"transform": {"position": [0, 3, 0]}, "collider": {}, "rigid_body": {"mass": 600}},
+        "iron": {"transform": {"position": [5, 3, 0]}, "collider": {}, "rigid_body": {"mass": 7000}},
+        "stone": {"transform": {"position": [-5, 3, 0]}, "collider": {}, "rigid_body": {"mass": 600, "buoyancy": 0}},
+        "dry": {"transform": {"position": [200, 3, 0]}, "collider": {}, "rigid_body": {"mass": 600}},
+        "a": {"script": {"source": "a.lua"}}}})",
+              {{"a.lua", R"(
+        function start()
+            log(string.format("%.2f", water.height(vec3(1, 9, 1))), water.height(vec3(99, 0, 0)))
+            log(water.normal(vec3(1, 9, 1)).y)
+        end)"}});
+    game.run(600);
+    CHECK(game.errors.empty());
+    CHECK(game.log() == "2.00 nil\n1.0\n");
+    // Six tenths of it are under water.
+    CHECK(game.position("wood").y == doctest::Approx(1.9).epsilon(0.02));
+    CHECK(game.position("iron").y < -5.0f);
+    CHECK(game.position("stone").y < -5.0f);
+    CHECK(game.position("dry").y < -5.0f);
 }

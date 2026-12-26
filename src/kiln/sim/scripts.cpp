@@ -761,6 +761,31 @@ int physics_overlap(lua_State* lua) {
     }
     return 1;
 }
+int water_height(lua_State* lua) {
+    const auto surface = host(lua).physics->water(check_vec3(lua, 1));
+    if (surface) {
+        lua_pushnumber(lua, static_cast<lua_Number>(surface->height));
+    } else {
+        lua_pushnil(lua);
+    }
+    return 1;
+}
+int water_normal(lua_State* lua) {
+    const auto surface = host(lua).physics->water(check_vec3(lua, 1));
+    if (surface) {
+        push_vec3(lua, surface->normal);
+    } else {
+        lua_pushnil(lua);
+    }
+    return 1;
+}
+constexpr ScriptFunction kWaterFunctions[] = {
+    {"height", "water.height(position) -> number or nil",
+     "Height of the water above or below a place, with its waves. Nil where there is no water",
+     water_height},
+    {"normal", "water.normal(position) -> vec3 or nil",
+     "Direction away from the surface of the water above or below a place", water_normal},
+};
 constexpr ScriptFunction kPhysicsFunctions[] = {
     {"raycast",
      "physics.raycast(origin, direction, max_distance, ignored_entity) -> {entity, point, normal, "
@@ -1114,6 +1139,7 @@ int open_libraries(lua_State* lua) {
     register_library(lua, "world", kWorldFunctions);
     register_library(lua, "input", kInputFunctions);
     register_library(lua, "physics", kPhysicsFunctions);
+    register_library(lua, "water", kWaterFunctions);
     register_library(lua, "audio", kAudioFunctions);
     register_library(lua, "ros", kRosFunctions);
     register_library(lua, "saved", kSavedFunctions);
@@ -1556,6 +1582,7 @@ Json scripting_schema() {
     describe(functions, kWorldFunctions);
     describe(functions, kInputFunctions);
     describe(functions, kPhysicsFunctions);
+    describe(functions, kWaterFunctions);
     describe(functions, kAudioFunctions);
     describe(functions, kRosFunctions);
     describe(functions, kSavedFunctions);

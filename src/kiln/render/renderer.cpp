@@ -32,6 +32,7 @@
 #include "kiln/render/shadow_atlas.h"
 #include "kiln/render/shadows.h"
 #include "kiln/render/sky_maps.h"
+#include "kiln/render/water.h"
 
 namespace kiln {
 namespace {
@@ -240,6 +241,7 @@ enum PassIndex {
     kLighting,
     kSkin,
     kPictureCopy,
+    kWater,
     kTransparent,
     kTransparentResolve,
     kParticles,
@@ -250,30 +252,22 @@ enum PassIndex {
     kUi,
     kPassCount
 };
-constexpr const char* kPassNames[kPassCount] = {"gbuffer",
-                                                "shadows",
-                                                "probes",
-                                                "mirror",
-                                                "occlusion",
-                                                "occlusion blur",
-                                                "reflections",
-                                                "light shafts",
-                                                "lighting",
-                                                "skin",
-                                                "picture copy",
-                                                "transparent",
-                                                "transparent resolve",
-                                                "particles",
-                                                "antialiasing",
-                                                "lens",
-                                                "bloom",
-                                                "tonemap",
-                                                "ui"};
+constexpr const char* kPassNames[kPassCount] = {"gbuffer",      "shadows",
+                                                "probes",       "mirror",
+                                                "occlusion",    "occlusion blur",
+                                                "reflections",  "light shafts",
+                                                "lighting",     "skin",
+                                                "picture copy", "water",
+                                                "transparent",  "transparent resolve",
+                                                "particles",    "antialiasing",
+                                                "lens",         "bloom",
+                                                "tonemap",      "ui"};
 
 // Passes that are not one draw with fixed inputs and outputs have their own class.
 constexpr bool is_drawn_here(int pass) {
     return pass != kProbes && pass != kMirror && pass != kReflections && pass != kShafts &&
-           pass != kPictureCopy && pass != kAntialiasing && pass != kLens && pass != kBloom;
+           pass != kPictureCopy && pass != kWater && pass != kAntialiasing && pass != kLens &&
+           pass != kBloom;
 }
 
 // Evenly spread numbers from 0 to 1 (Halton).
@@ -399,6 +393,7 @@ struct Renderer::Impl {
     void draw_shadows();
     void draw_meshes();
     void draw_transparent();
+    bool shows_water() const { return water && water->shown(); }
     bool has_transparent() const {
         return !camera_draws.empty() && camera_draws.back().kind >= DrawKind{kSeeThrough}.index();
     }
@@ -535,6 +530,7 @@ struct Renderer::Impl {
     bool has_skin = false;
     std::unique_ptr<PictureCopy> picture_copy;  // made when something needs it
     bool needs_copy = false;                    // in this frame
+    std::unique_ptr<WaterPass> water;           // made when something needs it
     // What Kiln's own pipelines are made of, to put the shaders of games into them.
     nvrhi::GraphicsPipelineDesc pipeline_descs[kPassCount];
     struct CustomPipelines {
@@ -887,6 +883,7 @@ void Renderer::Impl::make_passes() {
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1),
          Item::Texture_SRV(2)},
         {},
+        {},
         {Item::VolatileConstantBuffer(0),
          Item::StructuredBuffer_SRV(0),
          Item::StructuredBuffer_SRV(1),
@@ -945,6 +942,7 @@ void Renderer::Impl::make_passes() {
         nvrhi::FramebufferDesc().addColorAttachment(hdr),
         nvrhi::FramebufferDesc().addColorAttachment(hdr),
         {},
+        {},
         nvrhi::FramebufferDesc().setDepthAttachment(
             nvrhi::FramebufferAttachment().setTexture(depth).setReadOnly(true)),
         nvrhi::FramebufferDesc().addColorAttachment(hdr),
@@ -969,6 +967,7 @@ void Renderer::Impl::make_passes() {
         {none, none},
         {fullscreen, shaders::lighting_frag()},
         {fullscreen, shaders::skin_frag()},
+        {none, none},
         {none, none},
         {shaders::gbuffer_vert(), shaders::transparent_frag()},
         {fullscreen, shaders::transparent_resolve_frag()},
@@ -1212,6 +1211,7 @@ void Renderer::Impl::bind() {
          Item::Texture_SRV(0, rich ? rich->skin_light.Get() : no_reflections.Get()),
          Item::Texture_SRV(1, depth), Item::Texture_SRV(2, albedo)},
         {},
+        {},
         {Item::ConstantBuffer(0, frame_buffer),
          Item::StructuredBuffer_SRV(0, vertices),
          Item::StructuredBuffer_SRV(1, instances.handle),
@@ -1284,6 +1284,10 @@ void Renderer::Impl::bind() {
                                        sky_maps.sampler()};
     probes->bind(around);
     mirror->bind(*probes, around);
+    if (water) {
+        water->bind(*probes, around,
+                    {light_sets.handle, area_light_table.handle, mirror->result(), behind});
+    }
     shafts->bind(
         {frame_buffer, depth, lights.handle, shadow_maps, shadow_views.handle, shadow_sampler});
 }
@@ -1324,7 +1328,8 @@ FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
                                bloom_strength, 0.0f};
     frame.fog_color_density = glm::vec4(scene.fog.color, scene.fog.density);
     has_shafts = scene.fog.shafts > 0.0f && scene.fog.density > 0.0f;
-    frame.fog_shape = {scene.fog.height, scene.fog.falloff, scene.time,
+    const float time = static_cast<float>(scene.time);
+    frame.fog_shape = {scene.fog.height, scene.fog.falloff, time,
                        has_shafts ? scene.fog.shafts : 0.0f};
     constexpr float kLargestBlur = 0.035f;
     frame.lens = {far_blur(camera), camera.focus, kLargestBlur,
@@ -1338,9 +1343,9 @@ FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
     const bool tinted = film.shadows != glm::vec3(1.0f) || film.highlights != glm::vec3(1.0f);
     frame.film_shadows = glm::vec4(film.shadows, tinted ? 1.0f : 0.0f);
     frame.film_highlights = glm::vec4(film.highlights, 0.0f);
-    frame.clock = {scene.time, age > 0 ? last_time : scene.time, static_cast<float>(decal_count),
+    frame.clock = {time, age > 0 ? last_time : time, static_cast<float>(decal_count),
                    static_cast<float>(probes->grids().size())};
-    last_time = scene.time;
+    last_time = time;
     frame.picture_parameters = scene.picture_values;
     picture_shader = scene.picture_shader;
     if (shown_mirror >= 0) {
@@ -1455,7 +1460,11 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         make_rich();
         replaced = true;
     }
-    if (needs_copy && !picture_copy) {
+    if (!scene.waters.empty() && !water) {
+        water = std::make_unique<WaterPass>(rhi, hdr, velocity, depth);
+        replaced = true;
+    }
+    if ((needs_copy || water) && !picture_copy) {
         picture_copy = std::make_unique<PictureCopy>(rhi, width, height);
         replaced = true;
     }
@@ -1795,6 +1804,9 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                replaced;
     probes->plan(captured, spheres, scales, glm::vec3(scene.camera_world[3]), hurry, arguments,
                  visible_instances);
+    if (water) {
+        replaced = water->update(commands, scene, eye, frame_number != first_frame) || replaced;
+    }
     shown_mirror = nearest_mirror(scene, eye);
     if (shown_mirror >= 0) {
         replaced = mirror->update(scene.mirrors[static_cast<size_t>(shown_mirror)]) || replaced;
@@ -2167,7 +2179,11 @@ void Renderer::render(const RenderScene& scene) {
         } else if (index == kSkin) {
             if (r.has_skin) r.draw_fullscreen(index);
         } else if (index == kPictureCopy) {
-            if (r.needs_copy) r.picture_copy->run(r.commands, r.hdr);
+            if (r.needs_copy || r.shows_water()) r.picture_copy->run(r.commands, r.hdr);
+        } else if (index == kWater) {
+            if (r.shows_water()) r.water->render(r.commands);
+            // For glass in front of the water.
+            if (r.shows_water() && r.needs_copy) r.picture_copy->run(r.commands, r.hdr);
         } else if (r.options.occlusion || (index != kOcclusion && index != kOcclusionBlur)) {
             r.draw_fullscreen(index);
         }

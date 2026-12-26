@@ -35,10 +35,58 @@
     },
     "lake": {
       "parent": "museum",
-      "transform": {"position": [0, -0.75, 32], "scale": [34, 1, 34]},
+      "transform": {"position": [0, -0.75, 32]},
+      "water": {
+        "width": 34,
+        "length": 34,
+        "color": [0.02, 0.09, 0.085],
+        "clarity": 3.5,
+        "wind": 4.5,
+        "direction": 50
+      }
+    },
+    "raft_1": {
+      "parent": "museum",
+      "transform": {"position": [-5.5, -0.4, 24.5], "rotation": [0, 20, 0]},
+      "mesh": {"source": "meshes/crate.glb"},
+      "collider": {"size": [0.72, 0.72, 0.72]},
+      "rigid_body": {"mass": 170}
+    },
+    "raft_2": {
+      "parent": "museum",
+      "transform": {"position": [-3.8, -0.4, 25.6], "rotation": [0, 70, 0]},
+      "mesh": {"source": "meshes/crate.glb"},
+      "collider": {"size": [0.72, 0.72, 0.72]},
+      "rigid_body": {"mass": 170}
+    },
+    "raft_3": {
+      "parent": "museum",
+      "transform": {"position": [4.5, -0.4, 30], "rotation": [0, 45, 0]},
+      "mesh": {"source": "meshes/crate.glb"},
+      "collider": {"size": [0.72, 0.72, 0.72]},
+      "rigid_body": {"mass": 170}
+    },
+    "buoy": {
+      "parent": "museum",
+      "transform": {"position": [0.5, -0.75, 26.5]},
+      "script": {"source": "scripts/buoy.lua"}
+    },
+    "buoy_float": {
+      "parent": "buoy",
+      "transform": {"position": [0, 0.05, 0], "scale": [0.9, 0.36, 0.9]},
+      "mesh": {"source": "cylinder", "material": "materials/buoy.material.json"}
+    },
+    "buoy_mast": {
+      "parent": "buoy",
+      "transform": {"position": [0, 0.75, 0], "scale": [0.12, 1.1, 0.12]},
+      "mesh": {"source": "cylinder", "material": "materials/buoy_mast.material.json"}
+    },
+    "buoy_lamp": {
+      "parent": "buoy",
+      "transform": {"position": [0, 1.4, 0], "scale": [0.26, 0.26, 0.26]},
       "mesh": {
-        "source": "plane",
-        "material": "materials/water.material.json",
+        "source": "sphere",
+        "material": "materials/buoy_lamp.material.json",
         "casts_shadows": false
       }
     },

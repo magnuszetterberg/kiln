@@ -59,6 +59,12 @@ struct RenderScene {
         int resolution = 256;
     };
 
+    // The middle of a lake or a sea.
+    struct WaterPlace {
+        glm::mat4 place{1.0f};  // turned around Y only
+        Water water;
+    };
+
     Camera camera;
     glm::mat4 camera_world{1.0f};
     std::optional<Film> film;
@@ -76,7 +82,8 @@ struct RenderScene {
     float occlusion_radius = 0.0f;
     std::vector<ProbeVolume> probes;
     Fog fog;
-    float time = 0.0f;  // in seconds, for waves
+    std::vector<WaterPlace> waters;
+    double time = 0.0;  // in seconds, for waves
     std::vector<Instance> instances;
     std::vector<std::shared_ptr<const Geometry>> meshes;
     std::vector<TexturedMaterial> materials;

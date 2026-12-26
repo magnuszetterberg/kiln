@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "kiln/scene/world.h"
+#include "kiln/sim/waters.h"
 
 namespace kiln {
 
@@ -69,6 +70,9 @@ public:
                                   Entity ignored = {});
     // Entities whose collider touches a sphere, in the order they were created.
     std::vector<Entity> overlap(glm::vec3 center, float radius);
+
+    // The surface of the water above or below a point, if there is any.
+    std::optional<WaterPoint> water(glm::vec3 point);
 
     // These do nothing for entities without a moving body.
     glm::vec3 velocity(Entity entity);

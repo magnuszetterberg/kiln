@@ -5,6 +5,8 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <map>
 
+#include "kiln/assets/waves.h"
+
 namespace kiln {
 
 RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui, glm::vec2 screen,
@@ -17,7 +19,7 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
     }
     scene.camera = *world.get<Camera>(camera);
     scene.camera_world = world.world_matrix(camera);
-    scene.time = static_cast<float>(world.time());
+    scene.time = world.time();
     scene.cut = world.cuts();
     if (const Film* film = world.get<Film>(camera)) {
         scene.film = *film;
@@ -31,6 +33,10 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
         const Mirror& mirror = *world.get<Mirror>(entity);
         scene.mirrors.push_back(
             {glm::vec3(world.world_matrix(entity)[3]), mirror.radius, mirror.resolution});
+    }
+    for (const Entity entity : world.with<Water>()) {
+        scene.waters.push_back(
+            {water_place(world.world_matrix(entity)), *world.get<Water>(entity)});
     }
     const auto mirror_of = [&](Entity entity) {
         for (; !mirrors.empty() && world.alive(entity); entity = world.parent(entity)) {

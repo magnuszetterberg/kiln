@@ -59,9 +59,19 @@ e["land"] = {"transform": at(0, -5.02, 32),
 for name, mesh in (("pines", "pine"), ("rocks", "rock")):
     e[name] = {"parent": "land", "mesh": {"source": f"meshes/{mesh}.glb", "copies": f"terrain/{name}.copies.json"}}
 e["pines"]["collider"] = {"shape": "capsule", "radius": 0.25, "height": 5}
-e["lake"] = {"transform": at(0, -0.75, 32, scale=[34, 1, 34]),
-             "mesh": {"source": "plane", "casts_shadows": False,
-                      "material": material("water", base_color=[0.012, 0.03, 0.035], roughness=0.07, waves=0.05, wave_length=4)}}
+# The lake, with things that float in it. The buoy follows the waves with a script.
+e["lake"] = {"transform": at(0, -0.75, 32), "water": {"width": 34, "length": 34, "wind": 4.5, "direction": 50, "clarity": 3.5,
+                                                      "color": [0.02, 0.09, 0.085]}}
+for i, (x, z, turn) in enumerate(((-5.5, 24.5, 20), (-3.8, 25.6, 70), (4.5, 30, 45))):
+    e[f"raft_{i + 1}"] = {"transform": at(x, -0.4, z, turn), "mesh": {"source": "meshes/crate.glb"},
+                          "collider": {"size": [0.72, 0.72, 0.72]}, "rigid_body": {"mass": 170, "buoyancy": 1}}
+e["buoy"] = {"transform": at(0.5, -0.75, 26.5), "script": {"source": "scripts/buoy.lua"}}
+e["buoy_float"] = {"parent": "buoy", "transform": at(0, 0.05, 0, scale=[0.9, 0.36, 0.9]),
+                   "mesh": {"source": "cylinder", "material": material("buoy", base_color=[0.75, 0.05, 0.02], roughness=0.35)}}
+e["buoy_mast"] = {"parent": "buoy", "transform": at(0, 0.75, 0, scale=[0.12, 1.1, 0.12]),
+                  "mesh": {"source": "cylinder", "material": material("buoy_mast", base_color=[0.85, 0.85, 0.82], roughness=0.4)}}
+e["buoy_lamp"] = {"parent": "buoy", "transform": at(0, 1.4, 0, scale=[0.26, 0.26, 0.26]),
+                  "mesh": {"source": "sphere", "casts_shadows": False, "material": material("buoy_lamp", base_color=[1, 0.6, 0.1], emissive=[9, 4, 0.5])}}
 e["car"] = {"prefab": "prefabs/car.prefab.json", "transform": at(21, 0.7, 32)}
 e["pole"] = {"transform": at(-8.2, -1.6, 19), "mesh": {"source": "meshes/pole.glb"}}
 e["flag"] = {"parent": "pole", "transform": at(0.05, 5.1, 0, 12),

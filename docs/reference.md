@@ -245,6 +245,23 @@ Draws the surroundings of this entity in all directions in every frame, so that 
 | `radius` | number, at least 0.001 | `1` | Surfaces up to this many meters from the middle of the entity use it |
 | `resolution` | int, 16 to 1024 | `256` | Pixels across each of its 6 pictures |
 
+### `water`
+
+The surface of a lake, a river, or the sea, with the waves that wind makes. It is level, and the entity is in its middle. What is below shows through it, and things with a rigid_body float. Scripts get the height of the waves from water.height
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `width` | number, 0.1 to 100000 | `100` | Size along X in meters |
+| `length` | number, 0.1 to 100000 | `100` | Size along Z in meters |
+| `color` | \[x, y, z], 0 to 1 | `[0.02, 0.1, 0.12]` | Color of deep water in white light |
+| `clarity` | number, at least 0.01 | `5` | How many meters one can see through it. A muddy river has 0.5, and a tropical sea 25 |
+| `wind` | number, 0 to 40 | `5` | Speed of the wind in meters per second. 2 ripples a lake, 10 makes a rough sea, and 20 is a storm |
+| `direction` | number | `0` | Where the waves go, in degrees around Y. 0 is along -Z |
+| `fetch` | number, at least 0 | `0` | How many meters of open water the wind blew over. More makes longer and higher waves: 100000 for an ocean. 0 uses the size of this water |
+| `waves` | number, 0 to 10 | `1` | Makes all waves higher or lower |
+| `choppiness` | number, 0 to 2 | `1` | How pointed the waves are. 0 makes them round |
+| `foam` | number, 0 to 10 | `1` | How much foam there is on waves and at the shore |
+
 ### `collider`
 
 Physical shape, scaled by the transform. Does not move unless the entity also has a rigid_body
@@ -274,6 +291,7 @@ Makes an entity move that has a collider, or parents of colliders that are a par
 | `damping` | number, at least 0 | `0.05` | Share of its speed that it loses per second |
 | `angular_damping` | number, at least 0 | `0.05` | Share of its turning speed that it loses per second |
 | `center_of_mass` | \[x, y, z] | `[0, 0, 0]` | Moves the balance point away from the middle of the shape, in meters. Lower keeps cars from tipping over |
+| `buoyancy` | number, at least 0 | `1` | How strongly water carries it. 1 is what its mass and the size of its colliders give, and 0 sinks like a stone |
 
 ### `animator`
 
@@ -748,6 +766,8 @@ Lua 5.5. A script is attached with the script component, and its global variable
 | `input.connected(number) -> bool` | Whether gamepad 1 to 4 is plugged in |
 | `physics.raycast(origin, direction, max_distance, ignored_entity) -> {entity, point, normal, distance} or nil` | Find the nearest collider along a ray |
 | `physics.overlap(center, radius) -> {entities}` | All entities whose collider touches a sphere |
+| `water.height(position) -> number or nil` | Height of the water above or below a place, with its waves. Nil where there is no water |
+| `water.normal(position) -> vec3 or nil` | Direction away from the surface of the water above or below a place |
 | `audio.play(entity, fade_seconds)` | Play the entity's audio_source from the start, at once or fading in |
 | `audio.play_once(clip, {volume, pitch, group, position})` | Play a sound file once, without an entity. With a position it comes from there, and min_distance and max_distance can be set as in audio_source |
 | `audio.stop(entity, fade_seconds)` | Stop at once, or fade out first |

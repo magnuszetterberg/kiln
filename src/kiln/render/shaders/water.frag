@@ -1,0 +1,220 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_samplerless_texture_functions : require
+#define AREA_LIGHTS
+#include "frame.glsl"
+#include "directions.glsl"
+#include "light.glsl"
+#include "light_surface.glsl"
+#include "fog.glsl"
+#include "refraction.glsl"
+#include "water.glsl"
+#include "water_color.glsl"
+
+layout(location = 0) in vec2 in_place;
+layout(location = 1) flat in uint in_water;
+layout(location = 2) in vec4 in_clip;
+layout(location = 3) in vec4 in_past_clip;
+layout(location = 4) in float in_height;
+layout(location = 0) out vec4 out_color;
+layout(location = 1) out vec2 out_velocity;
+
+const float kIndex = 1.333;
+
+float hash(vec2 cell) {
+    const vec3 p = fract(vec3(cell.xyx) * 0.1031);
+    const vec3 q = p + dot(p, p.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+float lumps(vec2 place) {
+    const vec2 cell = floor(place);
+    const vec2 at = smoothstep(0.0, 1.0, fract(place));
+    return mix(mix(hash(cell), hash(cell + vec2(1, 0)), at.x),
+               mix(hash(cell + vec2(0, 1)), hash(cell + vec2(1, 1)), at.x), at.y);
+}
+
+// What the surface reflects of the picture. Alpha is how sure that is.
+vec4 reflected_on_screen(vec3 position, vec3 direction, float roughness, float noise) {
+    const int kSteps = 14;
+    const vec4 first = frame.view_projection * vec4(position, 1.0);
+    const vec4 change = frame.view_projection * vec4(direction, 0.0);
+    const float start = first.w;
+    // Each step is this much longer than the one before. The noise hides them.
+    const float growth = 1.35 + 0.4 * noise;
+    float along = 0.03 * start;
+    float before = 0.0;
+    for (int i = 0; i < kSteps; ++i) {
+        const vec4 clip = first + change * along;
+        const vec2 uv = clip.xy / clip.w * vec2(0.5, -0.5) + 0.5;
+        if (clip.w <= 0.0 || any(greaterThan(abs(uv - 0.5), vec2(0.5)))) break;
+        const float there = distance_behind(uv);
+        if (clip.w > there && there > 0.98 * start) {
+            // Behind what is there. Halving finds the place where the way goes in.
+            float near = before;
+            float far = along;
+            for (int step = 0; step < 5; ++step) {
+                const float middle = 0.5 * (near + far);
+                const vec4 seen = first + change * middle;
+                const vec2 seen_uv = seen.xy / seen.w * vec2(0.5, -0.5) + 0.5;
+                if (seen.w > distance_behind(seen_uv)) {
+                    far = middle;
+                } else {
+                    near = middle;
+                }
+            }
+            const vec4 hit = first + change * far;
+            const vec2 hit_uv = hit.xy / hit.w * vec2(0.5, -0.5) + 0.5;
+            // Not if it only went past behind something.
+            if (hit.w - distance_behind(hit_uv) < 0.03 * hit.w + 0.05) {
+                const vec2 edge = min(hit_uv, 1.0 - hit_uv);
+                const float sure = smoothstep(0.0, 0.08, min(edge.x, edge.y)) *
+                                   (1.0 - smoothstep(0.35, 0.6, roughness));
+                const float wide =
+                    roughness * roughness * far * frame.camera_up_pixel_scale.w / hit.w;
+                return vec4(textureLod(sampler2D(behind, sky_sampler), hit_uv,
+                                       log2(max(wide, 1.0))).rgb, 1.0) * sure;
+            }
+        }
+        before = along;
+        along *= growth;
+    }
+    return vec4(0.0);
+}
+
+void main() {
+    const Water water = waters[in_water];
+    const vec2 dx = dFdx(in_place);
+    const vec2 dy = dFdy(in_place);
+    const float wide = max(length(dx), length(dy));
+    const float narrow = max(min(length(dx), length(dy)), wide / 8.0);
+
+    vec2 slope = vec2(0.0);
+    vec2 stretch = vec2(0.0);
+    float lost = 0.0;
+    // Gusts of wind make ripples stronger in some places. This also hides that they repeat.
+    const float gusts = mix(0.45, 1.45, 0.6 * lumps(in_place * 0.09) + 0.4 * lumps(in_place * 0.31));
+    float broken = 0.0;
+    for (uint size = 0; size < kWaveSizes; ++size) {
+        const float layer = float(in_water * kWaveSizes + size);
+        const vec2 uv = on_wave_tile(water, size, in_place);
+        const vec2 uv_dx = on_wave_tile(water, size, dx);
+        const vec2 uv_dy = on_wave_tile(water, size, dy);
+        const vec4 found = textureGrad(sampler2DArray(wave_slopes, wave_sampler), vec3(uv, layer),
+                                       uv_dx, uv_dy);
+        const float strength = size == 0 ? 1.0 : gusts;
+        slope += found.xy * strength;
+        stretch += found.zw * strength;
+        // Waves that are too small to see make the surface look rough.
+        const float level =
+            clamp(log2(max(narrow * float(textureSize(wave_slopes, 0).x) / water.tiles[size], 1.0)),
+                  0.0, float(kVarianceLevels - 1));
+        lost += strength * strength *
+                mix(water.variance[uint(level)][size],
+                    water.variance[min(uint(level) + 1, kVarianceLevels - 1)][size], fract(level));
+        if (size < 2) {
+            const float part =
+                textureGrad(sampler2DArray(wave_foam, wave_sampler),
+                            vec3(uv, float(in_water * 2 + size)), uv_dx, uv_dy).r;
+            broken = 1.0 - (1.0 - broken) * (1.0 - part);
+        }
+    }
+    slope /= max(1.0 + water.half_size.w * wave_freedom(water, in_place) * stretch, vec2(0.3));
+    vec3 normal = mat3(water.place) * normalize(vec3(-slope.x, 1.0, -slope.y));
+
+    const vec3 position = world_position(gl_FragCoord.xy, gl_FragCoord.z);
+    const vec3 view = normalize(frame.camera_position.xyz - position);
+    const bool from_below = !gl_FrontFacing;
+    if (from_below) normal = -normal;
+    // Slopes that face away are hidden behind others.
+    const float facing = dot(normal, view);
+    if (facing < 0.03) normal = normalize(normal + view * (0.03 - facing));
+    const float roughness = clamp(sqrt(sqrt(lost)), 0.04, 0.7);
+    const float noise = gradient_noise(gl_FragCoord.xy);
+    vec3 mirrored = reflect(-view, normal);
+    if (!from_below && mirrored.y < 0.02) {
+        // Reflected onto another wave, which reflects it up.
+        mirrored = normalize(vec3(mirrored.x, max(-mirrored.y, 0.02), mirrored.z));
+        normal = normalize(view + mirrored);
+    }
+
+    // What is below. Light bends where it enters.
+    const vec2 pixel_uv = gl_FragCoord.xy / frame.target_size;
+    const float distance_here = on_screen(position).z;
+    const vec3 seen_from = frame.camera_position.xyz;
+    const float straight_distance = distance_behind(pixel_uv);
+    const vec3 straight = seen_from - view * length(seen_from - position) * straight_distance /
+                                          max(distance_here, 1e-4);
+    const float straight_way = distance(straight, position);
+    vec3 through = refract(-view, normal, from_below ? kIndex : 1.0 / kIndex);
+    const bool trapped = dot(through, through) < 0.5;
+    vec2 uv = pixel_uv;
+    vec3 found = straight;
+    if (!trapped) {
+        const float reach = min(straight_way, from_below ? 50.0 : water.color_clarity.w * 2.0);
+        const vec3 place = on_screen(position + through * reach);
+        const vec2 bent = clamp(place.xy, 0.001, 0.999);
+        const float there = distance_behind(bent);
+        // Not things that stand in front of the water.
+        if (place.z > 0.0 && there > distance_here) {
+            uv = bent;
+            const vec4 far = frame.inverse_view_projection *
+                             vec4(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 1.0, 1.0);
+            const vec3 ray = far.xyz / far.w - seen_from;
+            const vec3 forward = cross(frame.camera_up_pixel_scale.xyz,
+                                       frame.camera_right_occlusion_radius.xyz);
+            found = seen_from + ray * there / max(dot(ray, forward), 1e-6);
+        }
+    }
+    const vec3 seen = textureLod(sampler2D(behind, sky_sampler), uv, 0.0).rgb;
+
+    Surface surface = make_surface(vec3(1.0), 0.0, roughness, normal);
+    surface.f0 = vec3(0.02);
+    // Seen from straight above, water reflects next to nothing.
+    vec4 on_picture = vec4(0.0);
+    if (dot(normal, view) < 0.75) {
+        on_picture = reflected_on_screen(position, mirrored, roughness, noise);
+    }
+    const Lit lit = light_surface(surface, vec3(0.0, from_below ? -1.0 : 1.0, 0.0), position, 1.0,
+                                  on_picture, gl_FragCoord.xy);
+
+    const vec3 color = water.color_clarity.rgb;
+    vec3 result;
+    if (from_below) {
+        // The sky fits into a circle above. Outside of it, the surface is a mirror.
+        const float cosine = trapped ? 0.0 : abs(dot(through, normal));
+        const float share = trapped ? 1.0 : 0.02 + 0.98 * pow(1.0 - cosine, 5.0);
+        const vec3 inside = color * (water.light.rgb + sky_light(sky_diffuse, vec3(0, 1, 0), 0.0));
+        result = mix(seen, on_picture.a > 0.5 ? on_picture.rgb / on_picture.a : inside, share);
+    } else {
+        const float way = distance(found, position);
+        const vec3 left = exp(-way * water_extinction(water));
+        const float deep = max(position.y - found.y, 0.0);
+        const vec3 lit_floor = seen * mix(1.0, caustics(water, in_water, found, deep), 0.7);
+        // Light also shines through the tops of waves toward the camera.
+        vec3 inside = lit.diffuse;
+        const float crest = clamp(in_height / (3.0 * water.half_size.z + 0.02), 0.0, 1.0);
+        const float toward_sun = clamp(dot(-view, water.sun.xyz), 0.0, 1.0);
+        inside += water.light.rgb * 2.0 * crest * pow(toward_sun, 4.0);
+        // Nothing is reflected where the water ends at the shore.
+        const float edge = smoothstep(0.0, 0.03, straight_way);
+        result = mix(seen, lit_floor * left * (1.0 - lit.reflectance) +
+                               color * inside * (1.0 - left) + lit.specular, edge);
+
+        const float shallow = position.y - straight.y;
+        const float shore = clamp(1.0 - shallow / (0.12 + 2.5 * water.half_size.z), 0.0, 1.0) *
+                            clamp(5.0 * water.half_size.z, 0.0, 1.0);
+        const float bubbles = 0.6 * lumps(in_place * 2.3) + 0.25 * lumps(in_place * 7.1) +
+                              0.15 * lumps(in_place * 23.0);
+        const float wanted = clamp(max(broken, shore * 0.8) * water.past_place.w, 0.0, 1.0);
+        // Far away, only the average is visible.
+        const float covered = mix(smoothstep(1.0 - wanted, 1.35 - wanted, bubbles), wanted * 0.6,
+                                  smoothstep(0.1, 0.6, wide));
+        result = mix(result, 0.8 * lit.diffuse, covered * edge * 0.9);
+    }
+    const vec4 fog = fog_toward(position);
+    // What is seen through the water already has its fog.
+    out_color = vec4(from_below ? result : result * fog.a + fog.rgb, 1.0);
+    const vec2 now = pixel_uv - frame.jitter.xy / frame.target_size;
+    out_velocity = now - (in_past_clip.xy / in_past_clip.w * vec2(0.5, -0.5) + 0.5);
+}

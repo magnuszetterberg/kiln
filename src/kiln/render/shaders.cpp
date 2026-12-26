@@ -49,6 +49,11 @@
 #include "shaders/transparent_resolve.frag.h"
 #include "shaders/ui.frag.h"
 #include "shaders/ui.vert.h"
+#include "shaders/water.frag.h"
+#include "shaders/water.vert.h"
+#include "shaders/water_inside.frag.h"
+#include "shaders/waves.comp.h"
+#include "shaders/waves_foam.comp.h"
 
 namespace kiln::shaders {
 
@@ -164,6 +169,26 @@ ShaderCode skin_frag() {
 
 ShaderCode probe_move_comp() {
     return {"probe_move.comp", k_probe_move_comp, sizeof(k_probe_move_comp)};
+}
+
+ShaderCode waves_comp() {
+    return {"waves.comp", k_waves_comp, sizeof(k_waves_comp)};
+}
+
+ShaderCode waves_foam_comp() {
+    return {"waves_foam.comp", k_waves_foam_comp, sizeof(k_waves_foam_comp)};
+}
+
+ShaderCode water_vert() {
+    return {"water.vert", k_water_vert, sizeof(k_water_vert)};
+}
+
+ShaderCode water_frag() {
+    return {"water.frag", k_water_frag, sizeof(k_water_frag)};
+}
+
+ShaderCode water_inside_frag() {
+    return {"water_inside.frag", k_water_inside_frag, sizeof(k_water_inside_frag)};
 }
 
 ShaderCode deform_comp() {

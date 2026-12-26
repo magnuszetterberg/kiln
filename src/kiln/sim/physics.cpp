@@ -282,6 +282,7 @@ struct Physics::Impl {
         joint.constraint = nullptr;
         contacts.joined.erase(std::minmax(key, joint.other_key));
     }
+    void float_bodies(float dt);
     void sync_joints();
     void sync_joint(Entity entity, const Joint& joint);
     JPH::Ref<JPH::TwoBodyConstraint> make_joint(const Joint& joint, const Pose& rest,
@@ -309,6 +310,7 @@ struct Physics::Impl {
     BodyRecord* moving(Entity entity);
 
     World& world;
+    Waters waters;
     std::filesystem::path root;
     std::vector<std::string> messages;
     std::map<std::string, Triangles> meshes;
@@ -905,6 +907,48 @@ Physics::Impl::BodyRecord* Physics::Impl::moving(Entity entity) {
     return &found->second;
 }
 
+// Water pushes bodies up by the weight of what they displace.
+void Physics::Impl::float_bodies(float dt) {
+    if (waters.update(world).empty()) return;
+    const JPH::BodyLockInterface& locks = system.GetBodyLockInterfaceNoLock();
+    for (auto& [key, record] : records) {
+        if (record.body.type != BodyType::kDynamic || record.body.buoyancy <= 0.0f) continue;
+        if (world.get<RigidBody>(unpack(key)) == nullptr) continue;
+        const JPH::Body* body = locks.TryGetBody(record.id);
+        const JPH::AABox box = body->GetWorldSpaceBounds();
+        const glm::vec3 middle = to_glm(body->GetCenterOfMassPosition());
+        const std::optional<WaterPoint> surface = waters.at(world, middle);
+        if (!surface || box.mMin.GetY() > surface->height + 1.0f) continue;
+        // The plane that fits the surface around it best, so that a ship does not feel every small
+        // wave.
+        const float x = 0.6f * box.GetExtent().GetX();
+        const float z = 0.6f * box.GetExtent().GetZ();
+        const auto height = [&](float right, float back) {
+            const auto point = waters.at(world, middle + glm::vec3(right, 0.0f, back));
+            return point ? point->height : surface->height;
+        };
+        const float right = height(x, 0.0f);
+        const float left = height(-x, 0.0f);
+        const float back = height(0.0f, z);
+        const float front = height(0.0f, -z);
+        const float average = 0.2f * (surface->height + right + left + back + front);
+        const glm::vec3 normal = glm::normalize(
+            glm::vec3((left - right) / (2.0f * x), 1.0f, (front - back) / (2.0f * z)));
+        constexpr float kWaterDensity = 1000.0f;
+        // Something as light as a balloon would shoot up so fast that it leaves the water again in
+        // the next tick.
+        const float carried = std::min(
+            record.body.buoyancy * kWaterDensity * body->GetShape()->GetVolume() / record.body.mass,
+            8.0f);
+        constexpr float kLinearDrag = 0.8f;
+        constexpr float kAngularDrag = 0.2f;
+        bodies().ApplyBuoyancyImpulse(record.id, to_jolt(glm::vec3(middle.x, average, middle.z)),
+                                      to_jolt(normal), carried, kLinearDrag, kAngularDrag,
+                                      JPH::Vec3::sZero(), record.body.gravity * system.GetGravity(),
+                                      dt);
+    }
+}
+
 Physics::Physics(World& world, std::filesystem::path root) {
     initialize_jolt();
     impl_ = std::make_unique<Impl>(world, std::move(root));
@@ -922,6 +966,7 @@ Physics::~Physics() {
 
 std::vector<Contact> Physics::step(float dt) {
     impl_->sync_bodies(dt);
+    impl_->float_bodies(dt);
     impl_->contacts.records.clear();
     impl_->system.Update(dt, 1, &impl_->temporary, &impl_->jobs);
     impl_->write_transforms();
@@ -962,6 +1007,10 @@ std::optional<RayHit> Physics::raycast(glm::vec3 origin, glm::vec3 direction, fl
     return RayHit{unpack(body->GetUserData()), origin + reach * hit.mFraction,
                   to_glm(body->GetWorldSpaceSurfaceNormal(hit.mSubShapeID2, point)),
                   max_distance * hit.mFraction};
+}
+
+std::optional<WaterPoint> Physics::water(glm::vec3 point) {
+    return impl_->waters.at(impl_->world, point);
 }
 
 std::vector<Entity> Physics::overlap(glm::vec3 center, float radius) {

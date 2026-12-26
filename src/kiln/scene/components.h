@@ -160,6 +160,22 @@ struct Mirror {
     int resolution = 256;
 };
 
+// A lake, river, or sea with waves.
+struct Water {
+    float width = 100.0f;
+    float length = 100.0f;
+    glm::vec3 color{0.02f, 0.1f, 0.12f};
+    float clarity = 5.0f;
+    float wind = 5.0f;
+    float direction = 0.0f;
+    float fetch = 0.0f;
+    float waves = 1.0f;
+    float choppiness = 1.0f;
+    float foam = 1.0f;
+
+    bool operator==(const Water&) const = default;
+};
+
 enum class ColliderShape { kBox, kSphere, kCapsule, kCylinder, kMesh, kHull };
 
 struct Collider {
@@ -186,6 +202,7 @@ struct RigidBody {
     float damping = 0.05f;
     float angular_damping = 0.05f;
     glm::vec3 center_of_mass{0.0f};
+    float buoyancy = 1.0f;
 
     bool operator==(const RigidBody&) const = default;
 };

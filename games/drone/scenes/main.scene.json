@@ -56,17 +56,18 @@
    }
   },
   "sea": {
-   "transform": {
-    "scale": [
-     60000,
-     1,
-     60000
+   "water": {
+    "width": 60000,
+    "length": 60000,
+    "wind": 7,
+    "direction": 60,
+    "fetch": 15000,
+    "clarity": 6,
+    "color": [
+     0.015,
+     0.075,
+     0.08
     ]
-   },
-   "mesh": {
-    "source": "plane",
-    "material": "materials/sea.material.json",
-    "casts_shadows": false
    }
   },
   "tower_north": {
@@ -1454,7 +1455,7 @@
    "ui": {
     "anchor": "top_left",
     "x": 96,
-    "y": 196
+    "y": 200
    },
    "text": {
     "value": "DRONE SIMULATOR",
@@ -1473,7 +1474,7 @@
    "ui": {
     "anchor": "left",
     "x": 90,
-    "y": 76,
+    "y": 60,
     "stack": "column",
     "gap": 10,
     "width": 330

@@ -1,0 +1,89 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <vector>
+
+#include "kiln/assets/waves.h"
+#include "kiln/render/compute_pass.h"
+#include "kiln/render/culling.h"
+#include "kiln/render/probes.h"
+#include "kiln/render/render_scene.h"
+
+namespace kiln {
+
+// Draws lakes and seas over the finished picture of everything solid. Waves are added up into
+// images, which move the corners of a grid and tilt the surface between them.
+class WaterPass {
+public:
+    WaterPass(nvrhi::IDevice* device, nvrhi::ITexture* picture, nvrhi::ITexture* velocity,
+              nvrhi::ITexture* depth);
+
+    // Decides what to draw in this frame. Returns true if the textures were replaced. Without a
+    // frame before this one, nothing moved.
+    bool update(nvrhi::ICommandList* commands, const RenderScene& scene, const CullView& eye,
+                bool has_past);
+    // Whether any water can be seen.
+    bool shown() const { return part_count_ > 0 || inside_ >= 0; }
+
+    struct Resources {
+        nvrhi::IBuffer* light_sets;
+        nvrhi::IBuffer* area_light_table;
+        nvrhi::ITexture* mirror;
+        nvrhi::ITexture* behind;  // the picture without water
+    };
+    void bind(const ProbeField& probes, const ProbeField::Resources& around, const Resources& r);
+    void render(nvrhi::ICommandList* commands);
+    bool ready() const;
+
+private:
+    struct Known {
+        Water water;
+        WaveSet waves;
+        glm::vec3 position{0.0f};
+        std::array<float, 2> usual_push{};  // of the two largest sizes of waves
+        std::vector<glm::vec4> variance;
+    };
+    void make_images(uint32_t waters);
+    void add_parts(const Known& known, const glm::mat4& place, const glm::vec4& grid,
+                   uint32_t index, const CullView& eye, std::vector<uint32_t>& parts) const;
+
+    nvrhi::IDevice* device_;
+    nvrhi::ITexture* picture_;
+    nvrhi::ITexture* depth_;
+    ComputePass add_waves_;
+    ComputePass find_foam_;
+    nvrhi::BindingLayoutHandle layout_;
+    nvrhi::BindingLayoutHandle inside_layout_;
+    nvrhi::GraphicsPipelineHandle surface_pipeline_;
+    std::array<nvrhi::GraphicsPipelineHandle, 2> inside_pipelines_;
+    nvrhi::FramebufferHandle surface_target_;
+    nvrhi::FramebufferHandle inside_target_;
+    nvrhi::SamplerHandle sampler_;
+    nvrhi::TextureHandle solid_depth_;
+    nvrhi::BufferHandle waves_;
+    nvrhi::BufferHandle limits_;
+    nvrhi::BufferHandle waters_;
+    nvrhi::BufferHandle parts_;
+    nvrhi::BufferHandle indices_;
+
+    // Images of the waves now and in the last picture, which take turns.
+    std::array<nvrhi::TextureHandle, 2> offsets_;
+    nvrhi::TextureHandle slopes_;
+    nvrhi::TextureHandle foam_;
+    std::array<std::vector<nvrhi::BindingSetHandle>, 2> wave_bindings_;  // one for each level
+    std::vector<nvrhi::BindingSetHandle> foam_bindings_;
+    std::array<nvrhi::BindingSetHandle, 2> surface_bindings_;
+    std::array<nvrhi::BindingSetHandle, 2> inside_bindings_;
+    uint32_t room_ = 0;  // for this many waters in the images
+
+    std::vector<Known> known_;
+    uint32_t count_ = 0;
+    uint32_t part_count_ = 0;
+    int inside_ = -1;  // the water that the camera is in, or almost
+    uint32_t turn_ = 0;
+    bool has_past_ = false;
+};
+
+}  // namespace kiln

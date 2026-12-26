@@ -226,6 +226,41 @@ std::vector<ComponentType> make_component_types() {
             .field(&Mirror::resolution, "resolution", "Pixels across each of its 6 pictures",
                    {.min = 16.0f, .max = 1024.0f})
             .build()));
+    types.push_back(component<Water>(
+        StructBuilder<Water>(
+            "water",
+            "The surface of a lake, a river, or the sea, with the waves that wind makes. It is "
+            "level, "
+            "and the entity is in its middle. What is below shows through it, and things with a "
+            "rigid_body float. Scripts get the height of the waves from water.height")
+            .field(&Water::width, "width", "Size along X in meters",
+                   {.min = 0.1f, .max = 100000.0f})
+            .field(&Water::length, "length", "Size along Z in meters",
+                   {.min = 0.1f, .max = 100000.0f})
+            .field(&Water::color, "color", "Color of deep water in white light",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&Water::clarity, "clarity",
+                   "How many meters one can see through it. A muddy river has 0.5, and a tropical "
+                   "sea 25",
+                   {.min = 0.01f})
+            .field(
+                &Water::wind, "wind",
+                "Speed of the wind in meters per second. 2 ripples a lake, 10 makes a rough sea, "
+                "and 20 is a storm",
+                {.min = 0.0f, .max = 40.0f})
+            .field(&Water::direction, "direction",
+                   "Where the waves go, in degrees around Y. 0 is along -Z")
+            .field(&Water::fetch, "fetch",
+                   "How many meters of open water the wind blew over. More makes longer and higher "
+                   "waves: 100000 for an ocean. 0 uses the size of this water",
+                   {.min = 0.0f})
+            .field(&Water::waves, "waves", "Makes all waves higher or lower",
+                   {.min = 0.0f, .max = 10.0f})
+            .field(&Water::choppiness, "choppiness",
+                   "How pointed the waves are. 0 makes them round", {.min = 0.0f, .max = 2.0f})
+            .field(&Water::foam, "foam", "How much foam there is on waves and at the shore",
+                   {.min = 0.0f, .max = 10.0f})
+            .build()));
     types.push_back(component<Collider>(
         StructBuilder<Collider>("collider",
                                 "Physical shape, scaled by the transform. Does not move unless the "
@@ -267,6 +302,11 @@ std::vector<ComponentType> make_component_types() {
                 &RigidBody::center_of_mass, "center_of_mass",
                 "Moves the balance point away from the middle of the shape, in meters. Lower keeps "
                 "cars from tipping over")
+            .field(
+                &RigidBody::buoyancy, "buoyancy",
+                "How strongly water carries it. 1 is what its mass and the size of its colliders "
+                "give, and 0 sinks like a stone",
+                {.min = 0.0f})
             .build()));
     types.push_back(component<Animator>(
         StructBuilder<Animator>("animator",
