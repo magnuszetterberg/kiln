@@ -20,7 +20,8 @@ void main() {
     const ivec2 size = imageSize(result).xy;
     if (any(greaterThanEqual(texel, size))) return;
     const vec3 direction = cube_direction(vec2(texel) + 0.5, job.face, float(size.x));
-    const vec4 clouds = clouds_toward(direction, 24, 0.5);
+    float away;
+    const vec4 clouds = clouds_toward(direction, 24, 0.5, away);
     imageStore(result, ivec3(texel, job.face),
                vec4(clear_sky(direction) * clouds.a + clouds.rgb, 1.0));
 }

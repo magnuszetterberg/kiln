@@ -52,7 +52,7 @@ void main() {
     out_skin_light = vec4(0.0);
 #endif
     if (depth == 0.0) {
-        const vec3 direction = world_position(gl_FragCoord.xy, 0.5) - frame.camera_position.xyz;
+        const vec3 direction = toward_pixel(gl_FragCoord.xy);
         const vec3 sky = frame.air_sun.w > 0.0 ? frame.environment.rgb * sky_seen(direction, gl_FragCoord.xy)
                                                : sky_light(sky_background, direction, 0.0);
         out_radiance = vec4(sky + shafts_before(1e4), 1.0);

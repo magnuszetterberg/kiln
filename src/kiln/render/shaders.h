@@ -78,6 +78,7 @@ ShaderCode particle_vert();
 ShaderCode particle_frag();
 ShaderCode bloom_grow_comp();
 ShaderCode sky_project_comp();
+ShaderCode sky_blend_comp();
 ShaderCode sky_filter_comp();
 ShaderCode ui_vert();
 ShaderCode ui_frag();

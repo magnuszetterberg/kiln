@@ -57,6 +57,10 @@ SkyMaps::SkyMaps(nvrhi::IDevice* device) : device_(device) {
                           {Item::PushConstants(0, sizeof(FilterSettings)), Item::Texture_SRV(0),
                            Item::Sampler(0), Item::Texture_UAV(0)});
 
+    blend_ = ComputePass(
+        device, shaders::sky_blend_comp(),
+        {Item::PushConstants(0, sizeof(float)), Item::Texture_SRV(0), Item::Texture_UAV(0)});
+
     nvrhi::SamplerDesc sampler;
     sampler.setAllFilters(true);
     sampler.setAllAddressModes(nvrhi::SamplerAddressMode::Clamp);
@@ -126,11 +130,33 @@ void SkyMaps::spread(nvrhi::ICommandList* commands, const Maps& maps) {
     run(commands, filter_, maps.background, nvrhi::AllSubresources, maps.diffuse, 0, &settings);
 }
 
+void SkyMaps::approach(nvrhi::ICommandList* commands, float share) {
+    using Item = nvrhi::BindingSetItem;
+    // The textures that are shown stay the same, so that nothing that reads them has to know.
+    const std::pair<nvrhi::ITexture*, nvrhi::ITexture*> pairs[] = {
+        {next_.background, painted_.background},
+        {next_.reflection, painted_.reflection},
+        {next_.diffuse, painted_.diffuse}};
+    for (const auto& [from, to] : pairs) {
+        for (uint32_t level = 0; level < from->getDesc().mipLevels; ++level) {
+            const nvrhi::TextureSubresourceSet part(level, 1, 0, 6);
+            constexpr auto kArray = nvrhi::TextureDimension::Texture2DArray;
+            const nvrhi::BindingSetHandle bindings =
+                blend_.bind({Item::PushConstants(0, sizeof(float)),
+                             Item::Texture_SRV(0, from, nvrhi::Format::UNKNOWN, part, kArray),
+                             Item::Texture_UAV(0, to, nvrhi::Format::UNKNOWN, part, kArray)});
+            const uint32_t size = std::max(from->getDesc().width >> level, 1u);
+            blend_.run(commands, bindings, size, size, 6, share);
+        }
+    }
+}
+
 bool SkyMaps::show_painted(nvrhi::ICommandList* commands) {
     if (shows_painted_) return false;
     shows_painted_ = true;
     if (!painted_.background) {
         painted_ = make_maps(kPaintedSize);
+        next_ = make_maps(kPaintedSize);
         canvas_ = make_maps(kPaintedSize);
         for (nvrhi::ITexture* map :
              {painted_.background.Get(), painted_.reflection.Get(), painted_.diffuse.Get()}) {
@@ -156,22 +182,12 @@ void SkyMaps::repaint(nvrhi::ICommandList* commands, const Paint& paint, Repaint
             reflect(commands, canvas_, step - 6);
         } else {
             spread(commands, canvas_);
-            // The textures stay the same, so that nothing that reads them has to know.
-            const std::pair<nvrhi::ITexture*, nvrhi::ITexture*> pairs[] = {
-                {canvas_.background, painted_.background},
-                {canvas_.reflection, painted_.reflection},
-                {canvas_.diffuse, painted_.diffuse}};
-            for (const auto& [from, to] : pairs) {
-                for (uint32_t face = 0; face < 6; ++face) {
-                    for (uint32_t level = 0; level < from->getDesc().mipLevels; ++level) {
-                        const nvrhi::TextureSlice slice =
-                            nvrhi::TextureSlice().setArraySlice(face).setMipLevel(level);
-                        commands->copyTexture(to, slice, from, slice);
-                    }
-                }
-            }
         }
+        // Equal steps, so that things in a reflection move evenly.
+        if (!at_once) approach(commands, 1.0f / static_cast<float>(last + 1 - step));
+        if (step == last) std::swap(canvas_, next_);
     }
+    if (at_once) approach(commands, 1.0f);
 }
 
 bool SkyMaps::update(nvrhi::ICommandList* commands, const std::shared_ptr<const Sky>& sky) {

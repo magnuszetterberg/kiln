@@ -46,9 +46,9 @@ void main() {
     const vec2 place = (vec2(pixel) + 0.5) * frame.target_size / vec2(size);
     const float depth = texelFetch(depth_buffer, ivec2(place), 0).r;
     const vec3 eye = frame.camera_position.xyz;
-    const vec3 to_surface = world_position(place, depth > 0.0 ? depth : 0.5) - eye;
-    const vec3 direction = normalize(to_surface);
-    const float away = depth > 0.0 ? length(to_surface) : 1e4;
+    const vec3 toward = toward_pixel(place);
+    const vec3 direction = normalize(toward);
+    const float away = depth > 0.0 ? length(world_position(place, depth) - eye) : 1e4;
     const float end = min(away, kFarthest);
     const float noise = gradient_noise(vec2(pixel));
 

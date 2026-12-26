@@ -44,8 +44,10 @@ float sharp_phase(float cosine, float g) {
     return (1.0 - g * g) / (4.0 * kPi * pow(1.0 + g * g - 2.0 * g * cosine, 1.5));
 }
 
-// Rgb is light from the clouds, and a is how much of what is behind them is visible.
-vec4 clouds_toward(vec3 direction, int steps, float noise) {
+// Rgb is light from the clouds, and a is how much of what is behind them is visible. Away is how far
+// they are.
+vec4 clouds_toward(vec3 direction, int steps, float noise, out float away) {
+    away = 0.0;
     if (frame.clouds.x <= 0.0) return vec4(0.0, 0.0, 0.0, 1.0);
     const float eye = kGroundRadius + frame.camera_position.y * 0.001;
     const float bottom = kGroundRadius + frame.clouds.y * 0.001;
@@ -127,7 +129,8 @@ vec4 clouds_toward(vec3 direction, int steps, float noise) {
     // The loop ends before nothing is left, and the sun would still shine through that.
     through = max(through - 0.01, 0.0) / 0.99;
     // Air between here and there.
-    const float clear = exp(-distance_sum / weights / 32000.0);
+    away = distance_sum / weights;
+    const float clear = exp(-away / 32000.0);
     // The horizon is hazy, and the end of the clouds must not be seen.
     const float shown = smoothstep(kFarthest, 0.6 * kFarthest, from);
     const vec3 haze = clear_sky(direction) * (1.0 - 0.6 * smoothstep(0.7, 1.0, frame.clouds.x));

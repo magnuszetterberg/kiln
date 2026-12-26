@@ -14,7 +14,7 @@ public:
     TemporalFilter(nvrhi::IDevice* device, uint32_t width, uint32_t height);
 
     void bind(nvrhi::IBuffer* frame, nvrhi::ITexture* hdr, nvrhi::ITexture* depth,
-              nvrhi::ITexture* velocity);
+              nvrhi::ITexture* velocity, nvrhi::ITexture* cloud_distance);
     void run(nvrhi::ICommandList* commands);
     // The finished picture. Until run is called, this is that of the frame before.
     nvrhi::ITexture* result() const { return result_; }

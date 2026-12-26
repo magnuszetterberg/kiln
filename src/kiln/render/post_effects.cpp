@@ -27,20 +27,20 @@ void copy(nvrhi::ICommandList* commands, nvrhi::ITexture* to, nvrhi::ITexture* f
 }  // namespace
 
 TemporalFilter::TemporalFilter(nvrhi::IDevice* device, uint32_t width, uint32_t height)
-    : pass_(
-          device, shaders::temporal_comp(),
-          {Input::VolatileConstantBuffer(0), Input::Texture_SRV(0), Input::Texture_SRV(1),
-           Input::Texture_SRV(2), Input::Texture_SRV(3), Input::Sampler(0), Input::Texture_UAV(0)}),
+    : pass_(device, shaders::temporal_comp(),
+            {Input::VolatileConstantBuffer(0), Input::Texture_SRV(0), Input::Texture_SRV(1),
+             Input::Texture_SRV(2), Input::Texture_SRV(3), Input::Texture_SRV(4), Input::Sampler(0),
+             Input::Texture_UAV(0)}),
       sampler_(make_smooth_sampler(device)),
       history_(make_storage_texture(device, "temporal history", kFormat, width, height)),
       result_(make_storage_texture(device, "temporal result", kFormat, width, height)) {}
 
 void TemporalFilter::bind(nvrhi::IBuffer* frame, nvrhi::ITexture* hdr, nvrhi::ITexture* depth,
-                          nvrhi::ITexture* velocity) {
+                          nvrhi::ITexture* velocity, nvrhi::ITexture* cloud_distance) {
     bindings_ = pass_.bind({Item::ConstantBuffer(0, frame), Item::Texture_SRV(0, hdr),
                             Item::Texture_SRV(1, depth), Item::Texture_SRV(2, velocity),
-                            Item::Texture_SRV(3, history_), Item::Sampler(0, sampler_),
-                            Item::Texture_UAV(0, result_)});
+                            Item::Texture_SRV(3, history_), Item::Texture_SRV(4, cloud_distance),
+                            Item::Sampler(0, sampler_), Item::Texture_UAV(0, result_)});
 }
 
 void TemporalFilter::run(nvrhi::ICommandList* commands) {

@@ -20,6 +20,7 @@ public:
         glm::vec4 moonlight{0.0f};    // w: how bright the darkest night is
         glm::vec4 clouds{0.0f};       // how much of the sky, height, thickness, and density
         glm::vec4 cloud_move{0.0f};   // along X and Z. z: how far stars turned
+        glm::vec4 cloud_step{0.0f};   // how far they moved since the last picture
         glm::vec4 cloud_shade{0.0f};  // middle along X and Z, half of the width, and height
     };
 
@@ -35,6 +36,8 @@ public:
     nvrhi::ITexture* through() const { return through_; }
     // Alpha is how much of the sky behind them is visible.
     nvrhi::ITexture* clouds() const { return clouds_; }
+    // In kilometers. 0 where there are none.
+    nvrhi::ITexture* cloud_distance() const { return cloud_distance_; }
     nvrhi::ITexture* shade() const { return shade_; }
     bool ready() const;
 
@@ -53,6 +56,7 @@ private:
     nvrhi::TextureHandle view_;
     nvrhi::TextureHandle lumps_;
     nvrhi::TextureHandle clouds_;
+    nvrhi::TextureHandle cloud_distance_;
     nvrhi::TextureHandle shade_;
     nvrhi::BindingSetHandle through_bindings_;
     nvrhi::BindingSetHandle bounce_bindings_;

@@ -48,6 +48,7 @@
 #include "shaders/shadow_cutout.vert.h"
 #include "shaders/shafts.comp.h"
 #include "shaders/skin.frag.h"
+#include "shaders/sky_blend.comp.h"
 #include "shaders/sky_filter.comp.h"
 #include "shaders/sky_paint.comp.h"
 #include "shaders/sky_project.comp.h"
@@ -265,6 +266,10 @@ ShaderCode bloom_shrink_comp() {
 
 ShaderCode bloom_grow_comp() {
     return {"bloom_grow.comp", k_bloom_grow_comp, sizeof(k_bloom_grow_comp)};
+}
+
+ShaderCode sky_blend_comp() {
+    return {"sky_blend.comp", k_sky_blend_comp, sizeof(k_sky_blend_comp)};
 }
 
 ShaderCode sky_filter_comp() {

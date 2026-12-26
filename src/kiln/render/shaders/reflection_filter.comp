@@ -28,12 +28,14 @@ void main() {
     const vec3 normal = normalize(surface.xyz);
     // The depth of a flat surface changes evenly across the screen. This is the depth that the
     // surface of this pixel has at its neighbors.
-    const vec4 plane = vec4(normal, -dot(normal, position)) * frame.inverse_view_projection;
-    const vec2 slope = -plane.xy / (plane.z == 0.0 ? 1e-9 : plane.z) * vec2(2.0, -2.0) /
-                       frame.target_size;
+    const vec3 from_eye = position - frame.camera_position.xyz;
+    const float toward = dot(normal, from_eye);
+    const vec2 slope = vec2(dot(normal, frame.camera_right_occlusion_radius.xyz),
+                            -dot(normal, frame.camera_up_pixel_scale.xyz)) /
+                       (frame.camera_up_pixel_scale.w * frame.depth_to_distance.x *
+                        (toward == 0.0 ? 1e-9 : toward));
     const float away = linear_depth(depth);
-    const float facing =
-        abs(dot(normal, position - frame.camera_position.xyz)) / max(away, 1e-4);
+    const float facing = abs(toward) / max(away, 1e-4);
     const float tolerance = 0.02 * away;
     // Odd, so that neighbors have a ray whenever x + y is even or odd, depending on this pixel.
     const int spacing = surface.w < 0.1 ? 1 : 3;

@@ -37,7 +37,8 @@ SkyPainter::SkyPainter(nvrhi::IDevice* device, uint32_t width, uint32_t height) 
         {frame, Layout::Texture_SRV(26), Layout::Texture_SRV(27), Layout::Sampler(0), result});
     make_lumps_ = ComputePass(device, shaders::cloud_noise_comp(), {result});
     draw_clouds_ =
-        ComputePass(device, shaders::clouds_comp(), also(with_clouds, Layout::Texture_SRV(21)));
+        ComputePass(device, shaders::clouds_comp(),
+                    also(also(with_clouds, Layout::Texture_SRV(21)), Layout::Texture_UAV(1)));
     draw_shade_ = ComputePass(device, shaders::cloud_shade_comp(), with_clouds);
     paint_ = ComputePass(device, shaders::sky_paint_comp(),
                          also(with_clouds, Layout::PushConstants(1, sizeof(uint32_t))));
@@ -56,6 +57,8 @@ SkyPainter::SkyPainter(nvrhi::IDevice* device, uint32_t width, uint32_t height) 
         make_storage_texture(device, "light bounced by air", kLight, kBounceSize, kBounceSize);
     view_ = make_storage_texture(device, "sky view", kLight, kViewSize.x, kViewSize.y);
     clouds_ = make_storage_texture(device, "clouds", kLight, (width + 1) / 2, (height + 1) / 2);
+    cloud_distance_ = make_storage_texture(device, "cloud distance", nvrhi::Format::R16_FLOAT,
+                                           (width + 1) / 2, (height + 1) / 2);
     shade_ = make_storage_texture(device, "cloud shade", nvrhi::Format::R16_FLOAT, kShadeSize,
                                   kShadeSize);
     nvrhi::TextureDesc lumps;
@@ -121,6 +124,7 @@ void SkyPainter::bind(nvrhi::IBuffer* frame, nvrhi::ITexture* depth) {
     lumps_bindings_ = make_lumps_.bind({Item::Texture_UAV(0, lumps_)});
     std::vector<Item> clouds = with_clouds(clouds_);
     clouds.push_back(Item::Texture_SRV(21, depth));
+    clouds.push_back(Item::Texture_UAV(1, cloud_distance_));
     clouds_bindings_ = draw_clouds_.bind(clouds);
     shade_bindings_ = draw_shade_.bind(with_clouds(shade_));
 }

@@ -7,6 +7,8 @@
 #include <cmath>
 #include <cstdlib>
 #include <glm/gtc/matrix_transform.hpp>
+#include <numeric>
+#include <optional>
 #include <string>
 
 #include "kiln/core/text.h"
@@ -2709,6 +2711,79 @@ TEST_CASE_FIXTURE(Fixture, "clouds hide the sky, and their shade is on the groun
     }
     CHECK(highest > 1.5f * lowest);
     CHECK(corner[0] != corner[1]);
+}
+
+// How much pictures differ on average, compared to how bright they are.
+float difference(const kiln::FloatImage& a, const kiln::FloatImage& b) {
+    float sum = 0.0f;
+    float light = 0.0f;
+    for (uint32_t y = 0; y < a.height; ++y) {
+        for (uint32_t x = 0; x < a.width; ++x) {
+            sum += std::abs(a.at(x, y, 1) - b.at(x, y, 1));
+            light += a.at(x, y, 1);
+        }
+    }
+    return sum / light;
+}
+
+TEST_CASE_FIXTURE(Fixture, "clouds do not shake kilometers from the middle of the world") {
+    kiln::Atmosphere sky;
+    sky.clouds = 0.5f;
+    sky.wind = 0.0f;
+    show_sky(scene, sky);
+    recreate({.antialiasing = false, .reflections = false});
+    std::optional<kiln::FloatImage> before;
+    for (int i = 0; i < 8; ++i) {
+        // A step to the side changes next to nothing about clouds.
+        scene.camera_world =
+            looking({0, 0.4f, -1}, {5000.0f + 0.013f * static_cast<float>(i), 2, 4000});
+        kiln::FloatImage now = still("hdr");
+        if (before) CHECK(difference(*before, now) < 0.0005f);
+        before = std::move(now);
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "antialiasing follows clouds in the wind") {
+    kiln::Atmosphere sky;
+    sky.clouds = 0.5f;
+    sky.wind = 6000.0f;  // about a pixel in every picture
+    show_sky(scene, sky);
+    scene.camera_world = looking({0, 0.6f, -1});
+    recreate({.antialiasing = true, .reflections = false});
+    for (int i = 0; i < 40; ++i) {
+        scene.time += 1.0 / 60.0;
+        renderer->render(scene);
+    }
+    const kiln::FloatImage moving = kiln::to_float(renderer->capture("hdr").value()).value();
+    CHECK(difference(still("hdr"), moving) < 0.06f);
+}
+
+TEST_CASE_FIXTURE(Fixture, "clouds in a reflection move in every picture") {
+    kiln::Atmosphere sky;
+    sky.clouds = 0.5f;
+    sky.wind = 3000.0f;
+    show_sky(scene, sky);
+    scene.materials[0].roughness = 0.0f;
+    scene.materials[0].metallic = 1.0f;
+    scene.instances = {
+        {glm::scale(glm::translate(glm::mat4(1.0f), {0, -1, 0}), glm::vec3(50, 1, 50)), kCube, 0}};
+    scene.camera_world = looking({0, -1, -1}, {0, 5, 0});
+    recreate({.antialiasing = false, .reflections = false});
+    std::vector<float> changes;
+    std::optional<kiln::FloatImage> before;
+    for (int i = 0; i < 66; ++i) {
+        scene.time += 1.0 / 60.0;
+        renderer->render(scene);
+        kiln::FloatImage now = kiln::to_float(renderer->capture("hdr").value()).value();
+        // The first ones are drawn at once, and the next ones are not ready yet.
+        if (before && i > 26) changes.push_back(difference(*before, now));
+        before = std::move(now);
+    }
+    const float all = std::accumulate(changes.begin(), changes.end(), 0.0f);
+    const float even = all / static_cast<float>(changes.size());
+    CHECK(even > 0.0f);
+    CHECK(*std::ranges::min_element(changes) > 0.5f * even);
+    CHECK(*std::ranges::max_element(changes) < 2.0f * even);
 }
 
 TEST_CASE_FIXTURE(Fixture, "a still of a sky does not depend on the frames before it") {

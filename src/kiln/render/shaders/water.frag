@@ -158,12 +158,7 @@ void main() {
         // Not things that stand in front of the water.
         if (place.z > 0.0 && there > distance_here) {
             uv = bent;
-            const vec4 far = frame.inverse_view_projection *
-                             vec4(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 1.0, 1.0);
-            const vec3 ray = far.xyz / far.w - seen_from;
-            const vec3 forward = cross(frame.camera_up_pixel_scale.xyz,
-                                       frame.camera_right_occlusion_radius.xyz);
-            found = seen_from + ray * there / max(dot(ray, forward), 1e-6);
+            found = seen_from + toward_pixel(uv * frame.target_size) * there;
         }
     }
     const vec3 seen = textureLod(sampler2D(behind, sky_sampler), uv, 0.0).rgb;

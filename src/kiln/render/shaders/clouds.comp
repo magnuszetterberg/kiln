@@ -14,6 +14,8 @@ layout(set = 0, binding = 128) uniform sampler air_sampler;
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(set = 0, binding = 21) uniform texture2D depth_buffer;
 layout(set = 0, binding = 384, rgba16f) writeonly uniform image2D result;
+// In kilometers. 0 where there are none.
+layout(set = 0, binding = 385, r16f) writeonly uniform image2D cloud_distance;
 
 void main() {
     const ivec2 texel = ivec2(gl_GlobalInvocationID.xy);
@@ -27,10 +29,12 @@ void main() {
         sky = texelFetch(depth_buffer, pixel, 0).r == 0.0;
     }
     vec4 clouds = vec4(0.0, 0.0, 0.0, 1.0);
+    float away = 0.0;
     if (sky) {
-        const vec3 direction = normalize(world_position(vec2(texel * 2 + 1), 0.5) -
-                                         frame.camera_position.xyz);
-        clouds = clouds_toward(direction, 44, gradient_noise(vec2(texel)));
+        const vec3 direction = normalize(toward_pixel(vec2(texel * 2 + 1)));
+        clouds = clouds_toward(direction, 44, gradient_noise(vec2(texel)), away);
     }
+    // The sun and the stars behind very thin ones do not move with them.
+    imageStore(cloud_distance, texel, vec4(clouds.a < 0.95 ? away * 0.001 : 0.0));
     imageStore(result, texel, clouds);
 }

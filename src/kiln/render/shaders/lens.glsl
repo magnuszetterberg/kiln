@@ -18,7 +18,7 @@ vec2 exposed_motion(ivec2 pixel) {
     } else {
         // Behind everything is the sky, which only moves when the camera turns.
         const vec2 place = vec2(pixel) + 0.5;
-        const vec3 direction = world_position(place, 0.5) - frame.camera_position.xyz;
+        const vec3 direction = toward_pixel(place);
         const vec4 clip = frame.previous_view_projection * vec4(direction, 0.0);
         motion = clip.w > 0.0 ? (place - frame.jitter.xy) / frame.target_size -
                                     (clip.xy / clip.w * vec2(0.5, -0.5) + 0.5)

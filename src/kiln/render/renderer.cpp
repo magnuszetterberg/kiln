@@ -42,7 +42,6 @@ namespace {
 
 struct FrameConstants {
     glm::mat4 view_projection;
-    glm::mat4 inverse_view_projection;
     glm::vec4 camera_position;
     glm::vec4 environment;
     uint32_t light_count;
@@ -1355,7 +1354,7 @@ void Renderer::Impl::bind() {
     meter.bind(temporal ? temporal->result() : hdr.Get());
     sky_painter.bind(frame_buffer, depth);
     if (swarms) swarms->bind(frame_buffer);
-    if (temporal) temporal->bind(frame_buffer, hdr, depth, velocity);
+    if (temporal) temporal->bind(frame_buffer, hdr, depth, velocity, sky_painter.cloud_distance());
     if (reflections) reflections->bind({frame_buffer, normal, depth, velocity, picture});
     const ProbeField::Resources around{frame_buffer,
                                        vertices,
@@ -1438,7 +1437,10 @@ FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
                    static_cast<float>(probes->grids().size())};
     last_time = time;
     frame.picture_parameters = scene.picture_values;
+    const glm::vec4 clouds_before = air.cloud_move;
+    const bool had_clouds = age > 0 && air.clouds.x > 0.0f;
     air = SkyPainter::constants(scene);
+    if (had_clouds && air.clouds.x > 0.0f) air.cloud_step = air.cloud_move - clouds_before;
     frame.sky_painter = air;
     picture_shader = scene.picture_shader;
     if (shown_mirror >= 0) {
@@ -1452,7 +1454,6 @@ FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
         frame.seen.w = std::tan(glm::radians(compare.angle));
         frame.compare_line = glm::vec4(compare.line_color, 0.5f * compare.line);
     }
-    frame.inverse_view_projection = glm::inverse(frame.view_projection);
     frame.camera_position = scene.camera_world[3];
     frame.environment = glm::vec4(scene.environment, 0.0f);
     frame.light_count = static_cast<uint32_t>(scene.lights.size());

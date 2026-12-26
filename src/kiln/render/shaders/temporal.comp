@@ -9,6 +9,7 @@ layout(set = 0, binding = 0) uniform texture2D hdr;
 layout(set = 0, binding = 1) uniform texture2D depth_buffer;
 layout(set = 0, binding = 2) uniform texture2D velocity_buffer;
 layout(set = 0, binding = 3) uniform texture2D history;
+layout(set = 0, binding = 4) uniform texture2D cloud_distance;
 layout(set = 0, binding = 128) uniform sampler smooth_sampler;
 // Alpha counts how many samples a pixel is made of.
 layout(set = 0, binding = 384, rgba16f) writeonly uniform image2D result;
@@ -56,6 +57,15 @@ vec4 sharp_history(vec2 uv, vec2 size) {
     sum += textureLod(sampler2D(history, smooth_sampler), vec2(p12.x, p3.y), 0.0) * w12.x * w3.y;
     const float total = w12.x * w12.y + (w0.x + w3.x) * w12.y + w12.x * (w0.y + w3.y);
     return max(sum / total, vec4(0.0));
+}
+
+// In meters, or 0 without any.
+float nearest_clouds(vec2 place) {
+    const vec4 around =
+        textureGather(sampler2D(cloud_distance, smooth_sampler), place / frame.target_size, 0);
+    const vec4 found = mix(around, vec4(1e9), equal(around, vec4(0.0)));
+    const float nearest = min(min(found.x, found.y), min(found.z, found.w));
+    return nearest < 1e9 ? nearest * 1000.0 : 0.0;
 }
 
 void main() {
@@ -123,7 +133,12 @@ void main() {
     if (closest_depth > 0.0) {
         velocity = texelFetch(velocity_buffer, closest, 0).rg;
     } else {
-        const vec3 direction = world_position(place, 0.5) - frame.camera_position.xyz;
+        vec3 direction = toward_pixel(place);
+        const float clouds = frame.clouds.x > 0.0 ? nearest_clouds(place) : 0.0;
+        if (clouds > 0.0) {
+            direction = normalize(direction) * clouds +
+                        vec3(frame.cloud_step.x, 0.0, frame.cloud_step.y);
+        }
         const vec4 clip = frame.previous_view_projection * vec4(direction, 0.0);
         velocity = clip.w > 0.0 ? uv - (clip.xy / clip.w * vec2(0.5, -0.5) + 0.5) : vec2(0.0);
     }

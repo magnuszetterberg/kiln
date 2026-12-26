@@ -1,7 +1,6 @@
 // Data shared by all passes. Must match the structs in renderer.cpp.
 layout(set = 0, binding = 256, std140) uniform Frame {
     mat4 view_projection;
-    mat4 inverse_view_projection;
     vec4 camera_position;
     vec4 environment;
     uint light_count;
@@ -37,6 +36,7 @@ layout(set = 0, binding = 256, std140) uniform Frame {
     vec4 air_moonlight;  // w: how bright the darkest night is
     vec4 clouds;         // how much of the sky they cover, their height, thickness, and density
     vec4 cloud_move;     // along X and Z. z: how far stars turned
+    vec4 cloud_step;     // how far they moved along X and Z since the last picture
     vec4 cloud_shade;    // middle of the shade of clouds along X and Z, half its width, and height
     vec4 mirror;  // middle and radius of what reflects its surroundings. No radius if there is none
     vec4 seen;    // which part of the width is seen, from and to. z: where the line is that splits
@@ -49,12 +49,20 @@ bool is_out_of_sight(float across) {
     return across < frame.seen.x || across > frame.seen.y;
 }
 
+// From the camera to what a pixel shows, 1 meter along its view. Never the difference between two
+// places in the world: kilometers from its middle, those are too coarse, and everything would shake.
+vec3 toward_pixel(vec2 pixel) {
+    const vec3 right = frame.camera_right_occlusion_radius.xyz;
+    const vec3 up = frame.camera_up_pixel_scale.xyz;
+    const vec2 off = (pixel - frame.jitter.xy - 0.5 * frame.target_size) /
+                     frame.camera_up_pixel_scale.w;
+    return cross(up, right) + right * off.x - up * off.y;
+}
+
 // Where a pixel's surface is, given its position in pixels and its depth.
 vec3 world_position(vec2 pixel, float depth) {
-    const vec2 uv = pixel / frame.target_size;
-    const vec4 world = frame.inverse_view_projection *
-                       vec4(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth, 1.0);
-    return world.xyz / world.w;
+    const float per_distance = depth * frame.depth_to_distance.x + frame.depth_to_distance.y;
+    return frame.camera_position.xyz + toward_pixel(pixel) / per_distance;
 }
 
 const float kPi = 3.14159265359;
