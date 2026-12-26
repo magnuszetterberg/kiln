@@ -1,13 +1,17 @@
 #include <charconv>
+#include <chrono>
+#include <istream>
 #include <memory>
 #include <ostream>
+#include <sstream>
+#include <thread>
 #include <utility>
 
 #include "kiln/audio/mixer.h"
 #include "kiln/cli/command.h"
 #include "kiln/core/text.h"
-#include "kiln/render/image_io.h"
-#include "kiln/render/renderer.h"
+#include "kiln/runtime/capturer.h"
+#include "kiln/runtime/session.h"
 #include "kiln/runtime/window_loop.h"
 #include "kiln/scene/project.h"
 #include "kiln/sim/animations.h"
@@ -31,49 +35,25 @@ void read_number(const Context& context, const std::string& name, uint32_t& valu
     }
 }
 
-// Renders the world and saves one target. Returns details for --json.
+// Saves a picture as --size and --target ask for. Returns details for --json.
 Json capture(const Context& context, const ProjectSettings& settings, const World& world, Ui& ui,
              const std::string& file, Errors& errors) {
-    uint32_t width = static_cast<uint32_t>(settings.width);
-    uint32_t height = static_cast<uint32_t>(settings.height);
+    Capturer::Request request;
+    request.file = file;
+    request.target = context.option("--target", "final");
     const std::string size = context.option("--size");
-    const size_t split = size.find('x');
-    if (!size.empty() &&
-        (split == std::string::npos || !parse_number(size.substr(0, split), width) ||
-         !parse_number(size.substr(split + 1), height))) {
+    if (!size.empty() && !parse_size(size, request.width, request.height)) {
         errors.push_back(
             {"invalid size \"" + size + "\"", "write it as WIDTHxHEIGHT, for example 640x360"});
         return {};
     }
-    AssetCache assets(context.project);
-    const RenderScene scene = extract_render_scene(
-        world, assets, ui, {static_cast<float>(width), static_cast<float>(height)}, errors);
-    if (!errors.empty()) return {};
-    const auto fail = [&](const Error& error) {
-        errors.push_back(error);
-        return Json();
-    };
-    const auto device = GpuDevice::create({context.option("--gpu"), false});
-    if (!device.ok()) return fail(device.error());
-    const auto renderer =
-        Renderer::create(*device.value(), width, height, renderer_options(settings));
-    if (!renderer.ok()) return fail(renderer.error());
-    do {
-        renderer.value()->render(scene);
-    } while (!renderer.value()->settled());
-    const Result<Image> image = renderer.value()->capture(context.option("--target", "final"));
-    if (!image.ok()) return fail(image.error());
-    if (const auto error = write_image(file, image.value())) return fail(*error);
-
-    Json passes = Json::object();
-    for (const PassTiming& timing : renderer.value()->timings()) {
-        passes[timing.pass] = {{"gpu_ms", number_to_json(timing.gpu_ms)}};
-    }
-    return {{"file", file}, {"gpu", device.value()->info().name}, {"passes", std::move(passes)}};
+    Capturer capturer(context.project, settings, context.option("--gpu"));
+    return capturer.capture(world, ui, request, errors);
 }
 
 struct LoadedScene {
     ProjectSettings settings;
+    std::string scene;
     std::unique_ptr<World> world;
 };
 
@@ -81,10 +61,9 @@ LoadedScene load(const Context& context, size_t scene_argument, Errors& errors) 
     LoadedScene loaded;
     loaded.settings = load_project(context.project, errors);
     if (!errors.empty()) return loaded;
-    const std::string scene = context.arguments.size() > scene_argument
-                                  ? context.arguments[scene_argument]
-                                  : loaded.settings.main_scene;
-    loaded.world = load_scene(context.project, context.project / scene, errors);
+    loaded.scene = context.arguments.size() > scene_argument ? context.arguments[scene_argument]
+                                                             : loaded.settings.main_scene;
+    loaded.world = load_scene(context.project, context.project / loaded.scene, errors);
     return loaded;
 }
 
@@ -120,6 +99,14 @@ int run_game(Context& context) {
                 {std::string(option) + " only works without a window", "add --headless"});
         }
     }
+    const bool listen = !context.option("--listen").empty();
+    if (headless && listen) {
+        for (const char* option : {"--frames", "--input", "--record", "--inspect", "--capture"}) {
+            if (context.option(option).empty()) continue;
+            errors.push_back({std::string(option) + " does not work together with --listen",
+                              "use `kiln send` for this"});
+        }
+    }
     InputScript keys;
     if (const std::string file = context.option("--input"); !file.empty()) {
         const Result<std::string> text = read_file(file);
@@ -133,7 +120,8 @@ int run_game(Context& context) {
     LoadedScene loaded = load(context, 0, errors);
     if (!errors.empty()) return report(context, errors);
 
-    Simulation simulation(std::move(loaded.world), context.project, loaded.settings, seed);
+    Simulation simulation(std::move(loaded.world), context.project, loaded.settings, seed,
+                          loaded.scene);
     Json log = Json::array();
     const auto write_log = [&](const std::string& line) {
         if (context.json) {
@@ -142,8 +130,19 @@ int run_game(Context& context) {
             context.out << line << std::endl;
         }
     };
+    std::unique_ptr<Session> session;
+    if (listen) {
+        auto opened =
+            Session::open(context.project, loaded.settings, context.option("--gpu"), simulation);
+        if (!opened.ok()) return report(context, {opened.error()});
+        session = std::move(opened.value());
+        write_log("ready for `kiln send`");
+    }
     const std::string recording = context.option("--record");
-    if (headless) {
+    if (headless && listen) {
+        // Time only passes when somebody asks for it.
+        while (!session->quit()) session->serve(std::chrono::seconds(1));
+    } else if (headless) {
         Mixer mixer;
         std::vector<float> samples;
         for (uint32_t frame = 0; frame < frames && errors.empty(); ++frame) {
@@ -164,7 +163,7 @@ int run_game(Context& context) {
         }
     } else {
         run_in_window(simulation, loaded.settings, context.project,
-                      {context.option("--gpu"), frames, {}}, write_log, errors);
+                      {context.option("--gpu"), frames, {}, session.get()}, write_log, errors);
     }
     if (!errors.empty()) return report(context, errors);
 
@@ -197,6 +196,40 @@ int run_game(Context& context) {
     return 0;
 }
 
+int run_send(Context& context) {
+    std::string commands;
+    for (const std::string& argument : context.arguments) commands += argument + "\n";
+    if (context.arguments.empty()) {
+        for (std::string line; std::getline(context.in, line);) commands += line + "\n";
+    }
+    const std::filesystem::path address = session_address(context.project);
+    Result<std::string> reply = ask_local_server(address, commands);
+    // It may just have been started.
+    for (int i = 0; i < 20 && !reply.ok() && !std::filesystem::exists(address); ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        reply = ask_local_server(address, commands);
+    }
+    if (!reply.ok()) return report(context, {reply.error()});
+    bool ok = true;
+    std::istringstream lines(reply.value());
+    for (std::string line; std::getline(lines, line);) {
+        const Json answer = Json::parse(line);
+        ok = ok && answer.value("ok", false);
+        if (context.json) {
+            context.out << line << "\n";
+            continue;
+        }
+        for (const Json& entry : answer.value("log", Json::array())) {
+            context.out << entry.get<std::string>() << "\n";
+        }
+        if (answer.contains("result")) print(context, answer["result"]);
+        for (const Json& error : answer.value("errors", Json::array())) {
+            context.err << error.get<std::string>() << "\n";
+        }
+    }
+    return ok ? 0 : 1;
+}
+
 int run_tests(Context& context) {
     Errors errors = validate_project(context.project);
     const std::string filter = context.arguments.empty() ? "" : context.arguments[0];
@@ -221,7 +254,8 @@ int run_tests(Context& context) {
     for (const auto& [path, name] : tests) {
         Errors problems;
         LoadedScene loaded = load(context, 1, problems);
-        Simulation simulation(std::move(loaded.world), context.project, loaded.settings, 1);
+        Simulation simulation(std::move(loaded.world), context.project, loaded.settings, 1,
+                              loaded.scene);
         simulation.scripts().run_test(
             path, name, [&](Errors& step_errors) { simulation.step(step_errors); },
             simulation.input(), problems);

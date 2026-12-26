@@ -26,6 +26,7 @@ struct RenderScene {
         uint64_t id = 0;
         // Moves the vertices of a mesh with a skin. May be null.
         World::Pose pose = nullptr;
+        Entity entity = {};
     };
     struct LightSource {
         Light light;

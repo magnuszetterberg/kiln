@@ -22,37 +22,53 @@ namespace kiln {
 // A running scene. The same inputs always lead to the same state.
 class Simulation {
 public:
+    // Scene is the path of the file that the world came from, and may be empty.
     Simulation(std::unique_ptr<World> world, const std::filesystem::path& root,
-               const ProjectSettings& settings, uint32_t seed);
+               const ProjectSettings& settings, uint32_t seed, std::string scene = "");
 
     // Advances by one fixed tick: scripts, then clicks, then animations and their events, then
     // physics and collisions, then particles and audio. A scene that a script asked for is loaded
     // at the end.
     void step(Errors& errors);
 
-    World& world() { return *world_; }
-    Input& input() { return input_; }
-    Scripts& scripts() { return scripts_; }
-    Ui& ui() { return ui_; }
-    const Audio& audio() const { return audio_; }
+    // Begins again at tick 0 with another world, as if the game had just been started.
+    void restart(std::unique_ptr<World> world, std::string scene);
+
+    World& world() { return *state_->world; }
+    Input& input() { return state_->input; }
+    Scripts& scripts() { return state_->scripts; }
+    Ui& ui() { return state_->ui; }
+    const Audio& audio() const { return state_->audio; }
+    // The file of the current scene, relative to the project.
+    const std::string& scene() const { return state_->scene; }
     // What scripts logged, and problems that did not stop the game, since the last call.
     std::vector<std::string> take_log();
-    uint64_t tick() const { return tick_; }
+    uint64_t tick() const { return state_->tick; }
 
 private:
+    struct State {
+        State(std::unique_ptr<World> new_world, const std::filesystem::path& root,
+              const ProjectSettings& settings, uint32_t seed, std::string new_scene);
+
+        std::unique_ptr<World> world;
+        std::string scene;
+        Input input;
+        Physics physics;
+        Animations animations;
+        ParticleSystem particles;
+        Audio audio;
+        Scripts scripts;
+        Ui ui;
+        uint64_t tick = 0;
+    };
+
     void change_scene(const std::string& path, Errors& errors);
 
     std::filesystem::path root_;
-    std::unique_ptr<World> world_;
-    Input input_;
-    Physics physics_;
-    Animations animations_;
-    ParticleSystem particles_;
-    Audio audio_;
-    Scripts scripts_;
-    Ui ui_;
+    ProjectSettings settings_;
+    uint32_t seed_;
     float dt_;
-    uint64_t tick_ = 0;
+    std::unique_ptr<State> state_;
 };
 
 }  // namespace kiln

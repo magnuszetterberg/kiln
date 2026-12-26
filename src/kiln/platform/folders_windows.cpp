@@ -29,6 +29,10 @@ fs::path user_data_folder() {
     return folder;
 }
 
+fs::path runtime_folder() {
+    return fs::temp_directory_path();
+}
+
 const char* program_suffix() {
     return ".exe";
 }

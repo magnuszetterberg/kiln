@@ -50,6 +50,27 @@ An input file has one event per line, by tick (60 per second by default):
 50 axis pad1_left_x -0.5
 ```
 
+### A game that stays running
+
+This is the fastest way to try things, because nothing has to be loaded again:
+
+```
+kiln run --headless --listen &
+kiln send "step 60" "press right" "until shared.score > 0" "show player transform"
+kiln send "capture shot.png 640x360" "visible"
+kiln send quit
+```
+
+* Without `--headless`, the game runs in a window while it takes commands. `pause` makes it stand still, so that `step` is exact
+* Each argument is one command. The first that fails ends the call with a non-zero exit code
+* Changed scripts, scenes, and prefabs are loaded before the next command. Meshes, images, materials, and sounds are too. A changed script keeps its variables: its top-level code runs again, but `start` does not
+* In a changed scene, only what is different in the file changes in the game, so a player who has moved stays there. `reset` starts from the beginning
+* After a mistake in a script, the game in the window waits until the file is corrected
+* `visible` lists what the camera sees with bounds in pixels, and `pick 640 360` names the entity at a pixel, both without an image. `visible` does not notice when something else is in front
+* `lua` runs code with the same functions as scripts, for example `kiln send "lua world.find('door').transform.position"`
+
+`kiln schema` lists all commands.
+
 ## Scripts
 
 Attach a script with `"script": {"source": "scripts/player.lua"}`.

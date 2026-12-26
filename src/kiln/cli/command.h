@@ -41,6 +41,7 @@ void print(Context& context, const Json& value);
 // Commands that simulate or render, in render_commands.cpp.
 int run_capture(Context& context);
 int run_game(Context& context);
+int run_send(Context& context);
 int run_tests(Context& context);
 
 // In export_command.cpp.

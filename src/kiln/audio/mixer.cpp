@@ -192,7 +192,12 @@ struct Speakers::Device {
     bool has_device = false;
 
     ~Device() {
-        if (has_device) ma_device_uninit(&device);
+        if (has_device) {
+            // ma_device_uninit alone waits until the output asks for more sound. One that sleeps
+            // never does, and the game would hang when it is closed.
+            ma_device_stop(&device);
+            ma_device_uninit(&device);
+        }
         if (has_context) ma_context_uninit(&context);
     }
 };

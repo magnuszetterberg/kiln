@@ -1,0 +1,69 @@
+#include "kiln/runtime/capturer.h"
+
+#include <charconv>
+#include <utility>
+
+#include "kiln/render/image_io.h"
+
+namespace kiln {
+
+bool parse_size(const std::string& text, uint32_t& width, uint32_t& height) {
+    const char* end = text.data() + text.size();
+    const auto first = std::from_chars(text.data(), end, width);
+    if (first.ec != std::errc() || first.ptr == end || *first.ptr != 'x') return false;
+    const auto second = std::from_chars(first.ptr + 1, end, height);
+    return second.ec == std::errc() && second.ptr == end && width > 0 && height > 0;
+}
+
+Capturer::Capturer(std::filesystem::path root, const ProjectSettings& settings, std::string gpu)
+    : settings_(settings), gpu_(std::move(gpu)), assets_(std::move(root)) {}
+
+glm::vec2 Capturer::default_size() const {
+    return {static_cast<float>(settings_.width), static_cast<float>(settings_.height)};
+}
+
+RenderScene Capturer::scene(const World& world, Ui& ui, glm::vec2 screen, Errors& errors) {
+    return extract_render_scene(world, assets_, ui, screen, errors);
+}
+
+Json Capturer::capture(const World& world, Ui& ui, const Request& request, Errors& errors) {
+    const uint32_t width =
+        request.width > 0 ? request.width : static_cast<uint32_t>(settings_.width);
+    const uint32_t height =
+        request.height > 0 ? request.height : static_cast<uint32_t>(settings_.height);
+    const RenderScene shown =
+        scene(world, ui, {static_cast<float>(width), static_cast<float>(height)}, errors);
+    if (!errors.empty()) return {};
+    const auto fail = [&](const Error& error) {
+        errors.push_back(error);
+        return Json();
+    };
+    if (device_ == nullptr) {
+        auto device = GpuDevice::create({gpu_, false});
+        if (!device.ok()) return fail(device.error());
+        device_ = std::move(device.value());
+    }
+    if (renderer_ == nullptr || width != width_ || height != height_) {
+        renderer_.reset();
+        auto renderer = Renderer::create(*device_, width, height, renderer_options(settings_));
+        if (!renderer.ok()) return fail(renderer.error());
+        renderer_ = std::move(renderer.value());
+        width_ = width;
+        height_ = height;
+    }
+    renderer_->start_over();
+    do {
+        renderer_->render(shown);
+    } while (!renderer_->settled());
+    const Result<Image> image = renderer_->capture(request.target);
+    if (!image.ok()) return fail(image.error());
+    if (const auto error = write_image(request.file, image.value())) return fail(*error);
+
+    Json passes = Json::object();
+    for (const PassTiming& timing : renderer_->timings()) {
+        passes[timing.pass] = {{"gpu_ms", number_to_json(timing.gpu_ms)}};
+    }
+    return {{"file", request.file}, {"gpu", device_->info().name}, {"passes", std::move(passes)}};
+}
+
+}  // namespace kiln

@@ -1,0 +1,48 @@
+#pragma once
+
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <string>
+
+#include "kiln/core/json.h"
+#include "kiln/render/renderer.h"
+
+namespace kiln {
+
+// Saves pictures of a world without a window. Keeps everything it has loaded, so the next picture
+// takes much less time than the first.
+class Capturer {
+public:
+    // Gpu is part of the name of a graphics card, or empty for the best one.
+    Capturer(std::filesystem::path root, const ProjectSettings& settings, std::string gpu);
+
+    struct Request {
+        std::string file;
+        std::string target = "final";
+        uint32_t width = 0;  // 0 stands for the size in the project settings
+        uint32_t height = 0;
+    };
+    // Returns the file, the GPU, and how long each pass took.
+    Json capture(const World& world, Ui& ui, const Request& request, Errors& errors);
+
+    // What a picture of this size would show.
+    RenderScene scene(const World& world, Ui& ui, glm::vec2 screen, Errors& errors);
+    glm::vec2 default_size() const;
+    // Problems with files that have changed.
+    std::vector<std::string> take_messages() { return assets_.take_messages(); }
+
+private:
+    ProjectSettings settings_;
+    std::string gpu_;
+    AssetCache assets_;
+    std::unique_ptr<GpuDevice> device_;
+    std::unique_ptr<Renderer> renderer_;
+    uint32_t width_ = 0;
+    uint32_t height_ = 0;
+};
+
+// Reads "640x360". Returns false for anything else.
+bool parse_size(const std::string& text, uint32_t& width, uint32_t& height);
+
+}  // namespace kiln

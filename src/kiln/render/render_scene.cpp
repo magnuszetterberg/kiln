@@ -97,6 +97,7 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
         }
         const uint32_t material = materials.at(mesh.material);
         const auto add = [&](RenderScene::Instance instance) {
+            instance.entity = entity;
             if (copies == nullptr) {
                 scene.instances.push_back(std::move(instance));
                 return;

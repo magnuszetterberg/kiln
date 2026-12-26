@@ -49,6 +49,15 @@ public:
     // Calls on_click(button) in the script of the button, or of its nearest parent that has one.
     void click(Entity button, Errors& errors);
 
+    // Runs a changed file again in every entity that uses it. Their global variables keep their
+    // values, unless the file sets them outside of functions, and start() is not called again.
+    // With a mistake in the file, the old version stays. Returns whether any entity uses it.
+    bool reload(const std::string& path, Errors& errors);
+
+    // Runs a line of Lua that comes from outside the game, and returns its result. Global variables
+    // that it sets are there for the next line. Entities are returned as their names.
+    Json evaluate(const std::string& code, Errors& errors);
+
     // Calls one function of a test file. Tests can use everything scripts can, plus step, press,
     // release, tap, and expect. step advances the game by one tick.
     void run_test(const std::string& path, const std::string& function,

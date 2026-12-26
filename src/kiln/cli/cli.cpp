@@ -13,6 +13,7 @@
 #include "kiln/assets/terrain.h"
 #include "kiln/cli/command.h"
 #include "kiln/core/text.h"
+#include "kiln/runtime/session.h"
 #include "kiln/scene/project.h"
 #include "kiln/sim/scripts.h"
 
@@ -235,6 +236,9 @@ int run_schema(Context& context) {
     for (const Command& command : commands()) {
         command_list[command.name] = {{"usage", command.usage}, {"doc", command.doc}};
     }
+    for (const auto& [usage, doc] : Session::commands()) {
+        command_list["send"]["commands"][usage] = doc;
+    }
     const Json scene = {
         {"doc", "Entities by unique name, stored in a .scene.json file"},
         {"fields",
@@ -313,7 +317,7 @@ const std::vector<Command>& commands() {
          run_capture,
          {"--target", "--size", "--gpu"}},
         {"run",
-         "kiln run [scene] [--headless] [--frames <n>] [--input <file>] [--seed <n>] "
+         "kiln run [scene] [--headless] [--listen] [--frames <n>] [--input <file>] [--seed <n>] "
          "[--inspect <entity>] [--ui] [--sounds] [--record <file.wav>] [--capture <file>] "
          "[--target <name>] [--size <WxH>] [--gpu <name>]",
          "Play a scene in a window until it is closed. With --headless, simulate --frames ticks "
@@ -321,12 +325,19 @@ const std::vector<Command>& commands() {
          "\"30 press left\", \"40 mouse 640 360\", or \"50 click play_button\". Afterwards, "
          "--inspect prints an entity, --ui lists visible UI with text and bounds, --sounds lists "
          "sounds with their state and volume, and --capture saves an image. --record saves "
-         "everything that was heard",
+         "everything that was heard. With --listen, the game takes commands from `kiln send`, and "
+         "changed scenes, prefabs, and scripts are loaded while it runs. Together with --headless, "
+         "it stands still between commands",
          0,
          1,
          run_game,
-         {"--headless", "--ui", "--sounds", "--record", "--frames", "--input", "--seed",
+         {"--headless", "--listen", "--ui", "--sounds", "--record", "--frames", "--input", "--seed",
           "--inspect", "--capture", "--target", "--size", "--gpu"}},
+        {"send", "kiln send [command]...",
+         "Give commands to a game that was started with --listen. Put each in quotes, for example "
+         "kiln send \"step 60\" \"show player\". Without any, reads one per line from standard "
+         "input",
+         0, SIZE_MAX, run_send},
         {"test", "kiln test [name]",
          "Run the test_* functions in every .test.lua file, or only those whose name contains the "
          "given text",
@@ -375,7 +386,8 @@ int run_cli(const std::vector<std::string>& arguments, std::istream& in, std::os
             } else {
                 context.project = arguments[++i];
             }
-        } else if (argument == "--headless" || argument == "--ui" || argument == "--sounds") {
+        } else if (argument == "--headless" || argument == "--listen" || argument == "--ui" ||
+                   argument == "--sounds") {
             context.options[argument] = "true";
         } else if (argument.starts_with("--")) {
             // Which options are valid depends on the command, so that is checked below.

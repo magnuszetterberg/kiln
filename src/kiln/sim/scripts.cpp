@@ -981,6 +981,19 @@ int open_libraries(lua_State* lua) {
     return 0;
 }
 
+// Calls its argument, and writes the result to the JSON value in its upvalue.
+int evaluate_chunk(lua_State* lua) {
+    lua_call(lua, 0, 1);
+    Json& result = *static_cast<Json*>(lua_touserdata(lua, lua_upvalueindex(1)));
+    if (const void* entity = luaL_testudata(lua, -1, kEntityType)) {
+        const Entity found = *static_cast<const Entity*>(entity);
+        result = host(lua).world->alive(found) ? Json(host(lua).world->name(found)) : Json();
+    } else if (!lua_isnil(lua, -1)) {
+        result = to_json(lua, -1);
+    }
+    return 0;
+}
+
 void stop_long_script(lua_State* lua, lua_Debug*) {
     fail(lua, "the script ran for too long (is there an endless loop?)", 0);
 }
@@ -1049,6 +1062,7 @@ struct Scripts::Impl {
     std::filesystem::path root;
     lua_State* lua = nullptr;
     std::map<uint64_t, Instance> instances;
+    int console = LUA_NOREF;  // the environment of evaluate()
 };
 
 bool Scripts::Impl::protected_call(int arguments, const std::string& entity, Errors& errors) {
@@ -1229,6 +1243,63 @@ void Scripts::click(Entity button, Errors& errors) {
         impl_->call(entity, "on_click", 1, errors);
         return;
     }
+}
+
+bool Scripts::reload(const std::string& path, Errors& errors) {
+    lua_State* lua = impl_->lua;
+    bool used = false;
+    for (auto it = impl_->instances.begin(); it != impl_->instances.end();) {
+        Impl::Instance& instance = it->second;
+        const auto environment = impl_->host.environments.find(it->first);
+        if (instance.source != path || !impl_->host.world->alive(instance.entity)) {
+            ++it;
+            continue;
+        }
+        used = true;
+        if (!load_chunk(lua, impl_->root, path, errors)) return true;
+        if (environment == impl_->host.environments.end()) {
+            // It never ran, because of a mistake that may be gone now. The next tick starts it.
+            lua_pop(lua, 1);
+            it = impl_->instances.erase(it);
+            continue;
+        }
+        lua_rawgeti(lua, LUA_REGISTRYINDEX, environment->second);
+        lua_setupvalue(lua, -2, 1);
+        instance.failed =
+            !impl_->protected_call(0, impl_->host.world->name(instance.entity), errors);
+        ++it;
+    }
+    return used;
+}
+
+Json Scripts::evaluate(const std::string& code, Errors& errors) {
+    lua_State* lua = impl_->lua;
+    if (impl_->console == LUA_NOREF) {
+        push_environment(lua);
+        impl_->console = luaL_ref(lua, LUA_REGISTRYINDEX);
+    }
+    const auto load = [&](const std::string& text) {
+        return luaL_loadbufferx(lua, text.data(), text.size(), "=command", "t") == LUA_OK;
+    };
+    // An expression, or else a statement.
+    if (!load("return " + code)) {
+        lua_pop(lua, 1);
+        if (!load(code)) {
+            errors.push_back({lua_tostring(lua, -1), "fix the Lua syntax"});
+            lua_pop(lua, 1);
+            return {};
+        }
+    }
+    lua_rawgeti(lua, LUA_REGISTRYINDEX, impl_->console);
+    lua_setupvalue(lua, -2, 1);
+    // Turning the result into JSON can fail too, so it happens inside the protected call.
+    Json result;
+    lua_pushlightuserdata(lua, &result);
+    lua_pushcclosure(lua, evaluate_chunk, 1);
+    lua_insert(lua, -2);
+    // The reader knows which command this was.
+    if (!impl_->protected_call(1, "", errors)) errors.back().hint.clear();
+    return result;
 }
 
 void Scripts::run_test(const std::string& path, const std::string& function,

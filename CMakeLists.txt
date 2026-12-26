@@ -86,17 +86,21 @@ add_library(kiln STATIC
     src/kiln/render/culling.cpp
     src/kiln/render/gpu_device.cpp
     src/kiln/render/image_io.cpp
+    src/kiln/platform/local_socket.cpp
     src/kiln/platform/window.cpp
     src/kiln/render/presenter.cpp
     src/kiln/render/post_effects.cpp
     src/kiln/render/probes.cpp
     src/kiln/render/render_scene.cpp
     src/kiln/render/renderer.cpp
+    src/kiln/render/scene_queries.cpp
     src/kiln/render/shaders.cpp
     src/kiln/render/shadows.cpp
     src/kiln/render/sky_maps.cpp
     src/kiln/render/vulkan_dispatcher.cpp
+    src/kiln/runtime/capturer.cpp
     src/kiln/runtime/player.cpp
+    src/kiln/runtime/session.cpp
     src/kiln/runtime/window_loop.cpp
     src/kiln/scene/components.cpp
     src/kiln/scene/project.cpp
@@ -104,6 +108,7 @@ add_library(kiln STATIC
     src/kiln/scene/world.cpp
     src/kiln/sim/animations.cpp
     src/kiln/sim/input.cpp
+    src/kiln/sim/live_reload.cpp
     src/kiln/sim/lua_vec3.cpp
     src/kiln/sim/particles.cpp
     src/kiln/sim/physics.cpp
@@ -118,6 +123,7 @@ target_compile_definitions(kiln PUBLIC GLM_FORCE_DEPTH_ZERO_TO_ONE)
 target_link_libraries(kiln PUBLIC nvrhi glm::glm json Vulkan::Headers PRIVATE nvrhi_vk stb cgltf mikktspace miniaudio_impl ufbx Jolt lua glfw kiln_warnings ${CMAKE_DL_LIBS})
 if(WIN32)
     target_compile_definitions(kiln PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+    target_link_libraries(kiln PRIVATE ws2_32)
 endif()
 
 add_executable(kiln_cli src/tools/kiln_main.cpp)
@@ -144,13 +150,14 @@ add_executable(kiln_tests
     tests/gpu_device_test.cpp
     tests/renderer_test.cpp
     tests/scene_test.cpp
+    tests/session_test.cpp
     tests/simulation_test.cpp
     tests/ui_test.cpp
     tests/window_test.cpp)
 target_link_libraries(kiln_tests PRIVATE kiln doctest Vulkan::Headers kiln_warnings)
 target_compile_definitions(kiln_tests PRIVATE KILN_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data")
 # One ctest entry per file, so they run in parallel.
-foreach(name assets audio cli gpu_device scene simulation ui)
+foreach(name assets audio cli gpu_device scene session simulation ui)
     add_test(NAME ${name} COMMAND kiln_tests --source-file=*${name}_test.cpp)
     set_tests_properties(${name} PROPERTIES TIMEOUT 120 FAIL_REGULAR_EXPRESSION "test cases: +0 ")
 endforeach()

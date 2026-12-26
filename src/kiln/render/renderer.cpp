@@ -344,6 +344,7 @@ struct Renderer::Impl {
     float bloom_strength = 0.0f;
     std::unordered_map<uint64_t, glm::mat4> previous_worlds;  // by instance id
     glm::mat4 previous_view_projection{1.0f};
+    uint64_t first_frame = 0;   // since start_over
     uint32_t still_frames = 0;  // since the light probes last changed
     std::unique_ptr<ProbeField> probes;
     DrawRange probe_draws;
@@ -862,20 +863,20 @@ FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
     const glm::mat4 projection = glm::perspectiveRH_ZO(glm::radians(camera.fov), aspect,
                                                        camera.far_plane, camera.near_plane);
     const glm::mat4 view_projection = projection * glm::inverse(scene.camera_world);
+    const uint64_t age = frame_number - first_frame;
     FrameConstants frame{};
     frame.view_projection = view_projection;
     if (options.antialiasing) {
-        const uint32_t index = static_cast<uint32_t>(frame_number % kJitterCount) + 1;
+        const uint32_t index = static_cast<uint32_t>(age % kJitterCount) + 1;
         const glm::vec2 jitter(spread(index, 2) - 0.5f, spread(index, 3) - 0.5f);
         // Pixel rows count downward.
         const glm::vec3 offset(2.0f * jitter.x / static_cast<float>(width),
                                -2.0f * jitter.y / static_cast<float>(height), 0.0f);
         frame.view_projection = glm::translate(glm::mat4(1.0f), offset) * view_projection;
         // Kept small, because the shader turns it into a float.
-        frame.jitter = glm::vec4(jitter, static_cast<float>(frame_number % 1024),
-                                 frame_number > 0 ? 1.0f : 0.0f);
+        frame.jitter = glm::vec4(jitter, static_cast<float>(age % 1024), age > 0 ? 1.0f : 0.0f);
     }
-    frame.previous_view_projection = frame_number > 0 ? previous_view_projection : view_projection;
+    frame.previous_view_projection = age > 0 ? previous_view_projection : view_projection;
     previous_view_projection = view_projection;
     frame.depth_to_distance = {1.0f / camera.near_plane - 1.0f / camera.far_plane,
                                1.0f / camera.far_plane, 0.0f, 0.0f};
@@ -1420,6 +1421,13 @@ void Renderer::render(const RenderScene& scene) {
     ++r.frame_number;
     r.still_frames = r.probes->settled() ? r.still_frames + 1 : 0;
     r.rhi->runGarbageCollection();
+}
+
+void Renderer::start_over() {
+    impl_->first_frame = impl_->frame_number;
+    impl_->still_frames = 0;
+    impl_->previous_worlds.clear();
+    impl_->previous_poses.clear();
 }
 
 bool Renderer::settled() const {

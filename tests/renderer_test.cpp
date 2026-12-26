@@ -1181,3 +1181,25 @@ TEST_CASE_FIXTURE(Fixture, "waves tilt a surface, and move") {
     CHECK(tilt > 0.05f);
     CHECK(change > 0.05f);
 }
+
+TEST_CASE_FIXTURE(Fixture, "a renderer that starts over shows nothing of the pictures before") {
+    kiln::RendererOptions options;
+    options.antialiasing = true;
+    options.reflections = true;
+    recreate(options);
+    scene.environment = glm::vec3(0.5f);
+    scene.materials[0].roughness = 0.1f;
+    scene.instances.push_back({glm::mat4(1.0f), kCube, 0, true, 1});
+    const kiln::FloatImage first = draw("hdr");
+    scene.instances[0].world = glm::translate(glm::mat4(1.0f), glm::vec3(0.7f, 0.2f, 0.0f));
+    renderer->start_over();
+    draw("hdr");
+    scene.instances[0].world = glm::mat4(1.0f);
+    renderer->start_over();
+    const kiln::FloatImage again = draw("hdr");
+    float difference = 0.0f;
+    for (size_t i = 0; i < first.values.size(); ++i) {
+        difference = std::max(difference, std::abs(first.values[i] - again.values[i]));
+    }
+    CHECK(difference == 0.0f);
+}

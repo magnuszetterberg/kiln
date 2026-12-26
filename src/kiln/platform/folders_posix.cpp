@@ -38,6 +38,14 @@ fs::path user_data_folder() {
 #endif
 }
 
+fs::path runtime_folder() {
+    if (const char* folder = std::getenv("XDG_RUNTIME_DIR"); folder != nullptr && *folder != '\0') {
+        std::error_code error;
+        if (fs::is_directory(folder, error)) return folder;
+    }
+    return fs::temp_directory_path();
+}
+
 const char* program_suffix() {
     return "";
 }

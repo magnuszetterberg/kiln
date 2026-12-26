@@ -11,6 +11,7 @@
 #include "kiln/platform/window.h"
 #include "kiln/render/presenter.h"
 #include "kiln/render/renderer.h"
+#include "kiln/runtime/session.h"
 
 namespace kiln {
 
@@ -53,19 +54,39 @@ void run_in_window(Simulation& simulation, const ProjectSettings& settings,
     const Seconds max_catch_up = tick_length * 5;
     Seconds pending = tick_length;
     Clock::time_point last = Clock::now();
+    Clock::time_point checked = last;  // for changed files
     bool finished = false;
+    // With a session, a mistake in a script stops the game until it is corrected.
+    const auto stop_for_mistake = [&] {
+        if (options.session == nullptr || errors.empty()) return;
+        for (const Error& error : errors) log(to_string(error));
+        options.session->stop_for(errors);
+        pending = Seconds(0);
+    };
     while (!finished && errors.empty() && !window.value()->should_close()) {
         window.value()->poll(simulation.input());
         const Clock::time_point now = Clock::now();
         pending = std::min(pending + Seconds(now - last), max_catch_up);
         last = now;
+        if (Session* session = options.session) {
+            session->serve(std::chrono::milliseconds(0));
+            if (session->quit()) break;
+            if (now - checked > std::chrono::milliseconds(500)) {
+                checked = now;
+                session->reload();
+            }
+            if (session->paused()) pending = Seconds(0);
+        }
         for (; pending >= tick_length && !finished && errors.empty(); pending -= tick_length) {
             simulation.step(errors);
+            stop_for_mistake();
             mixer.sync(simulation.audio());
             finished = simulation.scripts().quit() ||
                        (options.max_ticks > 0 && simulation.tick() >= options.max_ticks);
         }
-        for (const std::string& line : simulation.take_log()) log(line);
+        std::vector<std::string> lines = simulation.take_log();
+        for (const std::string& line : lines) log(line);
+        if (options.session != nullptr) options.session->add_log(std::move(lines));
         if (const std::optional<Json> saved = simulation.scripts().take_saved()) {
             if (const auto error = write_file(save_file, saved->dump(2) + "\n")) {
                 log(to_string(*error));
@@ -93,6 +114,15 @@ void run_in_window(Simulation& simulation, const ProjectSettings& settings,
             {static_cast<float>(size.width), static_cast<float>(size.height)}, errors);
         simulation.world().set_blend(1.0f);
         for (const std::string& line : assets.take_messages()) log(line);
+        if (options.session != nullptr && !errors.empty()) {
+            if (options.session->paused()) {
+                errors.clear();  // already reported
+            } else {
+                stop_for_mistake();
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            continue;
+        }
         if (!errors.empty()) break;
         renderer->render(scene);
         if (auto error = presenter.value()->present(renderer->final_image())) {

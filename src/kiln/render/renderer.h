@@ -46,6 +46,9 @@ public:
     // antialiasing need several frames.
     bool settled() const;
 
+    // The next frame shows nothing of the ones before. For pictures that do not follow each other.
+    void start_over();
+
     // The finished picture of the last rendered frame.
     nvrhi::ITexture* final_image() const;
 
