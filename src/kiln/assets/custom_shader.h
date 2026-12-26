@@ -28,6 +28,8 @@ public:
         kVertex,
         kSolid,
         kCutout,
+        kRichSolid,  // for scenes with a finish, see finish.glsl
+        kRichCutout,
         kSeeThrough,
         kShadowVertex,
         kShadowCutoutVertex,

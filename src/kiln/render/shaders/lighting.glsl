@@ -2,6 +2,10 @@
 #include "frame.glsl"
 #include "directions.glsl"
 #include "light.glsl"
+#ifdef RICH
+#include "finish.glsl"
+Finish finish = Finish(kPlain, 0.0, 0.0, 0.0);
+#endif
 #include "light_surface.glsl"
 #include "fog.glsl"
 
@@ -15,6 +19,11 @@ layout(set = 0, binding = 14) uniform texture2D screen_reflections;
 layout(set = 0, binding = 18) uniform texture2D light_shafts;
 
 layout(location = 0) out vec4 out_radiance;
+#ifdef RICH
+layout(set = 0, binding = 19) uniform texture2D finishes;
+// Light that enters skin, without its color. Alpha is how far it spreads in meters.
+layout(location = 1) out vec4 out_skin_light;
+#endif
 
 // Light from beams in the fog. They have half the size of the picture, so this leaves out those of
 // neighbors at another distance.
@@ -38,6 +47,9 @@ vec3 shafts_before(float away) {
 void main() {
     const ivec2 pixel = ivec2(gl_FragCoord.xy);
     const float depth = texelFetch(depth_buffer, pixel, 0).r;
+#ifdef RICH
+    out_skin_light = vec4(0.0);
+#endif
     if (depth == 0.0) {
         const vec3 direction = world_position(gl_FragCoord.xy, 0.5) - frame.camera_position.xyz;
         out_radiance = vec4(sky_light(sky_background, direction, 0.0) + shafts_before(1e4), 1.0);
@@ -48,11 +60,20 @@ void main() {
     const Surface surface =
         make_surface(albedo.rgb, albedo.a, normal.w, normalize(normal.xyz));
     const vec3 position = world_position(gl_FragCoord.xy, depth);
-    const Lit lit = light_surface(
+#ifdef RICH
+    finish = decode_finish(texelFetch(finishes, pixel, 0));
+#endif
+    Lit lit = light_surface(
         surface, decode_direction(texelFetch(surface_normals, pixel, 0).rg), position,
         texelFetch(occlusion, pixel, 0).r, texelFetch(screen_reflections, pixel, 0),
         gl_FragCoord.xy);
     const vec4 fog = fog_toward(position);
+#ifdef RICH
+    if (finish.kind == kSkin && finish.strength > 0.0) {
+        out_skin_light = vec4(lit.diffuse * finish.strength * fog.a, finish.detail);
+        lit.diffuse *= albedo.rgb * (1.0 - finish.strength);
+    }
+#endif
     // Alpha also dims the light that the surface gives off, which is already in the target.
     out_radiance = vec4((lit.diffuse + lit.specular) * fog.a + fog.rgb +
                             shafts_before(distance(position, frame.camera_position.xyz)),

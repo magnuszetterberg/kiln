@@ -52,7 +52,7 @@ set(KILN_SHADER_HEADERS)
 foreach(shader gbuffer.vert gbuffer.frag gbuffer_cutout.frag fullscreen.vert lighting.frag lighting_area.frag occlusion.frag
         occlusion_blur.frag present.frag temporal.comp reflection_trace.comp reflection_filter.comp
         bloom_shrink.comp lens_blur.comp lens_combine.comp lens_motion.comp lens_shrink.comp lens_tiles.comp mirror.vert mirror.frag mirror_finish.comp
-        shafts.comp cull.comp pyramid.comp deform.comp particle.vert particle.frag bloom_grow.comp probe_blend.comp probe_capture.frag probe_capture.vert
+        shafts.comp gbuffer_rich.frag gbuffer_rich_cutout.frag skin.frag lighting_rich.frag cull.comp pyramid.comp deform.comp particle.vert particle.frag bloom_grow.comp probe_blend.comp probe_capture.frag probe_capture.vert
         probe_clear.frag probe_clear.vert probe_relight.comp shadow.vert shadow_cutout.vert shadow_cutout.frag sky_filter.comp sky_project.comp tonemap.frag transparent.frag transparent_resolve.frag ui.vert ui.frag)
     set(header ${CMAKE_CURRENT_BINARY_DIR}/generated/shaders/${shader}.h)
     string(REPLACE "." "_" variable k_${shader})
@@ -71,7 +71,7 @@ endforeach()
 file(GLOB KILN_SHADER_PARTS CONFIGURE_DEPENDS ${KILN_SHADER_DIR}/*.glsl)
 set(KILN_SOURCE_INCLUDES)
 set(KILN_SOURCE_TABLE)
-foreach(shader gbuffer.vert gbuffer.frag gbuffer_cutout.frag shadow.vert shadow_cutout.vert shadow_cutout.frag tonemap.frag
+foreach(shader gbuffer.vert gbuffer.frag gbuffer_cutout.frag gbuffer_rich.frag gbuffer_rich_cutout.frag shadow.vert shadow_cutout.vert shadow_cutout.frag tonemap.frag
         transparent.frag)
     list(APPEND KILN_SHADER_PARTS ${KILN_SHADER_DIR}/${shader})
 endforeach()

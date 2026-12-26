@@ -73,17 +73,17 @@ e["bounce"] = {"transform": at(0, 2.6, 0), "light_probes": {"size": [43, 5.6, 12
 X = -18
 for row, y in enumerate((0.75, 1.65, 2.55)):
     e[f"shelf_{row + 1}"] = box(X, y - 0.04, -4.2, 4.4, 0.08, 1.0, wood)
-looks = [("glaze", {"base_color": [0.55, 0.02, 0.02], "roughness": 0.04}), ("satin", {"base_color": [0.02, 0.16, 0.45], "roughness": 0.4}),
-         ("chalk", {"base_color": [0.75, 0.55, 0.08], "roughness": 1}),
+looks = [("glaze", {"base_color": [0.55, 0.02, 0.02], "roughness": 0.04}), ("paint", {"base_color": [0.02, 0.13, 0.4], "metallic": 0.7, "roughness": 0.5, "finish": "clear_coat", "finish_roughness": 0.03}),
+         ("velvet", {"base_color": [0.2, 0.012, 0.04], "roughness": 0.9, "finish": "cloth", "finish_roughness": 0.35, "finish_tint": 0.6}),
          ("glow", {"base_color": [0.05, 0.05, 0.05], "emissive": [0.5, 3, 4], "emissive_texture": "textures/holes.png", "tiling": 2}),
          ("mirror", {"base_color": [0.9, 0.9, 0.92], "metallic": 1, "roughness": 0.02}), ("gold", {"base_color": [1, 0.71, 0.29], "metallic": 1, "roughness": 0.2}),
-         ("copper", {"base_color": [0.95, 0.5, 0.33], "metallic": 1, "roughness": 0.45}),
+         ("copper", {"base_color": [0.95, 0.5, 0.33], "metallic": 1, "roughness": 0.5, "finish": "brushed", "finish_strength": 0.8}),
          ("pattern", {"base_color": [0.9, 0.9, 0.9], "metallic": 1, "roughness": 1, "metallic_roughness_texture": "textures/red_brick_03_diff.jpg", "tiling": 2}),
          ("brick", {"base_color": [1, 0.9, 0.85], "roughness": 0.8, "tiling": 2, **BRICK}),
          ("bricks_deep", {"base_color": [0.6, 0.6, 0.6], "roughness": 0.5, "tiling": 2, "normal_texture": BRICK["normal_texture"], "normal_strength": 2}),
          ("stones", {"base_color": [1, 1, 1], "roughness": 0.9, "tiling": 2, "base_color_texture": "textures/gravel_floor_diff.jpg",
                      "normal_texture": "textures/gravel_floor_nor_gl.jpg"}),
-         ("rubber", {"base_color": [0.02, 0.02, 0.022], "roughness": 0.6})]
+         ("wax", {"base_color": [0.85, 0.62, 0.42], "roughness": 0.4, "finish": "skin", "spread": 0.05})]
 for i, (name, fields) in enumerate(looks):
     e[f"ball_{i + 1}"] = {"transform": at(X - 1.65 + 1.1 * (i % 4), 2.55 - 0.9 * (i // 4) + 0.33, -4.1, scale=0.66),
                           "mesh": {"source": "sphere", "material": material(name, **fields)}}

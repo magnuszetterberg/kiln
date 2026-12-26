@@ -649,6 +649,11 @@ Surface appearance, stored in a .material.json file
 | `transparency` | `none`, `cutout`, `fade`, `glass` | `"none"` | cutout: hides parts below cutoff, for leaves and fences. fade: everything gets fainter with opacity. glass: like fade, but reflections stay |
 | `opacity` | number, 0 to 1 | `1` | 0 is invisible, 1 is solid. Multiplied by the alpha of base_color_texture |
 | `cutoff` | number, 0 to 1 | `0.5` | Cutout: parts with less opacity than this are gone |
+| `finish` | `plain`, `clear_coat`, `skin`, `cloth`, `brushed` | `"plain"` | clear_coat: a second, glossy layer, as on car paint. skin: light spreads below the surface, also in wax and marble. cloth: soft light on the edges, as on velvet. brushed: metal whose highlights are stretched across fine scratches, which run along U of the images |
+| `finish_strength` | number, 0 to 1 | `1` | How much of the finish there is |
+| `finish_roughness` | number, 0 to 1 | `0.05` | Clear coat: roughness of the upper layer. Cloth: how far the soft light reaches in from the edges; try 0.3 |
+| `finish_tint` | number, 0 to 1 | `0` | Cloth: 0 for white light on the edges, 1 for the color of the cloth |
+| `spread` | number, 0 to 0.1 | `0.01` | Skin: how many meters light spreads. About 0.01 for a face, more for wax |
 | `double_sided` | bool | `false` | Shows the back of surfaces too, for thin things such as leaves |
 | `layers` | \[string] | `[]` | Up to 4 other material files to blend, such as grass, gravel, and rock. Their own tiling applies, and the color of this material tints the result |
 | `layer_weights` | string | `""` | Path of an image that covers the mesh once. Red shows the first layer, green the second, blue the third, and alpha the fourth |

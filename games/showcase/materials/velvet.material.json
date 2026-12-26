@@ -1,0 +1,7 @@
+{
+  "base_color": [0.2, 0.012, 0.04],
+  "roughness": 0.9,
+  "finish": "cloth",
+  "finish_roughness": 0.35,
+  "finish_tint": 0.6
+}

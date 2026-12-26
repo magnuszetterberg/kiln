@@ -56,6 +56,10 @@ StageInfo stage_info(CustomShader::Stage stage) {
             return {"gbuffer.frag", EShLangFragment};
         case Stage::kCutout:
             return {"gbuffer_cutout.frag", EShLangFragment};
+        case Stage::kRichSolid:
+            return {"gbuffer_rich.frag", EShLangFragment};
+        case Stage::kRichCutout:
+            return {"gbuffer_rich_cutout.frag", EShLangFragment};
         case Stage::kSeeThrough:
             return {"transparent.frag", EShLangFragment};
         case Stage::kShadowVertex:

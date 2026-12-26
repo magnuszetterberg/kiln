@@ -89,12 +89,12 @@
     "ball_2": {
       "parent": "museum",
       "transform": {"position": [-18.55, 2.88, -4.1], "scale": [0.66, 0.66, 0.66]},
-      "mesh": {"source": "sphere", "material": "materials/satin.material.json"}
+      "mesh": {"source": "sphere", "material": "materials/paint.material.json"}
     },
     "ball_3": {
       "parent": "museum",
       "transform": {"position": [-17.45, 2.88, -4.1], "scale": [0.66, 0.66, 0.66]},
-      "mesh": {"source": "sphere", "material": "materials/chalk.material.json"}
+      "mesh": {"source": "sphere", "material": "materials/velvet.material.json"}
     },
     "ball_4": {
       "parent": "museum",
@@ -140,7 +140,7 @@
     "ball_12": {
       "parent": "museum",
       "transform": {"position": [-16.35, 1.08, -4.1], "scale": [0.66, 0.66, 0.66]},
-      "mesh": {"source": "sphere", "material": "materials/rubber.material.json"}
+      "mesh": {"source": "sphere", "material": "materials/wax.material.json"}
     },
     "shelf_light": {
       "parent": "museum",

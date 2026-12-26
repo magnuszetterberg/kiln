@@ -2,7 +2,7 @@
 
 local EXHIBITS = {
     {name = "materials", title = "Materials", eye = vec3(-18.6, 1.75, 1.6), target = vec3(-18.6, 1.7, -4.2),
-     about = "Every ball is the same mesh. Only its .material.json file is different: color, roughness, metal, and images."},
+     about = "Every ball is the same mesh. Only its .material.json file is different: color, roughness, metal, images, and finish."},
     {name = "lights", title = "Lights", eye = vec3(-12.7, 1.7, 2.6), target = vec3(-12.7, 1.35, -3.6),
      about = "A window, a lamp, and a lantern shine on white plaster. Light also bounces from wall to wall."},
     {name = "glass", title = "Glass and holes", eye = vec3(-6.6, 1.8, 3.0), target = vec3(-6.6, 1.65, -3.0),

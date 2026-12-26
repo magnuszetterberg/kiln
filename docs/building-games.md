@@ -377,6 +377,22 @@ Use it with `"shader": "shaders/lava.glsl"` and `"parameters": {"speed": 2}`, in
 * `order` decides which one is on top. Hundreds are fine, because each pixel only looks at those near it
 * See-through surfaces show no decals. In a decal, `layers`, `waves`, `shader`, and `transparency` have no effect
 
+## Car paint, skin, cloth, and brushed metal
+
+Set `finish` in a material:
+
+| Value | Use it for | Settings |
+|---|---|---|
+| `clear_coat` | Car paint, varnished wood, and wet things: a second, glossy layer on top | `finish_roughness` of the layer, 0.05 unless set. For car paint, set `metallic` to about 0.7 and `roughness` to 0.5 |
+| `skin` | Skin, wax, marble, and milk: light spreads below the surface, red the farthest | `spread` in meters: 0.01 for a face, 0.05 for a candle |
+| `cloth` | Velvet, wool, and dust: soft light on the edges | `finish_roughness`: try 0.3. `finish_tint`: 1 gives the edges the color of the cloth |
+| `brushed` | Pans, tools, and machines: highlights are stretched across fine scratches | The scratches run along U of the images, so around a `sphere` or `cylinder` |
+
+* `finish_strength` says how much of it there is, 1 unless set
+* `.glb` files bring clear coat, sheen (`cloth`), and anisotropy (`brushed`) with them, but not the images for these
+* The first material with a finish adds a fixed cost to every frame, about a quarter of the lighting. More of them cost little
+* See-through surfaces, `mirror`, and `light_probes` show such materials as plain ones
+
 ## See-through materials
 
 Set `transparency` in a material:

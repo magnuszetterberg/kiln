@@ -22,9 +22,20 @@ For each feature: what was considered, what was chosen and why, and its known li
 
 ## Specular reflection
 
-* **Chosen:** GGX with height-correlated Smith visibility, plus energy compensation ([Turquin 2019](https://blog.selfshadow.com/publications/turquin/ms_comp_final.pdf)). The reflected share is approximated without a lookup texture ([Karis 2014](https://www.unrealengine.com/en-US/blog/physically-based-shading-on-mobile))
+* **Chosen:** GGX with height-correlated Smith visibility, plus energy compensation ([Turquin 2019](https://blog.selfshadow.com/publications/turquin/ms_comp_final.pdf)). The reflected share is a fit to a numeric integral, off by at most 0.05 (`tools/check_reflection_fits.py`)
 * **Verified:** a white sphere in uniform light stays within 1% of the background at all tested roughness values, for metals and non-metals
-* **Limits:** the closed-form approximation is less exact than a lookup texture for individual directional lights
+* **Rejected:** the common fit of [Karis 2014](https://www.unrealengine.com/en-US/blog/physically-based-shading-on-mobile), used until the test below was written. It belongs to another visibility term, and is off by up to 0.44 for rough surfaces. With the energy compensation, rough metal gave off up to 23% more light than it got from a lamp
+* **Verified:** lamps from all around a white surface give back no more than they send, for every finish
+
+## Clear coat, skin, cloth, and brushed metal
+
+* **Chosen for the G-buffer:** one more target with the kind and three numbers. It exists only while a scene has such a material, and the shaders for it are separate, so other scenes cost the same as before
+* **Clear coat:** a second GGX layer that takes what it reflects from the layer below, as in [Filament](https://google.github.io/filament/Filament.md.html#materialsystem/clearcoatmodel). Screen-space reflections follow the upper layer
+* **Cloth:** the sheen of [Estevez and Kulla 2017](https://blog.selfshadow.com/publications/s2017-shading-course/imageworks/s2017_pbs_imageworks_sheen.pdf) with albedo scaling. Its reflected share is a fit to a numeric integral, off by at most 0.013
+* **Brushed metal:** anisotropic GGX with Smith visibility. The surroundings are looked up with a normal that is bent toward the viewer, as in Filament
+* **Skin:** light that enters is written to a target of its own, and a pass spreads it with the profile of [Christensen and Burley 2015](https://graphics.pixar.com/library/ApproxBSSRDF/), with samples placed as in [Golubev 2018](https://www.advances.realtimerendering.com/s2018/Efficient%20screen%20space%20subsurface%20scattering%20Siggraph%202018.pdf). 28 samples in a disc, turned every frame, for the antialiasing to add up. A background text is [An Introduction To Real-Time Subsurface Scattering](https://therealmjp.github.io/posts/sss-intro)
+* **Verified:** a white sphere in uniform light stays within 2% of the background for every finish, strength, and roughness tested
+* **Limits:** no light that shines through thin parts such as ears. Surfaces have one finish, so no coated brushed metal. Area lights are not stretched by scratches
 
 ## Light falloff
 
@@ -343,3 +354,12 @@ A picture with bars, the whole film `momentum` at 1920x1080 on a GeForce GTX 108
 | Boxes over the picture | 2.8 | 4.5 | 6.6 | 2.3 | 17.9 |
 | Smaller picture | 2.8 | 3.1 | 5.3 | 1.7 | 13.6 |
 | Only mirrors in view | 2.7 | 3.1 | 5.3 | 1.8 | 12.6 |
+
+Finishes, the showcase at 1920x1080 on a GeForce GTX 1080 and at 960x540 on UHD Graphics 770, with its four materials that have a `finish` and with the same ones without. Games without any cost the same as before:
+
+| GPU | G-buffer | Lighting | All passes |
+|---|---|---|---|
+| GeForce GTX 1080, without | 0.24 | 5.4 | 14.0 |
+| GeForce GTX 1080, with | 0.27 | 6.7 | 15.4 |
+| UHD Graphics 770, without | 0.84 | 9.0 | 65.8 |
+| UHD Graphics 770, with | 0.90 | 10.2 | 67.1 |

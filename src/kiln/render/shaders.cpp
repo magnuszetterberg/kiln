@@ -8,6 +8,8 @@
 #include "shaders/gbuffer.frag.h"
 #include "shaders/gbuffer.vert.h"
 #include "shaders/gbuffer_cutout.frag.h"
+#include "shaders/gbuffer_rich.frag.h"
+#include "shaders/gbuffer_rich_cutout.frag.h"
 #include "shaders/lens_blur.comp.h"
 #include "shaders/lens_combine.comp.h"
 #include "shaders/lens_motion.comp.h"
@@ -15,6 +17,7 @@
 #include "shaders/lens_tiles.comp.h"
 #include "shaders/lighting.frag.h"
 #include "shaders/lighting_area.frag.h"
+#include "shaders/lighting_rich.frag.h"
 #include "shaders/mirror.frag.h"
 #include "shaders/mirror.vert.h"
 #include "shaders/mirror_finish.comp.h"
@@ -36,6 +39,7 @@
 #include "shaders/shadow_cutout.frag.h"
 #include "shaders/shadow_cutout.vert.h"
 #include "shaders/shafts.comp.h"
+#include "shaders/skin.frag.h"
 #include "shaders/sky_filter.comp.h"
 #include "shaders/sky_project.comp.h"
 #include "shaders/temporal.comp.h"
@@ -138,6 +142,23 @@ ShaderCode cull_comp() {
 
 ShaderCode pyramid_comp() {
     return {"pyramid.comp", k_pyramid_comp, sizeof(k_pyramid_comp)};
+}
+
+ShaderCode gbuffer_rich_frag() {
+    return {"gbuffer_rich.frag", k_gbuffer_rich_frag, sizeof(k_gbuffer_rich_frag)};
+}
+
+ShaderCode gbuffer_rich_cutout_frag() {
+    return {"gbuffer_rich_cutout.frag", k_gbuffer_rich_cutout_frag,
+            sizeof(k_gbuffer_rich_cutout_frag)};
+}
+
+ShaderCode lighting_rich_frag() {
+    return {"lighting_rich.frag", k_lighting_rich_frag, sizeof(k_lighting_rich_frag)};
+}
+
+ShaderCode skin_frag() {
+    return {"skin.frag", k_skin_frag, sizeof(k_skin_frag)};
 }
 
 ShaderCode deform_comp() {

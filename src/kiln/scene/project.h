@@ -44,6 +44,7 @@ struct PictureArea {
 // An aspect of 0 uses the whole screen.
 PictureArea picture_area(uint32_t width, uint32_t height, float aspect);
 
+enum class Finish { kPlain, kClearCoat, kSkin, kCloth, kBrushed };
 enum class Transparency { kNone, kCutout, kFade, kGlass };
 
 struct Material {
@@ -60,6 +61,11 @@ struct Material {
     Transparency transparency = Transparency::kNone;
     float opacity = 1.0f;
     float cutoff = 0.5f;
+    Finish finish = Finish::kPlain;
+    float finish_strength = 1.0f;
+    float finish_roughness = 0.05f;
+    float finish_tint = 0.0f;
+    float spread = 0.01f;
     bool double_sided = false;
     std::vector<std::string> layers;
     std::string layer_weights;

@@ -370,7 +370,7 @@ TEST_CASE("smaller versions of cutouts keep their coverage, and hidden colors st
     CHECK(faded->levels[1][3] == 128);
 }
 
-TEST_CASE("mesh files keep their transparency") {
+TEST_CASE("mesh files keep the transparency and finish of their materials") {
     const TempFolder folder;
     // One triangle without indices, for each of two materials.
     const std::string file = R"({"asset": {"version": "2.0"}, "scene": 0,
@@ -382,7 +382,12 @@ TEST_CASE("mesh files keep their transparency") {
                        "min": [0, 0, 0], "max": [1, 1, 0]}],
         "materials": [{"alphaMode": "MASK", "alphaCutoff": 0.25, "doubleSided": true},
                       {"alphaMode": "BLEND",
-                       "pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 0.5]}}],
+                       "pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 0.5]}},
+                      {"extensions": {"KHR_materials_clearcoat": {
+                          "clearcoatFactor": 0.75, "clearcoatRoughnessFactor": 0.25}}},
+                      {"extensions": {"KHR_materials_sheen": {
+                          "sheenColorFactor": [0.5, 0.25, 0.5], "sheenRoughnessFactor": 0.25}}},
+                      {"extensions": {"KHR_materials_anisotropy": {"anisotropyStrength": 0.5}}}],
         "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "material": 0},
                                    {"attributes": {"POSITION": 0}, "material": 1}]}]})";
     REQUIRE_FALSE(kiln::write_file(folder.path / "a.gltf", file).has_value());
@@ -395,6 +400,15 @@ TEST_CASE("mesh files keep their transparency") {
     CHECK(materials.at(1).transparency == kiln::Transparency::kFade);
     CHECK(materials.at(1).opacity == 0.5f);
     CHECK_FALSE(materials.at(1).double_sided);
+    CHECK(materials.at(1).finish == kiln::Finish::kPlain);
+    CHECK(materials.at(2).finish == kiln::Finish::kClearCoat);
+    CHECK(materials.at(2).finish_strength == 0.75f);
+    CHECK(materials.at(2).finish_roughness == 0.25f);
+    CHECK(materials.at(3).finish == kiln::Finish::kCloth);
+    CHECK(materials.at(3).finish_strength == 0.5f);
+    CHECK(materials.at(3).finish_tint == 0.5f);
+    CHECK(materials.at(4).finish == kiln::Finish::kBrushed);
+    CHECK(materials.at(4).finish_strength == 0.5f);
 }
 
 TEST_CASE("validation finds wrong files with copies, and copies that would have to move") {

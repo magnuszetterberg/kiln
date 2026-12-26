@@ -39,12 +39,14 @@ Nothing here reads a clock or an unseeded random number, so the same input gives
 5. `occlusion` and its blur
 6. `reflections`: rays through what is on the screen
 7. `light shafts`: beams in the fog
-8. `lighting`: all light on solid surfaces, and fog
+8. `lighting`: all light on solid surfaces, and fog. `skin` then spreads the light that enters skin
 9. See-through surfaces, first drawn into lists for each pixel, then combined
 10. `particles`
 11. `antialiasing`, which also enlarges the picture if `render_scale` is below 1
 12. `lens`: what is out of focus, and what moves while the shutter is open
 13. `bloom`, `tonemap`, which also applies the `film` look, and `ui`
+
+While a material in the scene has a `finish`, `gbuffer` and `lighting` use other shaders and one more target (`make_rich`).
 
 Shaders of games are functions that `CustomShader` puts into `gbuffer`, `shadows`, `transparent`, and `tonemap`. `Renderer` makes these pipelines when they are first needed.
 

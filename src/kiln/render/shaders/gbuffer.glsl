@@ -2,6 +2,10 @@
 #include "surface.glsl"
 #include "directions.glsl"
 #include "decals.glsl"
+#ifdef RICH
+#include "finish.glsl"
+layout(location = 5) out vec4 out_finish;
+#endif
 
 layout(location = 5) in vec3 in_previous;
 layout(location = 0) out vec4 out_albedo_metallic;
@@ -15,6 +19,21 @@ void write_surface(MeshSurface surface) {
     if (frame.clock.z > 0.0 && abs(in_side) < 1.5) {
         add_decals(surface, world_position(gl_FragCoord.xy, gl_FragCoord.z));
     }
+#ifdef RICH
+    const Material material = materials[in_material];
+    Finish finish = Finish(uint(material.finish.x), material.finish.y, material.finish.z,
+                           material.finish.w);
+    if (finish.kind == kClearCoat) {
+        // Reflections on the screen follow the upper layer, so it takes the place of the lower one.
+        finish.detail = surface.roughness;
+        surface.roughness = mix(surface.roughness, material.finish.z, finish.strength);
+    } else if (finish.kind == kBrushed) {
+        const vec3 along = in_tangent.w != 0.0 ? in_tangent.xyz : any_tangent(surface.normal);
+        finish.detail = encode_scratches(along - surface.normal * dot(along, surface.normal),
+                                         surface.normal);
+    }
+    out_finish = encode_finish(finish);
+#endif
     out_albedo_metallic = vec4(surface.base_color.rgb, surface.metallic);
     out_normal_roughness = vec4(surface.normal, surface.roughness);
     out_emissive = vec4(surface.emissive, 1.0);

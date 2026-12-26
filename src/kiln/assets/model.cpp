@@ -225,6 +225,24 @@ TexturedMaterial read_material(const cgltf_material& source) {
     if (source.has_emissive_strength != 0) {
         material.emissive *= source.emissive_strength.emissive_strength;
     }
+    if (source.has_clearcoat != 0 && source.clearcoat.clearcoat_factor > 0.0f) {
+        material.finish = Finish::kClearCoat;
+        material.finish_strength = source.clearcoat.clearcoat_factor;
+        material.finish_roughness = source.clearcoat.clearcoat_roughness_factor;
+    } else if (source.has_sheen != 0) {
+        const glm::vec3 color = glm::make_vec3(source.sheen.sheen_color_factor);
+        const float strength = std::max({color.r, color.g, color.b});
+        if (strength > 0.0f) {
+            material.finish = Finish::kCloth;
+            material.finish_strength = strength;
+            material.finish_roughness = source.sheen.sheen_roughness_factor;
+            const float gray = std::min({color.r, color.g, color.b}) / strength;
+            material.finish_tint = 1.0f - gray;
+        }
+    } else if (source.has_anisotropy != 0 && source.anisotropy.anisotropy_strength > 0.0f) {
+        material.finish = Finish::kBrushed;
+        material.finish_strength = source.anisotropy.anisotropy_strength;
+    }
     if (source.alpha_mode != cgltf_alpha_mode_opaque) {
         const bool cutout = source.alpha_mode == cgltf_alpha_mode_mask;
         material.transparency = cutout ? Transparency::kCutout : Transparency::kFade;
@@ -400,8 +418,9 @@ Result<Model> load_gltf(const fs::path& path, bool with_images) {
     if (result != cgltf_result_success) return fail(gltf_problem(result), again);
     const std::unique_ptr<cgltf_data, GltfDeleter> data(parsed);
 
-    const std::vector<std::string> known = {"KHR_mesh_quantization",
-                                            "KHR_materials_emissive_strength"};
+    const std::vector<std::string> known = {
+        "KHR_mesh_quantization", "KHR_materials_emissive_strength", "KHR_materials_clearcoat",
+        "KHR_materials_sheen", "KHR_materials_anisotropy"};
     for (size_t i = 0; i < data->extensions_required_count; ++i) {
         const std::string extension = data->extensions_required[i];
         if (std::find(known.begin(), known.end(), extension) == known.end()) {

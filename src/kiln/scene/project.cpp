@@ -493,6 +493,25 @@ const StructType& material_type() {
                    {.min = 0.0f, .max = 1.0f})
             .field(&Material::cutoff, "cutoff",
                    "Cutout: parts with less opacity than this are gone", {.min = 0.0f, .max = 1.0f})
+            .choice(
+                &Material::finish, "finish", {"plain", "clear_coat", "skin", "cloth", "brushed"},
+                "clear_coat: a second, glossy layer, as on car paint. skin: light spreads below "
+                "the surface, also in wax and marble. cloth: soft light on the edges, as on "
+                "velvet. brushed: metal whose highlights are stretched across fine scratches, "
+                "which run along U of the images")
+            .field(&Material::finish_strength, "finish_strength", "How much of the finish there is",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(
+                &Material::finish_roughness, "finish_roughness",
+                "Clear coat: roughness of the upper layer. Cloth: how far the soft light reaches "
+                "in from the edges; try 0.3",
+                {.min = 0.0f, .max = 1.0f})
+            .field(&Material::finish_tint, "finish_tint",
+                   "Cloth: 0 for white light on the edges, 1 for the color of the cloth",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&Material::spread, "spread",
+                   "Skin: how many meters light spreads. About 0.01 for a face, more for wax",
+                   {.min = 0.0f, .max = 0.1f})
             .field(&Material::double_sided, "double_sided",
                    "Shows the back of surfaces too, for thin things such as leaves")
             .field(&Material::layers, "layers",

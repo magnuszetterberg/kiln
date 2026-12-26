@@ -82,6 +82,7 @@ struct GpuMaterial {
     glm::vec4 transparency;
     glm::uvec4 layers;
     glm::uvec4 layering;  // image of the weights, and how many layers there are
+    glm::vec4 finish;
     CustomShader::Values parameters;
 };
 struct GpuDecal {
@@ -143,6 +144,12 @@ DrawKind draw_kind(const Material& material, const glm::mat4& world) {
     if (glm::determinant(glm::mat3(world)) < 0.0f) kind.facing = kMirrored;
     if (material.double_sided) kind.facing = kBothSides;
     return kind;
+}
+
+void set_facing(nvrhi::RasterState& state, Facing facing) {
+    state.cullMode =
+        facing == kBothSides ? nvrhi::RasterCullMode::None : nvrhi::RasterCullMode::Back;
+    state.frontCounterClockwise = facing != kMirrored;
 }
 
 // Indirect draws that follow each other in the buffer.
@@ -221,6 +228,7 @@ enum PassIndex {
     kReflections,
     kShafts,
     kLighting,
+    kSkin,
     kTransparent,
     kTransparentResolve,
     kParticles,
@@ -231,23 +239,10 @@ enum PassIndex {
     kUi,
     kPassCount
 };
-constexpr const char* kPassNames[kPassCount] = {"gbuffer",
-                                                "shadows",
-                                                "probes",
-                                                "mirror",
-                                                "occlusion",
-                                                "occlusion blur",
-                                                "reflections",
-                                                "light shafts",
-                                                "lighting",
-                                                "transparent",
-                                                "transparent resolve",
-                                                "particles",
-                                                "antialiasing",
-                                                "lens",
-                                                "bloom",
-                                                "tonemap",
-                                                "ui"};
+constexpr const char* kPassNames[kPassCount] = {
+    "gbuffer",     "shadows",      "probes",   "mirror", "occlusion",   "occlusion blur",
+    "reflections", "light shafts", "lighting", "skin",   "transparent", "transparent resolve",
+    "particles",   "antialiasing", "lens",     "bloom",  "tonemap",     "ui"};
 
 // Passes that are not one draw with fixed inputs and outputs have their own class.
 constexpr bool is_drawn_here(int pass) {
@@ -354,6 +349,7 @@ struct Renderer::Impl {
     void upload_meshes(const std::vector<std::shared_ptr<const Geometry>>& added, uint32_t room);
     void run_deform(const std::vector<DeformJob>& jobs, const std::vector<glm::mat4>& binds);
     void make_passes();
+    void make_rich();
     // Pipelines with the shader of a game, given as an index into shown_shaders. Made when they are
     // first needed.
     nvrhi::IGraphicsPipeline* pipeline(size_t kind, uint32_t shader);
@@ -494,10 +490,23 @@ struct Renderer::Impl {
     nvrhi::GraphicsPipelineHandle shadow_cutout_pipeline;
     nvrhi::GraphicsPipelineHandle area_lighting_pipeline;
     bool has_area_lights = false;
+    // For scenes in which a material has a finish. Made when the first one is seen.
+    struct Rich {
+        nvrhi::TextureHandle finish;
+        nvrhi::TextureHandle skin_light;
+        nvrhi::FramebufferHandle gbuffer;
+        nvrhi::FramebufferHandle lighting;
+        std::array<nvrhi::GraphicsPipelineHandle, kKindCount> pipelines;
+        nvrhi::GraphicsPipelineHandle lighting_pipeline;
+    };
+    std::optional<Rich> rich;
+    bool is_rich = false;  // in this frame
+    bool has_skin = false;
     // What Kiln's own pipelines are made of, to put the shaders of games into them.
     nvrhi::GraphicsPipelineDesc pipeline_descs[kPassCount];
     struct CustomPipelines {
         std::array<nvrhi::GraphicsPipelineHandle, kKindCount> meshes;
+        std::array<nvrhi::GraphicsPipelineHandle, kKindCount> rich_meshes;
         std::array<nvrhi::GraphicsPipelineHandle, 2> shadows;  // solid, and all others
         nvrhi::GraphicsPipelineHandle picture;
     };
@@ -831,8 +840,11 @@ void Renderer::Impl::make_passes() {
          Item::StructuredBuffer_SRV(16),
          Item::Texture_SRV(17),
          Item::Texture_SRV(18),
+         Item::Texture_SRV(19),
          Item::Sampler(1),
          Item::Sampler(2)},
+        {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1),
+         Item::Texture_SRV(2)},
         {Item::VolatileConstantBuffer(0),
          Item::StructuredBuffer_SRV(0),
          Item::StructuredBuffer_SRV(1),
@@ -886,6 +898,7 @@ void Renderer::Impl::make_passes() {
         {},
         {},
         nvrhi::FramebufferDesc().addColorAttachment(hdr),
+        nvrhi::FramebufferDesc().addColorAttachment(hdr),
         nvrhi::FramebufferDesc().setDepthAttachment(
             nvrhi::FramebufferAttachment().setTexture(depth).setReadOnly(true)),
         nvrhi::FramebufferDesc().addColorAttachment(hdr),
@@ -909,6 +922,7 @@ void Renderer::Impl::make_passes() {
         {none, none},
         {none, none},
         {fullscreen, shaders::lighting_frag()},
+        {fullscreen, shaders::skin_frag()},
         {shaders::gbuffer_vert(), shaders::transparent_frag()},
         {fullscreen, shaders::transparent_resolve_frag()},
         {shaders::particle_vert(), shaders::particle_frag()},
@@ -965,6 +979,11 @@ void Renderer::Impl::make_passes() {
             state.blendState.targets[0].srcBlend = nvrhi::BlendFactor::One;
             state.blendState.targets[0].destBlend = nvrhi::BlendFactor::SrcAlpha;
         }
+        if (i == kSkin) {
+            state.blendState.targets[0].blendEnable = true;
+            state.blendState.targets[0].srcBlend = nvrhi::BlendFactor::One;
+            state.blendState.targets[0].destBlend = nvrhi::BlendFactor::One;
+        }
         if (i == kTransparentResolve) {
             state.blendState.targets[0].blendEnable = true;
             state.blendState.targets[0].srcBlend = nvrhi::BlendFactor::One;
@@ -975,9 +994,7 @@ void Renderer::Impl::make_passes() {
         pass.pipeline = rhi->createGraphicsPipeline(desc, info);
         const auto make_kinds = [&](Layer layer) {
             for (const Facing facing : {kFront, kMirrored, kBothSides}) {
-                state.rasterState.cullMode = facing == kBothSides ? nvrhi::RasterCullMode::None
-                                                                  : nvrhi::RasterCullMode::Back;
-                state.rasterState.frontCounterClockwise = facing != kMirrored;
+                set_facing(state.rasterState, facing);
                 pipelines[DrawKind{layer, facing}.index()] =
                     rhi->createGraphicsPipeline(desc, info);
             }
@@ -1011,27 +1028,57 @@ nvrhi::GraphicsPipelineHandle Renderer::Impl::make_custom(nvrhi::GraphicsPipelin
     }
     if (vertex != nullptr) desc.VS = shader(*vertex, nvrhi::ShaderType::Vertex);
     if (pixel != nullptr) desc.PS = shader(*pixel, nvrhi::ShaderType::Pixel);
-    return rhi->createGraphicsPipeline(desc, passes[pass].framebuffer->getFramebufferInfo());
+    nvrhi::IFramebuffer* const target =
+        pass == kGbuffer && is_rich ? rich->gbuffer.Get() : passes[pass].framebuffer.Get();
+    return rhi->createGraphicsPipeline(desc, target->getFramebufferInfo());
+}
+
+void Renderer::Impl::make_rich() {
+    Rich made;
+    made.finish = make_target("finish", nvrhi::Format::RGBA8_UNORM);
+    made.skin_light = make_target("skin light", nvrhi::Format::RGBA16_FLOAT);
+    nvrhi::FramebufferDesc gbuffer = passes[kGbuffer].framebuffer->getDesc();
+    made.gbuffer = rhi->createFramebuffer(gbuffer.addColorAttachment(made.finish));
+    nvrhi::FramebufferDesc lighting = passes[kLighting].framebuffer->getDesc();
+    made.lighting = rhi->createFramebuffer(lighting.addColorAttachment(made.skin_light));
+    for (const Layer layer : {kSolid, kCutout}) {
+        nvrhi::GraphicsPipelineDesc desc = pipeline_descs[kGbuffer];
+        desc.PS = make_shader(
+            layer == kSolid ? shaders::gbuffer_rich_frag() : shaders::gbuffer_rich_cutout_frag(),
+            nvrhi::ShaderType::Pixel);
+        for (const Facing facing : {kFront, kMirrored, kBothSides}) {
+            set_facing(desc.renderState.rasterState, facing);
+            made.pipelines[DrawKind{layer, facing}.index()] =
+                rhi->createGraphicsPipeline(desc, made.gbuffer->getFramebufferInfo());
+        }
+    }
+    nvrhi::GraphicsPipelineDesc desc = pipeline_descs[kLighting];
+    desc.PS = make_shader(shaders::lighting_rich_frag(), nvrhi::ShaderType::Pixel);
+    made.lighting_pipeline = rhi->createGraphicsPipeline(desc, made.lighting->getFramebufferInfo());
+    rich = std::move(made);
 }
 
 nvrhi::IGraphicsPipeline* Renderer::Impl::pipeline(size_t kind, uint32_t index) {
     const std::shared_ptr<const CustomShader>& shader = shown_shaders[index];
-    if (!shader) return pipelines[kind];
-    nvrhi::GraphicsPipelineHandle& made = custom_pipelines[shader].meshes[kind];
-    if (made) return made;
     const Layer layer = static_cast<Layer>(kind / kFacingCount);
+    const bool with_finish = is_rich && layer != kSeeThrough;
+    nvrhi::IGraphicsPipeline* const own =
+        with_finish ? rich->pipelines[kind].Get() : pipelines[kind].Get();
+    if (!shader) return own;
+    CustomPipelines& all = custom_pipelines[shader];
+    nvrhi::GraphicsPipelineHandle& made = with_finish ? all.rich_meshes[kind] : all.meshes[kind];
+    if (made) return made;
     const Facing facing = static_cast<Facing>(kind % kFacingCount);
     const PassIndex pass = layer == kSeeThrough ? kTransparent : kGbuffer;
     nvrhi::GraphicsPipelineDesc desc = pipeline_descs[pass];
-    desc.renderState.rasterState.cullMode =
-        facing == kBothSides ? nvrhi::RasterCullMode::None : nvrhi::RasterCullMode::Back;
-    desc.renderState.rasterState.frontCounterClockwise = facing != kMirrored;
+    set_facing(desc.renderState.rasterState, facing);
     using Stage = CustomShader::Stage;
     constexpr Stage kPixelStages[] = {Stage::kSolid, Stage::kCutout, Stage::kSeeThrough};
+    constexpr Stage kRichStages[] = {Stage::kRichSolid, Stage::kRichCutout};
+    const Stage pixel_stage = with_finish ? kRichStages[layer] : kPixelStages[layer];
     // Both stages are always the game's, because they pass on more than Kiln's own.
-    made =
-        make_custom(desc, pass, &shader->code(Stage::kVertex), &shader->code(kPixelStages[layer]));
-    return made ? made.Get() : pipelines[kind].Get();
+    made = make_custom(desc, pass, &shader->code(Stage::kVertex), &shader->code(pixel_stage));
+    return made ? made.Get() : own;
 }
 
 nvrhi::IGraphicsPipeline* Renderer::Impl::shadow_pipeline(bool solid, uint32_t index) {
@@ -1104,8 +1151,12 @@ void Renderer::Impl::bind() {
          Item::StructuredBuffer_SRV(16, area_light_table.handle),
          Item::Texture_SRV(17, mirror->result()),
          Item::Texture_SRV(18, shafts->result()),
+         Item::Texture_SRV(19, rich ? rich->finish.Get() : no_reflections.Get()),
          Item::Sampler(1, shadow_sampler),
          Item::Sampler(2, sky_maps.sampler())},
+        {Item::ConstantBuffer(0, frame_buffer),
+         Item::Texture_SRV(0, rich ? rich->skin_light.Get() : no_reflections.Get()),
+         Item::Texture_SRV(1, depth), Item::Texture_SRV(2, albedo)},
         {Item::ConstantBuffer(0, frame_buffer),
          Item::StructuredBuffer_SRV(0, vertices),
          Item::StructuredBuffer_SRV(1, instances.handle),
@@ -1326,6 +1377,17 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         const auto found = std::find(shown_shaders.begin(), shown_shaders.end(), material.custom);
         material_shaders.push_back(static_cast<uint32_t>(found - shown_shaders.begin()));
         if (found == shown_shaders.end()) shown_shaders.push_back(material.custom);
+    }
+    is_rich = has_skin = false;
+    for (const RenderScene::Instance& instance : scene.instances) {
+        const TexturedMaterial& material = scene.materials[instance.material];
+        if (material.finish == Finish::kPlain || material.finish_strength <= 0.0f) continue;
+        is_rich = true;
+        has_skin = has_skin || material.finish == Finish::kSkin;
+    }
+    if (is_rich && !rich) {
+        make_rich();
+        replaced = true;
     }
     // Group by kind, shader, mesh, and shadows, so each group becomes one indirect draw.
     using GroupKey = std::tuple<size_t, uint32_t, uint32_t, bool, uint64_t>;
@@ -1554,6 +1616,12 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                         material.layer_materials[2], material.layer_materials[3]),
              glm::uvec4(texture_slot(material.weights),
                         std::min(material.layers.size(), Material::kMaxLayers), 0, 0),
+             glm::vec4(static_cast<float>(material.finish), material.finish_strength,
+                       material.finish == Finish::kSkin ? material.spread
+                       : material.finish == Finish::kCloth
+                           ? std::max(material.finish_roughness, 0.15f)
+                           : material.finish_roughness,
+                       material.finish_tint),
              material.custom_values});
     }
 
@@ -1708,8 +1776,14 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
 nvrhi::GraphicsState Renderer::Impl::pass_state(PassIndex index) const {
     const Pass& pass = passes[index];
     nvrhi::GraphicsState state;
-    state.pipeline = index == kLighting && has_area_lights ? area_lighting_pipeline : pass.pipeline;
+    state.pipeline = pass.pipeline;
     state.framebuffer = pass.framebuffer;
+    if (index == kLighting && has_area_lights) state.pipeline = area_lighting_pipeline;
+    if (index == kLighting && is_rich) {
+        state.pipeline = rich->lighting_pipeline;
+        state.framebuffer = rich->lighting;
+    }
+    if (index == kGbuffer && is_rich) state.framebuffer = rich->gbuffer;
     state.bindings = {pass.bindings};
     if (index == kGbuffer || index == kShadows || index == kTransparent) {
         state.bindings.push_back(texture_table);
@@ -1767,6 +1841,7 @@ void Renderer::Impl::draw_meshes() {
     commands->clearTextureFloat(velocity, nvrhi::AllSubresources, zero);
     commands->clearTextureFloat(hdr, nvrhi::AllSubresources, zero);
     commands->clearDepthStencilTexture(depth, nvrhi::AllSubresources, true, 0.0f, false, 0);
+    if (is_rich) commands->clearTextureFloat(rich->finish, nvrhi::AllSubresources, zero);
 
     const auto draw_solid = [&](uint32_t first) {
         nvrhi::GraphicsState state = pass_state(kGbuffer);
@@ -1947,6 +2022,8 @@ void Renderer::render(const RenderScene& scene) {
         } else if (index == kTransparent || index == kTransparentResolve) {
             if (r.has_transparent() && index == kTransparent) r.draw_transparent();
             if (r.has_transparent() && index == kTransparentResolve) r.draw_fullscreen(index);
+        } else if (index == kSkin) {
+            if (r.has_skin) r.draw_fullscreen(index);
         } else if (r.options.occlusion || (index != kOcclusion && index != kOcclusionBlur)) {
             r.draw_fullscreen(index);
         }

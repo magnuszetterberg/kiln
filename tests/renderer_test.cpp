@@ -214,7 +214,7 @@ TEST_CASE_FIXTURE(Fixture, "UI blends over the scene and leaves the image opaque
 
 TEST_CASE_FIXTURE(Fixture, "timings cover every pass, and unknown targets give a suggestion") {
     renderer->render(scene);
-    CHECK(renderer->timings().size() == 17);
+    CHECK(renderer->timings().size() == 18);
     const auto image = renderer->capture("dept");
     REQUIRE_FALSE(image.ok());
     CHECK(image.error().hint == "did you mean \"depth\"?");
@@ -1795,4 +1795,168 @@ TEST_CASE_FIXTURE(Fixture, "more decals than one set holds") {
         CHECK(hdr.at(static_cast<uint32_t>(place.x), static_cast<uint32_t>(64.0f - place.y), 0) ==
               1.0f);
     }
+}
+
+TEST_CASE_FIXTURE(Fixture, "surfaces with a finish neither gain nor lose energy") {
+    scene.environment = glm::vec3(0.5f);
+    scene.instances.push_back({glm::mat4(1.0f), kSphere, 0});
+    kiln::Material& material = scene.materials[0];
+    material.base_color = glm::vec3(1.0f);
+    using kiln::Finish;
+    for (const Finish finish :
+         {Finish::kClearCoat, Finish::kSkin, Finish::kCloth, Finish::kBrushed}) {
+        for (const float metallic : {0.0f, 1.0f}) {
+            for (const float roughness : {0.1f, 0.5f, 1.0f}) {
+                for (const float strength : {0.5f, 1.0f}) {
+                    CAPTURE(static_cast<int>(finish));
+                    CAPTURE(metallic);
+                    CAPTURE(roughness);
+                    CAPTURE(strength);
+                    material.finish = finish;
+                    material.metallic = metallic;
+                    material.roughness = 0.5f;
+                    material.finish_strength = strength;
+                    material.finish_roughness = roughness;
+                    const kiln::FloatImage hdr = draw("hdr");
+                    float lowest = 1.0f;
+                    float highest = 0.0f;
+                    for (uint32_t y = 0; y < kSize; ++y) {
+                        for (uint32_t x = 0; x < kSize; ++x) {
+                            lowest = std::min(lowest, hdr.at(x, y, 0));
+                            highest = std::max(highest, hdr.at(x, y, 0));
+                        }
+                    }
+                    CHECK(lowest == doctest::Approx(0.5).epsilon(0.02));
+                    CHECK(highest == doctest::Approx(0.5).epsilon(0.02));
+                }
+            }
+        }
+    }
+}
+
+// Light can go both ways, so what reaches the camera from lamps all around is what a lamp at the
+// camera would send all around.
+TEST_CASE_FIXTURE(Fixture, "a finish gives off no more light than it gets from a lamp") {
+    glm::mat4 flat(1.0f);
+    flat[0] *= 20.0f;
+    flat[1] = glm::vec4(0, 0, 1, 0);
+    flat[2] = glm::vec4(0, -20, 0, 0);
+    scene.instances.push_back({flat, kPlane, 0});
+    scene.lights.resize(1);
+    scene.lights[0].light.type = kiln::LightType::kDirectional;
+    scene.lights[0].light.intensity = 1.0f;
+    scene.lights[0].light.shadows = false;
+    kiln::Material& material = scene.materials[0];
+    material.base_color = glm::vec3(1.0f);
+    material.roughness = 0.6f;
+    const auto reflected = [&] {
+        float sum = 0.0f;
+        constexpr int kSteps = 12;
+        for (int i = 0; i < kSteps; ++i) {
+            for (int j = 0; j < kSteps; ++j) {
+                // Evenly spread by the light that reaches the surface.
+                const float sine = std::sqrt((static_cast<float>(i) + 0.5f) / kSteps);
+                const float angle = (static_cast<float>(j) + 0.5f) / kSteps * glm::two_pi<float>();
+                const glm::vec3 to_lamp(sine * std::cos(angle), sine * std::sin(angle),
+                                        std::sqrt(1.0f - sine * sine));
+                scene.lights[0].direction = -to_lamp;
+                sum += draw("hdr").at(kCenter, kCenter, 0) / to_lamp.z;
+            }
+        }
+        return sum / (kSteps * kSteps);
+    };
+    const float plain = reflected();
+    using kiln::Finish;
+    for (const Finish finish :
+         {Finish::kClearCoat, Finish::kSkin, Finish::kCloth, Finish::kBrushed}) {
+        CAPTURE(static_cast<int>(finish));
+        material.finish = finish;
+        material.finish_roughness = 0.4f;
+        // At full strength, highlights are too narrow for this many lamps.
+        material.finish_strength = finish == Finish::kBrushed ? 0.5f : 1.0f;
+        material.metallic = finish == Finish::kBrushed ? 1.0f : 0.0f;
+        const float with_finish = reflected();
+        CHECK(with_finish < plain * 1.05f);
+        CHECK(with_finish > plain * 0.8f);
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "each finish has its own look") {
+    scene.instances.push_back({glm::mat4(1.0f), kSphere, 0});
+    kiln::Light sun;
+    sun.type = kiln::LightType::kDirectional;
+    sun.intensity = 3.0f;
+    scene.lights.push_back({sun, glm::vec3(0.0f), glm::vec3(0, 0, -1)});
+    kiln::Material& material = scene.materials[0];
+    material.base_color = glm::vec3(0.5f);
+    material.roughness = 0.7f;
+    using kiln::Finish;
+    // The sphere has a radius of 0.5, which is 9.5 pixels.
+    constexpr uint32_t kEdge = kCenter + 8;
+    const kiln::FloatImage plain = draw("hdr");
+    CHECK(plain.at(kEdge, kCenter, 0) == doctest::Approx(plain.at(kCenter, kEdge, 0)).epsilon(0.1));
+
+    material.finish = Finish::kClearCoat;
+    material.finish_roughness = 0.2f;
+    const kiln::FloatImage coat = draw("hdr");
+    CHECK(coat.at(kCenter, kCenter, 0) > plain.at(kCenter, kCenter, 0) * 1.5f);
+    CHECK(coat.at(kEdge, kCenter, 0) < plain.at(kEdge, kCenter, 0));
+
+    material.finish = Finish::kCloth;
+    material.finish_roughness = 0.3f;
+    const kiln::FloatImage cloth = draw("hdr");
+    CHECK(cloth.at(kCenter, kCenter, 0) < plain.at(kCenter, kCenter, 0) * 1.02f);
+    CHECK(cloth.at(kEdge, kCenter, 0) > plain.at(kEdge, kCenter, 0) * 1.1f);
+
+    // The scratches run around the sphere, so its highlight is taller than it is wide.
+    material.finish = Finish::kBrushed;
+    material.metallic = 1.0f;
+    material.roughness = 0.5f;
+    const kiln::FloatImage brushed = draw("hdr");
+    CHECK(brushed.at(kCenter, kCenter + 5, 0) > brushed.at(kCenter + 5, kCenter, 0) * 3.0f);
+}
+
+TEST_CASE_FIXTURE(Fixture, "light spreads in skin, and red light the farthest") {
+    // A wall that is lit on its left half.
+    glm::mat4 wall(1.0f);
+    wall[2][2] = 0.01f;
+    scene.instances.push_back({wall, kCube, 0});
+    scene.camera_world[3].z = 1.0f;
+    glm::mat4 shade(1.0f);
+    shade[3] = glm::vec4(0.5f, 0, 1.6f, 1);
+    scene.instances.push_back({shade, kCube, 0});
+    kiln::Light sun;
+    sun.type = kiln::LightType::kDirectional;
+    sun.intensity = 3.0f;
+    scene.lights.push_back({sun, glm::vec3(0.0f), glm::vec3(0, 0, -1)});
+    kiln::Material& material = scene.materials[0];
+    material.base_color = glm::vec3(0.8f);
+    const kiln::FloatImage plain = draw("hdr");
+    REQUIRE(plain.at(kCenter - 20, kCenter, 0) > 0.1f);
+    CHECK(plain.at(kCenter + 3, kCenter, 0) < 0.01f);
+    material.finish = kiln::Finish::kSkin;
+    material.spread = 0.1f;
+    const kiln::FloatImage skin = draw("hdr");
+    CHECK(skin.at(kCenter + 3, kCenter, 0) > 0.01f);
+    CHECK(skin.at(kCenter + 3, kCenter, 0) > skin.at(kCenter + 3, kCenter, 1) * 1.3f);
+    CHECK(skin.at(kCenter + 3, kCenter, 1) > skin.at(kCenter + 3, kCenter, 2));
+    // Far from the shadow, nothing changes.
+    CHECK(skin.at(kCenter - 20, kCenter, 0) ==
+          doctest::Approx(plain.at(kCenter - 20, kCenter, 0)).epsilon(0.03));
+    // Without any of the finish, all is as before.
+    material.finish_strength = 0.0f;
+    CHECK(draw("hdr").at(kCenter + 3, kCenter, 0) < 0.01f);
+}
+
+TEST_CASE_FIXTURE(Fixture, "a game's own shader keeps the finish of its material") {
+    scene.environment = glm::vec3(0.0f);
+    scene.instances.push_back({glm::mat4(1.0f), kSphere, 0});
+    scene.lights.push_back({kiln::Light{}, glm::vec3(0.0f), glm::vec3(0, 0, -1)});
+    scene.lights[0].light.type = kiln::LightType::kDirectional;
+    kiln::TexturedMaterial& material = scene.materials[0];
+    material.roughness = 0.7f;
+    material.finish = kiln::Finish::kClearCoat;
+    const float expected = draw("hdr").at(kCenter, kCenter, 0);
+    material.custom = shader_from("void surface(inout Surface surface, Place at) {}\n");
+    CHECK(draw("hdr").at(kCenter, kCenter, 0) == doctest::Approx(expected));
 }

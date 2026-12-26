@@ -115,6 +115,27 @@ struct Lit {
 Lit light_surface(Surface surface, vec3 surface_normal, vec3 position, float visibility,
                   vec4 screen_light, vec2 pixel) {
     const vec3 view = normalize(frame.camera_position.xyz - position);
+#ifdef RICH
+    const vec3 bounce_color = surface.diffuse_color;
+    const Surface coat = Surface(surface.normal, vec3(0.0), vec3(0.04), surface.roughness);
+    vec3 along = vec3(0.0);
+    vec3 bent_normal = surface.normal;
+    if (finish.kind == kClearCoat) {
+        surface.roughness = finish.detail;
+    } else if (finish.kind == kSkin && finish.strength > 0.0) {
+        // Its color is added when the light has spread, or details of its texture would blur too.
+        surface.diffuse_color = vec3(1.0);
+    } else if (finish.kind == kBrushed) {
+        along = decode_scratches(finish.detail, surface.normal);
+        // Reflections of the surroundings are stretched by bending the normal toward the viewer
+        // (Revie 2011).
+        const vec3 toward = normalize(cross(cross(along, view) + surface.normal * 1e-4, along));
+        bent_normal = normalize(mix(surface.normal, toward, 0.7 * finish.strength));
+    }
+#else
+#define bounce_color surface.diffuse_color
+#define bent_normal surface.normal
+#endif
     const float n_dot_v = clamp(dot(surface.normal, view), 1e-4, 1.0);
     const vec3 specular_share = specular_albedo(surface, n_dot_v);
     const vec3 specular_scale =
@@ -123,7 +144,7 @@ Lit light_surface(Surface surface, vec3 surface_normal, vec3 position, float vis
     const vec3 diffuse_share =
         (1.0 - specular_share) * eon_albedo(surface.diffuse_color, surface.roughness, n_dot_v);
     // Light probes know which part of the sky is visible, and what covers the rest.
-    const vec3 mirrored = reflection_direction(surface.normal, view, surface.roughness);
+    const vec3 mirrored = reflection_direction(bent_normal, view, surface.roughness);
     const ProbeLight nearby =
         probe_light(position, surface_normal, surface.normal, view, mirrored);
     const vec3 reflected = sky_light(sky_reflection, mirrored,
@@ -132,6 +153,29 @@ Lit light_surface(Surface surface, vec3 surface_normal, vec3 position, float vis
                            nearby.reflected * nearby.confidence;
     const vec3 ambient =
         mix(sky_light(sky_diffuse, surface.normal, 0.0), nearby.diffuse, nearby.confidence);
+#ifdef RICH
+    // How much light gets through the layer on top. What it reflects is missing below.
+    float below = 1.0;
+    vec3 fuzz = vec3(0.0);
+    float fuzz_share = 0.0;
+    float coat_share = 0.0;
+    vec4 coat_screen = vec4(0.0);
+    if (finish.kind == kClearCoat) {
+        coat_share = specular_albedo(coat, n_dot_v).r * finish.strength;
+        below = 1.0 - coat_share;
+        coat_screen = screen_light;
+        screen_light = vec4(0.0);
+    } else if (finish.kind == kCloth) {
+        const float brightest =
+            max(max(bounce_color.r, bounce_color.g), max(bounce_color.b, 0.01));
+        fuzz = mix(vec3(1.0), bounce_color / brightest, finish.tint) * finish.strength;
+        fuzz_share = sheen_albedo(finish.detail, n_dot_v);
+        below = 1.0 - fuzz_share * finish.strength;
+    } else if (finish.kind == kBrushed) {
+        // What is on the screen was not looked up along the scratches.
+        screen_light *= 1.0 - finish.strength;
+    }
+#endif
     Lit lit;
     lit.reflectance = specular_share;
     lit.specular = specular_share *
@@ -141,7 +185,26 @@ Lit light_surface(Surface surface, vec3 surface_normal, vec3 position, float vis
     const vec4 around = mirror_light(position, mirrored, surface.roughness);
     lit.specular = mix(lit.specular, specular_share * around.rgb, around.a);
     lit.diffuse = ambient * diffuse_share *
-                  bounced_visibility(visibility, surface.diffuse_color);
+                  bounced_visibility(visibility, bounce_color);
+#ifdef RICH
+    if (below < 1.0) {
+        lit.diffuse *= below;
+        lit.specular *= below;
+        const float seen = specular_visibility(visibility, coat.roughness, n_dot_v);
+        if (finish.kind == kCloth) {
+            lit.specular += fuzz * fuzz_share * ambient * visibility;
+        } else {
+            const vec3 mirror = reflection_direction(coat.normal, view, coat.roughness);
+            const vec3 sharp = sky_light(sky_reflection, mirror,
+                                         coat.roughness * (frame.sky.z - 1.0)) *
+                                   mix(1.0, nearby.sky, nearby.confidence) +
+                               nearby.reflected * nearby.confidence;
+            const vec4 live = mirror_light(position, mirror, coat.roughness);
+            lit.specular += coat_share * mix(coat_screen.rgb + sharp * (1.0 - coat_screen.a) * seen,
+                                             live.rgb, live.a);
+        }
+    }
+#endif
 
     const TileLookup lookup = find_lights(pixel, position);
     for (uint word = 0; word < lookup.words; ++word) {
@@ -182,7 +245,16 @@ Lit light_surface(Surface surface, vec3 surface_normal, vec3 position, float vis
                                              n_dot_v, dot(to_light, view));
 #ifdef AREA_LIGHTS
             if (area) {
-                const vec3 radiance = area_radiance(light, position) * visible;
+                vec3 radiance = area_radiance(light, position) * visible;
+#ifdef RICH
+                if (finish.kind == kClearCoat) {
+                    lit.specular += radiance * coat_share *
+                                    area_shares(light, coat, surface_normal, position,
+                                                reflection_lobe(coat, n_dot_v, view)).specular;
+                }
+                lit.specular += radiance * shares.diffuse * fuzz * fuzz_share;
+                radiance *= below;
+#endif
                 lit.diffuse += radiance * shares.diffuse * kPi * diffuse;
                 lit.specular += radiance * shares.specular * specular_share;
                 continue;
@@ -192,8 +264,25 @@ Lit light_surface(Surface surface, vec3 surface_normal, vec3 position, float vis
             const vec3 half_vector = normalize(to_light + view);
             const float n_dot_h = clamp(dot(surface.normal, half_vector), 0.0, 1.0);
             const float l_dot_h = clamp(dot(to_light, half_vector), 0.0, 1.0);
+#ifdef RICH
+            vec3 shine = ggx_specular(surface, n_dot_l, n_dot_v, n_dot_h, l_dot_h);
+            if (finish.kind == kClearCoat) {
+                lit.specular += color * finish.strength *
+                                ggx_specular(coat, n_dot_l, n_dot_v, n_dot_h, l_dot_h);
+            } else if (finish.kind == kCloth) {
+                lit.specular += color * fuzz * sheen(finish.detail, n_dot_l, n_dot_v, n_dot_h);
+            } else if (finish.kind == kBrushed) {
+                const float alpha = max(surface.roughness * surface.roughness, 0.002);
+                shine = (surface.f0 + (1.0 - surface.f0) * pow(1.0 - l_dot_h, 5.0)) *
+                        stretched_ggx(alpha, 0.95 * finish.strength, along, surface.normal, to_light,
+                                      view, half_vector, n_dot_l, n_dot_v, n_dot_h);
+            }
+            color *= below;
+            lit.specular += color * specular_scale * shine;
+#else
             lit.specular += color * specular_scale *
                             ggx_specular(surface, n_dot_l, n_dot_v, n_dot_h, l_dot_h);
+#endif
             lit.diffuse += color * diffuse;
         }
     }
