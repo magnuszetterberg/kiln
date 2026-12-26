@@ -41,6 +41,20 @@ function test_dominoes_wait_for_the_ball_and_end_before_the_next_set()
     expect(lying(dominoes) == #dominoes, lying(dominoes) .. " of " .. #dominoes .. " fell")
 end
 
+function test_wires_of_the_cradle_go_from_the_rails_to_the_balls()
+    step(2)
+    for i = 0, 4 do
+        local ball = world.find("works_drop_" .. i).world_position
+        for name, side in pairs({a = -1, b = 1}) do
+            local wire = world.find("works_string_" .. i .. "_" .. name)
+            local half = wire:up() * (wire.transform.scale.y / 2)
+            local top, bottom = wire.world_position + half, wire.world_position - half
+            expect(math.abs(top.z - ball.z - side * 1.1) < 0.02 and math.abs(top.y - 3.4) < 0.02, "a wire does not start at its rail")
+            expect((bottom - ball):length() < 0.32, "a wire does not end at its ball")
+        end
+    end
+end
+
 function test_glass_stairs_and_slabs_move_when_the_film_shows_them()
     step(2)
     local pane, balls = list("glass_piece_0_%02d", #shared.pieces), list("flood_ball_%03d", shared.flood)

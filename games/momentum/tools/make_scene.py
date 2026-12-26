@@ -143,11 +143,15 @@ add("works", "cradle", (0, 0, 14), mesh=mesh("cradle"))
 for i in range(5):
     add("works", f"swing_{i}", ((i - 2) * 0.502, 3.4, 14), size=(1, 1, 1))
     entities[f"works_drop_{i}"] = {"parent": f"works_swing_{i}", "transform": {"position": [0, -2.3, 0], "scale": [0.5, 0.5, 0.5]}, "mesh": mesh("ball", "chrome")}
+    entities[f"works_cap_{i}"] = {"parent": f"works_swing_{i}", "transform": {"position": [0, -2.3, 0]}, "mesh": mesh("cradle_cap")}
+    # Two wires in a V, from the rails down to the cap of the ball
     for side in (-1, 1):
-        span = math.hypot(1.1, 2.1)
+        rail, cap = (0, 1.1), (-2.0, 0.022)  # height and distance to the side
+        down, across = rail[0] - cap[0], rail[1] - cap[1]
         entities[f"works_string_{i}_{'ab'[side > 0]}"] = {
             "parent": f"works_swing_{i}",
-            "transform": {"position": [0, -1.05, side * 0.55], "rotation": [round(-side * math.degrees(math.atan2(1.1, 2.1)), 3), 0, 0], "scale": [0.012, round(span, 3), 0.012]},
+            "transform": {"position": [0, round((rail[0] + cap[0]) / 2, 4), round(side * (rail[1] + cap[1]) / 2, 4)],
+                          "rotation": [round(side * math.degrees(math.atan2(across, down)), 3), 0, 0], "scale": [0.012, round(math.hypot(across, down), 3), 0.012]},
             "mesh": mesh("cylinder", "string", casts_shadows=False)}
 entities["works_drop_0"]["mirror"] = {"radius": 0.28, "resolution": 512}
 light("works", "key", (7, 9, 9), (-35, 38, 0), type="area", width=3, height=3, intensity=190, range=40, color=[1, 0.80, 0.58])

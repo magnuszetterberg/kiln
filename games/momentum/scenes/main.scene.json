@@ -610,12 +610,17 @@
       "mesh": {"source": "meshes/ball.glb", "material": "materials/chrome.material.json"},
       "mirror": {"radius": 0.28, "resolution": 512}
     },
+    "works_cap_0": {
+      "parent": "works_swing_0",
+      "transform": {"position": [0, -2.3, 0]},
+      "mesh": {"source": "meshes/cradle_cap.glb"}
+    },
     "works_string_0_a": {
       "parent": "works_swing_0",
       "transform": {
-        "position": [0, -1.05, -0.55],
-        "rotation": [27.646, 0, 0],
-        "scale": [0.012, 2.371, 0.012]
+        "position": [0, -1, -0.561],
+        "rotation": [-28.325, 0, 0],
+        "scale": [0.012, 2.272, 0.012]
       },
       "mesh": {
         "source": "cylinder",
@@ -626,9 +631,9 @@
     "works_string_0_b": {
       "parent": "works_swing_0",
       "transform": {
-        "position": [0, -1.05, 0.55],
-        "rotation": [-27.646, 0, 0],
-        "scale": [0.012, 2.371, 0.012]
+        "position": [0, -1, 0.561],
+        "rotation": [28.325, 0, 0],
+        "scale": [0.012, 2.272, 0.012]
       },
       "mesh": {
         "source": "cylinder",
@@ -644,12 +649,17 @@
       "transform": {"position": [0, -2.3, 0], "scale": [0.5, 0.5, 0.5]},
       "mesh": {"source": "meshes/ball.glb", "material": "materials/chrome.material.json"}
     },
+    "works_cap_1": {
+      "parent": "works_swing_1",
+      "transform": {"position": [0, -2.3, 0]},
+      "mesh": {"source": "meshes/cradle_cap.glb"}
+    },
     "works_string_1_a": {
       "parent": "works_swing_1",
       "transform": {
-        "position": [0, -1.05, -0.55],
-        "rotation": [27.646, 0, 0],
-        "scale": [0.012, 2.371, 0.012]
+        "position": [0, -1, -0.561],
+        "rotation": [-28.325, 0, 0],
+        "scale": [0.012, 2.272, 0.012]
       },
       "mesh": {
         "source": "cylinder",
@@ -660,9 +670,9 @@
     "works_string_1_b": {
       "parent": "works_swing_1",
       "transform": {
-        "position": [0, -1.05, 0.55],
-        "rotation": [-27.646, 0, 0],
-        "scale": [0.012, 2.371, 0.012]
+        "position": [0, -1, 0.561],
+        "rotation": [28.325, 0, 0],
+        "scale": [0.012, 2.272, 0.012]
       },
       "mesh": {
         "source": "cylinder",
@@ -678,12 +688,17 @@
       "transform": {"position": [0, -2.3, 0], "scale": [0.5, 0.5, 0.5]},
       "mesh": {"source": "meshes/ball.glb", "material": "materials/chrome.material.json"}
     },
+    "works_cap_2": {
+      "parent": "works_swing_2",
+      "transform": {"position": [0, -2.3, 0]},
+      "mesh": {"source": "meshes/cradle_cap.glb"}
+    },
     "works_string_2_a": {
       "parent": "works_swing_2",
       "transform": {
-        "position": [0, -1.05, -0.55],
-        "rotation": [27.646, 0, 0],
-        "scale": [0.012, 2.371, 0.012]
+        "position": [0, -1, -0.561],
+        "rotation": [-28.325, 0, 0],
+        "scale": [0.012, 2.272, 0.012]
       },
       "mesh": {
         "source": "cylinder",
@@ -694,9 +709,9 @@
     "works_string_2_b": {
       "parent": "works_swing_2",
       "transform": {
-        "position": [0, -1.05, 0.55],
-        "rotation": [-27.646, 0, 0],
-        "scale": [0.012, 2.371, 0.012]
+        "position": [0, -1, 0.561],
+        "rotation": [28.325, 0, 0],
+        "scale": [0.012, 2.272, 0.012]
       },
       "mesh": {
         "source": "cylinder",
@@ -712,12 +727,17 @@
       "transform": {"position": [0, -2.3, 0], "scale": [0.5, 0.5, 0.5]},
       "mesh": {"source": "meshes/ball.glb", "material": "materials/chrome.material.json"}
     },
+    "works_cap_3": {
+      "parent": "works_swing_3",
+      "transform": {"position": [0, -2.3, 0]},
+      "mesh": {"source": "meshes/cradle_cap.glb"}
+    },
     "works_string_3_a": {
       "parent": "works_swing_3",
       "transform": {
-        "position": [0, -1.05, -0.55],
-        "rotation": [27.646, 0, 0],
-        "scale": [0.012, 2.371, 0.012]
+        "position": [0, -1, -0.561],
+        "rotation": [-28.325, 0, 0],
+        "scale": [0.012, 2.272, 0.012]
       },
       "mesh": {
         "source": "cylinder",
@@ -728,9 +748,9 @@
     "works_string_3_b": {
       "parent": "works_swing_3",
       "transform": {
-        "position": [0, -1.05, 0.55],
-        "rotation": [-27.646, 0, 0],
-        "scale": [0.012, 2.371, 0.012]
+        "position": [0, -1, 0.561],
+        "rotation": [28.325, 0, 0],
+        "scale": [0.012, 2.272, 0.012]
       },
       "mesh": {
         "source": "cylinder",
@@ -746,12 +766,17 @@
       "transform": {"position": [0, -2.3, 0], "scale": [0.5, 0.5, 0.5]},
       "mesh": {"source": "meshes/ball.glb", "material": "materials/chrome.material.json"}
     },
+    "works_cap_4": {
+      "parent": "works_swing_4",
+      "transform": {"position": [0, -2.3, 0]},
+      "mesh": {"source": "meshes/cradle_cap.glb"}
+    },
     "works_string_4_a": {
       "parent": "works_swing_4",
       "transform": {
-        "position": [0, -1.05, -0.55],
-        "rotation": [27.646, 0, 0],
-        "scale": [0.012, 2.371, 0.012]
+        "position": [0, -1, -0.561],
+        "rotation": [-28.325, 0, 0],
+        "scale": [0.012, 2.272, 0.012]
       },
       "mesh": {
         "source": "cylinder",
@@ -762,9 +787,9 @@
     "works_string_4_b": {
       "parent": "works_swing_4",
       "transform": {
-        "position": [0, -1.05, 0.55],
-        "rotation": [-27.646, 0, 0],
-        "scale": [0.012, 2.371, 0.012]
+        "position": [0, -1, 0.561],
+        "rotation": [28.325, 0, 0],
+        "scale": [0.012, 2.272, 0.012]
       },
       "mesh": {
         "source": "cylinder",

@@ -43,7 +43,7 @@ end
 local LOOKS = {
     studio = {sky = "studio_small_09", light = 0.05, turn = 95, exposure = 0.3, ao = 0.8, film = {contrast = 1.12, saturation = 0.9, streaks = 0.45, vignette = 0.45, shadows = {0.95, 0.98, 1.08}}},
     bench = {sky = "machine_shop_01", light = 0.75, turn = 40, exposure = 0.35, ao = 0.7, haze = {0.004, 2.2}, film = {saturation = 1.1, highlights = {1.05, 1.0, 0.92}, shadows = {0.95, 1.0, 1.06}}},
-    works = {sky = "workshop", light = 0.55, turn = 200, exposure = 0.35, ao = 0.7, film = {saturation = 1.08, highlights = {1.02, 1.0, 0.95}, shadows = {0.92, 1.0, 1.08}, streaks = 0.3}},
+    works = {sky = "workshop", light = 0.55, turn = 200, exposure = 0.35, ao = 0.15, film = {saturation = 1.08, highlights = {1.02, 1.0, 0.95}, shadows = {0.92, 1.0, 1.08}, streaks = 0.3}},
     glass = {sky = "small_hangar_01", light = 0.62, turn = 70, exposure = 0.3, ao = 0.8, haze = {0.003, 2.2}, film = {contrast = 1.22, saturation = 1.0, shadows = {0.92, 1.0, 1.08}, streaks = 0.35}},
     forge = {sky = "burnt_warehouse", light = 0.20, turn = 120, exposure = 0.35, ao = 0.9, film = {contrast = 1.15, saturation = 1.1, streaks = 0.5, vignette = 0.45, shadows = {0.9, 1.0, 1.12}}},
     wall = {sky = "machine_shop_02", light = 0.45, turn = 100, exposure = 0.3, ao = 0.9, haze = {0.003, 2.0}, film = {contrast = 1.22, saturation = 0.92, highlights = {1.05, 1.0, 0.93}}},
