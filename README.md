@@ -1,69 +1,88 @@
 # Kiln
 
-A 3D game engine that you use together with an AI agent, such as Claude Code. Games are text files, and one command, `kiln`, does everything. There is no editor window.
+Kiln is a 3D game engine built for AI coding agents. You describe the game you want, and an agent like Claude Code builds it. Scenes, materials and scripts are plain text files, and everything runs through a single command-line tool called `kiln`. There's no editor.
 
-This repository has the engine and seven sample games. To only make games, the archive that `scripts/package` makes for Linux or Windows is easier: it needs no compiler.
+It's written in C++20 and renders with Vulkan. Physics is handled by Jolt, and games are scripted in Lua. It runs on Linux and Windows.
 
-## Build on Windows
+If you just want to make games, download the prebuilt package from the Releases page instead of building from source. Right now it's only available for Linux.
 
-Kiln has been tried on one computer with Windows 11, see `docs/platform-status.md`. Results from others are welcome there.
+## Building on Linux
 
-1. Install:
-   * Visual Studio 2022 or newer, or only its [Build Tools](https://visualstudio.microsoft.com/downloads/#build-tools-for-visual-studio-2022), with "Desktop development with C++". This includes CMake and Ninja
-   * [Python 3](https://www.python.org/downloads/), with "Add python.exe to PATH"
-   * The [Vulkan SDK](https://vulkan.lunarg.com/sdk/home). To build and play, its shader compiler alone is enough: [glslang](https://github.com/KhronosGroup/glslang/releases), with its `bin` folder on the PATH. Without the rest of the SDK, turn off the Vulkan checks before you run the tests: `set KILN_TEST_VALIDATION=0`
-   * [Git](https://git-scm.com/downloads/win), and the newest driver of the graphics card
-2. Open "x64 Native Tools Command Prompt for VS" from the Start menu. The usual developer prompt builds for 32 bits, which does not work
-3. Clone this repository, go into its folder, and then:
-
-```
-scripts\build
-build\local\kiln run --project games\blocks
-build\local\kiln run --project games\momentum
-```
-
-`scripts\package` makes `build\package\kiln-<version>-windows-x64.zip`, which people can use without all of this.
-
-## Build on Linux
-
-On Ubuntu 24.04 or newer:
+You'll need Ubuntu 24.04 or newer, or the equivalent packages on your distro.
 
 ```
 sudo apt install git python3 cmake ninja-build g++ glslang-tools libvulkan1 mesa-vulkan-drivers vulkan-validationlayers libwayland-dev libxkbcommon-dev xorg-dev
 scripts/build
-build/local/kiln run --project games/momentum
 ```
+
+Then try one of the sample games:
+
+```
+build/local/kiln run --project games/rally
+```
+
+## Building on Windows
+
+Install these first:
+
+* Visual Studio 2022 or newer with the "Desktop development with C++" workload. The standalone [Build Tools](https://visualstudio.microsoft.com/downloads/#build-tools-for-visual-studio-2022) work too
+* [Python 3](https://www.python.org/downloads/). Tick "Add python.exe to PATH" in the installer
+* The [Vulkan SDK](https://vulkan.lunarg.com/sdk/home)
+* [Git](https://git-scm.com/downloads/win)
+* An up-to-date graphics driver
+
+Open **x64 Native Tools Command Prompt for VS** from the Start menu, go to the folder where you cloned the repo, and run:
+
+```
+scripts\build
+build\local\kiln run --project games\rally
+```
+
+The regular Developer Command Prompt won't work, because it targets 32-bit.
+
+Windows support is newer and has had a lot less testing than Linux. If something breaks, please open an issue.
 
 ## Sample games
 
-| Name | What it is |
+| Folder | Description |
 |---|---|
-| `blocks` | The smallest one |
-| `rally` | A rally car on gravel, with a co-driver |
-| `drone` | A drone flying at the Golden Gate Bridge |
-| `brawler` | Two players side by side against street gangs |
-| `showcase` | A museum that uses everything Kiln can do |
-| `momentum` | A film with music that plays in the engine |
-| `divide` | A film that compares what Kiln could draw before and what it can draw now |
+| `rally` | Rally driving on gravel, with a co-driver reading pace notes |
+| `drone` | FPV-style drone racing around the Golden Gate Bridge |
+| `brawler` | Side-scrolling beat 'em up with two-player couch co-op |
+| `blocks` | Blocks. The simplest sample, so a good one to read first |
+| `showcase` | A walk-through museum of the engine's features |
+| `momentum` | A 70-second showreel, rendered in real time |
+| `divide` | A split-screen comparison of the renderer before and after its biggest update |
 
-To make a program of one, for example: `build/local/kiln export build/games/rally --project games/rally`
+To turn a game into something you can send to a friend, export it:
 
-## Try other graphics cards
+```
+build/local/kiln export build/games/rally --project games/rally
+```
 
-The card needs a driver with Vulkan 1.3. On Windows, write `build\local\kiln`.
+You get a folder with an executable and everything the game needs. Exports only run on the platform you built them on.
 
-* `kiln benchmark --project games/rally --size 1920x1080` prints the milliseconds of each part of a frame
-* `--gpu <part of the name>` picks a card, if there are several
-* `scripts/test` runs all tests. `KILN_TEST_DEVICE=<part of the name>` picks the card for them
-* While a game runs, F3 shows how long the parts of a frame take, and F11 fills the screen
+## Performance
 
-## More
+You'll need a GPU that supports Vulkan 1.3. When you start a game with `kiln run`, press F3 to see frame timings. F11 toggles fullscreen.
 
-* `docs/building-games.md`: how to make a game
-* `docs/architecture.md`: how the engine works
-* `docs/platform-status.md`: what has been tested where
-* `AGENTS.md`: instructions for agents, and the rules for changes
+To benchmark a game:
+
+```
+build/local/kiln benchmark --project games/rally --size 1920x1080
+```
+
+If you have more than one GPU, add `--gpu` and part of its name, such as `--gpu 1080`.
+
+## Documentation
+
+* [Making games](docs/building-games.md)
+* [Reference](docs/reference.md) for components, commands, file formats and Lua functions
+* [How the engine works](docs/architecture.md)
+* [What's been tested on which platform](docs/platform-status.md)
+
+Want to work on the engine itself? Start with [AGENTS.md](AGENTS.md). It covers the code style and what to do before you commit. `scripts/test` runs the tests.
 
 ## License
 
-[MIT](LICENSE). The software in `third_party` and the pictures, fonts, and recordings of others in `games` have their own licenses, which are next to them or in the README of the game.
+Kiln is released under the [MIT license](LICENSE). Third-party libraries in `third_party` and some of the art, fonts and audio in `games` have their own licenses, which you'll find alongside them.
