@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -38,6 +39,10 @@ public:
 
     // The scene that a script asked for since the last call, or an empty string.
     std::string take_scene_request();
+    // What earlier runs of the game have saved, as an object.
+    void set_saved(Json saved);
+    // Everything that is saved, if a script has changed it since the last call.
+    std::optional<Json> take_saved();
     // Whether a script has ended the game.
     bool quit() const;
 

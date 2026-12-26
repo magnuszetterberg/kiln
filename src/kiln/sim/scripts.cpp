@@ -36,6 +36,8 @@ struct Host {
     std::optional<SceneLoader> loader;
     std::string next_scene;
     bool quit = false;
+    Json saved = Json::object();
+    bool saved_changed = false;
     std::map<uint64_t, int> environments;  // registry references, by packed entity
     std::vector<std::string> log;
     // Only set while a test runs.
@@ -696,6 +698,36 @@ constexpr ScriptFunction kPhysicsFunctions[] = {
      "All entities whose collider touches a sphere", physics_overlap},
 };
 
+int saved_get(lua_State* lua) {
+    const Json& saved = host(lua).saved;
+    const auto found = saved.find(luaL_checkstring(lua, 1));
+    if (found == saved.end()) {
+        lua_pushnil(lua);
+    } else {
+        push_json(lua, *found, false);
+    }
+    return 1;
+}
+int saved_set(lua_State* lua) {
+    const std::string name = luaL_checkstring(lua, 1);
+    luaL_checkany(lua, 2);
+    if (lua_isnil(lua, 2)) {
+        host(lua).saved.erase(name);
+    } else {
+        host(lua).saved[name] = to_json(lua, 2);
+    }
+    host(lua).saved_changed = true;
+    return 0;
+}
+constexpr ScriptFunction kSavedFunctions[] = {
+    {"get", "saved.get(name) -> value or nil",
+     "Read what was saved under this name, also by an earlier run of the game", saved_get},
+    {"set", "saved.set(name, value)",
+     "Keep a number, string, boolean, or table for the next time the game runs. nil removes it. "
+     "Without a window, such as in tests, nothing is kept after the run",
+     saved_set},
+};
+
 Entity check_audio_source(lua_State* lua) {
     const Entity entity = check_entity(lua, 1);
     if (host(lua).world->get<AudioSource>(entity) == nullptr) {
@@ -939,6 +971,7 @@ int open_libraries(lua_State* lua) {
     register_library(lua, "input", kInputFunctions);
     register_library(lua, "physics", kPhysicsFunctions);
     register_library(lua, "audio", kAudioFunctions);
+    register_library(lua, "saved", kSavedFunctions);
     lua_pushcfunction(lua, write_log);
     lua_setglobal(lua, "log");
     lua_newtable(lua);
@@ -1156,6 +1189,15 @@ void Scripts::collide(const Contact& contact, Errors& errors) {
     }
 }
 
+void Scripts::set_saved(Json saved) {
+    impl_->host.saved = std::move(saved);
+}
+
+std::optional<Json> Scripts::take_saved() {
+    if (!std::exchange(impl_->host.saved_changed, false)) return std::nullopt;
+    return impl_->host.saved;
+}
+
 bool Scripts::quit() const {
     return impl_->host.quit;
 }
@@ -1264,6 +1306,7 @@ Json scripting_schema() {
     describe(functions, kInputFunctions);
     describe(functions, kPhysicsFunctions);
     describe(functions, kAudioFunctions);
+    describe(functions, kSavedFunctions);
     describe(functions, kEntityMethods);
     Json test_functions = Json::object();
     describe(test_functions, kTestFunctions);

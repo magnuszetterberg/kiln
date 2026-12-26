@@ -79,6 +79,7 @@ end
 * `math.random` is seeded, so a run can be repeated exactly. Change it with `--seed`
 * `entity:look_at(point)`, `entity:forward()`, `entity:to_world(position)`, and `entity:to_local(position)` save you from calculating with angles. Forward is -Z
 * `world.load_scene("scenes/level2.scene.json")` replaces all entities at the end of the tick. `shared` keeps its values
+* `saved.set("best", 83.2)` keeps a value for the next time the game runs, and `saved.get("best")` reads it. It is stored in `save.json`
 * `world.quit()` ends the game
 
 ## Keyboard and gamepads
@@ -179,7 +180,7 @@ One image cannot be sharp up close on a large landscape. Blend up to 4 materials
 * Red in `layer_weights` shows the first layer, green the second, blue the third, and alpha the fourth. This image covers the mesh once
 * `base_color` and `base_color_texture` of this material tint the result, for example to make some areas darker
 
-For water, use a large `plane` with a dark `base_color`, a `roughness` of about 0.08, and `waves`. Give the `camera` a `far_plane` as large as the view.
+For water, use a large `plane` with a dark `base_color`, a `roughness` of about 0.08, and `waves`. Give the `camera` a `far` as large as the view.
 
 To show a mesh many times, list the places as `[x, y, z, turn, size]` in a `.copies.json` file. Turn and size can be left out:
 

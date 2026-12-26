@@ -6,6 +6,7 @@
 #include <thread>
 
 #include "kiln/audio/mixer.h"
+#include "kiln/core/json.h"
 #include "kiln/core/text.h"
 #include "kiln/platform/window.h"
 #include "kiln/render/presenter.h"
@@ -33,6 +34,16 @@ void run_in_window(Simulation& simulation, const ProjectSettings& settings,
     const auto speakers = Speakers::open(mixer);
     if (!speakers.ok()) log(to_string(speakers.error()));
 
+    const std::filesystem::path save_file = root / "save.json";
+    if (std::filesystem::exists(save_file)) {
+        const Result<JsonDocument> saved = load_json(save_file);
+        if (saved.ok() && saved.value().root.is_object()) {
+            simulation.scripts().set_saved(saved.value().root);
+        } else {
+            log("save.json is damaged, so the game starts without it");
+        }
+    }
+
     AssetCache assets(root);
     std::unique_ptr<Renderer> renderer;
     Window::Size rendered_size;
@@ -54,6 +65,11 @@ void run_in_window(Simulation& simulation, const ProjectSettings& settings,
                        (options.max_ticks > 0 && simulation.tick() >= options.max_ticks);
         }
         for (const std::string& line : simulation.take_log()) log(line);
+        if (const std::optional<Json> saved = simulation.scripts().take_saved()) {
+            if (const auto error = write_file(save_file, saved->dump(2) + "\n")) {
+                log(to_string(*error));
+            }
+        }
         if (!errors.empty()) break;
 
         const Window::Size size = window.value()->size();

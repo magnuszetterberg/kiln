@@ -8,7 +8,7 @@ A feature is done when `scripts/ci` passes on both platforms.
 | Entities, components, and text formats | passes (GCC 13, Clang 18) | unverified on Windows |
 | `kiln` command: new, validate, inspect, format, schema, batch | passes (GCC 13, Clang 18) | unverified on Windows |
 | Renderer (G-buffer, PBR lighting, tonemapping) and `kiln capture` | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
-| Lua scripts, physics, input, `kiln run --headless`, and `kiln test` | passes (GCC 13, Clang 18) | unverified on Windows |
+| Lua scripts, physics, input, saved values, `kiln run --headless`, and `kiln test` | passes (GCC 13, Clang 18) | unverified on Windows |
 | Named actions, prefabs, and changing scenes | passes (GCC 13, Clang 18) | unverified on Windows |
 | Cars, mesh and hull colliders | passes (GCC 13, Clang 18) | unverified on Windows |
 | Characters: text rigs and animations, glTF and FBX skeletons, blending, and events | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |

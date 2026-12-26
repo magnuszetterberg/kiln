@@ -643,3 +643,23 @@ TEST_CASE("a script can end the game") {
     game.run(1);
     CHECK(game.simulation->scripts().quit());
 }
+
+TEST_CASE("scripts can save values for the next run") {
+    Game game(kOneScript, {{"a.lua", R"(
+        function update()
+            if time.tick == 0 then
+                log(saved.get("best"), saved.get("nothing"))
+                saved.set("runs", {1, 2})
+                saved.set("best", nil)
+            end
+        end)"}});
+    game.simulation->scripts().set_saved({{"best", 12.5}});
+    game.run(1);
+    CHECK(game.errors.empty());
+    CHECK(game.log().find("12.5") != std::string::npos);
+    const auto saved = game.simulation->scripts().take_saved();
+    REQUIRE(saved);
+    CHECK(*saved == kiln::Json{{"runs", {1, 2}}});
+    game.run(1);
+    CHECK_FALSE(game.simulation->scripts().take_saved());
+}
