@@ -1,0 +1,116 @@
+{
+ "name": "Neon Fists",
+ "main_scene": "scenes/main.scene.json",
+ "width": 1280,
+ "height": 720,
+ "audio_groups": {
+  "music": 0.5,
+  "effects": 0.9,
+  "voice": 1.0
+ },
+ "actions": {
+  "pause": [
+   "escape",
+   "pad1_start"
+  ],
+  "mute": [
+   "m"
+  ],
+  "join": [
+   "f2",
+   "pad2_start",
+   "pad2_a"
+  ],
+  "k1_x": [
+   "d",
+   "-a"
+  ],
+  "k1_y": [
+   "w",
+   "-s"
+  ],
+  "k1_punch": [
+   "f"
+  ],
+  "k1_kick": [
+   "g"
+  ],
+  "k1_jump": [
+   "h",
+   "space"
+  ],
+  "k1_special": [
+   "r",
+   "t"
+  ],
+  "k2_x": [
+   "right",
+   "-left"
+  ],
+  "k2_y": [
+   "up",
+   "-down"
+  ],
+  "k2_punch": [
+   "j",
+   "numpad_1"
+  ],
+  "k2_kick": [
+   "k",
+   "numpad_2"
+  ],
+  "k2_jump": [
+   "l",
+   "numpad_3",
+   "numpad_0"
+  ],
+  "k2_special": [
+   "i",
+   "numpad_5"
+  ],
+  "g1_x": [
+   "pad1_left_x",
+   "pad1_right",
+   "-pad1_left"
+  ],
+  "g1_y": [
+   "pad1_left_y",
+   "pad1_up",
+   "-pad1_down"
+  ],
+  "g1_punch": [
+   "pad1_x"
+  ],
+  "g1_kick": [
+   "pad1_y"
+  ],
+  "g1_jump": [
+   "pad1_a"
+  ],
+  "g1_special": [
+   "pad1_b"
+  ],
+  "g2_x": [
+   "pad2_left_x",
+   "pad2_right",
+   "-pad2_left"
+  ],
+  "g2_y": [
+   "pad2_left_y",
+   "pad2_up",
+   "-pad2_down"
+  ],
+  "g2_punch": [
+   "pad2_x"
+  ],
+  "g2_kick": [
+   "pad2_y"
+  ],
+  "g2_jump": [
+   "pad2_a"
+  ],
+  "g2_special": [
+   "pad2_b"
+  ]
+ }
+}

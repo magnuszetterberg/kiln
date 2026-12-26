@@ -166,7 +166,7 @@ if(KILN_XVFB)
 endif()
 
 # The sample games are tested through the same command that agents use.
-foreach(game blocks drone rally)
+foreach(game blocks drone rally brawler)
     add_test(NAME game_${game}
         COMMAND kiln_cli test --project ${CMAKE_CURRENT_SOURCE_DIR}/games/${game})
     set_tests_properties(game_${game} PROPERTIES TIMEOUT 120)

@@ -1,0 +1,15 @@
+{
+ "base_color": [
+  0.008,
+  0.008,
+  0.014
+ ],
+ "roughness": 0.9,
+ "tiling": 1,
+ "emissive": [
+  0.55,
+  0.55,
+  0.55
+ ],
+ "emissive_texture": "textures/windows.png"
+}

@@ -1,0 +1,5 @@
+# A first-aid kit.
+# Made by tools/make_city.py. Change it there.
+units("m")
+case = box(0.42, 0.20, 0.30, at=(0, 0, 0.17)) | bevel("sharp", 0.03) | mat("case", color=(0.75, 0.75, 0.75), roughness=0.4)
+cross = union([box(0.18, 0.02, 0.06, at=(0, -0.105, 0.17)), box(0.06, 0.02, 0.18, at=(0, -0.105, 0.17))]) | mat("cross", color=(0.600, 0.030, 0.024), emissive=(1.000, 0.050, 0.040), emissive_strength=1.5, roughness=0.4)

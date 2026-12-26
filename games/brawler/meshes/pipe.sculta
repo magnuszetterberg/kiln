@@ -1,0 +1,5 @@
+# A steel pipe.
+# Made by tools/make_city.py. Change it there.
+units("m")
+pipe_ = cyl(0.022, 0.95, segs=14, at=(0, 0, 0.32)) | mat("steel", color=(0.45, 0.46, 0.48), metallic=0.9, roughness=0.3)
+joint = cyl(0.036, 0.09, segs=8, at=(0, 0, 0.76)) | mat("steel", color=(0.45, 0.46, 0.48), metallic=0.9, roughness=0.3)

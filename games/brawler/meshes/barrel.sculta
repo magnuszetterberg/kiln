@@ -1,0 +1,6 @@
+# An oil drum, which breaks.
+# Made by tools/make_city.py. Change it there.
+units("m")
+drum = cyl(0.29, 0.86, segs=24, at=(0, 0, 0.43)) | mat("drum", color=(0.42, 0.10, 0.02), roughness=0.5, metallic=0.3)
+hoops = torus(0.292, 0.018, segs=24, at=[(0, 0, 0.02), (0, 0, 0.30), (0, 0, 0.58), (0, 0, 0.86)]) | mat("drum", color=(0.42, 0.10, 0.02), roughness=0.5, metallic=0.3)
+mark = pipe(0.294, 0.285, 0.12, segs=24) | move(0, 0, 0.44) | mat("mark", color=(0.7, 0.55, 0.05), roughness=0.5)

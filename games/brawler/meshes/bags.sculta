@@ -1,0 +1,4 @@
+# Garbage bags.
+# Made by tools/make_city.py. Change it there.
+units("m")
+bags = union([icosphere(1, subdiv=2) | deform("noise", amount=0.16, scale=2.4, seed=4) | scale(0.38, 0.34, 0.30) | move(0, 0, 0.26), icosphere(1, subdiv=2) | deform("noise", amount=0.16, scale=2.4, seed=5) | scale(0.32, 0.30, 0.27) | move(0.52, 0.1, 0.23), icosphere(1, subdiv=2) | deform("noise", amount=0.16, scale=2.4, seed=6) | scale(0.30, 0.28, 0.25) | move(0.22, 0.1, 0.62)]) | mat("bag", color=(0.012, 0.012, 0.014), roughness=0.28)

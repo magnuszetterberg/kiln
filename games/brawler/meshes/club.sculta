@@ -1,0 +1,14 @@
+# The Viper Club, where the Baron waits.
+# Made by tools/make_city.py. Change it there.
+units("m")
+steps = union([box(4.6 - i * 0.5, 1.5 - i * 0.4, 0.14, at=(4, -0.7 + i * 0.2, 0.07 + i * 0.14)) for i in range(3)]) | mat("stone", color=(0.10, 0.10, 0.11), roughness=0.4)
+doors = union([box(1.1, 0.12, 2.9, at=(4 + 0.58 * s, -0.08, 1.85)) for s in [-1, 1]]) | mat("door", color=(0.22, 0.01, 0.02), roughness=0.3)
+handles = union([box(0.05, 0.12, 0.9, at=(4 + 0.12 * s, -0.18, 1.8)) for s in [-1, 1]]) | mat("gold", color=(0.9, 0.6, 0.2), metallic=1, roughness=0.25)
+columns = union([cyl(0.24, 4.0, segs=24, at=(4 + 1.7 * s, -0.6, 2.0)) for s in [-1, 1]] + [box(4.6, 1.3, 0.35, at=(4, -0.55, 4.15))]) | mat("marble", color=(0.03, 0.03, 0.04), roughness=0.15)
+rings = union([torus(0.27, 0.03, segs=24, at=(4 + 1.7 * s, -0.6, z)) for s in [-1, 1] for z in [0.8, 1.6, 2.4, 3.2]]) | mat("ring", color=(0.600, 0.048, 0.270), emissive=(1.000, 0.080, 0.450), emissive_strength=7, roughness=0.4)
+snake = tube([(0.9 + i * 0.32, -0.35, 6.55 + 0.75 * sin(i * 0.95)) for i in range(21)], r=0.10, segs=10) | mat("snake", color=(0.072, 0.600, 0.180), emissive=(0.120, 1.000, 0.300), emissive_strength=8, roughness=0.4)
+eye = sphere(0.17, at=(7.42, -0.45, 6.75)) | mat("eye", color=(0.600, 0.030, 0.024), emissive=(1.000, 0.050, 0.040), emissive_strength=14, roughness=0.4)
+club = text3d("VIPER CLUB", height=0.62, depth=0.06) | rot(90, 0, 0) | align(x, center, 4.0) | align(z, center, 4.95) | align(y, center, -1.25) | mat("club", color=(0.600, 0.048, 0.270), emissive=(1.000, 0.080, 0.450), emissive_strength=10, roughness=0.4)
+club_board = box(5.46, 0.16, 1.02, at=(4.0, -1.11, 4.95)) | mat("board", color=(0.015, 0.015, 0.02), roughness=0.5)
+club_tube = union([box(5.30, 0.04, 0.04, at=(4.0, -1.25, 4.95 + 0.44 * s)) for s in [-1, 1]] + [box(0.04, 0.04, 0.88, at=(4.0 + 2.65 * s, -1.25, 4.95)) for s in [-1, 1]]) | mat("club_tube", color=(0.600, 0.048, 0.270), emissive=(1.000, 0.080, 0.450), emissive_strength=7.0, roughness=0.4)
+side = union([box(0.10, 0.10, 6.5, at=(x, -0.12, 4.0)) for x in [0.25, 7.75]]) | mat("side", color=(0.072, 0.132, 0.600), emissive=(0.120, 0.220, 1.000), emissive_strength=7, roughness=0.4)

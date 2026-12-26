@@ -1,0 +1,6 @@
+# A dead end between two houses, with a fence.
+# Made by tools/make_city.py. Change it there.
+units("m")
+posts = union([cyl(0.045, 3.2, segs=10, at=(x, 0.6, 1.6)) for x in [0.1, 2.7, 5.3, 7.9]] + [tube([(0.1, 0.6, z), (7.9, 0.6, z)], r=0.035, segs=8) for z in [0.15, 1.6, 3.15]]) | mat("steel", color=(0.18, 0.18, 0.19), roughness=0.5, metallic=0.6)
+wires_a = union([tube([(0.1 + i * 0.26, 0.6, 0.15), (0.1 + i * 0.26 + 1.5, 0.6, 3.15)], r=0.009, segs=6) for i in range(25)]) | mat("wire", color=(0.20, 0.20, 0.21), roughness=0.5, metallic=0.6)
+wires_b = union([tube([(1.6 + i * 0.26, 0.6, 0.15), (1.6 + i * 0.26 - 1.5, 0.6, 3.15)], r=0.009, segs=6) for i in range(25)]) | mat("wire", color=(0.20, 0.20, 0.21), roughness=0.5, metallic=0.6)

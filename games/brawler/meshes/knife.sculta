@@ -1,0 +1,5 @@
+# A knife.
+# Made by tools/make_city.py. Change it there.
+units("m")
+blade = extrude2d([(-0.018, 0.04), (0.018, 0.04), (0.02, 0.18), (-0.005, 0.27), (-0.018, 0.22)], -0.003, 0.003, plane="xz") | mat("steel", color=(0.8, 0.82, 0.85), metallic=1, roughness=0.15)
+handle = [box(0.03, 0.022, 0.12, at=(0, 0, -0.02))] + [box(0.07, 0.025, 0.014, at=(0, 0, 0.042))] | mat("grip", color=(0.02, 0.02, 0.02), roughness=0.6)

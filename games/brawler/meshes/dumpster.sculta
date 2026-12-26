@@ -1,0 +1,7 @@
+# A garbage container.
+# Made by tools/make_city.py. Change it there.
+units("m")
+bin = extrude2d([(-0.65, 0.15), (0.6, 0.15), (0.75, 1.15), (-0.65, 1.35)], -1.0, 1.0, plane="yz") | rot(0, 0, 180) | bevel("sharp", 0.02) | mat("green", color=(0.03, 0.12, 0.07), roughness=0.5, metallic=0.2)
+lids = union([box(0.94, 1.45, 0.06, at=(0.5 * s, 0.02, 1.32)) | rot(0, 0, 0) for s in [-1, 1]]) | mat("lid", color=(0.03, 0.03, 0.035), roughness=0.7)
+ribs = union([box(0.08, 0.06, 0.95, at=(x, -0.70, 0.65)) for x in [-0.85, -0.3, 0.3, 0.85]]) | mat("green", color=(0.03, 0.12, 0.07), roughness=0.5, metallic=0.2)
+wheels = cyl(0.09, 0.08, segs=12, axis=x, at=[(0.8, 0.5, 0.09), (-0.8, 0.5, 0.09), (0.8, -0.45, 0.09), (-0.8, -0.45, 0.09)]) | mat("rubber", color=(0.02, 0.02, 0.02), roughness=0.9)

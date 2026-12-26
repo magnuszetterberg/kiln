@@ -1,0 +1,11 @@
+{
+ "base_color": [
+  0.7,
+  0.7,
+  0.75
+ ],
+ "roughness": 0.75,
+ "tiling": 2,
+ "base_color_texture": "textures/concrete_wall_006_diff.jpg",
+ "normal_texture": "textures/concrete_wall_006_nor_gl.jpg"
+}

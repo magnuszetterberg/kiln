@@ -1,0 +1,5771 @@
+{
+ "entities": {
+  "sky": {
+   "environment": {
+    "image": "sky.hdr",
+    "rotation": 150,
+    "intensity": 0.16,
+    "color": [
+     0.62,
+     0.55,
+     1
+    ],
+    "sun": false,
+    "occlusion_radius": 0.6
+   }
+  },
+  "haze": {
+   "fog": {
+    "density": 0.012,
+    "falloff": 0.05,
+    "color": [
+     0.75,
+     0.6,
+     1
+    ]
+   }
+  },
+  "moon": {
+   "transform": {
+    "rotation": [
+     -32,
+     205,
+     0
+    ]
+   },
+   "light": {
+    "type": "directional",
+    "color": [
+     0.62,
+     0.72,
+     1
+    ],
+    "intensity": 0.45,
+    "shadows": false
+   }
+  },
+  "fill": {
+   "transform": {
+    "rotation": [
+     -28,
+     -35,
+     0
+    ]
+   },
+   "light": {
+    "type": "directional",
+    "color": [
+     1,
+     0.78,
+     0.72
+    ],
+    "intensity": 2.3,
+    "shadows": false
+   }
+  },
+  "camera": {
+   "transform": {
+    "position": [
+     0,
+     2.7,
+     10.4
+    ],
+    "rotation": [
+     -7,
+     0,
+     0
+    ]
+   },
+   "camera": {
+    "fov": 36,
+    "far": 400,
+    "bloom": 0.09,
+    "exposure": 0.35
+   },
+   "audio_listener": {},
+   "script": {
+    "source": "scripts/camera.lua"
+   }
+  },
+  "house_0": {
+   "transform": {
+    "position": [
+     -24.0,
+     0,
+     -5.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/shop_gym.glb",
+    "max_distance": 60
+   }
+  },
+  "wall_0": {
+   "transform": {
+    "position": [
+     -20.0,
+     5.8,
+     -8.0
+    ],
+    "scale": [
+     8,
+     11.6,
+     6
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/brick.material.json"
+   }
+  },
+  "house_1": {
+   "transform": {
+    "position": [
+     -16.0,
+     0,
+     -5.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/shop_hotel.glb",
+    "max_distance": 60
+   }
+  },
+  "wall_1": {
+   "transform": {
+    "position": [
+     -12.0,
+     7.3,
+     -8.0
+    ],
+    "scale": [
+     8,
+     14.6,
+     6
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   }
+  },
+  "house_2": {
+   "transform": {
+    "position": [
+     -8.0,
+     0,
+     -5.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/shop_noodles.glb",
+    "max_distance": 60
+   }
+  },
+  "wall_2": {
+   "transform": {
+    "position": [
+     -4.0,
+     5.8,
+     -8.0
+    ],
+    "scale": [
+     8,
+     11.6,
+     6
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/brick.material.json"
+   }
+  },
+  "house_3": {
+   "transform": {
+    "position": [
+     0.0,
+     0,
+     -5.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/shop_arcade.glb",
+    "max_distance": 60
+   }
+  },
+  "wall_3": {
+   "transform": {
+    "position": [
+     4.0,
+     5.8,
+     -8.0
+    ],
+    "scale": [
+     8,
+     11.6,
+     6
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   }
+  },
+  "house_4": {
+   "transform": {
+    "position": [
+     8.0,
+     0,
+     -5.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/alley.glb",
+    "max_distance": 60
+   }
+  },
+  "wall_4": {
+   "transform": {
+    "position": [
+     12.0,
+     4.5,
+     -16.0
+    ],
+    "scale": [
+     8,
+     9,
+     1
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/brick.material.json"
+   }
+  },
+  "house_5": {
+   "transform": {
+    "position": [
+     16.0,
+     0,
+     -5.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/shop_pawn.glb",
+    "max_distance": 60
+   }
+  },
+  "wall_5": {
+   "transform": {
+    "position": [
+     20.0,
+     4.3,
+     -8.0
+    ],
+    "scale": [
+     8,
+     8.6,
+     6
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/brick.material.json"
+   }
+  },
+  "house_6": {
+   "transform": {
+    "position": [
+     24.0,
+     0,
+     -5.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/shop_hotel.glb",
+    "max_distance": 60
+   }
+  },
+  "wall_6": {
+   "transform": {
+    "position": [
+     28.0,
+     7.3,
+     -8.0
+    ],
+    "scale": [
+     8,
+     14.6,
+     6
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/concrete.material.json"
+   }
+  },
+  "house_7": {
+   "transform": {
+    "position": [
+     32.0,
+     0,
+     -5.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/shop_gym.glb",
+    "max_distance": 60
+   }
+  },
+  "wall_7": {
+   "transform": {
+    "position": [
+     36.0,
+     5.8,
+     -8.0
+    ],
+    "scale": [
+     8,
+     11.6,
+     6
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/brick.material.json"
+   }
+  },
+  "house_8": {
+   "transform": {
+    "position": [
+     40.0,
+     0,
+     -5.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/shop_noodles.glb",
+    "max_distance": 60
+   }
+  },
+  "wall_8": {
+   "transform": {
+    "position": [
+     44.0,
+     5.8,
+     -8.0
+    ],
+    "scale": [
+     8,
+     11.6,
+     6
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   }
+  },
+  "house_9": {
+   "transform": {
+    "position": [
+     48.0,
+     0,
+     -5.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/alley.glb",
+    "max_distance": 60
+   }
+  },
+  "wall_9": {
+   "transform": {
+    "position": [
+     52.0,
+     4.5,
+     -16.0
+    ],
+    "scale": [
+     8,
+     9,
+     1
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/brick.material.json"
+   }
+  },
+  "house_10": {
+   "transform": {
+    "position": [
+     56.0,
+     0,
+     -5.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/warehouse.glb",
+    "max_distance": 60
+   }
+  },
+  "wall_10": {
+   "transform": {
+    "position": [
+     60.0,
+     4.7,
+     -8.0
+    ],
+    "scale": [
+     8,
+     9.4,
+     6
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/metal.material.json"
+   }
+  },
+  "house_11": {
+   "transform": {
+    "position": [
+     64.0,
+     0,
+     -5.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/warehouse.glb",
+    "max_distance": 60
+   }
+  },
+  "wall_11": {
+   "transform": {
+    "position": [
+     68.0,
+     4.7,
+     -8.0
+    ],
+    "scale": [
+     8,
+     9.4,
+     6
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/metal.material.json"
+   }
+  },
+  "house_12": {
+   "transform": {
+    "position": [
+     72.0,
+     0,
+     -5.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/alley.glb",
+    "max_distance": 60
+   }
+  },
+  "wall_12": {
+   "transform": {
+    "position": [
+     76.0,
+     4.5,
+     -16.0
+    ],
+    "scale": [
+     8,
+     9,
+     1
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/brick.material.json"
+   }
+  },
+  "house_13": {
+   "transform": {
+    "position": [
+     80.0,
+     0,
+     -5.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/shop_arcade.glb",
+    "max_distance": 60
+   }
+  },
+  "wall_13": {
+   "transform": {
+    "position": [
+     84.0,
+     5.8,
+     -8.0
+    ],
+    "scale": [
+     8,
+     11.6,
+     6
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/brick.material.json"
+   }
+  },
+  "house_14": {
+   "transform": {
+    "position": [
+     88.0,
+     0,
+     -5.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/club.glb",
+    "max_distance": 60
+   }
+  },
+  "wall_14": {
+   "transform": {
+    "position": [
+     92.0,
+     5.2,
+     -8.0
+    ],
+    "scale": [
+     8,
+     10.4,
+     6
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   }
+  },
+  "house_15": {
+   "transform": {
+    "position": [
+     96.0,
+     0,
+     -5.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/shop_pawn.glb",
+    "max_distance": 60
+   }
+  },
+  "wall_15": {
+   "transform": {
+    "position": [
+     100.0,
+     4.3,
+     -8.0
+    ],
+    "scale": [
+     8,
+     8.6,
+     6
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/concrete.material.json"
+   }
+  },
+  "house_16": {
+   "transform": {
+    "position": [
+     104.0,
+     0,
+     -5.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/shop_hotel.glb",
+    "max_distance": 60
+   }
+  },
+  "wall_16": {
+   "transform": {
+    "position": [
+     108.0,
+     7.3,
+     -8.0
+    ],
+    "scale": [
+     8,
+     14.6,
+     6
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   }
+  },
+  "glow_0": {
+   "transform": {
+    "position": [
+     -20.6,
+     4.0,
+     -3.5
+    ]
+   },
+   "light": {
+    "type": "point",
+    "color": [
+     1,
+     0.4,
+     0.08
+    ],
+    "intensity": 26,
+    "range": 9,
+    "radius": 0.4,
+    "shadows": false
+   }
+  },
+  "glow_1": {
+   "transform": {
+    "position": [
+     -8.7,
+     6.5,
+     -3.5
+    ]
+   },
+   "light": {
+    "type": "point",
+    "color": [
+     0.1,
+     0.75,
+     1
+    ],
+    "intensity": 26,
+    "range": 9,
+    "radius": 0.4,
+    "shadows": false
+   }
+  },
+  "glow_2": {
+   "transform": {
+    "position": [
+     -3.0,
+     3.6,
+     -3.5
+    ]
+   },
+   "light": {
+    "type": "point",
+    "color": [
+     1,
+     0.7,
+     0.15
+    ],
+    "intensity": 26,
+    "range": 9,
+    "radius": 0.4,
+    "shadows": false
+   }
+  },
+  "glow_3": {
+   "transform": {
+    "position": [
+     -6.0,
+     2.2,
+     -3.5
+    ]
+   },
+   "light": {
+    "type": "point",
+    "color": [
+     1,
+     0.08,
+     0.05
+    ],
+    "intensity": 26,
+    "range": 9,
+    "radius": 0.4,
+    "shadows": false
+   }
+  },
+  "glow_4": {
+   "transform": {
+    "position": [
+     3.6,
+     3.6,
+     -3.5
+    ]
+   },
+   "light": {
+    "type": "point",
+    "color": [
+     1,
+     0.12,
+     0.5
+    ],
+    "intensity": 26,
+    "range": 9,
+    "radius": 0.4,
+    "shadows": false
+   }
+  },
+  "glow_5": {
+   "transform": {
+    "position": [
+     7.2,
+     5.0,
+     -3.5
+    ]
+   },
+   "light": {
+    "type": "point",
+    "color": [
+     0.1,
+     0.75,
+     1
+    ],
+    "intensity": 26,
+    "range": 9,
+    "radius": 0.4,
+    "shadows": false
+   }
+  },
+  "glow_6": {
+   "transform": {
+    "position": [
+     12.0,
+     3.6,
+     -11.0
+    ]
+   },
+   "light": {
+    "type": "point",
+    "color": [
+     1,
+     0.72,
+     0.42
+    ],
+    "intensity": 30,
+    "range": 11,
+    "radius": 0.4,
+    "shadows": false
+   }
+  },
+  "glow_7": {
+   "transform": {
+    "position": [
+     19.0,
+     3.8,
+     -3.5
+    ]
+   },
+   "light": {
+    "type": "point",
+    "color": [
+     0.15,
+     1,
+     0.35
+    ],
+    "intensity": 26,
+    "range": 9,
+    "radius": 0.4,
+    "shadows": false
+   }
+  },
+  "glow_8": {
+   "transform": {
+    "position": [
+     31.3,
+     6.5,
+     -3.5
+    ]
+   },
+   "light": {
+    "type": "point",
+    "color": [
+     0.1,
+     0.75,
+     1
+    ],
+    "intensity": 26,
+    "range": 9,
+    "radius": 0.4,
+    "shadows": false
+   }
+  },
+  "glow_9": {
+   "transform": {
+    "position": [
+     27.0,
+     3.8,
+     -3.5
+    ]
+   },
+   "light": {
+    "type": "point",
+    "color": [
+     0.2,
+     0.3,
+     1
+    ],
+    "intensity": 26,
+    "range": 9,
+    "radius": 0.4,
+    "shadows": false
+   }
+  },
+  "glow_10": {
+   "transform": {
+    "position": [
+     35.4,
+     4.0,
+     -3.5
+    ]
+   },
+   "light": {
+    "type": "point",
+    "color": [
+     1,
+     0.4,
+     0.08
+    ],
+    "intensity": 26,
+    "range": 9,
+    "radius": 0.4,
+    "shadows": false
+   }
+  },
+  "glow_11": {
+   "transform": {
+    "position": [
+     45.0,
+     3.6,
+     -3.5
+    ]
+   },
+   "light": {
+    "type": "point",
+    "color": [
+     1,
+     0.7,
+     0.15
+    ],
+    "intensity": 26,
+    "range": 9,
+    "radius": 0.4,
+    "shadows": false
+   }
+  },
+  "glow_12": {
+   "transform": {
+    "position": [
+     42.0,
+     2.2,
+     -3.5
+    ]
+   },
+   "light": {
+    "type": "point",
+    "color": [
+     1,
+     0.08,
+     0.05
+    ],
+    "intensity": 26,
+    "range": 9,
+    "radius": 0.4,
+    "shadows": false
+   }
+  },
+  "glow_13": {
+   "transform": {
+    "position": [
+     52.0,
+     3.6,
+     -11.0
+    ]
+   },
+   "light": {
+    "type": "point",
+    "color": [
+     1,
+     0.72,
+     0.42
+    ],
+    "intensity": 30,
+    "range": 11,
+    "radius": 0.4,
+    "shadows": false
+   }
+  },
+  "glow_14": {
+   "transform": {
+    "position": [
+     60.0,
+     4.6,
+     -3.5
+    ]
+   },
+   "light": {
+    "type": "point",
+    "color": [
+     1,
+     0.72,
+     0.42
+    ],
+    "intensity": 26,
+    "range": 9,
+    "radius": 0.4,
+    "shadows": false
+   }
+  },
+  "glow_15": {
+   "transform": {
+    "position": [
+     68.0,
+     4.6,
+     -3.5
+    ]
+   },
+   "light": {
+    "type": "point",
+    "color": [
+     1,
+     0.72,
+     0.42
+    ],
+    "intensity": 26,
+    "range": 9,
+    "radius": 0.4,
+    "shadows": false
+   }
+  },
+  "glow_16": {
+   "transform": {
+    "position": [
+     76.0,
+     3.6,
+     -11.0
+    ]
+   },
+   "light": {
+    "type": "point",
+    "color": [
+     1,
+     0.72,
+     0.42
+    ],
+    "intensity": 30,
+    "range": 11,
+    "radius": 0.4,
+    "shadows": false
+   }
+  },
+  "glow_17": {
+   "transform": {
+    "position": [
+     83.6,
+     3.6,
+     -3.5
+    ]
+   },
+   "light": {
+    "type": "point",
+    "color": [
+     1,
+     0.12,
+     0.5
+    ],
+    "intensity": 26,
+    "range": 9,
+    "radius": 0.4,
+    "shadows": false
+   }
+  },
+  "glow_18": {
+   "transform": {
+    "position": [
+     92.0,
+     4.2,
+     -3.5
+    ]
+   },
+   "light": {
+    "type": "point",
+    "color": [
+     1,
+     0.12,
+     0.5
+    ],
+    "intensity": 26,
+    "range": 9,
+    "radius": 0.4,
+    "shadows": false
+   }
+  },
+  "glow_19": {
+   "transform": {
+    "position": [
+     92.0,
+     6.6,
+     -3.5
+    ]
+   },
+   "light": {
+    "type": "point",
+    "color": [
+     0.15,
+     1,
+     0.35
+    ],
+    "intensity": 26,
+    "range": 9,
+    "radius": 0.4,
+    "shadows": false
+   }
+  },
+  "glow_20": {
+   "transform": {
+    "position": [
+     99.0,
+     3.8,
+     -3.5
+    ]
+   },
+   "light": {
+    "type": "point",
+    "color": [
+     0.15,
+     1,
+     0.35
+    ],
+    "intensity": 26,
+    "range": 9,
+    "radius": 0.4,
+    "shadows": false
+   }
+  },
+  "glow_21": {
+   "transform": {
+    "position": [
+     111.3,
+     6.5,
+     -3.5
+    ]
+   },
+   "light": {
+    "type": "point",
+    "color": [
+     0.1,
+     0.75,
+     1
+    ],
+    "intensity": 26,
+    "range": 9,
+    "radius": 0.4,
+    "shadows": false
+   }
+  },
+  "lights": {
+   "script": {
+    "source": "scripts/lights.lua"
+   }
+  },
+  "road_0": {
+   "transform": {
+    "position": [
+     -26,
+     0,
+     3.6
+    ],
+    "scale": [
+     12,
+     1,
+     12
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/street.material.json"
+   }
+  },
+  "road_1": {
+   "transform": {
+    "position": [
+     -14,
+     0,
+     3.6
+    ],
+    "scale": [
+     12,
+     1,
+     12
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/street.material.json"
+   }
+  },
+  "road_2": {
+   "transform": {
+    "position": [
+     -2,
+     0,
+     3.6
+    ],
+    "scale": [
+     12,
+     1,
+     12
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/street.material.json"
+   }
+  },
+  "road_3": {
+   "transform": {
+    "position": [
+     10,
+     0,
+     3.6
+    ],
+    "scale": [
+     12,
+     1,
+     12
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/street.material.json"
+   }
+  },
+  "road_4": {
+   "transform": {
+    "position": [
+     22,
+     0,
+     3.6
+    ],
+    "scale": [
+     12,
+     1,
+     12
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/street.material.json"
+   }
+  },
+  "road_5": {
+   "transform": {
+    "position": [
+     34,
+     0,
+     3.6
+    ],
+    "scale": [
+     12,
+     1,
+     12
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/street.material.json"
+   }
+  },
+  "road_6": {
+   "transform": {
+    "position": [
+     46,
+     0,
+     3.6
+    ],
+    "scale": [
+     12,
+     1,
+     12
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/street.material.json"
+   }
+  },
+  "road_7": {
+   "transform": {
+    "position": [
+     58,
+     0,
+     3.6
+    ],
+    "scale": [
+     12,
+     1,
+     12
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/street.material.json"
+   }
+  },
+  "road_8": {
+   "transform": {
+    "position": [
+     70,
+     0,
+     3.6
+    ],
+    "scale": [
+     12,
+     1,
+     12
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/street.material.json"
+   }
+  },
+  "road_9": {
+   "transform": {
+    "position": [
+     82,
+     0,
+     3.6
+    ],
+    "scale": [
+     12,
+     1,
+     12
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/street.material.json"
+   }
+  },
+  "road_10": {
+   "transform": {
+    "position": [
+     94,
+     0,
+     3.6
+    ],
+    "scale": [
+     12,
+     1,
+     12
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/street.material.json"
+   }
+  },
+  "road_11": {
+   "transform": {
+    "position": [
+     106,
+     0,
+     3.6
+    ],
+    "scale": [
+     12,
+     1,
+     12
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/street.material.json"
+   }
+  },
+  "walk_0": {
+   "transform": {
+    "position": [
+     -30.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_1": {
+   "transform": {
+    "position": [
+     -27.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_2": {
+   "transform": {
+    "position": [
+     -24.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_3": {
+   "transform": {
+    "position": [
+     -21.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_4": {
+   "transform": {
+    "position": [
+     -18.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_5": {
+   "transform": {
+    "position": [
+     -15.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_6": {
+   "transform": {
+    "position": [
+     -12.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_7": {
+   "transform": {
+    "position": [
+     -9.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_8": {
+   "transform": {
+    "position": [
+     -6.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_9": {
+   "transform": {
+    "position": [
+     -3.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_10": {
+   "transform": {
+    "position": [
+     -0.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_11": {
+   "transform": {
+    "position": [
+     2.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_12": {
+   "transform": {
+    "position": [
+     5.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_13": {
+   "transform": {
+    "position": [
+     8.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_14": {
+   "transform": {
+    "position": [
+     11.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_15": {
+   "transform": {
+    "position": [
+     14.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_16": {
+   "transform": {
+    "position": [
+     17.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_17": {
+   "transform": {
+    "position": [
+     20.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_18": {
+   "transform": {
+    "position": [
+     23.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_19": {
+   "transform": {
+    "position": [
+     26.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_20": {
+   "transform": {
+    "position": [
+     29.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_21": {
+   "transform": {
+    "position": [
+     32.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_22": {
+   "transform": {
+    "position": [
+     35.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_23": {
+   "transform": {
+    "position": [
+     38.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_24": {
+   "transform": {
+    "position": [
+     41.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_25": {
+   "transform": {
+    "position": [
+     44.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_26": {
+   "transform": {
+    "position": [
+     47.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_27": {
+   "transform": {
+    "position": [
+     50.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_28": {
+   "transform": {
+    "position": [
+     53.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_29": {
+   "transform": {
+    "position": [
+     56.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_30": {
+   "transform": {
+    "position": [
+     59.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_31": {
+   "transform": {
+    "position": [
+     62.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_32": {
+   "transform": {
+    "position": [
+     65.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_33": {
+   "transform": {
+    "position": [
+     68.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_34": {
+   "transform": {
+    "position": [
+     71.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_35": {
+   "transform": {
+    "position": [
+     74.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_36": {
+   "transform": {
+    "position": [
+     77.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_37": {
+   "transform": {
+    "position": [
+     80.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_38": {
+   "transform": {
+    "position": [
+     83.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_39": {
+   "transform": {
+    "position": [
+     86.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_40": {
+   "transform": {
+    "position": [
+     89.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_41": {
+   "transform": {
+    "position": [
+     92.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_42": {
+   "transform": {
+    "position": [
+     95.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_43": {
+   "transform": {
+    "position": [
+     98.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_44": {
+   "transform": {
+    "position": [
+     101.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_45": {
+   "transform": {
+    "position": [
+     104.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_46": {
+   "transform": {
+    "position": [
+     107.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "walk_47": {
+   "transform": {
+    "position": [
+     110.5,
+     0.006,
+     -3.7
+    ],
+    "scale": [
+     3,
+     1,
+     2.8
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/walk.material.json"
+   }
+  },
+  "curb": {
+   "transform": {
+    "position": [
+     40,
+     0,
+     -2.24
+    ],
+    "scale": [
+     144,
+     0.05,
+     0.16
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/curb.material.json"
+   }
+  },
+  "line_0": {
+   "transform": {
+    "position": [
+     -28.0,
+     0.008,
+     4.6
+    ],
+    "scale": [
+     2.2,
+     1,
+     0.14
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/line.material.json"
+   }
+  },
+  "line_1": {
+   "transform": {
+    "position": [
+     -23.4,
+     0.008,
+     4.6
+    ],
+    "scale": [
+     2.2,
+     1,
+     0.14
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/line.material.json"
+   }
+  },
+  "line_2": {
+   "transform": {
+    "position": [
+     -18.8,
+     0.008,
+     4.6
+    ],
+    "scale": [
+     2.2,
+     1,
+     0.14
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/line.material.json"
+   }
+  },
+  "line_3": {
+   "transform": {
+    "position": [
+     -14.200000000000001,
+     0.008,
+     4.6
+    ],
+    "scale": [
+     2.2,
+     1,
+     0.14
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/line.material.json"
+   }
+  },
+  "line_4": {
+   "transform": {
+    "position": [
+     -9.600000000000001,
+     0.008,
+     4.6
+    ],
+    "scale": [
+     2.2,
+     1,
+     0.14
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/line.material.json"
+   }
+  },
+  "line_5": {
+   "transform": {
+    "position": [
+     -5.0,
+     0.008,
+     4.6
+    ],
+    "scale": [
+     2.2,
+     1,
+     0.14
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/line.material.json"
+   }
+  },
+  "line_6": {
+   "transform": {
+    "position": [
+     -0.40000000000000213,
+     0.008,
+     4.6
+    ],
+    "scale": [
+     2.2,
+     1,
+     0.14
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/line.material.json"
+   }
+  },
+  "line_7": {
+   "transform": {
+    "position": [
+     4.199999999999996,
+     0.008,
+     4.6
+    ],
+    "scale": [
+     2.2,
+     1,
+     0.14
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/line.material.json"
+   }
+  },
+  "line_8": {
+   "transform": {
+    "position": [
+     8.799999999999997,
+     0.008,
+     4.6
+    ],
+    "scale": [
+     2.2,
+     1,
+     0.14
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/line.material.json"
+   }
+  },
+  "line_9": {
+   "transform": {
+    "position": [
+     13.399999999999999,
+     0.008,
+     4.6
+    ],
+    "scale": [
+     2.2,
+     1,
+     0.14
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/line.material.json"
+   }
+  },
+  "line_10": {
+   "transform": {
+    "position": [
+     18.0,
+     0.008,
+     4.6
+    ],
+    "scale": [
+     2.2,
+     1,
+     0.14
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/line.material.json"
+   }
+  },
+  "line_11": {
+   "transform": {
+    "position": [
+     22.599999999999994,
+     0.008,
+     4.6
+    ],
+    "scale": [
+     2.2,
+     1,
+     0.14
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/line.material.json"
+   }
+  },
+  "line_12": {
+   "transform": {
+    "position": [
+     27.199999999999996,
+     0.008,
+     4.6
+    ],
+    "scale": [
+     2.2,
+     1,
+     0.14
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/line.material.json"
+   }
+  },
+  "line_13": {
+   "transform": {
+    "position": [
+     31.799999999999997,
+     0.008,
+     4.6
+    ],
+    "scale": [
+     2.2,
+     1,
+     0.14
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/line.material.json"
+   }
+  },
+  "line_14": {
+   "transform": {
+    "position": [
+     36.39999999999999,
+     0.008,
+     4.6
+    ],
+    "scale": [
+     2.2,
+     1,
+     0.14
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/line.material.json"
+   }
+  },
+  "line_15": {
+   "transform": {
+    "position": [
+     41.0,
+     0.008,
+     4.6
+    ],
+    "scale": [
+     2.2,
+     1,
+     0.14
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/line.material.json"
+   }
+  },
+  "line_16": {
+   "transform": {
+    "position": [
+     45.599999999999994,
+     0.008,
+     4.6
+    ],
+    "scale": [
+     2.2,
+     1,
+     0.14
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/line.material.json"
+   }
+  },
+  "line_17": {
+   "transform": {
+    "position": [
+     50.19999999999999,
+     0.008,
+     4.6
+    ],
+    "scale": [
+     2.2,
+     1,
+     0.14
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/line.material.json"
+   }
+  },
+  "line_18": {
+   "transform": {
+    "position": [
+     54.8,
+     0.008,
+     4.6
+    ],
+    "scale": [
+     2.2,
+     1,
+     0.14
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/line.material.json"
+   }
+  },
+  "line_19": {
+   "transform": {
+    "position": [
+     59.39999999999999,
+     0.008,
+     4.6
+    ],
+    "scale": [
+     2.2,
+     1,
+     0.14
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/line.material.json"
+   }
+  },
+  "line_20": {
+   "transform": {
+    "position": [
+     64.0,
+     0.008,
+     4.6
+    ],
+    "scale": [
+     2.2,
+     1,
+     0.14
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/line.material.json"
+   }
+  },
+  "line_21": {
+   "transform": {
+    "position": [
+     68.6,
+     0.008,
+     4.6
+    ],
+    "scale": [
+     2.2,
+     1,
+     0.14
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/line.material.json"
+   }
+  },
+  "line_22": {
+   "transform": {
+    "position": [
+     73.19999999999999,
+     0.008,
+     4.6
+    ],
+    "scale": [
+     2.2,
+     1,
+     0.14
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/line.material.json"
+   }
+  },
+  "line_23": {
+   "transform": {
+    "position": [
+     77.8,
+     0.008,
+     4.6
+    ],
+    "scale": [
+     2.2,
+     1,
+     0.14
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/line.material.json"
+   }
+  },
+  "line_24": {
+   "transform": {
+    "position": [
+     82.39999999999999,
+     0.008,
+     4.6
+    ],
+    "scale": [
+     2.2,
+     1,
+     0.14
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/line.material.json"
+   }
+  },
+  "line_25": {
+   "transform": {
+    "position": [
+     86.99999999999999,
+     0.008,
+     4.6
+    ],
+    "scale": [
+     2.2,
+     1,
+     0.14
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/line.material.json"
+   }
+  },
+  "line_26": {
+   "transform": {
+    "position": [
+     91.6,
+     0.008,
+     4.6
+    ],
+    "scale": [
+     2.2,
+     1,
+     0.14
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/line.material.json"
+   }
+  },
+  "line_27": {
+   "transform": {
+    "position": [
+     96.19999999999999,
+     0.008,
+     4.6
+    ],
+    "scale": [
+     2.2,
+     1,
+     0.14
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/line.material.json"
+   }
+  },
+  "line_28": {
+   "transform": {
+    "position": [
+     100.79999999999998,
+     0.008,
+     4.6
+    ],
+    "scale": [
+     2.2,
+     1,
+     0.14
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/line.material.json"
+   }
+  },
+  "line_29": {
+   "transform": {
+    "position": [
+     105.39999999999998,
+     0.008,
+     4.6
+    ],
+    "scale": [
+     2.2,
+     1,
+     0.14
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/line.material.json"
+   }
+  },
+  "lamp_0": {
+   "transform": {
+    "position": [
+     -20,
+     0,
+     -4.25
+    ]
+   },
+   "mesh": {
+    "source": "meshes/lamp.glb"
+   }
+  },
+  "lamp_light_0": {
+   "parent": "lamp_0",
+   "transform": {
+    "position": [
+     0,
+     5.85,
+     1.8
+    ],
+    "rotation": [
+     -82,
+     0,
+     0
+    ]
+   },
+   "light": {
+    "type": "spot",
+    "color": [
+     1,
+     0.72,
+     0.42
+    ],
+    "intensity": 900,
+    "range": 13,
+    "inner_angle": 28,
+    "outer_angle": 58,
+    "radius": 0.15
+   }
+  },
+  "lamp_1": {
+   "transform": {
+    "position": [
+     -6,
+     0,
+     -4.25
+    ]
+   },
+   "mesh": {
+    "source": "meshes/lamp.glb"
+   }
+  },
+  "lamp_light_1": {
+   "parent": "lamp_1",
+   "transform": {
+    "position": [
+     0,
+     5.85,
+     1.8
+    ],
+    "rotation": [
+     -82,
+     0,
+     0
+    ]
+   },
+   "light": {
+    "type": "spot",
+    "color": [
+     1,
+     0.72,
+     0.42
+    ],
+    "intensity": 900,
+    "range": 13,
+    "inner_angle": 28,
+    "outer_angle": 58,
+    "radius": 0.15
+   }
+  },
+  "lamp_2": {
+   "transform": {
+    "position": [
+     8,
+     0,
+     -4.25
+    ]
+   },
+   "mesh": {
+    "source": "meshes/lamp.glb"
+   }
+  },
+  "lamp_light_2": {
+   "parent": "lamp_2",
+   "transform": {
+    "position": [
+     0,
+     5.85,
+     1.8
+    ],
+    "rotation": [
+     -82,
+     0,
+     0
+    ]
+   },
+   "light": {
+    "type": "spot",
+    "color": [
+     1,
+     0.72,
+     0.42
+    ],
+    "intensity": 900,
+    "range": 13,
+    "inner_angle": 28,
+    "outer_angle": 58,
+    "radius": 0.15
+   }
+  },
+  "lamp_3": {
+   "transform": {
+    "position": [
+     22,
+     0,
+     -4.25
+    ]
+   },
+   "mesh": {
+    "source": "meshes/lamp.glb"
+   }
+  },
+  "lamp_light_3": {
+   "parent": "lamp_3",
+   "transform": {
+    "position": [
+     0,
+     5.85,
+     1.8
+    ],
+    "rotation": [
+     -82,
+     0,
+     0
+    ]
+   },
+   "light": {
+    "type": "spot",
+    "color": [
+     1,
+     0.72,
+     0.42
+    ],
+    "intensity": 900,
+    "range": 13,
+    "inner_angle": 28,
+    "outer_angle": 58,
+    "radius": 0.15
+   }
+  },
+  "lamp_4": {
+   "transform": {
+    "position": [
+     36,
+     0,
+     -4.25
+    ]
+   },
+   "mesh": {
+    "source": "meshes/lamp.glb"
+   }
+  },
+  "lamp_light_4": {
+   "parent": "lamp_4",
+   "transform": {
+    "position": [
+     0,
+     5.85,
+     1.8
+    ],
+    "rotation": [
+     -82,
+     0,
+     0
+    ]
+   },
+   "light": {
+    "type": "spot",
+    "color": [
+     1,
+     0.72,
+     0.42
+    ],
+    "intensity": 900,
+    "range": 13,
+    "inner_angle": 28,
+    "outer_angle": 58,
+    "radius": 0.15
+   }
+  },
+  "lamp_5": {
+   "transform": {
+    "position": [
+     50,
+     0,
+     -4.25
+    ]
+   },
+   "mesh": {
+    "source": "meshes/lamp.glb"
+   }
+  },
+  "lamp_light_5": {
+   "parent": "lamp_5",
+   "transform": {
+    "position": [
+     0,
+     5.85,
+     1.8
+    ],
+    "rotation": [
+     -82,
+     0,
+     0
+    ]
+   },
+   "light": {
+    "type": "spot",
+    "color": [
+     1,
+     0.72,
+     0.42
+    ],
+    "intensity": 900,
+    "range": 13,
+    "inner_angle": 28,
+    "outer_angle": 58,
+    "radius": 0.15
+   }
+  },
+  "lamp_6": {
+   "transform": {
+    "position": [
+     64,
+     0,
+     -4.25
+    ]
+   },
+   "mesh": {
+    "source": "meshes/lamp.glb"
+   }
+  },
+  "lamp_light_6": {
+   "parent": "lamp_6",
+   "transform": {
+    "position": [
+     0,
+     5.85,
+     1.8
+    ],
+    "rotation": [
+     -82,
+     0,
+     0
+    ]
+   },
+   "light": {
+    "type": "spot",
+    "color": [
+     1,
+     0.72,
+     0.42
+    ],
+    "intensity": 900,
+    "range": 13,
+    "inner_angle": 28,
+    "outer_angle": 58,
+    "radius": 0.15
+   }
+  },
+  "lamp_7": {
+   "transform": {
+    "position": [
+     78,
+     0,
+     -4.25
+    ]
+   },
+   "mesh": {
+    "source": "meshes/lamp.glb"
+   }
+  },
+  "lamp_light_7": {
+   "parent": "lamp_7",
+   "transform": {
+    "position": [
+     0,
+     5.85,
+     1.8
+    ],
+    "rotation": [
+     -82,
+     0,
+     0
+    ]
+   },
+   "light": {
+    "type": "spot",
+    "color": [
+     1,
+     0.72,
+     0.42
+    ],
+    "intensity": 900,
+    "range": 13,
+    "inner_angle": 28,
+    "outer_angle": 58,
+    "radius": 0.15
+   }
+  },
+  "lamp_8": {
+   "transform": {
+    "position": [
+     88,
+     0,
+     -4.25
+    ]
+   },
+   "mesh": {
+    "source": "meshes/lamp.glb"
+   }
+  },
+  "lamp_light_8": {
+   "parent": "lamp_8",
+   "transform": {
+    "position": [
+     0,
+     5.85,
+     1.8
+    ],
+    "rotation": [
+     -82,
+     0,
+     0
+    ]
+   },
+   "light": {
+    "type": "spot",
+    "color": [
+     1,
+     0.72,
+     0.42
+    ],
+    "intensity": 900,
+    "range": 13,
+    "inner_angle": 28,
+    "outer_angle": 58,
+    "radius": 0.15
+   }
+  },
+  "tower_0": {
+   "transform": {
+    "position": [
+     -59.8,
+     11.6,
+     -50.6
+    ],
+    "scale": [
+     9.6,
+     23.1,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_1": {
+   "transform": {
+    "position": [
+     -55.3,
+     17.4,
+     -34.6
+    ],
+    "scale": [
+     11.0,
+     34.8,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_2": {
+   "transform": {
+    "position": [
+     -48.3,
+     11.9,
+     -78.8
+    ],
+    "scale": [
+     8.8,
+     23.8,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_3": {
+   "transform": {
+    "position": [
+     -40.9,
+     20.5,
+     -62.8
+    ],
+    "scale": [
+     6.9,
+     41.1,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_4": {
+   "transform": {
+    "position": [
+     -32.9,
+     17.5,
+     -57.5
+    ],
+    "scale": [
+     10.4,
+     35.0,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_5": {
+   "transform": {
+    "position": [
+     -29.7,
+     18.1,
+     -68.1
+    ],
+    "scale": [
+     9.5,
+     36.1,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_6": {
+   "transform": {
+    "position": [
+     -23.5,
+     12.5,
+     -72.9
+    ],
+    "scale": [
+     8.8,
+     25.0,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_7": {
+   "transform": {
+    "position": [
+     -13.7,
+     18.8,
+     -66.1
+    ],
+    "scale": [
+     11.5,
+     37.6,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_8": {
+   "transform": {
+    "position": [
+     -7.6,
+     13.9,
+     -54.0
+    ],
+    "scale": [
+     11.6,
+     27.8,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_9": {
+   "transform": {
+    "position": [
+     -4.0,
+     21.2,
+     -40.1
+    ],
+    "scale": [
+     7.3,
+     42.4,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_10": {
+   "transform": {
+    "position": [
+     3.7,
+     22.5,
+     -62.2
+    ],
+    "scale": [
+     7.8,
+     45.0,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_11": {
+   "transform": {
+    "position": [
+     9.9,
+     15.6,
+     -49.8
+    ],
+    "scale": [
+     9.5,
+     31.2,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_12": {
+   "transform": {
+    "position": [
+     18.4,
+     16.8,
+     -64.7
+    ],
+    "scale": [
+     11.6,
+     33.5,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_13": {
+   "transform": {
+    "position": [
+     25.2,
+     20.8,
+     -64.2
+    ],
+    "scale": [
+     7.0,
+     41.7,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_14": {
+   "transform": {
+    "position": [
+     31.5,
+     20.9,
+     -74.7
+    ],
+    "scale": [
+     9.4,
+     41.8,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_15": {
+   "transform": {
+    "position": [
+     34.8,
+     18.7,
+     -71.4
+    ],
+    "scale": [
+     9.4,
+     37.4,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_16": {
+   "transform": {
+    "position": [
+     40.7,
+     12.3,
+     -72.4
+    ],
+    "scale": [
+     11.9,
+     24.5,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_17": {
+   "transform": {
+    "position": [
+     50.0,
+     9.3,
+     -52.5
+    ],
+    "scale": [
+     6.9,
+     18.7,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_18": {
+   "transform": {
+    "position": [
+     56.3,
+     12.4,
+     -73.3
+    ],
+    "scale": [
+     6.3,
+     24.8,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_19": {
+   "transform": {
+    "position": [
+     59.8,
+     17.2,
+     -66.3
+    ],
+    "scale": [
+     8.0,
+     34.4,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_20": {
+   "transform": {
+    "position": [
+     69.9,
+     21.2,
+     -56.7
+    ],
+    "scale": [
+     12.0,
+     42.4,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_21": {
+   "transform": {
+    "position": [
+     72.7,
+     12.6,
+     -61.0
+    ],
+    "scale": [
+     6.2,
+     25.3,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_22": {
+   "transform": {
+    "position": [
+     80.4,
+     11.0,
+     -61.5
+    ],
+    "scale": [
+     6.9,
+     21.9,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_23": {
+   "transform": {
+    "position": [
+     88.7,
+     8.6,
+     -48.1
+    ],
+    "scale": [
+     11.8,
+     17.3,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_24": {
+   "transform": {
+    "position": [
+     93.1,
+     21.4,
+     -54.7
+    ],
+    "scale": [
+     9.1,
+     42.9,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_25": {
+   "transform": {
+    "position": [
+     100.4,
+     17.7,
+     -59.2
+    ],
+    "scale": [
+     9.7,
+     35.3,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_26": {
+   "transform": {
+    "position": [
+     106.4,
+     22.1,
+     -53.4
+    ],
+    "scale": [
+     10.3,
+     44.2,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_27": {
+   "transform": {
+    "position": [
+     112.0,
+     11.6,
+     -78.0
+    ],
+    "scale": [
+     9.1,
+     23.1,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_28": {
+   "transform": {
+    "position": [
+     117.2,
+     16.2,
+     -52.7
+    ],
+    "scale": [
+     9.5,
+     32.5,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_29": {
+   "transform": {
+    "position": [
+     126.1,
+     8.3,
+     -62.4
+    ],
+    "scale": [
+     6.4,
+     16.6,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_30": {
+   "transform": {
+    "position": [
+     131.9,
+     17.4,
+     -64.6
+    ],
+    "scale": [
+     8.1,
+     34.8,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_31": {
+   "transform": {
+    "position": [
+     139.4,
+     18.6,
+     -35.0
+    ],
+    "scale": [
+     6.4,
+     37.2,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_32": {
+   "transform": {
+    "position": [
+     146.7,
+     18.1,
+     -45.3
+    ],
+    "scale": [
+     8.7,
+     36.3,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_33": {
+   "transform": {
+    "position": [
+     150.5,
+     16.9,
+     -50.4
+    ],
+    "scale": [
+     7.9,
+     33.8,
+     8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/tower.material.json",
+    "casts_shadows": false
+   }
+  },
+  "prop_0": {
+   "transform": {
+    "position": [
+     -9,
+     0,
+     -3.05
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/coupe.glb"
+   }
+  },
+  "prop_1": {
+   "transform": {
+    "position": [
+     33.5,
+     0,
+     -3.05
+    ],
+    "rotation": [
+     0,
+     180,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/coupe.glb"
+   }
+  },
+  "prop_2": {
+   "transform": {
+    "position": [
+     9.6,
+     0,
+     -4.2
+    ],
+    "rotation": [
+     0,
+     180,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/dumpster.glb"
+   }
+  },
+  "prop_3": {
+   "transform": {
+    "position": [
+     50.5,
+     0,
+     -4.2
+    ],
+    "rotation": [
+     0,
+     180,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/dumpster.glb"
+   }
+  },
+  "prop_4": {
+   "transform": {
+    "position": [
+     75,
+     0,
+     -4.2
+    ],
+    "rotation": [
+     0,
+     180,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/dumpster.glb"
+   }
+  },
+  "prop_5": {
+   "transform": {
+    "position": [
+     11.8,
+     0,
+     -4.4
+    ],
+    "rotation": [
+     0,
+     20,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/bags.glb"
+   }
+  },
+  "prop_6": {
+   "transform": {
+    "position": [
+     13.2,
+     0,
+     -4.3
+    ],
+    "rotation": [
+     0,
+     140,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/bags.glb"
+   }
+  },
+  "prop_7": {
+   "transform": {
+    "position": [
+     53,
+     0,
+     -4.4
+    ],
+    "rotation": [
+     0,
+     60,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/bags.glb"
+   }
+  },
+  "prop_8": {
+   "transform": {
+    "position": [
+     77.5,
+     0,
+     -4.3
+    ],
+    "rotation": [
+     0,
+     200,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/bags.glb"
+   }
+  },
+  "prop_9": {
+   "transform": {
+    "position": [
+     29.4,
+     0,
+     -4.5
+    ],
+    "rotation": [
+     0,
+     90,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/bags.glb"
+   }
+  },
+  "prop_10": {
+   "transform": {
+    "position": [
+     5.6,
+     0,
+     -3.7
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/hydrant.glb"
+   }
+  },
+  "prop_11": {
+   "transform": {
+    "position": [
+     43,
+     0,
+     -3.7
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/hydrant.glb"
+   }
+  },
+  "prop_12": {
+   "transform": {
+    "position": [
+     15.2,
+     0,
+     -4.45
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/vending.glb"
+   }
+  },
+  "prop_13": {
+   "transform": {
+    "position": [
+     47.3,
+     0,
+     -4.45
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/vending.glb"
+   }
+  },
+  "prop_14": {
+   "transform": {
+    "position": [
+     62,
+     0,
+     -4.45
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/vending.glb"
+   }
+  },
+  "tank_1": {
+   "transform": {
+    "position": [
+     4,
+     11.6,
+     -8
+    ],
+    "rotation": [
+     0,
+     10,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/tower.glb"
+   }
+  },
+  "tank_2": {
+   "transform": {
+    "position": [
+     45,
+     11.6,
+     -8
+    ],
+    "rotation": [
+     0,
+     40,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/tower.glb"
+   }
+  },
+  "steam_0": {
+   "transform": {
+    "position": [
+     13.5,
+     0.12,
+     1.4
+    ],
+    "rotation": [
+     90,
+     0,
+     0
+    ]
+   },
+   "particles": {
+    "rate": 7,
+    "life": 3.2,
+    "speed": 0.75,
+    "spread": 14,
+    "size": 0.22,
+    "end_size": 2.6,
+    "opacity": 0.16,
+    "gravity": -0.02,
+    "color": [
+     0.7,
+     0.7,
+     0.75
+    ],
+    "end_color": [
+     0.7,
+     0.7,
+     0.75
+    ]
+   }
+  },
+  "steam_1": {
+   "transform": {
+    "position": [
+     39,
+     0.12,
+     -2.6
+    ],
+    "rotation": [
+     90,
+     0,
+     0
+    ]
+   },
+   "particles": {
+    "rate": 7,
+    "life": 3.2,
+    "speed": 0.75,
+    "spread": 14,
+    "size": 0.22,
+    "end_size": 2.6,
+    "opacity": 0.16,
+    "gravity": -0.02,
+    "color": [
+     0.7,
+     0.7,
+     0.75
+    ],
+    "end_color": [
+     0.7,
+     0.7,
+     0.75
+    ]
+   }
+  },
+  "steam_2": {
+   "transform": {
+    "position": [
+     57.5,
+     0.12,
+     1.2
+    ],
+    "rotation": [
+     90,
+     0,
+     0
+    ]
+   },
+   "particles": {
+    "rate": 7,
+    "life": 3.2,
+    "speed": 0.75,
+    "spread": 14,
+    "size": 0.22,
+    "end_size": 2.6,
+    "opacity": 0.16,
+    "gravity": -0.02,
+    "color": [
+     0.7,
+     0.7,
+     0.75
+    ],
+    "end_color": [
+     0.7,
+     0.7,
+     0.75
+    ]
+   }
+  },
+  "steam_3": {
+   "transform": {
+    "position": [
+     82,
+     0.12,
+     -2.4
+    ],
+    "rotation": [
+     90,
+     0,
+     0
+    ]
+   },
+   "particles": {
+    "rate": 7,
+    "life": 3.2,
+    "speed": 0.75,
+    "spread": 14,
+    "size": 0.22,
+    "end_size": 2.6,
+    "opacity": 0.16,
+    "gravity": -0.02,
+    "color": [
+     0.7,
+     0.7,
+     0.75
+    ],
+    "end_color": [
+     0.7,
+     0.7,
+     0.75
+    ]
+   }
+  },
+  "rain": {
+   "transform": {
+    "position": [
+     0,
+     8.5,
+     1
+    ],
+    "rotation": [
+     -84,
+     0,
+     0
+    ]
+   },
+   "particles": {
+    "look": "spark",
+    "rate": 1500,
+    "life": 1.0,
+    "speed": 9.5,
+    "spread": 2,
+    "radius": 7.5,
+    "size": 0.01,
+    "end_size": 0.01,
+    "stretch": 0.035,
+    "color": [
+     0.55,
+     0.65,
+     0.9
+    ],
+    "end_color": [
+     0.55,
+     0.65,
+     0.9
+    ],
+    "opacity": 0.5,
+    "glow": 1.2
+   }
+  },
+  "ground": {
+   "transform": {
+    "position": [
+     40,
+     -0.5,
+     0
+    ],
+    "scale": [
+     150,
+     1,
+     30
+    ]
+   },
+   "collider": {}
+  },
+  "spark": {
+   "transform": {
+    "position": [
+     0,
+     -5,
+     0
+    ]
+   },
+   "particles": {
+    "look": "spark",
+    "emitting": false,
+    "life": 0.28,
+    "speed": 6.5,
+    "spread": 180,
+    "gravity": 0.8,
+    "drag": 3,
+    "size": 0.045,
+    "end_size": 0.01,
+    "stretch": 0.028,
+    "color": [
+     1,
+     0.75,
+     0.3
+    ],
+    "end_color": [
+     1,
+     0.25,
+     0.05
+    ],
+    "glow": 26,
+    "opacity": 1
+   }
+  },
+  "dust": {
+   "transform": {
+    "position": [
+     0,
+     -5,
+     0
+    ],
+    "rotation": [
+     90,
+     0,
+     0
+    ]
+   },
+   "particles": {
+    "emitting": false,
+    "life": 0.7,
+    "speed": 1.6,
+    "spread": 85,
+    "radius": 0.3,
+    "drag": 3,
+    "gravity": -0.02,
+    "size": 0.25,
+    "end_size": 1.0,
+    "opacity": 0.22,
+    "color": [
+     0.6,
+     0.58,
+     0.6
+    ],
+    "end_color": [
+     0.6,
+     0.58,
+     0.6
+    ]
+   }
+  },
+  "flash": {
+   "transform": {
+    "position": [
+     0,
+     -5,
+     0
+    ]
+   },
+   "light": {
+    "type": "point",
+    "color": [
+     1,
+     0.7,
+     0.35
+    ],
+    "intensity": 0,
+    "range": 5,
+    "shadows": false
+   }
+  },
+  "word_1": {
+   "transform": {
+    "position": [
+     0,
+     -5,
+     0
+    ]
+   }
+  },
+  "word_1_text": {
+   "parent": "word_1",
+   "ui": {
+    "follow": true,
+    "anchor": "bottom",
+    "visible": false
+   },
+   "text": {
+    "value": "",
+    "size": 40,
+    "font": "fonts/Bangers-Regular.ttf",
+    "shadow": 1,
+    "align": "center"
+   }
+  },
+  "word_2": {
+   "transform": {
+    "position": [
+     0,
+     -5,
+     0
+    ]
+   }
+  },
+  "word_2_text": {
+   "parent": "word_2",
+   "ui": {
+    "follow": true,
+    "anchor": "bottom",
+    "visible": false
+   },
+   "text": {
+    "value": "",
+    "size": 40,
+    "font": "fonts/Bangers-Regular.ttf",
+    "shadow": 1,
+    "align": "center"
+   }
+  },
+  "word_3": {
+   "transform": {
+    "position": [
+     0,
+     -5,
+     0
+    ]
+   }
+  },
+  "word_3_text": {
+   "parent": "word_3",
+   "ui": {
+    "follow": true,
+    "anchor": "bottom",
+    "visible": false
+   },
+   "text": {
+    "value": "",
+    "size": 40,
+    "font": "fonts/Bangers-Regular.ttf",
+    "shadow": 1,
+    "align": "center"
+   }
+  },
+  "word_4": {
+   "transform": {
+    "position": [
+     0,
+     -5,
+     0
+    ]
+   }
+  },
+  "word_4_text": {
+   "parent": "word_4",
+   "ui": {
+    "follow": true,
+    "anchor": "bottom",
+    "visible": false
+   },
+   "text": {
+    "value": "",
+    "size": 40,
+    "font": "fonts/Bangers-Regular.ttf",
+    "shadow": 1,
+    "align": "center"
+   }
+  },
+  "word_5": {
+   "transform": {
+    "position": [
+     0,
+     -5,
+     0
+    ]
+   }
+  },
+  "word_5_text": {
+   "parent": "word_5",
+   "ui": {
+    "follow": true,
+    "anchor": "bottom",
+    "visible": false
+   },
+   "text": {
+    "value": "",
+    "size": 40,
+    "font": "fonts/Bangers-Regular.ttf",
+    "shadow": 1,
+    "align": "center"
+   }
+  },
+  "music_menu": {
+   "audio_source": {
+    "clip": "sounds/music_menu.ogg",
+    "loop": true,
+    "play_on_start": false,
+    "group": "music"
+   }
+  },
+  "music_street": {
+   "audio_source": {
+    "clip": "sounds/music_street.ogg",
+    "loop": true,
+    "play_on_start": false,
+    "group": "music"
+   }
+  },
+  "music_boss": {
+   "audio_source": {
+    "clip": "sounds/music_boss.ogg",
+    "loop": true,
+    "play_on_start": false,
+    "group": "music"
+   }
+  },
+  "rain_sound": {
+   "audio_source": {
+    "clip": "sounds/rain.wav",
+    "loop": true,
+    "volume": 0.22,
+    "group": "effects"
+   }
+  },
+  "moves": {
+   "script": {
+    "source": "scripts/moves.lua"
+   }
+  },
+  "fight": {
+   "script": {
+    "source": "scripts/fight.lua"
+   }
+  },
+  "items": {
+   "script": {
+    "source": "scripts/items.lua"
+   }
+  },
+  "effects": {
+   "script": {
+    "source": "scripts/effects.lua"
+   }
+  },
+  "players": {
+   "script": {
+    "source": "scripts/players.lua"
+   }
+  },
+  "enemies": {
+   "script": {
+    "source": "scripts/enemies.lua"
+   }
+  },
+  "game": {
+   "script": {
+    "source": "scripts/game.lua"
+   }
+  },
+  "hud": {
+   "ui": {
+    "fill_x": true,
+    "fill_y": true,
+    "visible": false
+   },
+   "script": {
+    "source": "scripts/hud.lua"
+   }
+  },
+  "top": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "top_left",
+    "x": 0,
+    "y": 0,
+    "height": 190,
+    "fill_x": true
+   },
+   "image": {
+    "source": "images/top.png"
+   }
+  },
+  "p1": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "top_left",
+    "x": 28,
+    "y": 22,
+    "width": 400,
+    "height": 130
+   }
+  },
+  "p1_face_card": {
+   "parent": "p1",
+   "ui": {
+    "anchor": "top_left",
+    "x": 0,
+    "y": 0,
+    "width": 78,
+    "height": 78,
+    "color": [
+     0.1,
+     0.35,
+     1
+    ],
+    "opacity": 1,
+    "corner_radius": 5
+   }
+  },
+  "p1_face": {
+   "parent": "p1_face_card",
+   "ui": {
+    "anchor": "top_left",
+    "x": 3,
+    "y": 3,
+    "width": 72,
+    "height": 72
+   },
+   "image": {
+    "source": "images/face_rico.png"
+   }
+  },
+  "p1_name": {
+   "parent": "p1",
+   "ui": {
+    "anchor": "top_left",
+    "x": 90,
+    "y": 0
+   },
+   "text": {
+    "value": "RICO",
+    "size": 26,
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "font": "fonts/Bangers-Regular.ttf",
+    "align": "left",
+    "shadow": 1.0
+   }
+  },
+  "p1_score": {
+   "parent": "p1",
+   "ui": {
+    "anchor": "top_left",
+    "x": 240,
+    "y": 8
+   },
+   "text": {
+    "value": "000000",
+    "size": 14,
+    "color": [
+     1,
+     0.9,
+     0.5
+    ],
+    "font": "fonts/PressStart2P-Regular.ttf",
+    "align": "left",
+    "shadow": 1.0
+   }
+  },
+  "p1_health_frame": {
+   "parent": "p1",
+   "ui": {
+    "anchor": "top_left",
+    "x": 88,
+    "y": 34,
+    "width": 306,
+    "height": 22,
+    "color": [
+     0.01,
+     0.01,
+     0.02
+    ],
+    "opacity": 0.9,
+    "corner_radius": 3
+   }
+  },
+  "p1_lost": {
+   "parent": "p1_health_frame",
+   "ui": {
+    "anchor": "top_left",
+    "x": 3,
+    "y": 3,
+    "width": 300,
+    "height": 16,
+    "color": [
+     0.9,
+     0.85,
+     0.75
+    ],
+    "opacity": 0.9
+   }
+  },
+  "p1_health": {
+   "parent": "p1_health_frame",
+   "ui": {
+    "anchor": "top_left",
+    "x": 3,
+    "y": 3,
+    "width": 300,
+    "height": 16
+   },
+   "image": {
+    "source": "images/health.png"
+   }
+  },
+  "p1_lives": {
+   "parent": "p1",
+   "ui": {
+    "anchor": "top_left",
+    "x": 90,
+    "y": 64
+   },
+   "text": {
+    "value": "x3",
+    "size": 13,
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "font": "fonts/PressStart2P-Regular.ttf",
+    "align": "left",
+    "shadow": 1.0
+   }
+  },
+  "p1_combo": {
+   "parent": "p1",
+   "ui": {
+    "anchor": "top_left",
+    "x": 0,
+    "y": 92,
+    "visible": false
+   },
+   "text": {
+    "value": "",
+    "size": 38,
+    "color": [
+     1,
+     0.72,
+     0.1
+    ],
+    "font": "fonts/Bangers-Regular.ttf",
+    "align": "left",
+    "shadow": 1.0
+   }
+  },
+  "p2": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "top_right",
+    "x": -28,
+    "y": 22,
+    "width": 400,
+    "height": 130
+   }
+  },
+  "p2_face_card": {
+   "parent": "p2",
+   "ui": {
+    "anchor": "top_left",
+    "x": 0,
+    "y": 0,
+    "width": 78,
+    "height": 78,
+    "color": [
+     1,
+     0.15,
+     0.1
+    ],
+    "opacity": 1,
+    "corner_radius": 5
+   }
+  },
+  "p2_face": {
+   "parent": "p2_face_card",
+   "ui": {
+    "anchor": "top_left",
+    "x": 3,
+    "y": 3,
+    "width": 72,
+    "height": 72
+   },
+   "image": {
+    "source": "images/face_rico.png"
+   }
+  },
+  "p2_name": {
+   "parent": "p2",
+   "ui": {
+    "anchor": "top_left",
+    "x": 90,
+    "y": 0
+   },
+   "text": {
+    "value": "RICO",
+    "size": 26,
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "font": "fonts/Bangers-Regular.ttf",
+    "align": "left",
+    "shadow": 1.0
+   }
+  },
+  "p2_score": {
+   "parent": "p2",
+   "ui": {
+    "anchor": "top_left",
+    "x": 240,
+    "y": 8
+   },
+   "text": {
+    "value": "000000",
+    "size": 14,
+    "color": [
+     1,
+     0.9,
+     0.5
+    ],
+    "font": "fonts/PressStart2P-Regular.ttf",
+    "align": "left",
+    "shadow": 1.0
+   }
+  },
+  "p2_health_frame": {
+   "parent": "p2",
+   "ui": {
+    "anchor": "top_left",
+    "x": 88,
+    "y": 34,
+    "width": 306,
+    "height": 22,
+    "color": [
+     0.01,
+     0.01,
+     0.02
+    ],
+    "opacity": 0.9,
+    "corner_radius": 3
+   }
+  },
+  "p2_lost": {
+   "parent": "p2_health_frame",
+   "ui": {
+    "anchor": "top_left",
+    "x": 3,
+    "y": 3,
+    "width": 300,
+    "height": 16,
+    "color": [
+     0.9,
+     0.85,
+     0.75
+    ],
+    "opacity": 0.9
+   }
+  },
+  "p2_health": {
+   "parent": "p2_health_frame",
+   "ui": {
+    "anchor": "top_left",
+    "x": 3,
+    "y": 3,
+    "width": 300,
+    "height": 16
+   },
+   "image": {
+    "source": "images/health.png"
+   }
+  },
+  "p2_lives": {
+   "parent": "p2",
+   "ui": {
+    "anchor": "top_left",
+    "x": 90,
+    "y": 64
+   },
+   "text": {
+    "value": "x3",
+    "size": 13,
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "font": "fonts/PressStart2P-Regular.ttf",
+    "align": "left",
+    "shadow": 1.0
+   }
+  },
+  "p2_combo": {
+   "parent": "p2",
+   "ui": {
+    "anchor": "top_left",
+    "x": 0,
+    "y": 92,
+    "visible": false
+   },
+   "text": {
+    "value": "",
+    "size": 38,
+    "color": [
+     1,
+     0.72,
+     0.1
+    ],
+    "font": "fonts/Bangers-Regular.ttf",
+    "align": "left",
+    "shadow": 1.0
+   }
+  },
+  "join": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "top_right",
+    "x": -28,
+    "y": 30
+   },
+   "text": {
+    "value": "PLAYER 2: PRESS START OR F2",
+    "size": 12,
+    "color": [
+     0.7,
+     0.85,
+     1
+    ],
+    "font": "fonts/PressStart2P-Regular.ttf",
+    "align": "left",
+    "shadow": 1.0
+   }
+  },
+  "enemy": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "top_left",
+    "x": 28,
+    "y": 156,
+    "width": 300,
+    "height": 60,
+    "visible": false
+   }
+  },
+  "enemy_face_card": {
+   "parent": "enemy",
+   "ui": {
+    "anchor": "top_left",
+    "x": 0,
+    "y": 0,
+    "width": 50,
+    "height": 50,
+    "color": [
+     0.5,
+     0.02,
+     0.05
+    ],
+    "opacity": 1,
+    "corner_radius": 5
+   }
+  },
+  "enemy_face": {
+   "parent": "enemy_face_card",
+   "ui": {
+    "anchor": "top_left",
+    "x": 3,
+    "y": 3,
+    "width": 44,
+    "height": 44
+   },
+   "image": {
+    "source": "images/face_rico.png"
+   }
+  },
+  "enemy_name": {
+   "parent": "enemy",
+   "ui": {
+    "anchor": "top_left",
+    "x": 60,
+    "y": 0
+   },
+   "text": {
+    "value": "",
+    "size": 20,
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "font": "fonts/Bangers-Regular.ttf",
+    "align": "left",
+    "shadow": 1.0
+   }
+  },
+  "enemy_health_frame": {
+   "parent": "enemy",
+   "ui": {
+    "anchor": "top_left",
+    "x": 58,
+    "y": 26,
+    "width": 206,
+    "height": 16,
+    "color": [
+     0.01,
+     0.01,
+     0.02
+    ],
+    "opacity": 0.9,
+    "corner_radius": 3
+   }
+  },
+  "enemy_health": {
+   "parent": "enemy_health_frame",
+   "ui": {
+    "anchor": "top_left",
+    "x": 3,
+    "y": 3,
+    "width": 200,
+    "height": 10
+   },
+   "image": {
+    "source": "images/health.png"
+   }
+  },
+  "boss": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "bottom",
+    "x": 0,
+    "y": -26,
+    "width": 566,
+    "height": 56,
+    "visible": false
+   }
+  },
+  "boss_name": {
+   "parent": "boss",
+   "ui": {
+    "anchor": "top",
+    "x": 0,
+    "y": 0
+   },
+   "text": {
+    "value": "",
+    "size": 28,
+    "color": [
+     1,
+     0.35,
+     0.6
+    ],
+    "font": "fonts/Bangers-Regular.ttf",
+    "align": "center",
+    "shadow": 1.0
+   }
+  },
+  "boss_health_frame": {
+   "parent": "boss",
+   "ui": {
+    "anchor": "top_left",
+    "x": 0,
+    "y": 34,
+    "width": 566,
+    "height": 22,
+    "color": [
+     0.01,
+     0.01,
+     0.02
+    ],
+    "opacity": 0.9,
+    "corner_radius": 3
+   }
+  },
+  "boss_health": {
+   "parent": "boss_health_frame",
+   "ui": {
+    "anchor": "top_left",
+    "x": 3,
+    "y": 3,
+    "width": 560,
+    "height": 16
+   },
+   "image": {
+    "source": "images/boss.png"
+   }
+  },
+  "go": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "right",
+    "x": -50,
+    "y": -40,
+    "width": 150,
+    "height": 150,
+    "visible": false
+   },
+   "image": {
+    "source": "images/go.png"
+   }
+  },
+  "go_text": {
+   "parent": "go",
+   "ui": {
+    "anchor": "top",
+    "x": 0,
+    "y": 118
+   },
+   "text": {
+    "value": "GO!",
+    "size": 44,
+    "color": [
+     1,
+     0.88,
+     0.25
+    ],
+    "font": "fonts/Bangers-Regular.ttf",
+    "align": "center",
+    "shadow": 1.0
+   }
+  },
+  "banner": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "center",
+    "x": 0,
+    "y": -110,
+    "visible": false,
+    "stack": "column",
+    "gap": 10
+   }
+  },
+  "banner_title": {
+   "parent": "banner",
+   "ui": {
+    "anchor": "top_left",
+    "x": 0,
+    "y": 0,
+    "fill_x": true
+   },
+   "text": {
+    "value": "",
+    "size": 72,
+    "color": [
+     1,
+     0.25,
+     0.6
+    ],
+    "font": "fonts/Bangers-Regular.ttf",
+    "align": "center",
+    "shadow": 1.0
+   }
+  },
+  "banner_subtitle": {
+   "parent": "banner",
+   "ui": {
+    "anchor": "top_left",
+    "x": 0,
+    "y": 0,
+    "fill_x": true
+   },
+   "text": {
+    "value": "",
+    "size": 18,
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "font": "fonts/PressStart2P-Regular.ttf",
+    "align": "center",
+    "shadow": 1.0
+   }
+  },
+  "continue": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "center",
+    "x": 0,
+    "y": -30,
+    "visible": false,
+    "stack": "column",
+    "gap": 14
+   }
+  },
+  "continue_title": {
+   "parent": "continue",
+   "ui": {
+    "anchor": "top_left",
+    "x": 0,
+    "y": 0,
+    "fill_x": true
+   },
+   "text": {
+    "value": "CONTINUE?",
+    "size": 64,
+    "color": [
+     1,
+     0.25,
+     0.6
+    ],
+    "font": "fonts/Bangers-Regular.ttf",
+    "align": "center",
+    "shadow": 1.0
+   }
+  },
+  "continue_count": {
+   "parent": "continue",
+   "ui": {
+    "anchor": "top_left",
+    "x": 0,
+    "y": 0,
+    "fill_x": true
+   },
+   "text": {
+    "value": "9",
+    "size": 96,
+    "color": [
+     1,
+     0.85,
+     0.2
+    ],
+    "font": "fonts/Bangers-Regular.ttf",
+    "align": "center",
+    "shadow": 1.0
+   }
+  },
+  "continue_help": {
+   "parent": "continue",
+   "ui": {
+    "anchor": "top_left",
+    "x": 0,
+    "y": 0,
+    "fill_x": true
+   },
+   "text": {
+    "value": "PUNCH TO GO ON",
+    "size": 16,
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "font": "fonts/PressStart2P-Regular.ttf",
+    "align": "center",
+    "shadow": 1.0
+   }
+  },
+  "menu_shade": {
+   "ui": {
+    "fill_x": true,
+    "fill_y": true
+   },
+   "image": {
+    "source": "images/shade.png"
+   }
+  },
+  "menu": {
+   "ui": {
+    "fill_x": true,
+    "fill_y": true
+   },
+   "script": {
+    "source": "scripts/menu.lua"
+   }
+  },
+  "title_glow": {
+   "parent": "menu",
+   "ui": {
+    "anchor": "top_left",
+    "x": 64,
+    "y": 44
+   },
+   "text": {
+    "value": "",
+    "size": 128,
+    "color": [
+     0.1,
+     0.75,
+     1
+    ],
+    "font": "fonts/Bangers-Regular.ttf",
+    "align": "left",
+    "shadow": 1.0
+   }
+  },
+  "title": {
+   "parent": "menu",
+   "ui": {
+    "anchor": "top_left",
+    "x": 60,
+    "y": 40
+   },
+   "text": {
+    "value": "NEON FISTS",
+    "size": 128,
+    "color": [
+     1,
+     0.05,
+     0.32
+    ],
+    "font": "fonts/Bangers-Regular.ttf",
+    "align": "left",
+    "shadow": 1.0
+   }
+  },
+  "tagline": {
+   "parent": "menu",
+   "ui": {
+    "anchor": "top_left",
+    "x": 70,
+    "y": 178
+   },
+   "text": {
+    "value": "A STREET FIGHT FOR ONE OR TWO",
+    "size": 15,
+    "color": [
+     0.55,
+     0.85,
+     1
+    ],
+    "font": "fonts/PressStart2P-Regular.ttf",
+    "align": "left",
+    "shadow": 1.0
+   }
+  },
+  "buttons": {
+   "parent": "menu",
+   "ui": {
+    "anchor": "top_left",
+    "x": 64,
+    "y": 236,
+    "stack": "column",
+    "gap": 9
+   }
+  },
+  "button_one": {
+   "parent": "buttons",
+   "ui": {
+    "anchor": "top_left",
+    "x": 0,
+    "y": 0,
+    "width": 350,
+    "color": [
+     0.02,
+     0.01,
+     0.05
+    ],
+    "opacity": 0.82,
+    "corner_radius": 6,
+    "padding": 11
+   },
+   "text": {
+    "value": "",
+    "size": 27,
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "font": "fonts/Bangers-Regular.ttf",
+    "align": "left",
+    "shadow": 1.0
+   },
+   "button": {
+    "hover_color": [
+     0.75,
+     0.03,
+     0.28
+    ],
+    "pressed_color": [
+     0.3,
+     0.01,
+     0.1
+    ],
+    "selected": true
+   }
+  },
+  "button_two": {
+   "parent": "buttons",
+   "ui": {
+    "anchor": "top_left",
+    "x": 0,
+    "y": 0,
+    "width": 350,
+    "color": [
+     0.02,
+     0.01,
+     0.05
+    ],
+    "opacity": 0.82,
+    "corner_radius": 6,
+    "padding": 11
+   },
+   "text": {
+    "value": "",
+    "size": 27,
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "font": "fonts/Bangers-Regular.ttf",
+    "align": "left",
+    "shadow": 1.0
+   },
+   "button": {
+    "hover_color": [
+     0.75,
+     0.03,
+     0.28
+    ],
+    "pressed_color": [
+     0.3,
+     0.01,
+     0.1
+    ],
+    "selected": false
+   }
+  },
+  "button_hero": {
+   "parent": "buttons",
+   "ui": {
+    "anchor": "top_left",
+    "x": 0,
+    "y": 0,
+    "width": 350,
+    "color": [
+     0.02,
+     0.01,
+     0.05
+    ],
+    "opacity": 0.82,
+    "corner_radius": 6,
+    "padding": 11
+   },
+   "text": {
+    "value": "",
+    "size": 27,
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "font": "fonts/Bangers-Regular.ttf",
+    "align": "left",
+    "shadow": 1.0
+   },
+   "button": {
+    "hover_color": [
+     0.75,
+     0.03,
+     0.28
+    ],
+    "pressed_color": [
+     0.3,
+     0.01,
+     0.1
+    ],
+    "selected": false
+   }
+  },
+  "button_difficulty": {
+   "parent": "buttons",
+   "ui": {
+    "anchor": "top_left",
+    "x": 0,
+    "y": 0,
+    "width": 350,
+    "color": [
+     0.02,
+     0.01,
+     0.05
+    ],
+    "opacity": 0.82,
+    "corner_radius": 6,
+    "padding": 11
+   },
+   "text": {
+    "value": "",
+    "size": 27,
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "font": "fonts/Bangers-Regular.ttf",
+    "align": "left",
+    "shadow": 1.0
+   },
+   "button": {
+    "hover_color": [
+     0.75,
+     0.03,
+     0.28
+    ],
+    "pressed_color": [
+     0.3,
+     0.01,
+     0.1
+    ],
+    "selected": false
+   }
+  },
+  "button_quit": {
+   "parent": "buttons",
+   "ui": {
+    "anchor": "top_left",
+    "x": 0,
+    "y": 0,
+    "width": 350,
+    "color": [
+     0.02,
+     0.01,
+     0.05
+    ],
+    "opacity": 0.82,
+    "corner_radius": 6,
+    "padding": 11
+   },
+   "text": {
+    "value": "",
+    "size": 27,
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "font": "fonts/Bangers-Regular.ttf",
+    "align": "left",
+    "shadow": 1.0
+   },
+   "button": {
+    "hover_color": [
+     0.75,
+     0.03,
+     0.28
+    ],
+    "pressed_color": [
+     0.3,
+     0.01,
+     0.1
+    ],
+    "selected": false
+   }
+  },
+  "best": {
+   "parent": "menu",
+   "ui": {
+    "anchor": "top_right",
+    "x": -40,
+    "y": 60
+   },
+   "text": {
+    "value": "",
+    "size": 16,
+    "color": [
+     1,
+     0.85,
+     0.3
+    ],
+    "font": "fonts/PressStart2P-Regular.ttf",
+    "align": "left",
+    "shadow": 1.0
+   }
+  },
+  "help_card": {
+   "parent": "menu",
+   "ui": {
+    "anchor": "bottom",
+    "x": 0,
+    "y": -20,
+    "color": [
+     0.01,
+     0.005,
+     0.03
+    ],
+    "opacity": 0.75,
+    "corner_radius": 8,
+    "padding": 14
+   }
+  },
+  "help_all": {
+   "parent": "help_card",
+   "ui": {
+    "anchor": "top_left",
+    "x": 0,
+    "y": 0,
+    "stack": "column",
+    "gap": 9
+   }
+  },
+  "help_table": {
+   "parent": "help_all",
+   "ui": {
+    "anchor": "top_left",
+    "x": 0,
+    "y": 0,
+    "stack": "row",
+    "gap": 34
+   }
+  },
+  "help_who": {
+   "parent": "help_table",
+   "ui": {
+    "anchor": "top_left",
+    "x": 0,
+    "y": 0
+   },
+   "text": {
+    "value": "\nPLAYER 1\nPLAYER 2\nGAMEPAD",
+    "size": 15,
+    "color": [
+     0.85,
+     0.88,
+     1
+    ],
+    "font": "",
+    "align": "left",
+    "shadow": 0
+   }
+  },
+  "help_move": {
+   "parent": "help_table",
+   "ui": {
+    "anchor": "top_left",
+    "x": 0,
+    "y": 0
+   },
+   "text": {
+    "value": "MOVE\nW A S D\nARROWS\nSTICK",
+    "size": 15,
+    "color": [
+     0.85,
+     0.88,
+     1
+    ],
+    "font": "",
+    "align": "left",
+    "shadow": 0
+   }
+  },
+  "help_punch": {
+   "parent": "help_table",
+   "ui": {
+    "anchor": "top_left",
+    "x": 0,
+    "y": 0
+   },
+   "text": {
+    "value": "PUNCH\nF\nJ  or  numpad 1\nX",
+    "size": 15,
+    "color": [
+     0.85,
+     0.88,
+     1
+    ],
+    "font": "",
+    "align": "left",
+    "shadow": 0
+   }
+  },
+  "help_kick": {
+   "parent": "help_table",
+   "ui": {
+    "anchor": "top_left",
+    "x": 0,
+    "y": 0
+   },
+   "text": {
+    "value": "KICK\nG\nK  or  numpad 2\nY",
+    "size": 15,
+    "color": [
+     0.85,
+     0.88,
+     1
+    ],
+    "font": "",
+    "align": "left",
+    "shadow": 0
+   }
+  },
+  "help_jump": {
+   "parent": "help_table",
+   "ui": {
+    "anchor": "top_left",
+    "x": 0,
+    "y": 0
+   },
+   "text": {
+    "value": "JUMP\nH\nL  or  numpad 3\nA",
+    "size": 15,
+    "color": [
+     0.85,
+     0.88,
+     1
+    ],
+    "font": "",
+    "align": "left",
+    "shadow": 0
+   }
+  },
+  "help_spin": {
+   "parent": "help_table",
+   "ui": {
+    "anchor": "top_left",
+    "x": 0,
+    "y": 0
+   },
+   "text": {
+    "value": "SPIN\nR\nI  or  numpad 5\nB",
+    "size": 15,
+    "color": [
+     0.85,
+     0.88,
+     1
+    ],
+    "font": "",
+    "align": "left",
+    "shadow": 0
+   }
+  },
+  "help_pause": {
+   "parent": "help_table",
+   "ui": {
+    "anchor": "top_left",
+    "x": 0,
+    "y": 0
+   },
+   "text": {
+    "value": "PAUSE\nESC\nESC\nSTART",
+    "size": 15,
+    "color": [
+     0.85,
+     0.88,
+     1
+    ],
+    "font": "",
+    "align": "left",
+    "shadow": 0
+   }
+  },
+  "help": {
+   "parent": "help_all",
+   "ui": {
+    "anchor": "top_left",
+    "x": 0,
+    "y": 0
+   },
+   "text": {
+    "value": "",
+    "size": 15,
+    "color": [
+     1,
+     0.75,
+     0.35
+    ],
+    "font": "",
+    "align": "left",
+    "shadow": 0
+   }
+  }
+ }
+}

@@ -1,0 +1,13 @@
+# A parked car along X, its side toward -Y.
+# Made by tools/make_city.py. Change it there.
+units("m")
+def sec(w, zb, zt) = [(-w * 0.94, zb), (w * 0.94, zb), (w, zb + 0.12), (w * 1.0, (zb + zt) / 2), (w * 0.95, zt - 0.04), (w * 0.86, zt), (-w * 0.86, zt), (-w * 0.95, zt - 0.04), (-w * 1.0, (zb + zt) / 2), (-w, zb + 0.12)]
+_shell = loft([(-2.45, sec(0.80, 0.34, 0.68)), (-2.30, sec(0.90, 0.26, 0.76)), (-1.0, sec(0.93, 0.24, 0.86)), (-0.6, sec(0.93, 0.24, 0.90)), (1.2, sec(0.94, 0.24, 0.92)), (2.2, sec(0.92, 0.28, 0.92)), (2.42, sec(0.84, 0.38, 0.84))]) | rot(90, 0, 0)
+body = cut(_shell, cyl(0.40, 0.6, segs=24, axis=x, at=[(0.80 * s, k, 0.34) for s in [-1, 1] for k in [1.48, -1.45]])) | rot(0, 0, -90) | mat("paint", color=(0.02, 0.10, 0.20), roughness=0.12, metallic=0.2) | smooth(28)
+cabin = loft([(0.90, [(-1.95, -0.80), (0.75, -0.80), (0.75, 0.80), (-1.95, 0.80)]), (1.30, [(-1.25, -0.62), (-0.05, -0.62), (-0.05, 0.62), (-1.25, 0.62)])]) | mat("glass", color=(0.012, 0.015, 0.02), roughness=0.05)
+roof = box(1.25, 1.26, 0.05, at=(-0.65, 0, 1.31)) | bevel("sharp", 0.02) | mat("paint", color=(0.02, 0.10, 0.20), roughness=0.12, metallic=0.2)
+_tire = pipe(0.34, 0.20, 0.22, segs=28) | rot(90, 0, 0) | move(1.48, -0.82, 0.34)
+tires = union([_tire, _tire | move(0, 1.64, 0), _tire | move(-2.93, 0, 0), _tire | move(-2.93, 1.64, 0)]) | mat("rubber", color=(0.02, 0.02, 0.02), roughness=0.9)
+rims = union([cyl(0.20, 0.16, segs=20, axis=y, at=(j, k, 0.34)) for j in [1.48, -1.45] for k in [-0.82, 0.82]]) | mat("chrome", color=(0.75, 0.75, 0.78), metallic=1, roughness=0.15)
+bumpers = union([box(0.14, 1.75, 0.14, at=(x, 0, 0.45)) for x in [2.44, -2.44]]) | mat("chrome", color=(0.75, 0.75, 0.78), metallic=1, roughness=0.15)
+rear = union([box(0.05, 0.45, 0.12, at=(-2.44, 0.58 * s, 0.70)) for s in [-1, 1]]) | mat("rear", color=(0.600, 0.030, 0.024), emissive=(1.000, 0.050, 0.040), emissive_strength=1.5, roughness=0.4)

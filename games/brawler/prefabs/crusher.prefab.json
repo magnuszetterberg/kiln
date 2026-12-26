@@ -1,0 +1,76 @@
+{
+ "entities": {
+  "body": {
+   "mesh": {
+    "source": "meshes/crusher.glb",
+    "rig": "fighter.rig.json"
+   },
+   "animator": {
+    "animation": "animations/idle.animation.json"
+   }
+  },
+  "hand": {
+   "parent": "body",
+   "bone_attachment": {
+    "bone": "hand_r"
+   }
+  },
+  "bat": {
+   "parent": "hand",
+   "transform": {
+    "position": [
+     0.07,
+     0,
+     0
+    ],
+    "rotation": [
+     -20,
+     0,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/bat.glb",
+    "max_distance": 0.001
+   }
+  },
+  "pipe": {
+   "parent": "hand",
+   "transform": {
+    "position": [
+     0.07,
+     0,
+     0
+    ],
+    "rotation": [
+     -20,
+     0,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/pipe.glb",
+    "max_distance": 0.001
+   }
+  },
+  "knife": {
+   "parent": "hand",
+   "transform": {
+    "position": [
+     0.07,
+     0,
+     0
+    ],
+    "rotation": [
+     -20,
+     0,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/knife.glb",
+    "max_distance": 0.001
+   }
+  }
+ }
+}
