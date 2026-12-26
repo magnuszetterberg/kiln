@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <functional>
 #include <glm/gtc/matrix_transform.hpp>
 #include <map>
 #include <memory>
@@ -236,6 +237,24 @@ void append_bytes(std::string& bytes, const T& value) {
     bytes.append(reinterpret_cast<const char*>(&value), sizeof(T));
 }
 
+// Turns depth from a target with its near plane at 1 into meters. 0 stays, as nothing is there.
+Result<Image> in_meters(Result<Image> depth, const std::function<float(float)>& distance) {
+    if (!depth.ok()) return depth;
+    depth.value().format = nvrhi::Format::R32_FLOAT;
+    std::vector<std::byte>& pixels = depth.value().pixels;
+    for (size_t offset = 0; offset < pixels.size(); offset += sizeof(float)) {
+        float value = 0.0f;
+        std::memcpy(&value, &pixels[offset], sizeof(value));
+        if (value > 0.0f) value = distance(value);
+        std::memcpy(&pixels[offset], &value, sizeof(value));
+    }
+    return depth;
+}
+
+float perspective_distance(float depth, float near_plane, float far_plane) {
+    return near_plane * far_plane / (near_plane + depth * (far_plane - near_plane));
+}
+
 }  // namespace
 
 struct Renderer::Impl {
@@ -362,6 +381,7 @@ struct Renderer::Impl {
     std::unique_ptr<ProbeField> probes;
     uint64_t mesh_version = 0;  // counts the uploads
     uint32_t shadow_view_count = 0;
+    std::vector<ShadowView> shown_shadows;  // of the last frame
     GrowingBuffer draws;
     GrowingBuffer sprites{structured_buffer("particles", sizeof(GpuSprite)), {}};
     uint32_t sprite_count = 0;
@@ -1272,6 +1292,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     replaced = sprites.upload(rhi, commands, gpu_sprites) || replaced;
     replaced = quads.upload(rhi, commands, scene.ui) || replaced;
     replaced = shadow_views.upload(rhi, commands, shadows.views) || replaced;
+    shown_shadows = std::move(shadows.views);
     if (shadow_view_count > shadow_framebuffers.size()) {
         make_shadow_maps(shadow_view_count);
         replaced = true;
@@ -1533,7 +1554,7 @@ nvrhi::ITexture* Renderer::final_image() const {
 }
 
 std::vector<std::string> Renderer::target_names() {
-    return {"final", "hdr", "albedo", "normal", "occlusion", "velocity", "depth"};
+    return {"final", "hdr", "albedo", "normal", "occlusion", "velocity", "depth", "shadow_0"};
 }
 
 Result<Image> Renderer::capture(const std::string& target) {
@@ -1544,25 +1565,27 @@ Result<Image> Renderer::capture(const std::string& target) {
     if (target == "occlusion") return r.gpu.read_texture(r.occlusion);
     if (target == "velocity") return r.gpu.read_texture(r.velocity);
     if (target == "normal") return r.gpu.read_texture(r.normal);
-    if (target != "depth") {
-        return Error{"there is no render target \"" + target + "\"",
-                     suggest(target, target_names())};
+    if (target == "depth") {
+        return in_meters(r.gpu.read_texture(r.depth), [&](float depth) {
+            return perspective_distance(depth, r.camera.near_plane, r.camera.far_plane);
+        });
     }
-    Result<Image> image = r.gpu.read_texture(r.depth);
-    if (!image.ok()) return image;
-    image.value().format = nvrhi::Format::R32_FLOAT;
-    std::vector<std::byte>& pixels = image.value().pixels;
-    const float near_plane = r.camera.near_plane;
-    const float far_plane = r.camera.far_plane;
-    for (size_t offset = 0; offset < pixels.size(); offset += sizeof(float)) {
-        float value = 0.0f;
-        std::memcpy(&value, &pixels[offset], sizeof(value));
-        if (value > 0.0f) {
-            value = near_plane * far_plane / (near_plane + value * (far_plane - near_plane));
-        }
-        std::memcpy(&pixels[offset], &value, sizeof(value));
+    const std::string shadow = "shadow_";
+    for (size_t i = 0; i < r.shown_shadows.size(); ++i) {
+        if (target != shadow + std::to_string(i)) continue;
+        const glm::vec4 scale = r.shown_shadows[i].scale;
+        return in_meters(r.gpu.read_texture(r.shadow_maps, static_cast<uint32_t>(i)),
+                         [&](float depth) {
+                             return scale.z > 0.0f ? perspective_distance(depth, scale.y, scale.z)
+                                                   : (1.0f - depth) * scale.y;
+                         });
     }
-    return image;
+    if (target.starts_with(shadow)) {
+        return Error{
+            "there is no shadow map \"" + target + "\"",
+            "this frame has " + std::to_string(r.shown_shadows.size()) + ", counted from shadow_0"};
+    }
+    return Error{"there is no render target \"" + target + "\"", suggest(target, target_names())};
 }
 
 std::vector<PassTiming> Renderer::timings() {

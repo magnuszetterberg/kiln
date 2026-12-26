@@ -275,6 +275,30 @@ TEST_CASE_FIXTURE(Fixture, "every kind of light casts shadows, in every directio
     }
 }
 
+TEST_CASE_FIXTURE(Fixture, "shadow maps can be captured, with meters from the light") {
+    add_shadow_scene(scene);
+    scene.lights = {shadow_light(kiln::LightType::kSpot)};
+    const kiln::FloatImage spot = draw("shadow_0");
+    REQUIRE(spot.width == 2048);
+    // The light looks at an edge of the cube, 0.8 meters away in X and in Z.
+    CHECK(spot.at(1024, 1024, 0) == doctest::Approx(0.8 * std::sqrt(2.0)).epsilon(0.005));
+    CHECK(renderer->capture("shadow_1").error().message == "there is no shadow map \"shadow_1\"");
+
+    scene.lights = {shadow_light(kiln::LightType::kDirectional)};
+    const kiln::FloatImage first = draw("shadow_0");
+    const kiln::FloatImage last = draw("shadow_3");
+    // The far cascade sees the same scene from farther away, in fewer pixels.
+    const auto covered = [](const kiln::FloatImage& image) {
+        size_t count = 0;
+        for (uint32_t y = 0; y < image.height; y += 8) {
+            for (uint32_t x = 0; x < image.width; x += 8) count += image.at(x, y, 0) > 0.0f;
+        }
+        return count;
+    };
+    CHECK(covered(first) > covered(last));
+    CHECK(covered(last) > 0);
+}
+
 TEST_CASE_FIXTURE(Fixture, "a mesh can be left out of shadows") {
     add_shadow_scene(scene);
     scene.lights = {shadow_light(kiln::LightType::kDirectional)};

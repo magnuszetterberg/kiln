@@ -464,7 +464,7 @@ std::vector<std::string> GpuDevice::messages() const {
     return impl_->log.copy();
 }
 
-Result<Image> GpuDevice::read_texture(nvrhi::ITexture* texture) {
+Result<Image> GpuDevice::read_texture(nvrhi::ITexture* texture, uint32_t layer) {
     const nvrhi::TextureDesc& source = texture->getDesc();
     const nvrhi::FormatInfo& format = nvrhi::getFormatInfo(source.format);
     if (format.blockSize != 1 || format.hasStencil) {
@@ -483,7 +483,8 @@ Result<Image> GpuDevice::read_texture(nvrhi::ITexture* texture) {
 
     nvrhi::CommandListHandle commands = impl_->rhi->createCommandList();
     commands->open();
-    commands->copyTexture(staging, nvrhi::TextureSlice(), texture, nvrhi::TextureSlice());
+    commands->copyTexture(staging, nvrhi::TextureSlice(), texture,
+                          nvrhi::TextureSlice().setArraySlice(layer));
     commands->close();
     impl_->rhi->executeCommandList(commands);
     if (!impl_->rhi->waitForIdle()) {

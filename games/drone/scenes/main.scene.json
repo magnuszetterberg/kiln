@@ -1454,7 +1454,7 @@
    "ui": {
     "anchor": "top_left",
     "x": 96,
-    "y": 200
+    "y": 196
    },
    "text": {
     "value": "DRONE SIMULATOR",
@@ -1473,7 +1473,7 @@
    "ui": {
     "anchor": "left",
     "x": 90,
-    "y": 60,
+    "y": 88,
     "stack": "column",
     "gap": 10,
     "width": 330

@@ -28,7 +28,7 @@ List entities, or print one entity or component. Uses the main scene by default.
 
 `kiln capture <file.png|file.exr> [scene] [--target <name>] [--size <WxH>] [--crop <x,y,width,height>] [--gpu <name>]`
 
-Render a scene without a window. Targets: final, hdr, albedo, normal, occlusion, depth. --crop saves only a part, such as the bounds that `run --ui` prints.
+Render a scene without a window. Targets: final, hdr, albedo, normal, occlusion, velocity, depth, and the shadow maps shadow_0, shadow_1, and so on. --crop saves only a part, such as the bounds that `run --ui` prints.
 
 ### `kiln run`
 

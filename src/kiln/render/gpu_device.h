@@ -56,8 +56,8 @@ public:
     const GpuInfo& info() const;
     VulkanHandles vulkan() const;
 
-    // Copies mip 0 of a texture to the CPU. Waits for the GPU.
-    Result<Image> read_texture(nvrhi::ITexture* texture);
+    // Copies mip 0 of one layer of a texture to the CPU. Waits for the GPU.
+    Result<Image> read_texture(nvrhi::ITexture* texture, uint32_t layer = 0);
 
     // Errors and warnings reported by Vulkan and NVRHI since creation.
     std::vector<std::string> messages() const;

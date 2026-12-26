@@ -61,7 +61,8 @@ public:
     // Names that capture() accepts.
     static std::vector<std::string> target_names();
     // Reads back a target of the last rendered frame. Depth is in meters from the camera plane, and
-    // 0 where there is no surface.
+    // 0 where there is no surface. The shadow maps are shadow_0, shadow_1, and so on, in the order
+    // of ShadowPlan, with meters from the plane of the light.
     Result<Image> capture(const std::string& target);
 
     // GPU time of each pass in the last rendered frame. Waits for the GPU.
