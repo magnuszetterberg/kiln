@@ -134,6 +134,7 @@ Renders the scene, looking along -Z
 | `f_stop` | number, at least 0 | `0` | Opening of the lens, as on a film camera. What is not in focus gets blurry: 1.4 a lot, 16 hardly. 0 keeps everything sharp |
 | `focus` | number, at least 0.001 | `5` | Distance in meters that is sharp, if there is an f_stop |
 | `shutter` | number, 0 to 0.2 | `0` | Seconds that each picture is exposed, which blurs what moves. Films use 0.02. 0 turns this off |
+| `sharpness` | number, 0 to 1 | `0.25` | How much fine detail is brought out that antialiasing makes soft. 0 is off, and does nothing else. Has no effect without antialiasing |
 
 ### `auto_exposure`
 

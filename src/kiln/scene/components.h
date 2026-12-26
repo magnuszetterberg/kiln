@@ -31,6 +31,7 @@ struct Camera {
     float f_stop = 0.0f;
     float focus = 5.0f;
     float shutter = 0.0f;
+    float sharpness = 0.25f;
 };
 
 // Lets the camera get used to dark and bright places.

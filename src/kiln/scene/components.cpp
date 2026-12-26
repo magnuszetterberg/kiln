@@ -47,6 +47,10 @@ std::vector<ComponentType> make_component_types() {
                 "Seconds that each picture is exposed, which blurs what moves. Films use 0.02. 0 "
                 "turns this off",
                 {.min = 0.0f, .max = 0.2f})
+            .field(&Camera::sharpness, "sharpness",
+                   "How much fine detail is brought out that antialiasing makes soft. 0 is off, "
+                   "and does nothing else. Has no effect without antialiasing",
+                   {.min = 0.0f, .max = 1.0f})
             .build()));
     types.push_back(component<AutoExposure>(
         StructBuilder<AutoExposure>(

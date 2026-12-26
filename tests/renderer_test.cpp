@@ -1177,6 +1177,49 @@ TEST_CASE_FIXTURE(Fixture, "antialiasing smooths edges, also when the scene is d
     }
 }
 
+TEST_CASE_FIXTURE(Fixture, "sharpness brings out detail without going too far") {
+    // Bars that are about 3 pixels wide.
+    scene.materials[0].emissive = glm::vec3(0.5f);
+    scene.environment = glm::vec3(0.02f);
+    for (int i = -8; i <= 8; ++i) {
+        const glm::vec3 place(0.25f * static_cast<float>(i), 0.0f, 0.0f);
+        scene.instances.push_back(
+            {glm::scale(glm::translate(glm::mat4(1.0f), place), glm::vec3(0.125f, 4.0f, 0.125f)),
+             kCube, 0});
+    }
+    const auto contrast = [](const kiln::FloatImage& image, float& low, float& high) {
+        double sum = 0.0;
+        low = 1.0f;
+        high = 0.0f;
+        for (uint32_t x = 12; x < kSize - 12; ++x) {
+            const float value = image.at(x, kCenter, 0);
+            sum += std::abs(static_cast<double>(value - image.at(x + 1, kCenter, 0)));
+            low = std::min(low, value);
+            high = std::max(high, value);
+        }
+        return sum;
+    };
+    float low = 0.0f;
+    float high = 0.0f;
+    // Nothing is soft without antialiasing.
+    scene.camera.sharpness = 1.0f;
+    const auto plain = still("final").values;
+    scene.camera.sharpness = 0.0f;
+    CHECK(still("final").values == plain);
+
+    recreate({.antialiasing = true, .reflections = false, .render_scale = 0.5f});
+    const double soft = contrast(still("final"), low, high);
+    scene.camera.sharpness = kiln::Camera().sharpness;
+    const double usual = contrast(still("final"), low, high);
+    scene.camera.sharpness = 1.0f;
+    const double sharp = contrast(still("final"), low, high);
+    CHECK(usual > 1.02 * soft);
+    CHECK(sharp > 1.05 * usual);
+    // Never so much that a pixel ends up black or white.
+    CHECK(low > 0.0f);
+    CHECK(high < 0.99f);
+}
+
 TEST_CASE_FIXTURE(Fixture, "quality settings turn off occlusion and probes, and shrink shadows") {
     add_shadow_scene(scene);
     scene.lights.push_back(shadow_light(kiln::LightType::kDirectional));

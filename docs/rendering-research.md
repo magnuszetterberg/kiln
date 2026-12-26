@@ -126,6 +126,22 @@ For each feature: what was considered, what was chosen and why, and its known li
 * **Why**: it costs little, and also removes the noise of shadows, ambient occlusion, and see-through shadows, which therefore use new noise in every frame
 * **Limits**: see-through surfaces have no motion vectors, so they are softer while they move. Colors are averaged as they are shown, which makes thin, very bright lines slightly darker
 
+### Sharper enlarged pictures
+
+* **Considered**: enlarging one finished picture at a time ([FidelityFX FSR 1](https://gpuopen.com/manuals/fidelityfx_sdk/techniques/super-resolution-spatial/)), which throws away what earlier frames knew, and sharpening by local contrast ([FidelityFX CAS](https://gpuopen.com/fidelityfx-cas/))
+* **Chosen**: samples count less the farther they are from the pixel (`exp(-5 d²)` instead of `exp(-2.29 d²)`), and the finished picture is sharpened with the four pixels next to each one, by as much as fits between black and white, as in the second half of FSR 1 (RCAS). `sharpness` of the camera sets how much
+* **How it was measured**: 40 pictures of `showcase`, `drone`, and `rally` in motion at 1280x720, against the pictures of the old version at full size. PSNR in dB, higher is closer:
+
+| `render_scale` | showcase before | after | drone before | after | rally before | after |
+|---|---|---|---|---|---|---|
+| 0.67 | 39.31 | 39.36 | 43.74 | 43.83 | 40.96 | 41.14 |
+| 0.5 | 37.04 | 37.41 | 42.16 | 42.59 | 38.94 | 39.89 |
+
+Against pictures that were drawn much larger and then made smaller, SSIM rises by 0.002 to 0.009 at 0.67 and 0.5, and also at full size, so sharpening is always on
+
+* **Speed**: 0.05 ms on a GTX 1080 at 1920x1080, and 0.2 ms on a UHD 770 at 960x540
+* **Limits**: these are small steps, because most of the detail was already right. Values above 0.4 look crisper, but are farther from the real picture. Networks such as DLSS guess more detail, and need hardware of one maker
+
 ## Reflections
 
 * **Considered**: planar reflections, which only work for flat floors and draw the scene twice, and screen-space rays ([Stachowiak 2015](https://www.ea.com/news/stochastic-screen-space-reflections), [FidelityFX SSSR](https://gpuopen.com/manuals/fidelityfx_sdk/techniques/stochastic-screen-space-reflections/))

@@ -1379,7 +1379,7 @@ FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
                                1.0f / camera.far_plane, 0.0f, 0.0f};
     bloom_strength = camera.bloom;
     frame.output_size_bloom = {static_cast<float>(output_width), static_cast<float>(output_height),
-                               bloom_strength, 0.0f};
+                               bloom_strength, options.antialiasing ? camera.sharpness : 0.0f};
     frame.fog_color_density = glm::vec4(scene.fog.color, scene.fog.density);
     has_shafts = scene.fog.shafts > 0.0f && scene.fog.density > 0.0f;
     const float time = static_cast<float>(scene.time);

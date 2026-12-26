@@ -74,7 +74,7 @@ TEST_CASE("inspect lists entities and prints components with defaults") {
     const Output camera = project.kiln({"inspect", "camera", "camera", "--json"});
     CHECK(camera.out ==
           "{\"fov\":60,\"near\":0.1,\"far\":1000,\"exposure\":0,\"bloom\":0.04,"
-          "\"f_stop\":0,\"focus\":5,\"shutter\":0}\n");
+          "\"f_stop\":0,\"focus\":5,\"shutter\":0,\"sharpness\":0.25}\n");
     const Output typo = project.kiln({"inspect", "bx"});
     CHECK(typo.code == 1);
     CHECK(typo.err.find("did you mean \"box\"?") != std::string::npos);

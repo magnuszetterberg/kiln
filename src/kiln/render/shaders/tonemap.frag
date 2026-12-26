@@ -70,18 +70,57 @@ vec3 read_picture(vec2 uv) {
     return textureLod(sampler2D(hdr, smooth_sampler), uv, 0.0).rgb;
 }
 
+// Averaging over many frames makes pictures softer, above all those that are enlarged. This takes
+// away some of what is next to a pixel, but never so much that the result would have to be cut off
+// at black or white (after RCAS of AMD FidelityFX, see docs/rendering-research.md).
+vec3 read_sharp(ivec2 pixel) {
+    const float strength = frame.output_size_bloom.w;
+    const vec3 middle = texelFetch(hdr, pixel, 0).rgb;
+    // Works from 0 to 1, about as it is shown.
+    if (strength <= 0.0) return middle;
+    const ivec2 last = textureSize(hdr, 0) - 1;
+    vec3 low = vec3(1.0);
+    vec3 high = vec3(0.0);
+    vec3 sum = vec3(0.0);
+    const ivec2 kSides[4] = ivec2[](ivec2(-1, 0), ivec2(1, 0), ivec2(0, -1), ivec2(0, 1));
+    for (int i = 0; i < 4; ++i) {
+        vec3 color = texelFetch(hdr, clamp(pixel + kSides[i], ivec2(0), last), 0).rgb;
+        color *= frame.exposure;
+        color = sqrt(color / (1.0 + max(color.r, max(color.g, color.b))));
+        low = min(low, color);
+        high = max(high, color);
+        sum += color;
+    }
+    vec3 color = middle * frame.exposure;
+    color = sqrt(color / (1.0 + max(color.r, max(color.g, color.b))));
+    const vec3 until_black = low / max(4.0 * high, vec3(1e-4));
+    const vec3 until_white = (1.0 - high) / max(4.0 - 4.0 * low, vec3(1e-4));
+    const vec3 room = min(until_black, until_white);
+    const float taken = clamp(min(room.r, min(room.g, room.b)), 0.0, 0.1875) * strength;
+    color = (color - taken * sum) / (1.0 - 4.0 * taken);
+    color = max(color, 0.0);
+    color *= color;
+    color /= max(1.0 - max(color.r, max(color.g, color.b)), 1e-3);
+    return min(color / frame.exposure, vec3(65000.0));
+}
+
 // The picture at one place. Pixel is where the noise of the film is taken from.
 vec3 finish(vec2 uv, vec2 pixel) {
     const float fringe = frame.film_noise.y;
     const vec2 from_middle = uv - 0.5;
+    const ivec2 whole_pixel = ivec2(uv * frame.output_size_bloom.xy);
     vec3 radiance;
     if (fringe > 0.0) {
         const vec2 shift = from_middle * dot(from_middle, from_middle) * 0.02 * fringe;
         radiance = vec3(read_picture(uv - shift).r, read_picture(uv).g,
                         read_picture(uv + shift).b);
+        if (frame.output_size_bloom.w > 0.0) {
+            radiance += read_sharp(whole_pixel) - texelFetch(hdr, whole_pixel, 0).rgb;
+            radiance = max(radiance, 0.0);
+        }
     } else {
         radiance = textureSize(hdr, 0) == ivec2(frame.output_size_bloom.xy)
-                       ? texelFetch(hdr, ivec2(uv * frame.output_size_bloom.xy), 0).rgb
+                       ? read_sharp(whole_pixel)
                        : read_picture(uv);
     }
     const float strength = frame.output_size_bloom.z;

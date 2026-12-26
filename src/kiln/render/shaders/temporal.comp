@@ -15,6 +15,9 @@ layout(set = 0, binding = 384, rgba16f) writeonly uniform image2D result;
 
 const float kMostSamples = 32.0;
 const float kMostSamplesMoving = 10.0;
+// How quickly samples count less with their distance from the pixel. Lower is softer, and higher
+// leaves more noise.
+const float kNarrow = 5.0;
 
 // Averaging works best on colors as they are shown, or a few very bright samples outweigh the rest
 // (Karis 2014). Light and color are kept apart, because they differ in how much they vary.
@@ -76,7 +79,7 @@ void main() {
             const ivec2 p = clamp(nearest + ivec2(x, y), ivec2(0), last);
             const vec3 color = compress(texelFetch(hdr, p, 0).rgb);
             const vec2 offset = vec2(nearest + ivec2(x, y)) + 0.5 - place;
-            const float weight = exp(-2.29 * dot(offset, offset));
+            const float weight = exp(-kNarrow * dot(offset, offset));
             current += color * weight;
             current_weight += weight;
             sum += color;

@@ -503,7 +503,7 @@ kiln run --headless --film film.y4m --record film.wav
 
 These settings in `project.json` trade looks for speed:
 
-* `render_scale`: 0.67 draws less than half as many pixels, and enlarges the picture with little loss while `antialiasing` is on
+* `render_scale`: 0.67 draws less than half as many pixels, and enlarges the picture with little loss while `antialiasing` is on. If it still looks soft, raise `sharpness` of the camera from 0.25 to 0.5
 * `screen_reflections`: false saves time in scenes without smooth surfaces. Reflections then come from `light_probes` and the sky
 * `antialiasing`: false gives hard edges and grainy soft shadows, and also turns off `screen_reflections`
 * `shadow_resolution`: 1024 instead of 2048 halves the time of the `shadows` pass in games where much moves
