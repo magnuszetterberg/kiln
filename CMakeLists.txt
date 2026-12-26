@@ -135,6 +135,8 @@ add_library(kiln STATIC
     src/kiln/assets/tangents.cpp
     src/kiln/assets/terrain.cpp
     src/kiln/assets/texture.cpp
+    src/kiln/assets/texture_cache.cpp
+    src/kiln/assets/texture_compression.cpp
     src/kiln/audio/audio.cpp
     src/kiln/audio/mixer.cpp
     src/kiln/cli/cli.cpp
@@ -206,7 +208,7 @@ add_library(kiln STATIC
     $<IF:$<BOOL:${WIN32}>,src/kiln/platform/folders_windows.cpp,src/kiln/platform/folders_posix.cpp>)
 target_include_directories(kiln PUBLIC src PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_compile_definitions(kiln PUBLIC GLM_FORCE_DEPTH_ZERO_TO_ONE)
-target_link_libraries(kiln PUBLIC nvrhi glm::glm json Vulkan::Headers PRIVATE nvrhi_vk stb cgltf mikktspace miniaudio_impl ufbx glslang meshoptimizer Jolt lua glfw kiln_warnings ${CMAKE_DL_LIBS})
+target_link_libraries(kiln PUBLIC nvrhi glm::glm json Vulkan::Headers PRIVATE nvrhi_vk bc7enc stb cgltf mikktspace miniaudio_impl ufbx glslang meshoptimizer Jolt lua glfw kiln_warnings ${CMAKE_DL_LIBS})
 if(WIN32)
     target_compile_definitions(kiln PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
     target_link_libraries(kiln PRIVATE ws2_32)

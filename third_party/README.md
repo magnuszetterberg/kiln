@@ -4,6 +4,7 @@ Vendored snapshots, trimmed to what Kiln builds. Do not edit them. To upgrade, r
 
 | Library | Version | Commit | Source |
 |---|---|---|---|
+| bc7enc | untagged (master) | `f66c2e489b07138f2673a2fb3d27c1aa1d565c48` | https://github.com/richgel999/bc7enc |
 | cgltf | 1.15 (master) | `85cd62382dfea638278962690cf515023f33ed00` | https://github.com/jkuhlmann/cgltf |
 | doctest | v2.5.3 | `2d0a9359a60c51affe2a9bebb1be1dca47868151` | https://github.com/doctest/doctest |
 | glfw | 3.5.1 | `d9d6f0f1f967807ffade6598ea9a631ebaf37a56` | https://github.com/glfw/glfw |

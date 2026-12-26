@@ -785,8 +785,7 @@ Errors validate_project(const fs::path& root) {
                                   (root / path).generic_string()});
                 continue;
             }
-            const auto loaded = load_texture(root / texture, TextureUse::kData);
-            if (!loaded.ok()) errors.push_back(loaded.error());
+            if (auto problem = check_image(root / texture)) errors.push_back(std::move(*problem));
         }
     }
     for (const std::string& path : files_with_suffix(root, kMaterialSuffix)) {

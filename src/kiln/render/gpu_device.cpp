@@ -30,6 +30,7 @@ struct Feature {
 
 constexpr Feature<VkPhysicalDeviceFeatures> kFeatures10[] = {
     {&VkPhysicalDeviceFeatures::samplerAnisotropy, "samplerAnisotropy"},
+    {&VkPhysicalDeviceFeatures::textureCompressionBC, "textureCompressionBC"},
     {&VkPhysicalDeviceFeatures::independentBlend, "independentBlend"},
     {&VkPhysicalDeviceFeatures::fragmentStoresAndAtomics, "fragmentStoresAndAtomics"},
     {&VkPhysicalDeviceFeatures::imageCubeArray, "imageCubeArray"},

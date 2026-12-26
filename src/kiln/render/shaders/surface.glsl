@@ -77,10 +77,13 @@ void blend_layers(Material material, inout MeshSurface surface, out vec4 bump) {
         color += share * colors[i].rgb;
         metallic_roughness += share *
                               vec2(layer.base_color_metallic.a, layer.emissive_roughness.w) *
-                              sample_layer(layer.textures.y, uv, layer_dx, layer_dy).bg;
+                              sample_layer(layer.textures.y, uv, layer_dx, layer_dy).rg;
         vec4 layer_bump = vec4(0.5, 0.5, 1.0, 1.0);
         if (layer.textures.z != kNoTexture) {
-            layer_bump = sample_layer(layer.textures.z, uv, layer_dx, layer_dy);
+            layer_bump = with_z(sample_layer(layer.textures.z, uv, layer_dx, layer_dy));
+            if (layer.layering.z != kNoTexture) {
+                layer_bump.a = sample_layer(layer.layering.z, uv, layer_dx, layer_dy).r;
+            }
             layer_bump.xy = 0.5 + (layer_bump.xy - 0.5) * layer.scale.x;
         }
         bump += share * layer_bump;
@@ -143,14 +146,14 @@ MeshSurface read_surface() {
     const vec4 metallic_roughness = sample_texture(material.textures.y, uv);
     MeshSurface surface;
     surface.base_color = sample_base_color(material, in_uv);
-    surface.metallic = material.base_color_metallic.a * metallic_roughness.b;
+    surface.metallic = material.base_color_metallic.a * metallic_roughness.r;
     surface.roughness = material.emissive_roughness.w * metallic_roughness.g;
     surface.emissive =
         material.emissive_roughness.rgb * sample_texture(material.textures.w, uv).rgb;
     surface.surface_normal = normalize(in_normal);
     surface.normal = surface.surface_normal;
     vec4 bump = vec4(0.5, 0.5, 1.0, 1.0);
-    if (material.textures.z != kNoTexture) bump = sample_texture(material.textures.z, uv);
+    if (material.textures.z != kNoTexture) bump = sample_bump(material, uv);
     if (material.layering.y > 0) blend_layers(material, surface, bump);
     if ((material.textures.z != kNoTexture || material.layering.y > 0) && in_tangent.w != 0.0) {
         const vec3 direction = normalize((bump.xyz * 2.0 - 1.0) * vec3(material.scale.xx, 1.0));

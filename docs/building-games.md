@@ -347,6 +347,7 @@ A material can use `.png`, `.jpg`, `.tga`, and `.bmp` files:
 * Green in a normal map points up. If bumps look like dents, flip its green channel
 * The built-in meshes have UVs. In Sculta, add `| unwrap()` to a part that uses images
 * Images inside `.glb` files load by themselves
+* Kiln compresses images from 128 by 128 pixels up when it first loads them, so keep them as `.png` or `.jpg` files. That can make the first start slower than later ones. The results are in `~/.cache/kiln` on Linux, and in `%LOCALAPPDATA%\kiln` on Windows. You can delete them at any time
 
 ## Shaders of your own
 

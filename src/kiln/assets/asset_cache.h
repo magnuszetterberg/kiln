@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <map>
@@ -23,7 +24,15 @@ public:
         uint32_t first_mesh = 0;  // place of the first part in meshes()
     };
 
-    explicit AssetCache(std::filesystem::path root) : root_(std::move(root)) {}
+    // For games that run in real time. Asking for the time of every file in every frame takes
+    // milliseconds, above all on Windows.
+    static constexpr std::chrono::milliseconds kRealTime{500};
+
+    // Looks at most this often whether a file has changed. By default, it does whenever something
+    // asks for the file.
+    explicit AssetCache(std::filesystem::path root,
+                        std::chrono::milliseconds check_every = std::chrono::milliseconds(0))
+        : root_(std::move(root)), check_every_(check_every) {}
 
     // Paths are relative to the project. A file that breaks while the game runs keeps its last
     // working version, and the problem goes to take_messages.
@@ -56,6 +65,7 @@ private:
     struct Entry {
         std::unique_ptr<T> value;
         std::filesystem::file_time_type time;
+        std::chrono::steady_clock::time_point checked;
     };
 
     // Returns true if the file must be loaded, because it is new or has changed.
@@ -69,6 +79,7 @@ private:
     void report(const Errors& found, bool has_working_version, Errors& errors);
 
     std::filesystem::path root_;
+    std::chrono::milliseconds check_every_;
     std::map<std::string, Entry<Material>> materials_;
     std::map<std::pair<std::string, TextureUse>, Entry<std::shared_ptr<const Texture>>> textures_;
     std::map<std::pair<std::string, std::string>, Entry<LoadedModel>> models_;  // and their rig

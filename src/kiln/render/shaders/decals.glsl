@@ -47,7 +47,7 @@ void add_decals(inout MeshSurface surface, vec3 position) {
             const vec4 metallic_roughness = sample_decal(material.textures.y, uv, dx, dy);
             surface.base_color.rgb = mix(surface.base_color.rgb, color.rgb, alpha);
             surface.metallic = mix(surface.metallic,
-                                   material.base_color_metallic.a * metallic_roughness.b, alpha);
+                                   material.base_color_metallic.a * metallic_roughness.r, alpha);
             surface.roughness = mix(surface.roughness,
                                     material.emissive_roughness.w * metallic_roughness.g, alpha);
             surface.emissive = mix(surface.emissive,
@@ -56,7 +56,7 @@ void add_decals(inout MeshSurface surface, vec3 position) {
                                    alpha);
             if (material.textures.z == kNoTexture) continue;
             // Its bumps are added to those that are there.
-            const vec3 bump = (sample_decal(material.textures.z, uv, dx, dy).xyz * 2.0 - 1.0) *
+            const vec3 bump = (with_z(sample_decal(material.textures.z, uv, dx, dy)).xyz * 2.0 - 1.0) *
                               vec3(material.scale.xx, 1.0);
             const vec3 right = normalize(decal.to_box[0].xyz);
             const vec3 up = normalize(decal.to_box[1].xyz);

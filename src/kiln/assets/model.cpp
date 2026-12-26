@@ -865,7 +865,7 @@ TextureUse texture_use(TexturedMaterial::Slot slot, Transparency transparency) {
                                                      : TextureUse::kColorAlpha;
     }
     if (slot == TexturedMaterial::kNormal) return TextureUse::kNormal;
-    return slot == TexturedMaterial::kMetallicRoughness ? TextureUse::kData : TextureUse::kColor;
+    return slot == TexturedMaterial::kMetallicRoughness ? TextureUse::kSurface : TextureUse::kColor;
 }
 
 const std::vector<std::string>& model_suffixes() {

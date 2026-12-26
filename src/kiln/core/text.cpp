@@ -30,7 +30,13 @@ Result<std::string> read_file(const std::filesystem::path& path) {
     if (!stream || std::filesystem::is_directory(path)) {
         return Error{"cannot read file", "check that the path exists", path.generic_string()};
     }
-    return std::string(std::istreambuf_iterator<char>(stream), {});
+    std::string text;
+    std::vector<char> part(size_t{1} << 16);
+    while (stream.read(part.data(), static_cast<std::streamsize>(part.size())),
+           stream.gcount() > 0) {
+        text.append(part.data(), static_cast<size_t>(stream.gcount()));
+    }
+    return text;
 }
 
 std::optional<Error> write_file(const std::filesystem::path& path, std::string_view text) {

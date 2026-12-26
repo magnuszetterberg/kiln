@@ -86,7 +86,7 @@ struct GpuMaterial {
     glm::vec4 scale;
     glm::vec4 transparency;
     glm::uvec4 layers;
-    glm::uvec4 layering;  // image of the weights, and how many layers there are
+    glm::uvec4 layering;  // see material.glsl
     glm::vec4 finish;
     CustomShader::Values parameters;
 };
@@ -217,6 +217,20 @@ struct GrowingBuffer {
         return grown;
     }
 };
+
+nvrhi::Format format_of(PixelFormat format, bool is_srgb) {
+    switch (format) {
+        case PixelFormat::kBc7:
+            return is_srgb ? nvrhi::Format::BC7_UNORM_SRGB : nvrhi::Format::BC7_UNORM;
+        case PixelFormat::kBc5:
+            return nvrhi::Format::BC5_UNORM;
+        case PixelFormat::kBc4:
+            return nvrhi::Format::BC4_UNORM;
+        case PixelFormat::kRgba8:
+            break;
+    }
+    return is_srgb ? nvrhi::Format::SRGBA8_UNORM : nvrhi::Format::RGBA8_UNORM;
+}
 
 nvrhi::BufferDesc structured_buffer(const char* name, size_t stride) {
     nvrhi::BufferDesc desc;
@@ -391,7 +405,8 @@ struct Renderer::Impl {
     nvrhi::ShaderHandle make_shader(const ShaderCode& code, nvrhi::ShaderType type) const;
     nvrhi::TextureHandle make_glyph_texture(uint32_t rows) const;
     void make_texture_table();
-    uint32_t texture_slot(const std::shared_ptr<const Texture>& texture);
+    // Where the shaders find the parts of an image. See MaterialTexture.
+    glm::uvec2 texture_slots(const std::shared_ptr<const Texture>& texture);
     void remove_unused_textures();
     void make_targets();
     // Runs work that sends much to the GPU in its own list of commands, before this frame. The
@@ -486,8 +501,9 @@ struct Renderer::Impl {
     nvrhi::BufferHandle indices;
     // Images of materials, all bound at once. Images that go unused for a while are removed.
     struct MaterialTexture {
-        nvrhi::TextureHandle handle;
-        uint32_t slot = 0;
+        // The image itself, and for compressed normals how much they agree.
+        std::vector<nvrhi::TextureHandle> parts;
+        glm::uvec2 slots = glm::uvec2(kNoTexture);
         uint64_t last_used = 0;  // frame
     };
     std::map<std::shared_ptr<const Texture>, MaterialTexture> textures;
@@ -786,37 +802,44 @@ void Renderer::Impl::make_texture_table() {
             nvrhi::SamplerAddressMode::Clamp));
 }
 
-uint32_t Renderer::Impl::texture_slot(const std::shared_ptr<const Texture>& texture) {
-    if (texture == nullptr) return kNoTexture;
+glm::uvec2 Renderer::Impl::texture_slots(const std::shared_ptr<const Texture>& texture) {
+    if (texture == nullptr) return glm::uvec2(kNoTexture);
     const auto found = textures.find(texture);
     if (found != textures.end()) {
         found->second.last_used = frame_number;
-        return found->second.slot;
+        return found->second.slots;
     }
-    if (free_slots.empty()) return kNoTexture;
-
-    nvrhi::TextureDesc desc;
-    desc.width = texture->width;
-    desc.height = texture->height;
-    desc.mipLevels = static_cast<uint32_t>(texture->levels.size());
-    desc.format = is_color(texture->use) ? nvrhi::Format::SRGBA8_UNORM : nvrhi::Format::RGBA8_UNORM;
-    desc.debugName = "material image";
-    desc.initialState = nvrhi::ResourceStates::ShaderResource;
-    desc.keepInitialState = true;
-    const nvrhi::TextureHandle handle = create_texture(rhi, desc);
-    if (!handle) return kNoTexture;
-    // Images in the table are not tracked, but at its end, the list makes them readable again.
-    send_apart([&](nvrhi::ICommandList* list) {
-        for (uint32_t level = 0; level < desc.mipLevels; ++level) {
-            const size_t row = size_t{std::max(texture->width >> level, 1u)} * 4;
-            list->writeTexture(handle, 0, level, texture->levels[level].data(), row);
-        }
-    });
-    const uint32_t slot = free_slots.back();
-    free_slots.pop_back();
-    rhi->writeDescriptorTable(texture_table, nvrhi::BindingSetItem::Texture_SRV(slot, handle));
-    textures[texture] = {handle, slot, frame_number};
-    return slot;
+    MaterialTexture added;
+    added.last_used = frame_number;
+    const auto add = [&](const std::vector<std::vector<uint8_t>>& levels, PixelFormat format) {
+        nvrhi::TextureDesc desc;
+        desc.width = texture->width;
+        desc.height = texture->height;
+        desc.mipLevels = static_cast<uint32_t>(levels.size());
+        desc.format = format_of(format, is_color(texture->use));
+        desc.debugName = "material image";
+        desc.initialState = nvrhi::ResourceStates::ShaderResource;
+        desc.keepInitialState = true;
+        const nvrhi::TextureHandle handle = create_texture(rhi, desc);
+        if (!handle) return;
+        // Images in the table are not tracked, but at its end, the list makes them readable again.
+        send_apart([&](nvrhi::ICommandList* list) {
+            for (uint32_t level = 0; level < desc.mipLevels; ++level) {
+                const size_t row = level_size(format, std::max(texture->width >> level, 1u), 1);
+                list->writeTexture(handle, 0, level, levels[level].data(), row);
+            }
+        });
+        const uint32_t slot = free_slots.back();
+        free_slots.pop_back();
+        rhi->writeDescriptorTable(texture_table, nvrhi::BindingSetItem::Texture_SRV(slot, handle));
+        added.slots[static_cast<int>(added.parts.size())] = slot;
+        added.parts.push_back(handle);
+    };
+    if (free_slots.size() < 2) return glm::uvec2(kNoTexture);
+    add(texture->levels, texture->format);
+    if (added.parts.empty()) return glm::uvec2(kNoTexture);
+    if (!texture->agreement.empty()) add(texture->agreement, PixelFormat::kBc4);
+    return textures.emplace(texture, std::move(added)).first->second.slots;
 }
 
 void Renderer::Impl::remove_unused_textures() {
@@ -824,7 +847,9 @@ void Renderer::Impl::remove_unused_textures() {
     constexpr uint64_t kFramesToKeep = 300;
     for (auto entry = textures.begin(); entry != textures.end();) {
         if (entry->second.last_used + kFramesToKeep < frame_number) {
-            free_slots.push_back(entry->second.slot);
+            for (size_t i = 0; i < entry->second.parts.size(); ++i) {
+                free_slots.push_back(entry->second.slots[static_cast<int>(i)]);
+            }
             entry = textures.erase(entry);
         } else {
             ++entry;
@@ -2101,8 +2126,9 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     for (const TexturedMaterial& material : scene.materials) {
         glm::uvec4 slots{};
         for (size_t i = 0; i < material.textures.size(); ++i) {
-            slots[static_cast<int>(i)] = texture_slot(material.textures[i]);
+            slots[static_cast<int>(i)] = texture_slots(material.textures[i]).x;
         }
+        const uint32_t agreement = texture_slots(material.textures[TexturedMaterial::kNormal]).y;
         gpu_materials.push_back(
             {glm::vec4(material.base_color, material.metallic),
              glm::vec4(material.emissive, material.roughness), slots,
@@ -2112,8 +2138,8 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                        material.double_sided ? 1.0f : 0.0f),
              glm::uvec4(material.layer_materials[0], material.layer_materials[1],
                         material.layer_materials[2], material.layer_materials[3]),
-             glm::uvec4(texture_slot(material.weights),
-                        std::min(material.layers.size(), Material::kMaxLayers), 0, 0),
+             glm::uvec4(texture_slots(material.weights).x,
+                        std::min(material.layers.size(), Material::kMaxLayers), agreement, 0),
              surface_finish(material), material.custom_values});
     }
 

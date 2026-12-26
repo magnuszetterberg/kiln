@@ -11,6 +11,9 @@ namespace kiln {
 
 template <typename T>
 bool AssetCache::outdated(const std::string& path, Entry<T>& entry) const {
+    const auto now = std::chrono::steady_clock::now();
+    if (entry.value && now - entry.checked < check_every_) return false;
+    entry.checked = now;
     std::error_code error;
     const auto time = std::filesystem::last_write_time(root_ / path, error);
     // Editors often replace a file, so it can be gone for a moment.
@@ -54,7 +57,7 @@ TexturedMaterial AssetCache::material(const std::string& path, Errors& errors) {
         }
     }
     if (!material.layer_weights.empty()) {
-        material.weights = texture(material.layer_weights, TextureUse::kData, errors);
+        material.weights = texture(material.layer_weights, TextureUse::kWeights, errors);
     }
     if (!material.shader.empty()) {
         material.custom = shader(material.shader, errors);
@@ -122,8 +125,7 @@ TexturedMaterial AssetCache::image(const std::string& path, Errors& errors) {
     material.base_color = glm::vec3(1.0f);
     material.transparency = Transparency::kFade;
     material.base_color_texture = path;
-    material.textures[TexturedMaterial::kBaseColor] =
-        texture(path, TextureUse::kColorAlpha, errors);
+    material.textures[TexturedMaterial::kBaseColor] = texture(path, TextureUse::kPicture, errors);
     return material;
 }
 
@@ -137,7 +139,9 @@ const AssetCache::LoadedModel* AssetCache::model(const std::string& path, const 
         if (found.empty()) rigs_[rig].value = std::make_unique<Rig>(std::move(loaded));
         // Every mesh with this rig must be loaded again.
         for (auto& [key, other] : models_) {
-            if (key.second == rig) other.time = {};
+            if (key.second != rig) continue;
+            other.time = {};
+            other.checked = {};
         }
     }
     if (outdated(path, entry)) {

@@ -57,7 +57,7 @@ void run_in_window(Simulation& simulation, const ProjectSettings& settings,
         }
     }
 
-    AssetCache assets(root);
+    AssetCache assets(root, AssetCache::kRealTime);
     DebugOverlay overlay;
     DebugOverlay::Times times;
     const auto milliseconds_since = [](Clock::time_point start) {

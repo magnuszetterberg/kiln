@@ -4,9 +4,13 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <glm/glm.hpp>
 
+#include "kiln/assets/texture_cache.h"
+#include "kiln/assets/texture_compression.h"
+#include "kiln/core/parallel.h"
 #include "kiln/core/text.h"
 
 namespace kiln {
@@ -89,7 +93,7 @@ glm::vec4 average_pixels(const std::vector<uint8_t>& pixels, uint32_t width, glm
         }
     }
     // Invisible pixels often have a meaningless color, which must not show at the edges.
-    const bool has_opacity = use == TextureUse::kColorAlpha || use == TextureUse::kCutout;
+    const bool has_opacity = is_color(use) && use != TextureUse::kColor;
     const glm::uvec2 size = high - low;
     const glm::vec4 average = sum / static_cast<float>(size.x * size.y);
     return has_opacity && sum.a > 0.0f ? glm::vec4(visible / sum.a, average.a) : average;
@@ -126,11 +130,67 @@ void keep_coverage(Texture& texture) {
     }
 }
 
+// What an image file holds, with 4 bytes per pixel.
+struct Decoded {
+    uint32_t width = 0;
+    uint32_t height = 0;
+    std::vector<uint8_t> pixels;
+};
+
+int file_size(std::string_view file) {
+    return static_cast<int>(std::min(file.size(), size_t{INT32_MAX}));
+}
+
+// The size is checked first, so that a damaged file cannot ask for lots of memory.
+Result<glm::uvec2> decode_size(std::string_view file, const std::string& name) {
+    int width = 0;
+    int height = 0;
+    int channels = 0;
+    if (stbi_info_from_memory(reinterpret_cast<const stbi_uc*>(file.data()), file_size(file),
+                              &width, &height, &channels) == 0) {
+        return Error{"cannot read this image", "use a .png, .jpg, .tga, or .bmp file", name};
+    }
+    if (width > kMaxSize || height > kMaxSize) {
+        return Error{
+            "this image is " + std::to_string(width) + "x" + std::to_string(height) + " pixels",
+            "the largest size is " + std::to_string(kMaxSize), name};
+    }
+    return glm::uvec2(width, height);
+}
+
+Result<Decoded> decode(std::string_view file, const std::string& name) {
+    const Result<glm::uvec2> size = decode_size(file, name);
+    if (!size.ok()) return size.error();
+    int width = 0;
+    int height = 0;
+    int channels = 0;
+    stbi_uc* decoded = stbi_load_from_memory(reinterpret_cast<const stbi_uc*>(file.data()),
+                                             file_size(file), &width, &height, &channels, 4);
+    if (decoded == nullptr) {
+        return Error{"this image is damaged: " + std::string(stbi_failure_reason()),
+                     "save it again", name};
+    }
+    std::vector<uint8_t> pixels(
+        decoded, decoded + static_cast<size_t>(width) * static_cast<size_t>(height) * 4);
+    stbi_image_free(decoded);
+    return Decoded{size.value().x, size.value().y, std::move(pixels)};
+}
+
 }  // namespace
 
 const std::vector<std::string>& texture_suffixes() {
     static const std::vector<std::string> suffixes = {".png", ".jpg", ".jpeg", ".tga", ".bmp"};
     return suffixes;
+}
+
+uint32_t level_count(uint32_t width, uint32_t height) {
+    return static_cast<uint32_t>(std::bit_width(std::max({width, height, 1u})));
+}
+
+size_t level_size(PixelFormat format, uint32_t width, uint32_t height) {
+    if (format == PixelFormat::kRgba8) return size_t{width} * height * 4;
+    const size_t blocks = size_t{(width + 3) / 4} * ((height + 3) / 4);
+    return blocks * (format == PixelFormat::kBc4 ? 8 : 16);
 }
 
 std::shared_ptr<const Texture> make_texture(uint32_t width, uint32_t height,
@@ -143,13 +203,17 @@ std::shared_ptr<const Texture> make_texture(uint32_t width, uint32_t height,
         // A single pixel is one direction, whatever the file has as alpha.
         for (size_t i = 3; i < pixels.size(); i += 4) pixels[i] = 255;
     }
+    if (use == TextureUse::kSurface) {
+        // Files have metallic in blue, but the format for these images only has red and green.
+        for (size_t i = 0; i < pixels.size(); i += 4) pixels[i] = pixels[i + 2];
+    }
     texture->levels.push_back(std::move(pixels));
     while (width > 1 || height > 1) {
         const uint32_t new_width = std::max(width / 2, 1u);
         const uint32_t new_height = std::max(height / 2, 1u);
         const std::vector<uint8_t>& from = texture->levels.back();
         std::vector<uint8_t> level(size_t{new_width} * new_height * 4);
-        for (uint32_t y = 0; y < new_height; ++y) {
+        const auto make_row = [&](uint32_t y) {
             // Uneven sizes average three rows or columns, so that no pixel is left out.
             const uint32_t y0 = y * height / new_height;
             const uint32_t y1 = (y + 1) * height / new_height;
@@ -159,7 +223,14 @@ std::shared_ptr<const Texture> make_texture(uint32_t width, uint32_t height,
                 write_pixel(&level[(size_t{y} * new_width + x) * 4],
                             average_pixels(from, width, {x0, y0}, {x1, y1}, use), use);
             }
-        }
+        };
+        constexpr uint32_t kRowsAtOnce = 32;
+        parallel_for((new_height + kRowsAtOnce - 1) / kRowsAtOnce, [&](size_t part) {
+            const uint32_t first = static_cast<uint32_t>(part) * kRowsAtOnce;
+            for (uint32_t y = first; y < std::min(first + kRowsAtOnce, new_height); ++y) {
+                make_row(y);
+            }
+        });
         texture->levels.push_back(std::move(level));
         width = new_width;
         height = new_height;
@@ -170,30 +241,25 @@ std::shared_ptr<const Texture> make_texture(uint32_t width, uint32_t height,
 
 Result<std::shared_ptr<const Texture>> decode_texture(std::string_view file, TextureUse use,
                                                       const std::string& name) {
-    const auto* bytes = reinterpret_cast<const stbi_uc*>(file.data());
-    int width = 0;
-    int height = 0;
-    int channels = 0;
-    const int size = static_cast<int>(std::min(file.size(), size_t{INT32_MAX}));
-    // The size is checked first, so that a damaged file cannot ask for lots of memory.
-    if (stbi_info_from_memory(bytes, size, &width, &height, &channels) == 0) {
-        return Error{"cannot read this image", "use a .png, .jpg, .tga, or .bmp file", name};
+    const Result<glm::uvec2> size = decode_size(file, name);
+    if (!size.ok()) return size.error();
+    const bool compresses = should_compress(size.value().x, size.value().y, use);
+    const TextureCache& cache = TextureCache::of_user();
+    const TextureCache::Key key = compresses ? TextureCache::key(file, use) : TextureCache::Key();
+    if (compresses) {
+        if (std::optional<Texture> known = cache.load(key)) {
+            return std::make_shared<const Texture>(std::move(*known));
+        }
     }
-    if (width > kMaxSize || height > kMaxSize) {
-        return Error{
-            "this image is " + std::to_string(width) + "x" + std::to_string(height) + " pixels",
-            "the largest size is " + std::to_string(kMaxSize), name};
+    Result<Decoded> decoded = decode(file, name);
+    if (!decoded.ok()) return decoded.error();
+    std::shared_ptr<const Texture> texture =
+        make_texture(size.value().x, size.value().y, std::move(decoded.value().pixels), use);
+    if (compresses) {
+        texture = std::make_shared<const Texture>(compress(*texture));
+        cache.store(key, *texture);
     }
-    stbi_uc* decoded = stbi_load_from_memory(bytes, size, &width, &height, &channels, 4);
-    if (decoded == nullptr) {
-        return Error{"this image is damaged: " + std::string(stbi_failure_reason()),
-                     "save it again", name};
-    }
-    std::vector<uint8_t> pixels(
-        decoded, decoded + static_cast<size_t>(width) * static_cast<size_t>(height) * 4);
-    stbi_image_free(decoded);
-    return make_texture(static_cast<uint32_t>(width), static_cast<uint32_t>(height),
-                        std::move(pixels), use);
+    return texture;
 }
 
 Result<std::shared_ptr<const Texture>> load_texture(const std::filesystem::path& path,
@@ -201,6 +267,14 @@ Result<std::shared_ptr<const Texture>> load_texture(const std::filesystem::path&
     const Result<std::string> file = read_file(path);
     if (!file.ok()) return file.error();
     return decode_texture(file.value(), use, path.generic_string());
+}
+
+std::optional<Error> check_image(const std::filesystem::path& path) {
+    const Result<std::string> file = read_file(path);
+    if (!file.ok()) return file.error();
+    const Result<Decoded> decoded = decode(file.value(), path.generic_string());
+    if (!decoded.ok()) return decoded.error();
+    return std::nullopt;
 }
 
 }  // namespace kiln

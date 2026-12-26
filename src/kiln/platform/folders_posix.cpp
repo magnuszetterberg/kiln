@@ -38,6 +38,19 @@ fs::path user_data_folder() {
 #endif
 }
 
+fs::path user_cache_folder() {
+    if (const char* cache = std::getenv("XDG_CACHE_HOME"); cache != nullptr && *cache != '\0') {
+        return cache;
+    }
+    const char* home = std::getenv("HOME");
+    if (home == nullptr || *home == '\0') return {};
+#ifdef __APPLE__
+    return fs::path(home) / "Library/Caches";
+#else
+    return fs::path(home) / ".cache";
+#endif
+}
+
 fs::path runtime_folder() {
     if (const char* folder = std::getenv("XDG_RUNTIME_DIR"); folder != nullptr && *folder != '\0') {
         std::error_code error;

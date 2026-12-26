@@ -11,6 +11,7 @@
 #include <optional>
 #include <string>
 
+#include "kiln/assets/texture_compression.h"
 #include "kiln/core/text.h"
 #include "kiln/render/culling.h"
 #include "kiln/render/exposure_meter.h"
@@ -703,7 +704,7 @@ TEST_CASE_FIXTURE(Fixture, "every image changes its own part of the material") {
     material.emissive = glm::vec3(2.0f);
     material.textures[Slot::kBaseColor] = one_color({128, 128, 128, 255}, kiln::TextureUse::kColor);
     material.textures[Slot::kMetallicRoughness] =
-        one_color({0, 102, 51, 255}, kiln::TextureUse::kData);
+        one_color({0, 102, 51, 255}, kiln::TextureUse::kSurface);
     material.textures[Slot::kEmissive] = one_color({255, 0, 0, 255}, kiln::TextureUse::kColor);
     scene.instances = {{glm::mat4(1.0f), kCube, 0}};
     const kiln::FloatImage albedo = draw("albedo");
@@ -734,6 +735,60 @@ TEST_CASE_FIXTURE(Fixture,
     CHECK(glm::distance(normal(-1.0f), glm::vec3(0, 0.7071f, 0.7071f)) < 0.01f);
     scene.materials[0].normal_strength = 0.0f;
     CHECK(glm::distance(normal(1.0f), glm::vec3(0, 0, 1)) < 0.01f);
+}
+
+TEST_CASE_FIXTURE(Fixture, "compressed images look like the originals") {
+    using Slot = kiln::TexturedMaterial;
+    using Use = kiln::TextureUse;
+    // A smooth gradient from orange to blue, and round bumps.
+    constexpr int kWidth = 128;
+    std::vector<uint8_t> gradient;
+    std::vector<uint8_t> bumps;
+    for (int i = 0; i < kWidth * kWidth; ++i) {
+        const float x = static_cast<float>(i % kWidth) / kWidth;
+        const float y = static_cast<float>(i / kWidth) / kWidth;
+        const auto byte = [](float value) {
+            return static_cast<uint8_t>(std::lround((value * 0.5f + 0.5f) * 255.0f));
+        };
+        gradient.insert(gradient.end(), {byte(x), byte(0.5f * x), byte(-x), 255});
+        const glm::vec3 normal =
+            glm::normalize(glm::vec3(std::sin(x * 25.0f), std::sin(y * 25.0f), 1.5f));
+        bumps.insert(bumps.end(), {byte(normal.x), byte(normal.y), byte(normal.z), 255});
+    }
+    kiln::TexturedMaterial& material = scene.materials[0];
+    material.base_color = glm::vec3(1.0f);
+    material.metallic = 1.0f;
+    material.roughness = 1.0f;
+    const auto largest_difference = [&](const char* target, float distance) {
+        // Far away, the smaller versions are used.
+        scene.instances = {{glm::translate(glm::mat4(1.0f), glm::vec3(0, 0, -distance)), kCube, 0}};
+        const auto picture = [&](bool compressed) {
+            const auto set = [&](kiln::TexturedMaterial::Slot slot,
+                                 const std::vector<uint8_t>& pixels, Use use) {
+                const auto image = kiln::make_texture(kWidth, kWidth, pixels, use);
+                material.textures[slot] =
+                    compressed ? std::make_shared<const kiln::Texture>(kiln::compress(*image))
+                               : image;
+            };
+            set(Slot::kBaseColor, gradient, Use::kColor);
+            set(Slot::kMetallicRoughness, gradient, Use::kSurface);
+            set(Slot::kNormal, bumps, Use::kNormal);
+            return draw(target);
+        };
+        const kiln::FloatImage original = picture(false);
+        const kiln::FloatImage compressed = picture(true);
+        float largest = 0.0f;
+        for (size_t i = 0; i < original.values.size(); ++i) {
+            largest = std::max(largest, std::abs(original.values[i] - compressed.values[i]));
+        }
+        return largest;
+    };
+    for (const float distance : {0.0f, 6.0f}) {
+        CAPTURE(distance);
+        // Color and metallic, and then directions and roughness.
+        CHECK(largest_difference("albedo", distance) < 0.012f);
+        CHECK(largest_difference("normal", distance) < 0.05f);
+    }
 }
 
 TEST_CASE_FIXTURE(Fixture, "images can be swapped every frame") {
@@ -1659,7 +1714,7 @@ TEST_CASE_FIXTURE(Fixture, "layers blend by their weights") {
     ground.base_color = glm::vec3(1.0f, 1.0f, 0.5f);
     ground.layers = {"red", "green", "blue"};
     ground.layer_materials = {1, 2, 3, 0};
-    ground.weights = kiln::make_texture(8, 8, weights, kiln::TextureUse::kData);
+    ground.weights = kiln::make_texture(8, 8, weights, kiln::TextureUse::kWeights);
     scene.materials.assign(4, {});
     scene.materials[0] = ground;
     scene.materials[1].base_color = glm::vec3(0.8f, 0.0f, 0.0f);

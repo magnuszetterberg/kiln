@@ -87,7 +87,7 @@ Json run_benchmark(Simulation& simulation, const ProjectSettings& settings,
                                            renderer_options(settings));
     if (!renderer.ok()) return fail(renderer.error());
 
-    AssetCache assets(root);
+    AssetCache assets(root, AssetCache::kRealTime);
     Samples simulate;
     Samples collect;
     Samples render;

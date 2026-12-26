@@ -71,6 +71,9 @@ target_include_directories(json SYSTEM INTERFACE json/single_include)
 # Lets errors point at the line a value came from.
 target_compile_definitions(json INTERFACE JSON_DIAGNOSTIC_POSITIONS=1)
 
+add_library(bc7enc STATIC EXCLUDE_FROM_ALL bc7enc/bc7enc.c)
+target_include_directories(bc7enc SYSTEM PUBLIC bc7enc)
+
 add_library(stb STATIC EXCLUDE_FROM_ALL stb/stb_impl.c)
 target_include_directories(stb SYSTEM PUBLIC stb)
 if(UNIX)

@@ -87,7 +87,12 @@ For each feature: what was considered, what was chosen and why, and its known li
 * **Smaller versions:** made when loading. Color is averaged as light and not as sRGB values, and normal maps as directions
 * **Normal maps:** MikkTSpace tangents ([Mikkelsen](http://www.mikktspace.com/)), which glTF specifies and baking tools use. Where a pixel covers many bumps, roughness goes up to match (Toksvig 2004, "Mipmapping Normal Maps"), so that shiny bumpy surfaces do not sparkle
 * **Two normals:** the G-buffer also stores the normal without bumps. Shadows and ambient occlusion use that one, because they need the real shape of the surface
-* **Limits:** images are not compressed on the GPU, so they take 4 to 8 times more memory than needed. At most 4096 at once. Only the first UV set is used, and glTF texture transforms are ignored. In .fbx files, metallic and roughness images are ignored
+* **Compression:** BC7 for color, and BC5 for metallic with roughness and for normals, as [Microsoft](https://learn.microsoft.com/en-us/windows/win32/direct3d11/texture-block-compression-in-direct3d-11) recommends. Both take a quarter of the memory. The shader works out Z of a normal, and how much the normals of a smaller version agree is a BC4 image next to it. Every GPU for desktop computers can read these formats, so Kiln requires them
+* **Encoder:** [bc7enc](https://github.com/richgel999/bc7enc) with 4 partitions, and stb_dxt for BC5. They are small, and quick enough to compress while loading, so games keep their .png and .jpg files. More partitions take up to three times as long for at most half a decibel. A computer compresses each image once, and keeps the result in the user's cache folder
+* **Not compressed:** images in UI, the weights of layers, and everything below 128 by 128 pixels, because small images often have exact colors next to each other
+* **Cost:** Long Carry went from 1660 to 905 MB of graphics memory, and from 2.97 to 1.38 GB of main memory. Loading it and drawing 60 frames takes 10.1 seconds the first time and 4.2 seconds after that, where it was 10.7 every time. A frame takes 13.8 instead of 14.3 ms on a GTX 1080, and 107.8 instead of 109.0 ms on a UHD 770
+* **Quality:** pictures of all sample games are 49 to 65 dB from those without compression, and look the same enlarged. Sparkle on a bumpy mirror changes the most, at 30 dB
+* **Limits:** at most 4096 images at once, where normals count twice. Colors that change in two directions within 4 pixels lose the most. Only the first UV set is used, and glTF texture transforms are ignored. In .fbx files, metallic and roughness images are ignored
 
 ## Light from a sky image
 
@@ -422,9 +427,9 @@ Long Carry, a game with three landscapes of up to 4097 by 4097 points and 104,00
 | Scene | GPU | GPU time | CPU time | Million triangles |
 |---|---|---|---|---|
 | Long Carry | GeForce GTX 1080 | 18.8 to 14.3 | 9.4 to 1.8 | 6.2 to 3.5 |
-| Long Carry | UHD Graphics 770 | 164 to 110 | 8.5 to 2.7 | |
+| Long Carry | UHD Graphics 770 | 164 to 109 | 8.5 to 2.6 | |
 | Meadow | GeForce GTX 1080 | 28.7 to 14.1 | 17.8 to 1.8 | 30.0 to 4.7 |
-| Meadow | UHD Graphics 770 | 330 to 151 | 20.4 to 2.6 | |
+| Meadow | UHD Graphics 770 | 330 to 150 | 20.4 to 2.3 | |
 | Rally | GeForce GTX 1080 | 10.7 to 10.6 | 8.9 to 1.4 | 0.6 to 0.7 |
 
 Long Carry needed 12.6 GB of memory before, and needs 2.9 GB now.

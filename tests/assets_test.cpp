@@ -19,6 +19,8 @@
 #include "kiln/assets/sky.h"
 #include "kiln/assets/tangents.h"
 #include "kiln/assets/texture.h"
+#include "kiln/assets/texture_cache.h"
+#include "kiln/assets/texture_compression.h"
 #include "kiln/core/text.h"
 #include "kiln/render/image_io.h"
 #include "kiln/render/render_scene.h"
@@ -187,6 +189,26 @@ TEST_CASE("the asset cache reloads changed files and survives broken ones") {
     CHECK(errors.size() == 1);
 }
 
+TEST_CASE("changed files can be looked for less often") {
+    const TempFolder folder;
+    const fs::path material = folder.path / "a.material.json";
+    CHECK(!kiln::write_file(material, R"({"roughness": 0.25})"));
+    kiln::AssetCache patient(folder.path, std::chrono::hours(1));
+    kiln::AssetCache assets(folder.path);
+    kiln::Errors errors;
+    CHECK(patient.material("a.material.json", errors).roughness == 0.25f);
+    CHECK(assets.material("a.material.json", errors).roughness == 0.25f);
+    CHECK(!kiln::write_file(material, R"({"roughness": 0.75})"));
+    fs::last_write_time(material, fs::file_time_type::clock::now() + std::chrono::seconds(5));
+    CHECK(patient.material("a.material.json", errors).roughness == 0.25f);
+    CHECK(assets.material("a.material.json", errors).roughness == 0.75f);
+    // What could not be loaded is tried again at once.
+    CHECK(patient.material("b.material.json", errors).roughness != 0.125f);
+    CHECK(!errors.empty());
+    CHECK(!kiln::write_file(folder.path / "b.material.json", R"({"roughness": 0.125})"));
+    CHECK(patient.material("b.material.json", errors).roughness == 0.125f);
+}
+
 TEST_CASE("validation finds unusable mesh files and wrong mesh names") {
     const TempFolder folder;
     const auto write = [&](const std::string& name, const std::string& content) {
@@ -214,7 +236,7 @@ TEST_CASE("smaller versions of an image average light, numbers, and directions")
     const auto color = kiln::make_texture(2, 1, stripes, kiln::TextureUse::kColor);
     REQUIRE(color->levels.size() == 2);
     CHECK(color->levels[1][0] == 188);
-    CHECK(kiln::make_texture(2, 1, stripes, kiln::TextureUse::kData)->levels[1][0] == 128);
+    CHECK(kiln::make_texture(2, 1, stripes, kiln::TextureUse::kWeights)->levels[1][0] == 128);
 
     // Two directions 90 degrees apart: the average points between them and is 0.707 long.
     const std::vector<uint8_t> bumps = {218, 128, 218, 0, 37, 128, 218, 0};
@@ -229,6 +251,87 @@ TEST_CASE("smaller versions of an image average light, numbers, and directions")
     REQUIRE(uneven->levels.size() == 3);
     CHECK(uneven->levels[1].size() == 2 * 1 * 4);
     CHECK(uneven->levels[2] == std::vector<uint8_t>(4, 200));
+}
+
+TEST_CASE("images are compressed, except where every pixel matters") {
+    using Use = kiln::TextureUse;
+    CHECK(kiln::should_compress(256, 256, Use::kColor));
+    CHECK(kiln::should_compress(256, 256, Use::kNormal));
+    CHECK(!kiln::should_compress(64, 64, Use::kColor));
+    CHECK(!kiln::should_compress(256, 256, Use::kPicture));
+    CHECK(!kiln::should_compress(256, 256, Use::kWeights));
+
+    // A size that does not fill the last blocks.
+    const std::vector<uint8_t> pixels(130 * 127 * 4, 128);
+    const auto sizes = [&](Use use) {
+        const kiln::Texture small = kiln::compress(*kiln::make_texture(130, 127, pixels, use));
+        REQUIRE(small.levels.size() == 8);
+        return std::array{small.levels[0].size(), small.levels[7].size(),
+                          small.agreement.empty() ? 0 : small.agreement[0].size()};
+    };
+    CHECK(sizes(Use::kColor) == std::array<size_t, 3>{33 * 32 * 16, 16, 0});
+    CHECK(sizes(Use::kSurface) == std::array<size_t, 3>{33 * 32 * 16, 16, 0});
+    CHECK(sizes(Use::kNormal) == std::array<size_t, 3>{33 * 32 * 16, 16, 33 * 32 * 8});
+}
+
+TEST_CASE("compressed images are kept on disk until others need the room") {
+    const TempFolder folder;
+    const auto image = [](uint8_t value) {
+        return kiln::compress(*kiln::make_texture(128, 128, std::vector<uint8_t>(65536, value),
+                                                  kiln::TextureUse::kNormal));
+    };
+    const kiln::Texture first = image(10);
+    const kiln::TextureCache cache(folder.path / "cache");
+    const auto key = [](const char* file) {
+        return kiln::TextureCache::key(file, kiln::TextureUse::kNormal);
+    };
+    CHECK(!cache.load(key("first")));
+    cache.store(key("first"), first);
+    const std::optional<kiln::Texture> loaded = cache.load(key("first"));
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->width == 128);
+    CHECK(loaded->format == kiln::PixelFormat::kBc5);
+    CHECK(loaded->levels == first.levels);
+    CHECK(loaded->agreement == first.agreement);
+    CHECK(!cache.load(key("other")));
+    CHECK(!cache.load(kiln::TextureCache::key("first", kiln::TextureUse::kColor)));
+
+    // Damaged files are not used.
+    const auto files = [&] {
+        std::vector<fs::path> found;
+        for (const auto& entry : fs::directory_iterator(folder.path / "cache")) {
+            found.push_back(entry.path());
+        }
+        return found;
+    };
+    REQUIRE(files().size() == 1);
+    const std::string whole = kiln::read_file(files()[0]).value();
+    std::string changed = whole;
+    changed[whole.size() / 2] ^= 1;
+    for (const std::string& bad : {whole.substr(0, 10), whole.substr(0, 9000), changed}) {
+        CHECK(!kiln::write_file(files()[0], bad));
+        CHECK(!cache.load(key("first")));
+    }
+
+    // There is room for two, and the first has just been used.
+    const kiln::TextureCache small(folder.path / "cache", whole.size() * 5 / 2);
+    small.store(key("first"), first);
+    small.store(key("second"), image(20));
+    using namespace std::chrono_literals;
+    for (const fs::path& file : files()) {
+        fs::last_write_time(file, fs::file_time_type::clock::now() - 1h);
+    }
+    CHECK(small.load(key("first")).has_value());
+    small.store(key("third"), image(30));
+    CHECK(files().size() == 2);
+    CHECK(small.load(key("first")).has_value());
+    CHECK(!small.load(key("second")));
+    CHECK(small.load(key("third")).has_value());
+
+    // Without a folder, nothing happens.
+    const kiln::TextureCache none{fs::path()};
+    none.store(key("first"), first);
+    CHECK(!none.load(key("first")));
 }
 
 TEST_CASE("tangents follow the image across a surface") {
