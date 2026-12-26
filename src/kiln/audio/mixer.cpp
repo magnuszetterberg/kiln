@@ -223,6 +223,9 @@ Result<std::unique_ptr<Speakers>> Speakers::open(Mixer& mixer) {
     config.playback.format = ma_format_f32;
     config.playback.channels = 2;
     config.sampleRate = kSampleRate;
+    // The sound server hands out a quarter of this at a time. With less than 512 frames, some USB
+    // speakers fail again and again, and the game is silent. The delay is about 32 milliseconds.
+    if (device->context.backend == ma_backend_pulseaudio) config.periodSizeInFrames = 2048;
     config.pUserData = &mixer;
     config.dataCallback = [](ma_device* output, void* samples, const void*, ma_uint32 frames) {
         static_cast<Mixer*>(output->pUserData)->mix(static_cast<float*>(samples), frames);
