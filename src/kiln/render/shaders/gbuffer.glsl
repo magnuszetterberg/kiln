@@ -1,7 +1,7 @@
+#include "frame.glsl"
 #include "surface.glsl"
 #include "directions.glsl"
 
-#include "frame.glsl"
 
 layout(location = 5) in vec3 in_previous;
 layout(location = 0) out vec4 out_albedo_metallic;

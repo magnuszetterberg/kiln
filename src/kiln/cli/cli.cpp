@@ -10,6 +10,7 @@
 
 #include "kiln/assets/clip.h"
 #include "kiln/assets/model.h"
+#include "kiln/assets/terrain.h"
 #include "kiln/cli/command.h"
 #include "kiln/core/text.h"
 #include "kiln/scene/project.h"
@@ -64,7 +65,7 @@ int run_validate(Context& context) {
 
 // Size, triangles, and materials of a mesh file.
 int inspect_model(Context& context, const std::string& path) {
-    const Result<Model> loaded = load_model(context.project / path);
+    const Result<Model> loaded = load_project_model(context.project, path);
     if (!loaded.ok()) return report(context, {loaded.error()});
     const Model& model = loaded.value();
     glm::vec3 low(INFINITY);
@@ -265,6 +266,7 @@ int run_schema(Context& context) {
                       {"prefab", prefab},
                       {"copies", copies},
                       {"material", struct_schema(material_type())},
+                      {"terrain", struct_schema(terrain_type())},
                       {"rig_bone", struct_schema(rig_bone_type())},
                       {"animation", struct_schema(animation_type())},
                       {"animation_bone", struct_schema(bone_change_type())}}},

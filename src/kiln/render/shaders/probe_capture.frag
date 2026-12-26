@@ -24,7 +24,7 @@ void main() {
         normal *= side;
         side = 1.0;
     }
-    out_color = vec4(color.rgb, 1.0);
+    out_color = vec4(color.rgb * blurry_layers(material, in_uv), 1.0);
     out_normal = encode_direction(normal);
     out_emissive = vec4(material.emissive_roughness.rgb *
                             sample_texture(material.textures.w, in_uv * material.scale.y).rgb,

@@ -10,8 +10,10 @@ struct Material {
     vec4 base_color_metallic;
     vec4 emissive_roughness;
     uvec4 textures;     // base color, metallic and roughness, normal, emissive
-    vec4 scale;         // strength of the normal map, tiling
+    vec4 scale;         // strength of the normal map, tiling, strength and length of waves
     vec4 transparency;  // opacity, cutoff, kind, whether both sides are visible
+    uvec4 layers;       // materials to blend
+    uvec4 layering;     // image of the weights, number of layers
 };
 layout(set = 0, binding = 2, std430) readonly buffer Materials { Material materials[]; };
 layout(set = 0, binding = 128) uniform sampler material_sampler;
@@ -25,4 +27,29 @@ vec4 sample_texture(uint index, vec2 uv) {
 vec4 sample_base_color(Material material, vec2 uv) {
     return sample_texture(material.textures.x, uv * material.scale.y) *
            vec4(material.base_color_metallic.rgb, material.transparency.x);
+}
+
+// How much of each layer to show. Adds up to 1.
+vec4 layer_weights(Material material, vec2 uv) {
+    vec4 weights = sample_texture(material.layering.x, uv);
+    for (int i = int(material.layering.y); i < 4; ++i) weights[i] = 0.0;
+    const float sum = dot(weights, vec4(1.0));
+    return sum > 0.01 ? weights / sum : vec4(1, 0, 0, 0);
+}
+
+// The average color of the layers, for when details do not matter.
+vec3 blurry_layers(Material material, vec2 uv) {
+    if (material.layering.y == 0) return vec3(1.0);
+    const vec4 weights = layer_weights(material, uv);
+    vec3 color = vec3(0.0);
+    for (uint i = 0; i < material.layering.y; ++i) {
+        const Material layer = materials[material.layers[i]];
+        vec3 average = layer.base_color_metallic.rgb;
+        if (layer.textures.x != kNoTexture) {
+            average *= textureLod(sampler2D(textures[nonuniformEXT(layer.textures.x)],
+                                            material_sampler), uv, 20.0).rgb;
+        }
+        color += weights[i] * average;
+    }
+    return color;
 }

@@ -49,6 +49,7 @@ struct RenderScene {
     float occlusion_radius = 0.0f;
     std::optional<ProbeVolume> probes;
     Fog fog;
+    float time = 0.0f;  // in seconds, for waves
     std::vector<Instance> instances;
     std::vector<std::shared_ptr<const Geometry>> meshes;
     std::vector<TexturedMaterial> materials;

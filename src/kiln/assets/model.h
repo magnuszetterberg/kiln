@@ -2,6 +2,7 @@
 
 #include <array>
 #include <filesystem>
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -18,6 +19,10 @@ namespace kiln {
 struct TexturedMaterial : Material {
     enum Slot { kBaseColor, kMetallicRoughness, kNormal, kEmissive, kSlotCount };
     std::array<std::shared_ptr<const Texture>, kSlotCount> textures;
+    // How much of each layer there is at every place. Null without layers.
+    std::shared_ptr<const Texture> weights;
+    // Where the layers are in the list of materials that this one is in.
+    std::array<uint32_t, kMaxLayers> layer_materials{};
 };
 TextureUse texture_use(TexturedMaterial::Slot slot, Transparency transparency);
 
@@ -26,6 +31,10 @@ struct Model {
     struct Part {
         std::shared_ptr<const Geometry> geometry;
         uint32_t material = 0;  // index into materials
+        // Only shown while the camera is this far from the center, for levels of detail.
+        glm::vec3 center{0.0f};
+        float near = 0.0f;
+        float far = std::numeric_limits<float>::infinity();
     };
     std::vector<Part> parts;
     std::vector<TexturedMaterial> materials;
@@ -40,6 +49,10 @@ const std::vector<std::string>& model_suffixes();
 bool is_model_file(const std::filesystem::path& path);
 
 // Without images, loading is faster, and textures are null.
+// The path is relative to the root, which files inside other files are relative to as well.
+Result<Model> load_project_model(const std::filesystem::path& root, const std::string& path,
+                                 bool with_images = true);
+// Loads a file that needs no others.
 Result<Model> load_model(const std::filesystem::path& path, bool with_images = true);
 
 // Gives a model a skeleton, and attaches every vertex to the bones near it.

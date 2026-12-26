@@ -52,6 +52,9 @@ TexturedMaterial AssetCache::material(const std::string& path, Errors& errors) {
                 texture(*image, texture_use(slot, material.transparency), errors);
         }
     }
+    if (!material.layer_weights.empty()) {
+        material.weights = texture(material.layer_weights, TextureUse::kData, errors);
+    }
     return material;
 }
 
@@ -125,7 +128,7 @@ const AssetCache::LoadedModel* AssetCache::model(const std::string& path, const 
         }
     }
     if (outdated(path, entry)) {
-        Result<Model> loaded = load_model(root_ / path);
+        Result<Model> loaded = load_project_model(root_, path);
         if (!loaded.ok()) {
             report({loaded.error()}, entry.value != nullptr, errors);
         } else {

@@ -67,6 +67,7 @@ add_library(kiln STATIC
     src/kiln/assets/model.cpp
     src/kiln/assets/sky.cpp
     src/kiln/assets/tangents.cpp
+    src/kiln/assets/terrain.cpp
     src/kiln/assets/texture.cpp
     src/kiln/audio/audio.cpp
     src/kiln/audio/mixer.cpp

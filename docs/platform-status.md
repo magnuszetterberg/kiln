@@ -29,3 +29,4 @@ A feature is done when `scripts/ci` passes on both platforms.
 | Fog and glow | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
 | Culling, copies of meshes, and distance limits | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
 | Particles | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
+| Landscapes, blended materials, and water | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |

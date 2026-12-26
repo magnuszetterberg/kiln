@@ -1132,3 +1132,52 @@ TEST_CASE_FIXTURE(Fixture, "UI shows images, tinted and turned") {
     CHECK(shown.at(18, 32, 0) == doctest::Approx(background));
     CHECK(shown.at(32, 12, 0) == doctest::Approx(background));
 }
+
+TEST_CASE_FIXTURE(Fixture, "layers blend by their weights") {
+    // The left half shows the first layer, and the right half the third.
+    std::vector<uint8_t> weights;
+    for (int i = 0; i < 64; ++i) {
+        const bool left = i % 8 < 4;
+        for (const bool on : {left, false, !left, false}) weights.push_back(on ? 255 : 0);
+    }
+    kiln::TexturedMaterial ground;
+    ground.base_color = glm::vec3(1.0f, 1.0f, 0.5f);
+    ground.layers = {"red", "green", "blue"};
+    ground.layer_materials = {1, 2, 3, 0};
+    ground.weights = kiln::make_texture(8, 8, weights, kiln::TextureUse::kData);
+    scene.materials.assign(4, {});
+    scene.materials[0] = ground;
+    scene.materials[1].base_color = glm::vec3(0.8f, 0.0f, 0.0f);
+    scene.materials[2].base_color = glm::vec3(0.0f, 0.8f, 0.0f);
+    scene.materials[3].base_color = glm::vec3(0.0f, 0.0f, 0.8f);
+    scene.instances.push_back({glm::rotate(glm::scale(glm::mat4(1.0f), glm::vec3(2.0f)),
+                                           glm::radians(90.0f), glm::vec3(1, 0, 0)),
+                               kPlane, 0});
+    const kiln::FloatImage albedo = draw("albedo");
+    CHECK(albedo.at(kCenter - 14, kCenter, 0) > 0.5f);
+    CHECK(albedo.at(kCenter - 14, kCenter, 2) < 0.01f);
+    CHECK(albedo.at(kCenter + 14, kCenter, 0) < 0.01f);
+    CHECK(albedo.at(kCenter + 14, kCenter, 1) < 0.01f);
+    CHECK(albedo.at(kCenter + 14, kCenter, 2) > 0.3f);
+    CHECK(albedo.at(kCenter + 14, kCenter, 2) < 0.8f * albedo.at(kCenter - 14, kCenter, 0));
+}
+
+TEST_CASE_FIXTURE(Fixture, "waves tilt a surface, and move") {
+    scene.materials[0].waves = 0.5f;
+    scene.materials[0].wave_length = 0.5f;
+    scene.instances.push_back({glm::scale(glm::mat4(1.0f), glm::vec3(20.0f)), kPlane, 0});
+    scene.camera_world = glm::translate(glm::mat4(1.0f), glm::vec3(0, 3, 0)) *
+                         glm::rotate(glm::mat4(1.0f), glm::radians(-90.0f), glm::vec3(1, 0, 0));
+    const kiln::FloatImage first = draw("normal");
+    scene.time = 0.3f;
+    const kiln::FloatImage second = draw("normal");
+    float tilt = 0.0f;
+    float change = 0.0f;
+    for (uint32_t i = 0; i < kSize; ++i) {
+        tilt = std::max(tilt, std::abs(first.at(i, kCenter, 0)));
+        change = std::max(change, std::abs(first.at(i, kCenter, 0) - second.at(i, kCenter, 0)));
+        CHECK(first.at(i, kCenter, 1) > 0.5f);
+    }
+    CHECK(tilt > 0.05f);
+    CHECK(change > 0.05f);
+}

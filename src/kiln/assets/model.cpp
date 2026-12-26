@@ -14,6 +14,7 @@
 #include <utility>
 
 #include "kiln/assets/tangents.h"
+#include "kiln/assets/terrain.h"
 #include "kiln/core/text.h"
 
 namespace kiln {
@@ -774,13 +775,16 @@ TextureUse texture_use(TexturedMaterial::Slot slot, Transparency transparency) {
 }
 
 const std::vector<std::string>& model_suffixes() {
-    static const std::vector<std::string> suffixes = {".glb", ".gltf", ".fbx", ".obj"};
+    static const std::vector<std::string> suffixes = {".glb", ".gltf", ".fbx", ".obj",
+                                                      kTerrainSuffix};
     return suffixes;
 }
 
 bool is_model_file(const fs::path& path) {
     const std::vector<std::string>& known = model_suffixes();
-    return std::find(known.begin(), known.end(), path.extension().string()) != known.end();
+    const std::string name = path.filename().string();
+    return std::any_of(known.begin(), known.end(),
+                       [&](const std::string& suffix) { return name.ends_with(suffix); });
 }
 
 void apply_rig(Model& model, const Rig& rig) {
@@ -811,6 +815,13 @@ void apply_rig(Model& model, const Rig& rig) {
     }
     model.skeleton = std::make_shared<Skeleton>(rig.skeleton);
     model.animations.clear();
+}
+
+Result<Model> load_project_model(const fs::path& root, const std::string& path, bool with_images) {
+    if (!path.ends_with(kTerrainSuffix)) return load_model(root / path, with_images);
+    const Result<Terrain> terrain = load_terrain(root, root / path);
+    if (!terrain.ok()) return terrain.error();
+    return make_terrain_model(terrain.value());
 }
 
 Result<Model> load_model(const fs::path& path, bool with_images) {

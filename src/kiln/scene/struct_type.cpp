@@ -159,6 +159,21 @@ Json ValueTraits<std::string>::write(const std::string& value) {
     return value;
 }
 
+std::string ValueTraits<std::vector<std::string>>::read(const Json& json, const FieldRules&,
+                                                        std::vector<std::string>& out) {
+    std::vector<std::string> list;
+    if (!json.is_array()) return "must be a list of strings";
+    for (const Json& name : json) {
+        if (!name.is_string()) return "must be a list of strings";
+        list.push_back(name.get<std::string>());
+    }
+    out = std::move(list);
+    return {};
+}
+Json ValueTraits<std::vector<std::string>>::write(const std::vector<std::string>& value) {
+    return value;
+}
+
 std::string ValueTraits<NumbersByName>::read(const Json& json, const FieldRules& rules,
                                              NumbersByName& out) {
     if (!json.is_object()) return "must be an object of names and numbers";

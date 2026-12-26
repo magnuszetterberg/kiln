@@ -14,6 +14,7 @@
 #include "kiln/assets/tangents.h"
 #include "kiln/assets/texture.h"
 #include "kiln/core/text.h"
+#include "kiln/render/image_io.h"
 #include "kiln/render/render_scene.h"
 #include "kiln/scene/project.h"
 #include "temp_folder.h"
@@ -422,4 +423,75 @@ TEST_CASE("copies are drawn at their places, within the distance limits of the m
     CHECK(scene.instances[0].world[3] == glm::vec4(0, 1, -5, 1));
     CHECK(glm::length(scene.instances[0].world[0]) == doctest::Approx(2.0f));
     CHECK(scene.instances[0].world[0].z == doctest::Approx(-2.0f));
+}
+
+TEST_CASE("a terrain follows its image at every level of detail") {
+    const TempFolder folder;
+    const auto write = [&](const std::string& name, const std::string& content) {
+        REQUIRE_FALSE(kiln::write_file(folder.path / name, content));
+    };
+    // Rises toward +X, in 100 by 100 pixels, so that the last parts are narrower.
+    constexpr uint32_t kPoints = 100;
+    kiln::Image image;
+    image.width = image.height = kPoints;
+    image.format = nvrhi::Format::SRGBA8_UNORM;
+    for (uint32_t i = 0; i < kPoints * kPoints; ++i) {
+        const uint8_t gray = static_cast<uint8_t>(i % kPoints * 2);
+        for (const uint8_t value : {gray, gray, gray, uint8_t{255}}) {
+            image.pixels.push_back(static_cast<std::byte>(value));
+        }
+    }
+    REQUIRE_FALSE(kiln::write_image(folder.path / "heights.png", image));
+    write("hill.terrain.json", R"({"heights": "heights.png", "size": [198, 255, 99]})");
+    const auto model = kiln::load_project_model(folder.path, "hill.terrain.json");
+    if (!model.ok()) FAIL(kiln::to_string(model.error()));
+    CHECK(model.value().parts.size() == 4 * 4);
+    float highest = 0.0f;
+    for (const kiln::Model::Part& part : model.value().parts) {
+        CHECK(part.near < part.far);
+        for (const kiln::Vertex& vertex : part.geometry->vertices) {
+            // Every 2 meters it gets 2 meters higher. The strips at the edges hang below that.
+            CHECK(vertex.position.y <= vertex.position.x + 99.0f + 0.01f);
+            highest = std::max(highest, vertex.position.y);
+            CHECK(vertex.normal.x == doctest::Approx(-std::sqrt(0.5f)).epsilon(0.001));
+            CHECK(vertex.normal.y == doctest::Approx(std::sqrt(0.5f)).epsilon(0.001));
+        }
+        const std::vector<kiln::Vertex>& vertices = part.geometry->vertices;
+        for (size_t i = 0; i + 2 < part.geometry->indices.size(); i += 3) {
+            const uint32_t* corner = &part.geometry->indices[i];
+            const glm::vec3 a = vertices[corner[0]].position;
+            const glm::vec3 up =
+                glm::cross(vertices[corner[1]].position - a, vertices[corner[2]].position - a);
+            CHECK(up.y >= -0.001f);
+        }
+    }
+    CHECK(highest == doctest::Approx(198.0f));
+
+    write("wide.terrain.json", R"({"heights": "missing.png"})");
+    CHECK_FALSE(kiln::load_project_model(folder.path, "wide.terrain.json").ok());
+    write("wide.terrain.json", R"({"size": [1, 1, 1]})");
+    CHECK_FALSE(kiln::load_project_model(folder.path, "wide.terrain.json").ok());
+}
+
+TEST_CASE("validation checks the layers of materials") {
+    const TempFolder folder;
+    const auto write = [&](const std::string& name, const std::string& content) {
+        REQUIRE_FALSE(kiln::write_file(folder.path / name, content));
+    };
+    const auto validate = [&](const std::string& ground) {
+        write("ground.material.json", ground);
+        return kiln::validate_project(folder.path).size();
+    };
+    write("a.scene.json", R"({"entities": {}})");
+    write("project.json", R"({"name": "a", "main_scene": "a.scene.json"})");
+    write("grass.material.json", "{}");
+    REQUIRE_FALSE(kiln::write_image(
+        folder.path / "weights.png",
+        kiln::Image{4, 4, nvrhi::Format::SRGBA8_UNORM, std::vector<std::byte>(64)}));
+    const std::string weights = R"("layer_weights": "weights.png")";
+    CHECK(validate(R"({"layers": ["grass.material.json"], )" + weights + "}") == 0);
+    CHECK(validate(R"({"layers": ["gras.material.json"], )" + weights + "}") == 1);
+    CHECK(validate(R"({"layers": ["grass.material.json"]})") == 1);
+    CHECK(validate("{" + weights + "}") == 1);
+    CHECK(validate(R"({"layers": ["ground.material.json"], )" + weights + "}") == 1);
 }

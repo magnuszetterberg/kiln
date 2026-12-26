@@ -49,6 +49,12 @@ struct Material {
     float opacity = 1.0f;
     float cutoff = 0.5f;
     bool double_sided = false;
+    std::vector<std::string> layers;
+    std::string layer_weights;
+    float waves = 0.0f;
+    float wave_length = 12.0f;
+
+    static constexpr size_t kMaxLayers = 4;
 };
 
 const StructType& project_type();

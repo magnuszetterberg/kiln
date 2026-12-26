@@ -333,6 +333,18 @@ const StructType& material_type() {
                    "Cutout: parts with less opacity than this are gone", {.min = 0.0f, .max = 1.0f})
             .field(&Material::double_sided, "double_sided",
                    "Shows the back of surfaces too, for thin things such as leaves")
+            .field(&Material::layers, "layers",
+                   "Up to 4 other material files to blend, such as grass, gravel, and rock. Their "
+                   "own tiling applies, and the color of this material tints the result")
+            .field(&Material::layer_weights, "layer_weights",
+                   "Path of an image that covers the mesh once. Red shows the first layer, green "
+                   "the second, blue the third, and alpha the fourth")
+            .field(&Material::waves, "waves",
+                   "Moves like water: 0.05 for a pond, 0.2 for a lake, 0.5 for the sea. The waves "
+                   "change how light falls on the surface, but not its shape",
+                   {.min = 0.0f, .max = 2.0f})
+            .field(&Material::wave_length, "wave_length", "Size of the largest waves in meters",
+                   {.min = 0.01f})
             .build();
     return type;
 }
@@ -557,7 +569,7 @@ Errors validate_project(const fs::path& root) {
         }
         for (const std::string& texture :
              {material.base_color_texture, material.metallic_roughness_texture,
-              material.normal_texture, material.emissive_texture}) {
+              material.normal_texture, material.emissive_texture, material.layer_weights}) {
             if (texture.empty()) continue;
             if (!fs::is_regular_file(root / texture)) {
                 errors.push_back({"image \"" + texture + "\" does not exist",
@@ -569,8 +581,28 @@ Errors validate_project(const fs::path& root) {
             if (!loaded.ok()) errors.push_back(loaded.error());
         }
     }
+    for (const std::string& path : files_with_suffix(root, kMaterialSuffix)) {
+        Errors known;
+        const Material material = load_material(root / path, known);
+        const std::string file = (root / path).generic_string();
+        if (material.layers.size() > Material::kMaxLayers) {
+            errors.push_back({"a material can have 4 layers", "remove some", file});
+        }
+        if (material.layers.empty() != material.layer_weights.empty()) {
+            errors.push_back({"layers and layer_weights need each other", "set both", file});
+        }
+        for (const std::string& layer : material.layers) {
+            if (!layer.ends_with(kMaterialSuffix) || !fs::is_regular_file(root / layer)) {
+                errors.push_back({"there is no material \"" + layer + "\"",
+                                  suggest(layer, files_with_suffix(root, kMaterialSuffix)), file});
+            } else if (!load_material(root / layer, known).layers.empty()) {
+                errors.push_back({"the layer \"" + layer + "\" has layers itself",
+                                  "use a material without layers", file});
+            }
+        }
+    }
     for (const std::string& path : files_with_suffix(root, model_suffixes())) {
-        const Result<Model> model = load_model(root / path);
+        const Result<Model> model = load_project_model(root, path);
         if (!model.ok()) errors.push_back(model.error());
     }
     for (const std::string& path : files_with_suffix(root, kRigSuffix)) {

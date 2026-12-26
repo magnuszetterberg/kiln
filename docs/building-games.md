@@ -20,6 +20,7 @@ Run `kiln schema` once at the start. It prints every component, file format, com
 | `project.json` | Name, main scene, window size, tick rate |
 | `*.scene.json` | Entities by unique name, each with its components |
 | `*.prefab.json` | Entities to make copies of |
+| `*.terrain.json` | A landscape from a gray image |
 | `*.copies.json` | Many places for one mesh, such as the trees of a forest |
 | `*.material.json` | Surface appearance |
 | `*.rig.json`, `*.animation.json` | Bones of a mesh, and how they move |
@@ -154,6 +155,30 @@ kiln inspect meshes/lamp.glb
 * Meshes and materials reload while the game runs in a window. If a changed file is broken, the last working version stays
 
 ## Landscapes and forests
+
+A `.terrain.json` file turns a square gray image into a landscape. Use it as the `source` of a mesh, and `"shape": "mesh"` as its collider:
+
+```json
+{"heights": "terrain/heights.png", "size": [2000, 150, 2000]}
+```
+
+* Save the image with 16 bits per pixel, or the ground gets steps. 1025 pixels for 2000 meters is a good start. The most is 4097
+* Black is at Y 0 of the entity, and white at the height in `size`. The top of the image is toward -Z
+* Distant parts use fewer triangles by themselves
+* To know the height at a point, use `physics.raycast(vec3(x, 1000, z), vec3(0, -1, 0), 2000)`
+* Real places work too: elevation from public sources as `heights`, and an aerial photo as `base_color_texture`. `games/drone/tools` shows how
+
+One image cannot be sharp up close on a large landscape. Blend up to 4 materials instead, each with its own `tiling`:
+
+```json
+{"base_color": [1, 1, 1], "layer_weights": "terrain/weights.png",
+ "layers": ["materials/grass.material.json", "materials/gravel.material.json", "materials/rock.material.json"]}
+```
+
+* Red in `layer_weights` shows the first layer, green the second, blue the third, and alpha the fourth. This image covers the mesh once
+* `base_color` and `base_color_texture` of this material tint the result, for example to make some areas darker
+
+For water, use a large `plane` with a dark `base_color`, a `roughness` of about 0.08, and `waves`. Give the `camera` a `far_plane` as large as the view.
 
 To show a mesh many times, list the places as `[x, y, z, turn, size]` in a `.copies.json` file. Turn and size can be left out:
 

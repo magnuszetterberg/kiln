@@ -124,6 +124,19 @@ For each feature: what was considered, what was chosen and why, and its known li
 * **Shadows:** a directional light has no near limit, because something outside the picture and close to the sun can still cast a shadow into it
 * **Limits:** things behind a hill or wall are still drawn. With far more than 10,000 instances, a compute shader is the better choice
 
+## Landscapes
+
+* **Considered:** quadtrees with morphing between levels ([CDLOD, Strugar 2010](https://github.com/fstrugar/CDLOD)), rings around the camera ([geometry clipmaps, Losasso and Hoppe 2004](https://www.hhoppe.com/geomclipmap.pdf)), and square parts with fixed levels and strips that hide the gaps between them (Ulrich 2002, described in this [tutorial](https://www.cs.cit.tum.de/fileadmin/w00cfj/cg/Research/Tutorials/Terrain.pdf))
+* **Chosen:** square parts of 64 by 64 squares with 4 levels each, chosen by distance. They are ordinary meshes, so culling, shadows, and light probes work without special code. A landscape of 2049 by 2049 points takes about 0.4 ms in the G-buffer and shadow maps on a GTX 1080
+* **Layers:** the weights are sharpened by the brightness of each layer, so gravel sticks out of grass at the border. Far away, a second, larger and turned copy of the image hides the repetition
+* **Limits:** levels switch without morphing, and steep cliffs stretch their images
+
+## Water
+
+* **Considered:** waves from a Fourier transform ([Tessendorf 2004](https://jtessen.people.clemson.edu/reports/papers_files/coursenotes2004.pdf)), and moving noise
+* **Chosen:** 7 sizes of noise that tilt the surface, each moving at the speed that waves of its length have in deep water. No images or extra passes. Waves smaller than a pixel become roughness, which gives the long glitter toward the sun
+* **Limits:** the surface itself stays flat, and there is no foam, refraction, or color by depth
+
 ## Particles
 
 * **Considered:** simulation on the GPU, which allows millions, and on the CPU. For light: none, light at every pixel, light at every vertex, and images with light from 6 sides ([Unity](https://unity.com/blog/engine-platform/realistic-smoke-with-6-way-lighting-in-vfx-graph)). [Larsson](https://www.cse.chalmers.se/~uffe/xjobb/Robert%20Larsson-Interactive%20Real-Time%20Smoke%20Rendering.pdf) compares ways to light and shadow smoke

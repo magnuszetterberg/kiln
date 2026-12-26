@@ -77,6 +77,10 @@ public:
     void set_pose(Entity entity, Pose pose);
     Pose pose(Entity entity) const;
 
+    // Seconds since the game started, for things that move by themselves, such as water.
+    void set_time(double time) { time_ = time; }
+    double time() const { return time_; }
+
     // Particles to draw. They belong to no entity.
     void clear_sprites() { sprites_.clear(); }
     void add_sprites(SpriteBatch batch) { sprites_.push_back(std::move(batch)); }
@@ -128,6 +132,7 @@ private:
 
     std::vector<Slot> slots_;
     std::vector<SpriteBatch> sprites_;
+    double time_ = 0.0;
     std::vector<uint32_t> free_;
     uint64_t next_order_ = 0;
     std::map<std::string, Entity> by_name_;

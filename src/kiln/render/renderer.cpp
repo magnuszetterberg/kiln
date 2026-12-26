@@ -63,6 +63,8 @@ struct GpuMaterial {
     glm::uvec4 textures;
     glm::vec4 scale;
     glm::vec4 transparency;
+    glm::uvec4 layers;
+    glm::uvec4 layering;  // image of the weights, and how many layers there are
 };
 struct GpuSprite {
     glm::vec4 position_size;
@@ -881,7 +883,7 @@ FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
     frame.output_size_bloom = {static_cast<float>(output_width), static_cast<float>(output_height),
                                bloom_strength, 0.0f};
     frame.fog_color_density = glm::vec4(scene.fog.color, scene.fog.density);
-    frame.fog_shape = {scene.fog.height, scene.fog.falloff, 0.0f, 0.0f};
+    frame.fog_shape = {scene.fog.height, scene.fog.falloff, scene.time, 0.0f};
     frame.inverse_view_projection = glm::inverse(frame.view_projection);
     frame.camera_position = scene.camera_world[3];
     frame.environment = glm::vec4(scene.environment, 0.0f);
@@ -1110,9 +1112,14 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         gpu_materials.push_back(
             {glm::vec4(material.base_color, material.metallic),
              glm::vec4(material.emissive, material.roughness), slots,
-             glm::vec4(material.normal_strength, material.tiling, 0, 0),
+             glm::vec4(material.normal_strength, material.tiling, material.waves,
+                       material.wave_length),
              glm::vec4(material.opacity, material.cutoff, static_cast<float>(material.transparency),
-                       material.double_sided ? 1.0f : 0.0f)});
+                       material.double_sided ? 1.0f : 0.0f),
+             glm::uvec4(material.layer_materials[0], material.layer_materials[1],
+                        material.layer_materials[2], material.layer_materials[3]),
+             glm::uvec4(texture_slot(material.weights),
+                        std::min(material.layers.size(), Material::kMaxLayers), 0, 0)});
     }
 
     // What light probes see depends on all of this, and nothing else.

@@ -18,7 +18,7 @@ layout(set = 0, binding = 256, std140) uniform Frame {
     vec4 depth_to_distance;  // see reflections.glsl
     vec4 output_size_bloom;  // size of the final picture, strength of the glow
     vec4 fog_color_density;
-    vec4 fog_shape;  // height where the density holds, how much thinner it gets per meter
+    vec4 fog_shape;  // height where the density holds, how much thinner it gets per meter, and the time in seconds
 } frame;
 
 // Where a pixel's surface is, given its position in pixels and its depth.

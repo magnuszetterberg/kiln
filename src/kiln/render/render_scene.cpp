@@ -16,6 +16,7 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
     }
     scene.camera = *world.get<Camera>(cameras.front());
     scene.camera_world = world.world_matrix(cameras.front());
+    scene.time = static_cast<float>(world.time());
 
     if (const std::vector<Entity> found = world.with<Environment>(); !found.empty()) {
         const Environment& environment = *world.get<Environment>(found.front());
@@ -51,16 +52,28 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
 
     scene.materials.emplace_back();
     std::map<std::string, uint32_t> materials = {{"", 0}};
+    const auto add_material = [&](const std::string& path) {
+        const auto [found, added] =
+            materials.try_emplace(path, static_cast<uint32_t>(scene.materials.size()));
+        if (added) scene.materials.push_back(assets.material(path, errors));
+        return found->second;
+    };
     // Models are used once all are loaded, because loading one can move the others in meshes().
     std::map<std::pair<std::string, std::string>, const AssetCache::LoadedModel*> models;
     for (const Entity entity : world.with<Mesh>()) {
         const Mesh& mesh = *world.get<Mesh>(entity);
-        const auto [material, added] =
-            materials.try_emplace(mesh.material, static_cast<uint32_t>(scene.materials.size()));
-        if (added) scene.materials.push_back(assets.material(mesh.material, errors));
+        add_material(mesh.material);
         const std::pair source(mesh.source, mesh.rig);
         if (is_builtin_mesh(mesh.source) || models.contains(source)) continue;
         models[source] = assets.model(mesh.source, mesh.rig, errors);
+    }
+    // The list grows while layers are added. Layers of layers are not used.
+    for (size_t i = 0, count = scene.materials.size(); i < count; ++i) {
+        const std::vector<std::string> layers = scene.materials[i].layers;
+        for (size_t k = 0; k < std::min(layers.size(), Material::kMaxLayers); ++k) {
+            const uint32_t layer = add_material(layers[k]);
+            scene.materials[i].layer_materials[k] = layer;
+        }
     }
     scene.meshes = assets.meshes();
 
@@ -115,6 +128,13 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
         uint32_t index = static_cast<uint32_t>(builtin.size()) + loaded->first_mesh;
         const World::Pose pose = world.pose(entity);
         for (const Model::Part& part : loaded->model.parts) {
+            const float distance = glm::distance(glm::vec3(matrix * glm::vec4(part.center, 1.0f)),
+                                                 glm::vec3(scene.camera_world[3]));
+            if (distance < part.near || distance >= part.far) {
+                ++index;
+                ++id;
+                continue;
+            }
             add({matrix, index++,
                  mesh.material.empty() ? own_materials->second + part.material : material,
                  mesh.casts_shadows, id++, part.geometry->skin.empty() ? nullptr : pose});

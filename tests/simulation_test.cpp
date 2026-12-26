@@ -5,6 +5,7 @@
 #include <map>
 
 #include "kiln/core/text.h"
+#include "kiln/render/image_io.h"
 #include "kiln/scene/project.h"
 #include "temp_folder.h"
 
@@ -603,4 +604,33 @@ TEST_CASE("particles keep coming at their rate, and stay behind when their entit
 
 TEST_CASE("emit needs particles") {
     CHECK(error_of("function update() entity:emit(3) end").find("particles") != std::string::npos);
+}
+
+TEST_CASE("things stand on a terrain where it is drawn") {
+    // One bright pixel in the middle of 5 by 5 makes a pyramid, 10 meters high and 20 wide.
+    kiln::Image image{5, 5, nvrhi::Format::SRGBA8_UNORM, std::vector<std::byte>(100)};
+    for (size_t i = 0; i < 4; ++i) image.pixels[12 * 4 + i] = std::byte{255};
+    const TempFolder folder;
+    REQUIRE_FALSE(kiln::write_image(folder.path / "a.png", image));
+    Game game(R"({"entities": {
+        "hill": {"transform": {"position": [100, 2, 0]},
+                 "mesh": {"source": "hill.terrain.json"}, "collider": {"shape": "mesh"}},
+        "a": {"script": {"source": "a.lua"}}}})",
+              {{"heights.png", kiln::read_file(folder.path / "a.png").value()},
+               {"hill.terrain.json", R"({"heights": "heights.png", "size": [40, 10, 40]})"},
+               {"a.lua", R"(
+        function update()
+            for x = 80, 125, 5 do
+                local hit = physics.raycast(vec3(x, 50, 0), vec3(0, -1, 0), 100)
+                log(x .. " " .. (hit and string.format("%.1f", hit.point.y) or "nothing"))
+            end
+        end)"}});
+    game.run(1);
+    for (const kiln::Error& error : game.errors) FAIL_CHECK(error.message);
+    const std::string log = game.log();
+    CAPTURE(log);
+    for (const char* line : {"90 2.0", "95 7.0", "100 12.0", "105 7.0", "110 2.0", "125 nothing"}) {
+        CAPTURE(line);
+        CHECK(log.find(line) != std::string::npos);
+    }
 }

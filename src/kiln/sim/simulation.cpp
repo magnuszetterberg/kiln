@@ -30,6 +30,7 @@ void Simulation::step(Errors& errors) {
     audio_.update(*world_, errors);
     input_.end_tick();
     ++tick_;
+    world_->set_time(static_cast<double>(tick_) * static_cast<double>(dt_));
     if (const std::string scene = scripts_.take_scene_request(); !scene.empty()) {
         change_scene(scene, errors);
     }

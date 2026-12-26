@@ -15,6 +15,7 @@
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/Collision/Shape/ConvexHullShape.h>
+#include <Jolt/Physics/Collision/Shape/HeightFieldShape.h>
 #include <Jolt/Physics/Collision/Shape/MeshShape.h>
 #include <Jolt/Physics/Collision/Shape/OffsetCenterOfMassShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
@@ -35,6 +36,7 @@
 #include "kiln/assets/copies.h"
 #include "kiln/assets/geometry.h"
 #include "kiln/assets/model.h"
+#include "kiln/assets/terrain.h"
 
 namespace kiln {
 namespace {
@@ -143,6 +145,28 @@ Pose decompose(const glm::mat4& matrix) {
 // The scale is taken out of a matrix, so turning a body changes the last digits of it.
 bool same_scale(glm::vec3 a, glm::vec3 b) {
     return glm::all(glm::lessThanEqual(glm::abs(a - b), 1e-4f * glm::abs(a)));
+}
+
+JPH::ShapeSettings::ShapeResult make_terrain_shape(const Terrain& terrain, glm::vec3 scale) {
+    // The number of points must be a multiple of the block size, so some do not collide.
+    constexpr uint32_t kBlock = 4;
+    const uint32_t points = (terrain.points + kBlock - 1) / kBlock * kBlock;
+    std::vector<float> heights(size_t{points} * points,
+                               JPH::HeightFieldShapeConstants::cNoCollisionValue);
+    for (uint32_t z = 0; z < terrain.points; ++z) {
+        for (uint32_t x = 0; x < terrain.points; ++x) {
+            heights[size_t{z} * points + x] = terrain.height(x, z);
+        }
+    }
+    const glm::vec3 size = terrain.size * scale;
+    const float last = static_cast<float>(terrain.points - 1);
+    JPH::HeightFieldShapeSettings settings(
+        heights.data(), JPH::Vec3(-0.5f * size.x, 0.0f, -0.5f * size.z),
+        JPH::Vec3(size.x / last, scale.y, size.z / last), points);
+    settings.mBlockSize = kBlock;
+    // Enough steps that the ground is never noticeably beside where it is drawn.
+    settings.mBitsPerSample = 8;
+    return settings.Create();
 }
 
 JPH::ShapeRefC make_simple_shape(const Collider& collider, glm::vec3 scale) {
@@ -257,12 +281,14 @@ const Physics::Impl::Triangles& Physics::Impl::triangles(const std::string& sour
         append(make_builtin_mesh(source));
         return result;
     }
-    const Result<Model> model = load_model(root / source, false);
+    const Result<Model> model = load_project_model(root, source, false);
     if (!model.ok()) {
         messages.push_back("a collider has no shape: " + model.error().message);
         return result;
     }
-    for (const Model::Part& part : model.value().parts) append(*part.geometry);
+    for (const Model::Part& part : model.value().parts) {
+        if (part.near == 0.0f) append(*part.geometry);
+    }
     return result;
 }
 
@@ -271,9 +297,15 @@ JPH::ShapeRefC Physics::Impl::make_shape(const Collider& collider, const std::st
     if (mesh.empty()) return make_simple_shape(collider, scale);
     JPH::ShapeRefC& shape = shapes[{mesh, collider.shape, scale.x, scale.y, scale.z}];
     if (shape != nullptr) return shape;
-    const Triangles& source = triangles(mesh);
     JPH::ShapeSettings::ShapeResult made;
-    if (collider.shape == ColliderShape::kHull) {
+    if (mesh.ends_with(kTerrainSuffix) && collider.shape == ColliderShape::kMesh) {
+        const Result<Terrain> terrain = load_terrain(root, root / mesh);
+        if (terrain.ok()) {
+            made = make_terrain_shape(terrain.value(), scale);
+        } else {
+            made.SetError(terrain.error().message.c_str());
+        }
+    } else if (const Triangles& source = triangles(mesh); collider.shape == ColliderShape::kHull) {
         JPH::Array<JPH::Vec3> points;
         for (const glm::vec3 corner : source.corners) points.push_back(to_jolt(corner * scale));
         made = JPH::ConvexHullShapeSettings(points, 0.02f).Create();

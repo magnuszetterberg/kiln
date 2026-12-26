@@ -69,6 +69,7 @@ KILN_DECLARE_VALUE(int, "int");
 KILN_DECLARE_VALUE(float, "number");
 KILN_DECLARE_VALUE(glm::vec3, "[x, y, z]");
 KILN_DECLARE_VALUE(std::string, "string");
+KILN_DECLARE_VALUE(std::vector<std::string>, "[string]");
 KILN_DECLARE_VALUE(NumbersByName, "{name: number}");
 KILN_DECLARE_VALUE(NamesByName, "{name: [string]}");
 #undef KILN_DECLARE_VALUE
