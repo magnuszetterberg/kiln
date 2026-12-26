@@ -11,7 +11,7 @@ std::string Context::option(const std::string& name, const std::string& fallback
     return found != options.end() ? found->second : fallback;
 }
 
-int report(Context& context, const Errors& errors) {
+int report(Context& context, const Errors& errors, Json details) {
     if (context.json) {
         Json list = Json::array();
         for (const Error& error : errors) {
@@ -22,7 +22,9 @@ int report(Context& context, const Errors& errors) {
             if (!error.hint.empty()) entry["hint"] = error.hint;
             list.push_back(std::move(entry));
         }
-        context.out << Json{{"ok", errors.empty()}, {"errors", std::move(list)}}.dump() << "\n";
+        details["ok"] = errors.empty();
+        details["errors"] = std::move(list);
+        context.out << details.dump() << "\n";
         return errors.empty() ? 0 : 1;
     }
     for (const Error& error : errors) context.err << to_string(error) << "\n";

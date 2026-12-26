@@ -5,6 +5,8 @@
 #include <nvrhi/vulkan.h>
 #include <vulkan/vulkan.h>
 
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <mutex>
 #include <optional>
@@ -425,6 +427,37 @@ const GpuInfo& GpuDevice::info() const {
 VulkanHandles GpuDevice::vulkan() const {
     return {impl_->get_instance_proc, impl_->instance,     impl_->physical,  impl_->device,
             impl_->vulkan_queue,      impl_->queue_family, impl_->vulkan_rhi};
+}
+
+namespace {
+
+[[noreturn]] void out_of_memory(const std::string& what) {
+    std::fprintf(stderr,
+                 "error: the GPU has no memory left for %s (use smaller images, a lower "
+                 "render_scale, or close other programs that use the GPU)\n",
+                 what.c_str());
+    // Destructors would wait for a GPU that is in an unknown state.
+    std::_Exit(1);
+}
+
+}  // namespace
+
+nvrhi::TextureHandle create_texture(nvrhi::IDevice* device, const nvrhi::TextureDesc& desc) {
+    nvrhi::TextureHandle texture = device->createTexture(desc);
+    if (!texture) {
+        out_of_memory("the texture \"" + desc.debugName + "\" of " + std::to_string(desc.width) +
+                      " x " + std::to_string(desc.height) + " pixels");
+    }
+    return texture;
+}
+
+nvrhi::BufferHandle create_buffer(nvrhi::IDevice* device, const nvrhi::BufferDesc& desc) {
+    nvrhi::BufferHandle buffer = device->createBuffer(desc);
+    if (!buffer) {
+        out_of_memory("the buffer \"" + desc.debugName + "\" of " +
+                      std::to_string(desc.byteSize >> 20) + " MB");
+    }
+    return buffer;
 }
 
 std::vector<std::string> GpuDevice::messages() const {

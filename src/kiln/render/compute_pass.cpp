@@ -58,7 +58,7 @@ nvrhi::TextureHandle make_storage_texture(nvrhi::IDevice* device, const char* na
     desc.debugName = name;
     desc.initialState = nvrhi::ResourceStates::ShaderResource;
     desc.keepInitialState = true;
-    return device->createTexture(desc);
+    return create_texture(device, desc);
 }
 
 }  // namespace kiln

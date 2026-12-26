@@ -35,7 +35,7 @@ struct Command {
 };
 
 // Prints the errors and returns the exit code: 0 if there are none, otherwise 1.
-int report(Context& context, const Errors& errors);
+int report(Context& context, const Errors& errors, Json details = Json::object());
 void print(Context& context, const Json& value);
 
 // Commands that simulate or render, in render_commands.cpp.

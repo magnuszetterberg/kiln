@@ -37,6 +37,11 @@ struct Image {
     std::vector<std::byte> pixels;
 };
 
+// Use these instead of the functions of the device. A game cannot go on when the GPU has no memory
+// left, so then they print what did not fit, and end the program.
+nvrhi::TextureHandle create_texture(nvrhi::IDevice* device, const nvrhi::TextureDesc& desc);
+nvrhi::BufferHandle create_buffer(nvrhi::IDevice* device, const nvrhi::BufferDesc& desc);
+
 // A Vulkan device that needs no window, surface, or display server.
 // Only one may be alive at a time.
 class GpuDevice {

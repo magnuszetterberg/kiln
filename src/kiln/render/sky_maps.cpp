@@ -41,7 +41,7 @@ nvrhi::TextureHandle make_cube(nvrhi::IDevice* device, const char* name, uint32_
     desc.debugName = name;
     desc.initialState = nvrhi::ResourceStates::ShaderResource;
     desc.keepInitialState = true;
-    return device->createTexture(desc);
+    return create_texture(device, desc);
 }
 
 }  // namespace
@@ -103,7 +103,7 @@ bool SkyMaps::update(nvrhi::ICommandList* commands, const std::shared_ptr<const 
     desc.debugName = "panorama";
     desc.initialState = nvrhi::ResourceStates::ShaderResource;
     desc.keepInitialState = true;
-    const nvrhi::TextureHandle panorama = device_->createTexture(desc);
+    const nvrhi::TextureHandle panorama = create_texture(device_, desc);
     std::vector<uint64_t> pixels;
     pixels.reserve(sky->pixels.size());
     for (const glm::vec3& pixel : sky->pixels) {

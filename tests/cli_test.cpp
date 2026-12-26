@@ -199,6 +199,11 @@ TEST_CASE("test runs each test on a fresh scene and reports failures") {
     CHECK(bad.out == "2 passed, 1 failed\n");
     CHECK(bad.err == "b.test.lua:2: error: one is not two (in test_bad)\n");
     CHECK(project.kiln({"test", "moves"}).out == "1 passed, 0 failed\n");
+    write("c.test.lua", "function test_talks() log('height', 3) end");
+    CHECK(project.kiln({"test", "talks"}).out == "test_talks: height 3\n1 passed, 0 failed\n");
+    CHECK(
+        project.kiln({"test", "talks", "--json"}).out.find("\"log\":[\"test_talks: height 3\"]") !=
+        std::string::npos);
 }
 
 TEST_CASE("bad usage fails with help") {

@@ -217,6 +217,7 @@ int run_tests(Context& context) {
                                        : suggest(filter, names)}});
     }
     size_t failed = 0;
+    Json log = Json::array();
     for (const auto& [path, name] : tests) {
         Errors problems;
         LoadedScene loaded = load(context, 1, problems);
@@ -224,6 +225,10 @@ int run_tests(Context& context) {
         simulation.scripts().run_test(
             path, name, [&](Errors& step_errors) { simulation.step(step_errors); },
             simulation.input(), problems);
+        for (const std::string& line : simulation.take_log()) {
+            log.push_back(name + ": " + line);
+            if (!context.json) context.out << name << ": " << line << std::endl;
+        }
         if (problems.empty()) continue;
         ++failed;
         for (Error& problem : problems) {
@@ -234,7 +239,7 @@ int run_tests(Context& context) {
     if (!context.json) {
         context.out << tests.size() - failed << " passed, " << failed << " failed\n";
     }
-    return report(context, errors);
+    return report(context, errors, {{"log", std::move(log)}});
 }
 
 }  // namespace kiln

@@ -144,7 +144,7 @@ struct GrowingBuffer {
         if (grow) {
             desc.byteSize = needed + needed / 2;
             desc.byteSize -= desc.byteSize % sizeof(T);
-            handle = device->createBuffer(desc);
+            handle = create_buffer(device, desc);
         }
         if (!data.empty()) commands->writeBuffer(handle, data.data(), data.size() * sizeof(T));
         return grow;
@@ -388,7 +388,7 @@ nvrhi::TextureHandle Renderer::Impl::make_target(const char* name, nvrhi::Format
     desc.initialState = format == nvrhi::Format::D32 ? nvrhi::ResourceStates::DepthWrite
                                                      : nvrhi::ResourceStates::RenderTarget;
     desc.keepInitialState = true;
-    return rhi->createTexture(desc);
+    return create_texture(rhi, desc);
 }
 
 nvrhi::ShaderHandle Renderer::Impl::make_shader(const ShaderCode& code,
@@ -407,7 +407,7 @@ nvrhi::TextureHandle Renderer::Impl::make_glyph_texture(uint32_t rows) const {
     desc.debugName = "glyphs";
     desc.initialState = nvrhi::ResourceStates::ShaderResource;
     desc.keepInitialState = true;
-    return rhi->createTexture(desc);
+    return create_texture(rhi, desc);
 }
 
 void Renderer::Impl::make_fragment_buffers(uint32_t count) {
@@ -415,12 +415,12 @@ void Renderer::Impl::make_fragment_buffers(uint32_t count) {
     desc.canHaveUAVs = true;
     if (!fragment_heads) {
         desc.byteSize = (size_t{width} * height + 1) * sizeof(uint32_t);
-        fragment_heads = rhi->createBuffer(desc);
+        fragment_heads = create_buffer(rhi, desc);
     }
     desc.debugName = "fragments";
     desc.structStride = kFragmentSize;
     desc.byteSize = size_t{count} * kFragmentSize;
-    fragments = rhi->createBuffer(desc);
+    fragments = create_buffer(rhi, desc);
 }
 
 // If the oldest frame in flight ran out of room, makes more.
@@ -450,7 +450,7 @@ void Renderer::Impl::make_shadow_maps(uint32_t count) {
     desc.debugName = "shadow maps";
     desc.initialState = nvrhi::ResourceStates::ShaderResource;
     desc.keepInitialState = true;
-    shadow_maps = rhi->createTexture(desc);
+    shadow_maps = create_texture(rhi, desc);
     shadow_framebuffers.clear();
     for (uint32_t layer = 0; layer < count; ++layer) {
         shadow_framebuffers.push_back(
@@ -529,7 +529,7 @@ uint32_t Renderer::Impl::texture_slot(const std::shared_ptr<const Texture>& text
     desc.debugName = "material image";
     desc.initialState = nvrhi::ResourceStates::ShaderResource;
     desc.keepInitialState = true;
-    const nvrhi::TextureHandle handle = rhi->createTexture(desc);
+    const nvrhi::TextureHandle handle = create_texture(rhi, desc);
     if (!handle) return kNoTexture;
     for (uint32_t level = 0; level < desc.mipLevels; ++level) {
         const size_t row = size_t{std::max(texture->width >> level, 1u)} * 4;
@@ -583,20 +583,20 @@ void Renderer::Impl::upload_meshes(const std::vector<std::shared_ptr<const Geome
     static_vertices = static_cast<uint32_t>(all.vertices.size());
     vertex_desc.byteSize = (all.vertices.size() + room) * sizeof(Vertex);
     vertex_desc.canHaveUAVs = true;
-    vertices = rhi->createBuffer(vertex_desc);
+    vertices = create_buffer(rhi, vertex_desc);
     nvrhi::BufferDesc index_desc;
     index_desc.debugName = "indices";
     index_desc.byteSize = all.indices.size() * sizeof(uint32_t);
     index_desc.isIndexBuffer = true;
     index_desc.initialState = nvrhi::ResourceStates::IndexBuffer;
     index_desc.keepInitialState = true;
-    indices = rhi->createBuffer(index_desc);
+    indices = create_buffer(rhi, index_desc);
 
     // Buffers cannot be empty.
     all.skin.resize(std::max<size_t>(all.skin.size(), 1));
     nvrhi::BufferDesc skin_desc = structured_buffer("skins", sizeof(VertexSkin));
     skin_desc.byteSize = all.skin.size() * sizeof(VertexSkin);
-    skins = rhi->createBuffer(skin_desc);
+    skins = create_buffer(rhi, skin_desc);
 
     commands->writeBuffer(skins, all.skin.data(), skin_desc.byteSize);
     commands->writeBuffer(vertices, all.vertices.data(), all.vertices.size() * sizeof(Vertex));
@@ -612,7 +612,7 @@ void Renderer::Impl::make_passes() {
     constants.isConstantBuffer = true;
     constants.isVolatile = true;
     constants.maxVersions = 16;
-    frame_buffer = rhi->createBuffer(constants);
+    frame_buffer = create_buffer(rhi, constants);
 
     probes = std::make_unique<ProbeField>(rhi, texture_layout);
 
@@ -1294,7 +1294,7 @@ void Renderer::Impl::draw_transparent() {
     desc.initialState = nvrhi::ResourceStates::CopyDest;
     desc.keepInitialState = true;
     nvrhi::BufferHandle& counter = fragment_counts[frame_number % fragment_counts.size()];
-    counter = rhi->createBuffer(desc);
+    counter = create_buffer(rhi, desc);
     commands->copyBuffer(counter, 0, fragment_heads, 0, sizeof(uint32_t));
 }
 

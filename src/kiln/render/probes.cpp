@@ -124,7 +124,7 @@ void ProbeField::make_textures(nvrhi::ICommandList* commands) {
         desc.initialState = format == nvrhi::Format::D32 ? nvrhi::ResourceStates::DepthWrite
                                                          : nvrhi::ResourceStates::ShaderResource;
         desc.keepInitialState = true;
-        return device_->createTexture(desc);
+        return create_texture(device_, desc);
     };
     constexpr uint32_t kWidth = kFaceSize * 6;
     using nvrhi::Format;
