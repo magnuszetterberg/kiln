@@ -67,7 +67,7 @@ for name, anchor, tint in (("p1", "top_left", (0.10, 0.35, 1)), ("p2", "top_righ
     ui(f"{name}_lives", name, 90, 64, text=words("x3", 13))
     ui(f"{name}_combo", name, 0, 92, visible=False, text=words("", 38, (1, 0.72, 0.1), BANGERS))
 ui("join", "hud", -28, 30, anchor="top_right", text=words("PLAYER 2: PRESS START OR F2", 12, (0.7, 0.85, 1)))
-ui("enemy", "hud", 28, 156, width=300, height=60, visible=False)
+ui("enemy", "hud", 24, 152, width=290, height=58, padding=4, color=[0.01, 0.01, 0.02], opacity=0.65, corner_radius=6, visible=False)
 face("enemy_face", "enemy", 0, 0, 44, (0.5, 0.02, 0.05))
 ui("enemy_name", "enemy", 60, 0, text=words("", 20, font=BANGERS))
 health_bar("enemy_health", "enemy", 200, 58, 26, height=10)

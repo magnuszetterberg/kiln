@@ -1,2 +1,2 @@
 units("m")
-glow = torus(6.02, 0.13, segs=72, rings=8) | rot(90, 0, 0)
+glow = torus(6.02, 0.22, segs=72, rings=8) | rot(90, 0, 0)

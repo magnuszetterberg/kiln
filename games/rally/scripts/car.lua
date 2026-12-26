@@ -193,6 +193,8 @@ function update(dt)
         revs = math.max(state.rpm, 1000)
     end
     local car = shared.car
-    car.speed, car.rpm, car.gear, car.along, car.off = speed, revs, state.gear, along, off
+    -- Between two gears the box is in neutral for a moment, which nobody wants to read.
+    local shown = state.gear == 0 and math.abs(speed) > 2 and gear or state.gear
+    car.speed, car.rpm, car.gear, car.along, car.off = speed, revs, shown, along, off
     car.rolled, car.air, car.slip, car.gas, car.brake = rolled, air, slip, gas, brake
 end

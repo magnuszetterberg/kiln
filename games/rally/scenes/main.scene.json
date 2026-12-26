@@ -722,7 +722,7 @@
     "value": "1",
     "size": 44,
     "font": "fonts/BarlowCondensed-BoldItalic.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      0.55,
      0.95,
@@ -742,7 +742,7 @@
     "value": "0",
     "size": 62,
     "font": "fonts/BarlowCondensed-BoldItalic.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      1,
      1,
@@ -762,7 +762,7 @@
     "value": "km/h",
     "size": 18,
     "font": "fonts/BarlowCondensed-BoldItalic.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      0.75,
      0.8,
@@ -783,7 +783,7 @@
     "value": "0:00.00",
     "size": 46,
     "font": "fonts/ShareTechMono-Regular.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      1,
      1,
@@ -804,7 +804,7 @@
     "value": "",
     "size": 21,
     "font": "fonts/ShareTechMono-Regular.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      0.75,
      0.8,
@@ -824,7 +824,7 @@
     "value": "",
     "size": 92,
     "font": "fonts/BarlowCondensed-BoldItalic.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      1,
      1,
@@ -844,7 +844,7 @@
     "value": "",
     "size": 30,
     "font": "fonts/BarlowCondensed-BoldItalic.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      0.75,
      0.8,
@@ -896,7 +896,7 @@
     "value": "",
     "size": 22,
     "font": "fonts/ShareTechMono-Regular.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      0.75,
      0.8,
@@ -935,7 +935,7 @@
     "value": "GRAVEL",
     "size": 150,
     "font": "fonts/BarlowCondensed-BoldItalic.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      1,
      1,
@@ -954,7 +954,7 @@
     "value": "RALLY",
     "size": 60,
     "font": "fonts/BarlowCondensed-BoldItalic.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      0.55,
      0.95,
@@ -973,7 +973,7 @@
     "value": "",
     "size": 26,
     "font": "fonts/BarlowCondensed-BoldItalic.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      0.75,
      0.8,
@@ -1003,7 +1003,7 @@
     "value": "",
     "size": 18,
     "font": "fonts/ShareTechMono-Regular.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      0.75,
      0.8,
@@ -1051,7 +1051,7 @@
     "value": "",
     "size": 40,
     "font": "fonts/BarlowCondensed-BoldItalic.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      1,
      1,
@@ -1070,7 +1070,7 @@
     "value": "",
     "size": 24,
     "font": "fonts/BarlowCondensed-BoldItalic.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      0.55,
      0.95,
@@ -1090,11 +1090,11 @@
     "value": "",
     "size": 24,
     "font": "fonts/ShareTechMono-Regular.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
-     0.75,
-     0.8,
-     0.85
+     1,
+     1,
+     1
     ],
     "align": "center"
    }
@@ -1139,7 +1139,7 @@
     "value": "",
     "size": 24,
     "font": "fonts/BarlowCondensed-BoldItalic.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      1,
      1,
@@ -1158,7 +1158,7 @@
     "value": "",
     "size": 24,
     "font": "fonts/BarlowCondensed-BoldItalic.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      0.55,
      0.95,
@@ -1178,11 +1178,11 @@
     "value": "",
     "size": 18,
     "font": "fonts/ShareTechMono-Regular.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
-     0.75,
-     0.8,
-     0.85
+     1,
+     1,
+     1
     ],
     "align": "center"
    }
@@ -1227,7 +1227,7 @@
     "value": "",
     "size": 24,
     "font": "fonts/BarlowCondensed-BoldItalic.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      1,
      1,
@@ -1246,7 +1246,7 @@
     "value": "",
     "size": 24,
     "font": "fonts/BarlowCondensed-BoldItalic.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      0.55,
      0.95,
@@ -1266,11 +1266,11 @@
     "value": "",
     "size": 18,
     "font": "fonts/ShareTechMono-Regular.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
-     0.75,
-     0.8,
-     0.85
+     1,
+     1,
+     1
     ],
     "align": "center"
    }

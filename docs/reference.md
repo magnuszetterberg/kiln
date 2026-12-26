@@ -379,7 +379,7 @@ Text inside the entity's ui rectangle
 | `bold` | bool | `false` | Use the bold font |
 | `font` | string | `""` | Path of a .ttf or .otf file to use instead |
 | `opacity` | number, 0 to 1 | `1` | Lower it to fade the text out |
-| `shadow` | number, 0 to 1 | `0` | Opacity of a dark copy behind the text, to read it on any background |
+| `shadow` | number, 0 to 1 | `0` | Opacity of a soft, dark shadow around the letters, to read them on any background |
 | `align` | `left`, `center`, `right` | `"left"` | Horizontal alignment |
 
 ### `button`

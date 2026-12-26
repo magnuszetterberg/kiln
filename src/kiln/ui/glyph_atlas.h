@@ -49,6 +49,8 @@ public:
     Metrics metrics(size_t font, int size) const;
     float kerning(size_t font, int size, char32_t left, char32_t right) const;
     Glyph glyph(size_t font, int size, char32_t character);
+    // The same letter with soft edges, reaching twice the radius further to every side.
+    Glyph soft_glyph(size_t font, int size, char32_t character, int radius);
 
     // Empties the atlas if it ran out of room. Call between frames, when no glyphs are in use.
     void begin_frame();
@@ -61,10 +63,12 @@ public:
 private:
     struct Font;
 
+    Glyph make_glyph(size_t font, int size, char32_t character, int radius);
     bool reserve(uint32_t width, uint32_t height, uint32_t& x, uint32_t& y);
 
     std::vector<std::unique_ptr<Font>> fonts_;
-    std::map<std::tuple<size_t, int, char32_t>, Glyph> glyphs_;
+    // By font, size, character, and radius.
+    std::map<std::tuple<size_t, int, char32_t, int>, Glyph> glyphs_;
     std::vector<uint8_t> pixels_;
     uint64_t version_ = 0;
     uint32_t next_x_ = 0;

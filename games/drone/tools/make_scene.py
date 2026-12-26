@@ -138,7 +138,7 @@ WHITE, AMBER, DIM = [0.9, 0.95, 1], [1, 0.42, 0.05], [0.72, 0.82, 0.9]
 
 
 def label(parent, value, size, color=WHITE, font=TITLE, **ui):
-    text = {"value": value, "size": size, "font": font, "shadow": 0.6, "color": color}
+    text = {"value": value, "size": size, "font": font, "shadow": 0.8, "color": color}
     if "align" in ui:
         text["align"] = ui.pop("align")
     return {"parent": parent, "ui": ui, "text": text}
@@ -206,8 +206,8 @@ materials = {
     "aerial": {"base_color": [1, 1, 1], "roughness": 0.95, "base_color_texture": "terrain/aerial.jpg"},
     "sea": {"base_color": [0.010, 0.040, 0.045], "roughness": 0.08, "waves": 0.45, "wave_length": 40},
     "blur": {"base_color": [0.1, 0.5, 0.8], "roughness": 0.5, "transparency": "fade", "opacity": 0.12, "double_sided": True},
-    "gate_next": {"base_color": [0.02, 0.02, 0.02], "emissive": [9, 2.6, 0.2]},
-    "gate_later": {"base_color": [0.02, 0.02, 0.02], "emissive": [0.15, 1.1, 1.8]},
+    "gate_next": {"base_color": [0.02, 0.02, 0.02], "emissive": [22, 6, 0.4]},
+    "gate_later": {"base_color": [0.02, 0.02, 0.02], "emissive": [0.5, 3.4, 5.5]},
     "gate_done": {"base_color": [0.02, 0.05, 0.03], "emissive": [0.03, 0.3, 0.08]}}
 for name, value in materials.items():
     write(f"materials/{name}.material.json", value)

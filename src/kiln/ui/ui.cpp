@@ -295,7 +295,7 @@ std::vector<UiElement> Ui::layout(const World& world) {
     return elements;
 }
 
-void Ui::draw_text(const Text& text, const UiRect& area, glm::vec3 color, float opacity,
+void Ui::draw_text(const Text& text, const UiRect& area, glm::vec3 color, float opacity, int radius,
                    std::vector<UiQuad>& out) {
     const int size = text_size(text);
     const GlyphAtlas::Metrics metrics = atlas_.metrics(font(text), size);
@@ -308,7 +308,7 @@ void Ui::draw_text(const Text& text, const UiRect& area, glm::vec3 color, float 
         char32_t previous = 0;
         for (const char32_t character : line.characters) {
             if (previous != 0) pen += atlas_.kerning(font(text), size, previous, character);
-            const GlyphAtlas::Glyph glyph = atlas_.glyph(font(text), size, character);
+            const GlyphAtlas::Glyph glyph = atlas_.soft_glyph(font(text), size, character, radius);
             if (glyph.width > 0) {
                 // Whole pixels keep the letters as sharp as they were drawn.
                 out.push_back(
@@ -389,7 +389,7 @@ void Ui::draw_text_input(const Text& text, const TextInput& input, const World& 
     }
     // Wide enough for one line of anything.
     draw_text(shown, {area.position - glm::vec2(move, 0.0f), {1e6f, area.size.y}}, shown.color,
-              shown.opacity, out);
+              shown.opacity, 0, out);
 }
 
 std::vector<UiQuad> Ui::draw(const World& world, std::vector<std::string>& images, Errors& errors) {
@@ -448,11 +448,13 @@ std::vector<UiQuad> Ui::draw(const World& world, std::vector<std::string>& image
                 continue;
             }
             if (text->shadow > 0.0f) {
-                const float offset = std::max(std::round(text->size * scale() * 0.06f), 1.0f);
-                draw_text(*text, {area.position + offset, area.size}, glm::vec3(0.0f),
-                          text->shadow * text->opacity, quads);
+                const float size = text->size * scale();
+                const int radius = std::clamp(static_cast<int>(size * 0.07f), 1, 12);
+                const float down = std::round(size * 0.04f);
+                draw_text(*text, {area.position + glm::vec2(0.0f, down), area.size},
+                          glm::vec3(0.0f), text->shadow * text->opacity, radius, quads);
             }
-            draw_text(*text, area, text->color, text->opacity, quads);
+            draw_text(*text, area, text->color, text->opacity, 0, quads);
         }
         set_clip(quads, first, clip);
     }

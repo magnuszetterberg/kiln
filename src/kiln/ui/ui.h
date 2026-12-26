@@ -121,7 +121,8 @@ private:
     void draw_controls(const World& world, const UiElement& element, std::vector<UiQuad>& out);
     void draw_text_input(const Text& text, const TextInput& input, const World& world,
                          Entity entity, const UiRect& area, std::vector<UiQuad>& out);
-    void draw_text(const Text& text, const UiRect& area, glm::vec3 color, float opacity,
+    // A radius above 0 gives the letters soft edges.
+    void draw_text(const Text& text, const UiRect& area, glm::vec3 color, float opacity, int radius,
                    std::vector<UiQuad>& out);
 
     glm::vec2 design_;

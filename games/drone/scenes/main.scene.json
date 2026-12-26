@@ -1088,7 +1088,7 @@
     "value": "0",
     "size": 54,
     "font": "fonts/ShareTechMono-Regular.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      0.9,
      0.95,
@@ -1108,7 +1108,7 @@
     "value": "KM/H",
     "size": 18,
     "font": "fonts/ShareTechMono-Regular.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      0.72,
      0.82,
@@ -1128,7 +1128,7 @@
     "value": "0",
     "size": 54,
     "font": "fonts/ShareTechMono-Regular.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      0.9,
      0.95,
@@ -1149,7 +1149,7 @@
     "value": "M",
     "size": 18,
     "font": "fonts/ShareTechMono-Regular.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      0.72,
      0.82,
@@ -1169,7 +1169,7 @@
     "value": "",
     "size": 18,
     "font": "fonts/ShareTechMono-Regular.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      0.72,
      0.82,
@@ -1189,7 +1189,7 @@
     "value": "000 N",
     "size": 24,
     "font": "fonts/ShareTechMono-Regular.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      0.9,
      0.95,
@@ -1209,7 +1209,7 @@
     "value": "16.8V",
     "size": 24,
     "font": "fonts/ShareTechMono-Regular.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      0.9,
      0.95,
@@ -1228,7 +1228,7 @@
     "value": "ANGLE",
     "size": 24,
     "font": "fonts/ShareTechMono-Regular.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      0.9,
      0.95,
@@ -1249,7 +1249,7 @@
     "value": "",
     "size": 40,
     "font": "fonts/ShareTechMono-Regular.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      0.9,
      0.95,
@@ -1270,7 +1270,7 @@
     "value": "",
     "size": 20,
     "font": "fonts/ShareTechMono-Regular.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      0.72,
      0.82,
@@ -1290,7 +1290,7 @@
     "value": "",
     "size": 40,
     "font": "fonts/ShareTechMono-Regular.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      0.9,
      0.95,
@@ -1309,7 +1309,7 @@
     "value": "",
     "size": 20,
     "font": "fonts/ShareTechMono-Regular.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      0.72,
      0.82,
@@ -1329,7 +1329,7 @@
     "value": "",
     "size": 17,
     "font": "fonts/ShareTechMono-Regular.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      0.72,
      0.82,
@@ -1349,7 +1349,7 @@
     "value": "",
     "size": 72,
     "font": "fonts/ChakraPetch-SemiBold.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      0.9,
      0.95,
@@ -1369,7 +1369,7 @@
     "value": "",
     "size": 28,
     "font": "fonts/ChakraPetch-SemiBold.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      0.72,
      0.82,
@@ -1441,7 +1441,7 @@
     "value": "GOLDEN GATE",
     "size": 104,
     "font": "fonts/ChakraPetch-SemiBold.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      0.9,
      0.95,
@@ -1460,7 +1460,7 @@
     "value": "DRONE SIMULATOR",
     "size": 38,
     "font": "fonts/ChakraPetch-SemiBold.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      1,
      0.42,
@@ -1490,7 +1490,7 @@
     "value": "",
     "size": 20,
     "font": "fonts/ShareTechMono-Regular.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      0.72,
      0.82,
@@ -1509,7 +1509,7 @@
     "value": "Real terrain and aerial images: U.S. Geological Survey",
     "size": 16,
     "font": "fonts/ShareTechMono-Regular.ttf",
-    "shadow": 0.6,
+    "shadow": 0.8,
     "color": [
      0.72,
      0.82,

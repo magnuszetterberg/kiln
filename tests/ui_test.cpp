@@ -277,7 +277,11 @@ TEST_CASE("shadows, faded text, and wrong fonts") {
     REQUIRE(quads.size() == 4);
     CHECK(quads[0].color == glm::vec4(0, 0, 0, 0.25f));
     CHECK(quads[2].color == glm::vec4(1, 1, 1, 0.5f));
-    CHECK(quads[0].rect.x > quads[2].rect.x);
+    // The shadow reaches further to all sides.
+    CHECK(quads[0].rect.x < quads[2].rect.x);
+    CHECK(quads[0].rect.y < quads[2].rect.y);
+    CHECK(quads[0].rect.x + quads[0].rect.z > quads[2].rect.x + quads[2].rect.z);
+    CHECK(quads[0].rect.y + quads[0].rect.w > quads[2].rect.y + quads[2].rect.w);
     text.opacity = 0.0f;
     CHECK(screen.draw().empty());
 

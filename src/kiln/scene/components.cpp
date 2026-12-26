@@ -369,9 +369,10 @@ std::vector<ComponentType> make_component_types() {
             .field(&Text::font, "font", "Path of a .ttf or .otf file to use instead")
             .field(&Text::opacity, "opacity", "Lower it to fade the text out",
                    {.min = 0.0f, .max = 1.0f})
-            .field(&Text::shadow, "shadow",
-                   "Opacity of a dark copy behind the text, to read it on any background",
-                   {.min = 0.0f, .max = 1.0f})
+            .field(
+                &Text::shadow, "shadow",
+                "Opacity of a soft, dark shadow around the letters, to read them on any background",
+                {.min = 0.0f, .max = 1.0f})
             .choice(&Text::align, "align", {"left", "center", "right"}, "Horizontal alignment")
             .build()));
     types.push_back(component<Button>(

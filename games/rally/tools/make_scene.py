@@ -111,7 +111,7 @@ write("prefabs/car.prefab.json", {"entities": car})
 
 
 def label(parent, value, size, color=WHITE, font=TITLE, **ui):
-    text = {"value": value, "size": size, "font": font, "shadow": 0.6, "color": color}
+    text = {"value": value, "size": size, "font": font, "shadow": 0.8, "color": color}
     if "align" in ui:
         text["align"] = ui.pop("align")
     return {"parent": parent, "ui": ui, "text": text}
@@ -150,7 +150,7 @@ for slot, (x, size) in enumerate(((0, 128), (118, 78), (206, 78))):
                                           "image": {"source": "images/6_right.png", "opacity": 1 if slot == 0 else 0.8}}
     entities[f"note_number_{slot + 1}"] = label(note, "", 40 if slot == 0 else 24, anchor="bottom_right", x=-9, y=-2)
     entities[f"note_text_{slot + 1}"] = label(note, "", 24, LIME, anchor="bottom", y=56, width=180, align="center")
-    entities[f"note_distance_{slot + 1}"] = label(note, "", 24 if slot == 0 else 18, DIM, MONO, anchor="bottom", y=28 if slot == 0 else 22,
+    entities[f"note_distance_{slot + 1}"] = label(note, "", 24 if slot == 0 else 18, WHITE, MONO, anchor="bottom", y=28 if slot == 0 else 22,
                                                   width=120, align="center")
 for name, value in (("race", "DRIVE"), ("restart", "RESTART"), ("stage", "STAGE"), ("daytime", "TIME"), ("view", "VIEW"), ("quit", "QUIT")):
     entities["button_" + name] = {
