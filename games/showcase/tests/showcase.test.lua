@@ -58,6 +58,13 @@ function test_switches_change_the_lights()
     expect(part("window").light.intensity > 0)
 end
 
+function test_the_swarm_can_be_switched_off()
+    visit("Particles")
+    expect(part("swarm").swarm.count > 100000)
+    click("museum/use_swarm")
+    expect(part("swarm").swarm.count == 0)
+end
+
 function test_shaders_follow_the_controls()
     visit("Glass and holes")
     click("museum/use_drawing")

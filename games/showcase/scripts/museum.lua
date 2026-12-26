@@ -12,7 +12,7 @@ local EXHIBITS = {
     {name = "physics", title = "Physics", eye = vec3(5.1, 3.0, 3.6), target = vec3(5.2, 0.9, -3.2),
      about = "Drag a crate or the ball of the crane with the mouse, and throw it. Shift pulls it closer, and F slows down time. The sensor on the right counts what lies in it."},
     {name = "particles", title = "Particles", eye = vec3(11.3, 1.8, 3.2), target = vec3(11.3, 1.7, -3.0),
-     about = "Fire, smoke that light falls on, sparks, and leaves with a picture of their own."},
+     about = "Fire, smoke that light falls on, and leaves with a picture of their own. The GPU alone moves the swarm on the right."},
     {name = "sound", title = "Sound", eye = vec3(17.3, 1.6, 2.6), target = vec3(17.3, 1.2, -3.6),
      about = "The music comes from the stage. Walk to another exhibit, and it gets quieter on that side."},
     {name = "garden", title = "The garden", eye = vec3(-13, 3.4, 8.5), target = vec3(2, 0.0, 32),
@@ -181,6 +181,8 @@ function on_change(element)
     elseif name == "use_fire" then
         for _, flame in ipairs({"fire", "smoke", "embers"}) do part(flame).particles.emitting = element.toggle.on end
         part("fire_light").light.intensity = element.toggle.on and 9 or 0
+    elseif name == "use_swarm" then
+        part("swarm").swarm.count = element.toggle.on and 150000 or 0
     elseif name == "volume" then
         audio.set_group_volume("music", element.slider.value)
         saved.set("volume", element.slider.value)

@@ -1,4 +1,5 @@
 // Fog that gets thinner with height. Include after light.glsl.
+#include "fog_share.glsl"
 
 // Rgb is the light that the fog adds between the camera and a point, a is the share of the light
 // from the point that still arrives.
@@ -7,14 +8,7 @@ vec4 fog_toward(vec3 position) {
     const vec3 offset = position - frame.camera_position.xyz;
     const float distance = length(offset);
     const vec3 direction = offset / max(distance, 1e-4);
-    // The density changes exponentially along the way, which has an exact sum.
-    const float thinner = frame.fog_shape.y;
-    const float at_camera =
-        frame.fog_color_density.w *
-        exp(-clamp((frame.camera_position.y - frame.fog_shape.x) * thinner, -20.0, 50.0));
-    const float change = offset.y * thinner;
-    const float average = abs(change) > 1e-3 ? (1.0 - exp(-change)) / change : 1.0;
-    const float through = exp(-min(at_camera * average * distance, 50.0));
+    const float through = fog_share(position);
 
     // Far away, fog has the color of the sky at the horizon.
     const vec3 level = normalize(vec3(direction.x, max(direction.y, 0.0) + 0.02, direction.z));

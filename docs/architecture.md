@@ -44,8 +44,9 @@ Nothing here reads a clock or an unseeded random number, so the same input gives
 10. `picture copy`, in smaller and smaller sizes, if something bends or blurs what is behind it. `water` draws lakes and seas over it: `make_waves` gives the same waves to `WaterPass`, to scripts, and to what floats. See-through surfaces, first drawn into lists for each pixel, then combined
 11. `particles`
 12. `antialiasing`, which also enlarges the picture if `render_scale` is below 1
-13. `lens`: what is out of focus, and what moves while the shutter is open
-14. `bloom`, `tonemap`, which also applies the `film` look, and `ui`
+13. `exposure`: counts how bright the picture is, for a camera with `auto_exposure`
+14. `lens`: what is out of focus, and what moves while the shutter is open
+15. `bloom`, `tonemap`, which also applies the `film` look, and `ui`
 
 While a material in the scene has a `finish`, `gbuffer` and `lighting` use other shaders and one more target (`make_rich`).
 

@@ -135,6 +135,18 @@ Renders the scene, looking along -Z
 | `focus` | number, at least 0.001 | `5` | Distance in meters that is sharp, if there is an f_stop |
 | `shutter` | number, 0 to 0.2 | `0` | Seconds that each picture is exposed, which blurs what moves. Films use 0.02. 0 turns this off |
 
+### `auto_exposure`
+
+Lets a camera get used to dark and bright places, as eyes do. Goes on the entity with the camera, whose own exposure is added. After world.cut() it is right at once
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `strength` | number, 0 to 1 | `0.7` | 1 makes every place equally bright, 0 changes nothing. In between, a night still looks darker than a day |
+| `min` | number | `-4` | The most it darkens bright places, in stops |
+| `max` | number | `6` | The most it brightens dark places, in stops |
+| `to_dark` | number, at least 0 | `2.5` | Seconds to get used to a darker place |
+| `to_bright` | number, at least 0 | `0.8` | Seconds to get used to a brighter place |
+
 ### `film`
 
 Finishes the picture like film. Goes on the entity with the camera
@@ -352,6 +364,41 @@ Many small pictures for smoke, dust, sparks, rain, and leaves. They start at the
 | `end_color` | \[x, y, z], at least 0 | `[1, 1, 1]` | Linear RGB color at the end |
 | `opacity` | number, 0 to 1 | `0.5` | How much they hide, at most |
 | `glow` | number, at least 0 | `0` | Light they give off, as a multiple of the color. For fire and sparks |
+
+### `swarm`
+
+Up to two million tiny particles, for snow, sand, sparks, dust, and magic. The GPU places them by itself, so scripts and physics do not know them, and they cast no shadows. They start at the entity and fly along its -Z, or fill a box
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `look` | `solid`, `glow` | `"glow"` | solid: small balls that light and shadows fall on. glow: dots that add light |
+| `count` | int, 0 to 2e+06 | `10000` | How many there are at a time |
+| `box` | \[x, y, z], at least 0 | `[0, 0, 0]` | Size in meters of where they start, or of what they fill |
+| `round` | bool | `false` | Whether the box is a ball instead |
+| `fill` | bool | `false` | For snow, rain, and dust in the air: they are everywhere in the box and never end. Those that leave on one side come back on the other. speed is how fast they fall |
+| `around_camera` | bool | `false` | With fill: the box moves with the camera, but not what is in it |
+| `life` | number, 0.01 to 1000 | `2` | Longest time until one ends, in seconds |
+| `loop` | bool | `true` | false lets all of them start once, at start, as in an explosion |
+| `start` | number | `0` | Without loop: when, as in time.seconds. Set it in a script for the next one |
+| `speed` | number | `1` | Fastest speed at the start, in meters per second |
+| `spread` | number, 0 to 180 | `25` | Widest angle to -Z in degrees. 180 is in all directions |
+| `gravity` | number | `0` | 1 falls like a stone, -0.1 rises slowly |
+| `drag` | number, at least 0 | `0` | How quickly air slows them down, and wind takes them |
+| `wind` | \[x, y, z] | `[0, 0, 0]` | In meters per second. Without fill it needs some drag to have an effect |
+| `turbulence` | number, at least 0 | `0` | How far they are carried from their way, in meters |
+| `turbulence_size` | number, at least 0.01 | `1` | Size of its whirls in meters |
+| `turbulence_speed` | number | `1` | How fast the whirls change |
+| `swirl` | number | `0` | Turns them around the upright axis of the entity, in degrees per second near the middle, and slower farther out |
+| `lands` | bool | `false` | Without fill: whether they stop at the ground |
+| `ground` | number | `0` | Its height in meters, from the entity |
+| `bounce` | number, 0 to 1 | `0` | Share of the speed that they keep there |
+| `size` | number, at least 0 | `0.02` | Diameter in meters |
+| `end_size` | number, at least 0 | `1` | How many times larger they are in the end |
+| `stretch` | number, 0 to 1 | `0` | Seconds of their way that show as a streak |
+| `color` | \[x, y, z], at least 0 | `[1, 1, 1]` | Color at the start |
+| `end_color` | \[x, y, z], at least 0 | `[1, 1, 1]` | Color in the end |
+| `brightness` | number, at least 0 | `1` | Multiplies both colors |
+| `seed` | int | `0` | Another number gives other random places |
 
 ### `bone_attachment`
 

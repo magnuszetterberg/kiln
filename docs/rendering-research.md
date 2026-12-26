@@ -242,6 +242,15 @@ For each feature: what was considered, what was chosen and why, and its known li
 * **Edges:** particles fade out where they would cut through something, and in front of the camera
 * **Limits:** at most 4000 per emitter. Always in front of see-through surfaces, even if they are behind them. They cast no shadows, and leave no trace in motion vectors, so antialiasing blurs fast ones a little
 
+## Swarms of particles
+
+* **Considered:** keeping the state of every particle on the GPU and moving it in each frame ([Latta 2004](https://gamedeveloper.com/programming/building-a-million-particle-system)), and calculating each place from the time alone, which Latta calls stateless
+* **Chosen:** the time alone. Nothing has to be stored, a still or a film is the same every time, and a game can jump to any moment. Drag, gravity, and wind have an exact answer. A particle that hits the ground finds that moment by halving the time 12 times, and starts anew from there with less speed, up to 4 times
+* **Limits:** they do not hit anything but the ground, and if the entity moves, all of its particles move along. `particles` can do more, up to a few thousand
+* **Turbulence:** sums of waves that neither gather nor thin out particles
+* **Solid ones** are drawn into the G-buffer, so light, shadows, and fog treat them like everything else. Those smaller than a pixel are left out at random, so that the rest covers as much as all would. **Glowing ones** are made one pixel large and darker instead
+* **Drawing:** one triangle around each circle, without instances and without a buffer of vertices. Streaks take two
+
 ## Tonemapping
 
 * **Considered:** Khronos PBR Neutral ([specification](https://github.com/KhronosGroup/ToneMapping)), AgX, and GT7 ([SIGGRAPH 2025 course](https://blog.selfshadow.com/publications/s2025-shading-course/pdi/s2025_pbs_pdi_slides.pdf))
@@ -249,6 +258,13 @@ For each feature: what was considered, what was chosen and why, and its known li
 * **For films:** AgX, if a camera has a `film` component with `look` "film". The curve is a [polynomial fit](https://gist.github.com/Sam-Izdat/c1f7ea42a778a10754f1aa167ebf7f35) by Benjamin Wrensch, which is cheaper than a lookup table. AgX alone looks flat and leaves the rest to a look ([darktable manual](https://docs.darktable.org/usermanual/5.6/en/module-reference/processing-modules/agx/)), so contrast and saturation are raised a little
 * **Streaks:** 40 samples to both sides of a small level of the glow, with a start that changes for every pixel. Fewer samples or a larger level show a row of copies of each bright point
 * **Limits:** without `film`, very bright saturated colors fade less gracefully
+
+## Exposure that adapts
+
+* **Considered:** the average of the smallest version of the picture, which one lamp can change, and counting how many pixels are how bright, as [Unreal Engine](https://dev.epicgames.com/documentation/unreal-engine/auto-exposure-in-unreal-engine) and [Unity](https://docs.unity3d.com/Packages/com.unity.postprocessing@3.4/manual/Auto-Exposure.html) do
+* **Chosen:** counting, in 128 steps of a fifth of a stop, at 256 by 144 places whatever the size of the picture. The darkest 30% and the brightest 10% do not count, and the middle of the picture counts up to four times as much as the corners
+* **On the CPU:** the counts arrive three frames later, always the same number, so films are the same every time. The CPU then sets the exposure for the whole frame, because antialiasing and reflections also depend on it
+* **Cuts and stills:** the first picture is drawn twice. The first one is only measured. This way no picture depends on what came before, at the cost of one long frame after a cut
 
 ## Depth of field
 
@@ -428,3 +444,12 @@ The calculated sky, `sky` pass in milliseconds, and all passes:
 |---|---|---|
 | Clouds on most of the screen | 1.0 of 3.0 | 3.3 of 7.0 |
 | The garden of the showcase | 0.35 of 11.6 | 1.5 of 37.3 |
+
+A million particles of a `swarm`, the pass that draws them and all passes. The scenes also have a sky and an `auto_exposure`, which take 0.04 ms on the first GPU and 0.2 ms on the second:
+
+| Scene | GeForce GTX 1080, 1920x1080 | UHD Graphics 770, 960x540 |
+|---|---|---|
+| Solid, bouncing on the ground | 2.7 of 8.5 | 15.9 of 29.9 |
+| Solid, snow all around | 0.7 of 7.0 | 5.8 of 20.4 |
+| Glowing dots | 0.6 of 4.0 | 5.0 of 13.4 |
+| Glowing streaks of an explosion, all over the screen | 3.8 of 8.6 | 24.3 of 36.2 |

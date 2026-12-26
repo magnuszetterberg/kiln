@@ -73,12 +73,18 @@ struct RenderScene {
         Water water;
     };
 
+    struct SwarmPlace {
+        glm::mat4 world{1.0f};
+        Swarm swarm;
+    };
+
     // Adds the sky, and its sun and moon to the lights. After the environment is known.
     void set_atmosphere(const Atmosphere& settings);
 
     Camera camera;
     glm::mat4 camera_world{1.0f};
     std::optional<Film> film;
+    std::optional<AutoExposure> auto_exposure;
     // Changes the finished picture. Null without a shader of the game.
     std::shared_ptr<const CustomShader> picture_shader;
     CustomShader::Values picture_values{};
@@ -94,6 +100,7 @@ struct RenderScene {
     std::vector<ProbeVolume> probes;
     Fog fog;
     std::vector<WaterPlace> waters;
+    std::vector<SwarmPlace> swarms;
     std::optional<Air> air;  // instead of the sky image
     double time = 0.0;       // in seconds, for waves
     std::vector<Instance> instances;

@@ -10,6 +10,7 @@
 #include "shaders/clouds.comp.h"
 #include "shaders/cull.comp.h"
 #include "shaders/deform.comp.h"
+#include "shaders/exposure.comp.h"
 #include "shaders/fullscreen.vert.h"
 #include "shaders/gbuffer.frag.h"
 #include "shaders/gbuffer.vert.h"
@@ -50,6 +51,11 @@
 #include "shaders/sky_filter.comp.h"
 #include "shaders/sky_paint.comp.h"
 #include "shaders/sky_project.comp.h"
+#include "shaders/swarm_glow.frag.h"
+#include "shaders/swarm_glow.vert.h"
+#include "shaders/swarm_solid.frag.h"
+#include "shaders/swarm_solid.vert.h"
+#include "shaders/swarm_solid_rich.frag.h"
 #include "shaders/temporal.comp.h"
 #include "shaders/tonemap.frag.h"
 #include "shaders/transparent.frag.h"
@@ -224,6 +230,30 @@ ShaderCode cloud_shade_comp() {
 
 ShaderCode sky_paint_comp() {
     return {"sky_paint.comp", k_sky_paint_comp, sizeof(k_sky_paint_comp)};
+}
+
+ShaderCode exposure_comp() {
+    return {"exposure.comp", k_exposure_comp, sizeof(k_exposure_comp)};
+}
+
+ShaderCode swarm_solid_vert() {
+    return {"swarm_solid.vert", k_swarm_solid_vert, sizeof(k_swarm_solid_vert)};
+}
+
+ShaderCode swarm_glow_vert() {
+    return {"swarm_glow.vert", k_swarm_glow_vert, sizeof(k_swarm_glow_vert)};
+}
+
+ShaderCode swarm_solid_frag() {
+    return {"swarm_solid.frag", k_swarm_solid_frag, sizeof(k_swarm_solid_frag)};
+}
+
+ShaderCode swarm_solid_rich_frag() {
+    return {"swarm_solid_rich.frag", k_swarm_solid_rich_frag, sizeof(k_swarm_solid_rich_frag)};
+}
+
+ShaderCode swarm_glow_frag() {
+    return {"swarm_glow.frag", k_swarm_glow_frag, sizeof(k_swarm_glow_frag)};
 }
 
 ShaderCode deform_comp() {

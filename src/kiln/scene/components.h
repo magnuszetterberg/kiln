@@ -33,6 +33,15 @@ struct Camera {
     float shutter = 0.0f;
 };
 
+// Lets the camera get used to dark and bright places.
+struct AutoExposure {
+    float strength = 0.7f;
+    float min = -4.0f;
+    float max = 6.0f;
+    float to_dark = 2.5f;
+    float to_bright = 0.8f;
+};
+
 enum class FilmLook { kNeutral, kFilm };
 
 // How the picture of a camera is finished.
@@ -96,6 +105,40 @@ struct Particles {
     glm::vec3 end_color{1.0f};
     float opacity = 0.5f;
     float glow = 0.0f;
+};
+
+enum class SwarmLook { kSolid, kGlow };
+
+// Particles by the hundred thousand, which only the GPU knows.
+struct Swarm {
+    SwarmLook look = SwarmLook::kGlow;
+    int count = 10000;
+    glm::vec3 box{0.0f};
+    bool round = false;
+    bool fill = false;
+    bool around_camera = false;
+    float life = 2.0f;
+    bool loop = true;
+    float start = 0.0f;
+    float speed = 1.0f;
+    float spread = 25.0f;
+    float gravity = 0.0f;
+    float drag = 0.0f;
+    glm::vec3 wind{0.0f};
+    float turbulence = 0.0f;
+    float turbulence_size = 1.0f;
+    float turbulence_speed = 1.0f;
+    float swirl = 0.0f;
+    bool lands = false;
+    float ground = 0.0f;
+    float bounce = 0.0f;
+    float size = 0.02f;
+    float end_size = 1.0f;
+    float stretch = 0.0f;
+    glm::vec3 color{1.0f};
+    glm::vec3 end_color{1.0f};
+    float brightness = 1.0f;
+    int seed = 0;
 };
 
 // Keeps an entity at a bone of its parent.

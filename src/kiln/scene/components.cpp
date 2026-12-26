@@ -48,6 +48,22 @@ std::vector<ComponentType> make_component_types() {
                 "turns this off",
                 {.min = 0.0f, .max = 0.2f})
             .build()));
+    types.push_back(component<AutoExposure>(
+        StructBuilder<AutoExposure>(
+            "auto_exposure",
+            "Lets a camera get used to dark and bright places, as eyes do. Goes on the entity with "
+            "the camera, whose own exposure is added. After world.cut() it is right at once")
+            .field(&AutoExposure::strength, "strength",
+                   "1 makes every place equally bright, 0 changes nothing. In between, a night "
+                   "still looks darker than a day",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&AutoExposure::min, "min", "The most it darkens bright places, in stops")
+            .field(&AutoExposure::max, "max", "The most it brightens dark places, in stops")
+            .field(&AutoExposure::to_dark, "to_dark", "Seconds to get used to a darker place",
+                   {.min = 0.0f})
+            .field(&AutoExposure::to_bright, "to_bright", "Seconds to get used to a brighter place",
+                   {.min = 0.0f})
+            .build()));
     types.push_back(component<Film>(
         StructBuilder<Film>("film",
                             "Finishes the picture like film. Goes on the entity with the camera")
@@ -405,6 +421,62 @@ std::vector<ComponentType> make_component_types() {
             .field(&Particles::glow, "glow",
                    "Light they give off, as a multiple of the color. For fire and sparks",
                    {.min = 0.0f})
+            .build()));
+    types.push_back(component<Swarm>(
+        StructBuilder<Swarm>(
+            "swarm",
+            "Up to two million tiny particles, for snow, sand, sparks, dust, and magic. The GPU "
+            "places them by itself, so scripts and physics do not know them, and they cast no "
+            "shadows. They start at the entity and fly along its -Z, or fill a box")
+            .choice(&Swarm::look, "look", {"solid", "glow"},
+                    "solid: small balls that light and shadows fall on. glow: dots that add light")
+            .field(&Swarm::count, "count", "How many there are at a time",
+                   {.min = 0.0f, .max = 2000000.0f})
+            .field(&Swarm::box, "box", "Size in meters of where they start, or of what they fill",
+                   {.min = 0.0f})
+            .field(&Swarm::round, "round", "Whether the box is a ball instead")
+            .field(&Swarm::fill, "fill",
+                   "For snow, rain, and dust in the air: they are everywhere in the box and never "
+                   "end. Those that leave on one side come back on the other. speed is how fast "
+                   "they fall")
+            .field(&Swarm::around_camera, "around_camera",
+                   "With fill: the box moves with the camera, but not what is in it")
+            .field(&Swarm::life, "life", "Longest time until one ends, in seconds",
+                   {.min = 0.01f, .max = 1000.0f})
+            .field(&Swarm::loop, "loop",
+                   "false lets all of them start once, at start, as in an explosion")
+            .field(&Swarm::start, "start",
+                   "Without loop: when, as in time.seconds. Set it in a script for the next one")
+            .field(&Swarm::speed, "speed", "Fastest speed at the start, in meters per second")
+            .field(&Swarm::spread, "spread",
+                   "Widest angle to -Z in degrees. 180 is in all directions",
+                   {.min = 0.0f, .max = 180.0f})
+            .field(&Swarm::gravity, "gravity", "1 falls like a stone, -0.1 rises slowly")
+            .field(&Swarm::drag, "drag", "How quickly air slows them down, and wind takes them",
+                   {.min = 0.0f})
+            .field(&Swarm::wind, "wind",
+                   "In meters per second. Without fill it needs some drag to have an effect")
+            .field(&Swarm::turbulence, "turbulence",
+                   "How far they are carried from their way, in meters", {.min = 0.0f})
+            .field(&Swarm::turbulence_size, "turbulence_size", "Size of its whirls in meters",
+                   {.min = 0.01f})
+            .field(&Swarm::turbulence_speed, "turbulence_speed", "How fast the whirls change")
+            .field(&Swarm::swirl, "swirl",
+                   "Turns them around the upright axis of the entity, in degrees per second near "
+                   "the middle, and slower farther out")
+            .field(&Swarm::lands, "lands", "Without fill: whether they stop at the ground")
+            .field(&Swarm::ground, "ground", "Its height in meters, from the entity")
+            .field(&Swarm::bounce, "bounce", "Share of the speed that they keep there",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&Swarm::size, "size", "Diameter in meters", {.min = 0.0f})
+            .field(&Swarm::end_size, "end_size", "How many times larger they are in the end",
+                   {.min = 0.0f})
+            .field(&Swarm::stretch, "stretch", "Seconds of their way that show as a streak",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&Swarm::color, "color", "Color at the start", {.min = 0.0f})
+            .field(&Swarm::end_color, "end_color", "Color in the end", {.min = 0.0f})
+            .field(&Swarm::brightness, "brightness", "Multiplies both colors", {.min = 0.0f})
+            .field(&Swarm::seed, "seed", "Another number gives other random places")
             .build()));
     types.push_back(component<BoneAttachment>(
         StructBuilder<BoneAttachment>("bone_attachment",

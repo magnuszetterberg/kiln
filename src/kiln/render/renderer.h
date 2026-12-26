@@ -62,10 +62,10 @@ public:
     // each frame, so this is faster than waiting for it with render().
     void render_still(const RenderScene& scene);
 
-    // The finished picture of the last rendered frame.
     // How many triangles the camera was given, without those that are known to be hidden. If they
     // are left out, this is the number of a few frames ago.
     uint32_t shown_triangles() const;
+    // The finished picture of the last rendered frame.
     nvrhi::ITexture* final_image() const;
 
     // Names that capture() accepts.
@@ -81,6 +81,7 @@ public:
 private:
     struct Impl;
     explicit Renderer(std::unique_ptr<Impl> impl);
+    void draw(const RenderScene& scene);
 
     std::unique_ptr<Impl> impl_;
 };

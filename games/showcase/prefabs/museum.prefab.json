@@ -981,10 +981,47 @@
       "transform": {"position": [0.77, 0, 0], "scale": [0.15, 0.1, 0.15]},
       "mesh": {"source": "cube", "material": "materials/bar_8.material.json"}
     },
+    "swarm": {
+      "parent": "museum",
+      "transform": {"position": [13.4, 0.15, -3.1], "rotation": [90, 0, 0]},
+      "swarm": {
+        "count": 150000,
+        "box": [0.5, 0.5, 0.05],
+        "round": true,
+        "life": 4,
+        "speed": 1.3,
+        "spread": 28,
+        "drag": 0.35,
+        "turbulence": 0.22,
+        "turbulence_size": 0.5,
+        "swirl": 260,
+        "size": 0.007,
+        "color": [0.15, 0.6, 1],
+        "end_color": [0.9, 0.12, 0.6],
+        "brightness": 1.4
+      }
+    },
+    "motes": {
+      "parent": "museum",
+      "transform": {"position": [0, 2.2, 0]},
+      "swarm": {
+        "look": "solid",
+        "count": 40000,
+        "box": [44, 4.2, 9],
+        "fill": true,
+        "speed": 0.02,
+        "turbulence": 0.3,
+        "turbulence_size": 1.2,
+        "turbulence_speed": 0.25,
+        "size": 0.002,
+        "color": [1, 0.95, 0.85]
+      }
+    },
     "camera": {
       "parent": "museum",
       "transform": {"position": [0, 1.8, 4.6]},
       "camera": {"fov": 48, "far": 400, "exposure": 0.6},
+      "auto_exposure": {"strength": 0.6},
       "film": {"look": "neutral", "vignette": 0.25, "grain": 0.015},
       "audio_listener": {}
     },
@@ -1270,6 +1307,20 @@
       "toggle": {"on": true, "on_color": [0.75, 0.42, 0.1]}
     },
     "use_fire_text": {"parent": "use_fire_row", "ui": {}, "text": {"value": "Fire", "size": 18}},
+    "use_swarm_row": {
+      "parent": "controls_particles",
+      "ui": {"fill_x": true, "stack": "row", "gap": 12}
+    },
+    "use_swarm": {
+      "parent": "use_swarm_row",
+      "ui": {"width": 48, "height": 24},
+      "toggle": {"on": true, "on_color": [0.75, 0.42, 0.1]}
+    },
+    "use_swarm_text": {
+      "parent": "use_swarm_row",
+      "ui": {},
+      "text": {"value": "150,000 on the GPU", "size": 18}
+    },
     "controls_sound": {
       "parent": "controls",
       "ui": {"fill_x": true, "stack": "column", "gap": 8, "visible": false}

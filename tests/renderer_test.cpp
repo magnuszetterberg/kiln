@@ -11,10 +11,12 @@
 
 #include "kiln/core/text.h"
 #include "kiln/render/culling.h"
+#include "kiln/render/exposure_meter.h"
 #include "kiln/render/image_io.h"
 #include "kiln/render/probes.h"
 #include "kiln/render/shadow_atlas.h"
 #include "kiln/render/shadows.h"
+#include "kiln/render/swarms.h"
 #include "temp_folder.h"
 
 namespace {
@@ -222,7 +224,7 @@ TEST_CASE_FIXTURE(Fixture, "UI blends over the scene and leaves the image opaque
 
 TEST_CASE_FIXTURE(Fixture, "timings cover every pass, and unknown targets give a suggestion") {
     renderer->render(scene);
-    CHECK(renderer->timings().size() == 21);
+    CHECK(renderer->timings().size() == 22);
     const auto image = renderer->capture("dept");
     REQUIRE_FALSE(image.ok());
     CHECK(image.error().hint == "did you mean \"depth\"?");
@@ -2530,4 +2532,173 @@ TEST_CASE_FIXTURE(Fixture, "a still of a sky does not depend on the frames befor
     sky.time = 12.0f;
     show_sky(scene, sky);
     CHECK(still("hdr").values == first);
+}
+
+TEST_CASE("the average brightness ignores lamps and shadows, and black alone has none") {
+    std::vector<uint32_t> counts(kiln::ExposureMeter::kBins, 0);
+    CHECK_FALSE(kiln::ExposureMeter::average(counts));
+    counts[0] = 1000;
+    CHECK_FALSE(kiln::ExposureMeter::average(counts));
+    // 5 bins are a stop, and 80 of them reach up to a brightness of 1.
+    counts[80] = 700;
+    CHECK(*kiln::ExposureMeter::average(counts) == doctest::Approx(0.1));
+    counts[10] = 200;
+    counts[120] = 90;
+    CHECK(*kiln::ExposureMeter::average(counts) == doctest::Approx(0.1));
+}
+
+TEST_CASE("eyes get used to light quickly, to the dark slowly, and not beyond the limits") {
+    kiln::AutoExposure settings;
+    settings.strength = 1.0f;
+    const float gray = std::log2(0.18f);
+    CHECK(kiln::adapted_exposure(settings, gray) == doctest::Approx(0.0));
+    CHECK(kiln::adapted_exposure(settings, gray - 2.0f) == doctest::Approx(2.0));
+    CHECK(kiln::adapted_exposure(settings, -30.0f) == settings.max);
+    CHECK(kiln::adapted_exposure(settings, 20.0f) == settings.min);
+    const float to_dark = kiln::adapt_exposure(settings, 0.0f, 4.0f, 0.1f);
+    const float to_bright = kiln::adapt_exposure(settings, 0.0f, -4.0f, 0.1f);
+    CHECK(to_dark > 0.0f);
+    CHECK(-to_bright > 2.0f * to_dark);
+    // Many small steps are the same as one large step.
+    float now = 0.0f;
+    for (int i = 0; i < 60; ++i) now = kiln::adapt_exposure(settings, now, 4.0f, 1.0f / 60.0f);
+    CHECK(now == doctest::Approx(kiln::adapt_exposure(settings, 0.0f, 4.0f, 1.0f)).epsilon(0.001));
+}
+
+TEST_CASE_FIXTURE(Fixture, "a camera gets used to the dark over time, but not in a still") {
+    scene.auto_exposure = kiln::AutoExposure();
+    scene.auto_exposure->strength = 1.0f;
+    scene.frame_seconds = 0.1f;
+    const auto shown = [&] {
+        return kiln::to_float(renderer->capture("final").value()).value().at(8, 8, 0);
+    };
+    scene.environment = glm::vec3(1.0f);
+    renderer->render(scene);
+    const float bright = shown();
+    // The first picture is right at once, whatever the light is.
+    scene.environment = glm::vec3(0.05f);
+    renderer->render_still(scene);
+    const float dark = shown();
+    CHECK(dark == doctest::Approx(bright).epsilon(0.05));
+    CHECK(dark > 0.1f);
+
+    scene.environment = glm::vec3(1.0f);
+    renderer->render_still(scene);
+    scene.environment = glm::vec3(0.05f);
+    float before = 0.0f;
+    for (int i = 0; i < 40; ++i) {
+        renderer->render(scene);
+        if (i == 0) CHECK(shown() < 0.3f * dark);
+        CHECK(shown() >= before * 0.98f);
+        before = shown();
+    }
+    CHECK(before == doctest::Approx(dark).epsilon(0.05));
+    // A cut does not show the way there.
+    scene.environment = glm::vec3(1.0f);
+    ++scene.cut;
+    renderer->render(scene);
+    CHECK(shown() == doctest::Approx(bright).epsilon(0.05));
+    // Limits hold, and the camera's own exposure is added.
+    scene.auto_exposure->max = 0.0f;
+    scene.environment = glm::vec3(0.05f);
+    renderer->render_still(scene);
+    CHECK(shown() < 0.5f * dark);
+    scene.camera.exposure = 3.0f;
+    renderer->render_still(scene);
+    CHECK(shown() > 0.9f * dark);
+}
+
+namespace {
+
+float brightest(const kiln::FloatImage& image, uint32_t first_row, uint32_t last_row) {
+    float found = 0.0f;
+    for (uint32_t y = first_row; y < last_row; ++y) {
+        for (uint32_t x = 0; x < kSize; ++x) found = std::max(found, image.at(x, y, 0));
+    }
+    return found;
+}
+
+}  // namespace
+
+TEST_CASE("the numbers of a swarm stay small, however long a game runs") {
+    kiln::RenderScene::SwarmPlace place;
+    place.swarm.fill = true;
+    place.swarm.box = {3.0f, 4.0f, 5.0f};
+    place.swarm.wind = {2.0f, 0.0f, -7.0f};
+    place.swarm.speed = 1.5f;
+    const double hour = 1000.0 * 3600.0;
+    const kiln::GpuSwarm before = kiln::gpu_swarm(place, hour, 0.0);
+    const kiln::GpuSwarm after = kiln::gpu_swarm(place, hour + 0.25, 0.25);
+    CHECK(after.clock.y == 0.25f);
+    const glm::vec3 expected(0.5f, -0.375f, -1.75f);
+    for (int axis = 0; axis < 3; ++axis) {
+        CHECK(before.drift[axis] >= 0.0f);
+        CHECK(before.drift[axis] <= place.swarm.box[axis]);
+        // Whole boxes make no difference.
+        const float moved = after.drift[axis] - before.drift[axis] - expected[axis];
+        CHECK(std::abs(std::remainder(moved, place.swarm.box[axis])) < 0.001f);
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "particles of a swarm are in front of or behind things, and move") {
+    scene.environment = glm::vec3(0.0f);
+    kiln::RenderScene::SwarmPlace place;
+    place.swarm.look = kiln::SwarmLook::kSolid;
+    place.swarm.count = 20000;
+    place.swarm.fill = true;
+    place.swarm.box = {8.0f, 8.0f, 0.02f};
+    place.swarm.speed = 0.0f;
+    place.swarm.size = 0.2f;
+    place.swarm.wind = {1.2f, 0.0f, 0.0f};
+    scene.swarms = {place};
+    // Behind the cube, so only what is next to it shows.
+    scene.instances.push_back({glm::mat4(1.0f), kCube, 0});
+    scene.swarms[0].world[3] = glm::vec4(0, 0, -1, 1);
+    kiln::FloatImage depth = still("depth");
+    CHECK(depth.at(kCenter, kCenter, 0) == doctest::Approx(2.5).epsilon(0.001));
+    CHECK(depth.at(4, kCenter, 0) == doctest::Approx(4.0).epsilon(0.01));
+    scene.swarms[0].world[3] = glm::vec4(0, 0, 1, 1);
+    CHECK(still("depth").at(kCenter, kCenter, 0) == doctest::Approx(2.0).epsilon(0.01));
+    // In a still nothing moves. From one picture to the next, the wind carries them.
+    CHECK(kiln::to_float(renderer->capture("velocity").value()).value().at(9, 9, 0) == 0.0f);
+    scene.time = 0.1;
+    renderer->render(scene);
+    const kiln::FloatImage velocity = kiln::to_float(renderer->capture("velocity").value()).value();
+    // 12 centimeters of the 2.31 meters that can be seen at this distance.
+    const float expected = 0.12f / (2.0f * 2.0f * std::tan(glm::radians(30.0f)));
+    CHECK(velocity.at(kCenter, kCenter, 0) == doctest::Approx(expected).epsilon(0.02));
+    CHECK(velocity.at(kCenter, kCenter, 1) == doctest::Approx(0.0));
+}
+
+TEST_CASE_FIXTURE(Fixture, "a burst of a swarm starts, lands, and ends") {
+    scene.environment = glm::vec3(0.0f);
+    kiln::RenderScene::SwarmPlace place;
+    place.swarm.count = 5000;
+    place.swarm.loop = false;
+    place.swarm.start = 5.0f;
+    place.swarm.life = 2.0f;
+    place.swarm.speed = 3.0f;
+    place.swarm.spread = 180.0f;
+    place.swarm.gravity = 1.0f;
+    place.swarm.lands = true;
+    place.swarm.ground = -0.8f;
+    place.swarm.size = 0.05f;
+    scene.swarms = {place};
+    scene.time = 4.9;
+    CHECK(brightest(still("hdr"), 0, kSize) == 0.0f);
+    scene.time = 5.2;
+    const kiln::FloatImage early = still("hdr");
+    CHECK(early.at(kCenter, kCenter, 0) > 0.0f);
+    CHECK(brightest(early, 0, 4) == 0.0f);
+    // On the ground, which starts at 3/4 of the height and comes closer. None is below it.
+    scene.time = 6.1;
+    const std::vector<float> landed = still("hdr").values;
+    CHECK(brightest(still("hdr"), kSize * 3 / 4, kSize * 7 / 8) > 0.0f);
+    scene.swarms[0].swarm.lands = false;
+    CHECK(brightest(still("hdr"), 0, kSize * 5 / 8) == 0.0f);
+    scene.swarms[0].swarm.lands = true;
+    // The same time gives the same picture, whatever was drawn before.
+    CHECK(still("hdr").values == landed);
+    scene.time = 7.3;
+    CHECK(brightest(still("hdr"), 0, kSize) == 0.0f);
 }

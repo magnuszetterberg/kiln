@@ -225,7 +225,15 @@ for i in range(1, 9):
     e[f"bar_{i}"] = {"parent": "music", "transform": at(-0.77 + 0.22 * (i - 1), 0, 0, scale=[0.15, 0.1, 0.15]),
                      "mesh": {"source": "cube", "material": material(f"bar_{i}", base_color=[0, 0, 0], emissive=[0.4 + 0.45 * i, 1.4, 4.0 - 0.45 * i])}}
 
-e["camera"] = {"transform": at(0, 1.8, 4.6), "camera": {"fov": 48, "far": 400, "exposure": 0.6},
+e["swarm"] = {"transform": at(13.4, 0.15, -3.1, [90, 0, 0]),
+              "swarm": {"look": "glow", "count": 150000, "life": 4, "speed": 1.3, "spread": 28, "drag": 0.35, "swirl": 260, "turbulence": 0.22,
+                        "turbulence_size": 0.5, "round": True, "box": [0.5, 0.5, 0.05], "size": 0.007, "color": [0.15, 0.6, 1.0],
+                        "end_color": [0.9, 0.12, 0.6], "brightness": 1.4}}
+# Dust in the air, which shows where the sun shines through the windows.
+e["motes"] = {"transform": at(0, 2.2, 0),
+              "swarm": {"look": "solid", "count": 40000, "fill": True, "box": [44, 4.2, 9], "speed": 0.02, "turbulence": 0.3, "turbulence_size": 1.2,
+                        "turbulence_speed": 0.25, "size": 0.002, "color": [1, 0.95, 0.85]}}
+e["camera"] = {"transform": at(0, 1.8, 4.6), "camera": {"fov": 48, "far": 400, "exposure": 0.6}, "auto_exposure": {"strength": 0.6},
                "film": {"look": "neutral", "vignette": 0.25, "grain": 0.015}, "audio_listener": {}}
 # Its surroundings are drawn live, so visitors see the room behind them in it.
 e["ball_5"]["mirror"] = {"radius": 0.4}
@@ -305,6 +313,7 @@ slider("crane_reach", "controls_physics", "Length of its arm", 0, 1.2, 0.5)
 group("particles")
 button("burst", "controls_particles", "Fountain")
 toggle("use_fire", "controls_particles", "Fire", True)
+toggle("use_swarm", "controls_particles", "150,000 on the GPU", True)
 group("sound")
 slider("volume", "controls_sound", "Music volume", 0, 1, 0.7, 0.05)
 slider("pitch", "controls_sound", "Speed", 0.5, 1.5, 1, 0.1)

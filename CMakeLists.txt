@@ -52,7 +52,7 @@ set(KILN_SHADER_HEADERS)
 foreach(shader gbuffer.vert gbuffer.frag gbuffer_cutout.frag fullscreen.vert lighting.frag lighting_area.frag occlusion.frag
         occlusion_blur.frag present.frag temporal.comp reflection_trace.comp reflection_filter.comp
         bloom_shrink.comp lens_blur.comp lens_combine.comp lens_motion.comp lens_shrink.comp lens_tiles.comp mirror.vert mirror.frag mirror_finish.comp
-        shafts.comp sky_paint.comp cloud_shade.comp clouds.comp cloud_noise.comp air_view.comp air_bounce.comp air_through.comp water_inside.frag water.frag water.vert waves_foam.comp waves.comp probe_move.comp gbuffer_rich.frag gbuffer_rich_cutout.frag skin.frag lighting_rich.frag cull.comp pyramid.comp deform.comp particle.vert particle.frag bloom_grow.comp probe_blend.comp probe_capture.frag probe_capture.vert
+        shafts.comp swarm_glow.frag swarm_solid_rich.frag swarm_solid.frag swarm_glow.vert swarm_solid.vert exposure.comp sky_paint.comp cloud_shade.comp clouds.comp cloud_noise.comp air_view.comp air_bounce.comp air_through.comp water_inside.frag water.frag water.vert waves_foam.comp waves.comp probe_move.comp gbuffer_rich.frag gbuffer_rich_cutout.frag skin.frag lighting_rich.frag cull.comp pyramid.comp deform.comp particle.vert particle.frag bloom_grow.comp probe_blend.comp probe_capture.frag probe_capture.vert
         probe_clear.frag probe_clear.vert probe_relight.comp shadow.vert shadow_cutout.vert shadow_cutout.frag sky_filter.comp sky_project.comp tonemap.frag transparent.frag transparent_resolve.frag ui.vert ui.frag)
     set(header ${CMAKE_CURRENT_BINARY_DIR}/generated/shaders/${shader}.h)
     string(REPLACE "." "_" variable k_${shader})
@@ -147,6 +147,7 @@ add_library(kiln STATIC
     src/kiln/core/xml.cpp
     src/kiln/render/compute_pass.cpp
     src/kiln/render/culling.cpp
+    src/kiln/render/exposure_meter.cpp
     src/kiln/render/gpu_device.cpp
     src/kiln/render/hidden_culling.cpp
     src/kiln/render/image_io.cpp
@@ -167,6 +168,7 @@ add_library(kiln STATIC
     src/kiln/render/shadows.cpp
     src/kiln/render/sky_maps.cpp
     src/kiln/render/sky_painter.cpp
+    src/kiln/render/swarms.cpp
     src/kiln/render/surroundings.cpp
     src/kiln/render/vulkan_dispatcher.cpp
     $<IF:$<BOOL:${KILN_ENABLE_ROS2}>,src/kiln/ros/node.cpp,src/kiln/ros/node_missing.cpp>

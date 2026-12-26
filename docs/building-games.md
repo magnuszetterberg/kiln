@@ -315,6 +315,20 @@ An animation lists poses by time, in degrees compared to how the mesh was made. 
 * Particles do not collide with anything
 * Large ones that cover much of the picture cost the most. A few big ones look better than many small ones
 
+For more than a few thousand, `swarm` has up to two million, which only the GPU knows:
+
+```json
+"snow": {"swarm": {"look": "solid", "count": 300000, "fill": true, "around_camera": true,
+         "box": [60, 30, 60], "speed": 1.2, "wind": [1.5, 0, 0], "turbulence": 0.4, "size": 0.03}},
+"explosion": {"swarm": {"count": 200000, "loop": false, "start": -100, "life": 3, "speed": 20,
+              "spread": 180, "drag": 1.8, "gravity": 0.4, "stretch": 0.02, "brightness": 6}}
+```
+
+* `entity.swarm.start = time.seconds` in a script sets off the explosion, as often as you like
+* With `lands`, they stay or `bounce` on a flat `ground`. They go through everything else, also through roofs
+* All of them move and turn along with their entity. For a trail behind something, use `particles`
+* A small `size` is what makes many of them look good: 0.01 to 0.03. Cost grows with `count`, and with how much of the screen they cover. A million takes 0.5 to 4 ms on a GTX 1080. Integrated GPUs need five times as long for a quarter of the pixels, so 200,000 is a good limit there
+
 ## Images
 
 A material can use `.png`, `.jpg`, `.tga`, and `.bmp` files:
@@ -435,7 +449,7 @@ Set `transparency` in a material:
 * `clouds` from 0 to 1 is how much of the sky they cover. They have a volume, move with the `wind`, and their shade moves over the ground. The camera can fly through them and look down on them
 * `haze` makes the air milky, and sunsets redder
 * The sun and moon are lights with shadows, up to `shadow_distance` meters from the camera. Do not add another light for them
-* Nights are dark, as in reality. Give the `camera` more `exposure`, raise `moonlight`, or place lamps
+* Nights are dark, as in reality. Give the camera an [`auto_exposure`](#fog-glow-and-brightness), raise `moonlight`, or place lamps
 * An `environment` in the same scene still sets `intensity`, `color`, and `occlusion_radius`. Its `image` is not used
 * It costs about 1 ms on a GTX 1080 at 1920x1080 with the sky all over the screen, and 0.35 ms at the edge of a landscape
 
@@ -454,12 +468,15 @@ Without help, the `environment` lights every surface, also inside closed rooms. 
 * Bounced light follows moving objects and lights with a delay of up to a second near the camera, and a few seconds far away. It fades out over the last cell outside the box
 * See-through surfaces receive bounced light, but do not affect it
 
-## Fog and glow
+## Fog, glow, and brightness
 
 * `"fog": {"density": 0.01}` hides distant things behind the color of the sky, which gives outdoor scenes depth. Things vanish at about 4 / `density` meters
 * `falloff` makes fog thinner with height: 0.03 suits a valley, 0.5 a layer that lies on the ground
 * Fog takes its light from the `environment` and the sun, also indoors. Leave it out of indoor scenes, or give it a dark `color`
 * Bright things glow by the `bloom` of the `camera`, 0.04 unless set. To make something glow, give its material an `emissive` above 1
+* `"auto_exposure": {}` next to the `camera` lets it get used to dark and bright places, as eyes do. Use it wherever a player walks from a cave into the sun, or a day goes by. `min` and `max` limit it in stops, and `strength` below 1 keeps dark places darker than bright ones
+* `exposure` of the `camera` is added to that, so it still sets the mood, and a fade to black still works
+* It takes a moment, except after `world.cut()` and in images from `kiln capture`, which are right at once
 
 * `shafts` on the `fog` shows beams where light shines through windows or past trees. 1 is what the fog would really do. Only lights with shadows have beams
 

@@ -34,6 +34,7 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
     scene.camera_world = world.world_matrix(camera);
     scene.time = world.time();
     scene.cut = world.cuts();
+    if (const AutoExposure* found = world.get<AutoExposure>(camera)) scene.auto_exposure = *found;
     if (const Film* film = world.get<Film>(camera)) {
         scene.film = *film;
         if (!film->shader.empty()) scene.picture_shader = assets.shader(film->shader, errors);
@@ -50,6 +51,9 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
     for (const Entity entity : world.with<Water>()) {
         scene.waters.push_back(
             {water_place(world.world_matrix(entity)), *world.get<Water>(entity)});
+    }
+    for (const Entity entity : world.with<Swarm>()) {
+        scene.swarms.push_back({world.world_matrix(entity), *world.get<Swarm>(entity)});
     }
     const auto mirror_of = [&](Entity entity) {
         for (; !mirrors.empty() && world.alive(entity); entity = world.parent(entity)) {

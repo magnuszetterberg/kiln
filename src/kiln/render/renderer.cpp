@@ -21,6 +21,7 @@
 #include "kiln/core/text.h"
 #include "kiln/render/compute_pass.h"
 #include "kiln/render/culling.h"
+#include "kiln/render/exposure_meter.h"
 #include "kiln/render/hidden_culling.h"
 #include "kiln/render/image_io.h"
 #include "kiln/render/lens.h"
@@ -33,6 +34,7 @@
 #include "kiln/render/shadows.h"
 #include "kiln/render/sky_maps.h"
 #include "kiln/render/sky_painter.h"
+#include "kiln/render/swarms.h"
 #include "kiln/render/water.h"
 
 namespace kiln {
@@ -249,24 +251,41 @@ enum PassIndex {
     kTransparentResolve,
     kParticles,
     kAntialiasing,
+    kExposure,
     kLens,
     kBloom,
     kTonemap,
     kUi,
     kPassCount
 };
-constexpr const char* kPassNames[kPassCount] = {
-    "gbuffer",   "shadows",        "sky",         "probes",       "mirror",
-    "occlusion", "occlusion blur", "reflections", "light shafts", "lighting",
-    "skin",      "picture copy",   "water",       "transparent",  "transparent resolve",
-    "particles", "antialiasing",   "lens",        "bloom",        "tonemap",
-    "ui"};
+constexpr const char* kPassNames[kPassCount] = {"gbuffer",
+                                                "shadows",
+                                                "sky",
+                                                "probes",
+                                                "mirror",
+                                                "occlusion",
+                                                "occlusion blur",
+                                                "reflections",
+                                                "light shafts",
+                                                "lighting",
+                                                "skin",
+                                                "picture copy",
+                                                "water",
+                                                "transparent",
+                                                "transparent resolve",
+                                                "particles",
+                                                "antialiasing",
+                                                "exposure",
+                                                "lens",
+                                                "bloom",
+                                                "tonemap",
+                                                "ui"};
 
 // Passes that are not one draw with fixed inputs and outputs have their own class.
 constexpr bool is_drawn_here(int pass) {
     return pass != kSky && pass != kProbes && pass != kMirror && pass != kReflections &&
            pass != kShafts && pass != kPictureCopy && pass != kWater && pass != kAntialiasing &&
-           pass != kLens && pass != kBloom;
+           pass != kExposure && pass != kLens && pass != kBloom;
 }
 
 // Evenly spread numbers from 0 to 1 (Halton).
@@ -349,7 +368,8 @@ struct Renderer::Impl {
           sky_maps(rhi),
           sky_painter(rhi, width, height),
           bloom(rhi, output_width, output_height),
-          lens(rhi, output_width, output_height) {
+          lens(rhi, output_width, output_height),
+          meter(rhi) {
         // Small shadow maps divide a large one evenly.
         constexpr int kSmallest = 1 << (kShadowSizes - 1);
         options.shadow_resolution = std::max(options.shadow_resolution / kSmallest, 1) * kSmallest;
@@ -392,6 +412,7 @@ struct Renderer::Impl {
     void draw_probes();
     void draw_shadows();
     void paint_sky();
+    void adapt_exposure_to(const RenderScene& scene);
     void draw_meshes();
     void draw_transparent();
     bool shows_water() const { return water && water->shown(); }
@@ -403,6 +424,8 @@ struct Renderer::Impl {
         first_frame = frame_number;
         previous_worlds.clear();
         previous_poses.clear();
+        meter.forget();
+        auto_exposure.reset();
     }
     void draw_fullscreen(PassIndex index);
     void upload_glyphs(const GlyphAtlas& atlas);
@@ -449,7 +472,7 @@ struct Renderer::Impl {
     nvrhi::SamplerHandle picture_sampler;  // does not repeat the image
     uint64_t frame_number = 0;
     // Signaled when the GPU finishes a frame. The CPU never gets further ahead than this many.
-    std::array<nvrhi::EventQueryHandle, 3> frames_in_flight;
+    std::array<nvrhi::EventQueryHandle, ExposureMeter::kFrames> frames_in_flight;
     std::vector<MeshRange> meshes;
     // Room for the vertices of deformed meshes begins after those of all meshes.
     uint32_t static_vertices = 0;
@@ -483,10 +506,13 @@ struct Renderer::Impl {
     nvrhi::TextureHandle no_reflections;  // black
     Bloom bloom;
     Lens lens;
+    ExposureMeter meter;
+    std::optional<float> auto_exposure;  // that the camera is used to now
     bool lens_focus = false;
     bool lens_motion = false;
     std::unique_ptr<LiveMirror> mirror;
-    int shown_mirror = -1;  // index into the mirrors of the scene
+    std::unique_ptr<Swarms> swarms;  // made when a scene has one
+    int shown_mirror = -1;           // index into the mirrors of the scene
     std::unique_ptr<LightShafts> shafts;
     bool has_shafts = false;
     uint64_t cut = 0;
@@ -930,6 +956,7 @@ void Renderer::Impl::make_passes() {
         {},
         {},
         {},
+        {},
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1),
          Item::Texture_SRV(2), Item::Sampler(0)},
         {Item::VolatileConstantBuffer(0), Item::StructuredBuffer_SRV(0), Item::Texture_SRV(1),
@@ -962,6 +989,7 @@ void Renderer::Impl::make_passes() {
         {},
         {},
         {},
+        {},
         nvrhi::FramebufferDesc().addColorAttachment(final),
         nvrhi::FramebufferDesc().addColorAttachment(final),
     };
@@ -985,6 +1013,7 @@ void Renderer::Impl::make_passes() {
         {shaders::gbuffer_vert(), shaders::transparent_frag()},
         {fullscreen, shaders::transparent_resolve_frag()},
         {shaders::particle_vert(), shaders::particle_frag()},
+        {none, none},
         {none, none},
         {none, none},
         {none, none},
@@ -1271,6 +1300,7 @@ void Renderer::Impl::bind() {
         {},
         {},
         {},
+        {},
         {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, lens.result()),
          Item::Texture_SRV(1, bloom.result()), Item::Texture_SRV(2, depth),
          Item::Sampler(0, bloom.sampler())},
@@ -1285,7 +1315,9 @@ void Renderer::Impl::bind() {
         passes[i].bindings = rhi->createBindingSet(desc, passes[i].layout);
     }
     bloom.bind(lens.result());
+    meter.bind(temporal ? temporal->result() : hdr.Get());
     sky_painter.bind(frame_buffer, depth);
+    if (swarms) swarms->bind(frame_buffer);
     if (temporal) temporal->bind(frame_buffer, hdr, depth, velocity);
     if (reflections) reflections->bind({frame_buffer, normal, depth, velocity, picture});
     const ProbeField::Resources around{frame_buffer,
@@ -1380,7 +1412,7 @@ FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
     frame.camera_position = scene.camera_world[3];
     frame.environment = glm::vec4(scene.environment, 0.0f);
     frame.light_count = static_cast<uint32_t>(scene.lights.size());
-    frame.exposure = std::exp2(camera.exposure);
+    frame.exposure = std::exp2(camera.exposure + auto_exposure.value_or(0.0f));
     frame.target_size = {static_cast<float>(width), static_cast<float>(height)};
     // Without light from the environment there is nothing to occlude.
     const float occlusion_radius =
@@ -1484,6 +1516,12 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         make_rich();
         replaced = true;
     }
+    if (!scene.swarms.empty() && !swarms) {
+        swarms = std::make_unique<Swarms>(
+            rhi, Swarms::Targets{passes[kGbuffer].framebuffer, hdr, depth});
+        replaced = true;
+    }
+    if (swarms) swarms->update(commands, scene, frame_number != first_frame);
     if (!scene.waters.empty() && !water) {
         water = std::make_unique<WaterPass>(rhi, hdr, velocity, depth);
         replaced = true;
@@ -1935,6 +1973,20 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     if (replaced || glyphs != old_glyphs) bind();
 }
 
+// Uses what is known by now: how bright the picture was a few frames ago.
+void Renderer::Impl::adapt_exposure_to(const RenderScene& scene) {
+    if (!scene.auto_exposure) {
+        auto_exposure.reset();
+        return;
+    }
+    const std::optional<float> average = meter.read(frame_number);
+    if (!average || !auto_exposure) return;
+    const float target = adapted_exposure(*scene.auto_exposure, *average);
+    auto_exposure =
+        hurry ? target
+              : adapt_exposure(*scene.auto_exposure, *auto_exposure, target, scene.frame_seconds);
+}
+
 void Renderer::Impl::paint_sky() {
     // A picture that is cut to, or that must not depend on those before it, needs all at once. The
     // other frames of a still show the same sky.
@@ -2140,7 +2192,8 @@ Result<std::unique_ptr<Renderer>> Renderer::create(GpuDevice& device, uint32_t w
     const bool complete =
         impl->hidden_culling->ready() && impl->probes->ready() && impl->mirror->ready() &&
         impl->shafts->ready() && impl->sky_painter.ready() && impl->lens.ready() &&
-        impl->bloom.ready() && (!impl->temporal || impl->temporal->ready()) &&
+        impl->meter.ready() && impl->bloom.ready() &&
+        (!impl->temporal || impl->temporal->ready()) &&
         (!impl->reflections || impl->reflections->ready()) &&
         std::all_of(std::begin(impl->passes), std::end(impl->passes),
                     [](const Pass& pass) { return !pass.layout || pass.pipeline != nullptr; }) &&
@@ -2155,6 +2208,23 @@ Result<std::unique_ptr<Renderer>> Renderer::create(GpuDevice& device, uint32_t w
 }
 
 void Renderer::render(const RenderScene& scene) {
+    Impl& r = *impl_;
+    if (scene.cut != r.cut) {
+        r.cut = scene.cut;
+        r.start_over();
+    }
+    if (scene.auto_exposure && !r.auto_exposure) {
+        // How bright the first picture is, is only known once it is drawn.
+        draw(scene);
+        r.rhi->waitForIdle();
+        const std::optional<float> average = r.meter.read(r.frame_number - 1);
+        r.start_over();
+        r.auto_exposure = average ? adapted_exposure(*scene.auto_exposure, *average) : 0.0f;
+    }
+    draw(scene);
+}
+
+void Renderer::draw(const RenderScene& scene) {
     Impl& r = *impl_;
     nvrhi::IEventQuery* finished = r.frames_in_flight[r.frame_number % r.frames_in_flight.size()];
     // Returns at once if the query was never used.
@@ -2172,10 +2242,7 @@ void Renderer::render(const RenderScene& scene) {
         const auto passed = std::chrono::steady_clock::now() - start;
         return std::chrono::duration<float, std::milli>(passed).count();
     };
-    if (scene.cut != r.cut) {
-        r.cut = scene.cut;
-        r.start_over();
-    }
+    r.adapt_exposure_to(scene);
     const bool sky_changed =
         scene.air ? r.sky_maps.show_painted(r.commands) : r.sky_maps.update(r.commands, scene.sky);
     r.new_sky = r.new_sky || (scene.air && sky_changed);
@@ -2190,6 +2257,8 @@ void Renderer::render(const RenderScene& scene) {
         r.commands->beginTimerQuery(r.passes[i].timer);
         if (index == kGbuffer) {
             r.draw_meshes();
+            if (r.swarms)
+                r.swarms->draw_solid(r.commands, r.pass_state(index).framebuffer, r.is_rich);
         } else if (index == kShadows) {
             r.draw_shadows();
         } else if (index == kSky) {
@@ -2208,9 +2277,12 @@ void Renderer::render(const RenderScene& scene) {
             r.lens.run(r.commands);
         } else if (index == kBloom) {
             if (r.bloom_strength > 0.0f) r.bloom.run(r.commands);
+        } else if (index == kExposure) {
+            if (scene.auto_exposure) r.meter.measure(r.commands, r.frame_number);
         } else if (index == kUi) {
             r.draw_quads(index, r.quad_count);
         } else if (index == kParticles) {
+            if (r.swarms) r.swarms->draw_glow(r.commands);
             r.draw_quads(index, r.sprite_count);
         } else if (index == kTransparent || index == kTransparentResolve) {
             if (r.has_transparent() && index == kTransparent) r.draw_transparent();
