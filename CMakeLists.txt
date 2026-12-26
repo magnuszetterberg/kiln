@@ -89,10 +89,12 @@ add_library(kiln STATIC
     src/kiln/cli/cli.cpp
     src/kiln/cli/command.cpp
     src/kiln/cli/export_command.cpp
+    src/kiln/cli/import_command.cpp
     src/kiln/cli/render_commands.cpp
     src/kiln/core/input_names.cpp
     src/kiln/core/json.cpp
     src/kiln/core/text.cpp
+    src/kiln/core/xml.cpp
     src/kiln/render/compute_pass.cpp
     src/kiln/render/culling.cpp
     src/kiln/render/gpu_device.cpp
@@ -113,6 +115,7 @@ add_library(kiln STATIC
     $<IF:$<BOOL:${KILN_ENABLE_ROS2}>,src/kiln/ros/node.cpp,src/kiln/ros/node_missing.cpp>
     $<$<BOOL:${KILN_ENABLE_ROS2}>:src/kiln/ros/messages.cpp>
     src/kiln/ros/run.cpp
+    src/kiln/ros/urdf.cpp
     src/kiln/runtime/benchmark.cpp
     src/kiln/runtime/capturer.cpp
     src/kiln/runtime/player.cpp

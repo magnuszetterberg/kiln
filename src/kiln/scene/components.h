@@ -122,7 +122,7 @@ struct Fog {
     float falloff = 0.0f;
 };
 
-enum class ColliderShape { kBox, kSphere, kCapsule, kMesh, kHull };
+enum class ColliderShape { kBox, kSphere, kCapsule, kCylinder, kMesh, kHull };
 
 struct Collider {
     ColliderShape shape = ColliderShape::kBox;
@@ -133,6 +133,7 @@ struct Collider {
     float friction = 0.5f;
     float bounce = 0.0f;
     bool sensor = false;
+    bool part = false;
 
     bool operator==(const Collider&) const = default;
 };
@@ -163,6 +164,7 @@ struct Joint {
     glm::vec3 axis{0.0f, 1.0f, 0.0f};
     float min = 0.0f;
     float max = 0.0f;
+    float start = 0.0f;
     float length = 1.0f;
     MotorType motor = MotorType::kNone;
     float target = 0.0f;
@@ -170,6 +172,7 @@ struct Joint {
     float speed = 0.0f;
     float friction = 0.0f;
     bool collide = false;
+    std::string name;
 
     bool operator==(const Joint&) const = default;
 };

@@ -1015,7 +1015,7 @@ TEST_CASE_FIXTURE(Fixture,
         mesh->skin.push_back({glm::uvec4(vertex.position.y > 0.0f ? 1 : 0, 0, 0, 0)});
     }
     scene.meshes.push_back(mesh);
-    const uint32_t cube = kPlane + 1;
+    const auto cube = static_cast<uint32_t>(kiln::builtin_meshes().size());
     const auto pose = [](glm::vec3 low, glm::vec3 high) {
         return std::make_shared<const std::vector<glm::mat4>>(std::vector<glm::mat4>{
             glm::translate(glm::mat4(1.0f), low), glm::translate(glm::mat4(1.0f), high)});

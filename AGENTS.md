@@ -29,7 +29,7 @@ Test settings: `KILN_TEST_DEVICE=<part of name>` picks the GPU, and `KILN_TEST_V
 * `src/kiln/scene`: entities, components, and the project, scene, and material formats. Each format and component is described once in a `StructType`, which drives parsing, saving, validation, and `kiln schema`
 * `src/kiln/sim`: the fixed-tick simulation: Lua scripts, physics, animation, and input
 * `src/kiln/ui`: layout, text, and buttons for game UI
-* `src/kiln/ros`: the optional ROS 2 node, only built with `KILN_ENABLE_ROS2`
+* `src/kiln/ros`: robots from URDF files, and the optional ROS 2 node, which is only built with `KILN_ENABLE_ROS2`
 * `src/kiln/runtime`: the real-time loop that plays a game in a window, the session behind `kiln send`, and the player that exported games use
 * `src/kiln/cli`: the `kiln` command
 * `games`: complete sample games. Their tests are part of `scripts/ci`. `showcase` must use every component and script function: `tests/showcase_test.cpp` fails if a new one is missing there

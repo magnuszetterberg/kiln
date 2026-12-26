@@ -167,14 +167,18 @@ bool World::part_of_prefab(Entity entity) const {
     return alive(entity) && slots_[entity.index].part_of_prefab;
 }
 
+bool has_body(const World& world, Entity entity) {
+    const Collider* collider = world.get<Collider>(entity);
+    return (collider != nullptr && !collider->part) || world.get<RigidBody>(entity) != nullptr;
+}
+
+Entity body_of(const World& world, Entity entity) {
+    while (world.alive(entity) && !has_body(world, entity)) entity = world.parent(entity);
+    return entity;
+}
+
 Entity joint_partner(const World& world, Entity entity, const Joint& joint) {
-    if (joint.to.empty()) {
-        Entity above = world.parent(entity);
-        while (world.alive(above) && world.get<Collider>(above) == nullptr) {
-            above = world.parent(above);
-        }
-        return above;
-    }
+    if (joint.to.empty()) return body_of(world, world.parent(entity));
     const std::string& name = world.name(entity);
     const size_t slash = name.rfind('/');
     if (slash != std::string::npos) {

@@ -48,4 +48,7 @@ int run_tests(Context& context);
 // In export_command.cpp.
 int run_export(Context& context);
 
+// In import_command.cpp.
+int run_import(Context& context);
+
 }  // namespace kiln

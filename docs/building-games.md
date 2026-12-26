@@ -166,9 +166,13 @@ A car is a dynamic body with a `vehicle`, and an entity with a `wheel` below it 
 * `entity:vehicle_state()` has the speed, engine speed, and gear, and for each wheel what it stands on and how much it slides. Use these for the sound of the engine, for dust, and for skid marks
 * If the car tips over, lower `center_of_mass`. If it slides too much, raise the `grip` of the wheels or the `friction` of the ground
 
+### Bodies of several shapes
+
+A table is not a box. Give the table a `rigid_body`, and each piece below it a `collider` with `"part": true`. All pieces then move as one body, and rays and collisions report the table.
+
 ### Doors, chains, and machines
 
-A `joint` holds a dynamic body to its nearest parent with a collider, to the entity named in `to`, or to the world:
+A `joint` holds a dynamic body to its nearest parent with a body, to the entity named in `to`, or to the world:
 
 ```json
 "frame": {"transform": {"position": [2, 0, 0]}, "collider": {"size": [0.1, 2, 0.1]}},
@@ -178,7 +182,7 @@ A `joint` holds a dynamic body to its nearest parent with a collider, to the ent
 ```
 
 * `hinge` turns around `axis`, `slide` moves along it, `ball` swings in all directions, `rope` only limits the distance, and `fixed` glues. For a chain, join each link to the one above with `ball`
-* Where things are at the start is 0. `min` and `max` are degrees or meters from there
+* `min` and `max` are degrees or meters, and where things are at the start is 0. If it should be another number, such as for a knee that is never straight, set `start`
 * `"motor": "position"` moves to `target` and holds it, like a servo: `entity.joint.target = 45`. `"motor": "speed"` keeps turning. Raise `strength` if the load is too heavy, and set `speed` to limit how fast it moves
 * `entity:joint_state()` tells where a hinge or slide is, and how fast it moves
 * Joined bodies pass through each other, unless `collide` is true. Bodies that are not joined directly do bump into each other, so leave some room
@@ -197,7 +201,7 @@ kiln inspect meshes/lamp.glb
 * Use the file as `"mesh": {"source": "meshes/lamp.glb"}`. It keeps the materials set in Sculta with `mat`, unless the entity sets `material`
 * Z is up in Sculta. In the `.glb` and in Kiln, Y is up, so Sculta's `(x, y, z)` becomes `(x, z, -y)`
 * `kiln inspect` prints the size, triangle count, and materials of a mesh file
-* `.gltf`, `.fbx`, and `.obj` files also load. Prefer `.glb`, because an `.obj` file does not say which way is up
+* `.gltf`, `.fbx`, `.obj`, and `.stl` files also load. Prefer `.glb`, because `.obj` and `.stl` files do not say which way is up
 * Meshes and materials reload while the game runs in a window. If a changed file is broken, the last working version stays
 
 ## Landscapes and forests
@@ -495,6 +499,15 @@ end
 ```
 
 Without `--ros` these do nothing. If a script's entity can be destroyed, check `entity.alive` in the functions that wait for messages. `tests/ros/game` is a small robot with all of this.
+
+### Robots from URDF files
+
+`kiln import robot.urdf prefabs/robot.prefab.json` makes a prefab of a robot, and copies its meshes and colors into the project. Add `--fixed` for an arm that is bolted to the floor. For a `.xacro` file, first run `xacro robot.urdf.xacro > robot.urdf`.
+
+* Links that are fixed to each other become one body, and every other joint becomes a `joint` with the limits, friction, and strength of the file
+* The motors hold their place at first. Move them with `joint.target` from a script, or with messages to `joint_command`, which use the names of the joints in the URDF file
+* The command says what it had to change or leave out, such as `.dae` meshes. The inertia comes from the shapes and the mass, not from the file
+* Sensors are not in URDF files. Add `ros_lidar`, `ros_camera`, and `ros_imu` to the prefab
 
 ## Give the game to players
 

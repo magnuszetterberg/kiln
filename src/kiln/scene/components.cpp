@@ -38,9 +38,11 @@ std::vector<ComponentType> make_component_types() {
             .build()));
     types.push_back(component<Mesh>(
         StructBuilder<Mesh>("mesh", "Draws a mesh at the entity's transform")
-            .field(&Mesh::source, "source",
-                   "cube, sphere, plane, or the path of a .glb, .gltf, .fbx, or .obj file",
-                   {.required = true})
+            .field(
+                &Mesh::source, "source",
+                "cube, sphere, cylinder, plane, or the path of a .glb, .gltf, .fbx, .obj, or .stl "
+                "file",
+                {.required = true})
             .field(&Mesh::material, "material",
                    "Path of a .material.json file. Empty uses the materials in the mesh file")
             .field(&Mesh::visible, "visible", "false hides it. Its children and collider stay")
@@ -147,23 +149,30 @@ std::vector<ComponentType> make_component_types() {
         StructBuilder<Collider>("collider",
                                 "Physical shape, scaled by the transform. Does not move unless the "
                                 "entity also has a rigid_body")
-            .choice(&Collider::shape, "shape", {"box", "sphere", "capsule", "mesh", "hull"},
+            .choice(&Collider::shape, "shape",
+                    {"box", "sphere", "capsule", "cylinder", "mesh", "hull"},
                     "mesh: every triangle of a mesh, for things that never move. hull: the shape "
                     "that a mesh has when wrapped tightly, which can move")
             .field(&Collider::size, "size", "Box: full size in meters", {.min = 0.0f})
-            .field(&Collider::radius, "radius", "Sphere and capsule: radius in meters",
+            .field(&Collider::radius, "radius", "Sphere, capsule, and cylinder: radius in meters",
                    {.min = 0.001f})
-            .field(&Collider::height, "height", "Capsule: full height in meters, along Y",
-                   {.min = 0.001f})
+            .field(&Collider::height, "height",
+                   "Capsule and cylinder: full height in meters, along Y", {.min = 0.001f})
             .field(&Collider::source, "source",
                    "Mesh and hull: a mesh as in the mesh component. Empty uses that of this entity")
             .field(&Collider::friction, "friction", "0 slides freely, 1 grips", {.min = 0.0f})
             .field(&Collider::bounce, "bounce", "0 does not bounce, 1 keeps all speed",
                    {.min = 0.0f, .max = 1.0f})
             .field(&Collider::sensor, "sensor", "Reports collisions without blocking anything")
+            .field(&Collider::part, "part",
+                   "Adds this shape to the body of the nearest parent that has one, instead of "
+                   "being a body of its own. Friction, bounce, and sensor are those of that body")
             .build()));
     types.push_back(component<RigidBody>(
-        StructBuilder<RigidBody>("rigid_body", "Makes an entity with a collider move")
+        StructBuilder<RigidBody>(
+            "rigid_body",
+            "Makes an entity move that has a collider, or parents of colliders "
+            "that are a part")
             .choice(&RigidBody::type, "type", {"dynamic", "kinematic", "static"},
                     "dynamic: moved by forces. kinematic: moved by scripts, pushes others")
             .field(&RigidBody::mass, "mass", "Mass in kilograms", {.min = 0.001f})
@@ -173,8 +182,10 @@ std::vector<ComponentType> make_component_types() {
                    {.min = 0.0f})
             .field(&RigidBody::angular_damping, "angular_damping",
                    "Share of its turning speed that it loses per second", {.min = 0.0f})
-            .field(&RigidBody::center_of_mass, "center_of_mass",
-                   "Moves the balance point, in meters. Lower keeps cars from tipping over")
+            .field(
+                &RigidBody::center_of_mass, "center_of_mass",
+                "Moves the balance point away from the middle of the shape, in meters. Lower keeps "
+                "cars from tipping over")
             .build()));
     types.push_back(component<Animator>(
         StructBuilder<Animator>("animator",
@@ -241,24 +252,24 @@ std::vector<ComponentType> make_component_types() {
     types.push_back(component<Joint>(
         StructBuilder<Joint>("joint",
                              "Holds a dynamic rigid_body to another body, for doors, chains, "
-                             "machines, and robots. Where the entities are at the start is where "
-                             "the joint is at 0")
+                             "machines, and robots")
             .choice(&Joint::type, "type", {"fixed", "hinge", "slide", "ball", "rope"},
                     "fixed glues them together, hinge turns around the axis, slide moves along the "
                     "axis, ball turns freely around the anchor, rope lets the anchors be at most "
                     "length apart")
             .field(&Joint::to, "to",
-                   "Entity to hold on to. Empty is the nearest parent with a collider, or the "
+                   "Entity to hold on to. Empty is the nearest parent with a body, or the "
                    "world if there is none")
             .field(&Joint::anchor, "anchor", "Where the joint is, in this entity's own space")
             .field(&Joint::to_anchor, "to_anchor",
                    "Where the other end of a rope is, in the space of the other entity")
             .field(&Joint::axis, "axis", "Direction of a hinge or slide in this entity's own space")
             .field(&Joint::min, "min",
-                   "Lowest degrees of a hinge or meters of a slide, 0 or less. The same min and "
-                   "max mean no limits",
-                   {.max = 0.0f})
-            .field(&Joint::max, "max", "Highest degrees or meters", {.min = 0.0f})
+                   "Lowest degrees of a hinge or meters of a slide. The same min and max mean no "
+                   "limits")
+            .field(&Joint::max, "max", "Highest degrees or meters")
+            .field(&Joint::start, "start",
+                   "Degrees or meters that the joint is at where the entities are at the start")
             .field(&Joint::length, "length", "Length of a rope in meters", {.min = 0.0f})
             .choice(&Joint::motor, "motor", {"none", "speed", "position"},
                     "speed keeps a hinge or slide moving, position brings it to a place and holds "
@@ -278,6 +289,7 @@ std::vector<ComponentType> make_component_types() {
                    "Slows a hinge or slide without a motor, in newton-meters or newtons",
                    {.min = 0.0f})
             .field(&Joint::collide, "collide", "Whether the two entities also bump into each other")
+            .field(&Joint::name, "name", "Name in ROS 2 messages. Empty is the name of the entity")
             .build()));
     types.push_back(component<Vehicle>(
         StructBuilder<Vehicle>("vehicle",
@@ -619,7 +631,7 @@ std::vector<std::string> component_names() {
 }
 
 const std::vector<std::string>& builtin_meshes() {
-    static const std::vector<std::string> names = {"cube", "sphere", "plane"};
+    static const std::vector<std::string> names = {"cube", "sphere", "plane", "cylinder"};
     return names;
 }
 

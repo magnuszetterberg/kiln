@@ -15,7 +15,7 @@
       "transform": {"position": [0, 0.5, 0]},
       "collider": {"size": [0.1, 0.1, 0.4]},
       "rigid_body": {"mass": 1},
-      "joint": {"axis": [0, 1, 0], "min": -90, "max": 90, "motor": "position", "speed": 180}
+      "joint": {"name": "arm_joint", "axis": [0, 1, 0], "min": -90, "max": 90, "motor": "position", "speed": 180}
     },
     "scanner": {
       "parent": "robot",

@@ -319,3 +319,43 @@ TEST_CASE("bad usage fails with help") {
     CHECK(run({"validate", "--jsn"}).err.find("--json") != std::string::npos);
     CHECK(run({"new"}).err.find("usage: kiln new <folder>") != std::string::npos);
 }
+
+TEST_CASE("import turns a URDF file into a prefab that works") {
+    const Project project;
+    const fs::path robot = project.folder.path / "arm_description";
+    fs::create_directories(robot / "meshes");
+    fs::copy_file(fs::path(KILN_TEST_DATA) / "lamp.stl", robot / "meshes" / "lamp.stl");
+    REQUIRE_FALSE(kiln::write_file(robot / "arm.urdf", R"(<robot name="arm">
+        <material name="dark red"><color rgba="0.5 0 0 1"/></material>
+        <link name="base"><collision><geometry><box size="1 1 1"/></geometry></collision></link>
+        <link name="lamp">
+          <inertial><mass value="1"/></inertial>
+          <visual><geometry><mesh filename="package://arm_description/meshes/lamp.stl"/></geometry>
+            <material name="dark red"/></visual>
+          <collision><geometry><mesh filename="package://arm_description/meshes/lamp.stl"/></geometry></collision>
+        </link>
+        <joint name="turn" type="revolute"><parent link="base"/><child link="lamp"/>
+          <origin xyz="0 0 0.6"/><axis xyz="0 0 1"/><limit lower="-1" upper="1" effort="10"/></joint>
+        </robot>)"));
+    const std::string source = (robot / "arm.urdf").string();
+    const Output imported = project.kiln({"import", source, "prefabs/arm.prefab.json", "--fixed"});
+    CAPTURE(imported.err);
+    REQUIRE(imported.code == 0);
+    CHECK(imported.out == "wrote prefabs/arm.prefab.json\n");
+    CHECK(fs::exists(project.root / "meshes" / "arm" / "lamp.stl"));
+    CHECK(fs::exists(project.root / "materials" / "arm" / "dark_red.material.json"));
+    REQUIRE_FALSE(kiln::write_file(project.root / "arm.scene.json", R"({"entities": {
+        "arm": {"prefab": "prefabs/arm.prefab.json", "transform": {"position": [0, 3, 0]}}}})"));
+    CHECK(project.kiln({"validate"}).code == 0);
+    // Its base is held, so it does not fall.
+    const Output run = project.kiln({"run", "arm.scene.json", "--headless", "--frames", "30",
+                                     "--inspect", "arm/lamp", "--json"});
+    REQUIRE(run.code == 0);
+    const kiln::Json lamp = kiln::Json::parse(run.out)["entity"];
+    CHECK(lamp["transform"]["position"][1].get<float>() == doctest::Approx(0.6f).epsilon(0.01));
+
+    const Output again = project.kiln({"import", source, "prefabs/arm.prefab.json"});
+    CHECK(again.code == 1);
+    CHECK(again.err.find("already exists") != std::string::npos);
+    CHECK(project.kiln({"import", source, "arm.json"}).code == 1);
+}

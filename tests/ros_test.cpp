@@ -5,7 +5,9 @@
 #include <map>
 
 #include "kiln/core/text.h"
+#include "kiln/core/xml.h"
 #include "kiln/ros/frames.h"
+#include "kiln/ros/urdf.h"
 #include "kiln/scene/project.h"
 #include "kiln/sim/simulation.h"
 #include "temp_folder.h"
@@ -69,6 +71,23 @@ kiln::Errors problems_of(const std::string& components) {
     REQUIRE_FALSE(kiln::write_file(folder.path / "a.scene.json", scene).has_value());
     kiln::load_scene(folder.path, folder.path / "a.scene.json", errors);
     return errors;
+}
+
+// Imports a file with these elements in its <robot>.
+kiln::Result<kiln::ImportedRobot> import_robot(const std::string& elements, bool fixed = false) {
+    TempFolder folder;
+    const std::string text = "<robot name=\"r\">\n" + elements + "</robot>";
+    REQUIRE_FALSE(kiln::write_file(folder.path / "r.urdf", text).has_value());
+    return kiln::import_urdf(folder.path / "r.urdf", "r", fixed);
+}
+
+std::string link_named(const std::string& name, const std::string& shape = "<box size='1 2 3'/>") {
+    return "<link name='" + name + "'><inertial><mass value='2'/></inertial><collision><geometry>" +
+           shape + "</geometry></collision></link>\n";
+}
+std::string joint_of(const std::string& type, const std::string& rest) {
+    return "<joint name='j' type='" + type +
+           "'><parent link='a'/><child link='b'/><axis xyz='0 0 1'/>" + rest + "</joint>\n";
 }
 
 }  // namespace
@@ -174,4 +193,119 @@ TEST_CASE("a message that cannot be sent is a mistake in the script") {
     REQUIRE(game.errors.size() == 1);
     CHECK(game.errors[0].message.find("there is no such type (use another)") != std::string::npos);
     CHECK(game.errors[0].line == 1);
+}
+
+TEST_CASE("XML elements, attributes, and what is between them") {
+    const auto xml = kiln::parse_xml(
+        "<?xml version='1.0'?><!DOCTYPE x>\n<!-- <b/> --><a x = \"1 &lt; &#65;\" y='\"'>text\n"
+        "<b/><c><![CDATA[<d>]]></c ></a>\n",
+        "a.xml");
+    REQUIRE(xml.ok());
+    CHECK(xml.value().name == "a");
+    CHECK(xml.value().line == 2);
+    CHECK(xml.value().attribute("x") == "1 < A");
+    CHECK(xml.value().attribute("y") == "\"");
+    CHECK(xml.value().attribute("z", "none") == "none");
+    REQUIRE(xml.value().children.size() == 2);
+    CHECK(xml.value().child("b")->line == 3);
+    CHECK(xml.value().child("d") == nullptr);
+}
+
+TEST_CASE("mistakes in XML have a line") {
+    const auto problem = [](const std::string& text) {
+        const auto xml = kiln::parse_xml(text, "a.xml");
+        REQUIRE_FALSE(xml.ok());
+        return std::to_string(xml.error().line) + " " + xml.error().message;
+    };
+    CHECK(problem("") == "1 there is no element");
+    CHECK(problem("<a>\n<b>\n</a>") == "3 </a> closes <b>");
+    CHECK(problem("<a>\n") == "2 <a> is never closed");
+    CHECK(problem("<a x=1/>") == "1 the value of x needs quotes");
+    CHECK(problem("<a x='1/>") == "1 the value of x does not end");
+    CHECK(problem("<a/><b/>") == "1 there is something after the outermost element");
+    std::string deep;
+    for (int i = 0; i < 100000; ++i) deep += "<a>";
+    CHECK(problem(deep) == "1 elements are nested too deeply");
+}
+
+TEST_CASE("a URDF joint becomes a joint with the same limits and motor") {
+    const auto robot =
+        import_robot(link_named("a") + link_named("b") +
+                     joint_of("revolute",
+                              "<origin xyz='1 0 0' rpy='0 0 1.5707963'/>"
+                              "<limit lower='0.5' upper='1' effort='7' velocity='1'/>"));
+    REQUIRE(robot.ok());
+    const kiln::Json& b = robot.value().prefab["entities"]["b"];
+    CHECK(b["parent"] == "a");
+    CHECK(b["transform"]["position"] == kiln::Json({0.0, 0.0, -1.0}));
+    // It starts at its lowest angle, because it cannot be at 0.
+    kiln::Transform turned;
+    const std::vector<float> angles = b["transform"]["rotation"].get<std::vector<float>>();
+    turned.rotation = {angles[0], angles[1], angles[2]};
+    const float angle = glm::radians(90.0f) + 0.5f;
+    check_same(glm::vec3(turned.matrix()[0]), {std::cos(angle), 0.0f, -std::sin(angle)});
+    const kiln::Json& made = b["joint"];
+    CHECK(made["type"] == "hinge");
+    CHECK(made["name"] == "j");
+    CHECK(made["axis"] == kiln::Json({0.0, 1.0, 0.0}));
+    CHECK(made["min"].get<float>() == doctest::Approx(28.6479f));
+    CHECK(made["max"].get<float>() == doctest::Approx(57.2958f));
+    CHECK(made["start"] == made["min"]);
+    CHECK(made["target"] == made["min"]);
+    CHECK(made["motor"] == "position");
+    CHECK(made["strength"].get<float>() == 7.0f);
+    CHECK(b["rigid_body"]["mass"].get<float>() == 2.0f);
+}
+
+TEST_CASE("links that are fixed to each other are one body") {
+    const auto robot = import_robot(link_named("a", "<box size='1 1 1'/>") +
+                                    link_named("b", "<box size='1 1 1'/>") +
+                                    joint_of("fixed", "<origin xyz='0 0 2'/>"));
+    REQUIRE(robot.ok());
+    const kiln::Json& entities = robot.value().prefab["entities"];
+    CHECK_FALSE(entities["b"].contains("rigid_body"));
+    CHECK(entities["b"]["transform"]["position"] == kiln::Json({0.0, 2.0, 0.0}));
+    CHECK(entities["b_collision"]["collider"]["part"] == true);
+    CHECK(entities["a"]["rigid_body"]["mass"].get<float>() == 4.0f);
+    CHECK_FALSE(entities["a"]["rigid_body"].contains("center_of_mass"));
+
+    const auto held = import_robot(link_named("a"), true);
+    REQUIRE(held.ok());
+    CHECK(held.value().prefab["entities"]["a"]["rigid_body"]["type"] == "static");
+}
+
+TEST_CASE("shapes have the axes of Kiln") {
+    const auto robot =
+        import_robot(link_named("a") + link_named("b", "<cylinder radius='2' length='5'/>") +
+                     joint_of("continuous", "<limit effort='1'/>"));
+    REQUIRE(robot.ok());
+    const kiln::Json& entities = robot.value().prefab["entities"];
+    // X, Y, and Z of the box are depth, width, and height.
+    CHECK(entities["a_collision"]["transform"]["scale"] == kiln::Json({2.0, 3.0, 1.0}));
+    CHECK(entities["b_collision"]["transform"]["scale"] == kiln::Json({4.0, 5.0, 4.0}));
+    CHECK(entities["b"]["joint"]["motor"] == "speed");
+    CHECK_FALSE(entities["b"]["joint"].contains("max"));
+}
+
+TEST_CASE("what a URDF file has too little or too much of is said") {
+    const auto message = [](const std::string& elements) {
+        const auto robot = import_robot(elements);
+        REQUIRE_FALSE(robot.ok());
+        return robot.error().message;
+    };
+    CHECK(message("") == "the robot has no links");
+    CHECK(message(link_named("a") + link_named("b")) == "nothing holds the links \"a\" and \"b\"");
+    CHECK(message(link_named("a") + joint_of("fixed", "")) ==
+          "the joint \"j\" uses the link \"b\", which does not exist");
+    CHECK(message(link_named("a") + link_named("b") + joint_of("planar", "")) ==
+          "Kiln has no joint of the type \"planar\"");
+    CHECK(message(link_named("a") + link_named("b") + joint_of("fixed", "<origin xyz='1 2'/>")) ==
+          "xyz=\"1 2\" must have 3 numbers");
+    CHECK(message(link_named("a", "<box size='0 1 1'/>")) == "a box needs a size above 0");
+    CHECK(message("<xacro:macro/>") == "this file has xacro commands");
+
+    const auto robot = import_robot(link_named("a", "<mesh filename='package://x/a.dae'/>"));
+    REQUIRE(robot.ok());
+    REQUIRE(robot.value().notes.size() == 2);
+    CHECK(robot.value().notes[0].starts_with("left out \"package://x/a.dae\""));
 }

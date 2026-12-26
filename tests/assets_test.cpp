@@ -92,6 +92,29 @@ TEST_CASE(".obj and .fbx files load in meters") {
     CHECK(fbx.value().parts[0].geometry->vertices.size() == 24);
 }
 
+TEST_CASE(".stl files load as binary and as text, with smooth and hard edges") {
+    const auto binary = kiln::load_model(kData / "lamp.stl");
+    REQUIRE(binary.ok());
+    const Size lamp = check_parts(binary.value());
+    // As in .obj files, nothing says which way is up.
+    check_near(lamp.high - lamp.low, {0.32f, 0.32f, 0.6f});
+
+    const TempFolder folder;
+    // Two triangles that are bent at a right angle, and one that has no area.
+    REQUIRE_FALSE(kiln::write_file(folder.path / "a.stl", R"(solid bent
+        facet normal 0 0 0 outer loop vertex 0 0 0 vertex 1 0 0 vertex 0 1e0 0 endloop endfacet
+        facet normal 0 0 0 outer loop vertex 0 0 0 vertex 0 1 0 vertex 0 0 1 endloop endfacet
+        facet normal 0 0 0 outer loop vertex 0 0 0 vertex 1 0 0 vertex 1 0 0 endloop endfacet
+        endsolid)"));
+    const auto text = kiln::load_model(folder.path / "a.stl");
+    REQUIRE(text.ok());
+    const kiln::Geometry& bent = *text.value().parts.at(0).geometry;
+    CHECK(bent.indices.size() == 6);
+    CHECK(bent.vertices.size() == 6);
+    check_near(bent.vertices[bent.indices[0]].normal, {0, 0, 1});
+    check_near(bent.vertices[bent.indices[3]].normal, {1, 0, 0});
+}
+
 TEST_CASE("damaged and unknown mesh files give errors") {
     const TempFolder folder;
     const std::string good = kiln::read_file(kData / "lamp.glb").value();
@@ -108,6 +131,8 @@ TEST_CASE("damaged and unknown mesh files give errors") {
     load("text.glb", "hello");
     load("text.fbx", "hello");
     load("lamp.blend", good);
+    load("text.stl", "hello");
+    load("cut.stl", kiln::read_file(kData / "lamp.stl").value().substr(0, 500));
     for (const size_t length : {size_t{10}, size_t{40}, size_t{5000}, good.size() - 100}) {
         load("cut" + std::to_string(length) + ".glb", good.substr(0, length));
     }

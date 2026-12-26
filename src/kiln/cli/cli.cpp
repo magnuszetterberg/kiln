@@ -402,6 +402,15 @@ const std::vector<Command>& commands() {
          0, 1, run_tests},
         {"format", "kiln format <file>...", "Rewrite files in Kiln's canonical layout", 1, SIZE_MAX,
          run_format},
+        {"import",
+         "kiln import <robot.urdf> <file.prefab.json> [--fixed]",
+         "Turn a robot from a URDF file into a prefab, with its meshes and colors. Links become "
+         "bodies, and joints get motors as strong as their effort limit. With --fixed, the base "
+         "does not move. Prints what is different from the URDF file",
+         2,
+         2,
+         run_import,
+         {"--fixed"}},
         {"export",
          "kiln export <folder> [--player <file>]",
          "Make a folder that can be given to players: a program with the name of the game, and the "
@@ -445,7 +454,7 @@ int run_cli(const std::vector<std::string>& arguments, std::istream& in, std::os
                 context.project = arguments[++i];
             }
         } else if (argument == "--headless" || argument == "--listen" || argument == "--ros" ||
-                   argument == "--ui" || argument == "--sounds") {
+                   argument == "--ui" || argument == "--sounds" || argument == "--fixed") {
             context.options[argument] = "true";
         } else if (argument.starts_with("--")) {
             // Which options are valid depends on the command, so that is checked below.

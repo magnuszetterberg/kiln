@@ -193,11 +193,11 @@ class TestKiln(unittest.TestCase):
         states = self.listen(JointState, "joint_states")
 
         def there():
-            commands.publish(JointState(name=["arm"], position=[0.5]))
+            commands.publish(JointState(name=["arm_joint"], position=[0.5]))
             return bool(states) and abs(states[-1].position[0] - 0.5) < 0.03
 
         self.wait_until(there, "the arm to turn")
-        self.assertEqual(states[-1].name, ["arm"])
+        self.assertEqual(states[-1].name, ["arm_joint"])
 
     def test_pause_step_and_reset(self):
         self.assertEqual(self.set_state(SimulationState.STATE_PAUSED).result.result, Result.RESULT_OK)

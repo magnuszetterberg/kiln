@@ -174,8 +174,14 @@ void check_components(const fs::path& root, const World& world, Entity entity, c
             errors.push_back(document.error(json_of("joint"), "joint.axis must have a direction",
                                             "for example [0, 1, 0]"));
         }
+        if (joint->min > joint->max ||
+            (joint->min < joint->max && (joint->start < joint->min || joint->start > joint->max))) {
+            errors.push_back(document.error(json_of("joint"),
+                                            "joint.start must be between min and max",
+                                            "it is 0 if it is left out"));
+        }
         const Entity other = joint_partner(world, entity, *joint);
-        if (!joint->to.empty() && world.get<Collider>(other) == nullptr) {
+        if (!joint->to.empty() && !has_body(world, other)) {
             const bool exists = world.alive(other);
             errors.push_back(document.error(
                 json_of("joint"),
@@ -213,9 +219,25 @@ void check_components(const fs::path& root, const World& world, Entity entity, c
                                             "add \"rigid_body\": {\"mass\": 1200}"));
         }
     }
-    if (world.get<RigidBody>(entity) != nullptr && world.get<Collider>(entity) == nullptr) {
-        errors.push_back(document.error(json_of("rigid_body"), "a rigid_body needs a collider",
-                                        "add a collider component to this entity"));
+    if (const Collider* own = world.get<Collider>(entity);
+        world.get<RigidBody>(entity) != nullptr) {
+        const std::vector<Entity> all = world.with<Collider>();
+        const bool has_parts = std::any_of(all.begin(), all.end(), [&](Entity other) {
+            return other != entity && world.get<Collider>(other)->part &&
+                   body_of(world, other) == entity;
+        });
+        if (own == nullptr && !has_parts) {
+            errors.push_back(document.error(json_of("rigid_body"), "a rigid_body needs a collider",
+                                            "add a collider component to this entity"));
+        }
+        if (own != nullptr && own->part) {
+            errors.push_back(document.error(json_of("collider"),
+                                            "a collider that is a part cannot have a rigid_body",
+                                            "remove \"part\", or move the rigid_body to a parent"));
+        }
+    } else if (own != nullptr && own->part && !world.alive(body_of(world, entity))) {
+        errors.push_back(document.error(json_of("collider"), "no parent of this part has a body",
+                                        "add a rigid_body to a parent, or remove \"part\""));
     }
     if (const Camera* camera = world.get<Camera>(entity)) {
         if (camera->far_plane <= camera->near_plane) {
@@ -271,6 +293,14 @@ void read_parent(World& world, Entity entity, const std::string& prefix, const J
             value, "\"" + world.name(entity) + "\" cannot be below itself in the hierarchy",
             "remove one of the parent fields in the loop"));
     }
+}
+
+// Uses of prefabs are checked when they are added, because only that place knows their changes.
+void check_entity(const fs::path& root, const World& world, const std::string& name,
+                  const Json& json, const JsonDocument& document, Errors& errors) {
+    const Entity entity = world.find(name);
+    if (!json.is_object() || json.contains("prefab") || !world.alive(entity)) return;
+    check_components(root, world, entity, json, document, errors);
 }
 
 // The "entities" of a scene or prefab file, or null.
@@ -477,7 +507,7 @@ const SceneLoader::Prefab* SceneLoader::prefab(const std::string& path, Errors& 
     return (prefabs_[path] = std::move(prefab)).get();
 }
 
-// Everything except the parent, which may not exist yet.
+// Everything except the parent, which may not exist yet, and what depends on other entities.
 void SceneLoader::add_entity(World& world, const std::string& name, const Json& json,
                              const JsonDocument& document, int depth, Errors& errors) {
     if (!json.is_object()) {
@@ -500,7 +530,6 @@ void SceneLoader::add_entity(World& world, const std::string& name, const Json& 
         return;
     }
     read_components(world, entity.value(), json, document, errors);
-    check_components(root_, world, entity.value(), json, document, errors);
 }
 
 Entity SceneLoader::add_prefab(World& world, const std::string& name, const std::string& path,
@@ -540,6 +569,9 @@ Entity SceneLoader::add_prefab(World& world, const std::string& name, const std:
         }
         world.set_part_of_prefab(entity);
     }
+    for (const auto& item : entities.items()) {
+        check_entity(root_, world, full_name(item.key()), item.value(), document, errors);
+    }
     if (!world.alive(root)) return {};
     read_components(world, root, changes, source, errors);
     check_components(root_, world, root, changes, source, errors);
@@ -563,6 +595,9 @@ void SceneLoader::load(World& world, const fs::path& path, Errors& errors) {
     for (const auto& item : entities->items()) {
         const Entity entity = world.find(item.key());
         if (world.alive(entity)) read_parent(world, entity, "", item.value(), document, errors);
+    }
+    for (const auto& item : entities->items()) {
+        check_entity(root_, world, item.key(), item.value(), document, errors);
     }
 }
 

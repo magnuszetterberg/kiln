@@ -84,6 +84,12 @@ Run the test_* functions in every .test.lua file, or only those whose name conta
 
 Rewrite files in Kiln's canonical layout.
 
+### `kiln import`
+
+`kiln import <robot.urdf> <file.prefab.json> [--fixed]`
+
+Turn a robot from a URDF file into a prefab, with its meshes and colors. Links become bodies, and joints get motors as strong as their effort limit. With --fixed, the base does not move. Prints what is different from the URDF file.
+
 ### `kiln export`
 
 `kiln export <folder> [--player <file>]`
@@ -132,7 +138,7 @@ Draws a mesh at the entity's transform
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
-| `source` | string | required | cube, sphere, plane, or the path of a .glb, .gltf, .fbx, or .obj file |
+| `source` | string | required | cube, sphere, cylinder, plane, or the path of a .glb, .gltf, .fbx, .obj, or .stl file |
 | `material` | string | `""` | Path of a .material.json file. Empty uses the materials in the mesh file |
 | `visible` | bool | `true` | false hides it. Its children and collider stay |
 | `casts_shadows` | bool | `true` | Whether it blocks light |
@@ -200,18 +206,19 @@ Physical shape, scaled by the transform. Does not move unless the entity also ha
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
-| `shape` | `box`, `sphere`, `capsule`, `mesh`, `hull` | `"box"` | mesh: every triangle of a mesh, for things that never move. hull: the shape that a mesh has when wrapped tightly, which can move |
+| `shape` | `box`, `sphere`, `capsule`, `cylinder`, `mesh`, `hull` | `"box"` | mesh: every triangle of a mesh, for things that never move. hull: the shape that a mesh has when wrapped tightly, which can move |
 | `size` | \[x, y, z], at least 0 | `[1, 1, 1]` | Box: full size in meters |
-| `radius` | number, at least 0.001 | `0.5` | Sphere and capsule: radius in meters |
-| `height` | number, at least 0.001 | `2` | Capsule: full height in meters, along Y |
+| `radius` | number, at least 0.001 | `0.5` | Sphere, capsule, and cylinder: radius in meters |
+| `height` | number, at least 0.001 | `2` | Capsule and cylinder: full height in meters, along Y |
 | `source` | string | `""` | Mesh and hull: a mesh as in the mesh component. Empty uses that of this entity |
 | `friction` | number, at least 0 | `0.5` | 0 slides freely, 1 grips |
 | `bounce` | number, 0 to 1 | `0` | 0 does not bounce, 1 keeps all speed |
 | `sensor` | bool | `false` | Reports collisions without blocking anything |
+| `part` | bool | `false` | Adds this shape to the body of the nearest parent that has one, instead of being a body of its own. Friction, bounce, and sensor are those of that body |
 
 ### `rigid_body`
 
-Makes an entity with a collider move
+Makes an entity move that has a collider, or parents of colliders that are a part
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
@@ -221,7 +228,7 @@ Makes an entity with a collider move
 | `lock_rotation` | bool | `false` | Keeps the body from turning |
 | `damping` | number, at least 0 | `0.05` | Share of its speed that it loses per second |
 | `angular_damping` | number, at least 0 | `0.05` | Share of its turning speed that it loses per second |
-| `center_of_mass` | \[x, y, z] | `[0, 0, 0]` | Moves the balance point, in meters. Lower keeps cars from tipping over |
+| `center_of_mass` | \[x, y, z] | `[0, 0, 0]` | Moves the balance point away from the middle of the shape, in meters. Lower keeps cars from tipping over |
 
 ### `animator`
 
@@ -271,17 +278,18 @@ Keeps the entity at a bone of its parent, for example a weapon in a hand. Put ch
 
 ### `joint`
 
-Holds a dynamic rigid_body to another body, for doors, chains, machines, and robots. Where the entities are at the start is where the joint is at 0
+Holds a dynamic rigid_body to another body, for doors, chains, machines, and robots
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
 | `type` | `fixed`, `hinge`, `slide`, `ball`, `rope` | `"hinge"` | fixed glues them together, hinge turns around the axis, slide moves along the axis, ball turns freely around the anchor, rope lets the anchors be at most length apart |
-| `to` | string | `""` | Entity to hold on to. Empty is the nearest parent with a collider, or the world if there is none |
+| `to` | string | `""` | Entity to hold on to. Empty is the nearest parent with a body, or the world if there is none |
 | `anchor` | \[x, y, z] | `[0, 0, 0]` | Where the joint is, in this entity's own space |
 | `to_anchor` | \[x, y, z] | `[0, 0, 0]` | Where the other end of a rope is, in the space of the other entity |
 | `axis` | \[x, y, z] | `[0, 1, 0]` | Direction of a hinge or slide in this entity's own space |
-| `min` | number, at most 0 | `0` | Lowest degrees of a hinge or meters of a slide, 0 or less. The same min and max mean no limits |
-| `max` | number, at least 0 | `0` | Highest degrees or meters |
+| `min` | number | `0` | Lowest degrees of a hinge or meters of a slide. The same min and max mean no limits |
+| `max` | number | `0` | Highest degrees or meters |
+| `start` | number | `0` | Degrees or meters that the joint is at where the entities are at the start |
 | `length` | number, at least 0 | `1` | Length of a rope in meters |
 | `motor` | `none`, `speed`, `position` | `"none"` | speed keeps a hinge or slide moving, position brings it to a place and holds it there |
 | `target` | number | `0` | What the motor aims for: degrees or meters, or for a speed motor degrees or meters per second |
@@ -289,6 +297,7 @@ Holds a dynamic rigid_body to another body, for doors, chains, machines, and rob
 | `speed` | number, at least 0 | `0` | Fastest that a position motor moves, in degrees or meters per second. 0 is as fast as its strength allows |
 | `friction` | number, at least 0 | `0` | Slows a hinge or slide without a motor, in newton-meters or newtons |
 | `collide` | bool | `false` | Whether the two entities also bump into each other |
+| `name` | string | `""` | Name in ROS 2 messages. Empty is the name of the entity |
 
 ### `vehicle`
 

@@ -56,6 +56,7 @@ The window loop runs ticks at the fixed rate and draws as often as the display w
 * Scripts only know the `Messenger` interface in `sim`. Messages are JSON there, and `MessageTypes` turns them into any ROS type with the descriptions that ROS packages bring along
 * Messages for scripts wait until ROS is done with its callbacks, because a script may subscribe or change the scene
 * `frames.h` has the only conversion between the axes of Kiln and ROS
+* `urdf.cpp` reads robots for `kiln import`. It needs no ROS, and is always built
 
 ## Where to add things
 

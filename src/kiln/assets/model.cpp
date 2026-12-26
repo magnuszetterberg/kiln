@@ -9,8 +9,11 @@
 #include <cstring>
 #include <functional>
 #include <glm/gtc/type_ptr.hpp>
+#include <locale>
 #include <map>
 #include <optional>
+#include <sstream>
+#include <tuple>
 #include <utility>
 
 #include "kiln/assets/tangents.h"
@@ -755,6 +758,79 @@ Result<Model> load_fbx_or_obj(const fs::path& path, bool with_images) {
     return model;
 }
 
+// Has only triangles, so edges sharper than 40 degrees stay hard, and all others become smooth.
+Geometry read_stl(const std::vector<glm::vec3>& corners) {
+    const auto less = [](glm::vec3 a, glm::vec3 b) {
+        return std::tie(a.x, a.y, a.z) < std::tie(b.x, b.y, b.z);
+    };
+    std::vector<glm::vec3> normals;  // as long as the area is large
+    std::map<glm::vec3, std::vector<size_t>, decltype(less)> faces_at(less);
+    for (size_t i = 0; i + 2 < corners.size(); i += 3) {
+        normals.push_back(glm::cross(corners[i + 1] - corners[i], corners[i + 2] - corners[i]));
+        for (size_t j = 0; j < 3; ++j) faces_at[corners[i + j]].push_back(i / 3);
+    }
+    Geometry geometry;
+    constexpr float kSmoothBelow = 0.766f;  // cosine of 40 degrees
+    for (size_t face = 0; face < normals.size(); ++face) {
+        const float area = glm::length(normals[face]);
+        if (area <= 0.0f) continue;
+        for (size_t j = 0; j < 3; ++j) {
+            const glm::vec3 corner = corners[face * 3 + j];
+            glm::vec3 normal(0.0f);
+            for (const size_t other : faces_at.at(corner)) {
+                const float size = glm::length(normals[other]);
+                if (glm::dot(normals[other], normals[face]) >= kSmoothBelow * size * area) {
+                    normal += normals[other];
+                }
+            }
+            geometry.indices.push_back(static_cast<uint32_t>(geometry.vertices.size()));
+            geometry.vertices.push_back({corner, 0.0f, glm::normalize(normal), 0.0f});
+        }
+    }
+    merge_vertices(geometry);
+    return geometry;
+}
+
+Result<Model> load_stl(const fs::path& path) {
+    const Result<std::string> file = read_file(path);
+    if (!file.ok()) return file.error();
+    const std::string& data = file.value();
+    std::vector<glm::vec3> corners;
+    // Binary files have a count of triangles that fits the size. Some also begin with "solid", so
+    // that word alone does not tell them from text.
+    constexpr size_t kHeader = 84;
+    constexpr size_t kTriangle = 50;
+    uint32_t count = 0;
+    if (data.size() >= kHeader) std::memcpy(&count, data.data() + 80, sizeof(count));
+    if (data.size() >= kHeader && data.size() - kHeader >= count * kTriangle &&
+        (count > 0 || !data.starts_with("solid"))) {
+        for (size_t i = 0; i < count; ++i) {
+            glm::vec3 triangle[3];
+            std::memcpy(triangle, data.data() + kHeader + i * kTriangle + 12, sizeof(triangle));
+            corners.insert(corners.end(), {triangle[0], triangle[1], triangle[2]});
+        }
+    } else {
+        std::istringstream words(data);
+        words.imbue(std::locale::classic());
+        for (std::string word; words >> word;) {
+            glm::vec3 corner;
+            if (word == "vertex" && words >> corner.x >> corner.y >> corner.z) {
+                corners.push_back(corner);
+            }
+        }
+    }
+    for (const glm::vec3 corner : corners) {
+        if (std::isfinite(corner.x) && std::isfinite(corner.y) && std::isfinite(corner.z)) continue;
+        return Error{"this mesh file is damaged", "export it again", path.generic_string()};
+    }
+    Model model;
+    Geometry geometry = read_stl(corners);
+    if (geometry.indices.empty()) return model;
+    model.materials.emplace_back();
+    model.parts.push_back({std::make_shared<Geometry>(std::move(geometry))});
+    return model;
+}
+
 float distance_to_line(glm::vec3 point, const Rig::Line& line) {
     const glm::vec3 along = line.to - line.from;
     const float length = glm::dot(along, along);
@@ -775,8 +851,8 @@ TextureUse texture_use(TexturedMaterial::Slot slot, Transparency transparency) {
 }
 
 const std::vector<std::string>& model_suffixes() {
-    static const std::vector<std::string> suffixes = {".glb", ".gltf", ".fbx", ".obj",
-                                                      kTerrainSuffix};
+    static const std::vector<std::string> suffixes = {".glb", ".gltf", ".fbx",
+                                                      ".obj", ".stl",  kTerrainSuffix};
     return suffixes;
 }
 
@@ -828,11 +904,11 @@ Result<Model> load_model(const fs::path& path, bool with_images) {
     const std::string suffix = path.extension().string();
     if (!is_model_file(path)) {
         return Error{"\"" + suffix + "\" is not a mesh format Kiln reads",
-                     "use .glb, .gltf, .fbx, or .obj", path.generic_string()};
+                     "use .glb, .gltf, .fbx, .obj, or .stl", path.generic_string()};
     }
-    Result<Model> model = suffix == ".glb" || suffix == ".gltf"
-                              ? load_gltf(path, with_images)
-                              : load_fbx_or_obj(path, with_images);
+    Result<Model> model = suffix == ".glb" || suffix == ".gltf" ? load_gltf(path, with_images)
+                          : suffix == ".stl"                    ? load_stl(path)
+                                             : load_fbx_or_obj(path, with_images);
     if (model.ok() && model.value().parts.empty()) {
         return Error{"this mesh file has no visible triangles", "export it again",
                      path.generic_string()};

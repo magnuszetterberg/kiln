@@ -796,3 +796,92 @@ TEST_CASE("scripts hear about UI elements, and give new entities a parent") {
     CHECK(game.log().empty());
     for (const kiln::Error& error : game.errors) CHECK(error.message == "");
 }
+
+TEST_CASE("colliders that are parts make one body") {
+    // A dumbbell: without its parts, the bar in the middle would fall onto the floor.
+    Game game(R"({"entities": {
+        "floor": {"transform": {"position": [0, -0.5, 0]}, "collider": {"size": [20, 1, 20]}},
+        "bar": {"transform": {"position": [0, 1, 0]}, "collider": {"size": [2, 0.1, 0.1]},
+                "rigid_body": {}},
+        "left": {"parent": "bar", "transform": {"position": [-1, 0, 0]},
+                 "collider": {"shape": "sphere", "radius": 0.4, "part": true}},
+        "holder": {"parent": "bar", "transform": {"position": [1, 0, 0]}},
+        "right": {"parent": "holder", "transform": {"scale": [2, 2, 2]},
+                  "collider": {"shape": "sphere", "radius": 0.2, "part": true}}
+    }})",
+              {});
+    game.run(120);
+    REQUIRE(game.errors.empty());
+    CHECK(game.position("bar").y == doctest::Approx(0.4f).epsilon(0.05));
+    CHECK(game.position("left").x == -1.0f);
+    // What is hit is the body, and it can be left out as a whole.
+    kiln::World& world = game.simulation->world();
+    const auto hit = game.simulation->physics().raycast({1, 5, 0}, {0, -1, 0}, 10.0f);
+    REQUIRE(hit.has_value());
+    CHECK(hit->entity == world.find("bar"));
+    const auto below =
+        game.simulation->physics().raycast({1, 5, 0}, {0, -1, 0}, 10.0f, world.find("bar"));
+    REQUIRE(below.has_value());
+    CHECK(below->entity == world.find("floor"));
+
+    // A part that goes away is missing in the body too.
+    world.destroy(world.find("right"));
+    game.run(120);
+    CHECK(world.world_matrix(world.find("holder"))[3].y < 0.2f);
+}
+
+TEST_CASE("a body can consist of parts only") {
+    Game game(R"({"entities": {
+        "floor": {"transform": {"position": [0, -0.5, 0]}, "collider": {"size": [20, 1, 20]}},
+        "table": {"transform": {"position": [0, 1, 0]}, "rigid_body": {}},
+        "top": {"parent": "table", "transform": {"position": [0, 0.5, 0]},
+                "collider": {"size": [1, 0.1, 1], "part": true}},
+        "leg": {"parent": "table", "transform": {"position": [0, 0, 0]},
+                "collider": {"shape": "cylinder", "radius": 0.3, "height": 0.9, "part": true}}
+    }})",
+              {});
+    game.run(120);
+    CHECK(game.errors.empty());
+    CHECK(game.position("table").y == doctest::Approx(0.45f).epsilon(0.05));
+}
+
+TEST_CASE("cylinders stand on their flat side and roll on the round one") {
+    Game game(R"({"entities": {
+        "floor": {"transform": {"position": [0, -0.5, 0]}, "collider": {"size": [40, 1, 40]}},
+        "standing": {"transform": {"position": [0, 0.5, 3]},
+                     "collider": {"shape": "cylinder", "radius": 0.3, "height": 1}, "rigid_body": {}},
+        "lying": {"transform": {"position": [0, 0.3, 0], "rotation": [0, 0, 90]},
+                  "collider": {"shape": "cylinder", "radius": 0.3, "height": 1}, "rigid_body": {}}
+    }})",
+              {});
+    kiln::World& world = game.simulation->world();
+    game.simulation->physics().set_velocity(world.find("standing"), {0, 0, -1});
+    game.simulation->physics().set_velocity(world.find("lying"), {0, 0, -1});
+    game.run(120);
+    CHECK(game.position("standing").y == doctest::Approx(0.5f).epsilon(0.02));
+    CHECK(game.position("standing").z > 2.5f);
+    CHECK(game.position("lying").z < -1.0f);
+}
+
+TEST_CASE("a joint can start away from zero") {
+    // The limits, the target, and the reported place all count from the same zero.
+    Game game(R"({"entities": {
+        "arm": {"transform": {"rotation": [0, 60, 0]}, "collider": {"size": [0.1, 0.1, 1]},
+                "rigid_body": {"gravity": 0},
+                "joint": {"min": 40, "max": 100, "start": 60, "motor": "position", "target": 60}}
+    }})",
+              {});
+    const kiln::Entity arm = game.simulation->world().find("arm");
+    const auto place = [&] { return game.simulation->physics().joint(arm)->position; };
+    game.run(30);
+    REQUIRE(game.errors.empty());
+    CHECK(place() == doctest::Approx(60.0f).epsilon(0.01));
+    game.simulation->world().get<kiln::Joint>(arm)->target = 90.0f;
+    game.run(120);
+    CHECK(place() == doctest::Approx(90.0f).epsilon(0.01));
+    CHECK(game.simulation->world().get<kiln::Transform>(arm)->rotation.y ==
+          doctest::Approx(90.0f).epsilon(0.01));
+    game.simulation->world().get<kiln::Joint>(arm)->target = 0.0f;
+    game.run(120);
+    CHECK(place() == doctest::Approx(40.0f).epsilon(0.02));
+}

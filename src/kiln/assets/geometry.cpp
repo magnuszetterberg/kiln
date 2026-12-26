@@ -65,12 +65,52 @@ Geometry make_sphere() {
     return sphere;
 }
 
+// Along Y.
+Geometry make_cylinder() {
+    constexpr uint32_t kSegments = 48;
+    Geometry cylinder;
+    const auto direction = [](uint32_t segment) {
+        const float around =
+            static_cast<float>(segment) / static_cast<float>(kSegments) * glm::two_pi<float>();
+        return glm::vec3(std::sin(around), 0.0f, std::cos(around));
+    };
+    for (uint32_t segment = 0; segment <= kSegments; ++segment) {
+        const glm::vec3 normal = direction(segment);
+        const float u = static_cast<float>(segment) / static_cast<float>(kSegments);
+        for (const float y : {0.5f, -0.5f}) {
+            cylinder.vertices.push_back(
+                {normal * 0.5f + glm::vec3(0.0f, y, 0.0f), u, normal, 0.5f - y});
+        }
+        if (segment == kSegments) break;
+        const uint32_t top = segment * 2;
+        for (const uint32_t offset : {0u, 1u, 2u, 2u, 1u, 3u}) {
+            cylinder.indices.push_back(top + offset);
+        }
+    }
+    for (const float side : {1.0f, -1.0f}) {
+        const auto middle = static_cast<uint32_t>(cylinder.vertices.size());
+        const glm::vec3 normal(0.0f, side, 0.0f);
+        cylinder.vertices.push_back({normal * 0.5f, 0.5f, normal, 0.5f});
+        for (uint32_t segment = 0; segment <= kSegments; ++segment) {
+            const glm::vec3 edge = direction(segment) * 0.5f;
+            cylinder.vertices.push_back(
+                {edge + normal * 0.5f, 0.5f + edge.x, normal, 0.5f + edge.z * side});
+            if (segment == kSegments) break;
+            const uint32_t next = middle + 1 + segment;
+            cylinder.indices.insert(cylinder.indices.end(), {middle, side > 0.0f ? next : next + 1,
+                                                             side > 0.0f ? next + 1 : next});
+        }
+    }
+    return cylinder;
+}
+
 }  // namespace
 
 Geometry make_builtin_mesh(const std::string& name) {
     Geometry mesh;
     if (name == "cube") mesh = make_cube();
     if (name == "sphere") mesh = make_sphere();
+    if (name == "cylinder") mesh = make_cylinder();
     if (name == "plane") add_square(mesh, glm::vec3(0.0f), {1, 0, 0}, {0, 0, -1});
     make_tangents(mesh);
     return mesh;

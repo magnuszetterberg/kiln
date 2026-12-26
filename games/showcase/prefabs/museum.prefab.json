@@ -443,7 +443,7 @@
       "parent": "boom",
       "transform": {"position": [0, 0.24, 0]},
       "mesh": {"source": "meshes/crane_beacon.glb"},
-      "collider": {"size": [0.12, 0.1, 0.12]},
+      "collider": {"shape": "cylinder", "radius": 0.06, "height": 0.1},
       "rigid_body": {"mass": 0.5},
       "joint": {"motor": "speed", "target": 260, "strength": 5}
     },

@@ -149,8 +149,14 @@ private:
     std::unordered_map<std::type_index, std::unique_ptr<ComponentStorageBase>> storages_;
 };
 
+// Whether the entity has a collider of its own, or moves the ones below it.
+bool has_body(const World& world, Entity entity);
+
+// The nearest entity with a body, beginning with this one. Not alive if there is none.
+Entity body_of(const World& world, Entity entity);
+
 // The entity that a joint holds on to: the named one, which in a copy of a prefab is the one of the
-// same copy, or else the nearest parent with a collider. Not alive if there is none.
+// same copy, or else the nearest parent with a body. Not alive if there is none.
 Entity joint_partner(const World& world, Entity entity, const Joint& joint);
 
 // The camera that the player looks through: the first one that is not a robot's, if there is one.

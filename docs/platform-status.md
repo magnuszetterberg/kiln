@@ -11,12 +11,13 @@ A feature is done when `scripts/ci` passes on both platforms.
 | Lua scripts, physics, input, saved values, `kiln run --headless`, and `kiln test` | passes (GCC 13, Clang 18) | unverified on Windows |
 | Named actions, prefabs, and changing scenes | passes (GCC 13, Clang 18) | unverified on Windows |
 | Cars, mesh and hull colliders | passes (GCC 13, Clang 18) | unverified on Windows |
-| Joints and motors between bodies | passes (GCC 13, Clang 18) | unverified on Windows |
+| Joints and motors between bodies, and bodies of several shapes | passes (GCC 13, Clang 18) | unverified on Windows |
 | Characters: text rigs and animations, glTF and FBX skeletons, blending, and events | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
 | `kiln export` and the player | passes (GCC 13, Clang 18) | unverified on Windows |
 | `kiln run --listen`, `kiln send`, and loading changed scripts and scenes | passes (GCC 13, Clang 18) | unverified on Windows |
 | Statistics and free camera in the window (F3, F4) | passes on a virtual X11 display (GCC 13, Clang 18; GTX 1080) | unverified on Windows |
 | ROS 2 module: sensors, frames, clock, services, scripts, and the colcon package | passes on ROS 2 Jazzy (GCC 13; llvmpipe) | unverified on Windows, and not planned there |
+| `kiln import`: robots from URDF files | passes (GCC 13, Clang 18) | unverified on Windows |
 | `kiln benchmark` | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
 | Gamepads in the window | builds, but not tried with a real gamepad | unverified on Windows |
 | Sample games: showcase, rally, drone, and brawler | passes (GCC 13, Clang 18; GTX 1080, UHD 770) | unverified on Windows |
@@ -27,7 +28,7 @@ A feature is done when `scripts/ci` passes on both platforms.
 | Area lights, and tiles for many lights | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
 | Shadows for all light types | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
 | Ambient occlusion | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
-| Mesh files (.glb, .gltf, .fbx, .obj) and reloading of changed meshes and materials | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
+| Mesh files (.glb, .gltf, .fbx, .obj, .stl) and reloading of changed meshes and materials | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
 | Material images and normal maps | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
 | Sound: files, 3D placement, groups, fades, and recording | passes (GCC 13, Clang 18) | unverified on Windows |
 | Sky images (.hdr) with reflections and a separate sun | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |

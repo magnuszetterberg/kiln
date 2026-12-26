@@ -407,7 +407,8 @@ private:
             Entity above = entity;
             while (world.alive(above) && above != robot) above = world.parent(above);
             if (above != robot) continue;
-            const std::string& name = world.name(entity);
+            const std::string& own = world.get<Joint>(entity)->name;
+            const std::string& name = own.empty() ? world.name(entity) : own;
             joints.emplace_back(name.starts_with(prefix) ? name.substr(prefix.size()) : name,
                                 entity);
         }
@@ -609,8 +610,7 @@ private:
                                  : clouds != nullptr ? clouds->get_subscription_count()
                                                      : 0;
         if (listeners == 0) return;
-        Entity body = entity;
-        while (world.alive(body) && world.get<Collider>(body) == nullptr) body = world.parent(body);
+        const Entity body = body_of(world, entity);
         const RigidPose pose = pose_of(entity);
         // The last ray of a full circle would be the first one again.
         const float width = lidar.max_angle - lidar.min_angle;
