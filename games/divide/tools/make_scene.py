@@ -68,6 +68,8 @@ for name in ("crack", "hole"):
 
 # --- The places, far from each other ----------------------------------------------------------------------
 entities, places = {}, {}
+# When the pianist strikes the first note of each half bar, in seconds. The film counts in these
+places["marks"] = [1.43, 3.58, 5.71, 7.81, 9.95, 12.1, 14.25, 16.41, 18.57, 20.71, 22.84, 24.98, 27.11, 29.28, 31.41, 33.54, 35.68, 37.82, 40.0, 42.15, 44.31, 46.44, 48.63, 50.83, 52.97, 55.15, 57.35, 59.54, 61.72, 63.91, 66.1, 68.3, 70.45, 72.64, 74.85, 77.1, 79.33, 81.52, 83.71, 85.89, 88.08, 90.28, 92.46, 94.7, 96.96, 99.22, 101.64, 104.05, 106.25, 108.43, 110.63, 112.86, 115.05, 117.28, 119.49, 121.69, 123.85, 126.09, 128.31, 130.55, 132.75, 134.95, 137.19, 139.43, 141.65, 143.9, 146.2, 148.6, 151.9]
 SETS = {"coast": 0, "court": 3150, "alley": 3300, "rooms": 3600, "hall": 3900, "shader": 4200, "dust": 4500, "car": 4800, "steel": 4860, "cloth": 4920, "skin": 4980, "glass": 5040}
 LEFT, RIGHT = {"compare_side": {"side": "left"}}, {"compare_side": {"side": "right"}}
 
@@ -215,13 +217,13 @@ for i in range(100):
         light("court", f"glow_{i:02d}", (px, 1.4, pz), side=RIGHT, **glow)
         light("court", f"glow_{i:02d}_old", (px, 1.4, pz), side=LEFT, shadows=False, **glow)
 
-# Decals, each on its beat. The first number is the beat of the chapter
+# Decals. The first number is when it appears, in half bars of music since the chapter began
 DECALS = [(0.0, "crossing", (0, 0, -6), (-90, 0, 0), (7.6, 3.2)), (0.5, "poster_1", (-4.5, 1.75, -4.4), (0, 90, 0), (1.25, 1.77)), (0.75, "poster_2", (-4.5, 1.72, -6.0), (0, 90, 3), (1.25, 1.77)),
           (1.0, "poster_3", (-4.5, 1.76, -7.6), (0, 90, -2), (1.25, 1.77)), (1.5, "puddle", (1.5, 0, -8.8), (-90, 30, 0), (5.5, 5.5)), (2.0, "writing", (4.5, 1.72, -8.0), (0, -90, 0), (6.4, 2.4)),
           (2.5, "dirt", (4.5, 2.2, -13.6), (0, -90, 0), (4, 3.2)), (2.75, "dirt", (-4.5, 2.2, -11.2), (0, 90, 0), (4, 3.2)), (3.0, "arrow", (0.1, 0, -11.4), (-90, 0, 0), (1.6, 3.2)),
           (3.5, "crack", (4.5, 1.9, -4.4), (0, -90, 40), (2.4, 2.4))]
 for i in range(9):
-    DECALS.append((4.0 + i * 0.25, "hole", (4.5, 1.55 + 0.34 * math.sin(i * 2.1), -5.6 - i * 0.62), (0, -90, i * 47), (0.40, 0.40)))
+    DECALS.append((4.0 + i * 0.18, "hole", (4.5, 1.55 + 0.34 * math.sin(i * 2.1), -5.6 - i * 0.62), (0, -90, i * 47), (0.40, 0.40)))
 for i, (beat, look, at, turn, size) in enumerate(DECALS):
     # Walls are not all in one line, so the boxes reach far
     add("alley", f"decal_{i:02d}", at, turn, decal={"material": f"materials/{look}.material.json", "size": [*size, 1.3], "order": 1 if look in ("poster_1", "poster_2", "poster_3", "writing") else 0 if look in ("dirt", "puddle") else 2}, **RIGHT)
@@ -302,24 +304,23 @@ entities["sky_old"] = {"environment": {"image": "skies/dusk.hdr", "intensity": 1
 entities["sky"] = {"environment": {"occlusion_radius": 1}, **RIGHT}
 entities["fog"] = {"fog": {}}
 entities["places"] = {"script": {"source": "scripts/places.lua"}}
-entities["music"] = {"audio_source": {"clip": "sounds/divide.ogg", "play_on_start": False, "group": "music"}}
+entities["music"] = {"audio_source": {"clip": "sounds/prelude.ogg", "play_on_start": False, "group": "music"}}
 
 # Titles
 FONT, WIDE = "fonts/Anton-Regular.ttf", "fonts/Michroma-Regular.ttf"
-for side, word in (("left", "BEFORE"), ("right", "NOW")):
-    k = 1 if side == "left" else -1
-    entities[f"word_{side}"] = {"ui": {"anchor": f"top_{side}", "x": 70 * k, "y": 52}, "text": {"value": word, "size": 62, "font": FONT, "align": side, "shadow": 0.7}}
-    entities[f"cost_{side}"] = {"ui": {"anchor": f"top_{side}", "x": 72 * k, "y": 142}, "text": {"value": "", "size": 27, "font": WIDE, "align": side, "shadow": 0.8, "opacity": 0.9}}
-entities["number"] = {"ui": {"anchor": "bottom_left", "x": 70, "y": -142}, "text": {"value": "", "size": 26, "font": WIDE, "shadow": 0.8, "color": [1, 0.42, 0.08]}}
-entities["title"] = {"ui": {"anchor": "bottom_left", "x": 68, "y": -44}, "text": {"value": "", "size": 66, "font": FONT, "shadow": 0.7}}
+# What is compared stands on a dark plate at the line, and is read from there to the outside. The director moves both plates
+for side, other in (("left", "right"), ("right", "left")):
+    entities[f"plate_{side}"] = {"ui": {"anchor": f"bottom_{other}", "y": -54, "width": 620, "height": 146, "padding": 20}}
+    entities[f"value_{side}"] = {"parent": f"plate_{side}", "ui": {"anchor": f"top_{other}", "y": -6}, "text": {"value": "", "size": 50, "font": FONT, "align": other}}
+    entities[f"cost_{side}"] = {"parent": f"plate_{side}", "ui": {"anchor": f"bottom_{other}"}, "text": {"value": "", "size": 30, "font": WIDE, "align": other}}
 entities["cover"] = {"ui": {"fill_x": True, "fill_y": True, "opacity": 1}}
 entities["bar"] = {"ui": {"anchor": "center", "width": 3, "height": 0, "color": [1, 1, 1], "opacity": 0}}
-entities["big"] = {"ui": {"anchor": "center", "y": -20}, "text": {"value": "", "size": 170, "font": FONT, "align": "center", "shadow": 0.5}}
-entities["small"] = {"ui": {"anchor": "center", "y": 130}, "text": {"value": "", "size": 34, "font": WIDE, "align": "center", "shadow": 0.8}}
+entities["big"] = {"ui": {"anchor": "center", "y": -20}, "text": {"value": "", "size": 150, "font": FONT, "align": "center", "shadow": 0.5}}
+entities["small"] = {"ui": {"anchor": "center", "y": 110}, "text": {"value": "", "size": 34, "font": WIDE, "align": "center", "shadow": 0.8}}
 
 write("scenes/main.scene.json", {"entities": entities})
 write("project.json", {"name": "The Divide", "main_scene": "scenes/main.scene.json", "width": 1920, "height": 1080, "render_scale": 0.58,
-                       "audio_groups": {"music": 0.8, "effects": 0.6}, "actions": {"quit": ["escape", "pad1_back"], "again": ["space", "pad1_start"]}})
+                       "picture_aspect": 1.7778, "audio_groups": {"music": 1.0}, "actions": {"quit": ["escape", "pad1_back"], "again": ["space", "pad1_start"]}})
 
 
 def lua(value):

@@ -2,21 +2,21 @@
 
 local EXHIBITS = {
     {name = "materials", title = "Materials", eye = vec3(-18.6, 1.75, 1.6), target = vec3(-18.6, 1.7, -4.2),
-     about = "Every ball is the same mesh. Only its .material.json file is different: color, roughness, metal, images, and finish."},
+     about = "Every ball is the same mesh with a different material: car paint, brushed metal, velvet, skin, wood, and more."},
     {name = "lights", title = "Lights", eye = vec3(-12.7, 1.7, 2.6), target = vec3(-12.7, 1.35, -3.6),
-     about = "A window, a lamp, and a lantern shine on white plaster. Light also bounces from wall to wall."},
+     about = "A window, a lamp, and a lantern light a white plaster room. The light bounces from wall to wall."},
     {name = "glass", title = "Glass and holes", eye = vec3(-6.6, 1.8, 3.0), target = vec3(-6.6, 1.65, -3.0),
-     about = "Glass bends what is behind it, and the holes in the metal let light and shadows through. The ghost and the drawing are shaders."},
+     about = "Glass refracts whatever is behind it, and light shines through the holes in the metal sheet. The ghost and the drawing use custom shaders."},
     {name = "fighter", title = "Characters", eye = vec3(-0.5, 1.6, 1.6), target = vec3(-0.5, 1.35, -2.4),
-     about = "One mesh with bones. Walking blends into running, and a blow makes sparks where the fist is."},
+     about = "An animated character. Walking blends smoothly into running, and each punch throws sparks."},
     {name = "physics", title = "Physics", eye = vec3(5.1, 3.0, 3.6), target = vec3(5.2, 0.9, -3.2),
-     about = "Drag a crate or the ball of the crane with the mouse, and throw it. Shift pulls it closer, and F slows down time. The sensor on the right counts what lies in it."},
+     about = "Drag the crates or the wrecking ball with the mouse, and throw them. Hold Shift to pull closer. Press F for slow motion."},
     {name = "particles", title = "Particles", eye = vec3(11.3, 1.8, 3.2), target = vec3(11.3, 1.7, -3.0),
-     about = "Fire, smoke that light falls on, and leaves with a picture of their own. The GPU alone moves the swarm on the right."},
+     about = "Fire, lit smoke, and falling leaves. The swarm on the right is simulated entirely on the GPU."},
     {name = "sound", title = "Sound", eye = vec3(17.3, 1.6, 2.6), target = vec3(17.3, 1.2, -3.6),
-     about = "The music comes from the stage. Walk to another exhibit, and it gets quieter on that side."},
+     about = "The music comes from the stage. Move to another exhibit, and it fades with distance."},
     {name = "garden", title = "The garden", eye = vec3(-13, 3.4, 8.5), target = vec3(2, 0.0, 32),
-     about = "A landscape from an image, 260 trees, a lake with waves, a flag, and a car that drives by itself. The hour changes the whole sky."},
+     about = "Terrain made from a height map, 260 trees, a lake with waves, a flag, and a self-driving car. Change the time of day to see the sky and the light change."},
 }
 local TOUR_SECONDS = 11
 local ROW = 48 -- pixels from one exhibit to the next in the list
@@ -46,7 +46,7 @@ end
 function greet()
     local name = part("visitor").text.value
     local keys = input.connected(1) and "Shoulder buttons" or "Q and E"
-    part("message").text.value = name == "" and keys .. ", or the list: another exhibit" or "Welcome, " .. name .. "!"
+    part("message").text.value = name == "" and keys .. " or the list: change exhibit" or "Welcome, " .. name .. "!"
 end
 
 function show(number)
@@ -115,7 +115,7 @@ function update(dt)
     move_camera(dt)
     if current() == "garden" then
         local state = part("car"):vehicle_state()
-        part("speed").text.value = string.format("The car: %d km/h in gear %d", math.floor(state.speed * 3.6 + 0.5), state.gear)
+        part("speed").text.value = string.format("Car: %d km/h, gear %d", math.floor(state.speed * 3.6 + 0.5), state.gear)
         -- The image shows 160 meters.
         local place, map, dot = part("land"):to_local(part("car").world_position), part("map").ui, part("map_car").ui
         dot.x, dot.y = (place.x / 160 + 0.5) * map.width - 5, (place.z / 160 + 0.5) * map.height - 5

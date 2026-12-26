@@ -1,8 +1,8 @@
 # The Divide
 
-A film of 70 seconds that shows what Kiln learned in the milestone "Close the gaps". A line divides the picture. On the left is each scene as Kiln could draw it before, and on the right as it does now.
+A calm film of just under three minutes that shows what Kiln learned in the milestone "Close the gaps". A line divides the picture. On the left is each scene as Kiln could draw it before, and on the right as it does now.
 
-Nothing is edited. Both sides are drawn live, from one game with one camera. The numbers at the top are the milliseconds that each side takes on your GPU, as they are measured.
+Nothing is edited. Both sides are drawn live, from one game with one camera. At the line, a plate names what each side has, with the milliseconds that this side takes on your GPU, as they are measured.
 
 `kiln run --project games/divide`
 
@@ -33,16 +33,16 @@ The left side runs on the current engine with these features left out. It does n
 
 | File | Makes |
 |---|---|
-| `scripts/director.lua` | The film: 48 shots, where the line is, what happens on which beat, and the titles |
+| `scripts/director.lua` | The film: 29 shots, where the line is, what happens when, and the texts |
 | `tools/make_scene.py` | The scene with all places, the materials, `project.json`, and `scripts/places.lua` |
 | `tools/make_meshes.py` | All meshes, with [Sculta](https://github.com/wrong-nebula/sculta) 0.5.1. Writes the script of the cloth first |
 | `tools/make_images.py` | The island, posters, paint, cracks, and the other decals (needs numpy, scipy, and Pillow) |
-| `tools/make_sounds.py` | The music and all sounds, from nothing but numbers |
 
-Everything counts in beats: 120 per minute, so one beat is 30 ticks. The split picture is a feature of the engine, see "Comparing" in `docs/building-games.md`.
+Everything counts in half bars of the music, about 2.2 seconds each. A pianist does not play like a clock, so `tools/make_scene.py` has the second in which each half bar begins, found by matching the recording with the score. Every cut is on a note that is struck there. The split picture is a feature of the engine, see "Comparing" in `docs/building-games.md`.
 
 ## Sources
 
+* Music: Prelude No. 1 in C major, BWV 846, by Johann Sebastian Bach, played by Kimiko Ishizaka for the [Open Well-Tempered Clavier](https://welltemperedclavier.org), CC0. The file is from the [Internet Archive](https://archive.org/details/bach-well-tempered-clavier-book-1), and was only made louder
 * Sky: Qwantani Dusk 2, from [Poly Haven](https://polyhaven.com), CC0
 * Surfaces: Aerial Rocks 02, Leafy Grass, Dark Brick Wall, Asphalt 04, Concrete Wall 006, and Hangar Concrete Floor, from [Poly Haven](https://polyhaven.com), CC0
 * The car, the wheel, and the shapes of some meshes are from the other sample games

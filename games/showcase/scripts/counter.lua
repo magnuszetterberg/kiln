@@ -13,6 +13,6 @@ function update(dt)
     flash = math.max(0, flash - dt * 2)
     local label = world.find(entity.name .. "_label")
     label.ui.visible = entity.parent:call("current") == "physics"
-    label.text.value = count == 1 and "1 thing" or count .. " things"
+    label.text.value = count == 1 and "1 object" or count .. " objects"
     label.text.color = vec3(1, 1 - 0.5 * flash, 1 - 0.9 * flash)
 end

@@ -175,11 +175,11 @@ function test_sensor_counts()
         if thing ~= first then thing:destroy() end
     end
     step(2)
-    expect(part("counter_label").text.value == "0 things", part("counter_label").text.value)
+    expect(part("counter_label").text.value == "0 objects", part("counter_label").text.value)
     first.transform.position = vec3(7.7, 1.2, -3)
     first:set_velocity(vec3(0, 0, 0))
     step(60)
-    expect(part("counter_label").text.value == "1 thing", part("counter_label").text.value)
+    expect(part("counter_label").text.value == "1 object", part("counter_label").text.value)
 end
 
 function test_a_line_divides_the_shelf()

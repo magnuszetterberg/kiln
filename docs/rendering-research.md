@@ -478,4 +478,4 @@ Glass that bends light, a ball that fills the height of the picture in front of 
 | It bends light | 0.22 and 0.62 | 0.24 and 2.10 |
 | It also blurs | 0.22 and 0.61 | 0.25 and 2.10 |
 
-A picture that is split by `compare`, 1920x1080 on a GeForce GTX 1080. The first exhibit of the showcase takes 17.3 without a line and 23.3 with one. The film `divide`, with other things on each side, a new picture on most beats, and a `render_scale` of 0.58, has a median of 10.1, and 16.0 for the slowest 5%.
+A picture that is split by `compare`, 1920x1080 on a GeForce GTX 1080. The first exhibit of the showcase takes 17.3 without a line and 23.3 with one. The film `divide`, with other things on each side and a `render_scale` of 0.58, has a median of 9.9, and 13.8 for the slowest 5%.

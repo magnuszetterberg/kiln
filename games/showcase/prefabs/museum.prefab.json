@@ -1115,7 +1115,7 @@
     "turn_text": {
       "parent": "controls_materials",
       "ui": {},
-      "text": {"value": "Turn the shelf light", "size": 17, "color": [0.55, 0.56, 0.58]}
+      "text": {"value": "Light direction", "size": 17, "color": [0.55, 0.56, 0.58]}
     },
     "turn": {
       "parent": "controls_materials",
@@ -1131,7 +1131,7 @@
     "split_text": {
       "parent": "controls_materials",
       "ui": {},
-      "text": {"value": "Left of the line: no finishes", "size": 17, "color": [0.55, 0.56, 0.58]}
+      "text": {"value": "Compare: basic | advanced", "size": 17, "color": [0.55, 0.56, 0.58]}
     },
     "split": {
       "parent": "controls_materials",
@@ -1191,7 +1191,7 @@
     "size_text": {
       "parent": "controls_glass",
       "ui": {},
-      "text": {"value": "Size of the ghost", "size": 17, "color": [0.55, 0.56, 0.58]}
+      "text": {"value": "Ghost size", "size": 17, "color": [0.55, 0.56, 0.58]}
     },
     "size": {
       "parent": "controls_glass",
@@ -1207,7 +1207,7 @@
     "missing_text": {
       "parent": "controls_glass",
       "ui": {},
-      "text": {"value": "How much of it is gone", "size": 17, "color": [0.55, 0.56, 0.58]}
+      "text": {"value": "Dissolve", "size": 17, "color": [0.55, 0.56, 0.58]}
     },
     "missing": {
       "parent": "controls_glass",
@@ -1226,7 +1226,7 @@
     "use_drawing_text": {
       "parent": "use_drawing_row",
       "ui": {},
-      "text": {"value": "See it as a drawing", "size": 18}
+      "text": {"value": "Drawing effect", "size": 18}
     },
     "controls_fighter": {
       "parent": "controls",
@@ -1235,7 +1235,7 @@
     "pace_text": {
       "parent": "controls_fighter",
       "ui": {},
-      "text": {"value": "Stand, walk, run", "size": 17, "color": [0.55, 0.56, 0.58]}
+      "text": {"value": "Speed: idle, walk, run", "size": 17, "color": [0.55, 0.56, 0.58]}
     },
     "pace": {
       "parent": "controls_fighter",
@@ -1273,7 +1273,7 @@
     "use_bat_text": {
       "parent": "use_bat_row",
       "ui": {},
-      "text": {"value": "Hold the bat", "size": 18}
+      "text": {"value": "Hold a bat", "size": 18}
     },
     "controls_physics": {
       "parent": "controls",
@@ -1287,7 +1287,7 @@
       "parent": "yard_buttons",
       "prefab": "styles/button.prefab.json",
       "ui": {"fill_x": false},
-      "text": {"value": "Stack again"}
+      "text": {"value": "Reset crates"}
     },
     "shake": {
       "parent": "yard_buttons",
@@ -1298,7 +1298,7 @@
     "crane_turn_text": {
       "parent": "controls_physics",
       "ui": {},
-      "text": {"value": "Turn the crane", "size": 17, "color": [0.55, 0.56, 0.58]}
+      "text": {"value": "Crane angle", "size": 17, "color": [0.55, 0.56, 0.58]}
     },
     "crane_turn": {
       "parent": "controls_physics",
@@ -1314,7 +1314,7 @@
     "crane_reach_text": {
       "parent": "controls_physics",
       "ui": {},
-      "text": {"value": "Length of its arm", "size": 17, "color": [0.55, 0.56, 0.58]}
+      "text": {"value": "Crane reach", "size": 17, "color": [0.55, 0.56, 0.58]}
     },
     "crane_reach": {
       "parent": "controls_physics",
@@ -1358,7 +1358,7 @@
     "use_swarm_text": {
       "parent": "use_swarm_row",
       "ui": {},
-      "text": {"value": "150,000 on the GPU", "size": 18}
+      "text": {"value": "150,000 GPU particles", "size": 18}
     },
     "controls_sound": {
       "parent": "controls",
@@ -1382,7 +1382,7 @@
     "pitch_text": {
       "parent": "controls_sound",
       "ui": {},
-      "text": {"value": "Speed", "size": 17, "color": [0.55, 0.56, 0.58]}
+      "text": {"value": "Playback speed", "size": 17, "color": [0.55, 0.56, 0.58]}
     },
     "pitch": {
       "parent": "controls_sound",
@@ -1409,11 +1409,7 @@
     "visitor_text": {
       "parent": "controls_garden",
       "ui": {},
-      "text": {
-        "value": "Write your name in the guest book",
-        "size": 17,
-        "color": [0.55, 0.56, 0.58]
-      }
+      "text": {"value": "Sign the guest book", "size": 17, "color": [0.55, 0.56, 0.58]}
     },
     "visitor": {
       "parent": "controls_garden",

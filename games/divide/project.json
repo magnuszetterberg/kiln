@@ -3,7 +3,8 @@
   "main_scene": "scenes/main.scene.json",
   "width": 1920,
   "height": 1080,
+  "picture_aspect": 1.7778,
   "render_scale": 0.58,
-  "audio_groups": {"effects": 0.6, "music": 0.8},
+  "audio_groups": {"music": 1},
   "actions": {"again": ["space", "pad1_start"], "quit": ["escape", "pad1_back"]}
 }

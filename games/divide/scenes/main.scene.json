@@ -6394,48 +6394,33 @@
     "fog": {"fog": {}},
     "places": {"script": {"source": "scripts/places.lua"}},
     "music": {
-      "audio_source": {"clip": "sounds/divide.ogg", "play_on_start": false, "group": "music"}
+      "audio_source": {"clip": "sounds/prelude.ogg", "play_on_start": false, "group": "music"}
     },
-    "word_left": {
-      "ui": {"x": 70, "y": 52},
-      "text": {"value": "BEFORE", "size": 62, "font": "fonts/Anton-Regular.ttf", "shadow": 0.7}
+    "plate_left": {
+      "ui": {"anchor": "bottom_right", "y": -54, "width": 620, "height": 146, "padding": 20}
+    },
+    "value_left": {
+      "parent": "plate_left",
+      "ui": {"anchor": "top_right", "y": -6},
+      "text": {"size": 50, "font": "fonts/Anton-Regular.ttf", "align": "right"}
     },
     "cost_left": {
-      "ui": {"x": 72, "y": 142},
-      "text": {"size": 27, "font": "fonts/Michroma-Regular.ttf", "opacity": 0.9, "shadow": 0.8}
+      "parent": "plate_left",
+      "ui": {"anchor": "bottom_right"},
+      "text": {"size": 30, "font": "fonts/Michroma-Regular.ttf", "align": "right"}
     },
-    "word_right": {
-      "ui": {"anchor": "top_right", "x": -70, "y": 52},
-      "text": {
-        "value": "NOW",
-        "size": 62,
-        "font": "fonts/Anton-Regular.ttf",
-        "shadow": 0.7,
-        "align": "right"
-      }
+    "plate_right": {
+      "ui": {"anchor": "bottom_left", "y": -54, "width": 620, "height": 146, "padding": 20}
+    },
+    "value_right": {
+      "parent": "plate_right",
+      "ui": {"y": -6},
+      "text": {"size": 50, "font": "fonts/Anton-Regular.ttf"}
     },
     "cost_right": {
-      "ui": {"anchor": "top_right", "x": -72, "y": 142},
-      "text": {
-        "size": 27,
-        "font": "fonts/Michroma-Regular.ttf",
-        "opacity": 0.9,
-        "shadow": 0.8,
-        "align": "right"
-      }
-    },
-    "number": {
-      "ui": {"anchor": "bottom_left", "x": 70, "y": -142},
-      "text": {
-        "size": 26,
-        "color": [1, 0.42, 0.08],
-        "font": "fonts/Michroma-Regular.ttf",
-        "shadow": 0.8
-      }
-    },
-    "title": {
-      "ui": {"anchor": "bottom_left", "x": 68, "y": -44},
-      "text": {"size": 66, "font": "fonts/Anton-Regular.ttf", "shadow": 0.7}
+      "parent": "plate_right",
+      "ui": {"anchor": "bottom_left"},
+      "text": {"size": 30, "font": "fonts/Michroma-Regular.ttf"}
     },
     "cover": {"ui": {"fill_x": true, "fill_y": true, "opacity": 1}},
     "bar": {
@@ -6443,10 +6428,10 @@
     },
     "big": {
       "ui": {"anchor": "center", "y": -20},
-      "text": {"size": 170, "font": "fonts/Anton-Regular.ttf", "shadow": 0.5, "align": "center"}
+      "text": {"size": 150, "font": "fonts/Anton-Regular.ttf", "shadow": 0.5, "align": "center"}
     },
     "small": {
-      "ui": {"anchor": "center", "y": 130},
+      "ui": {"anchor": "center", "y": 110},
       "text": {"size": 34, "font": "fonts/Michroma-Regular.ttf", "shadow": 0.8, "align": "center"}
     }
   }
