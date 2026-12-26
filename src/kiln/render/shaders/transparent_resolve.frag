@@ -1,11 +1,13 @@
 #version 460
 #extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_samplerless_texture_functions : require
 #include "frame.glsl"
 #include "fragments.glsl"
 
 layout(set = 0, binding = 0, std430) readonly buffer Heads { uint heads[]; };
 layout(set = 0, binding = 1, std430) readonly buffer Fragments { Fragment fragments[]; };
 
+layout(set = 0, binding = 2) uniform texture2D behind;
 layout(location = 0) out vec4 out_color;  // alpha is how much of what is behind stays visible
 
 // If more surfaces than this overlap, the farthest ones are left out.
@@ -37,6 +39,10 @@ void main() {
         const vec4 layer = vec4(unpackHalf2x16(packed.x), unpackHalf2x16(packed.y));
         color += layer.rgb * visible;
         visible *= 1.0 - layer.a;
+    }
+    // Glass that bends light takes away what is behind it, which something else may hide already.
+    if (any(lessThan(color, vec3(0.0)))) {
+        color = max(color, -visible * texelFetch(behind, ivec2(gl_FragCoord.xy), 0).rgb);
     }
     out_color = vec4(color, visible);
 }

@@ -112,7 +112,7 @@ e["moon"] = {"transform": {"rotation": [-40, 150, 0]}, "light": {"type": "direct
 X = -6
 for i, (dx, color) in enumerate(((-1.6, [0.9, 0.12, 0.08]), (0, [0.1, 0.65, 0.25]), (1.6, [0.1, 0.3, 0.9]))):
     e[f"glass_{i + 1}"] = {"transform": at(X + dx, 1.25, -2.2, scale=0.9),
-                           "mesh": {"source": "sphere", "material": material(f"glass_{i + 1}", base_color=color, roughness=0.03, transparency="glass", opacity=0.35)}}
+                           "mesh": {"source": "sphere", "material": material(f"glass_{i + 1}", base_color=color, roughness=[0.02, 0.45, 0.02][i], transparency="glass", opacity=[0.75, 0.9, 0.12][i], refraction=1.5, thickness=0.9)}}
     e[f"glass_foot_{i + 1}"] = {"transform": at(X + dx, 0.4, -2.2, scale=[0.5, 0.8, 0.5]), "mesh": {"source": "cube", "material": dark}}
 e["holes"] = {"transform": at(X, 1.9, -3.6, scale=[3.6, 2.4, 0.02]),
               "mesh": {"source": "cube", "material": material("holes", base_color=[1, 0.8, 0.45], metallic=1, roughness=0.3, tiling=2,

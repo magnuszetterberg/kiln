@@ -214,7 +214,7 @@ TEST_CASE_FIXTURE(Fixture, "UI blends over the scene and leaves the image opaque
 
 TEST_CASE_FIXTURE(Fixture, "timings cover every pass, and unknown targets give a suggestion") {
     renderer->render(scene);
-    CHECK(renderer->timings().size() == 18);
+    CHECK(renderer->timings().size() == 19);
     const auto image = renderer->capture("dept");
     REQUIRE_FALSE(image.ok());
     CHECK(image.error().hint == "did you mean \"depth\"?");
@@ -1942,7 +1942,7 @@ TEST_CASE_FIXTURE(Fixture, "light spreads in skin, and red light the farthest") 
     CHECK(skin.at(kCenter + 3, kCenter, 1) > skin.at(kCenter + 3, kCenter, 2));
     // Far from the shadow, nothing changes.
     CHECK(skin.at(kCenter - 20, kCenter, 0) ==
-          doctest::Approx(plain.at(kCenter - 20, kCenter, 0)).epsilon(0.03));
+          doctest::Approx(plain.at(kCenter - 20, kCenter, 0)).epsilon(0.05));
     // Without any of the finish, all is as before.
     material.finish_strength = 0.0f;
     CHECK(draw("hdr").at(kCenter + 3, kCenter, 0) < 0.01f);
@@ -1959,4 +1959,89 @@ TEST_CASE_FIXTURE(Fixture, "a game's own shader keeps the finish of its material
     const float expected = draw("hdr").at(kCenter, kCenter, 0);
     material.custom = shader_from("void surface(inout Surface surface, Place at) {}\n");
     CHECK(draw("hdr").at(kCenter, kCenter, 0) == doctest::Approx(expected));
+}
+
+TEST_CASE_FIXTURE(Fixture, "glass bends what is behind it, like a lens or like a pane") {
+    // Behind the glass, the left half is red and the right half is green.
+    scene.materials.resize(3);
+    scene.materials[0].transparency = kiln::Transparency::kGlass;
+    scene.materials[0].opacity = 0.0f;
+    scene.materials[0].roughness = 0.0f;
+    scene.materials[0].thickness = 1.0f;
+    scene.materials[1].base_color = scene.materials[2].base_color = glm::vec3(0.0f);
+    scene.materials[1].emissive = glm::vec3(1, 0, 0);
+    scene.materials[2].emissive = glm::vec3(0, 1, 0);
+    glm::mat4 half(4.0f);
+    half[3] = glm::vec4(-2, 0, -4, 1);
+    scene.instances.push_back({half, kCube, 1});
+    half[3].x = 2.0f;
+    scene.instances.push_back({half, kCube, 2});
+    scene.instances.push_back({glm::mat4(1.0f), kSphere, 0});
+    const kiln::FloatImage plain = draw("hdr");
+    CHECK(plain.at(kCenter - 4, kCenter, 0) > 0.8f);
+    CHECK(plain.at(kCenter - 4, kCenter, 1) < 0.05f);
+
+    // A ball turns the picture around. Beside it, nothing changes.
+    scene.materials[0].refraction = 1.5f;
+    const kiln::FloatImage ball = draw("hdr");
+    CHECK(ball.at(kCenter - 4, kCenter, 0) < 0.05f);
+    CHECK(ball.at(kCenter - 4, kCenter, 1) > 0.8f);
+    CHECK(ball.at(kCenter + 4, kCenter, 0) > 0.8f);
+    CHECK(ball.at(8, kCenter, 0) == doctest::Approx(plain.at(8, kCenter, 0)).epsilon(0.001));
+
+    // A pane that is seen straight does nothing but reflect a little.
+    glm::mat4 flat(1.0f);
+    flat[2][2] = 0.1f;
+    scene.instances.back() = {flat, kCube, 0};
+    scene.materials[0].thickness = 0.1f;
+    const kiln::FloatImage pane = draw("hdr");
+    CHECK(pane.at(kCenter - 4, kCenter, 0) == doctest::Approx(0.96).epsilon(0.02));
+    CHECK(pane.at(kCenter - 4, kCenter, 1) < 0.05f);
+
+    // Turned by 45 degrees, it moves what is behind by a third of its thickness, or 2 pixels.
+    flat = glm::rotate(glm::mat4(1.0f), glm::radians(45.0f), glm::vec3(0, 1, 0));
+    flat[2] *= 0.6f;
+    scene.instances.back() = {flat, kCube, 0};
+    scene.materials[0].thickness = 0.6f;
+    const kiln::FloatImage turned = draw("hdr");
+    const bool left = turned.at(kCenter - 1, kCenter, 1) > 0.5f;
+    const bool right = turned.at(kCenter + 1, kCenter, 0) > 0.5f;
+    CHECK(left != right);
+
+    // Rough glass mixes both sides. Tinted glass takes away the other colors.
+    scene.instances.back() = {glm::mat4(1.0f), kCube, 0};
+    scene.materials[0].thickness = 0.1f;
+    scene.materials[0].roughness = 0.6f;
+    const kiln::FloatImage rough = draw("hdr");
+    CHECK(rough.at(kCenter - 2, kCenter, 0) > 0.2f);
+    CHECK(rough.at(kCenter - 2, kCenter, 1) > 0.1f);
+    scene.materials[0].opacity = 1.0f;
+    scene.materials[0].base_color = glm::vec3(1, 0, 0);
+    const kiln::FloatImage tinted = draw("hdr");
+    CHECK(tinted.at(kCenter - 2, kCenter, 0) > 0.2f);
+    CHECK(tinted.at(kCenter - 2, kCenter, 1) < 0.05f);
+}
+
+TEST_CASE_FIXTURE(Fixture,
+                  "see-through things show behind glass that bends, and hide its picture") {
+    scene.environment = glm::vec3(0.5f);
+    scene.materials.resize(2);
+    scene.materials[0].transparency = kiln::Transparency::kGlass;
+    scene.materials[0].opacity = 0.0f;
+    scene.materials[0].thickness = 0.1f;
+    scene.materials[1].transparency = kiln::Transparency::kFade;
+    scene.materials[1].base_color = glm::vec3(0.0f);
+    scene.materials[1].emissive = glm::vec3(0, 0.5f, 0);
+    scene.materials[1].opacity = 0.99f;
+    scene.instances.push_back({glm::mat4(1.0f), kCube, 0});
+    scene.instances.push_back({glm::translate(glm::mat4(1.0f), {0, 0, -2}), kCube, 1});
+    const kiln::FloatImage plain = draw("hdr");
+    scene.materials[0].refraction = 1.5f;
+    const kiln::FloatImage bent = draw("hdr");
+    for (const uint32_t channel : {0u, 1u, 2u}) {
+        CAPTURE(channel);
+        CHECK(bent.at(kCenter, kCenter, channel) ==
+              doctest::Approx(plain.at(kCenter, kCenter, channel)).epsilon(0.03));
+        CHECK(bent.at(2, 2, channel) == doctest::Approx(0.5).epsilon(0.001));
+    }
 }

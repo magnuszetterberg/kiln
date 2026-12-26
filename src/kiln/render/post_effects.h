@@ -82,6 +82,23 @@ private:
     nvrhi::TextureHandle result_;
 };
 
+// A copy of the picture without see-through things, for what bends or blurs it. Every level is half
+// the size of the one before.
+class PictureCopy {
+public:
+    PictureCopy(nvrhi::IDevice* device, uint32_t width, uint32_t height);
+
+    void run(nvrhi::ICommandList* commands, nvrhi::ITexture* picture);
+    nvrhi::ITexture* result() const { return result_; }
+    bool ready() const { return shrink_.ready(); }
+
+private:
+    ComputePass shrink_;
+    nvrhi::SamplerHandle sampler_;
+    nvrhi::TextureHandle result_;
+    std::vector<nvrhi::BindingSetHandle> bindings_;
+};
+
 // The glow around bright things that lenses and eyes add.
 class Bloom {
 public:

@@ -11,6 +11,7 @@ using Item = nvrhi::BindingSetItem;
 
 constexpr nvrhi::Format kFormat = nvrhi::Format::RGBA16_FLOAT;
 constexpr uint32_t kBloomLevels = 7;
+constexpr uint32_t kCopyLevels = 7;
 
 nvrhi::SamplerHandle make_smooth_sampler(nvrhi::IDevice* device) {
     nvrhi::SamplerDesc desc;
@@ -100,6 +101,34 @@ void LightShafts::bind(const Inputs& inputs) {
 
 void LightShafts::run(nvrhi::ICommandList* commands) {
     pass_.run(commands, bindings_, result_->getDesc().width, result_->getDesc().height);
+}
+
+PictureCopy::PictureCopy(nvrhi::IDevice* device, uint32_t width, uint32_t height)
+    : shrink_(device, shaders::bloom_shrink_comp(),
+              {Input::PushConstants(0, sizeof(uint32_t)), Input::Texture_SRV(0), Input::Sampler(0),
+               Input::Texture_UAV(0)}),
+      sampler_(make_smooth_sampler(device)) {
+    const uint32_t levels = static_cast<uint32_t>(std::bit_width(std::max(width, height)));
+    result_ = make_storage_texture(device, "picture copy", kFormat, width, height,
+                                   std::min(levels, kCopyLevels));
+    for (uint32_t level = 1; level < result_->getDesc().mipLevels; ++level) {
+        bindings_.push_back(
+            shrink_.bind({Item::PushConstants(0, sizeof(uint32_t)),
+                          Item::Texture_SRV(0, result_, nvrhi::Format::UNKNOWN,
+                                            nvrhi::TextureSubresourceSet(level - 1, 1, 0, 1)),
+                          Item::Sampler(0, sampler_),
+                          Item::Texture_UAV(0, result_, nvrhi::Format::UNKNOWN,
+                                            nvrhi::TextureSubresourceSet(level, 1, 0, 1))}));
+    }
+}
+
+void PictureCopy::run(nvrhi::ICommandList* commands, nvrhi::ITexture* picture) {
+    commands->copyTexture(result_, nvrhi::TextureSlice(), picture, nvrhi::TextureSlice());
+    const nvrhi::TextureDesc& size = result_->getDesc();
+    for (size_t level = 1; level <= bindings_.size(); ++level) {
+        shrink_.run(commands, bindings_[level - 1], std::max(size.width >> level, 1u),
+                    std::max(size.height >> level, 1u), 1, uint32_t{0});
+    }
 }
 
 Bloom::Bloom(nvrhi::IDevice* device, uint32_t width, uint32_t height)

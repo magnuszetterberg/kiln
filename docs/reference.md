@@ -649,6 +649,8 @@ Surface appearance, stored in a .material.json file
 | `transparency` | `none`, `cutout`, `fade`, `glass` | `"none"` | cutout: hides parts below cutoff, for leaves and fences. fade: everything gets fainter with opacity. glass: like fade, but reflections stay |
 | `opacity` | number, 0 to 1 | `1` | 0 is invisible, 1 is solid. Multiplied by the alpha of base_color_texture |
 | `cutoff` | number, 0 to 1 | `0.5` | Cutout: parts with less opacity than this are gone |
+| `refraction` | number, 1 to 3 | `1` | Glass: refractive index, which bends what is behind. 1 for none, 1.33 for water, 1.5 for glass. Rough glass then blurs too |
+| `thickness` | number, at least 0 | `0.01` | Glass with refraction: how many meters light travels in it |
 | `finish` | `plain`, `clear_coat`, `skin`, `cloth`, `brushed` | `"plain"` | clear_coat: a second, glossy layer, as on car paint. skin: light spreads below the surface, also in wax and marble. cloth: soft light on the edges, as on velvet. brushed: metal whose highlights are stretched across fine scratches, which run along U of the images |
 | `finish_strength` | number, 0 to 1 | `1` | How much of the finish there is |
 | `finish_roughness` | number, 0 to 1 | `0.05` | Clear coat: roughness of the upper layer. Cloth: how far the soft light reaches in from the edges; try 0.3 |

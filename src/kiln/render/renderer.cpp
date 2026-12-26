@@ -146,6 +146,18 @@ DrawKind draw_kind(const Material& material, const glm::mat4& world) {
     return kind;
 }
 
+// See material.glsl.
+glm::vec4 surface_finish(const Material& material) {
+    if (material.transparency == Transparency::kGlass) {
+        return glm::vec4(material.refraction, material.thickness, 0.0f, 0.0f);
+    }
+    float detail = material.finish_roughness;
+    if (material.finish == Finish::kSkin) detail = material.spread;
+    if (material.finish == Finish::kCloth) detail = std::max(detail, 0.15f);
+    return glm::vec4(static_cast<float>(material.finish), material.finish_strength, detail,
+                     material.finish_tint);
+}
+
 void set_facing(nvrhi::RasterState& state, Facing facing) {
     state.cullMode =
         facing == kBothSides ? nvrhi::RasterCullMode::None : nvrhi::RasterCullMode::Back;
@@ -229,6 +241,7 @@ enum PassIndex {
     kShafts,
     kLighting,
     kSkin,
+    kPictureCopy,
     kTransparent,
     kTransparentResolve,
     kParticles,
@@ -239,15 +252,30 @@ enum PassIndex {
     kUi,
     kPassCount
 };
-constexpr const char* kPassNames[kPassCount] = {
-    "gbuffer",     "shadows",      "probes",   "mirror", "occlusion",   "occlusion blur",
-    "reflections", "light shafts", "lighting", "skin",   "transparent", "transparent resolve",
-    "particles",   "antialiasing", "lens",     "bloom",  "tonemap",     "ui"};
+constexpr const char* kPassNames[kPassCount] = {"gbuffer",
+                                                "shadows",
+                                                "probes",
+                                                "mirror",
+                                                "occlusion",
+                                                "occlusion blur",
+                                                "reflections",
+                                                "light shafts",
+                                                "lighting",
+                                                "skin",
+                                                "picture copy",
+                                                "transparent",
+                                                "transparent resolve",
+                                                "particles",
+                                                "antialiasing",
+                                                "lens",
+                                                "bloom",
+                                                "tonemap",
+                                                "ui"};
 
 // Passes that are not one draw with fixed inputs and outputs have their own class.
 constexpr bool is_drawn_here(int pass) {
     return pass != kProbes && pass != kMirror && pass != kReflections && pass != kShafts &&
-           pass != kAntialiasing && pass != kLens && pass != kBloom;
+           pass != kPictureCopy && pass != kAntialiasing && pass != kLens && pass != kBloom;
 }
 
 // Evenly spread numbers from 0 to 1 (Halton).
@@ -502,6 +530,8 @@ struct Renderer::Impl {
     std::optional<Rich> rich;
     bool is_rich = false;  // in this frame
     bool has_skin = false;
+    std::unique_ptr<PictureCopy> picture_copy;  // made when something needs it
+    bool needs_copy = false;                    // in this frame
     // What Kiln's own pipelines are made of, to put the shaders of games into them.
     nvrhi::GraphicsPipelineDesc pipeline_descs[kPassCount];
     struct CustomPipelines {
@@ -845,6 +875,7 @@ void Renderer::Impl::make_passes() {
          Item::Sampler(2)},
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1),
          Item::Texture_SRV(2)},
+        {},
         {Item::VolatileConstantBuffer(0),
          Item::StructuredBuffer_SRV(0),
          Item::StructuredBuffer_SRV(1),
@@ -862,13 +893,15 @@ void Renderer::Impl::make_passes() {
          Item::StructuredBuffer_SRV(15),
          Item::StructuredBuffer_SRV(16),
          Item::Texture_SRV(17),
+         Item::Texture_SRV(20),
+         Item::Texture_SRV(21),
          Item::Sampler(0),
          Item::Sampler(1),
          Item::Sampler(2),
          Item::StructuredBuffer_UAV(0),
          Item::StructuredBuffer_UAV(1)},
         {Item::VolatileConstantBuffer(0), Item::StructuredBuffer_SRV(0),
-         Item::StructuredBuffer_SRV(1)},
+         Item::StructuredBuffer_SRV(1), Item::Texture_SRV(2)},
         {Item::VolatileConstantBuffer(0), Item::StructuredBuffer_SRV(0), Item::Texture_SRV(1),
          Item::StructuredBuffer_SRV(2), Item::StructuredBuffer_SRV(3), Item::Texture_SRV(4),
          Item::StructuredBuffer_SRV(5), Item::Texture_SRV(8), Item::Texture_SRV(9),
@@ -899,6 +932,7 @@ void Renderer::Impl::make_passes() {
         {},
         nvrhi::FramebufferDesc().addColorAttachment(hdr),
         nvrhi::FramebufferDesc().addColorAttachment(hdr),
+        {},
         nvrhi::FramebufferDesc().setDepthAttachment(
             nvrhi::FramebufferAttachment().setTexture(depth).setReadOnly(true)),
         nvrhi::FramebufferDesc().addColorAttachment(hdr),
@@ -923,6 +957,7 @@ void Renderer::Impl::make_passes() {
         {none, none},
         {fullscreen, shaders::lighting_frag()},
         {fullscreen, shaders::skin_frag()},
+        {none, none},
         {shaders::gbuffer_vert(), shaders::transparent_frag()},
         {fullscreen, shaders::transparent_resolve_frag()},
         {shaders::particle_vert(), shaders::particle_frag()},
@@ -1109,6 +1144,7 @@ nvrhi::IGraphicsPipeline* Renderer::Impl::picture_pipeline() {
 
 void Renderer::Impl::bind() {
     nvrhi::ITexture* const picture = temporal ? temporal->result() : hdr.Get();
+    nvrhi::ITexture* const behind = picture_copy ? picture_copy->result() : no_reflections.Get();
     lens.bind({frame_buffer, depth, velocity, picture}, lens_focus, lens_motion);
     using Item = nvrhi::BindingSetItem;
     const std::vector<Item> resources[kPassCount] = {
@@ -1157,6 +1193,7 @@ void Renderer::Impl::bind() {
         {Item::ConstantBuffer(0, frame_buffer),
          Item::Texture_SRV(0, rich ? rich->skin_light.Get() : no_reflections.Get()),
          Item::Texture_SRV(1, depth), Item::Texture_SRV(2, albedo)},
+        {},
         {Item::ConstantBuffer(0, frame_buffer),
          Item::StructuredBuffer_SRV(0, vertices),
          Item::StructuredBuffer_SRV(1, instances.handle),
@@ -1174,13 +1211,15 @@ void Renderer::Impl::bind() {
          Item::StructuredBuffer_SRV(15, light_sets.handle),
          Item::StructuredBuffer_SRV(16, area_light_table.handle),
          Item::Texture_SRV(17, mirror->result()),
+         Item::Texture_SRV(20, behind),
+         Item::Texture_SRV(21, depth),
          Item::Sampler(0, material_sampler),
          Item::Sampler(1, shadow_sampler),
          Item::Sampler(2, sky_maps.sampler()),
          Item::StructuredBuffer_UAV(0, fragment_heads),
          Item::StructuredBuffer_UAV(1, fragments)},
         {Item::ConstantBuffer(0, frame_buffer), Item::StructuredBuffer_SRV(0, fragment_heads),
-         Item::StructuredBuffer_SRV(1, fragments)},
+         Item::StructuredBuffer_SRV(1, fragments), Item::Texture_SRV(2, behind)},
         {Item::ConstantBuffer(0, frame_buffer), Item::StructuredBuffer_SRV(0, sprites.handle),
          Item::Texture_SRV(1, depth), Item::StructuredBuffer_SRV(2, materials.handle),
          Item::StructuredBuffer_SRV(3, lights.handle), Item::Texture_SRV(4, shadow_maps),
@@ -1378,15 +1417,23 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         material_shaders.push_back(static_cast<uint32_t>(found - shown_shaders.begin()));
         if (found == shown_shaders.end()) shown_shaders.push_back(material.custom);
     }
-    is_rich = has_skin = false;
+    is_rich = has_skin = needs_copy = false;
     for (const RenderScene::Instance& instance : scene.instances) {
         const TexturedMaterial& material = scene.materials[instance.material];
+        if (material.transparency == Transparency::kGlass) {
+            needs_copy = needs_copy || material.refraction > 1.0f;
+            continue;
+        }
         if (material.finish == Finish::kPlain || material.finish_strength <= 0.0f) continue;
         is_rich = true;
         has_skin = has_skin || material.finish == Finish::kSkin;
     }
     if (is_rich && !rich) {
         make_rich();
+        replaced = true;
+    }
+    if (needs_copy && !picture_copy) {
+        picture_copy = std::make_unique<PictureCopy>(rhi, width, height);
         replaced = true;
     }
     // Group by kind, shader, mesh, and shadows, so each group becomes one indirect draw.
@@ -1616,13 +1663,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                         material.layer_materials[2], material.layer_materials[3]),
              glm::uvec4(texture_slot(material.weights),
                         std::min(material.layers.size(), Material::kMaxLayers), 0, 0),
-             glm::vec4(static_cast<float>(material.finish), material.finish_strength,
-                       material.finish == Finish::kSkin ? material.spread
-                       : material.finish == Finish::kCloth
-                           ? std::max(material.finish_roughness, 0.15f)
-                           : material.finish_roughness,
-                       material.finish_tint),
-             material.custom_values});
+             surface_finish(material), material.custom_values});
     }
 
     // What light probes see depends on all of this, and nothing else.
@@ -1841,7 +1882,11 @@ void Renderer::Impl::draw_meshes() {
     commands->clearTextureFloat(velocity, nvrhi::AllSubresources, zero);
     commands->clearTextureFloat(hdr, nvrhi::AllSubresources, zero);
     commands->clearDepthStencilTexture(depth, nvrhi::AllSubresources, true, 0.0f, false, 0);
-    if (is_rich) commands->clearTextureFloat(rich->finish, nvrhi::AllSubresources, zero);
+    if (is_rich) {
+        commands->clearTextureFloat(rich->finish, nvrhi::AllSubresources, zero);
+        // The lighting pass covers all of it, but llvmpipe blends it with what was there before.
+        commands->clearTextureFloat(rich->skin_light, nvrhi::AllSubresources, zero);
+    }
 
     const auto draw_solid = [&](uint32_t first) {
         nvrhi::GraphicsState state = pass_state(kGbuffer);
@@ -2024,6 +2069,8 @@ void Renderer::render(const RenderScene& scene) {
             if (r.has_transparent() && index == kTransparentResolve) r.draw_fullscreen(index);
         } else if (index == kSkin) {
             if (r.has_skin) r.draw_fullscreen(index);
+        } else if (index == kPictureCopy) {
+            if (r.needs_copy) r.picture_copy->run(r.commands, r.hdr);
         } else if (r.options.occlusion || (index != kOcclusion && index != kOcclusionBlur)) {
             r.draw_fullscreen(index);
         }

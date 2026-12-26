@@ -493,6 +493,13 @@ const StructType& material_type() {
                    {.min = 0.0f, .max = 1.0f})
             .field(&Material::cutoff, "cutoff",
                    "Cutout: parts with less opacity than this are gone", {.min = 0.0f, .max = 1.0f})
+            .field(
+                &Material::refraction, "refraction",
+                "Glass: refractive index, which bends what is behind. 1 for none, 1.33 for water, "
+                "1.5 for glass. Rough glass then blurs too",
+                {.min = 1.0f, .max = 3.0f})
+            .field(&Material::thickness, "thickness",
+                   "Glass with refraction: how many meters light travels in it", {.min = 0.0f})
             .choice(
                 &Material::finish, "finish", {"plain", "clear_coat", "skin", "cloth", "brushed"},
                 "clear_coat: a second, glossy layer, as on car paint. skin: light spreads below "

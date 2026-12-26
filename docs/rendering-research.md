@@ -139,6 +139,14 @@ For each feature: what was considered, what was chosen and why, and its known li
 * **Shadows:** see-through casters fill a share of the shadow map's texels, which soft shadows then average
 * **Limits:** no refraction, no colored shadows, and no ambient occlusion on see-through surfaces. Their shadows are grainy until there is temporal anti-aliasing. At most 8 million stored surfaces and 32 layers
 
+## Glass that bends light
+
+* **Considered:** moving the picture along the normal, as in most games; two refractions with a guess of the thickness, as in [Filament](https://google.github.io/filament/Filament.md.html); and ray tracing, which is ruled out
+* **Chosen:** two refractions. How much the surface curves, from its derivatives, tells whether the far side is that of a ball or that of a pane, so no setting is needed. The way on from there is followed to what the depth buffer says is behind, in 4 steps, so a ball turns the picture around at any distance
+* **Rough glass:** both sides together spread light by about 1.4 * (index - 1) times the slope of the surface, a simple form of [de Rousiers et al. 2011](https://inria.hal.science/inria-00545955v5). The blur is a level of the picture copy, with a random offset that the antialiasing smooths
+* **Overlaps:** glass subtracts the straight background and adds the bent one, so other see-through surfaces keep their place in between
+* **Limits:** only one object thick, and only what is on the screen. The rest comes from light probes and the sky
+
 ## Animated meshes
 
 * **Considered:** moving vertices in every vertex shader, or once per frame in a compute shader ([Wicked Engine](https://wickedengine.net/2017/09/skinning-in-compute-shader), [Khronos tutorial](https://docs.vulkan.org/tutorial/latest/Advanced_glTF/Skeletal_Compute_Skinning/03_compute_skinning.html))

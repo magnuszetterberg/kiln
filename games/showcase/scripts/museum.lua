@@ -6,7 +6,7 @@ local EXHIBITS = {
     {name = "lights", title = "Lights", eye = vec3(-12.7, 1.7, 2.6), target = vec3(-12.7, 1.35, -3.6),
      about = "A window, a lamp, and a lantern shine on white plaster. Light also bounces from wall to wall."},
     {name = "glass", title = "Glass and holes", eye = vec3(-6.6, 1.8, 3.0), target = vec3(-6.6, 1.65, -3.0),
-     about = "Glass keeps its reflections, and the holes in the metal let light and shadows through. The ghost and the drawing are shaders."},
+     about = "Glass bends what is behind it, and the holes in the metal let light and shadows through. The ghost and the drawing are shaders."},
     {name = "fighter", title = "Characters", eye = vec3(-0.5, 1.6, 1.6), target = vec3(-0.5, 1.35, -2.4),
      about = "One mesh with bones. Walking blends into running, and a blow makes sparks where the fist is."},
     {name = "physics", title = "Physics", eye = vec3(5.1, 3.0, 3.6), target = vec3(5.2, 0.9, -3.2),

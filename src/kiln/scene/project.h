@@ -61,6 +61,8 @@ struct Material {
     Transparency transparency = Transparency::kNone;
     float opacity = 1.0f;
     float cutoff = 0.5f;
+    float refraction = 1.0f;
+    float thickness = 0.01f;
     Finish finish = Finish::kPlain;
     float finish_strength = 1.0f;
     float finish_roughness = 0.05f;
