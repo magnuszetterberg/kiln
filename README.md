@@ -4,7 +4,7 @@ Kiln is a 3D game engine built for AI coding agents. You describe the game you w
 
 It's written in C++20 and renders with Vulkan. Physics is handled by Jolt, and games are scripted in Lua. It runs on Linux and Windows.
 
-If you just want to make games, download the prebuilt package from the Releases page instead of building from source. Right now it's only available for Linux.
+If you just want to make games, download the prebuilt package from the Releases page instead of building from source. It's available for Windows and Linux.
 
 ## Building on Linux
 
