@@ -1,6 +1,6 @@
 # How to build a game with Kiln
 
-This guide is for an LLM agent. A Kiln game is a folder of text files, and `kiln` is the only tool you need. `games/blocks` is a complete example.
+This guide is for an LLM agent. A Kiln game is a folder of text files, and `kiln` is the only tool you need. `games` has complete examples: `blocks` is small, and `drone` uses most features.
 
 ## Start
 
@@ -33,7 +33,7 @@ Paths inside files are relative to the project folder. Leave out fields that hav
 
 1. Edit files
 2. `kiln validate` finds wrong names, bad values, missing files, and Lua syntax errors, with file and line
-3. `kiln test` runs the tests
+3. `kiln test` runs the tests, and prints what they `log`
 4. `kiln run --headless --frames 120 --input keys.txt --inspect player` plays the game with scripted keys and prints an entity afterwards
 5. `kiln capture shot.png`, or `--capture shot.png` on `run`, when you need to look. Use a small `--size`
 

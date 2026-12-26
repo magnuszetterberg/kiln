@@ -1,0 +1,1706 @@
+{
+ "entities": {
+  "camera": {
+   "transform": {
+    "position": [
+     420,
+     95,
+     330
+    ],
+    "rotation": [
+     -6,
+     60,
+     0
+    ]
+   },
+   "camera": {
+    "fov": 70,
+    "near": 0.05,
+    "far": 40000,
+    "bloom": 0.05
+   },
+   "audio_listener": {},
+   "script": {
+    "source": "scripts/camera.lua"
+   }
+  },
+  "sky": {
+   "environment": {
+    "image": "sky.hdr",
+    "rotation": 0,
+    "sun_shadow_distance": 900,
+    "occlusion_radius": 1.5
+   }
+  },
+  "haze": {
+   "fog": {
+    "density": 0.00014,
+    "falloff": 0.003
+   }
+  },
+  "land": {
+   "transform": {
+    "position": [
+     0,
+     -10,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "terrain/golden_gate.terrain.json",
+    "material": "materials/aerial.material.json"
+   },
+   "collider": {
+    "shape": "mesh",
+    "friction": 1
+   }
+  },
+  "sea": {
+   "transform": {
+    "scale": [
+     60000,
+     1,
+     60000
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/sea.material.json",
+    "casts_shadows": false
+   }
+  },
+  "tower_north": {
+   "transform": {
+    "position": [
+     -91.3,
+     0.0,
+     -625.2
+    ],
+    "rotation": [
+     0,
+     6.88,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/tower.glb"
+   },
+   "collider": {
+    "shape": "mesh",
+    "friction": 0.6
+   }
+  },
+  "tower_south": {
+   "transform": {
+    "position": [
+     61.9,
+     0.0,
+     645.4
+    ],
+    "rotation": [
+     0,
+     6.88,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/tower.glb"
+   },
+   "collider": {
+    "shape": "mesh",
+    "friction": 0.6
+   }
+  },
+  "cables": {
+   "transform": {
+    "position": [
+     -14.7,
+     0.0,
+     10.1
+    ],
+    "rotation": [
+     0,
+     6.88,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/cables.glb"
+   },
+   "collider": {
+    "shape": "mesh",
+    "friction": 0.6
+   }
+  },
+  "road": {
+   "mesh": {
+    "source": "meshes/panel.glb",
+    "copies": "terrain/panels.copies.json"
+   },
+   "collider": {
+    "shape": "mesh",
+    "friction": 0.6
+   }
+  },
+  "columns": {
+   "mesh": {
+    "source": "meshes/column.glb",
+    "copies": "terrain/columns.copies.json"
+   },
+   "collider": {
+    "shape": "mesh",
+    "friction": 0.6
+   }
+  },
+  "pylon_north": {
+   "transform": {
+    "position": [
+     -132.37,
+     -6,
+     -965.83
+    ],
+    "rotation": [
+     0,
+     6.88,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/pylon.glb"
+   },
+   "collider": {
+    "shape": "mesh",
+    "friction": 0.6
+   }
+  },
+  "pylon_south": {
+   "transform": {
+    "position": [
+     102.97,
+     -6,
+     986.03
+    ],
+    "rotation": [
+     0,
+     6.88,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/pylon.glb"
+   },
+   "collider": {
+    "shape": "mesh",
+    "friction": 0.6
+   }
+  },
+  "trees": {
+   "mesh": {
+    "source": "meshes/cypress.glb",
+    "copies": "terrain/trees.copies.json",
+    "max_distance": 260
+   },
+   "collider": {
+    "shape": "capsule",
+    "radius": 1.9,
+    "height": 12
+   }
+  },
+  "trees_far": {
+   "mesh": {
+    "source": "meshes/cypress_far.glb",
+    "copies": "terrain/trees.copies.json",
+    "min_distance": 260,
+    "max_distance": 3200
+   }
+  },
+  "ship": {
+   "transform": {
+    "position": [
+     900,
+     0,
+     60
+    ],
+    "rotation": [
+     0,
+     90,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/ship.glb"
+   },
+   "collider": {
+    "shape": "mesh",
+    "friction": 0.6
+   },
+   "script": {
+    "source": "scripts/ship.lua"
+   }
+  },
+  "ship_wake": {
+   "parent": "ship",
+   "transform": {
+    "position": [
+     0,
+     0.3,
+     100
+    ],
+    "rotation": [
+     10,
+     180,
+     0
+    ]
+   },
+   "particles": {
+    "rate": 14,
+    "life": 14,
+    "speed": 0.7,
+    "spread": 60,
+    "radius": 9,
+    "size": 8,
+    "end_size": 26,
+    "opacity": 0.3,
+    "color": [
+     0.8,
+     0.85,
+     0.88
+    ],
+    "end_color": [
+     0.6,
+     0.7,
+     0.75
+    ]
+   }
+  },
+  "boat_1": {
+   "transform": {
+    "position": [
+     1167.9,
+     0,
+     -188.6
+    ],
+    "rotation": [
+     0,
+     238,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/sailboat.glb"
+   },
+   "collider": {
+    "shape": "capsule",
+    "radius": 1.6,
+    "height": 30
+   },
+   "script": {
+    "source": "scripts/boat.lua"
+   }
+  },
+  "boat_2": {
+   "transform": {
+    "position": [
+     1166.6,
+     0,
+     608.6
+    ],
+    "rotation": [
+     0,
+     97,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/sailboat.glb"
+   },
+   "collider": {
+    "shape": "capsule",
+    "radius": 1.6,
+    "height": 30
+   },
+   "script": {
+    "source": "scripts/boat.lua"
+   }
+  },
+  "boat_3": {
+   "transform": {
+    "position": [
+     565.5,
+     0,
+     -317.8
+    ],
+    "rotation": [
+     0,
+     322,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/sailboat.glb"
+   },
+   "collider": {
+    "shape": "capsule",
+    "radius": 1.6,
+    "height": 30
+   },
+   "script": {
+    "source": "scripts/boat.lua"
+   }
+  },
+  "boat_4": {
+   "transform": {
+    "position": [
+     1531.4,
+     0,
+     -1197.3
+    ],
+    "rotation": [
+     0,
+     228,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/sailboat.glb"
+   },
+   "collider": {
+    "shape": "capsule",
+    "radius": 1.6,
+    "height": 30
+   },
+   "script": {
+    "source": "scripts/boat.lua"
+   }
+  },
+  "boat_5": {
+   "transform": {
+    "position": [
+     832.7,
+     0,
+     -1455.2
+    ],
+    "rotation": [
+     0,
+     355,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/sailboat.glb"
+   },
+   "collider": {
+    "shape": "capsule",
+    "radius": 1.6,
+    "height": 30
+   },
+   "script": {
+    "source": "scripts/boat.lua"
+   }
+  },
+  "boat_6": {
+   "transform": {
+    "position": [
+     1577.5,
+     0,
+     -92.3
+    ],
+    "rotation": [
+     0,
+     202,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/sailboat.glb"
+   },
+   "collider": {
+    "shape": "capsule",
+    "radius": 1.6,
+    "height": 30
+   },
+   "script": {
+    "source": "scripts/boat.lua"
+   }
+  },
+  "boat_7": {
+   "transform": {
+    "position": [
+     2320.7,
+     0,
+     65.6
+    ],
+    "rotation": [
+     0,
+     315,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/sailboat.glb"
+   },
+   "collider": {
+    "shape": "capsule",
+    "radius": 1.6,
+    "height": 30
+   },
+   "script": {
+    "source": "scripts/boat.lua"
+   }
+  },
+  "boat_8": {
+   "transform": {
+    "position": [
+     1612.7,
+     0,
+     -17.6
+    ],
+    "rotation": [
+     0,
+     270,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/sailboat.glb"
+   },
+   "collider": {
+    "shape": "capsule",
+    "radius": 1.6,
+    "height": 30
+   },
+   "script": {
+    "source": "scripts/boat.lua"
+   }
+  },
+  "boat_9": {
+   "transform": {
+    "position": [
+     2129.0,
+     0,
+     -81.0
+    ],
+    "rotation": [
+     0,
+     237,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/sailboat.glb"
+   },
+   "collider": {
+    "shape": "capsule",
+    "radius": 1.6,
+    "height": 30
+   },
+   "script": {
+    "source": "scripts/boat.lua"
+   }
+  },
+  "boat_10": {
+   "transform": {
+    "position": [
+     884.2,
+     0,
+     -104.4
+    ],
+    "rotation": [
+     0,
+     100,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/sailboat.glb"
+   },
+   "collider": {
+    "shape": "capsule",
+    "radius": 1.6,
+    "height": 30
+   },
+   "script": {
+    "source": "scripts/boat.lua"
+   }
+  },
+  "boat_11": {
+   "transform": {
+    "position": [
+     1318.0,
+     0,
+     28.8
+    ],
+    "rotation": [
+     0,
+     255,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/sailboat.glb"
+   },
+   "collider": {
+    "shape": "capsule",
+    "radius": 1.6,
+    "height": 30
+   },
+   "script": {
+    "source": "scripts/boat.lua"
+   }
+  },
+  "boat_12": {
+   "transform": {
+    "position": [
+     1623.3,
+     0,
+     -601.7
+    ],
+    "rotation": [
+     0,
+     282,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/sailboat.glb"
+   },
+   "collider": {
+    "shape": "capsule",
+    "radius": 1.6,
+    "height": 30
+   },
+   "script": {
+    "source": "scripts/boat.lua"
+   }
+  },
+  "boat_13": {
+   "transform": {
+    "position": [
+     2390.3,
+     0,
+     568.6
+    ],
+    "rotation": [
+     0,
+     130,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/sailboat.glb"
+   },
+   "collider": {
+    "shape": "capsule",
+    "radius": 1.6,
+    "height": 30
+   },
+   "script": {
+    "source": "scripts/boat.lua"
+   }
+  },
+  "boat_14": {
+   "transform": {
+    "position": [
+     859.4,
+     0,
+     -1079.9
+    ],
+    "rotation": [
+     0,
+     147,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/sailboat.glb"
+   },
+   "collider": {
+    "shape": "capsule",
+    "radius": 1.6,
+    "height": 30
+   },
+   "script": {
+    "source": "scripts/boat.lua"
+   }
+  },
+  "traffic": {
+   "script": {
+    "source": "scripts/traffic.lua"
+   }
+  },
+  "road_data": {
+   "script": {
+    "source": "scripts/road.lua"
+   }
+  },
+  "gate_01": {
+   "prefab": "prefabs/gate.prefab.json",
+   "transform": {
+    "position": [
+     190.9,
+     24,
+     922.0
+    ],
+    "rotation": [
+     8.7,
+     31.8,
+     0
+    ]
+   }
+  },
+  "gate_02": {
+   "prefab": "prefabs/gate.prefab.json",
+   "transform": {
+    "position": [
+     109.7,
+     58,
+     790.8
+    ],
+    "rotation": [
+     8.7,
+     25.0,
+     0
+    ]
+   }
+  },
+  "gate_03": {
+   "prefab": "prefabs/gate.prefab.json",
+   "transform": {
+    "position": [
+     61.9,
+     91,
+     645.5
+    ],
+    "rotation": [
+     3.3,
+     12.5,
+     0
+    ]
+   }
+  },
+  "gate_04": {
+   "prefab": "prefabs/gate.prefab.json",
+   "transform": {
+    "position": [
+     41.6,
+     83,
+     476.7
+    ],
+    "rotation": [
+     -4.7,
+     -0.3,
+     0
+    ]
+   }
+  },
+  "gate_05": {
+   "prefab": "prefabs/gate.prefab.json",
+   "transform": {
+    "position": [
+     64.9,
+     50,
+     302.7
+    ],
+    "rotation": [
+     -5.6,
+     8.5,
+     0
+    ]
+   }
+  },
+  "gate_06": {
+   "prefab": "prefabs/gate.prefab.json",
+   "transform": {
+    "position": [
+     4.5,
+     38,
+     168.9
+    ],
+    "rotation": [
+     -3.4,
+     28.9,
+     0
+    ]
+   }
+  },
+  "gate_07": {
+   "prefab": "prefabs/gate.prefab.json",
+   "transform": {
+    "position": [
+     -94.1,
+     22,
+     19.7
+    ],
+    "rotation": [
+     -2.8,
+     24.6,
+     0
+    ]
+   }
+  },
+  "gate_08": {
+   "prefab": "prefabs/gate.prefab.json",
+   "transform": {
+    "position": [
+     -146.7,
+     13,
+     -165.4
+    ],
+    "rotation": [
+     1.6,
+     6.0,
+     0
+    ]
+   }
+  },
+  "gate_09": {
+   "prefab": "prefabs/gate.prefab.json",
+   "transform": {
+    "position": [
+     -132.1,
+     40,
+     -378.6
+    ],
+    "rotation": [
+     12.1,
+     -8.8,
+     0
+    ]
+   }
+  },
+  "gate_10": {
+   "prefab": "prefabs/gate.prefab.json",
+   "transform": {
+    "position": [
+     -89.7,
+     128,
+     -544.9
+    ],
+    "rotation": [
+     24.6,
+     -7.3,
+     0
+    ]
+   }
+  },
+  "gate_11": {
+   "prefab": "prefabs/gate.prefab.json",
+   "transform": {
+    "position": [
+     -91.3,
+     202,
+     -625.3
+    ],
+    "rotation": [
+     10.5,
+     -8.0,
+     0
+    ]
+   }
+  },
+  "gate_12": {
+   "prefab": "prefabs/gate.prefab.json",
+   "transform": {
+    "position": [
+     -49.7,
+     165,
+     -781.4
+    ],
+    "rotation": [
+     -12.2,
+     -22.5,
+     0
+    ]
+   }
+  },
+  "gate_13": {
+   "prefab": "prefabs/gate.prefab.json",
+   "transform": {
+    "position": [
+     59.0,
+     80,
+     -965.7
+    ],
+    "rotation": [
+     -13.5,
+     -57.5,
+     0
+    ]
+   }
+  },
+  "gate_14": {
+   "prefab": "prefabs/gate.prefab.json",
+   "transform": {
+    "position": [
+     287.4,
+     26,
+     -993.3
+    ],
+    "rotation": [
+     -6.9,
+     -116.4,
+     0
+    ]
+   }
+  },
+  "gate_15": {
+   "prefab": "prefabs/gate.prefab.json",
+   "transform": {
+    "position": [
+     413.0,
+     12,
+     -786.8
+    ],
+    "rotation": [
+     -1.3,
+     -172.9,
+     0
+    ]
+   }
+  },
+  "gate_16": {
+   "prefab": "prefabs/gate.prefab.json",
+   "transform": {
+    "position": [
+     326.2,
+     12,
+     -504.4
+    ],
+    "rotation": [
+     0.9,
+     151.8,
+     0
+    ]
+   }
+  },
+  "gate_17": {
+   "prefab": "prefabs/gate.prefab.json",
+   "transform": {
+    "position": [
+     124.2,
+     26,
+     -258.5
+    ],
+    "rotation": [
+     2.3,
+     142.1,
+     0
+    ]
+   }
+  },
+  "gate_18": {
+   "prefab": "prefabs/gate.prefab.json",
+   "transform": {
+    "position": [
+     -23.1,
+     44,
+     -59.4
+    ],
+    "rotation": [
+     0.2,
+     150.8,
+     0
+    ]
+   }
+  },
+  "gate_19": {
+   "prefab": "prefabs/gate.prefab.json",
+   "transform": {
+    "position": [
+     -108.3,
+     30,
+     152.3
+    ],
+    "rotation": [
+     0.6,
+     174.4,
+     0
+    ]
+   }
+  },
+  "gate_20": {
+   "prefab": "prefabs/gate.prefab.json",
+   "transform": {
+    "position": [
+     -53.8,
+     56,
+     437.9
+    ],
+    "rotation": [
+     -0.2,
+     -165.7,
+     0
+    ]
+   }
+  },
+  "gate_21": {
+   "prefab": "prefabs/gate.prefab.json",
+   "transform": {
+    "position": [
+     14.3,
+     34,
+     651.2
+    ],
+    "rotation": [
+     -2.3,
+     -154.7,
+     0
+    ]
+   }
+  },
+  "gate_22": {
+   "prefab": "prefabs/gate.prefab.json",
+   "transform": {
+    "position": [
+     135.5,
+     30,
+     838.1
+    ],
+    "rotation": [
+     -0.7,
+     -147.0,
+     0
+    ]
+   }
+  },
+  "pad": {
+   "transform": {
+    "position": [
+     225.34,
+     5.4,
+     998.47
+    ]
+   },
+   "mesh": {
+    "source": "meshes/pad.glb"
+   },
+   "collider": {
+    "shape": "mesh",
+    "friction": 1
+   }
+  },
+  "drone": {
+   "prefab": "prefabs/drone.prefab.json",
+   "transform": {
+    "position": [
+     225.34,
+     5.46,
+     998.47
+    ],
+    "rotation": [
+     0,
+     24.2,
+     0
+    ]
+   }
+  },
+  "music": {
+   "audio_source": {
+    "clip": "sounds/music.wav",
+    "loop": true,
+    "group": "music",
+    "volume": 0.9
+   }
+  },
+  "sea_sound": {
+   "audio_source": {
+    "clip": "sounds/sea.wav",
+    "loop": true,
+    "volume": 0.12,
+    "group": "effects"
+   }
+  },
+  "game": {
+   "script": {
+    "source": "scripts/game.lua"
+   }
+  },
+  "shade": {
+   "ui": {
+    "fill_x": true,
+    "fill_y": true
+   },
+   "image": {
+    "source": "images/shade.png",
+    "opacity": 0.55
+   }
+  },
+  "hud": {
+   "ui": {
+    "fill_x": true,
+    "fill_y": true,
+    "visible": false
+   },
+   "script": {
+    "source": "scripts/hud.lua"
+   }
+  },
+  "horizon": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "center",
+    "width": 512,
+    "height": 64
+   },
+   "image": {
+    "source": "images/horizon.png",
+    "opacity": 0.75
+   }
+  },
+  "cross": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "center",
+    "width": 48,
+    "height": 48
+   },
+   "image": {
+    "source": "images/cross.png",
+    "opacity": 0.9
+   }
+  },
+  "pointer": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "center",
+    "width": 44,
+    "height": 44,
+    "visible": false
+   },
+   "image": {
+    "source": "images/arrow.png",
+    "color": [
+     1,
+     0.42,
+     0.05
+    ]
+   }
+  },
+  "speed": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "left",
+    "x": 60,
+    "y": 0,
+    "width": 150
+   },
+   "text": {
+    "value": "0",
+    "size": 54,
+    "font": "fonts/ShareTechMono-Regular.ttf",
+    "shadow": 0.6,
+    "color": [
+     0.9,
+     0.95,
+     1
+    ],
+    "align": "right"
+   }
+  },
+  "speed_unit": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "left",
+    "x": 220,
+    "y": 12
+   },
+   "text": {
+    "value": "KM/H",
+    "size": 18,
+    "font": "fonts/ShareTechMono-Regular.ttf",
+    "shadow": 0.6,
+    "color": [
+     0.72,
+     0.82,
+     0.9
+    ]
+   }
+  },
+  "height": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "right",
+    "x": -110,
+    "y": 0,
+    "width": 150
+   },
+   "text": {
+    "value": "0",
+    "size": 54,
+    "font": "fonts/ShareTechMono-Regular.ttf",
+    "shadow": 0.6,
+    "color": [
+     0.9,
+     0.95,
+     1
+    ],
+    "align": "right"
+   }
+  },
+  "height_unit": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "right",
+    "x": -84,
+    "y": 12,
+    "width": 20
+   },
+   "text": {
+    "value": "M",
+    "size": 18,
+    "font": "fonts/ShareTechMono-Regular.ttf",
+    "shadow": 0.6,
+    "color": [
+     0.72,
+     0.82,
+     0.9
+    ]
+   }
+  },
+  "climb": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "right",
+    "x": -84,
+    "y": 46,
+    "width": 176
+   },
+   "text": {
+    "value": "",
+    "size": 18,
+    "font": "fonts/ShareTechMono-Regular.ttf",
+    "shadow": 0.6,
+    "color": [
+     0.72,
+     0.82,
+     0.9
+    ],
+    "align": "right"
+   }
+  },
+  "heading": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "top",
+    "y": 22,
+    "width": 300
+   },
+   "text": {
+    "value": "000 N",
+    "size": 24,
+    "font": "fonts/ShareTechMono-Regular.ttf",
+    "shadow": 0.6,
+    "color": [
+     0.9,
+     0.95,
+     1
+    ],
+    "align": "center"
+   }
+  },
+  "battery": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "bottom_left",
+    "x": 60,
+    "y": -40
+   },
+   "text": {
+    "value": "16.8V",
+    "size": 24,
+    "font": "fonts/ShareTechMono-Regular.ttf",
+    "shadow": 0.6,
+    "color": [
+     0.9,
+     0.95,
+     1
+    ]
+   }
+  },
+  "mode": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "bottom",
+    "y": -40,
+    "width": 300
+   },
+   "text": {
+    "value": "ANGLE",
+    "size": 24,
+    "font": "fonts/ShareTechMono-Regular.ttf",
+    "shadow": 0.6,
+    "color": [
+     0.9,
+     0.95,
+     1
+    ],
+    "align": "center"
+   }
+  },
+  "clock": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "top_right",
+    "x": -40,
+    "y": 20,
+    "width": 300
+   },
+   "text": {
+    "value": "",
+    "size": 40,
+    "font": "fonts/ShareTechMono-Regular.ttf",
+    "shadow": 0.6,
+    "color": [
+     0.9,
+     0.95,
+     1
+    ],
+    "align": "right"
+   }
+  },
+  "best": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "top_right",
+    "x": -40,
+    "y": 68,
+    "width": 300
+   },
+   "text": {
+    "value": "",
+    "size": 20,
+    "font": "fonts/ShareTechMono-Regular.ttf",
+    "shadow": 0.6,
+    "color": [
+     0.72,
+     0.82,
+     0.9
+    ],
+    "align": "right"
+   }
+  },
+  "gates": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "top_left",
+    "x": 40,
+    "y": 20
+   },
+   "text": {
+    "value": "",
+    "size": 40,
+    "font": "fonts/ShareTechMono-Regular.ttf",
+    "shadow": 0.6,
+    "color": [
+     0.9,
+     0.95,
+     1
+    ]
+   }
+  },
+  "gates_note": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "top_left",
+    "x": 40,
+    "y": 68
+   },
+   "text": {
+    "value": "",
+    "size": 20,
+    "font": "fonts/ShareTechMono-Regular.ttf",
+    "shadow": 0.6,
+    "color": [
+     0.72,
+     0.82,
+     0.9
+    ]
+   }
+  },
+  "keys": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "bottom_right",
+    "x": -40,
+    "y": -40,
+    "width": 560
+   },
+   "text": {
+    "value": "",
+    "size": 17,
+    "font": "fonts/ShareTechMono-Regular.ttf",
+    "shadow": 0.6,
+    "color": [
+     0.72,
+     0.82,
+     0.9
+    ],
+    "align": "right"
+   }
+  },
+  "message": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "center",
+    "y": -150,
+    "width": 1100
+   },
+   "text": {
+    "value": "",
+    "size": 72,
+    "font": "fonts/ChakraPetch-SemiBold.ttf",
+    "shadow": 0.6,
+    "color": [
+     0.9,
+     0.95,
+     1
+    ],
+    "align": "center"
+   }
+  },
+  "message_note": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "center",
+    "y": -90,
+    "width": 1100
+   },
+   "text": {
+    "value": "",
+    "size": 28,
+    "font": "fonts/ChakraPetch-SemiBold.ttf",
+    "shadow": 0.6,
+    "color": [
+     0.72,
+     0.82,
+     0.9
+    ],
+    "align": "center"
+   }
+  },
+  "target": {
+   "transform": {}
+  },
+  "target_mark": {
+   "parent": "target",
+   "ui": {
+    "anchor": "center",
+    "width": 56,
+    "height": 56,
+    "follow": true,
+    "visible": false
+   },
+   "image": {
+    "source": "images/marker.png",
+    "color": [
+     1,
+     0.42,
+     0.05
+    ]
+   }
+  },
+  "target_text": {
+   "parent": "target",
+   "ui": {
+    "anchor": "top",
+    "y": 34,
+    "width": 120,
+    "follow": true,
+    "visible": false
+   },
+   "text": {
+    "value": "",
+    "size": 20,
+    "font": "fonts/ShareTechMono-Regular.ttf",
+    "color": [
+     1,
+     0.42,
+     0.05
+    ],
+    "align": "center",
+    "shadow": 0.7
+   }
+  },
+  "menu": {
+   "ui": {
+    "fill_x": true,
+    "fill_y": true
+   },
+   "script": {
+    "source": "scripts/menu.lua"
+   }
+  },
+  "title": {
+   "parent": "menu",
+   "ui": {
+    "anchor": "top_left",
+    "x": 90,
+    "y": 90
+   },
+   "text": {
+    "value": "GOLDEN GATE",
+    "size": 104,
+    "font": "fonts/ChakraPetch-SemiBold.ttf",
+    "shadow": 0.6,
+    "color": [
+     0.9,
+     0.95,
+     1
+    ]
+   }
+  },
+  "subtitle": {
+   "parent": "menu",
+   "ui": {
+    "anchor": "top_left",
+    "x": 96,
+    "y": 200
+   },
+   "text": {
+    "value": "DRONE SIMULATOR",
+    "size": 38,
+    "font": "fonts/ChakraPetch-SemiBold.ttf",
+    "shadow": 0.6,
+    "color": [
+     1,
+     0.42,
+     0.05
+    ]
+   }
+  },
+  "buttons": {
+   "parent": "menu",
+   "ui": {
+    "anchor": "left",
+    "x": 90,
+    "y": 60,
+    "stack": "column",
+    "gap": 10,
+    "width": 330
+   }
+  },
+  "help": {
+   "parent": "menu",
+   "ui": {
+    "anchor": "bottom_left",
+    "x": 96,
+    "y": -50
+   },
+   "text": {
+    "value": "",
+    "size": 20,
+    "font": "fonts/ShareTechMono-Regular.ttf",
+    "shadow": 0.6,
+    "color": [
+     0.72,
+     0.82,
+     0.9
+    ]
+   }
+  },
+  "credit": {
+   "parent": "menu",
+   "ui": {
+    "anchor": "bottom_right",
+    "x": -40,
+    "y": -30
+   },
+   "text": {
+    "value": "Real terrain and aerial images: U.S. Geological Survey",
+    "size": 16,
+    "font": "fonts/ShareTechMono-Regular.ttf",
+    "shadow": 0.6,
+    "color": [
+     0.72,
+     0.82,
+     0.9
+    ]
+   }
+  },
+  "button_race": {
+   "parent": "buttons",
+   "ui": {
+    "fill_x": true,
+    "padding": 12,
+    "color": [
+     0.01,
+     0.025,
+     0.04
+    ],
+    "opacity": 0.72,
+    "corner_radius": 4
+   },
+   "text": {
+    "value": "RACE",
+    "size": 28,
+    "font": "fonts/ChakraPetch-SemiBold.ttf",
+    "color": [
+     0.9,
+     0.95,
+     1
+    ]
+   },
+   "button": {
+    "hover_color": [
+     0.75,
+     0.22,
+     0.02
+    ],
+    "pressed_color": [
+     1,
+     0.4,
+     0.05
+    ],
+    "selected": true
+   }
+  },
+  "button_fly": {
+   "parent": "buttons",
+   "ui": {
+    "fill_x": true,
+    "padding": 12,
+    "color": [
+     0.01,
+     0.025,
+     0.04
+    ],
+    "opacity": 0.72,
+    "corner_radius": 4
+   },
+   "text": {
+    "value": "FREE FLIGHT",
+    "size": 28,
+    "font": "fonts/ChakraPetch-SemiBold.ttf",
+    "color": [
+     0.9,
+     0.95,
+     1
+    ]
+   },
+   "button": {
+    "hover_color": [
+     0.75,
+     0.22,
+     0.02
+    ],
+    "pressed_color": [
+     1,
+     0.4,
+     0.05
+    ],
+    "selected": false
+   }
+  },
+  "button_view": {
+   "parent": "buttons",
+   "ui": {
+    "fill_x": true,
+    "padding": 12,
+    "color": [
+     0.01,
+     0.025,
+     0.04
+    ],
+    "opacity": 0.72,
+    "corner_radius": 4
+   },
+   "text": {
+    "value": "VIEW: CHASE",
+    "size": 28,
+    "font": "fonts/ChakraPetch-SemiBold.ttf",
+    "color": [
+     0.9,
+     0.95,
+     1
+    ]
+   },
+   "button": {
+    "hover_color": [
+     0.75,
+     0.22,
+     0.02
+    ],
+    "pressed_color": [
+     1,
+     0.4,
+     0.05
+    ],
+    "selected": false
+   }
+  },
+  "button_flying": {
+   "parent": "buttons",
+   "ui": {
+    "fill_x": true,
+    "padding": 12,
+    "color": [
+     0.01,
+     0.025,
+     0.04
+    ],
+    "opacity": 0.72,
+    "corner_radius": 4
+   },
+   "text": {
+    "value": "MODE: EASY",
+    "size": 28,
+    "font": "fonts/ChakraPetch-SemiBold.ttf",
+    "color": [
+     0.9,
+     0.95,
+     1
+    ]
+   },
+   "button": {
+    "hover_color": [
+     0.75,
+     0.22,
+     0.02
+    ],
+    "pressed_color": [
+     1,
+     0.4,
+     0.05
+    ],
+    "selected": false
+   }
+  },
+  "button_quit": {
+   "parent": "buttons",
+   "ui": {
+    "fill_x": true,
+    "padding": 12,
+    "color": [
+     0.01,
+     0.025,
+     0.04
+    ],
+    "opacity": 0.72,
+    "corner_radius": 4
+   },
+   "text": {
+    "value": "QUIT",
+    "size": 28,
+    "font": "fonts/ChakraPetch-SemiBold.ttf",
+    "color": [
+     0.9,
+     0.95,
+     1
+    ]
+   },
+   "button": {
+    "hover_color": [
+     0.75,
+     0.22,
+     0.02
+    ],
+    "pressed_color": [
+     1,
+     0.4,
+     0.05
+    ],
+    "selected": false
+   }
+  }
+ }
+}

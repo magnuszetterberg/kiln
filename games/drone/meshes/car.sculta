@@ -1,0 +1,5 @@
+# A simple car for traffic that is seen from a distance. It drives toward +Y, with its wheels at Z 0.
+units("m")
+body = extrude2d([(-2.2, 0.35), (2.15, 0.35), (2.2, 0.75), (1.95, 0.88), (1.0, 0.98), (0.35, 1.42), (-1.1, 1.45), (-1.75, 1.05), (-2.2, 0.98)], -0.88, 0.88, plane="yz") | bevel("sharp", 0.05) | mat("paint", color=(0.6, 0.6, 0.6), roughness=0.3)
+windows = extrude2d([(0.88, 1.0), (0.33, 1.36), (-1.08, 1.39), (-1.62, 1.06)], -0.892, 0.892, plane="yz") | mat("glass", color=(0.01, 0.012, 0.016), roughness=0.1)
+wheels = cyl(0.33, 1.8, segs=16, axis=x, at=[(0, 1.35, 0.33), (0, -1.35, 0.33)]) | mat("tire", color=(0.02, 0.02, 0.02), roughness=0.9)

@@ -1,0 +1,22 @@
+# A container ship, 210 m long. The bow points along +Y and the water is at Z 0.
+units("m")
+_half = [(0, 105), (6, 96), (11, 84), (14.5, 66), (15.5, 45), (15.5, -80), (14.5, -96), (12, -104)]
+_deck = _half + [(-x, y) for (x, y) in [(12, -104), (14.5, -96), (15.5, -80), (15.5, 45), (14.5, 66), (11, 84), (6, 96)]]
+def wide(s, t, b) = [(x * s, y * t + b) for (x, y) in _deck]
+hull = loft([(-7, wide(0.72, 0.90, -2)), (-1, wide(0.93, 0.93, -2)), (3, wide(0.99, 0.965, -1)), (13, wide(1.0, 1.0, 0))]) | mat("hull", color=(0.02, 0.055, 0.13), roughness=0.45)
+water_line = loft([(-6.5, wide(0.76, 0.905, -2)), (-1, wide(0.935, 0.931, -2)), (1.2, wide(0.975, 0.951, -1.5))]) | scale(1.004, 1.002, 1) | mat("red", color=(0.32, 0.03, 0.02), roughness=0.6)
+rim = loft([(13, wide(1.0, 1.0, 0)), (14.2, wide(1.01, 1.003, 0))]) | mat("white", color=(0.75, 0.75, 0.73), roughness=0.5)
+bow = loft([(14, [(-9, 86), (9, 86), (4, 98), (0, 104), (-4, 98)]), (17.5, [(-10, 86), (10, 86), (5, 99), (0, 106.5), (-5, 99)])]) | mat("hull", color=(0.02, 0.055, 0.13), roughness=0.45)
+house = [box(29, 11, 22, at=(0, -74, 25)), box(33, 6, 4, at=(0, -71.5, 37.5)), box(20, 9, 4, at=(0, -74.5, 41))] | mat("white", color=(0.75, 0.75, 0.73), roughness=0.5)
+windows = [box(31, 0.4, 1.5, at=(0, -68.4, 38))] + [box(24, 0.3, 0.9, at=(0, -68.4, z)) for z in [20, 23.5, 27, 30.5]] | mat("glass", color=(0.02, 0.03, 0.04), roughness=0.1)
+funnel = box(8, 9, 26, at=(0, -89, 26.5)) | bevel("vertical", 1.5, segs=3) | mat("funnel", color=(0.6, 0.09, 0.03), roughness=0.5)
+funnel_top = box(6.5, 7.5, 2, at=(0, -89, 40)) | mat("black", color=(0.02, 0.02, 0.02), roughness=0.8)
+mast = [cyl(0.5, 14, segs=10, at=(0, -74, 49)), box(9, 0.5, 0.5, at=(0, -74, 51)), cyl(0.5, 12, segs=10, at=(0, 95, 23))] | mat("white", color=(0.75, 0.75, 0.73), roughness=0.5)
+hatches = box(28, 145, 1.5, at=(0, 6, 14.5)) | mat("deck", color=(0.18, 0.06, 0.04), roughness=0.8)
+def pick(i, j, k) = noise(i * 7.3, j * 3.1, k * 5.7)
+def stack(low, high) = [box(2.44, 12.0, 2.5, at=(-12.4 + i * 2.75, -60 + j * 13.2, 16.6 + k * 2.6)) for i in range(10) for j in range(11) for k in range(5) if pick(i, j, k) >= low and pick(i, j, k) < high and k < 3 + 3 * noise(j * 2.1, 9) + noise(i, j)]
+c_red = stack(-9, 0.28) | mat("c_red", color=(0.42, 0.045, 0.03), roughness=0.6)
+c_blue = stack(0.28, 0.44) | mat("c_blue", color=(0.02, 0.10, 0.32), roughness=0.6)
+c_green = stack(0.44, 0.56) | mat("c_green", color=(0.03, 0.22, 0.12), roughness=0.6)
+c_white = stack(0.56, 0.70) | mat("c_white", color=(0.6, 0.6, 0.58), roughness=0.6)
+c_orange = stack(0.70, 9) | mat("c_orange", color=(0.62, 0.19, 0.02), roughness=0.6)

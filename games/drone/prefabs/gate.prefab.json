@@ -1,0 +1,21 @@
+{
+ "entities": {
+  "gate": {
+   "transform": {},
+   "mesh": {
+    "source": "meshes/gate.glb"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "light": {
+   "parent": "gate",
+   "mesh": {
+    "source": "meshes/gate_light.glb",
+    "material": "materials/gate_later.material.json",
+    "casts_shadows": false
+   }
+  }
+ }
+}

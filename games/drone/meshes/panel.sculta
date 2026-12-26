@@ -1,0 +1,14 @@
+# One panel of the bridge deck, 15.24 m long along Y. The road surface is at Z 0.
+units("m")
+_red = (0.50, 0.045, 0.022)
+_l = 15.24
+road = box(19, _l, 0.4, at=(0, 0, -0.2)) | mat("asphalt", color=(0.075, 0.075, 0.08), roughness=0.9)
+lines = [box(0.16, 3.6, 0.02, at=(x, y, 0.01)) for x in [-6.2, -3.1, 3.1, 6.2] for y in [-3.8, 3.8]] | mat("line", color=(0.75, 0.75, 0.7), roughness=0.7)
+middle = box(0.4, _l, 0.8, at=(0, 0, 0.4)) | mat("yellow", color=(0.7, 0.45, 0.05), roughness=0.7)
+walks = [box(3.4, _l, 0.5, at=(11.4, 0, 0)), box(3.4, _l, 0.5, at=(-11.4, 0, 0))] | mat("walk", color=(0.33, 0.32, 0.30), roughness=0.9)
+_side = [box(0.9, _l, 0.9, at=(13.7, 0, 0.3)), box(0.9, _l, 0.9, at=(13.7, 0, -7.3)), box(0.55, 0.8, 7.0, at=(13.7, 0, -3.5)), box(0.55, 0.8, 7.0, at=(13.7, _l / 2 - 0.4, -3.5)), tube([(13.7, -7.4, -7.1), (13.7, -0.2, 0.0)], r=0.3), tube([(13.7, 7.2, -7.1), (13.7, 0.2, 0.0)], r=0.3)]
+truss = _side + [m | scale(-1, 1, 1) for m in _side] | mat("paint", color=_red, roughness=0.55)
+rails = [box(0.12, _l, 0.14, at=(s * 13.0, 0, z)) for s in [-1, 1] for z in [0.8, 1.35]] | mat("paint", color=_red, roughness=0.55)
+posts = [box(0.12, 0.1, 1.2, at=(s * 13.0, y, 0.75)) for s in [-1, 1] for y in [-6.35, -3.81, -1.27, 1.27, 3.81, 6.35]] | mat("paint", color=_red, roughness=0.55)
+beams = [box(27.4, 0.6, 1.6, at=(0, y, -1.2)) for y in [-3.81, 3.81]] | mat("paint", color=_red, roughness=0.55)
+bottom = [box(27.4, 0.5, 0.7, at=(0, 0, -7.3)), tube([(-13.5, -7.4, -7.3), (13.5, 7.4, -7.3)], r=0.28), tube([(13.5, -7.4, -7.3), (-13.5, 7.4, -7.3)], r=0.28)] | mat("paint", color=_red, roughness=0.55)

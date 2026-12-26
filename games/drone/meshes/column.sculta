@@ -1,0 +1,5 @@
+# A steel support below the road, for the viaducts. The road is at Z 0.
+units("m")
+_red = (0.50, 0.045, 0.022)
+legs = [box(1.8, 2.6, 72, at=(x, 0, -44)) for x in [-11, 11]] | mat("paint", color=_red, roughness=0.55)
+cross = [tube([(-11 * s, 0, z), (11 * s, 0, z - 14)], r=0.5) for s in [-1, 1] for z in [-9, -23, -37, -51]] | mat("paint", color=_red, roughness=0.55)

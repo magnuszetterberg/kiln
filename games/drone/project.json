@@ -1,0 +1,48 @@
+{
+ "name": "Golden Gate Drone",
+ "main_scene": "scenes/main.scene.json",
+ "width": 1280,
+ "height": 720,
+ "audio_groups": {
+  "music": 0.5,
+  "effects": 0.9
+ },
+ "actions": {
+  "throttle": [
+   "pad1_left_y",
+   "w",
+   "-s"
+  ],
+  "yaw": [
+   "pad1_left_x",
+   "d",
+   "-a"
+  ],
+  "pitch": [
+   "pad1_right_y",
+   "up",
+   "-down"
+  ],
+  "roll": [
+   "pad1_right_x",
+   "right",
+   "-left"
+  ],
+  "view": [
+   "c",
+   "pad1_y"
+  ],
+  "mode": [
+   "m",
+   "pad1_x"
+  ],
+  "reset": [
+   "r",
+   "pad1_b"
+  ],
+  "pause": [
+   "escape",
+   "pad1_start"
+  ]
+ }
+}

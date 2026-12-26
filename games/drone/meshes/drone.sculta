@@ -1,0 +1,18 @@
+# A 5 inch racing drone, drawn at 1.6 times its real size. The camera looks along +Y.
+units("m")
+def corners(x, y, z) = [(x, y, z), (-x, y, z), (x, -y, z), (-x, -y, z)]
+arms = [box(0.34, 0.028, 0.012, at=(0, 0, 0), rot=(0, 0, 45)), box(0.34, 0.028, 0.012, at=(0, 0, 0), rot=(0, 0, -45))] | bevel("vertical", 0.006, segs=2) | mat("carbon", color=(0.022, 0.022, 0.025), roughness=0.35)
+plates = [box(0.062, 0.17, 0.005, at=(0, 0, 0.009)), box(0.05, 0.165, 0.005, at=(0, 0, 0.052))] | bevel("vertical", 0.012, segs=3) | mat("carbon", color=(0.022, 0.022, 0.025), roughness=0.35)
+posts = cyl(0.0035, 0.045, segs=10, at=[(0.022, 0.072, 0.03), (-0.022, 0.072, 0.03), (0.022, -0.072, 0.03), (-0.022, -0.072, 0.03)]) | mat("anodized", color=(0.75, 0.06, 0.02), metallic=1, roughness=0.3)
+motors = cyl(0.021, 0.022, segs=24, at=corners(0.118, 0.118, 0.018)) | bevel("top_rim", 0.004, segs=2) | mat("anodized", color=(0.75, 0.06, 0.02), metallic=1, roughness=0.3)
+bells = cyl(0.0215, 0.008, segs=24, at=corners(0.118, 0.118, 0.033)) | mat("steel", color=(0.55, 0.55, 0.58), metallic=1, roughness=0.3)
+nuts = cone(0.006, 0.003, 0.014, segs=6) | move(0.118, 0.118, 0.052) | radial(4, axis=z) | mat("steel", color=(0.55, 0.55, 0.58), metallic=1, roughness=0.3)
+stack = box(0.036, 0.036, 0.024, at=(0, 0.005, 0.026)) | bevel("all", 0.003) | mat("board", color=(0.02, 0.09, 0.05), roughness=0.4)
+battery = box(0.044, 0.105, 0.036, at=(0, -0.012, 0.074)) | bevel("all", 0.006, segs=3) | mat("battery", color=(0.78, 0.42, 0.02), roughness=0.45)
+strap = box(0.048, 0.018, 0.040, at=(0, -0.012, 0.0745)) | bevel("all", 0.004) | mat("strap", color=(0.03, 0.03, 0.03), roughness=0.9)
+lens_body = box(0.034, 0.034, 0.034, at=(0, 0.083, 0.031), rot=(25, 0, 0)) | bevel("all", 0.005, segs=2) | mat("shell", color=(0.05, 0.05, 0.055), roughness=0.4)
+lens = cyl(0.011, 0.014, segs=20, axis=y) | move(0, 0.104, 0.041) | mat("glass", color=(0.01, 0.01, 0.03), roughness=0.05)
+antenna = cyl(0.0025, 0.055, segs=8) | rot(30, 0, 0) | move(0, -0.096, 0.070) | mat("strap", color=(0.03, 0.03, 0.03), roughness=0.9)
+bulb = sphere(0.011, segs=14, at=(0, -0.112, 0.091)) | mat("bulb", color=(0.75, 0.06, 0.02), roughness=0.3)
+tail = box(0.030, 0.006, 0.010, at=(0, -0.086, 0.030)) | mat("tail", color=(1, 0.05, 0.02), emissive=(1, 0.04, 0.02), emissive_strength=8)
+lights = box(0.014, 0.020, 0.005, at=[(0.085, 0.085, -0.008), (-0.085, 0.085, -0.008)], rot=(0, 0, 45)) | mat("green", color=(0.05, 1, 0.2), emissive=(0.06, 1, 0.16), emissive_strength=5)

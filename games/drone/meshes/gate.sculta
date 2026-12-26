@@ -1,0 +1,4 @@
+# A race gate: a hoop with a radius of 6 m, seen along Y. Its lights are a separate mesh.
+units("m")
+hoop = torus(6.35, 0.28, segs=72, rings=10) | rot(90, 0, 0) | mat("frame", color=(0.04, 0.045, 0.05), roughness=0.5)
+clamps = box(0.9, 0.9, 0.5, at=(6.4, 0, 0)) | bevel("all", 0.1) | radial(12, axis=y) | mat("clamp", color=(0.6, 0.6, 0.62), metallic=1, roughness=0.35)
