@@ -128,12 +128,22 @@ void check_components(const fs::path& root, const World& world, Entity entity, c
                                "increase max_distance or decrease min_distance"));
         }
     }
-    for (const char* name : {"text", "button"}) {
+    for (const char* name :
+         {"text", "image", "button", "slider", "toggle", "text_input", "scroll"}) {
         if (written.contains(name) && world.get<UiBox>(entity) == nullptr) {
             errors.push_back(document.error(json_of(name),
                                             std::string(name) + " needs a ui component",
                                             "add \"ui\": {} to this entity"));
         }
+    }
+    if (written.contains("text_input") && world.get<Text>(entity) == nullptr) {
+        errors.push_back(document.error(json_of("text_input"), "text_input needs a text component",
+                                        "add \"text\": {} to this entity"));
+    }
+    if (const Slider* slider = world.get<Slider>(entity);
+        slider != nullptr && slider->max <= slider->min) {
+        errors.push_back(document.error(json_of("slider"), "slider.max must be larger than min",
+                                        "increase max or decrease min"));
     }
     if (const Collider* collider = world.get<Collider>(entity);
         collider != nullptr &&

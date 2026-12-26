@@ -124,6 +124,27 @@ TEST_CASE("capture writes an image of the main scene") {
     CHECK(project.kiln({"validate", "--size", "1x1"}).code == 1);
 }
 
+TEST_CASE("benchmark measures every pass and keeps a baseline") {
+    const Project project;
+    const std::string baseline = (project.root / "baseline.json").string();
+    const std::vector<std::string> command = {"benchmark", "--size",     "64x32", "--frames",
+                                              "3",         "--baseline", baseline};
+    const Output first = project.kiln(command);
+    REQUIRE_MESSAGE(first.code == 0, first.err);
+    const kiln::Json result = kiln::Json::parse(first.out);
+    CHECK(result["frames"] == 3);
+    CHECK(result["passes"]["gbuffer"]["gpu"].contains("median"));
+    CHECK(result["cpu"]["p95"] >= result["cpu"]["median"]);
+    CHECK(kiln::Json::parse(kiln::read_file(baseline).value()) == result);
+
+    const Output wrong = project.kiln({"benchmark", "--size", "32x32", "--frames", "1",
+                                       "--baseline", baseline, "--budget", "0.000001"});
+    CHECK(wrong.code == 1);
+    CHECK(wrong.err.find("the budget is 0.00 ms") != std::string::npos);
+    CHECK(wrong.err.find("different size") != std::string::npos);
+    CHECK(project.kiln({"benchmark", "--budget", "fast"}).code == 1);
+}
+
 TEST_CASE("run simulates, prints an entity, and reports script errors") {
     const Project project;
     const auto write = [&](const char* file, const std::string& text) {

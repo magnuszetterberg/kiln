@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <glm/gtc/matrix_transform.hpp>
@@ -166,6 +167,7 @@ struct Pass {
     nvrhi::GraphicsPipelineHandle pipeline;
     nvrhi::FramebufferHandle framebuffer;
     nvrhi::TimerQueryHandle timer;
+    float cpu_ms = 0.0f;
 };
 
 enum PassIndex {
@@ -1381,12 +1383,17 @@ void Renderer::render(const RenderScene& scene) {
     if (r.frame_number == 0) {
         r.commands->clearTextureFloat(r.no_reflections, nvrhi::AllSubresources, nvrhi::Color(0.0f));
     }
+    const auto milliseconds_since = [](std::chrono::steady_clock::time_point start) {
+        const auto passed = std::chrono::steady_clock::now() - start;
+        return std::chrono::duration<float, std::milli>(passed).count();
+    };
     const bool sky_changed = r.sky_maps.update(r.commands, scene.sky);
     r.upload_scene(scene, sky_changed);
     const FrameConstants frame = r.frame_constants(scene);
     r.commands->writeBuffer(r.frame_buffer, &frame, sizeof(frame));
     for (int i = 0; i < kPassCount; ++i) {
         const PassIndex index = static_cast<PassIndex>(i);
+        const auto start = std::chrono::steady_clock::now();
         r.rhi->resetTimerQuery(r.passes[i].timer);
         r.commands->beginMarker(kPassNames[i]);
         r.commands->beginTimerQuery(r.passes[i].timer);
@@ -1414,6 +1421,7 @@ void Renderer::render(const RenderScene& scene) {
         }
         r.commands->endTimerQuery(r.passes[i].timer);
         r.commands->endMarker();
+        r.passes[i].cpu_ms = milliseconds_since(start);
     }
     r.commands->close();
     r.rhi->executeCommandList(r.commands);
@@ -1477,7 +1485,7 @@ std::vector<PassTiming> Renderer::timings() {
     std::vector<PassTiming> list;
     for (int i = 0; i < kPassCount; ++i) {
         const float seconds = impl_->rhi->getTimerQueryTime(impl_->passes[i].timer);
-        list.push_back({kPassNames[i], seconds * 1000.0f});
+        list.push_back({kPassNames[i], seconds * 1000.0f, impl_->passes[i].cpu_ms});
     }
     return list;
 }

@@ -61,6 +61,8 @@ const std::vector<Session::Command>& Session::command_list() {
         {"axis", "axis <name> <value>", "Move a stick or trigger, from -1 to 1", 2, 2,
          &Session::input},
         {"mouse", "mouse <x> <y>", "Move the mouse", 2, 2, &Session::input},
+        {"type", "type <text>", "Type into the text_input that was clicked", 1, SIZE_MAX,
+         &Session::input},
         {"click", "click <button entity>", "Click a button of the UI in the next step", 1, SIZE_MAX,
          &Session::input},
         {"list", "list", "All entities with the names of their components", 0, 0, &Session::list},

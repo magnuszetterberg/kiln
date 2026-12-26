@@ -14,10 +14,12 @@ A feature is done when `scripts/ci` passes on both platforms.
 | Characters: text rigs and animations, glTF and FBX skeletons, blending, and events | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
 | `kiln export` and the player | passes (GCC 13, Clang 18) | unverified on Windows |
 | `kiln run --listen`, `kiln send`, and loading changed scripts and scenes | passes (GCC 13, Clang 18) | unverified on Windows |
+| `kiln benchmark` | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
 | Gamepads in the window | builds, but not tried with a real gamepad | unverified on Windows |
 | Sample game: Blocks | passes (GCC 13, Clang 18) | unverified on Windows |
 | Game window with keyboard and mouse buttons | passes on a virtual X11 display (GCC 13, Clang 18; llvmpipe) | unverified on Windows |
 | Game UI: layout, text, fonts, images, buttons, and selecting them with keys or a gamepad | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
+| Sliders, toggles, text input, and scrolling lists | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
 | Shadows for all light types | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
 | Ambient occlusion | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
 | Mesh files (.glb, .gltf, .fbx, .obj) and reloading of changed meshes and materials | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |

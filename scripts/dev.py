@@ -36,6 +36,21 @@ def test(name, log=None):
     return run(["ctest", "--test-dir", str(BUILD / name), "--output-on-failure", "-j", "4"], log)
 
 
+def benchmark(name, log):
+    """Compares the frame times of a small scene with the first run on this machine."""
+    program = BUILD / name / ("kiln.exe" if os.name == "nt" else "kiln")
+    baselines = BUILD / "benchmarks"
+    baselines.mkdir(exist_ok=True)
+    command = [program, "benchmark", "--project", ROOT / "games" / "blocks", "--size", "320x180",
+               "--frames", "60", "--threshold", "50", "--baseline", baselines / f"{name}.json"]
+    # Another program may have been busy, so only a slow result that stays slow counts.
+    for _ in range(3):
+        code = run(command, log)
+        if code == 0:
+            break
+    return code
+
+
 def sources():
     return [str(p.relative_to(ROOT)) for d in ("src", "tests") for p in sorted((ROOT / d).rglob("*"))
             if p.suffix in (".h", ".cpp")]
@@ -84,7 +99,17 @@ def ci():
             if code:
                 failed = True
                 print("\n".join(log.read_text(encoding="utf-8", errors="replace").splitlines()[-40:]))
-    return 1 if failed else 0
+    if failed:
+        return 1
+    # On its own, so that nothing else takes time away from it.
+    first = next(iter(compilers))
+    log = logs / "benchmark.log"
+    log.write_text("", encoding="utf-8")
+    code = benchmark(first, log)
+    print(f"{'ok  ' if code == 0 else 'FAIL'} benchmark")
+    if code:
+        print("\n".join(log.read_text(encoding="utf-8", errors="replace").splitlines()[-10:]))
+    return code
 
 
 def main():

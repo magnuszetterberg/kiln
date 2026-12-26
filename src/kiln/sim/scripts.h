@@ -46,8 +46,9 @@ public:
     // Whether a script has ended the game.
     bool quit() const;
 
-    // Calls on_click(button) in the script of the button, or of its nearest parent that has one.
-    void click(Entity button, Errors& errors);
+    // Calls a function such as on_click(element) in the script of a UI element, or of its nearest
+    // parent that has one.
+    void notify(Entity element, const char* function, Errors& errors);
 
     // Runs a changed file again in every entity that uses it. Their global variables keep their
     // values, unless the file sets them outside of functions, and start() is not called again.

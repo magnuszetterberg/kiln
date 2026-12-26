@@ -9,6 +9,8 @@
 #include <map>
 #include <utility>
 
+#include "kiln/core/text.h"
+
 namespace kiln {
 namespace {
 
@@ -164,6 +166,8 @@ struct Window::Impl {
 
     GLFWwindow* window = nullptr;
     std::vector<Change> changes;
+    std::string typed;
+    float scrolled = 0.0f;
     // Of the window before it filled the screen.
     int x = 0;
     int y = 0;
@@ -208,6 +212,12 @@ Result<std::unique_ptr<Window>> Window::create(const std::string& title, uint32_
     glfwSetMouseButtonCallback(impl->window, [](GLFWwindow* window, int button, int action, int) {
         Impl::record(window, button_map(), button, action);
     });
+    glfwSetCharCallback(impl->window, [](GLFWwindow* window, unsigned int character) {
+        append_utf8(static_cast<Impl*>(glfwGetWindowUserPointer(window))->typed, character);
+    });
+    glfwSetScrollCallback(impl->window, [](GLFWwindow* window, double, double steps) {
+        static_cast<Impl*>(glfwGetWindowUserPointer(window))->scrolled += static_cast<float>(steps);
+    });
     return std::unique_ptr<Window>(new Window(std::move(impl)));
 }
 
@@ -232,6 +242,8 @@ void Window::poll(Input& input) {
                           static_cast<float>(y * pixels.height / window_height)});
     }
     poll_gamepads(input);
+    input.type(std::exchange(impl_->typed, {}));
+    if (impl_->scrolled != 0.0f) input.scroll(std::exchange(impl_->scrolled, 0.0f));
     for (const Impl::Change& change : std::exchange(impl_->changes, {})) {
         if (change.press) {
             input.press(change.key);

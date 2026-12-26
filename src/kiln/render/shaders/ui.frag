@@ -13,6 +13,7 @@ struct Quad {
     float turn;
     float image;
     vec2 unused;
+    vec4 clip;
 };
 layout(set = 0, binding = 0, std430) readonly buffer Quads { Quad quads[]; };
 layout(set = 0, binding = 1) uniform texture2D glyph_atlas;
@@ -23,6 +24,10 @@ layout(location = 0) out vec4 out_color;
 
 void main() {
     const Quad quad = quads[in_quad];
+    if (any(lessThan(gl_FragCoord.xy, quad.clip.xy)) ||
+        any(greaterThan(gl_FragCoord.xy, quad.clip.zw))) {
+        discard;
+    }
     float coverage;
     vec4 color = quad.color;
     if (quad.kind == 1.0) {

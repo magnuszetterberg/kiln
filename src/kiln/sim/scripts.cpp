@@ -136,6 +136,10 @@ Json to_json(lua_State* lua, int index, int depth = 0) {
     if (depth > kMaxDepth) fail(lua, "this table is nested too deeply");
     if (const glm::vec3* vector = to_vec3(lua, index))
         return ValueTraits<glm::vec3>::write(*vector);
+    if (const void* entity = luaL_testudata(lua, index, kEntityType)) {
+        const Entity found = *static_cast<const Entity*>(entity);
+        return host(lua).world->alive(found) ? Json(host(lua).world->name(found)) : Json();
+    }
     switch (lua_type(lua, index)) {
         case LUA_TBOOLEAN:
             return lua_toboolean(lua, index) != 0;
@@ -551,31 +555,46 @@ int world_find(lua_State* lua) {
 int world_spawn(lua_State* lua) {
     const std::string name = luaL_checkstring(lua, 1);
     Json components = lua_isnoneornil(lua, 2) ? Json::object() : to_json(lua, 2);
+    World& world = *host(lua).world;
+    Entity parent;
+    if (components.is_object() && components.contains("parent")) {
+        const Json wanted = components["parent"];
+        components.erase("parent");
+        if (wanted.is_string()) parent = world.find(wanted.get<std::string>());
+        if (!world.alive(parent)) {
+            fail(lua,
+                 "there is no parent " + wanted.dump() + " (" +
+                     suggest(wanted.is_string() ? wanted.get<std::string>() : "", world.names()) +
+                     ")");
+        }
+    }
     if (components.is_object() && components.contains("prefab")) {
         const Json path = components["prefab"];
         if (!path.is_string()) fail(lua, "prefab must be the path of a file");
-        if (host(lua).world->alive(host(lua).world->find(name))) {
+        if (world.alive(world.find(name))) {
             fail(lua, "the entity name \"" + name + "\" is already used");
         }
         components.erase("prefab");
         Errors errors;
-        const Entity entity = host(lua).loader->spawn(*host(lua).world, name,
-                                                      path.get<std::string>(), components, errors);
+        const Entity entity =
+            host(lua).loader->spawn(world, name, path.get<std::string>(), components, errors);
         if (!errors.empty()) {
             const Error& error = errors.front();
-            host(lua).world->destroy(entity);
+            world.destroy(entity);
             const std::string where =
                 error.file.empty() ? "" : error.file + ":" + std::to_string(error.line) + ": ";
             fail(lua, where + error.message + (error.hint.empty() ? "" : " (" + error.hint + ")"));
         }
+        world.set_parent(entity, parent);
         push_entity(lua, entity);
         return 1;
     }
-    const Result<Entity> entity = host(lua).world->create(name);
+    const Result<Entity> entity = world.create(name);
     if (!entity.ok()) fail(lua, entity.error().message);
     for (const auto& item : components.items()) {
         add_component(lua, entity.value(), item.key(), item.value());
     }
+    world.set_parent(entity.value(), parent);
     push_entity(lua, entity.value());
     return 1;
 }
@@ -596,7 +615,8 @@ constexpr ScriptFunction kWorldFunctions[] = {
     {"find", "world.find(name) -> entity or nil", "Find an entity by name", world_find},
     {"spawn", "world.spawn(name, {component = {fields}}) -> entity",
      "Create an entity. The name must be unused. With prefab = \"file.prefab.json\" among the "
-     "components, it starts as a copy of that file, and the others only list what is different",
+     "components, it starts as a copy of that file, and the others only list what is different. "
+     "parent can be an entity or its name",
      world_spawn},
     {"load_scene", "world.load_scene(path)",
      "At the end of this tick, replace all entities by those of another scene. The shared table "
@@ -614,6 +634,10 @@ std::string check_input_name(lua_State* lua) {
              "there is no key or action \"" + name + "\" (" + suggest(name, input.names()) + ")");
     }
     return name;
+}
+int input_typing(lua_State* lua) {
+    lua_pushboolean(lua, host(lua).input->typing() ? 1 : 0);
+    return 1;
 }
 int input_value(lua_State* lua) {
     lua_pushnumber(lua, static_cast<lua_Number>(host(lua).input->value(check_input_name(lua))));
@@ -654,6 +678,9 @@ constexpr ScriptFunction kInputFunctions[] = {
      "0 "
      "to 1. Keys are 0 or 1",
      input_value},
+    {"typing", "input.typing() -> bool",
+     "Whether the player is writing into a text_input, so letters should not move anything",
+     input_typing},
     {"connected", "input.connected(number) -> bool", "Whether gamepad 1 to 4 is plugged in",
      input_connected},
 };
@@ -905,6 +932,11 @@ int test_tap(lua_State* lua) {
     }
     return 0;
 }
+int test_type_text(lua_State* lua) {
+    host(lua).keys->type(luaL_checkstring(lua, 1));
+    lua_settop(lua, 0);
+    return test_step(lua);
+}
 int test_click(lua_State* lua) {
     host(lua).keys->click(luaL_checkstring(lua, 1));
     lua_settop(lua, 0);
@@ -922,8 +954,12 @@ constexpr ScriptFunction kTestFunctions[] = {
      test_set_axis},
     {"tap", "tap(key, n)", "Press and release a key n times (default 1), taking 2 ticks each",
      test_tap},
-    {"click", "click(name)", "Click the visible UI button of this entity, and advance one tick",
+    {"click", "click(name)",
+     "Click the visible UI button of this entity, and advance one tick. Selects a slider, and "
+     "starts typing in a text_input",
      test_click},
+    {"type_text", "type_text(text)", "Type into the text_input that was clicked, in one tick",
+     test_type_text},
     {"expect", "expect(condition, message)", "Fail the test if the condition is false or nil",
      test_expect},
 };
@@ -985,12 +1021,7 @@ int open_libraries(lua_State* lua) {
 int evaluate_chunk(lua_State* lua) {
     lua_call(lua, 0, 1);
     Json& result = *static_cast<Json*>(lua_touserdata(lua, lua_upvalueindex(1)));
-    if (const void* entity = luaL_testudata(lua, -1, kEntityType)) {
-        const Entity found = *static_cast<const Entity*>(entity);
-        result = host(lua).world->alive(found) ? Json(host(lua).world->name(found)) : Json();
-    } else if (!lua_isnil(lua, -1)) {
-        result = to_json(lua, -1);
-    }
+    if (!lua_isnil(lua, -1)) result = to_json(lua, -1);
     return 0;
 }
 
@@ -1228,19 +1259,19 @@ void Scripts::animate(const Animations::Event& event, Errors& errors) {
     impl_->call(event.entity, end ? "on_animation_end" : "on_animation_event", 1, errors);
 }
 
-void Scripts::click(Entity button, Errors& errors) {
+void Scripts::notify(Entity element, const char* function, Errors& errors) {
     lua_State* lua = impl_->lua;
     const World& world = *impl_->host.world;
-    for (Entity entity = button; world.alive(entity); entity = world.parent(entity)) {
+    for (Entity entity = element; world.alive(entity); entity = world.parent(entity)) {
         const auto environment = impl_->host.environments.find(pack(entity));
         if (environment == impl_->host.environments.end()) continue;
         lua_rawgeti(lua, LUA_REGISTRYINDEX, environment->second);
-        lua_pushstring(lua, "on_click");
+        lua_pushstring(lua, function);
         const bool handles = lua_rawget(lua, -2) == LUA_TFUNCTION;
         lua_pop(lua, 2);
         if (!handles) continue;
-        push_entity(lua, button);
-        impl_->call(entity, "on_click", 1, errors);
+        push_entity(lua, element);
+        impl_->call(entity, function, 1, errors);
         return;
     }
 }
@@ -1397,7 +1428,13 @@ Json scripting_schema() {
            "Called when this entity's animation reached its end, and does not repeat"},
           {"on_click(button)",
            "Called when this entity's button is clicked, or a button below it whose "
-           "own script does not handle clicks"}}},
+           "own script does not handle clicks"},
+          {"on_change(element)",
+           "Called when the player has changed a slider, toggle, or text_input. Found like "
+           "on_click"},
+          {"on_submit(element)", "Called when the player presses enter in a text_input"},
+          {"on_select(element)",
+           "Called when the mouse, keys, or a gamepad reach an element that can be clicked"}}},
         {"values",
          {{"entity", "The entity this script belongs to"},
           {"entity.<component>.<field>",

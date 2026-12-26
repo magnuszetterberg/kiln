@@ -22,6 +22,8 @@ std::string closest_match(std::string_view name, const std::vector<std::string>&
 // "did you mean "x"?" if a candidate is close, otherwise the list of valid names.
 std::string suggest(std::string_view name, const std::vector<std::string>& candidates);
 
+void append_utf8(std::string& text, char32_t character);
+
 // The 1-based line that contains a byte offset.
 int line_at(std::string_view text, size_t offset);
 

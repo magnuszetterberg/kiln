@@ -10,6 +10,7 @@
 #include "kiln/audio/mixer.h"
 #include "kiln/cli/command.h"
 #include "kiln/core/text.h"
+#include "kiln/runtime/benchmark.h"
 #include "kiln/runtime/capturer.h"
 #include "kiln/runtime/session.h"
 #include "kiln/runtime/window_loop.h"
@@ -86,6 +87,15 @@ int run_capture(Context& context) {
     return 0;
 }
 
+InputScript read_input(const Context& context, Errors& errors) {
+    const std::string file = context.option("--input");
+    if (file.empty()) return {};
+    const Result<std::string> text = read_file(file);
+    if (text.ok()) return InputScript::parse(text.value(), file, errors);
+    errors.push_back(text.error());
+    return {};
+}
+
 int run_game(Context& context) {
     const bool headless = !context.option("--headless").empty();
     Errors errors;
@@ -107,15 +117,7 @@ int run_game(Context& context) {
                               "use `kiln send` for this"});
         }
     }
-    InputScript keys;
-    if (const std::string file = context.option("--input"); !file.empty()) {
-        const Result<std::string> text = read_file(file);
-        if (text.ok()) {
-            keys = InputScript::parse(text.value(), file, errors);
-        } else {
-            errors.push_back(text.error());
-        }
-    }
+    const InputScript keys = read_input(context, errors);
     if (!errors.empty()) return report(context, errors);
     LoadedScene loaded = load(context, 0, errors);
     if (!errors.empty()) return report(context, errors);
@@ -194,6 +196,53 @@ int run_game(Context& context) {
     }
     if (context.json) print(context, result);
     return 0;
+}
+
+int run_benchmark_command(Context& context) {
+    Errors errors;
+    BenchmarkOptions options;
+    options.gpu = context.option("--gpu");
+    uint32_t threshold = 25;
+    double budget = 0.0;
+    read_number(context, "--frames", options.frames, errors);
+    read_number(context, "--threshold", threshold, errors);
+    if (const std::string text = context.option("--budget"); !text.empty()) {
+        std::istringstream number(text);
+        if (!(number >> budget) || !number.eof() || budget <= 0.0) {
+            errors.push_back({"--budget needs a number of milliseconds", "for example 16.6"});
+        }
+    }
+    const InputScript keys = read_input(context, errors);
+    LoadedScene loaded = load(context, 0, errors);
+    options.width = static_cast<uint32_t>(loaded.settings.width);
+    options.height = static_cast<uint32_t>(loaded.settings.height);
+    const std::string size = context.option("--size");
+    if (!size.empty() && !parse_size(size, options.width, options.height)) {
+        errors.push_back(
+            {"invalid size \"" + size + "\"", "write it as WIDTHxHEIGHT, for example 1920x1080"});
+    }
+    if (options.frames == 0) errors.push_back({"--frames must be at least 1"});
+    if (!errors.empty()) return report(context, errors);
+
+    Simulation simulation(std::move(loaded.world), context.project, loaded.settings, 1,
+                          loaded.scene);
+    const Json result =
+        run_benchmark(simulation, loaded.settings, context.project, keys, options, errors);
+    if (!errors.empty()) return report(context, errors);
+    print(context, result);
+    if (budget > 0.0) check_budget(result, budget, errors);
+    if (const std::string file = context.option("--baseline"); !file.empty()) {
+        if (!std::filesystem::exists(file)) {
+            if (const auto error = write_file(file, result.dump(2) + "\n")) {
+                errors.push_back(*error);
+            }
+        } else if (const Result<JsonDocument> baseline = load_json(file); !baseline.ok()) {
+            errors.push_back(baseline.error());
+        } else {
+            check_baseline(result, baseline.value().root, threshold / 100.0, errors);
+        }
+    }
+    return errors.empty() ? 0 : report(context, errors);
 }
 
 int run_send(Context& context) {

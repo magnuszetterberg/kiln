@@ -61,7 +61,8 @@ Json Capturer::capture(const World& world, Ui& ui, const Request& request, Error
 
     Json passes = Json::object();
     for (const PassTiming& timing : renderer_->timings()) {
-        passes[timing.pass] = {{"gpu_ms", number_to_json(timing.gpu_ms)}};
+        passes[timing.pass] = {{"gpu_ms", number_to_json(timing.gpu_ms)},
+                               {"cpu_ms", number_to_json(timing.cpu_ms)}};
     }
     return {{"file", request.file}, {"gpu", device_->info().name}, {"passes", std::move(passes)}};
 }

@@ -42,6 +42,7 @@ void print(Context& context, const Json& value);
 int run_capture(Context& context);
 int run_game(Context& context);
 int run_send(Context& context);
+int run_benchmark_command(Context& context);
 int run_tests(Context& context);
 
 // In export_command.cpp.

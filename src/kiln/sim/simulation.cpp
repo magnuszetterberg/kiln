@@ -35,9 +35,10 @@ void Simulation::step(Errors& errors) {
     s.input.begin_tick();
     s.audio.advance(*s.world, dt_);
     s.scripts.update(s.tick, dt_, errors);
-    for (const Entity button : s.ui.update(*s.world, s.input, errors)) {
-        s.scripts.click(button, errors);
+    for (const UiEvent& event : s.ui.update(*s.world, s.input, errors)) {
+        s.scripts.notify(event.element, event.callback(), errors);
     }
+    s.input.set_typing(s.ui.typing());
     for (const Animations::Event& event : s.animations.update(dt_, errors)) {
         s.scripts.animate(event, errors);
     }

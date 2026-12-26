@@ -663,3 +663,36 @@ TEST_CASE("scripts can save values for the next run") {
     game.run(1);
     CHECK_FALSE(game.simulation->scripts().take_saved());
 }
+
+TEST_CASE("scripts hear about UI elements, and give new entities a parent") {
+    Game game(R"({"entities": {
+        "menu": {"ui": {"stack": "column"}, "script": {"source": "a.lua"}},
+        "name": {"parent": "menu", "ui": {}, "text": {}, "text_input": {}},
+        "music": {"parent": "menu", "ui": {}, "toggle": {}}}})",
+              {{"a.lua", R"(
+        function start()
+            log(world.spawn("x", {parent = "menu", ui = {}}).parent.name)
+            log(world.spawn("y", {parent = entity, ui = {}}).parent.name)
+            log(pcall(world.spawn, "z", {parent = "mneu", ui = {}}))
+            log(world.find("z"))
+        end
+        function on_select(e) log("select " .. e.name) end
+        function on_change(e) log("change " .. e.name .. " " .. e.text.value) end
+        function on_submit(e) log("submit " .. e.text.value) end
+        function update() if input.typing() then log("typing") end end)"}});
+    game.run(1);
+    const std::string started = game.log();
+    CHECK(started.starts_with("menu\nmenu\nfalse"));
+    CHECK(started.find("there is no parent \"mneu\"") != std::string::npos);
+    CHECK(started.ends_with("nil\n"));
+    game.simulation->input().click("name");
+    game.simulation->input().type("hi");
+    game.run(1);
+    CHECK(game.log() == "select name\nchange name hi\n");
+    game.simulation->input().press("enter");
+    game.run(1);
+    CHECK(game.log() == "typing\nsubmit hi\n");
+    game.run(1);
+    CHECK(game.log().empty());
+    for (const kiln::Error& error : game.errors) CHECK(error.message == "");
+}

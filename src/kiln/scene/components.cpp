@@ -382,6 +382,57 @@ std::vector<ComponentType> make_component_types() {
                    "Whether enter and a gamepad's A click this one first. Arrow keys, the "
                    "directional pad, and the left stick select another one")
             .build()));
+    types.push_back(component<Slider>(
+        StructBuilder<Slider>(
+            "slider",
+            "A knob on a line inside the entity's ui rectangle, which the mouse drags, and left "
+            "and "
+            "right move while it is selected. Calls on_change(element), found like on_click")
+            .field(&Slider::value, "value", "Where the knob is")
+            .field(&Slider::min, "min", "Value at the left end")
+            .field(&Slider::max, "max", "Value at the right end")
+            .field(&Slider::step, "step", "Allows only values this far apart. 0 allows all",
+                   {.min = 0.0f})
+            .field(&Slider::track_color, "track_color", "Linear RGB color of the line",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&Slider::fill_color, "fill_color", "Color of the line left of the knob",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&Slider::knob_color, "knob_color", "Color of the knob",
+                   {.min = 0.0f, .max = 1.0f})
+            .build()));
+    types.push_back(component<Toggle>(
+        StructBuilder<Toggle>(
+            "toggle",
+            "A switch that fills the entity's ui rectangle. Calls on_change(element), found like "
+            "on_click")
+            .field(&Toggle::on, "on", "Whether it is switched on")
+            .field(&Toggle::off_color, "off_color", "Linear RGB background color while it is off",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&Toggle::on_color, "on_color", "Background color while it is on",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&Toggle::knob_color, "knob_color", "Color of the knob",
+                   {.min = 0.0f, .max = 1.0f})
+            .build()));
+    types.push_back(component<TextInput>(
+        StructBuilder<TextInput>(
+            "text_input",
+            "Lets the player change the entity's text, after a click or enter. Calls "
+            "on_change(element) for every change and on_submit(element) for enter, found like "
+            "on_click")
+            .field(&TextInput::placeholder, "placeholder", "Shown while there is no text")
+            .field(&TextInput::max_length, "max_length", "Most characters that fit",
+                   {.min = 1.0f, .max = 10000.0f})
+            .build()));
+    types.push_back(component<Scroll>(
+        StructBuilder<Scroll>(
+            "scroll",
+            "Cuts off the children outside the entity's ui rectangle, which needs a height, and "
+            "lets the mouse wheel move them")
+            .field(&Scroll::offset, "offset", "How far down it is, in pixels", {.min = 0.0f})
+            .field(&Scroll::bar_color, "bar_color",
+                   "Linear RGB color of the bar that shows the position",
+                   {.min = 0.0f, .max = 1.0f})
+            .build()));
     return types;
 }
 

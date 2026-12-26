@@ -98,6 +98,7 @@ add_library(kiln STATIC
     src/kiln/render/shadows.cpp
     src/kiln/render/sky_maps.cpp
     src/kiln/render/vulkan_dispatcher.cpp
+    src/kiln/runtime/benchmark.cpp
     src/kiln/runtime/capturer.cpp
     src/kiln/runtime/player.cpp
     src/kiln/runtime/session.cpp
@@ -114,6 +115,7 @@ add_library(kiln STATIC
     src/kiln/sim/physics.cpp
     src/kiln/sim/scripts.cpp
     src/kiln/sim/simulation.cpp
+    src/kiln/ui/editing.cpp
     src/kiln/ui/glyph_atlas.cpp
     src/kiln/ui/ui.cpp
     $<IF:$<BOOL:${WIN32}>,src/kiln/platform/dynamic_library_windows.cpp,src/kiln/platform/dynamic_library_posix.cpp>
@@ -146,6 +148,7 @@ add_executable(kiln_tests
     tests/animation_test.cpp
     tests/assets_test.cpp
     tests/audio_test.cpp
+    tests/benchmark_test.cpp
     tests/cli_test.cpp
     tests/gpu_device_test.cpp
     tests/renderer_test.cpp
@@ -157,7 +160,7 @@ add_executable(kiln_tests
 target_link_libraries(kiln_tests PRIVATE kiln doctest Vulkan::Headers kiln_warnings)
 target_compile_definitions(kiln_tests PRIVATE KILN_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data")
 # One ctest entry per file, so they run in parallel.
-foreach(name assets audio cli gpu_device scene session simulation ui)
+foreach(name assets audio benchmark cli gpu_device scene session simulation ui)
     add_test(NAME ${name} COMMAND kiln_tests --source-file=*${name}_test.cpp)
     set_tests_properties(${name} PROPERTIES TIMEOUT 120 FAIL_REGULAR_EXPRESSION "test cases: +0 ")
 endforeach()

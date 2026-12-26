@@ -30,7 +30,11 @@ struct Screen {
     }
     std::vector<kiln::Entity> update() {
         kiln::Errors problems;
-        const auto clicked = ui.update(world, input, problems);
+        events = ui.update(world, input, problems);
+        std::vector<kiln::Entity> clicked;
+        for (const kiln::UiEvent& event : events) {
+            if (event.kind == kiln::UiEvent::Kind::kClick) clicked.push_back(event.element);
+        }
         input.end_tick();
         failed = !problems.empty();
         return clicked;
@@ -43,6 +47,7 @@ struct Screen {
     kiln::Errors errors;
     kiln::Ui ui{800, 600};
     kiln::Input input;
+    std::vector<kiln::UiEvent> events;  // of the last update
     bool failed = false;
 };
 
@@ -283,4 +288,149 @@ TEST_CASE("shadows, faded text, and wrong fonts") {
     CHECK(screen.errors.size() == 1);
     screen.draw();
     CHECK(screen.errors.size() == 1);
+}
+
+TEST_CASE("a slider follows the mouse and the arrow keys") {
+    Screen screen;
+    const auto volume = screen.add("volume", {.x = 100, .y = 100, .width = 120, .height = 20});
+    kiln::Slider& slider = screen.world.add<kiln::Slider>(volume);
+    slider.max = 10;
+    const std::vector<kiln::UiEvent> changed = {{kiln::UiEvent::Kind::kChange, volume}};
+    screen.input.move_mouse({160, 110});
+    screen.input.press("mouse_left");
+    screen.update();
+    CHECK(slider.value == doctest::Approx(5));
+    // It keeps following outside of the element.
+    screen.input.move_mouse({500, 400});
+    screen.update();
+    CHECK(slider.value == 10);
+    CHECK(screen.events == changed);
+    screen.update();
+    CHECK(screen.events.empty());
+    screen.input.release("mouse_left");
+    CHECK(screen.update().empty());
+
+    slider.step = 4;
+    screen.input.click("volume");
+    screen.update();
+    screen.input.press("left");
+    screen.update();
+    CHECK(slider.value == 8);  // the nearest step to 6, counting up
+    for (int i = 0; i < 24; ++i) screen.update();
+    CHECK(slider.value == 4);  // a held key repeats
+}
+
+TEST_CASE("a toggle changes on every click") {
+    Screen screen;
+    const auto entity = screen.add("music", {.x = 10, .y = 10});
+    screen.world.add<kiln::Toggle>(entity);
+    CHECK(screen.rect(entity).size == glm::vec2(44, 24));
+    screen.input.click("music");
+    CHECK(screen.update().empty());
+    CHECK(screen.world.get<kiln::Toggle>(entity)->on);
+    CHECK(screen.events == std::vector<kiln::UiEvent>{{kiln::UiEvent::Kind::kSelect, entity},
+                                                      {kiln::UiEvent::Kind::kChange, entity}});
+    screen.input.press("enter");
+    screen.update();
+    CHECK_FALSE(screen.world.get<kiln::Toggle>(entity)->on);
+    CHECK(screen.ui.describe(screen.world)["music"]["toggle"] == false);
+}
+
+TEST_CASE("a text input takes characters, moves the caret, and submits") {
+    Screen screen;
+    const auto name = screen.add("name", {.x = 10, .y = 10, .padding = 5});
+    screen.write(name, "");
+    screen.world.add<kiln::TextInput>(name).max_length = 6;
+    const auto next = screen.add("next", {.x = 10, .y = 100, .width = 50, .height = 20});
+    screen.world.add<kiln::Button>(next);
+    const std::string& value = screen.world.get<kiln::Text>(name)->value;
+    const auto tap = [&](const std::string& key) {
+        screen.input.press(key);
+        screen.update();
+        const auto events = screen.events;
+        screen.input.release(key);
+        screen.update();
+        return events;
+    };
+    screen.input.type("lost");
+    screen.update();
+    CHECK(value.empty());
+
+    screen.input.click("name");
+    screen.input.type("Åsa€");
+    screen.update();
+    CHECK(screen.ui.typing());
+    CHECK(value == "Åsa€");
+    tap("left");
+    tap("backspace");
+    CHECK(value == "Ås€");
+    tap("home");
+    tap("delete");
+    CHECK(value == "s€");
+    tap("right");
+    screen.input.type("123456");
+    screen.update();
+    CHECK(value == "s1234€");
+    // The arrows stay in the text, and enter does not click anything.
+    tap("down");
+    CHECK(tap("enter") == std::vector<kiln::UiEvent>{{kiln::UiEvent::Kind::kSubmit, name}});
+    CHECK_FALSE(screen.ui.typing());
+    tap("down");
+    CHECK(tap("enter") == std::vector<kiln::UiEvent>{{kiln::UiEvent::Kind::kClick, next}});
+
+    // A click elsewhere ends it, and a script may shorten the text meanwhile.
+    screen.input.click("name");
+    screen.update();
+    screen.world.get<kiln::Text>(name)->value = "€";
+    tap("backspace");
+    CHECK(value.empty());
+    screen.input.move_mouse({400, 400});
+    tap("mouse_left");
+    CHECK_FALSE(screen.ui.typing());
+}
+
+TEST_CASE("a scroll list cuts off its children and moves to the selected one") {
+    Screen screen;
+    const auto list = screen.add(
+        "list", {.width = 110, .height = 100, .stack = kiln::UiStack::kColumn, .opacity = 1});
+    kiln::Scroll& scroll = screen.world.add<kiln::Scroll>(list);
+    std::vector<kiln::Entity> rows;
+    for (int i = 0; i < 10; ++i) {
+        rows.push_back(screen.add("row" + std::to_string(i),
+                                  {.height = 30, .fill_x = true, .opacity = 1}, list));
+        screen.world.add<kiln::Button>(rows.back());
+    }
+    CHECK(screen.rect(rows[0]).size == glm::vec2(100, 30));  // leaves room for the bar
+    const std::vector<kiln::UiQuad> quads = screen.draw();
+    REQUIRE(quads.size() == 12);  // the list, its bar, and the rows
+    CHECK(quads[1].clip == glm::vec4(0, 0, 800, 600));
+    CHECK(quads[2].clip == glm::vec4(0, 0, 110, 100));
+
+    screen.input.move_mouse({20, 50});
+    screen.input.scroll(-1.0f);
+    screen.update();
+    CHECK(scroll.offset == 60);
+    CHECK(screen.rect(rows[2]).position == glm::vec2(0, 0));
+    screen.input.scroll(-100.0f);
+    screen.update();
+    CHECK(scroll.offset == 200);
+    screen.update();
+    CHECK(scroll.offset == 200);  // the wheel only counts for one tick
+
+    // A row outside the list is not under the mouse.
+    scroll.offset = 0;
+    screen.input.move_mouse({20, 130});
+    screen.input.press("mouse_left");
+    screen.update();
+    screen.input.release("mouse_left");
+    CHECK(screen.update().empty());
+
+    screen.input.click("row5");
+    CHECK(screen.update() == std::vector{rows[5]});
+    CHECK(scroll.offset == 80);
+    screen.input.press("up");
+    for (int i = 0; i < 40; ++i) screen.update();
+    CHECK(scroll.offset == 0);
+    CHECK(screen.ui.describe(screen.world)["row0"]["button"] == "selected");
+    CHECK(screen.ui.describe(screen.world)["row9"]["out_of_sight"] == true);
 }

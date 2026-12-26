@@ -11,6 +11,7 @@ struct Quad {
     float turn;
     float image;
     vec2 unused;
+    vec4 clip;
 };
 layout(set = 0, binding = 0, std430) readonly buffer Quads { Quad quads[]; };
 

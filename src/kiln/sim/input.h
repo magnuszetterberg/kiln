@@ -34,6 +34,15 @@ public:
     void move_mouse(glm::vec2 position) { mouse_ = position; }
     glm::vec2 mouse() const { return mouse_; }
 
+    // Turns the mouse wheel during this tick. Away from the player is positive.
+    void scroll(float steps) { axes_["wheel"] += steps; }
+    // Characters from the keyboard, as UTF-8.
+    void type(const std::string& text) { typed_ += text; }
+    const std::string& typed() const { return typed_; }
+    // Whether keys go to a text_input right now.
+    void set_typing(bool typing) { typing_ = typing; }
+    bool typing() const { return typing_; }
+
     // Clicks a UI button by name, wherever it is.
     void click(const std::string& button) { clicks_.push_back(button); }
     const std::vector<std::string>& clicks() const { return clicks_; }
@@ -58,11 +67,13 @@ private:
     std::array<bool, kMaxGamepads> connected_{};
     std::vector<std::string> clicks_;
     glm::vec2 mouse_{-1.0f};
+    std::string typed_;
+    bool typing_ = false;
 };
 
 // Input planned ahead of time. Each line of the file is "<tick> <action>", where the action is
-// press, release, or tap with a key, axis with a name and value, mouse with x and y, or click with
-// a button's entity name. Lines starting with # are ignored.
+// press, release, or tap with a key, axis with a name and value, mouse with x and y, type with
+// text, or click with a button's entity name. Lines starting with # are ignored.
 class InputScript {
 public:
     static InputScript parse(const std::string& text, const std::string& file, Errors& errors);

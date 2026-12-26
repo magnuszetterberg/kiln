@@ -61,6 +61,7 @@ const std::vector<std::string>& axis_names() {
         for (int pad = 0; pad < kMaxGamepads; ++pad) {
             for (const std::string& axis : gamepad_axes()) list.push_back(gamepad_name(pad, axis));
         }
+        list.emplace_back("wheel");  // of the mouse, for one tick
         return list;
     }();
     return names;

@@ -15,6 +15,7 @@ namespace kiln {
 struct PassTiming {
     std::string pass;
     float gpu_ms = 0.0f;
+    float cpu_ms = 0.0f;  // to record the commands
 };
 
 struct RendererOptions {

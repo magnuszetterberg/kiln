@@ -338,6 +338,17 @@ const std::vector<Command>& commands() {
          "kiln send \"step 60\" \"show player\". Without any, reads one per line from standard "
          "input",
          0, SIZE_MAX, run_send},
+        {"benchmark",
+         "kiln benchmark [scene] [--frames <n>] [--input <file>] [--size <WxH>] [--gpu <name>] "
+         "[--budget <ms>] [--baseline <file>] [--threshold <percent>]",
+         "Play a scene without a window and measure the milliseconds that its frames cost, by "
+         "default over 300 frames. Fails if the slowest 5% are over --budget, on the CPU or the "
+         "GPU. --baseline keeps the first result in a file, and fails if later ones are slower by "
+         "more than --threshold, which is 25 by default",
+         0,
+         1,
+         run_benchmark_command,
+         {"--frames", "--input", "--size", "--gpu", "--budget", "--baseline", "--threshold"}},
         {"test", "kiln test [name]",
          "Run the test_* functions in every .test.lua file, or only those whose name contains the "
          "given text",

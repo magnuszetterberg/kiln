@@ -345,7 +345,11 @@ These settings in `project.json` trade looks for speed:
 * `screen_reflections`: false saves time in scenes without smooth surfaces. Reflections then come from `light_probes` and the sky
 * `antialiasing`: false gives hard edges and grainy soft shadows, and also turns off `screen_reflections`
 
-`kiln capture shot.png --json` prints the GPU time of every pass. `kiln capture` draws the same scene at least 32 times, until the picture no longer changes.
+`kiln benchmark --size 1920x1080` plays the game without a window and prints how many milliseconds frames cost, on the CPU and the GPU and for every pass. 60 frames per second leave 16.6 ms for each, and both work at the same time.
+
+* `--budget 16.6` fails if more than one frame in twenty takes longer. Use `--input keys.txt` to measure a busy moment instead of the menu
+* `--baseline before.json` keeps the first result, and fails if a later one is more than 25% slower. Do this before and after a change
+* `lighting`, `occlusion`, and `reflections` cost the same everywhere on the screen, so `render_scale` helps. If `simulate` is high, look at the scripts. If `collect` or `render` is high, there are too many separate entities, so use `copies`
 
 ## Shadows
 
@@ -396,8 +400,23 @@ UI elements are entities with a `ui` component, plus `text`, `image`, or `button
 * For a label or health bar over something in the 3D world, make it a child of that entity with `"follow": true`
 * Show progress with a box inside another one, and change its `width`. A width of 0 means automatic, so hide it when empty
 * Change text with `world.find("score").text.value = tostring(points)`, and show or hide with `.ui.visible`
+* Reuse a look with prefabs: put a styled button in `styles/button.prefab.json`, and write `"play": {"prefab": "styles/button.prefab.json", "parent": "menu", "text": {"value": "Play"}}`. Changing the prefab changes all of them
+* Add rows from a script with `world.spawn("row_1", {prefab = "styles/button.prefab.json", parent = "list", text = {value = "Level 1"}})`
 * `kiln run --headless --ui` lists visible elements with their text and bounds as `[x, y, width, height]`, so you do not need an image
 * Click by name with `50 click play` in an input file, or `click("play")` in a test
+
+Elements that hold a value need no `button`. They are selected in the same way, and call `on_change(element)` in the script that is found like for `on_click`:
+
+| Component | Player | Read or change it |
+|---|---|---|
+| `"slider": {"min": 0, "max": 10, "step": 1}` | Drags the knob, or holds left and right | `.slider.value` |
+| `"toggle": {"on": true}` | Clicks it | `.toggle.on` |
+| `"text_input": {"placeholder": "Your name"}` with `"text": {}` | Clicks it or presses enter, then types. Enter calls `on_submit(element)` | `.text.value` |
+
+* `"scroll": {}` on a box with a `height` cuts off children that do not fit. The mouse wheel moves them, and selecting one with the keys brings it into view
+* `on_select(element)` is called when the mouse, keys, or a gamepad reach an element, for example to play a sound
+* While `input.typing()` is true, letters belong to a text input, so do not steer with them
+* Players without a keyboard cannot type. Offer a list of names for gamepads
 
 ## Tests
 
@@ -422,4 +441,4 @@ end
 
 ## Not available yet
 
-UI: sliders, toggles, text input, scrolling lists, shared styles, and UI on surfaces in the 3D world.
+UI on surfaces in the 3D world. Labels that follow an entity work, see [Screen UI](#screen-ui).

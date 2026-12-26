@@ -34,6 +34,8 @@ void Input::end_tick() {
     pressed_.clear();
     released_.clear();
     clicks_.clear();
+    typed_.clear();
+    axes_.erase("wheel");
 }
 
 float Input::value(const std::string& name) const {
@@ -63,7 +65,8 @@ std::vector<std::string> Input::names() const {
 }
 
 InputScript InputScript::parse(const std::string& text, const std::string& file, Errors& errors) {
-    const std::vector<std::string> actions = {"press", "release", "tap", "axis", "mouse", "click"};
+    const std::vector<std::string> actions = {"press", "release", "tap",  "axis",
+                                              "mouse", "type",    "click"};
     InputScript script;
     std::istringstream lines(text);
     std::string line;
@@ -109,14 +112,18 @@ InputScript InputScript::parse(const std::string& text, const std::string& file,
             std::getline(words >> std::ws, event.name);
             const size_t end = event.name.find_last_not_of(" \t\r");
             event.name.resize(end == std::string::npos ? 0 : end + 1);
-            const bool key = event.action != "click";
+            const bool key = event.action != "click" && event.action != "type";
             if (key && !is_key(event.name)) {
                 fail("there is no key \"" + event.name + "\"", suggest(event.name, key_names()));
                 continue;
             }
             if (event.name.empty()) {
-                fail("click needs the name of a button's entity",
-                     "for example: 30 click play_button");
+                if (event.action == "type") {
+                    fail("type needs text", "for example: 30 type hello");
+                } else {
+                    fail("click needs the name of a button's entity",
+                         "for example: 30 click play_button");
+                }
                 continue;
             }
         }
@@ -134,6 +141,7 @@ void InputScript::apply(uint64_t tick, Input& input) const {
         if (event.action == "release") input.release(event.name);
         if (event.action == "axis") input.set_axis(event.name, event.position.x);
         if (event.action == "mouse") input.move_mouse(event.position);
+        if (event.action == "type") input.type(event.name);
         if (event.action == "click") input.click(event.name);
     }
 }

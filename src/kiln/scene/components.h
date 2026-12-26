@@ -258,6 +258,30 @@ struct Button {
     bool selected = false;
 };
 
+struct Slider {
+    float value = 0.0f;
+    float min = 0.0f;
+    float max = 1.0f;
+    float step = 0.0f;
+    glm::vec3 track_color{0.05f};
+    glm::vec3 fill_color{0.1f, 0.35f, 0.9f};
+    glm::vec3 knob_color{0.9f};
+};
+struct Toggle {
+    bool on = false;
+    glm::vec3 off_color{0.05f};
+    glm::vec3 on_color{0.1f, 0.35f, 0.9f};
+    glm::vec3 knob_color{0.9f};
+};
+struct TextInput {
+    std::string placeholder;
+    int max_length = 100;
+};
+struct Scroll {
+    float offset = 0.0f;
+    glm::vec3 bar_color{0.5f};
+};
+
 struct ComponentType {
     StructType layout;
     std::type_index id;
