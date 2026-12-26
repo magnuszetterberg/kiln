@@ -1304,7 +1304,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
 
     std::vector<GpuMaterial> gpu_materials;
     for (const TexturedMaterial& material : scene.materials) {
-        glm::uvec4 slots;
+        glm::uvec4 slots{};
         for (size_t i = 0; i < material.textures.size(); ++i) {
             slots[static_cast<int>(i)] = texture_slot(material.textures[i]);
         }
