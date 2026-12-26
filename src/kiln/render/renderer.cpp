@@ -8,6 +8,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <map>
 #include <memory>
+#include <numbers>
 #include <tuple>
 #include <unordered_map>
 #include <utility>
@@ -16,6 +17,7 @@
 #include "kiln/core/text.h"
 #include "kiln/render/compute_pass.h"
 #include "kiln/render/culling.h"
+#include "kiln/render/light_grid.h"
 #include "kiln/render/post_effects.h"
 #include "kiln/render/probes.h"
 #include "kiln/render/shaders.h"
@@ -78,7 +80,13 @@ struct GpuLight {
     glm::vec4 direction_type;
     glm::vec4 color;
     glm::vec4 cone;
+    glm::vec4 side;
     glm::vec4 shadow;
+};
+
+// Stretches the reflection of area lights. See light_surface.glsl.
+constexpr glm::vec4 kAreaLightTable[] = {
+#include "kiln/render/area_light_table.inc"
 };
 
 // The places that pixels look at repeat after this many frames, and by then the picture no longer
@@ -333,6 +341,8 @@ struct Renderer::Impl {
     GrowingBuffer visible{structured_buffer("visible", sizeof(uint32_t)), {}};
     GrowingBuffer materials{structured_buffer("materials", sizeof(GpuMaterial)), {}};
     GrowingBuffer lights{structured_buffer("lights", sizeof(GpuLight)), {}};
+    GrowingBuffer light_sets{structured_buffer("light sets", sizeof(uint32_t)), {}};
+    GrowingBuffer area_light_table{structured_buffer("area light table", sizeof(glm::vec4)), {}};
     GrowingBuffer shadow_views{structured_buffer("shadow views", sizeof(ShadowView)), {}};
     nvrhi::TextureHandle shadow_maps;
     std::vector<nvrhi::FramebufferHandle> shadow_framebuffers;  // one per layer
@@ -369,6 +379,8 @@ struct Renderer::Impl {
     Pass passes[kPassCount];
     std::array<nvrhi::GraphicsPipelineHandle, kKindCount> pipelines;
     nvrhi::GraphicsPipelineHandle shadow_cutout_pipeline;
+    nvrhi::GraphicsPipelineHandle area_lighting_pipeline;
+    bool has_area_lights = false;
     std::array<DrawRange, kKindCount> kind_draws;
     // For each shadow map: solid meshes, and everything else.
     std::vector<std::array<DrawRange, 2>> shadow_draws;
@@ -638,18 +650,46 @@ void Renderer::Impl::make_passes() {
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1),
          Item::Texture_SRV(2)},
         {},
-        {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1),
-         Item::Texture_SRV(2), Item::StructuredBuffer_SRV(3), Item::Texture_SRV(4),
-         Item::StructuredBuffer_SRV(5), Item::Texture_SRV(6), Item::Texture_SRV(7),
-         Item::Texture_SRV(8), Item::Texture_SRV(9), Item::Texture_SRV(10), Item::Texture_SRV(11),
-         Item::Texture_SRV(12), Item::Texture_SRV(13), Item::Texture_SRV(14), Item::Sampler(1),
+        {Item::VolatileConstantBuffer(0),
+         Item::Texture_SRV(0),
+         Item::Texture_SRV(1),
+         Item::Texture_SRV(2),
+         Item::StructuredBuffer_SRV(3),
+         Item::Texture_SRV(4),
+         Item::StructuredBuffer_SRV(5),
+         Item::Texture_SRV(6),
+         Item::Texture_SRV(7),
+         Item::Texture_SRV(8),
+         Item::Texture_SRV(9),
+         Item::Texture_SRV(10),
+         Item::Texture_SRV(11),
+         Item::Texture_SRV(12),
+         Item::Texture_SRV(13),
+         Item::Texture_SRV(14),
+         Item::StructuredBuffer_SRV(15),
+         Item::StructuredBuffer_SRV(16),
+         Item::Sampler(1),
          Item::Sampler(2)},
-        {Item::VolatileConstantBuffer(0), Item::StructuredBuffer_SRV(0),
-         Item::StructuredBuffer_SRV(1), Item::StructuredBuffer_SRV(2),
-         Item::StructuredBuffer_SRV(3), Item::Texture_SRV(4), Item::StructuredBuffer_SRV(5),
-         Item::StructuredBuffer_SRV(6), Item::Texture_SRV(8), Item::Texture_SRV(9),
-         Item::Texture_SRV(10), Item::Texture_SRV(11), Item::Texture_SRV(12), Item::Texture_SRV(13),
-         Item::Sampler(0), Item::Sampler(1), Item::Sampler(2), Item::StructuredBuffer_UAV(0),
+        {Item::VolatileConstantBuffer(0),
+         Item::StructuredBuffer_SRV(0),
+         Item::StructuredBuffer_SRV(1),
+         Item::StructuredBuffer_SRV(2),
+         Item::StructuredBuffer_SRV(3),
+         Item::Texture_SRV(4),
+         Item::StructuredBuffer_SRV(5),
+         Item::StructuredBuffer_SRV(6),
+         Item::Texture_SRV(8),
+         Item::Texture_SRV(9),
+         Item::Texture_SRV(10),
+         Item::Texture_SRV(11),
+         Item::Texture_SRV(12),
+         Item::Texture_SRV(13),
+         Item::StructuredBuffer_SRV(15),
+         Item::StructuredBuffer_SRV(16),
+         Item::Sampler(0),
+         Item::Sampler(1),
+         Item::Sampler(2),
+         Item::StructuredBuffer_UAV(0),
          Item::StructuredBuffer_UAV(1)},
         {Item::VolatileConstantBuffer(0), Item::StructuredBuffer_SRV(0),
          Item::StructuredBuffer_SRV(1)},
@@ -780,6 +820,9 @@ void Renderer::Impl::make_passes() {
             desc.VS = make_shader(shaders::shadow_cutout_vert(), nvrhi::ShaderType::Vertex);
             desc.PS = make_shader(shaders::shadow_cutout_frag(), nvrhi::ShaderType::Pixel);
             shadow_cutout_pipeline = rhi->createGraphicsPipeline(desc, info);
+        } else if (i == kLighting) {
+            desc.PS = make_shader(shaders::lighting_area_frag(), nvrhi::ShaderType::Pixel);
+            area_lighting_pipeline = rhi->createGraphicsPipeline(desc, info);
         }
     }
 }
@@ -803,27 +846,47 @@ void Renderer::Impl::bind() {
         {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, surface_normal),
          Item::Texture_SRV(1, depth), Item::Texture_SRV(2, raw_occlusion)},
         {},
-        {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, albedo),
-         Item::Texture_SRV(1, normal), Item::Texture_SRV(2, depth),
-         Item::StructuredBuffer_SRV(3, lights.handle), Item::Texture_SRV(4, shadow_maps),
-         Item::StructuredBuffer_SRV(5, shadow_views.handle), Item::Texture_SRV(6, occlusion),
-         Item::Texture_SRV(7, surface_normal), Item::Texture_SRV(8, sky_maps.background()),
-         Item::Texture_SRV(9, sky_maps.reflection()), Item::Texture_SRV(10, sky_maps.diffuse()),
-         Item::Texture_SRV(11, probes->irradiance()), Item::Texture_SRV(12, probes->distance()),
+        {Item::ConstantBuffer(0, frame_buffer),
+         Item::Texture_SRV(0, albedo),
+         Item::Texture_SRV(1, normal),
+         Item::Texture_SRV(2, depth),
+         Item::StructuredBuffer_SRV(3, lights.handle),
+         Item::Texture_SRV(4, shadow_maps),
+         Item::StructuredBuffer_SRV(5, shadow_views.handle),
+         Item::Texture_SRV(6, occlusion),
+         Item::Texture_SRV(7, surface_normal),
+         Item::Texture_SRV(8, sky_maps.background()),
+         Item::Texture_SRV(9, sky_maps.reflection()),
+         Item::Texture_SRV(10, sky_maps.diffuse()),
+         Item::Texture_SRV(11, probes->irradiance()),
+         Item::Texture_SRV(12, probes->distance()),
          Item::Texture_SRV(13, probes->reflection()),
          Item::Texture_SRV(14, reflections ? reflections->result() : no_reflections.Get()),
-         Item::Sampler(1, shadow_sampler), Item::Sampler(2, sky_maps.sampler())},
-        {Item::ConstantBuffer(0, frame_buffer), Item::StructuredBuffer_SRV(0, vertices),
+         Item::StructuredBuffer_SRV(15, light_sets.handle),
+         Item::StructuredBuffer_SRV(16, area_light_table.handle),
+         Item::Sampler(1, shadow_sampler),
+         Item::Sampler(2, sky_maps.sampler())},
+        {Item::ConstantBuffer(0, frame_buffer),
+         Item::StructuredBuffer_SRV(0, vertices),
          Item::StructuredBuffer_SRV(1, instances.handle),
          Item::StructuredBuffer_SRV(2, materials.handle),
-         Item::StructuredBuffer_SRV(3, lights.handle), Item::Texture_SRV(4, shadow_maps),
+         Item::StructuredBuffer_SRV(3, lights.handle),
+         Item::Texture_SRV(4, shadow_maps),
          Item::StructuredBuffer_SRV(5, shadow_views.handle),
-         Item::StructuredBuffer_SRV(6, visible.handle), Item::Texture_SRV(8, sky_maps.background()),
-         Item::Texture_SRV(9, sky_maps.reflection()), Item::Texture_SRV(10, sky_maps.diffuse()),
-         Item::Texture_SRV(11, probes->irradiance()), Item::Texture_SRV(12, probes->distance()),
-         Item::Texture_SRV(13, probes->reflection()), Item::Sampler(0, material_sampler),
-         Item::Sampler(1, shadow_sampler), Item::Sampler(2, sky_maps.sampler()),
-         Item::StructuredBuffer_UAV(0, fragment_heads), Item::StructuredBuffer_UAV(1, fragments)},
+         Item::StructuredBuffer_SRV(6, visible.handle),
+         Item::Texture_SRV(8, sky_maps.background()),
+         Item::Texture_SRV(9, sky_maps.reflection()),
+         Item::Texture_SRV(10, sky_maps.diffuse()),
+         Item::Texture_SRV(11, probes->irradiance()),
+         Item::Texture_SRV(12, probes->distance()),
+         Item::Texture_SRV(13, probes->reflection()),
+         Item::StructuredBuffer_SRV(15, light_sets.handle),
+         Item::StructuredBuffer_SRV(16, area_light_table.handle),
+         Item::Sampler(0, material_sampler),
+         Item::Sampler(1, shadow_sampler),
+         Item::Sampler(2, sky_maps.sampler()),
+         Item::StructuredBuffer_UAV(0, fragment_heads),
+         Item::StructuredBuffer_UAV(1, fragments)},
         {Item::ConstantBuffer(0, frame_buffer), Item::StructuredBuffer_SRV(0, fragment_heads),
          Item::StructuredBuffer_SRV(1, fragments)},
         {Item::ConstantBuffer(0, frame_buffer), Item::StructuredBuffer_SRV(0, sprites.handle),
@@ -1155,7 +1218,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                  {static_cast<float>(l.type), l.color.r, l.color.g, l.color.b, l.intensity, l.range,
                   l.inner_angle, l.outer_angle, l.shadows ? 1.0f : 0.0f, source.position.x,
                   source.position.y, source.position.z, source.direction.x, source.direction.y,
-                  source.direction.z}) {
+                  source.direction.z, l.width, l.height}) {
                 append_bytes(light_state, value);
             }
         }
@@ -1174,16 +1237,23 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     }
     remove_unused_textures();
     std::vector<GpuLight> gpu_lights;
+    has_area_lights = false;
     for (size_t i = 0; i < scene.lights.size(); ++i) {
-        const auto& [light, position, direction] = scene.lights[i];
-        const float light_size = light.type == LightType::kDirectional
-                                     ? std::tan(glm::radians(light.angle) * 0.5f)
-                                     : light.radius;
+        const auto& [light, position, direction, side] = scene.lights[i];
+        float light_size = light.radius;
+        if (light.type == LightType::kDirectional) {
+            light_size = std::tan(glm::radians(light.angle) * 0.5f);
+        } else if (light.type == LightType::kArea) {
+            // Shadows are as soft as those of a disk that is as large.
+            has_area_lights = true;
+            light_size = std::sqrt(light.width * light.height / std::numbers::pi_v<float>);
+        }
         gpu_lights.push_back({glm::vec4(position, light.range),
                               glm::vec4(direction, static_cast<float>(light.type)),
                               glm::vec4(light.color * light.intensity, 0.0f),
                               glm::vec4(std::cos(glm::radians(light.inner_angle)),
                                         std::cos(glm::radians(light.outer_angle)), 0.0f, 0.0f),
+                              glm::vec4(side * light.width * 0.5f, light.height * 0.5f),
                               glm::vec4(light_size, shadows.lights[i].first,
                                         shadows.lights[i].count, shadows.lights[i].probes)});
     }
@@ -1193,6 +1263,15 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     replaced = visible.upload(rhi, commands, visible_instances) || replaced;
     replaced = materials.upload(rhi, commands, gpu_materials) || replaced;
     replaced = lights.upload(rhi, commands, gpu_lights) || replaced;
+    const float lens = 1.0f / std::tan(glm::radians(scene.camera.fov) * 0.5f);
+    const LightGrid grid =
+        build_light_grid(scene.lights, scene.camera_world, {lens / aspect, lens}, {width, height});
+    replaced = light_sets.upload(rhi, commands, grid.bits) || replaced;
+    if (!area_light_table.handle) {
+        area_light_table.upload(
+            rhi, commands, std::vector(std::begin(kAreaLightTable), std::end(kAreaLightTable)));
+        replaced = true;
+    }
     const std::vector<GpuSprite> gpu_sprites = sort_sprites(scene, eye);
     sprite_count = static_cast<uint32_t>(gpu_sprites.size());
     replaced = sprites.upload(rhi, commands, gpu_sprites) || replaced;
@@ -1218,7 +1297,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
 nvrhi::GraphicsState Renderer::Impl::pass_state(PassIndex index) const {
     const Pass& pass = passes[index];
     nvrhi::GraphicsState state;
-    state.pipeline = pass.pipeline;
+    state.pipeline = index == kLighting && has_area_lights ? area_lighting_pipeline : pass.pipeline;
     state.framebuffer = pass.framebuffer;
     state.bindings = {pass.bindings};
     if (index == kGbuffer || index == kShadows || index == kTransparent) {
@@ -1366,7 +1445,8 @@ Result<std::unique_ptr<Renderer>> Renderer::create(GpuDevice& device, uint32_t w
                     [](const Pass& pass) { return !pass.layout || pass.pipeline != nullptr; }) &&
         std::all_of(impl->pipelines.begin(), impl->pipelines.end(),
                     [](const auto& pipeline) { return pipeline != nullptr; });
-    if (!complete || !impl->shadow_cutout_pipeline || !impl->sky_maps.ready()) {
+    if (!complete || !impl->shadow_cutout_pipeline || !impl->area_lighting_pipeline ||
+        !impl->sky_maps.ready()) {
         return Error{"cannot create a render pipeline on " + device.info().name,
                      "update the GPU driver"};
     }

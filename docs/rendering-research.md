@@ -7,7 +7,7 @@ For each feature: what was considered, what was chosen and why, and its known li
 * **Considered:** visibility buffer ([Engel, Triangle Visibility Buffer](https://de.slideshare.net/WolfgangEngel/triangle-visibility-buffer)), deferred, and clustered forward ([Khronos comparison](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Advanced_Topics/Forward_ForwardPlus_Deferred.html))
 * **Chosen:** deferred shading. Meshes are drawn with vertex pulling and indirect draws, grouped by mesh
 * **Why:** shading cost does not depend on scene complexity, and depth, normals, and albedo exist as targets that agents can capture and later passes (ambient occlusion, reflections) need. A visibility buffer mainly wins with very dense geometry, which Kiln cannot import yet
-* **Limits:** no GPU culling yet. Every light is evaluated for every pixel, so many lights are slow until lights are clustered. See-through surfaces have a separate forward pass
+* **Limits:** no GPU culling yet. See-through surfaces have a separate forward pass
 * **Revisit:** compare against a visibility buffer, with measurements, once mesh import exists
 
 ## Depth
@@ -29,6 +29,22 @@ For each feature: what was considered, what was chosen and why, and its known li
 ## Light falloff
 
 * **Chosen:** inverse square, faded to zero at the light's range ([Karis 2013](https://blog.selfshadow.com/publications/s2013-shading-course/karis/s2013_pbs_epic_notes_v2.pdf))
+
+## Many lights
+
+* **Considered:** clusters in all three dimensions ([Olsson, Billeter, and Assarsson 2012](https://www.cse.chalmers.se/~uffe/clustered_shading_preprint.pdf)), and tiles combined with separate depth bins ([Drobot 2017](https://www.advances.realtimerendering.com/s2017/2017_Sig_Improved_Culling_final.pdf))
+* **Chosen:** tiles and depth bins. Each tile of 32 by 32 pixels, and each of 64 distances from the camera, has one bit for every light. A pixel only looks at lights that are in both sets
+* **Why:** two small lists instead of thousands of clusters, so the CPU fills them in well under 0.1 ms for 250 lights, and lights need no sorting. The result has the same pixels as before
+* **Limits:** a small light that is near in depth to a surface but hidden from it is still evaluated in its tile. Particles look at all lights, but only at their corners
+
+## Area lights
+
+* **Considered:** the most important point of the rectangle ([overview, LearnOpenGL](https://learnopengl.com/Guest-Articles/2022/Area-Lights)), linearly transformed cosines ([Heitz, Dupuy, Hill, and Neubelt 2016](https://www.advances.realtimerendering.com/s2016/s2016_ltc_rnd.pdf)), and their version for stretched reflections ([KT et al. 2022](https://arxiv.org/pdf/2203.11904))
+* **Chosen:** linearly transformed cosines, with our own fit in a table of 32 by 32 entries (`tools/fit_area_lights.py`). The outline is cut at the horizon exactly
+* **Verified:** against adding up the reflection over the rectangle. Reflections differ by less than 5% in most cases, and by up to 35% at flat viewing angles on rough surfaces
+* **Shadows:** the light is multiplied by the visibility from the soft shadow map of a disk with the same area. This is wrong where a part of the light is hidden that matters more than others ([Hill, McGuire, and Heitz 2018](https://www.advances.realtimerendering.com/s2018/s2018_real_time_correct_soft_shadows.pdf))
+* **Limits:** wide soft shadows cost much more than the light itself: 4 ms for a light that covers the screen at 1920x1080 on a GTX 1080, against 0.3 ms. The code for area lights makes the shader slower on integrated GPUs, so scenes without them use another one
+* **Simplified:** the diffuse part uses the direction of the middle for how rough surfaces scatter, which differs by up to 13% right next to a large light. Bounced light treats an area light as a point
 
 ## Shadows
 
@@ -208,3 +224,14 @@ Fewer samples for shadows and half as many reflection rays, a wet street at nigh
 |---|---|---|---|
 | Before | 7.0 | 12.0 | 24.1 |
 | After | 4.4 | 8.5 | 17.9 |
+
+Tiles and depth bins for lights, small point lights without shadows on a floor with 60 boxes at 1920x1080, lighting pass:
+
+| GPU | Lights | Before | After |
+|---|---|---|---|
+| GeForce GTX 1080 | 10 | 0.52 | 0.25 |
+| GeForce GTX 1080 | 100 | 3.29 | 0.49 |
+| GeForce GTX 1080 | 250 | 8.27 | 0.90 |
+| UHD Graphics 770 | 10 | 5.0 | 2.9 |
+| UHD Graphics 770 | 100 | 30 | 4.1 |
+| UHD Graphics 770 | 250 | 71 | 6.6 |

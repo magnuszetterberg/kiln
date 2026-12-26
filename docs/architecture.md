@@ -1,0 +1,69 @@
+# Architecture
+
+For agents that work on Kiln itself. To make a game, read [building-games.md](building-games.md) instead.
+
+## Programs
+
+* `kiln`: every command of an agent
+* `kiln_player`: plays the game next to it, and nothing else. `kiln export` copies it
+* `kiln_tests`: the unit and rendering tests
+
+All three link the static library `kiln`. Code in a folder may use the folders above it in this list, but not those below:
+
+`core` → `platform` → `scene` → `assets` → `ui`, `audio` → `sim` → `render` → `runtime` → `cli`
+
+`ui`, `audio`, and the particles of `sim` only calculate what should be seen and heard. `render` and the mixer make it real.
+
+## One tick
+
+`Simulation::step` advances a game by one fixed tick, in this order:
+
+1. Actions from the project settings find out whether they are down
+2. New scripts run `start`, then all scripts run `update`, in the order of their entities
+3. The UI reacts to the mouse, keys, and gamepads, and calls `on_click`, `on_change`, `on_submit`, and `on_select`
+4. Animations move bones, and call `on_animation_event` and `on_animation_end`
+5. Physics moves bodies, and calls `on_collision`
+6. Particles and sounds follow
+7. Input changes are forgotten, and a requested scene is loaded
+
+Nothing here reads a clock or an unseeded random number, so the same input gives the same game. This is what tests and replays depend on.
+
+## One frame
+
+`extract_render_scene` turns the `World` into a `RenderScene`: plain lists of what can be drawn, without entities or files. `Renderer::render` draws it in these passes, whose names `kiln benchmark` prints:
+
+1. `gbuffer`: color, normals, roughness, depth, and motion of solid surfaces
+2. `shadows`: up to 32 shadow maps
+3. `probes`: a part of the light probes, if there are any
+4. `occlusion` and its blur
+5. `reflections`: rays through what is on the screen
+6. `lighting`: all light on solid surfaces, and fog
+7. See-through surfaces, first drawn into lists for each pixel, then combined
+8. `particles`
+9. `antialiasing`, which also enlarges the picture if `render_scale` is below 1
+10. `bloom`, `tonemap`, and `ui`
+
+The window loop runs ticks at the fixed rate and draws as often as the display wants. Between two ticks, things are drawn between their places.
+
+[rendering-research.md](rendering-research.md) says why each technique was chosen, and what it costs.
+
+## Where to add things
+
+| To add | Change |
+|---|---|
+| A component field | The struct in `scene/components.h` and its line in `components.cpp`. Loading, saving, validation, Lua, and the schema follow |
+| A component | The same, plus the system that uses it, and checks for its files in `scene/project.cpp` |
+| A Lua function | `sim/scripts.cpp`, in the list next to the others. Its text is the documentation |
+| A command | `cli/cli.cpp`, and `runtime/session.cpp` if a running game should have it too |
+| A shader | `render/shaders`, the list in `CMakeLists.txt`, and `render/shaders.h` |
+| A file format | A `StructType`, `kiln validate`, `kiln format`, and `kiln schema` in `cli/cli.cpp`, and `kiln export` |
+
+Then run `scripts/reference.py`, which updates [reference.md](reference.md).
+
+## Rules that are easy to miss
+
+* Entities are handles with a generation. Check `world.alive` before using one from an earlier tick
+* World state lives in components, or in a system that `Simulation::restart` recreates. Statics would leak from one test into the next
+* `RenderScene` must not depend on the GPU, so that `visible` and `pick` work without one
+* Anything that changes the picture over several frames must respect `Renderer::settled` and `start_over`, or captures would differ from run to run
+* Integrated GPUs suffer from large shaders. Measure on one before adding code to `lighting.glsl`

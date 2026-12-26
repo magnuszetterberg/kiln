@@ -101,8 +101,11 @@ def ci():
                 print("\n".join(log.read_text(encoding="utf-8", errors="replace").splitlines()[-40:]))
     if failed:
         return 1
-    # On its own, so that nothing else takes time away from it.
     first = next(iter(compilers))
+    program = BUILD / first / ("kiln.exe" if os.name == "nt" else "kiln")
+    if run([sys.executable, ROOT / "scripts" / "reference.py", program, "--check"]):
+        return 1
+    # On its own, so that nothing else takes time away from it.
     log = logs / "benchmark.log"
     log.write_text("", encoding="utf-8")
     code = benchmark(first, log)

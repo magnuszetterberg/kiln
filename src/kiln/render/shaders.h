@@ -18,6 +18,7 @@ ShaderCode gbuffer_vert();
 ShaderCode gbuffer_frag();
 ShaderCode fullscreen_vert();
 ShaderCode lighting_frag();
+ShaderCode lighting_area_frag();
 ShaderCode present_frag();
 ShaderCode tonemap_frag();
 ShaderCode occlusion_frag();

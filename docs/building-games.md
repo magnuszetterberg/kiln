@@ -69,7 +69,7 @@ kiln send quit
 * `visible` lists what the camera sees with bounds in pixels, and `pick 640 360` names the entity at a pixel, both without an image. `visible` does not notice when something else is in front
 * `lua` runs code with the same functions as scripts, for example `kiln send "lua world.find('door').transform.position"`
 
-`kiln schema` lists all commands.
+[reference.md](reference.md) lists all commands.
 
 ## Scripts
 
@@ -351,14 +351,21 @@ These settings in `project.json` trade looks for speed:
 * `--baseline before.json` keeps the first result, and fails if a later one is more than 25% slower. Do this before and after a change
 * `lighting`, `occlusion`, and `reflections` cost the same everywhere on the screen, so `render_scale` helps. If `simulate` is high, look at the scripts. If `collect` or `render` is high, there are too many separate entities, so use `copies`
 
+## Lights
+
+* `directional` lights such as the sun reach everything. `point` lights shine in all directions, `spot` lights in a cone, and `area` lights from one side of a rectangle, which suits windows, screens, and neon tubes
+* Hundreds of small lights are fine if their `range` is short and `shadows` is false. Only the lights that reach a pixel cost time
+* A light is invisible itself. Put a mesh with an `emissive` material at the same place, with `casts_shadows` set to false
+* An area light with shadows costs about ten times as much as one without. Give shadows only to the most important one
+
 ## Shadows
 
 Every light casts shadows unless its `shadows` is false, and every mesh blocks light unless its `casts_shadows` is false.
 
-* Softness comes from the size of the light: `angle` for directional lights, `radius` for the others
+* Softness comes from the size of the light: `angle` for directional lights, `radius` for point and spot lights, and the rectangle of area lights
 * Set `casts_shadows` to false on a mesh that a light sits inside, such as a lamp
 * If shadows look coarse, lower the directional light's `shadow_distance`
-* There is room for 32 shadow maps. A directional light uses 4, or 5 in a scene with `light_probes`, a point light 6, and a spot light 1, or 6 if `outer_angle` is over 60. Beyond that, the lights farthest from the camera cast no shadows
+* There is room for 32 shadow maps. A directional light uses 4, or 5 in a scene with `light_probes`, a point or area light 6, and a spot light 1, or 6 if `outer_angle` is over 60. Beyond that, the lights farthest from the camera cast no shadows
 
 Creases and contact points also darken by themselves, because they see less of the `environment` light. Set its `occlusion_radius` to about the size of the objects in the scene, or to 0 to turn this off. `kiln capture out.png --target occlusion` shows only this effect.
 

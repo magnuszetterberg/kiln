@@ -1,15 +1,17 @@
-// All light that reaches a surface, for both opaque and see-through ones.
+// The lights of a scene, and light from the sky.
 #include "brdf.glsl"
 #include "shadow_views.glsl"
 
 const uint kDirectional = 0;
 const uint kSpot = 2;
+const uint kArea = 3;
 
 struct Light {
     vec4 position_range;
     vec4 direction_type;
     vec4 color;
     vec4 cone;    // cosines of the inner and outer angle
+    vec4 side;    // of an area light: from the middle to the right edge, and half of its height
     vec4 shadow;  // size of the light, first shadow view, number of shadow views, view for light probes
 };
 layout(set = 0, binding = 3, std430) readonly buffer Lights { Light lights[]; };
@@ -44,6 +46,8 @@ vec3 incoming_light(Light light, vec3 position, out vec3 to_light) {
                                  0.0, 1.0);
         strength *= fade * fade;
     }
+    // An area light looks smaller from the side. This holds from a few times its size away.
+    if (type == kArea) strength *= max(dot(-to_light, light.direction_type.xyz), 0.0);
     return light.color.rgb * strength;
 }
 
@@ -74,73 +78,4 @@ vec3 reflection_direction(vec3 normal, vec3 view, float roughness) {
     const float smoothness = 1.0 - roughness * roughness;
     const float mirror = smoothness * (sqrt(smoothness) + roughness * roughness);
     return mix(normal, reflect(-view, normal), mirror);
-}
-
-Surface make_surface(vec3 color, float metallic, float roughness, vec3 normal) {
-    return Surface(normal, color * (1.0 - metallic), mix(vec3(0.04), color, metallic), roughness);
-}
-
-struct Lit {
-    vec3 diffuse;
-    vec3 specular;
-    vec3 reflectance;  // share of all light that is reflected without entering the surface
-};
-
-// Screen_light is what screen-space reflections found, multiplied by how much of the reflection that
-// is. Surface_normal is without the bumps of a normal map, which do not cast or receive shadows.
-Lit light_surface(Surface surface, vec3 surface_normal, vec3 position, float visibility,
-                  vec4 screen_light, vec2 pixel) {
-    const vec3 view = normalize(frame.camera_position.xyz - position);
-    const float n_dot_v = clamp(dot(surface.normal, view), 1e-4, 1.0);
-    const vec3 specular_share = specular_albedo(surface, n_dot_v);
-    const vec3 specular_scale =
-        multiscatter_scale(surface.f0, specular_albedo_terms(surface.roughness, n_dot_v));
-
-    const vec3 diffuse_share =
-        (1.0 - specular_share) * eon_albedo(surface.diffuse_color, surface.roughness, n_dot_v);
-    // Light probes know which part of the sky is visible, and what covers the rest.
-    const vec3 mirrored = reflection_direction(surface.normal, view, surface.roughness);
-    const ProbeLight nearby =
-        probe_light(position, surface_normal, surface.normal, view, mirrored);
-    const vec3 reflected = sky_light(sky_reflection, mirrored,
-                                     surface.roughness * (frame.sky.z - 1.0)) *
-                               mix(1.0, nearby.sky, nearby.confidence) +
-                           nearby.reflected * nearby.confidence;
-    const vec3 ambient =
-        mix(sky_light(sky_diffuse, surface.normal, 0.0), nearby.diffuse, nearby.confidence);
-    Lit lit;
-    lit.reflectance = specular_share;
-    lit.specular = specular_share *
-                   (screen_light.rgb + reflected * (1.0 - screen_light.a) *
-                                           specular_visibility(visibility, surface.roughness,
-                                                               n_dot_v));
-    lit.diffuse = ambient * diffuse_share *
-                  bounced_visibility(visibility, surface.diffuse_color);
-
-    for (uint i = 0; i < frame.light_count; ++i) {
-        vec3 to_light;
-        vec3 light = incoming_light(lights[i], position, to_light);
-        const float n_dot_l = dot(surface.normal, to_light);
-        if (n_dot_l <= 0.0 || dot(surface_normal, to_light) <= 0.0 || light == vec3(0.0)) continue;
-        const vec4 shadow = lights[i].shadow;
-        if (shadow.z > 0.0) {
-            const bool directional = uint(lights[i].direction_type.w) == kDirectional;
-            const vec3 light_position = lights[i].position_range.xyz;
-            const ShadowReceiver receiver = ShadowReceiver(
-                position, surface_normal, to_light, light_position,
-                directional ? 0.0 : distance(light_position, position), uint(shadow.y),
-                uint(shadow.z));
-            light *= light_visibility(receiver, shadow.x, pixel);
-        }
-        const vec3 half_vector = normalize(to_light + view);
-        const float n_dot_h = clamp(dot(surface.normal, half_vector), 0.0, 1.0);
-        const float l_dot_h = clamp(dot(to_light, half_vector), 0.0, 1.0);
-        const vec3 diffuse = eon_diffuse(surface.diffuse_color, surface.roughness, n_dot_l, n_dot_v,
-                                         dot(to_light, view));
-        light *= n_dot_l;
-        lit.specular += light * specular_scale *
-                        ggx_specular(surface, n_dot_l, n_dot_v, n_dot_h, l_dot_h);
-        lit.diffuse += light * (1.0 - specular_share) * diffuse;
-    }
-    return lit;
 }

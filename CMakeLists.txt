@@ -29,7 +29,7 @@ find_program(KILN_GLSLANG NAMES glslangValidator glslang REQUIRED
     DOC "Shader compiler, from the glslang-tools package or the Vulkan SDK")
 set(KILN_SHADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src/kiln/render/shaders)
 set(KILN_SHADER_HEADERS)
-foreach(shader gbuffer.vert gbuffer.frag gbuffer_cutout.frag fullscreen.vert lighting.frag occlusion.frag
+foreach(shader gbuffer.vert gbuffer.frag gbuffer_cutout.frag fullscreen.vert lighting.frag lighting_area.frag occlusion.frag
         occlusion_blur.frag present.frag temporal.comp reflection_trace.comp reflection_filter.comp
         bloom_shrink.comp deform.comp particle.vert particle.frag bloom_grow.comp probe_blend.comp probe_capture.frag probe_capture.vert
         probe_clear.frag probe_clear.vert probe_relight.comp shadow.vert shadow_cutout.vert shadow_cutout.frag sky_filter.comp sky_project.comp tonemap.frag transparent.frag transparent_resolve.frag ui.vert ui.frag)
@@ -90,6 +90,7 @@ add_library(kiln STATIC
     src/kiln/platform/window.cpp
     src/kiln/render/presenter.cpp
     src/kiln/render/post_effects.cpp
+    src/kiln/render/light_grid.cpp
     src/kiln/render/probes.cpp
     src/kiln/render/render_scene.cpp
     src/kiln/render/renderer.cpp
@@ -151,6 +152,7 @@ add_executable(kiln_tests
     tests/benchmark_test.cpp
     tests/cli_test.cpp
     tests/gpu_device_test.cpp
+    tests/light_grid_test.cpp
     tests/renderer_test.cpp
     tests/scene_test.cpp
     tests/session_test.cpp
@@ -160,7 +162,7 @@ add_executable(kiln_tests
 target_link_libraries(kiln_tests PRIVATE kiln doctest Vulkan::Headers kiln_warnings)
 target_compile_definitions(kiln_tests PRIVATE KILN_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data")
 # One ctest entry per file, so they run in parallel.
-foreach(name assets audio benchmark cli gpu_device scene session simulation ui)
+foreach(name assets audio benchmark cli gpu_device light_grid scene session simulation ui)
     add_test(NAME ${name} COMMAND kiln_tests --source-file=*${name}_test.cpp)
     set_tests_properties(${name} PROPERTIES TIMEOUT 120 FAIL_REGULAR_EXPRESSION "test cases: +0 ")
 endforeach()

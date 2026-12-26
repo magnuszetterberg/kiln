@@ -1203,3 +1203,57 @@ TEST_CASE_FIXTURE(Fixture, "a renderer that starts over shows nothing of the pic
     }
     CHECK(difference == 0.0f);
 }
+
+TEST_CASE_FIXTURE(Fixture,
+                  "an area light is like a spot light from afar, and like its parts up close") {
+    scene.instances.push_back({glm::mat4(1.0f), kSphere, 0});
+    scene.materials[0].roughness = 0.4f;
+    const auto shine = [&](glm::vec3 position, glm::vec2 size, float intensity) {
+        kiln::Light light;
+        light.type = kiln::LightType::kArea;
+        light.shadows = false;
+        light.range = 10000.0f;
+        light.width = size.x;
+        light.height = size.y;
+        light.intensity = intensity;
+        scene.lights.push_back({light, position, glm::vec3(0, 0, -1)});
+    };
+    const auto difference = [&](const kiln::FloatImage& a, const kiln::FloatImage& b) {
+        float largest = 0.0f;
+        float brightest = 0.0f;
+        for (size_t i = 0; i < a.values.size(); i += 4) {
+            largest = std::max(largest, std::abs(a.values[i] - b.values[i]));
+            brightest = std::max(brightest, a.values[i]);
+        }
+        CHECK(brightest > 0.01f);
+        return largest / brightest;
+    };
+    shine({0, 0, 30}, {1, 1}, 1000);
+    const kiln::FloatImage area = draw("hdr");
+    scene.lights[0].light.type = kiln::LightType::kPoint;
+    CHECK(difference(draw("hdr"), area) < 0.05f);
+
+    // Rough surfaces scatter light from the whole rectangle as if it came from its middle, which is
+    // not exact. Reflections are.
+    for (const auto& [metallic, tolerance] : {std::pair(0.0f, 0.15f), std::pair(1.0f, 0.005f)}) {
+        scene.materials[0].metallic = metallic;
+        scene.lights.clear();
+        shine({0.5f, 0.5f, 1.5f}, {2, 1}, 8);
+        const kiln::FloatImage whole = draw("hdr");
+        scene.lights.clear();
+        for (int i = 0; i < 8; ++i) {
+            const glm::vec2 offset(0.5f * static_cast<float>(i % 4) - 0.75f,
+                                   0.5f * static_cast<float>(i / 4) - 0.25f);
+            shine({0.5f + offset.x, 0.5f + offset.y, 1.5f}, {0.5f, 0.5f}, 1);
+        }
+        CHECK(difference(whole, draw("hdr")) < tolerance);
+    }
+
+    // Nothing shines out of its back.
+    scene.lights.clear();
+    shine({0, 0, -2}, {2, 2}, 100);
+    const kiln::FloatImage behind = draw("hdr");
+    CHECK(*std::max_element(behind.values.begin(), behind.values.begin() + 4 * kSize * kCenter) <=
+          1.0f);
+    CHECK(behind.at(kCenter, kCenter, 0) == 0.0f);
+}

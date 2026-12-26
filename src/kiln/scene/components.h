@@ -80,7 +80,7 @@ struct BoneAttachment {
     std::string bone;
 };
 
-enum class LightType { kDirectional, kPoint, kSpot };
+enum class LightType { kDirectional, kPoint, kSpot, kArea };
 
 struct Light {
     LightType type = LightType::kDirectional;
@@ -92,6 +92,8 @@ struct Light {
     bool shadows = true;
     float angle = 0.5f;
     float radius = 0.05f;
+    float width = 1.0f;
+    float height = 1.0f;
     float shadow_distance = 100.0f;
 };
 

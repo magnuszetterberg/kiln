@@ -59,16 +59,18 @@ std::vector<ComponentType> make_component_types() {
                    "Hides it farther from the camera than this. 0 always shows it", {.min = 0.0f})
             .build()));
     types.push_back(component<Light>(
-        StructBuilder<Light>("light",
-                             "Lights the scene. Directional and spot lights shine along -Z")
-            .choice(&Light::type, "type", {"directional", "point", "spot"}, "Kind of light")
+        StructBuilder<Light>("light", "Lights the scene. All but point lights shine along -Z")
+            .choice(&Light::type, "type", {"directional", "point", "spot", "area"},
+                    "Kind of light. An area light is a glowing rectangle, such as a window or a "
+                    "screen, and shines from one side")
             .field(&Light::color, "color", "Linear RGB color, each 0 to 1",
                    {.min = 0.0f, .max = 1.0f})
             .field(&Light::intensity, "intensity",
-                   "Brightness: lux for directional lights, candela for point and spot lights",
+                   "Brightness: lux for directional lights, candela for the others. For an area "
+                   "light, this is straight ahead, whatever its size",
                    {.min = 0.0f})
-            .field(&Light::range, "range", "Distance in meters where point and spot lights end",
-                   {.min = 0.001f})
+            .field(&Light::range, "range",
+                   "Distance in meters where all but directional lights end", {.min = 0.001f})
             .field(&Light::inner_angle, "inner_angle",
                    "Spot light: degrees from the center to where it starts to fade",
                    {.min = 0.0f, .max = 89.0f})
@@ -83,6 +85,10 @@ std::vector<ComponentType> make_component_types() {
             .field(&Light::radius, "radius",
                    "Point and spot light: size of the glowing part in meters. Larger is softer",
                    {.min = 0.0f})
+            .field(&Light::width, "width", "Area light: size along its X axis in meters",
+                   {.min = 0.001f})
+            .field(&Light::height, "height", "Area light: size along its Y axis in meters",
+                   {.min = 0.001f})
             .field(
                 &Light::shadow_distance, "shadow_distance",
                 "Directional light: how far from the camera shadows reach, in meters. Shorter is "

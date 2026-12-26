@@ -1,0 +1,639 @@
+# Reference
+
+Written by `scripts/reference.py` from `kiln schema`. Do not edit. For how to use all of this, see [building-games.md](building-games.md).
+
+## Commands
+
+Every command accepts `--project <folder>`, which is the current folder by default, and `--json`.
+
+### `kiln new`
+
+`kiln new <folder>`
+
+Create a project with a small example scene.
+
+### `kiln validate`
+
+`kiln validate`
+
+Check every file of the project.
+
+### `kiln inspect`
+
+`kiln inspect [scene|mesh file|sound file] [entity] [component]`
+
+List entities, or print one entity or component. Uses the main scene by default. Given a mesh file instead, print its size, triangles, and materials. Given a sound file, print its length and loudness.
+
+### `kiln capture`
+
+`kiln capture <file.png|file.exr> [scene] [--target <name>] [--size <WxH>] [--gpu <name>]`
+
+Render a scene without a window. Targets: final, hdr, albedo, normal, occlusion, depth.
+
+### `kiln run`
+
+`kiln run [scene] [--headless] [--listen] [--frames <n>] [--input <file>] [--seed <n>] [--inspect <entity>] [--ui] [--sounds] [--record <file.wav>] [--capture <file>] [--target <name>] [--size <WxH>] [--gpu <name>]`
+
+Play a scene in a window until it is closed. With --headless, simulate --frames ticks (default 60) without a window as fast as possible. --input names a file with lines like "30 press left", "40 mouse 640 360", or "50 click play_button". Afterwards, --inspect prints an entity, --ui lists visible UI with text and bounds, --sounds lists sounds with their state and volume, and --capture saves an image. --record saves everything that was heard. With --listen, the game takes commands from `kiln send`, and changed scenes, prefabs, and scripts are loaded while it runs. Together with --headless, it stands still between commands.
+
+### `kiln send`
+
+`kiln send [command]...`
+
+Give commands to a game that was started with --listen. Put each in quotes, for example kiln send "step 60" "show player". Without any, reads one per line from standard input.
+
+| Command to a running game | Meaning |
+|---|---|
+| `step [ticks]` | Advance the game, by 1 tick if there is no number |
+| `until <Lua expression>` | Advance until this is true, for example until shared.score > 10. Gives up after 3600 ticks |
+| `press <key>` | Hold a key or button. release <key> lets go |
+| `release <key>` | Let go of a key or button |
+| `tap <key>` | Press a key for one tick, which starts with the next step |
+| `axis <name> <value>` | Move a stick or trigger, from -1 to 1 |
+| `mouse <x> <y>` | Move the mouse |
+| `type <text>` | Type into the text_input that was clicked |
+| `click <button entity>` | Click a button of the UI in the next step |
+| `list` | All entities with the names of their components |
+| `show <entity> [component]` | Current values of an entity |
+| `lua <code>` | Run Lua that can use everything scripts can, and print the result. For example lua world.find("car").transform.position |
+| `ui` | Visible UI with text and bounds |
+| `sounds` | Sounds with their state and volume |
+| `visible` | Entities in front of the camera, nearest first, with their distance and their bounds on the screen as [x, y, width, height] |
+| `pick <x> <y>` | The entity at a pixel, and where in the world that is |
+| `capture <file> [target] [WxH]` | Save a picture |
+| `pause` | Let a game in a window stand still, so that step works |
+| `resume` | Go on after pause. After a mistake in a script, correcting the file is enough |
+| `reset [scene]` | Start again from tick 0, with this scene or the first one |
+| `quit` | End the game |
+
+### `kiln benchmark`
+
+`kiln benchmark [scene] [--frames <n>] [--input <file>] [--size <WxH>] [--gpu <name>] [--budget <ms>] [--baseline <file>] [--threshold <percent>]`
+
+Play a scene without a window and measure the milliseconds that its frames cost, by default over 300 frames. Fails if the slowest 5% are over --budget, on the CPU or the GPU. --baseline keeps the first result in a file, and fails if later ones are slower by more than --threshold, which is 25 by default.
+
+### `kiln test`
+
+`kiln test [name]`
+
+Run the test_* functions in every .test.lua file, or only those whose name contains the given text.
+
+### `kiln format`
+
+`kiln format <file>...`
+
+Rewrite files in Kiln's canonical layout.
+
+### `kiln export`
+
+`kiln export <folder> [--player <file>]`
+
+Make a folder that can be given to players: a program with the name of the game, and the files that it needs. It works on the platform where Kiln was built. For another one, name the kiln_player program that was built there.
+
+### `kiln schema`
+
+`kiln schema`
+
+Print all components, file formats, and commands as JSON.
+
+### `kiln batch`
+
+`kiln batch`
+
+Run one command per line from standard input.
+
+## Components
+
+### `transform`
+
+Place in the world, relative to the parent. Y is up, -Z is forward, units are meters
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `position` | \[x, y, z] | `[0, 0, 0]` | Position in meters |
+| `rotation` | \[x, y, z] | `[0, 0, 0]` | Rotation in degrees around X, then Y, then Z |
+| `scale` | \[x, y, z] | `[1, 1, 1]` | Scale factor per axis |
+
+### `camera`
+
+Renders the scene, looking along -Z
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `fov` | number, 1 to 179 | `60` | Vertical field of view in degrees |
+| `near` | number, at least 0.001 | `0.1` | Closest visible distance in meters |
+| `far` | number, at least 0.01 | `1000` | Farthest visible distance in meters |
+| `exposure` | number, -20 to 20 | `0` | Brightness in stops: 1 doubles it, -1 halves it |
+| `bloom` | number, 0 to 1 | `0.04` | Share of the light that glows around bright things |
+
+### `mesh`
+
+Draws a mesh at the entity's transform
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `source` | string | required | cube, sphere, plane, or the path of a .glb, .gltf, .fbx, or .obj file |
+| `material` | string | `""` | Path of a .material.json file. Empty uses the materials in the mesh file |
+| `casts_shadows` | bool | `true` | Whether it blocks light |
+| `rig` | string | `""` | Path of a .rig.json file with bones, for a mesh file without a skeleton. An animator moves them |
+| `copies` | string | `""` | Path of a .copies.json file. Shows the mesh at each of its places instead, relative to the entity. A collider is repeated too. Much faster than an entity for each |
+| `min_distance` | number, at least 0 | `0` | Hides it closer to the camera than this, in meters. With max_distance on another entity, a simpler mesh can take over far away |
+| `max_distance` | number, at least 0 | `0` | Hides it farther from the camera than this. 0 always shows it |
+
+### `light`
+
+Lights the scene. All but point lights shine along -Z
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `type` | `directional`, `point`, `spot`, `area` | `"directional"` | Kind of light. An area light is a glowing rectangle, such as a window or a screen, and shines from one side |
+| `color` | \[x, y, z], 0 to 1 | `[1, 1, 1]` | Linear RGB color, each 0 to 1 |
+| `intensity` | number, at least 0 | `1` | Brightness: lux for directional lights, candela for the others. For an area light, this is straight ahead, whatever its size |
+| `range` | number, at least 0.001 | `10` | Distance in meters where all but directional lights end |
+| `inner_angle` | number, 0 to 89 | `20` | Spot light: degrees from the center to where it starts to fade |
+| `outer_angle` | number, 0.1 to 89 | `30` | Spot light: degrees from the center to where it ends |
+| `shadows` | bool | `true` | Whether objects block this light |
+| `angle` | number, 0 to 20 | `0.5` | Directional light: how wide it looks in the sky, in degrees. The sun is 0.5. Larger is softer |
+| `radius` | number, at least 0 | `0.05` | Point and spot light: size of the glowing part in meters. Larger is softer |
+| `width` | number, at least 0.001 | `1` | Area light: size along its X axis in meters |
+| `height` | number, at least 0.001 | `1` | Area light: size along its Y axis in meters |
+| `shadow_distance` | number, at least 1 | `100` | Directional light: how far from the camera shadows reach, in meters. Shorter is sharper |
+
+### `environment`
+
+Light from every direction, also shown as the background
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `color` | \[x, y, z], 0 to 1 | `[1, 1, 1]` | Linear RGB color, each 0 to 1 |
+| `intensity` | number, at least 0 | `1` | Brightness in nits |
+| `occlusion_radius` | number, at least 0 | `1` | Surfaces closer than this many meters darken each other. 0 turns this off |
+| `image` | string | `""` | Path of an .hdr panorama, such as those from polyhaven.com. Multiplied by color and intensity. Its middle is toward -Z |
+| `rotation` | number | `0` | Turns the image around the vertical axis, in degrees |
+| `sun` | bool | `true` | If the image shows a sun, replace it with a directional light, so that it casts shadows |
+| `sun_shadow_distance` | number, at least 1 | `100` | How far from the camera the sun's shadows reach, in meters |
+
+### `light_probes`
+
+A box in which light bounces between surfaces, and the sky only lights what it can reach. Centered on the entity. Only the first one in a scene is used
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `size` | \[x, y, z], at least 0 | `[20, 5, 20]` | Full size of the box in meters |
+| `spacing` | number, at least 0.1 | `1` | Meters between probes. Made larger if the box would need more than 4096 |
+
+### `fog`
+
+Fog in the whole scene, lit by the environment and directional lights. Only the first one in a scene is used
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `color` | \[x, y, z], 0 to 1 | `[1, 1, 1]` | Tint, each 0 to 1 |
+| `density` | number, at least 0 | `0` | How much light is lost per meter. Things vanish at about 4 / density meters |
+| `height` | number | `0` | Meters above the entity where the density holds. Below it is thicker |
+| `falloff` | number, at least 0 | `0` | How fast fog gets thinner with height. At 1 / falloff meters above height, 37% is left. 0 is the same everywhere |
+
+### `collider`
+
+Physical shape, scaled by the transform. Does not move unless the entity also has a rigid_body
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `shape` | `box`, `sphere`, `capsule`, `mesh`, `hull` | `"box"` | mesh: every triangle of a mesh, for things that never move. hull: the shape that a mesh has when wrapped tightly, which can move |
+| `size` | \[x, y, z], at least 0 | `[1, 1, 1]` | Box: full size in meters |
+| `radius` | number, at least 0.001 | `0.5` | Sphere and capsule: radius in meters |
+| `height` | number, at least 0.001 | `2` | Capsule: full height in meters, along Y |
+| `source` | string | `""` | Mesh and hull: a mesh as in the mesh component. Empty uses that of this entity |
+| `friction` | number, at least 0 | `0.5` | 0 slides freely, 1 grips |
+| `bounce` | number, 0 to 1 | `0` | 0 does not bounce, 1 keeps all speed |
+| `sensor` | bool | `false` | Reports collisions without blocking anything |
+
+### `rigid_body`
+
+Makes an entity with a collider move
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `type` | `dynamic`, `kinematic`, `static` | `"dynamic"` | dynamic: moved by forces. kinematic: moved by scripts, pushes others |
+| `mass` | number, at least 0.001 | `1` | Mass in kilograms |
+| `gravity` | number | `1` | How strongly gravity pulls: 0 floats |
+| `lock_rotation` | bool | `false` | Keeps the body from turning |
+| `damping` | number, at least 0 | `0.05` | Share of its speed that it loses per second |
+| `angular_damping` | number, at least 0 | `0.05` | Share of its turning speed that it loses per second |
+| `center_of_mass` | \[x, y, z] | `[0, 0, 0]` | Moves the balance point, in meters. Lower keeps cars from tipping over |
+
+### `animator`
+
+Moves the bones of the entity's mesh. Changing the animation fades to the new one
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `animation` | string | `""` | Path of an .animation.json file, or "#Name" for one inside the entity's own mesh file, or "meshes/other.glb#Name" |
+| `speed` | number, at least 0 | `1` | 1 is as fast as it was made |
+| `fade` | number, at least 0 | `0.15` | Seconds that a change to another animation takes |
+| `once` | bool | `false` | Stops at the end, even if the animation is a loop |
+| `blend_animation` | string | `""` | Second animation that is mixed in, step by step with the first. For example running, to go with walking |
+| `blend` | number, 0 to 1 | `0` | 0 shows only the first animation, 1 only the second |
+
+### `particles`
+
+Many small pictures for smoke, dust, sparks, rain, and leaves. They start at the entity and fly along its -Z
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `look` | `smoke`, `spark`, `image` | `"smoke"` | smoke: soft clouds that light and shadows fall on. spark: small bright dots, or streaks with stretch. image: a picture of your own |
+| `image` | string | `""` | Image: path of a .png file. What is see-through in it stays see-through |
+| `emitting` | bool | `true` | Whether new ones keep coming. Without it, only entity:emit(count) makes some |
+| `rate` | number, 0 to 5000 | `20` | New particles per second |
+| `life` | number, 0.01 to 60 | `1` | Seconds until they are gone, on average |
+| `speed` | number | `1` | Meters per second at the start, on average |
+| `spread` | number, 0 to 180 | `25` | How far they fly away from the direction of the entity, in degrees. 180 is everywhere |
+| `radius` | number, at least 0 | `0` | They start anywhere in a ball of this size |
+| `inherit` | number | `0` | Share of the entity's own movement that they start with |
+| `gravity` | number | `0` | 1 falls like a stone. Negative rises, like hot smoke |
+| `drag` | number, at least 0 | `0` | How quickly air slows them down |
+| `size` | number, at least 0 | `0.3` | Width in meters at the start |
+| `end_size` | number, at least 0 | `1` | Width in meters at the end |
+| `stretch` | number, at least 0 | `0` | Makes streaks as long as they fly in this many seconds |
+| `color` | \[x, y, z], at least 0 | `[1, 1, 1]` | Linear RGB color at the start |
+| `end_color` | \[x, y, z], at least 0 | `[1, 1, 1]` | Linear RGB color at the end |
+| `opacity` | number, 0 to 1 | `0.5` | How much they hide, at most |
+| `glow` | number, at least 0 | `0` | Light they give off, as a multiple of the color. For fire and sparks |
+
+### `bone_attachment`
+
+Keeps the entity at a bone of its parent, for example a weapon in a hand. Put children below it to place them
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `bone` | string | required | Name of the bone |
+
+### `vehicle`
+
+Drives a dynamic rigid_body on the entities below it that have a wheel. Set the controls from scripts. Forward is -Z
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `throttle` | number, -1 to 1 | `0` | 1 is full speed ahead. Negative brakes first, and then drives backward |
+| `steer` | number, -1 to 1 | `0` | -1 is left, 1 is right |
+| `brake` | number, 0 to 1 | `0` | Brake pedal |
+| `handbrake` | number, 0 to 1 | `0` | Handbrake |
+| `engine_torque` | number, at least 0 | `500` | Strength of the engine in newton-meters |
+| `max_rpm` | number, at least 1500 | `7000` | Highest speed of the engine in turns per minute |
+| `gear_ratio` | number, at least 0.1 | `3.42` | Turns of the gearbox for one turn of a wheel. Higher pulls away harder, lower goes faster |
+| `shift_seconds` | number, at least 0 | `0.15` | How long changing gears takes |
+| `anti_roll` | number, at least 0 | `1000` | How strongly left and right wheels hold each other level, in newtons per meter |
+
+### `wheel`
+
+A wheel of the vehicle that is its parent. Physics moves and turns the entity. Its axle is along X, and its position is where it is at rest
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `radius` | number, at least 0.01 | `0.35` | Radius in meters |
+| `width` | number, at least 0.01 | `0.25` | Width in meters |
+| `max_steer` | number, 0 to 90 | `0` | How far it steers, in degrees |
+| `driven` | bool | `false` | Whether the engine turns it |
+| `brake_torque` | number, at least 0 | `1500` | Strength of the brake in newton-meters |
+| `handbrake_torque` | number, at least 0 | `0` | Strength of the handbrake in newton-meters |
+| `travel` | number, at least 0.01 | `0.3` | How far the suspension moves, in meters |
+| `stiffness` | number, at least 0.1 | `1.8` | Swings of the suspension per second. 1 is soft, 3 is hard |
+| `damping` | number, at least 0 | `0.6` | 0 keeps swinging, 1 stops at once |
+| `grip` | number, at least 0 | `1` | Friction of the tire. Combined with the friction of the ground |
+
+### `audio_source`
+
+Plays a sound. Control it from scripts with the audio functions
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `clip` | string | required | Path of a .wav, .ogg, .mp3, or .flac file. A change is heard the next time it plays |
+| `volume` | number, 0 to 10 | `1` | 1 is as loud as the file, 0 is silent |
+| `pitch` | number, 0.05 to 20 | `1` | Speed: 2 is twice as fast and an octave higher |
+| `loop` | bool | `false` | Start again at the end, without a gap |
+| `play_on_start` | bool | `true` | Play as soon as the entity exists, instead of waiting for audio.play |
+| `group` | string | `""` | Name from audio_groups in project.json, whose volume also applies |
+| `spatial` | bool | `false` | Comes from the entity's position: quieter with distance, and from its side |
+| `min_distance` | number, at least 0.001 | `1` | Spatial: full volume within this many meters. Halves with every doubling of it |
+| `max_distance` | number, at least 0.001 | `50` | Spatial: silent beyond this many meters |
+
+### `audio_listener`
+
+Where spatial sounds are heard from. Without one, that is the camera
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `volume` | number, 0 to 10 | `1` | Volume of the whole game |
+
+### `script`
+
+Runs a Lua script for this entity
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `source` | string | required | Path of a .lua file |
+
+### `ui`
+
+A rectangle on the screen, inside the parent's ui if it has one. Sizes are pixels at the project's width and height, and scale with the window
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `anchor` | `top_left`, `top`, `top_right`, `left`, `center`, `right`, `bottom_left`, `bottom`, `bottom_right` | `"top_left"` | Point of the parent that the same point of this element is placed on |
+| `x` | number | `0` | Moves right from the anchor |
+| `y` | number | `0` | Moves down from the anchor |
+| `width` | number, at least 0 | `0` | 0 fits the content. Text wraps at this width |
+| `height` | number, at least 0 | `0` | 0 fits the content |
+| `fill_x` | bool | `false` | Take the parent's full width |
+| `fill_y` | bool | `false` | Take the parent's full height |
+| `stack` | `none`, `row`, `column` | `"none"` | Place children one after another instead of by their anchors |
+| `gap` | number, at least 0 | `0` | Space between stacked children |
+| `padding` | number, at least 0 | `0` | Space between the edge and the content |
+| `color` | \[x, y, z], 0 to 1 | `[0, 0, 0]` | Linear RGB background color, each 0 to 1 |
+| `opacity` | number, 0 to 1 | `0` | Background opacity: 0 shows no background |
+| `corner_radius` | number, at least 0 | `0` | Rounds the corners |
+| `follow` | bool | `false` | Place this over the parent, an entity in the 3D world, instead of at a fixed place on the screen. Hidden while the parent is behind the camera |
+| `visible` | bool | `true` | false hides this element and its children |
+
+### `image`
+
+A picture that fills the entity's ui rectangle
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `source` | string | required | Path of a .png or other image |
+| `color` | \[x, y, z], 0 to 1 | `[1, 1, 1]` | Linear RGB tint |
+| `opacity` | number, 0 to 1 | `1` | Lower it to fade the picture out |
+| `rotation` | number | `0` | Turns it clockwise around its middle, in degrees |
+
+### `text`
+
+Text inside the entity's ui rectangle
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `value` | string | `""` | The text. Use \n for a new line |
+| `size` | number, 1 to 512 | `24` | Font size in pixels |
+| `color` | \[x, y, z], 0 to 1 | `[1, 1, 1]` | Linear RGB color, each 0 to 1 |
+| `bold` | bool | `false` | Use the bold font |
+| `font` | string | `""` | Path of a .ttf or .otf file to use instead |
+| `opacity` | number, 0 to 1 | `1` | Lower it to fade the text out |
+| `shadow` | number, 0 to 1 | `0` | Opacity of a dark copy behind the text, to read it on any background |
+| `align` | `left`, `center`, `right` | `"left"` | Horizontal alignment |
+
+### `button`
+
+Makes the entity's ui clickable. Calls on_click(button) in its script, or in the nearest parent's script that has that function
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `hover_color` | \[x, y, z], 0 to 1 | `[0.25, 0.25, 0.25]` | Background while the mouse is over it, or while it is selected |
+| `pressed_color` | \[x, y, z], 0 to 1 | `[0.1, 0.1, 0.1]` | Background while it is held down |
+| `enabled` | bool | `true` | false ignores clicks |
+| `selected` | bool | `false` | Whether enter and a gamepad's A click this one first. Arrow keys, the directional pad, and the left stick select another one |
+
+### `slider`
+
+A knob on a line inside the entity's ui rectangle, which the mouse drags, and left and right move while it is selected. Calls on_change(element), found like on_click
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `value` | number | `0` | Where the knob is |
+| `min` | number | `0` | Value at the left end |
+| `max` | number | `1` | Value at the right end |
+| `step` | number, at least 0 | `0` | Allows only values this far apart. 0 allows all |
+| `track_color` | \[x, y, z], 0 to 1 | `[0.05, 0.05, 0.05]` | Linear RGB color of the line |
+| `fill_color` | \[x, y, z], 0 to 1 | `[0.1, 0.35, 0.9]` | Color of the line left of the knob |
+| `knob_color` | \[x, y, z], 0 to 1 | `[0.9, 0.9, 0.9]` | Color of the knob |
+
+### `toggle`
+
+A switch that fills the entity's ui rectangle. Calls on_change(element), found like on_click
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `on` | bool | `false` | Whether it is switched on |
+| `off_color` | \[x, y, z], 0 to 1 | `[0.05, 0.05, 0.05]` | Linear RGB background color while it is off |
+| `on_color` | \[x, y, z], 0 to 1 | `[0.1, 0.35, 0.9]` | Background color while it is on |
+| `knob_color` | \[x, y, z], 0 to 1 | `[0.9, 0.9, 0.9]` | Color of the knob |
+
+### `text_input`
+
+Lets the player change the entity's text, after a click or enter. Calls on_change(element) for every change and on_submit(element) for enter, found like on_click
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `placeholder` | string | `""` | Shown while there is no text |
+| `max_length` | int, 1 to 10000 | `100` | Most characters that fit |
+
+### `scroll`
+
+Cuts off the children outside the entity's ui rectangle, which needs a height, and lets the mouse wheel move them
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `offset` | number, at least 0 | `0` | How far down it is, in pixels |
+| `bar_color` | \[x, y, z], 0 to 1 | `[0.5, 0.5, 0.5]` | Linear RGB color of the bar that shows the position |
+
+## Files
+
+### `project`
+
+Project settings, stored in project.json
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `name` | string | required | Name of the game |
+| `main_scene` | string | required | Path of the scene the game starts with |
+| `width` | int, 1 to 16384 | `1280` | Window width in pixels |
+| `height` | int, 1 to 16384 | `720` | Window height in pixels |
+| `tick_rate` | int, 1 to 1000 | `60` | Fixed simulation steps per second |
+| `antialiasing` | bool | `true` | Smooth edges and noise by adding up frames |
+| `screen_reflections` | bool | `true` | Smooth surfaces reflect what is on the screen. Needs antialiasing |
+| `render_scale` | number, 0.25 to 1 | `1` | Draw at this share of the window's width and height, then enlarge. 0.67 is about twice as fast as 1 |
+| `audio_groups` | {name: number}, 0 to 10 | `{}` | Volume of each group of sounds, for example {"music": 0.5, "effects": 1} |
+| `actions` | {name: \[string]} | `{}` | Names for things the player can do, each with the keys, buttons, and axes that do it. A - in front turns the value around, for example {"jump": ["space", "pad1_a"], "steer": ["pad1_left_x", "d", "-a"]} |
+
+### `scene`
+
+Entities by unique name, stored in a .scene.json file
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `entities` | object | required | Each entity is an object of components, plus an optional "parent" name. With "prefab": "file.prefab.json", it starts as a copy of that file's entities, and its components only list what is different |
+
+### `prefab`
+
+Entities to copy into scenes, stored in a .prefab.json file. Same layout as a scene, but only one entity has no parent. That one gets the name of the copy, and the others become "copy/name"
+
+### `copies`
+
+Places for a mesh, stored in a .copies.json file and used by "copies" of mesh
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `copies` | array | required | One [x, y, z, turn, size] for each copy, in the space of the entity. Turn is in degrees around Y. Turn and size may be left out |
+
+### `material`
+
+Surface appearance, stored in a .material.json file
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `base_color` | \[x, y, z], 0 to 1 | `[0.8, 0.8, 0.8]` | Linear RGB color, each 0 to 1 |
+| `metallic` | number, 0 to 1 | `0` | 0 for non-metals, 1 for metals |
+| `roughness` | number, 0 to 1 | `0.5` | 0 is mirror-smooth, 1 is fully rough |
+| `emissive` | \[x, y, z], at least 0 | `[0, 0, 0]` | Linear RGB light given off; may exceed 1 |
+| `base_color_texture` | string | `""` | Path of an image, multiplied by base_color. Set that to [1, 1, 1] to see the image as it is |
+| `metallic_roughness_texture` | string | `""` | Path of an image whose green is multiplied by roughness, and blue by metallic |
+| `normal_texture` | string | `""` | Path of a normal map. Green points up in the image, as in glTF and OpenGL |
+| `emissive_texture` | string | `""` | Path of an image, multiplied by emissive |
+| `normal_strength` | number, at least 0 | `1` | How deep the normal map looks |
+| `tiling` | number, at least 0.001 | `1` | How many times the images repeat |
+| `transparency` | `none`, `cutout`, `fade`, `glass` | `"none"` | cutout: hides parts below cutoff, for leaves and fences. fade: everything gets fainter with opacity. glass: like fade, but reflections stay |
+| `opacity` | number, 0 to 1 | `1` | 0 is invisible, 1 is solid. Multiplied by the alpha of base_color_texture |
+| `cutoff` | number, 0 to 1 | `0.5` | Cutout: parts with less opacity than this are gone |
+| `double_sided` | bool | `false` | Shows the back of surfaces too, for thin things such as leaves |
+| `layers` | \[string] | `[]` | Up to 4 other material files to blend, such as grass, gravel, and rock. Their own tiling applies, and the color of this material tints the result |
+| `layer_weights` | string | `""` | Path of an image that covers the mesh once. Red shows the first layer, green the second, blue the third, and alpha the fourth |
+| `waves` | number, 0 to 2 | `0` | Moves like water: 0.05 for a pond, 0.2 for a lake, 0.5 for the sea. The waves change how light falls on the surface, but not its shape |
+| `wave_length` | number, at least 0.01 | `12` | Size of the largest waves in meters |
+
+### `terrain`
+
+A landscape, stored in a .terrain.json file. Use it as the source of a mesh, and give the mesh a material. Its images cover the landscape once, with the top toward -Z
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `heights` | string | required | Path of a square gray .png. White is high. 16 bits per pixel avoid steps, and 65, 129, 257, 513, 1025, 2049, or 4097 pixels fit best |
+| `size` | \[x, y, z], at least 0.001 | `[1000, 100, 1000]` | Size in meters. Y is the height of white above black, which is at 0. The middle is at 0 in X and Z |
+
+### `rig_bone`
+
+One entry of "bones" in a .rig.json file, by bone name
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `parent` | string | `""` | Bone that it hangs on. Empty for the first bone |
+| `position` | \[x, y, z] | required | Its joint, around which it turns, in the space of the mesh |
+| `tail` | \[x, y, z] | `[0, 0, 0]` | Its other end. Without it, the joint of its first child |
+| `radius` | number, at least 0.001 | `0.1` | About half the thickness of the mesh there. Each vertex follows the bones that are nearest, counted in radii |
+
+### `animation`
+
+Movement of bones, stored in a .animation.json file. "poses" has, by time in seconds, the bones that reach a certain rotation at that time: {"0.2": {"arm": [0, 0, 90]}}. "events" has names by time, which are passed to on_animation_event
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `length` | number, at least 0.01 | `1` | Seconds |
+| `loop` | bool | `true` | Whether it starts again at its end. Give the last pose the same values as the first |
+| `smooth` | bool | `true` | Speeds up and slows down between poses. False moves at an even speed |
+
+### `animation_bone`
+
+One bone in a pose of an animation. An array of three numbers is short for only a rotation
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `rotation` | \[x, y, z] | `[0, 0, 0]` | Degrees around X, Y, and Z, compared to how the mesh was made |
+| `position` | \[x, y, z] | `[0, 0, 0]` | Meters away from where the mesh was made |
+
+## Scripts
+
+Lua 5.5. A script is attached with the script component, and its global variables belong to that entity.
+
+| Function that a script can have | Meaning |
+|---|---|
+| `start()` | Called once, before the first update |
+| `update(dt)` | Called every tick, before physics. dt is in seconds |
+| `on_collision(other, point, speed)` | Called when this entity's collider starts touching another. Speed is how hard they hit each other, in meters per second |
+| `on_animation_event(name)` | Called when this entity's animation passes one of its events |
+| `on_animation_end(animation)` | Called when this entity's animation reached its end, and does not repeat |
+| `on_click(button)` | Called when this entity's button is clicked, or a button below it whose own script does not handle clicks |
+| `on_change(element)` | Called when the player has changed a slider, toggle, or text_input. Found like on_click |
+| `on_submit(element)` | Called when the player presses enter in a text_input |
+| `on_select(element)` | Called when the mouse, keys, or a gamepad reach an element that can be clicked |
+
+| Value | Meaning |
+|---|---|
+| `entity` | The entity this script belongs to |
+| `entity.<component>.<field>` | Read or assign any component field, for example entity.transform.position. entity.<component> is nil if the entity does not have it |
+| `entity.name, entity.parent, entity.alive, entity.world_position` | Only parent can be assigned |
+| `time.tick, time.dt, time.seconds` | Current tick, tick length, and simulated time |
+| `shared` | A table that all scripts can use to share data |
+
+| Function to call | Meaning |
+|---|---|
+| `log(...)` | Print values |
+| `vec3(x, y, z) -> vec3` | Create a vector. Has x, y, z, the operators + - * / ==, and the methods length(), normalized(), dot(v), and cross(v). Cannot be changed after creation |
+| `world.find(name) -> entity or nil` | Find an entity by name |
+| `world.spawn(name, {component = {fields}}) -> entity` | Create an entity. The name must be unused. With prefab = "file.prefab.json" among the components, it starts as a copy of that file, and the others only list what is different. parent can be an entity or its name |
+| `world.load_scene(path)` | At the end of this tick, replace all entities by those of another scene. The shared table keeps its values |
+| `world.quit()` | End the game after this tick, and close its window |
+| `input.mouse() -> x, y` | Mouse position in screen pixels from the top left corner |
+| `input.down(name) -> bool` | Whether a key, button, or action is held |
+| `input.pressed(name) -> bool` | Whether it went down this tick |
+| `input.released(name) -> bool` | Whether it went up this tick |
+| `input.value(name) -> number` | Position of an axis or action from -1 to 1. Right and up are positive, and triggers go from 0 to 1. Keys are 0 or 1 |
+| `input.typing() -> bool` | Whether the player is writing into a text_input, so letters should not move anything |
+| `input.connected(number) -> bool` | Whether gamepad 1 to 4 is plugged in |
+| `physics.raycast(origin, direction, max_distance, ignored_entity) -> {entity, point, normal, distance} or nil` | Find the nearest collider along a ray |
+| `physics.overlap(center, radius) -> {entities}` | All entities whose collider touches a sphere |
+| `audio.play(entity, fade_seconds)` | Play the entity's audio_source from the start, at once or fading in |
+| `audio.play_once(clip, {volume, pitch, group, position})` | Play a sound file once, without an entity. With a position it comes from there, and min_distance and max_distance can be set as in audio_source |
+| `audio.stop(entity, fade_seconds)` | Stop at once, or fade out first |
+| `audio.pause(entity)` | Hold the sound where it is |
+| `audio.resume(entity)` | Continue a paused sound |
+| `audio.fade(entity, volume, seconds)` | Move the volume of the audio_source to a new value over time |
+| `audio.playing(entity or clip) -> bool` | Whether the entity's sound, or any sound with this file, is playing. False while paused |
+| `audio.group_volume(group) -> number` | Volume of an audio group |
+| `audio.set_group_volume(group, volume)` | Change the volume of all sounds in an audio group |
+| `saved.get(name) -> value or nil` | Read what was saved under this name, also by an earlier run of the game |
+| `saved.set(name, value)` | Keep a number, string, boolean, or table for the next time the game runs. nil removes it. Without a window, such as in tests, nothing is kept after the run |
+| `entity:destroy()` | Remove the entity and its children |
+| `entity:add(component, {fields})` | Add a component, or change the given fields if it exists |
+| `entity:remove(component)` | Remove a component |
+| `entity:velocity() -> vec3` | Speed of a moving body in meters per second |
+| `entity:set_velocity(vec3)` | Set the speed of a moving body |
+| `entity:push(vec3, point)` | Apply an impulse in newton-seconds to a dynamic body, at its center of mass or at a point in the world |
+| `entity:spin(vec3)` | Apply a turning impulse around the world axes to a dynamic body |
+| `entity:angular_velocity() -> vec3` | Turning speed of a moving body around the world axes, in radians per second |
+| `entity:set_angular_velocity(vec3)` | Set the turning speed of a moving body |
+| `entity:vehicle_state() -> {speed, rpm, gear, wheels = {{entity, ground, slip}}} or nil` | What a vehicle is doing. Speed is forward in meters per second, gear -1 is reverse, ground is what the wheel touches or nil, and slip is how fast the tire slides over it |
+| `entity:animate(animation)` | Play an animation from its beginning, even if it is already playing. Fades like setting animator.animation |
+| `entity:emit(count)` | Make this many particles at once, also while its particles are not emitting |
+| `entity:animation_time() -> number` | Seconds since its animation started or repeated |
+| `entity:bone_position(name) -> vec3` | Where a bone of its mesh was in the world at the end of the last tick |
+| `entity:forward() -> vec3` | The direction it faces in the world (its -Z) |
+| `entity:right() -> vec3` | The direction to its right in the world |
+| `entity:up() -> vec3` | Its up direction in the world |
+| `entity:to_world(vec3) -> vec3` | Turn a position relative to it into one in the world |
+| `entity:to_local(vec3) -> vec3` | Turn a position in the world into one relative to it |
+| `entity:look_at(point, up)` | Turn it to face a point in the world. Up is optional |
+| `entity:child(name) -> entity` | An entity that came with this one from its prefab. The same as world.find(entity.name .. "/" .. name), but raises an error if there is none |
+| `entity:call(function_name, ...) -> results` | Call a function defined in another entity's script |
+
+Libraries: math, string, table, and utf8 from standard Lua. math.random is seeded.
+
+## Tests
+
+`kiln test` runs every function named test_* in files ending in .test.lua. Each one gets a freshly loaded main scene and can use everything scripts can, plus these functions.
+
+| Function | Meaning |
+|---|---|
+| `step(n)` | Advance the game by n ticks (default 1) |
+| `press(key)` | Hold a key down |
+| `release(key)` | Let go of a key |
+| `set_axis(name, value)` | Move a stick or trigger, for example pad1_left_x |
+| `tap(key, n)` | Press and release a key n times (default 1), taking 2 ticks each |
+| `click(name)` | Click the visible UI button of this entity, and advance one tick. Selects a slider, and starts typing in a text_input |
+| `type_text(text)` | Type into the text_input that was clicked, in one tick |
+| `expect(condition, message)` | Fail the test if the condition is false or nil |
+
+## Keys and axes
+
+Keys: `left`, `right`, `up`, `down`, `space`, `enter`, `escape`, `tab`, `backspace`, `shift`, `ctrl`, `alt`, `insert`, `delete`, `home`, `end`, `page_up`, `page_down`, `comma`, `period`, `slash`, `semicolon`, `apostrophe`, `left_bracket`, `right_bracket`, `minus`, `equal`, `backquote`, `backslash`, `numpad_enter`, `numpad_add`, `numpad_subtract`, `mouse_left`, `mouse_right`, `mouse_middle`, `a`, `b`, `c`, `d`, `e`, `f`, `g`, `h`, `i`, `j`, `k`, `l`, `m`, `n`, `o`, `p`, `q`, `r`, `s`, `t`, `u`, `v`, `w`, `x`, `y`, `z`, `0`, `1`, `2`, `3`, `4`, `5`, `6`, `7`, `8`, `9`, `numpad_0`, `numpad_1`, `numpad_2`, `numpad_3`, `numpad_4`, `numpad_5`, `numpad_6`, `numpad_7`, `numpad_8`, `numpad_9`, `f1`, `f2`, `f3`, `f4`, `f5`, `f6`, `f7`, `f8`, `f9`, `f10`, `f11`, `f12`.
+
+Gamepads 1 to 4: `pad1_a`, `pad1_b`, `pad1_x`, `pad1_y`, `pad1_left_shoulder`, `pad1_right_shoulder`, `pad1_back`, `pad1_start`, `pad1_guide`, `pad1_left_stick`, `pad1_right_stick`, `pad1_up`, `pad1_right`, `pad1_down`, `pad1_left`, `pad1_left_x`, `pad1_left_y`, `pad1_right_x`, `pad1_right_y`, `pad1_left_trigger`, `pad1_right_trigger`.
+
+The mouse wheel is the axis `wheel`.

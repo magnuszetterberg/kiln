@@ -145,7 +145,8 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
     for (const Entity entity : world.with<Light>()) {
         const glm::mat4 matrix = world.world_matrix(entity);
         scene.lights.push_back({*world.get<Light>(entity), glm::vec3(matrix[3]),
-                                -glm::normalize(glm::vec3(matrix[2]))});
+                                -glm::normalize(glm::vec3(matrix[2])),
+                                glm::normalize(glm::vec3(matrix[0]))});
     }
     scene.sprites = world.sprites();
     for (SpriteBatch& batch : scene.sprites) {

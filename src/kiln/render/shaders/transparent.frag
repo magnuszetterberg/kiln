@@ -4,10 +4,12 @@
 #extension GL_EXT_samplerless_texture_functions : require
 // Surfaces behind opaque ones must not be stored.
 layout(early_fragment_tests) in;
+#define AREA_LIGHTS
 #include "frame.glsl"
 #include "surface.glsl"
 #include "directions.glsl"
 #include "light.glsl"
+#include "light_surface.glsl"
 #include "fog.glsl"
 #include "fragments.glsl"
 

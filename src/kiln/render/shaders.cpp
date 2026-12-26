@@ -8,6 +8,7 @@
 #include "shaders/gbuffer.vert.h"
 #include "shaders/gbuffer_cutout.frag.h"
 #include "shaders/lighting.frag.h"
+#include "shaders/lighting_area.frag.h"
 #include "shaders/occlusion.frag.h"
 #include "shaders/occlusion_blur.frag.h"
 #include "shaders/particle.frag.h"
@@ -46,6 +47,9 @@ ShaderCode fullscreen_vert() {
 }
 ShaderCode lighting_frag() {
     return {"lighting.frag", k_lighting_frag, sizeof(k_lighting_frag)};
+}
+ShaderCode lighting_area_frag() {
+    return {"lighting_area.frag", k_lighting_area_frag, sizeof(k_lighting_area_frag)};
 }
 ShaderCode present_frag() {
     return {"present.frag", k_present_frag, sizeof(k_present_frag)};
