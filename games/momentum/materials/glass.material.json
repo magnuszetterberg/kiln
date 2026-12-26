@@ -1,1 +1,8 @@
-{"base_color": [0.42, 0.62, 0.57], "roughness": 0.02, "transparency": "glass", "opacity": 0.11}
+{
+  "base_color": [0.42, 0.62, 0.57],
+  "roughness": 0.02,
+  "transparency": "glass",
+  "opacity": 0.1,
+  "refraction": 1.5,
+  "thickness": 0.05
+}

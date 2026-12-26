@@ -39,6 +39,14 @@ def high(samples, cut, order=3):
     return shaped(samples, lambda f: (f / cut) ** order / np.sqrt(1 + (f / cut) ** (2 * order)))
 
 
+def without_third(samples, base):
+    """Takes out every fifth harmonic of a distorted sound. It is a major third, and out of tune with minor chords."""
+    def response(f):
+        nearest = np.maximum(1, np.round(f / (5 * base))) * 5 * base
+        return 1 - 0.97 * np.exp(-((f / nearest - 1) / 0.022) ** 4)
+    return shaped(samples, response)
+
+
 def noise(length, lowest, highest):
     samples = low(high(rng.standard_normal(len(time(length))), lowest), highest)
     return samples / np.abs(samples).max()
@@ -142,24 +150,24 @@ def braam(root, length, bright=1700):
     t = time(length)
     cut = 130 + bright * np.minimum(1, t / 0.07) * np.exp(-t * 1.15)
     sound = sum(saw(f, length, cut, 0.007, 5, 0.5) * g for f, g in ((root / 2, 0.8), (root, 1.0), (root * 1.4983, 0.5), (root * 2, 0.35)))
-    return np.tanh(sound * 1.1) * np.minimum(1, t / 0.012) * np.minimum(1, (length - t) / 0.25)
+    return without_third(np.tanh(sound * 1.1), root) * np.minimum(1, t / 0.012) * np.minimum(1, (length - t) / 0.25)
 
 
 def riser(beats, start=300, end=9000):
+    """Noise only: a tone that slides up would be out of tune with every chord on its way."""
     length = beats * BEAT
     t = time(length) / length
     hiss = rng.standard_normal(len(t))
     stages = [low(high(hiss, c * 0.6), c * 1.5) for c in np.geomspace(start, end, 7)]
     where = t * 6
     sound = sum(s / np.abs(s).max() * np.clip(1 - np.abs(where - i), 0, 1) for i, s in enumerate(stages))
-    tone = np.sin(2 * np.pi * np.cumsum(110 * 2 ** (t * 3)) / RATE) + 0.6 * np.sin(2 * np.pi * np.cumsum(165 * 2 ** (t * 3)) / RATE)
     beat = 0.72 + 0.28 * np.sin(2 * np.pi * t * beats * (1 + t * 3))
-    return (sound + tone * 0.22) * t ** 1.8 * beat
+    return sound * 1.15 * t ** 1.8 * beat
 
 
 def bell(f, length=2.4):
     t = time(length)
-    return sum(np.sin(2 * np.pi * f * m * t) * np.exp(-t * d) * g for m, d, g in ((1, 1.7, 1), (2.003, 2.6, 0.45), (3.01, 4.2, 0.24), (5.43, 9, 0.12))) * np.minimum(1, t / 0.003)
+    return sum(np.sin(2 * np.pi * f * m * t) * np.exp(-t * d) * g for m, d, g in ((1, 1.7, 1), (2, 2.6, 0.45), (3, 4.2, 0.24), (4, 9, 0.12))) * np.minimum(1, t / 0.003)
 
 
 def reversed_swell(beats):
@@ -181,6 +189,15 @@ def make_music():
     CHORDS = {"Dm": ("D3", "F3", "A3", "D4"), "Bb": ("A#2", "F3", "A#3", "D4"), "F": ("C3", "F3", "A3", "C4"), "C": ("C3", "E3", "G3", "C4"),
               "Gm": ("G2", "D3", "G3", "A#3"), "A": ("A2", "E3", "A3", "C#4"), "D": ("D3", "F#3", "A3", "D4")}
     ROOTS = {"Dm": "D1", "Bb": "A#0", "F": "F1", "C": "C1", "Gm": "G0", "A": "A0", "D": "D1"}
+    BRASS = {"Dm": "D2", "Bb": "A#1", "F": "F2", "C": "C2", "Gm": "G1", "A": "A1", "D": "D2"}
+    THIRDS = {"Dm": 3, "Bb": 4, "F": 4, "C": 4, "Gm": 3, "A": 4, "D": 4}
+    # Half steps down from the root to the next note of the key, which is D minor
+    BELOW = {"Dm": 2, "Bb": 1, "F": 1, "C": 2, "Gm": 2, "A": 2}
+
+
+    def shift(note, half_steps):
+        index = NAMES[note[:-1]] + 12 * int(note[-1]) + half_steps
+        return list(NAMES)[index % 12] + str(index // 12)
 
 
     def pad(beat, beats, chord, cut_start, cut_end, gain):
@@ -206,12 +223,14 @@ def make_music():
     pad(8, 8, "Dm", 180, 700, 0.10)
 
     # 16-32: the ball rolls
-    OSTINATO = ("D2", "D2", "A2", "D2", "F2", "D2", "E2", "C2")
+    CLIMB = ("Dm", "Dm", "Bb", "Bb", "Dm", "Dm", "F", "C", "Dm", "Bb", "Gm", "A")  # one for each bar of four beats
     for step in range(32, 128):
         beat = step / 2
         if beat >= 62:
             break
-        note = OSTINATO[step % 8]
+        chord = CLIMB[int(beat - 16) // 4]
+        third = THIRDS[chord]
+        note = shift(BRASS[chord], (0, 0, 7, 0, 12, 0, 7, third)[step % 8])
         progress = (beat - 16) / 46
         cut = 240 + 2400 * progress ** 1.6
         length = 0.19
@@ -222,8 +241,8 @@ def make_music():
     for beat in range(16, 32, 4):
         kick(beat, 0.7)
         drums.add(beat + 2.5, taiko(74), 0.35, -0.2)
-    for i, chord in enumerate(("Dm", "Bb", "F", "C", "Dm", "Bb", "Gm", "A")):
-        pad(16 + i * 5.75, 5.75, chord, 260 + 160 * i, 420 + 260 * i, 0.10 + 0.012 * i)
+    for i, chord in enumerate(CLIMB):
+        pad(16 + i * 4, 4 if i < 11 else 2, chord, 260 + 110 * i, 370 + 170 * i, 0.10 + 0.008 * i)
 
     # 32-56: dominoes, clockwork, and the cradle
     for bar in range(8, 14):
@@ -233,12 +252,11 @@ def make_music():
         for beat, f, gain, pan in ((0, 62, 0.6, 0), (0.75, 92, 0.35, -0.5), (1.5, 82, 0.42, 0.5), (2.25, 92, 0.3, -0.4), (3, 74, 0.5, 0.2), (3.5, 105, 0.35, 0.6), (3.75, 118, 0.3, -0.6)):
             drums.add(at + beat, taiko(f), gain * (0.6 + 0.06 * (bar - 8)), pan)
         drums.add(at + 2, SNARE, 0.42)
-    ARP = ("D4", "A4", "F4", "D5", "A4", "F5", "D5", "A5")
     for step in range(0, 24 * 4):
         beat = 32 + step / 4
         progress = step / 96
         length = 0.28
-        air.add(beat, saw(pitch(ARP[(step * 3 + step // 8) % 8]), length, 500 + 4200 * progress * np.exp(-time(length) * 9) + 200, 0.003, 2) * decay(length, 13), 0.06 + 0.05 * progress, 0.6 * np.sin(step * 1.1))
+        air.add(beat, saw(pitch(shift(CHORDS[CLIMB[4 + step // 16]][(step * 3 + step // 8) % 4], 12)), length, 500 + 4200 * progress * np.exp(-time(length) * 9) + 200, 0.003, 2) * decay(length, 13), 0.06 + 0.05 * progress, 0.6 * np.sin(step * 1.1))
 
     # 56-64: the climb, and then nothing
     hits.add(46, riser(16), 0.42)
@@ -257,8 +275,9 @@ def make_music():
         cut = 170 + 1900 * (0.5 - 0.5 * np.cos(2 * np.pi * t / (BEAT / wobble))) ** 1.4 if wobble else 260 + 2600 * np.exp(-t * 9)
         f = pitch(note)
         dirty = np.tanh(saw(f * 2, length, cut, 0.009, 4, 1.4) * 2.6)
-        dirty = high(np.tanh(dirty + 0.4 * saw(f * 4.01, length, cut * 1.4, 0.006, 2)), 110)
-        clean = np.sin(2 * np.pi * f * 1.0 * t) + 0.35 * np.sin(4 * np.pi * f * t)
+        dirty = high(np.tanh(dirty + 0.4 * saw(f * 4, length, cut * 1.4, 0.006, 2)), 110)
+        dirty = without_third(dirty, f * 2)
+        clean = np.sin(2 * np.pi * f * t) + 0.35 * np.sin(4 * np.pi * f * t)
         edge = np.minimum(1, t / 0.004) * np.minimum(1, (length - t) / 0.02)
         bass.add(beat, (dirty * 0.42 + np.tanh(clean * 1.4) * 0.75) * edge, gain)
 
@@ -266,17 +285,12 @@ def make_music():
     RIFF = ((0, 0.7, "root", 0), (0.75, 0.22, "root", 0), (1, 0.45, "up", 2), (1.5, 0.45, "root", 0), (2, 0.95, "root", 3), (3, 0.22, "up", 0), (3.25, 0.22, "root", 0), (3.5, 0.45, "low", 4))
 
 
-    def shift(note, half_steps):
-        index = NAMES[note[:-1]] + 12 * int(note[-1]) + half_steps
-        return list(NAMES)[index % 12] + str(index // 12)
-
-
     DROP = ("Dm", "Dm", "Bb", "C", "Dm", "F", "Gm", "A")
     for i, chord in enumerate(DROP):
         at = 64 + i * 4
         root = shift(ROOTS[chord], 12 if pitch(ROOTS[chord]) < 33 else 0)
         for beat, beats, which, wobble in RIFF:
-            growl(shift(root, {"root": 0, "up": 3 if chord in ("Dm", "Gm") else 4, "low": -2}[which]), beats * BEAT, wobble, 0.56, at + beat)
+            growl(shift(root, {"root": 0, "up": THIRDS[chord], "low": -BELOW[chord]}[which]), beats * BEAT, wobble, 0.56, at + beat)
         for beat, gain in ((0, 1.0), (0.75, 0.75), (1.5, 0.8), (2.5, 0.7), (3.5, 0.85)):
             kick(at + beat, gain)
         for beat in (2,):
@@ -299,7 +313,7 @@ def make_music():
     for beat in (64, 72, 80, 88):
         hits.add(beat, boom(), 0.85)
         drums.add(beat, CRASH, 0.30, 0.2)
-        hits.add(beat, braam(pitch("D2") if beat != 80 else pitch("D2") * 2 ** (1 / 12) ** 0, 3.0), 0.46)
+        hits.add(beat, braam(pitch(BRASS[DROP[(beat - 64) // 4]]), 3.0), 0.46)
     for beat in (68, 70, 74, 76, 78, 84):
         hits.add(beat, boom(1.6, 85, 32), 0.45)
     hits.add(94, reversed_swell(2), 0.35)
@@ -322,7 +336,10 @@ def make_music():
 
     # 112-148: the second drop, at full speed
     SECOND = ("Dm", "Bb", "F", "C", "Dm", "Bb", "Gm", "A", "Dm")
-    MELODY = ((0, "A4"), (0.75, "A4"), (1.5, "D5"), (2.5, "F5"), (3, "E5"), (3.5, "C5"))
+    WHEN = (0, 0.75, 1.5, 2.5, 3, 3.5, 4)
+    # The same shape over every chord, from its own notes
+    MELODY = {"Dm": ("A4", "A4", "D5", "F5", "E5", "D5"), "Bb": ("A#4", "A#4", "D5", "F5", "D5", "C5"), "F": ("A4", "A4", "C5", "F5", "E5", "C5"),
+              "C": ("G4", "G4", "C5", "E5", "D5", "C5"), "Gm": ("G4", "G4", "A#4", "D5", "C5", "A#4"), "A": ("A4", "A4", "C#5", "E5", "D5", "C#5")}
     for i, chord in enumerate(SECOND):
         at = 112 + i * 4
         root = shift(ROOTS[chord], 12 if pitch(ROOTS[chord]) < 33 else 0)
@@ -343,19 +360,18 @@ def make_music():
         for beat in np.arange(0.5, 4, 1):
             drums.add(at + beat, OPEN, 0.20, 0.25)
         pad(at, 4, chord, 1200, 3400, 0.14)
-        lift = {"Dm": 0, "Bb": 0, "F": 0, "C": -2, "Gm": -2, "A": -1}[chord]
-        for (beat, note), (after, _) in zip(MELODY, MELODY[1:] + ((4, ""),)):
+        for beat, after, note in zip(WHEN, WHEN[1:], MELODY[chord]):
             length = (after - beat) * BEAT
             t = time(length)
-            lead = saw(pitch(note) * 2 ** (lift / 12) * (1 + 0.004 * 0), length, 2600 + 1500 * np.exp(-t * 6), 0.006, 5, 0.3) * np.minimum(1, t / 0.01) * np.minimum(1, (length - t) / 0.04)
+            lead = saw(pitch(note), length, 2600 + 1500 * np.exp(-t * 6), 0.006, 5, 0.3) * np.minimum(1, t / 0.01) * np.minimum(1, (length - t) / 0.04)
             music.add(at + beat, lead, 0.17)
     for beat in (112, 116, 120, 124, 132, 136, 140, 144):
         hits.add(beat, boom(2.2), 0.7)
         drums.add(beat, CRASH, 0.24, -0.2)
     for beat in (112, 116, 120):
-        hits.add(beat, braam(pitch("D2"), 2.4), 0.46)
+        hits.add(beat, braam(pitch(BRASS[SECOND[(beat - 112) // 4]]), 2.4), 0.46)
     for beat in np.arange(136, 146, 1):
-        hits.add(beat, braam(pitch("D2") * 2 ** ((0, 3, 5, 7)[int(beat) % 4] / 12), 0.30, 2600), 0.30)
+        hits.add(beat, braam(pitch(shift(BRASS[SECOND[int(beat - 112) // 4]], 12 * int(beat % 2))), 0.30, 2600), 0.30)
     for beat in np.arange(144, 148, 0.125):
         drums.add(beat, SNARE, 0.14 + 0.09 * (beat - 144))
     hits.add(138, riser(10), 0.50)
@@ -413,6 +429,7 @@ def make_music():
 
 
 def make_effects():
+    # Metal that rings does so in D and A, which are in tune with every chord it is heard over
     # --- Sound effects ------------------------------------------------------------------------------------------------
     def ring(parts, length, attack=0.0008):
         t = time(length)
@@ -439,7 +456,7 @@ def make_effects():
 
     save("glass.wav", glass(3.2, 150, 0.45), 0.6)
     save("clang.wav", with_room(np.pad(np.tanh((sweep(0.9, 150, 42, 20) * decay(0.9, 6) + noise(0.9, 700, 7000) * decay(0.9, 26, 0.0005)) * 2), (0, int(1.6 * RATE)))
-                                + ring([(412, 3.2, 0.5), (683, 3.9, 0.45), (1127, 5, 0.4), (1790, 7, 0.3), (2741, 9, 0.22), (4210, 14, 0.15)], 2.5), 2.0, 0.4), 0.65)
+                                + ring([(pitch("A4"), 3.2, 0.5), (pitch("D5"), 3.9, 0.45), (pitch("D6"), 5, 0.4), (pitch("A6"), 7, 0.3), (pitch("D7"), 9, 0.22), (pitch("D8"), 14, 0.15)], 2.5), 2.0, 0.4), 0.65)
     rocks = np.zeros(int(3.0 * RATE))
     for _ in range(70):
         at = int(min(rng.exponential(0.42), 2.5) * RATE)
@@ -451,7 +468,7 @@ def make_effects():
     save("slab.wav", with_room(np.tanh((np.pad(boom(3.0, 80, 24), (0, RATE)) + np.pad(noise(1.4, 60, 900) * decay(1.4, 4), (0, int(2.6 * RATE))) * 0.8) * 1.5), 2.6, 0.45, 2500), 0.75)
     save("clack.wav", ring([(2950, 55, 1), (4870, 70, 0.7), (7310, 95, 0.4), (1520, 80, 0.4)], 0.16) + noise(0.16, 3000, 12000) * decay(0.16, 220, 0.0004) * 0.6, 0.5)
     save("domino.wav", noise(0.09, 700, 5200) * decay(0.09, 95, 0.0006) + sweep(0.09, 900, 520, 60) * decay(0.09, 75, 0.0006) * 0.7, 0.45)
-    save("land.wav", with_room(np.pad(ring([(1210, 5, 0.6), (2030, 6, 0.5), (3190, 8, 0.35), (5120, 12, 0.2)], 2.5) * 0.7 + np.pad(boom(1.8, 130, 40), (0, int(0.7 * RATE))), (0, RATE // 2)), 2.8, 0.5), 0.6)
+    save("land.wav", with_room(np.pad(ring([(pitch("D6"), 5, 0.6), (pitch("A6"), 6, 0.5), (pitch("D7"), 8, 0.35), (pitch("A7"), 12, 0.2)], 2.5) * 0.7 + np.pad(boom(1.8, 130, 40), (0, int(0.7 * RATE))), (0, RATE // 2)), 2.8, 0.5), 0.6)
     t = time(4.0)
     rumble = noise(4.0, 140, 1100) * 0.7 + noise(4.0, 1500, 5000) * 0.25 + ring([(870, 0, 0.05), (1310, 0, 0.04)], 4.0, 0.01)
     blend = np.minimum(1, t / 0.4)

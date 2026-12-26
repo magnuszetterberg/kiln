@@ -49,8 +49,8 @@ local LOOKS = {
     wall = {sky = "machine_shop_02", light = 0.45, turn = 100, exposure = 0.3, ao = 0.9, haze = {0.003, 2.0}, film = {contrast = 1.22, saturation = 0.92, highlights = {1.05, 1.0, 0.93}}},
     flood = {sky = "monochrome_studio_02", light = 0.42, turn = 20, exposure = 0.2, ao = 0.9, film = {contrast = 1.12, saturation = 1.1, streaks = 0.3}},
     neon = {sky = "shanghai_bund", light = 0.22, turn = 0, exposure = 0.7, ao = 0.8, haze = {0.006, 0}, film = {contrast = 1.12, saturation = 1.15, streaks = 0.7, vignette = 0.45}},
-    sea = {sky = "the_sky_is_on_fire", light = 0.8, turn = 52, exposure = 0.2, ao = 0, film = {contrast = 1.1, saturation = 1.1, streaks = 0.4}},
-    desert = {sky = "qwantani_sunset", light = 0.75, turn = 60, exposure = 0.1, ao = 4, haze = {0.0011, 0}, film = {contrast = 1.12, saturation = 1.05, highlights = {1.05, 1.0, 0.94}, shadows = {0.95, 0.99, 1.06}}},
+    sea = {air = {time = 19.35, clouds = 0.45, wind = 90, haze = 1.6}, light = 1, exposure = 0.9, ao = 0, film = {contrast = 1.1, saturation = 1.1, streaks = 0.4}},
+    desert = {air = {time = 17.6, clouds = 0.40, wind = 220, haze = 2.0, north = 200, shadow_distance = 260}, light = 1, exposure = 0.5, ao = 4, haze = {0.0011, 0}, film = {contrast = 1.12, saturation = 1.05, highlights = {1.05, 1.0, 0.94}, shadows = {0.95, 0.99, 1.06}}},
 }
 local ORDER = {"studio", "bench", "works", "glass", "forge", "wall", "flood", "neon", "sea", "desert"}
 local PLAIN = vec3(1, 1, 1)
@@ -61,6 +61,10 @@ local function show(set, on)
     for _, thing in ipairs(members[set]) do
         if thing.mesh then thing.entity.mesh.visible = on end
         if thing.light then thing.entity.light.intensity = on and thing.light or 0 end
+        if thing.swarm then thing.entity.swarm.count = on and thing.swarm or 0 end
+        if thing.decal then thing.entity.decal.opacity = on and 1 or 0 end
+        -- Farther down than the camera sees
+        if thing.water then thing.entity.transform.position = place(set, 0, on and 0 or -20000, 0) end
     end
 end
 
@@ -70,10 +74,16 @@ local function enter(set)
     here = set
     show(set, true)
     local look = LOOKS[set]
-    local sky, fog, film = find("sky").environment, find("air").fog, entity.film
-    sky.image = "skies/" .. look.sky .. ".hdr"
+    local heaven, fog, film = find("sky"), find("air").fog, entity.film
+    local sky = heaven.environment
+    if heaven.atmosphere then heaven:remove("atmosphere") end
+    if look.air then
+        heaven:add("atmosphere", look.air)
+    else
+        sky.image = "skies/" .. look.sky .. ".hdr"
+        sky.rotation = look.turn
+    end
     sky.intensity = look.light
-    sky.rotation = look.turn
     sky.occlusion_radius = look.ao
     fog.density = look.haze and look.haze[1] or 0
     fog.shafts = look.haze and look.haze[2] or 0
@@ -125,9 +135,11 @@ end
 
 local function slam(beat, strong)
     cue(beat, function()
-        sparks:emit(strong and 1500 or 900)
+        swarm_now = swarm_now % 2 + 1
+        swarms[swarm_now].swarm.start = time.seconds
+        sparks:emit(strong and 500 or 300)
         smoke:emit(10)
-        hear("clang", 0.55, 0.92 + math.random() * 0.12)
+        hear("clang", 0.55)
         jolt(0.9, 0.10)
     end)
 end
@@ -171,6 +183,10 @@ end
 local RUN = {
     studio = function(beat, dt)
         letters.mesh.visible = beat > 146
+        -- They come out of the kiln, and cool down
+        local heat = beat > 146 and 0.8 * (1 - ease(part(beat, 153, 165))) or 0
+        letters.mesh.parameters = {heat = heat}
+        glow.light.intensity = 60 * heat ^ 1.5
         if beat < 120 then
             strip.transform.position = place("studio", mix(-5, 5, part(beat, 0, 8)), 3.1, 1.6)
             strip:look_at(place("studio", 0, 0.5, 0))
@@ -221,9 +237,15 @@ local RUN = {
         for i, lamp in ipairs(neon_lamps) do lamp.entity.light.intensity = lamp.light * pulse end
     end,
     sea = function(beat, dt)
-        sea_ball.transform.position = place("sea", 0, 3.4 + 0.25 * math.sin(beat * 0.5), 0)
+        -- Heavy, so it follows the waves late
+        local wave = water.height(place("sea", 0, 0, 0))
+        float = float and float + (wave - float) * math.min(1, dt * 2.2) or wave
+        sea_ball.transform.position = place("sea", 0, float + 0.55, 0)
     end,
     desert = function(beat, dt)
+        -- Hours go by while the slabs fall
+        local sky = find("sky")
+        if sky.atmosphere then sky.atmosphere.time = along({{108, 17.0}, {112, 17.7}, {124, 19.55}, {136, 18.6}, {150, 19.2}}, beat) end
         desert_z = math.max(desert_z - 24 * dt, 7.6)
         desert_ball.transform.position = place("desert", 0, 7, desert_z)
         wake.transform.position = place("desert", 0, 1, desert_z + 3)
@@ -343,7 +365,12 @@ end)
 shot(100, "flood", function(t, u) return place("flood", mix(-2.4, 1.6, u), mix(4.4, 3.7, u), mix(2.6, 1.6, u)), place("flood", mix(0.6, 1.0, u), 3.0, -3.4), 42, 0.5, mix(3.0, 4.2, ease(u)) end)
 
 -- 104-112: calm
-shot(104, "sea", function(t, u) return place("sea", mix(-1.6, 0.9, u), mix(0.7, 1.0, u), 10.5), place("sea", 0, 3.1, 0), 40, 2.0 end)
+-- A place over the sea, with the camera in a boat that the waves lift a little
+local function afloat(x, up, z)
+    local at = place("sea", x, 0, z)
+    return at + vec3(0, 0.5 * water.height(at) + up, 0)
+end
+shot(104, "sea", function(t, u) return afloat(mix(-1.8, 1.2, u), mix(1.3, 1.7, u), 10.5), place("sea", 0, 1.5, 0), 40, 2.0 end)
 shot(108, "desert", function(t, u) return place("desert", mix(52, 44, ease(u)), mix(7, 10, u), mix(74, 66, u)), place("desert", 0, 7, mix(28, 14, u)), 44, 16 end)
 
 -- 112-124: the giants
@@ -357,7 +384,7 @@ shot(122, "desert", function(t, u) return place("desert", -11, 1.8, -118), place
 shot(124, "neon", function(t, u) return place("neon", 0.9, 1.5, neon_z + 4.6), place("neon", 0, 1.2, neon_z - 6), 58, 1.6, 4.8 end)
 shot(126, "neon", function(t, u) return place("neon", -0.9, 0.42, neon_z - 4.2), place("neon", 0, 1.0, neon_z), 52, 1.0, 4.0, 5 end)
 shot(128, "neon", function(t, u) return place("neon", 2.4, 0.7, neon_z + mix(-1.5, 1.2, u)), place("neon", 0, 0.9, neon_z - 0.4), 52, 1.0, 2.0 end)
-shot(129, "neon", function(t, u) return place("neon", 0.2, 6.6, neon_z + 5.0), place("neon", 0, 0.5, neon_z - 5), 58, 2.0, 7.5, mix(-15, 15, u) end)
+shot(129, "neon", function(t, u) return place("neon", 0.2, 4.2, neon_z + 5.0), place("neon", 0, 0.5, neon_z - 5), 58, 2.0, 7.5, mix(-15, 15, u) end)
 shot(130, "neon", function(t, u) return place("neon", 1.7, 0.6, -28 * 7.2), place("neon", 0, 1.0, neon_z), 40, 1.4, 14 end)
 shot(131, "neon", function(t, u) return place("neon", -2.2, 1.0, neon_z - 2.6), place("neon", 0, 0.9, neon_z), 54, 1.0, 2.8, -9 end)
 shot(132, "neon", function(t, u) return place("neon", 0, 1.0, neon_z + mix(3.4, 2.5, u)), place("neon", 0, 1.3, neon_z - 9), mix(72, 60, u), 2.0, 3 end)
@@ -366,7 +393,7 @@ shot(134, "neon", function(t, u) return place("neon", -0.8, 0.35, neon_z - mix(3
 shot(135, "neon", function(t, u) return place("neon", 1.0, 2.6, neon_z + mix(4, 9, u)), place("neon", 0, 1.2, neon_z - 8), 56, 2.0, 7, 8 end)
 
 -- 136-148: everything at once
-shot(136, "sea", function(t, u) return place("sea", mix(-3.4, -2.6, u), 1.0, mix(4.6, 4.0, u)), place("sea", 0.2, 3.3, 0), 52, 1.0, nil, 8 end)
+shot(136, "sea", function(t, u) return afloat(mix(-3.4, -2.6, u), 1.4, mix(4.6, 4.0, u)), place("sea", 0.2, 1.2, 0), 52, 1.0, nil, 8 end)
 shot(137, "forge", function(t, u) return place("forge", 2.5, 1.35, -2.6), place("forge", 0, 1.6, 0), 42, 0.7 end)
 shot(137.5, "works", function(t, u) return place("works", 2.8, 2.2, 2.0), place("works", 2.2, 2.9, 0), 42, 0.45, nil, 25 end)
 shot(138, "desert", function(t, u) return place("desert", -26, 3, -20), place("desert", 0, 6, -44), 50, 16 end)
@@ -380,7 +407,7 @@ shot(143, "flood", function(t, u) return place("flood", mix(-4.2, -3.6, u), 0.7,
 shot(144, "forge", function(t, u) return place("forge", 0, 1.5, 4.2), place("forge", 0, 1.9, 0), 40, 0.7 end)
 shot(144.5, "works", function(t, u) return place("works", 1.7, 3.0, 2.2), place("works", 1.7, 2.95, 0), 36, 0.4, nil, 10 end)
 shot(145, "wall", function(t, u) return place("wall", 3.0, 0.5, -5.6), place("wall", 0, 1.8, 0), 50, 1.0 end)
-shot(145.25, "sea", function(t, u) return place("sea", 3.0, 1.6, 6.5), place("sea", 0, 3.4, 0), 44, 1.4 end)
+shot(145.25, "sea", function(t, u) return afloat(3.0, 1.6, 6.5), place("sea", 0, 1.2, 0), 44, 1.4 end)
 shot(145.5, "neon", function(t, u) return place("neon", 0, 1.1, neon_z + 3), place("neon", 0, 1.2, neon_z - 8), 66, 2.0, 3 end)
 shot(146, "bench", function(t, u) return place("bench", 4.6, 1.8, 4.2), place("bench", 0, 2.3, 0), 40, 0.8 end)
 shot(146.25, "flood", function(t, u) return place("flood", -1.0, 1.0, 5.0), place("flood", 0, 0.6, 2.0), 40, 0.6 end)
@@ -418,7 +445,8 @@ for i, beat in ipairs(slams) do slam(beat, i <= 4) end
 cue(78, function() wall_z = 1.15 + 24 * 0.8 end) -- It starts its run while the picture is still elsewhere
 cue(80, function()
     wall_dust:emit(130)
-    grit:emit(700)
+    grit:emit(300)
+    rubble.swarm.start = time.seconds
     hear("crash", 0.9)
     jolt(1.4, 0.18)
 end)
@@ -450,14 +478,13 @@ local SPEED = {{61.4, 1}, {61.5, 0.45}, {62, 0.10}, {65.8, 0.10}, {66.5, 0.30}, 
 
 -- Words, by beat: {from, to, text, small text}
 local WORDS = {
-    {4.5, 7.6, "", "ONE STEEL BALL"},
+    {4.5, 7.6, "", "ONE BALL"},
     {12.5, 15.6, "", "ONE CHAIN REACTION"},
-    {56, 57, "EVERY CUT", ""}, {58, 59, "EVERY LIGHT", ""}, {60, 61, "EVERY NOTE", ""}, {62.4, 63.1, "IS", ""}, {63.1, 63.95, "LIVE", ""},
-    {97, 100, "", "NOTHING IS PRERENDERED"}, {100.5, 103.5, "", "THE ENGINE DRAWS IT NOW"},
-    {105, 107.6, "", "60 PICTURES A SECOND"},
-    {110, 111, "HOLD", ""}, {111, 112, "ON", ""},
-    {155, 161.5, "", "A 3D ENGINE FOR AI AGENTS"},
-    {162.5, 169, "", "EVERY FRAME DRAWN LIVE. NOTHING EDITED."},
+    {56, 57.5, "PHYSICS", ""}, {58, 59.5, "LIGHTING", ""}, {60, 61.5, "SOUND", ""}, {62.4, 63.95, "IN REAL TIME", ""},
+    {97, 103, "", "NO PRE-RENDERED FOOTAGE"},
+    {105, 107.6, "", "60 FRAMES PER SECOND"},
+    {155, 161.5, "", "A 3D GAME ENGINE FOR AI AGENTS"},
+    {162.5, 169, "", "ALL FOOTAGE CAPTURED IN-ENGINE"},
 }
 
 -- The camera is held by hand: it never stands completely still
@@ -504,7 +531,8 @@ local function prepare()
         members[set] = {}
         for _, name in ipairs(names) do
             local one = find(name)
-            members[set][#members[set] + 1] = {entity = one, mesh = one.mesh ~= nil, light = one.light and one.light.intensity}
+            members[set][#members[set] + 1] = {entity = one, mesh = one.mesh ~= nil, light = one.light and one.light.intensity,
+                                                  swarm = one.swarm and one.swarm.count, decal = one.decal ~= nil, water = one.water ~= nil}
         end
         show(set, false)
     end
@@ -527,7 +555,8 @@ local function prepare()
     ram, billet, heat, sparks, smoke = find("forge_ram"), find("forge_billet"), find("forge_heat"), find("forge_sparks"), find("forge_smoke")
     studio_ball, bench_ball, glass_ball, wall_ball = find("studio_ball"), find("bench_ball"), find("glass_ball"), find("wall_ball")
     neon_ball, sea_ball, desert_ball = find("neon_ball"), find("sea_ball"), find("desert_ball")
-    letters = find("studio_letters")
+    letters, glow = find("studio_letters"), find("studio_glow")
+    swarms, swarm_now, rubble = {find("forge_swarm_0"), find("forge_swarm_1")}, 1, find("wall_swarm")
     strip, wake, spray, wall_dust, grit = find("studio_strip"), find("desert_wake"), find("neon_spray"), find("wall_dust"), find("wall_grit")
     lead, fallen, wall_z, desert_z, neon_z = 1, {}, 30, 90, 0
     word, line, cover = find("word"), find("line"), find("dark")

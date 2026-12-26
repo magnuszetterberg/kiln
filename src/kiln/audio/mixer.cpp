@@ -17,6 +17,11 @@ constexpr size_t kMaxVoices = 64;
 constexpr int kRampFrames = 800;
 constexpr size_t kBlockFrames = 512;
 constexpr float kLimiterRecoverySeconds = 0.2f;
+// How far a sound may be from where the game has it. Less would be corrected without need, because
+// speakers ask for many frames at a time, and a game catches up several ticks at once.
+constexpr double kMostSecondsOff = 0.07;
+// Share of a new difference that counts, so that one tick alone does not move a sound.
+constexpr double kOffsetShare = 0.1;
 
 // Smooth curve through b and c, at t from 0 to 1 between them (Catmull-Rom).
 float interpolate(float a, float b, float c, float d, float t) {
@@ -30,11 +35,16 @@ float interpolate(float a, float b, float c, float d, float t) {
 struct Mixer::Voice {
     Voice(const Sound& sound, bool from_start)
         : id(sound.id), channels(sound.clip->channels), reader(sound.clip) {
-        if (!from_start) reader.seek(static_cast<uint64_t>(sound.time * kSampleRate));
+        if (!from_start) {
+            position = static_cast<uint64_t>(sound.time * kSampleRate);
+            reader.seek(position);
+        }
+        const uint64_t first = position;
         loop = sound.settings.loop;
         fill();
         // Puts the first frame in the middle of the window.
         for (int i = 0; i < 3; ++i) advance();
+        position = first;
     }
 
     void fill() {
@@ -45,8 +55,19 @@ struct Mixer::Voice {
         buffered = reader.read(buffer, kBlockFrames);
     }
 
+    // Whether this has been away from where the game has the sound for more than a moment. That
+    // happens when a picture takes so long that the game leaves out ticks, but speakers go on.
+    bool lost(const Sound& sound) {
+        const double length = sound.clip->seconds();
+        double off = static_cast<double>(position) / kSampleRate - sound.time;
+        if (loop) off = std::remainder(off, length);
+        offset += (off - offset) * kOffsetShare;
+        return std::abs(offset) > kMostSecondsOff;
+    }
+
     // Moves the window of four frames one frame ahead.
     void advance() {
+        ++position;
         for (int i = 0; i < 3; ++i) window[i] = window[i + 1];
         if (next == buffered) fill();
         if (buffered == 0) {
@@ -96,6 +117,8 @@ struct Mixer::Voice {
     size_t buffered = 0;
     size_t next = 0;
     glm::vec2 window[4] = {};
+    uint64_t position = 0;  // of the frame that is heard, counted on through loops
+    double offset = 0.0;    // seconds ahead of the game, evened out
     int frames_after_end = 0;
     float fraction = 0.0f;
     float pitch = 1.0f;
@@ -162,6 +185,13 @@ void Mixer::sync(const Audio& audio) {
             voice->loop = settings.loop;
             voice->spatial = settings.spatial;
             voice->paused = (*sound)->paused;
+            // Fades out here, and the next call lets it go on from the right place.
+            if (!voice->paused && voice->lost(**sound)) {
+                voice->stopping = true;
+                voice->target = glm::vec2(0.0f);
+                voice->ramp = kRampFrames;
+                continue;
+            }
             voice->set_volume(voice->paused ? glm::vec2(0.0f)
                                             : glm::vec2((*sound)->left, (*sound)->right));
         }

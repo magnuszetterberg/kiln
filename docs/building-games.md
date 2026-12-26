@@ -490,6 +490,7 @@ Without help, the `environment` lights every surface, also inside closed rooms. 
 * `time.scale = 0.2` is slow motion, also for physics, particles, and animations. Sounds go on as usual. Scripts get the smaller `dt`
 * `mirror` on a shiny thing, such as a chrome ball, draws what is around it in every frame. Without it, smooth surfaces reflect what is on the screen, and otherwise only `light_probes` and the sky. Only one is drawn at a time, for up to 3 ms on a GTX 1080. Lower its `resolution` for small things
 * The first picture of a new `environment` image or of a mesh file takes a moment to load. `momentum` shows each set once in the dark at the start, so that no cut has to wait
+* Music stays in time with the ticks. When a picture takes so long that the game leaves out ticks, the sounds go back to where the game is
 
 `kiln run --headless --film film.y4m --size 1920x1080 --record film.wav` saves every tick as a picture, and the sound. A second needs 190 MB, so let a video program read it at the same time:
 

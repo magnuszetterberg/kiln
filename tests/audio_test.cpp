@@ -142,6 +142,45 @@ TEST_CASE("a loop has no gap") {
     CHECK(game.sounds()[0].time < 1.0);
 }
 
+TEST_CASE("a sound goes back to where the game has it after a long picture") {
+    // Rises from 0 to 1 over 10 seconds, so that every moment sounds different.
+    std::vector<float> ramp;
+    for (size_t i = 0; i < 480000; ++i) ramp.insert(ramp.end(), 2, static_cast<float>(i) / 480000);
+    for (const std::string loop : {"false", "true"}) {
+        Game game("", source(R"(, "loop": )" + loop));
+        REQUIRE_FALSE(kiln::write_wav(game.folder.path / "beep.wav", ramp).has_value());
+        std::vector<float> heard = game.run(30);
+        REQUIRE(heard.back() == doctest::Approx(0.05f).epsilon(0.01));
+
+        // The speakers go on for half a second in which the game stands still.
+        std::vector<float> late(48000);
+        game.mixer.mix(late.data(), 24000);
+        CHECK(late.back() == doctest::Approx(0.1f).epsilon(0.01));
+        heard = game.run(30);
+        CHECK(game.errors.empty());
+        CHECK(heard.back() == doctest::Approx(0.1f).epsilon(0.01));
+        // It moved once, and not again.
+        CHECK(heard[heard.size() / 2] == doctest::Approx(0.075f).epsilon(0.01));
+    }
+}
+
+TEST_CASE("a sound does not move while the game catches up a few ticks at a time") {
+    Game game("", source(R"(, "loop": true)"));
+    std::vector<float> heard = game.run(1);
+    for (int i = 0; i < 40; ++i) {
+        std::vector<float> samples(3 * 1600);
+        for (int tick = 0; tick < 3; ++tick) {
+            game.simulation->step(game.errors);
+            game.mixer.sync(game.simulation->audio());
+        }
+        game.mixer.mix(samples.data(), 2400);
+        heard.insert(heard.end(), samples.begin(), samples.end());
+    }
+    for (size_t i = 0; i < heard.size() / 2; i += 7) {
+        REQUIRE(heard[i * 2] == doctest::Approx(tone(i)).epsilon(0.001).scale(1.0));
+    }
+}
+
 TEST_CASE("pitch changes the speed") {
     Game game("", source(R"(, "pitch": 2)"));
     const std::vector<float> heard = game.run(40);

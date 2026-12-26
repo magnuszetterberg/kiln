@@ -1,0 +1,7 @@
+{
+  "base_color": [0.67, 0.67, 0.71],
+  "metallic": 1,
+  "roughness": 0.13,
+  "shader": "shaders/cooling.glsl",
+  "parameters": {"heat": 0}
+}

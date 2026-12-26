@@ -29,12 +29,14 @@ material("chrome", base_color=[0.80, 0.80, 0.81], metallic=1, roughness=0.035)
 material("gold", base_color=[0.95, 0.62, 0.24], metallic=1, roughness=0.09)
 material("copper", base_color=[0.90, 0.42, 0.24], metallic=1, roughness=0.12)
 material("black", base_color=[0.012, 0.012, 0.014], roughness=0.06)
-material("red", base_color=[0.50, 0.008, 0.006], roughness=0.08)
-material("glass", base_color=[0.42, 0.62, 0.57], roughness=0.02, transparency="glass", opacity=0.11)
+material("gold_brushed", base_color=[0.95, 0.62, 0.24], metallic=1, roughness=0.30, finish="brushed", finish_strength=0.9)
+material("red", base_color=[0.55, 0.010, 0.008], metallic=0.65, roughness=0.36, finish="clear_coat", finish_roughness=0.03)
+material("glass", base_color=[0.42, 0.62, 0.57], roughness=0.02, transparency="glass", opacity=0.10, refraction=1.5, thickness=0.05)
+material("glass_ball", base_color=[0.86, 0.96, 0.97], roughness=0.01, transparency="glass", opacity=0.05, refraction=1.5, thickness=0.35)
+material("letters", base_color=[0.67, 0.67, 0.71], metallic=1, roughness=0.13, shader="shaders/cooling.glsl", parameters={"heat": 0})
 material("string", base_color=[0.6, 0.6, 0.62], metallic=1, roughness=0.3)
 material("floor_black", base_color=[0.010, 0.010, 0.011], roughness=0.11)
 material("hot", base_color=[0.05, 0.02, 0.01], roughness=0.7, emissive=[5.0, 1.0, 0.10])
-material("sea", base_color=[0.006, 0.020, 0.028], roughness=0.07, waves=0.32, wave_length=9)
 material("sand", base_color=[0.50, 0.30, 0.17], roughness=0.92, tiling=400, normal_strength=0.8,
          normal_texture="textures/ripples_normal.png")
 surface("table", "wood_table_worn", 9, normal=0.8)
@@ -49,6 +51,10 @@ surface("road", "asphalt_04", 30, (0.16, 0.16, 0.18), roughness=0.17, normal=0.5
 NEON = {"pink": [14, 0.5, 5.2], "blue": [0.5, 4.6, 14], "amber": [14, 4.6, 0.6]}
 for name, color in NEON.items():
     material(f"neon_{name}", base_color=[0.05, 0.05, 0.05], emissive=color)
+for name, rough in (("crossing", 0.5), ("arrow", 0.5), ("dirt", 0.9)):
+    material(name, base_color=[1, 1, 1], roughness=rough, base_color_texture=f"textures/{name}.png", transparency="fade")
+material("puddle", base_color=[0.012, 0.013, 0.015], roughness=0.03, base_color_texture="textures/puddle.png", transparency="fade")
+material("crack", base_color=[1, 1, 1], roughness=0.9, base_color_texture="textures/crack.png", normal_texture="textures/crack_normal.png", transparency="fade")
 material("neon_off", base_color=[0.35, 0.35, 0.36], roughness=0.25)
 
 # --- The sets, far from each other ------------------------------------------------------------------------
@@ -84,6 +90,11 @@ def ball(set_name, name, at, radius, look="chrome", body="kinematic", mass=20, m
         rigid_body={"type": body, "mass": mass}, **more)
 
 
+def decal(set_name, name, look, at, size, turn=0):
+    """On the floor"""
+    add(set_name, name, at, (-90, turn, 0), decal={"material": f"materials/{look}.material.json", "size": [*size, 0.6]})
+
+
 def light(set_name, name, at, turn, **fields):
     add(set_name, name, at, turn, light=fields)
 
@@ -91,7 +102,8 @@ def light(set_name, name, at, turn, **fields):
 # The black studio: the first and the last pictures
 floor("studio", "floor_black", 80)
 ball("studio", "ball", (0, 0.5, 0), 0.5)
-add("studio", "letters", mesh=mesh("letters"))
+add("studio", "letters", mesh=mesh("letters", "letters"))
+light("studio", "glow", (0, 1.0, 1.6), (0, 0, 0), type="point", intensity=60, range=16, color=[1, 0.40, 0.12], radius=0.5, shadows=False)
 light("studio", "strip", (0, 3, 2), (-60, 0, 0), type="area", width=0.5, height=5, intensity=60, range=30, color=[1, 0.95, 0.88])
 light("studio", "front", (0, 4.6, 2.6), (-52, 0, 0), type="area", width=9, height=0.7, intensity=46, range=30, color=[1, 0.94, 0.86])
 light("studio", "low", (0, 0.12, 3.2), (14, 0, 0), type="area", width=9, height=0.2, intensity=16, range=30, color=[0.45, 0.66, 1], shadows=False)
@@ -165,6 +177,14 @@ light("forge", "back", (-7, 7, -8), (-32, -140, 0), type="area", width=2, height
 add("forge", "sparks", (0, 1.35, 0), (90, 0, 0), particles={
     "look": "spark", "emitting": False, "life": 1.1, "speed": 11, "spread": 88, "radius": 0.5, "gravity": 1.2, "drag": 0.9,
     "size": 0.030, "end_size": 0.008, "stretch": 0.022, "color": [1, 0.62, 0.26], "end_color": [1, 0.18, 0.03], "glow": 60})
+# Each blow has a swarm of its own, because the last one is still in the air
+for i in range(2):
+    add("forge", f"swarm_{i}", (0, 1.4, 0), (90, 0, 0), swarm={
+        "count": 30000, "box": [0.9, 0.1, 0.9], "round": True, "life": 2.4, "loop": False, "start": 100000, "speed": 13, "spread": 96, "gravity": 1, "drag": 0.7,
+        "turbulence": 0.25, "turbulence_size": 0.9, "lands": True, "ground": -1.39, "bounce": 0.42, "size": 0.008, "end_size": 0.3, "stretch": 0.014,
+        "color": [1, 0.66, 0.28], "end_color": [1, 0.14, 0.02], "brightness": 9, "seed": i})
+decal("forge", "crack", "crack", (1.6, 0, 2.6), (3.2, 3.2), 25)
+decal("forge", "dirt", "dirt", (0, 0, 0.5), (9, 8), 70)
 add("forge", "smoke", (0, 1.4, 0), (90, 0, 0), particles={
     "look": "smoke", "emitting": False, "life": 2.6, "speed": 1.6, "spread": 70, "radius": 0.8, "gravity": -0.05, "drag": 1.0,
     "size": 0.4, "end_size": 1.9, "opacity": 0.10, "color": [0.30, 0.28, 0.27], "end_color": [0.25, 0.25, 0.25]})
@@ -186,11 +206,17 @@ add("wall", "grit", (0, 2.4, 0), particles={
     "look": "smoke", "emitting": False, "life": 1.8, "speed": 9, "spread": 75, "radius": 1.3, "drag": 0.3, "gravity": 1,
     "size": 0.05, "end_size": 0.03, "opacity": 1, "color": [0.5, 0.47, 0.43], "end_color": [0.5, 0.47, 0.43]})
 
+add("wall", "swarm", (0, 2.4, 0), (0, 0, 0), swarm={
+    "look": "solid", "count": 150000, "box": [2.6, 2.6, 0.5], "round": True, "life": 6, "loop": False, "start": 100000, "speed": 17, "spread": 62, "gravity": 1, "drag": 0.5,
+    "turbulence": 0.3, "turbulence_size": 1.5, "lands": True, "ground": -2.39, "bounce": 0.3, "size": 0.013, "end_size": 0.7, "color": [0.55, 0.51, 0.46], "end_color": [0.55, 0.51, 0.46]})
+decal("wall", "crack", "crack", (2.2, 0, -4.6), (4, 4), 40)
+decal("wall", "dirt", "dirt", (-1.5, 0, -3.5), (8, 7), 10)
+
 # Hundreds of balls over a stair
 add("flood", "floor", (0, -0.5, 10), size=(60, 1, 60), mesh=mesh("cube", "floor_black"), collider={"friction": 0.4})
 for i in range(9):
     add("flood", f"step_{i}", (0, 0.4 * (9 - i), -9 + i * 1.5), size=(18, 0.8 * (9 - i), 1.5), mesh=mesh("cube", "steps"), collider={"friction": 0.4, "bounce": 0.5})
-looks, count = ("chrome", "chrome", "chrome", "gold", "black", "red"), 0
+looks, count = ("chrome", "chrome", "glass_ball", "gold_brushed", "black", "red", "red", "glass_ball"), 0
 for layer in range(9):
     for a in range(9):
         for b in range(5):
@@ -204,6 +230,7 @@ entities["flood_ball_202"]["mirror"] = {"radius": 0.5, "resolution": 128}
 entities["flood_ball_202"]["transform"]["scale"] = [0.9, 0.9, 0.9]
 entities["flood_ball_202"]["mesh"] = mesh("ball", "chrome")
 light("flood", "key", (8, 14, 10), (-42, 40, 0), type="area", width=5, height=5, intensity=560, range=60, color=[1, 0.93, 0.84])
+light("flood", "spot", (-7, 12, 8), (-42, -38, 0), type="spot", inner_angle=22, outer_angle=38, intensity=900, range=50, color=[1, 0.95, 0.88], radius=0.06)
 light("flood", "rim", (-11, 9, -13), (-25, -140, 0), type="area", width=2, height=6, intensity=420, range=60, color=[0.5, 0.7, 1], shadows=False)
 
 # Light gates over a wet road
@@ -211,19 +238,27 @@ add("neon", "floor", (0, -0.5, -170), size=(140, 1, 420), mesh=mesh("cube", "roa
 names = list(NEON)
 for i in range(26):
     kind = names[(i // 2) % 3]
-    add("neon", f"gate_{i:02d}", (0, 0, -14 * i), mesh=mesh("gate"))
+    add("neon", f"gate_{i:02d}", (0, 0, -14 * i), mesh=mesh("gate", casts_shadows=False))
     add("neon", f"tube_{i:02d}", (0, 0, -14 * i), mesh=mesh("gate_tube", f"neon_{kind}", casts_shadows=False))
     peak = max(NEON[kind])
     for side in (-1, 1):
         light("neon", f"lamp_{i:02d}_{'ab'[side > 0]}", (side * 3.1, 2.5, -14 * i), (0, 90 * side, 0), type="area", width=0.15, height=4.5, intensity=34, range=15,
-              color=[round(c / peak, 3) for c in NEON[kind]], shadows=False)
+              color=[round(c / peak, 3) for c in NEON[kind]])
+    if i % 2 == 0:
+        decal("neon", f"arrow_{i:02d}", "arrow", (rng.choice((-1.6, 1.6)), 0, -14 * i - 6), (1.5, 3.6))
+    if i % 4 == 1:
+        decal("neon", f"crossing_{i:02d}", "crossing", (0, 0, -14 * i - 5), (6.4, 2.8))
+    decal("neon", f"puddle_{i:02d}", "puddle", (rng.uniform(-2.6, 2.6), 0, -14 * i - rng.uniform(1, 12)), (rng.uniform(3, 5.5),) * 2, rng.uniform(0, 360))
+add("neon", "rain", (0, 8, -170), swarm={
+    "count": 110000, "fill": True, "around_camera": True, "box": [34, 16, 34], "speed": 11, "wind": [1.2, 0, 0], "size": 0.0045, "stretch": 0.018, "color": [0.55, 0.68, 1], "end_color": [0.55, 0.68, 1], "brightness": 2.5})
 ball("neon", "ball", (0, 0.8, 20), 0.8)
 add("neon", "spray", (0, 0.1, 20), (35, 180, 0), particles={
     "look": "smoke", "emitting": False, "rate": 600, "life": 0.5, "speed": 7, "spread": 38, "radius": 0.3, "gravity": 0.8, "drag": 0.8, "inherit": 0.35,
     "size": 0.05, "end_size": 0.35, "opacity": 0.30, "color": [0.8, 0.85, 0.9], "end_color": [0.7, 0.75, 0.8]})
 
-# The sea, and one ball over it
-add("sea", "water", (0, 0, 0), size=(6000, 1, 6000), mesh=mesh("plane", "sea"))
+# The sea, and one ball in its waves
+add("sea", "water", (0, 0, 0), water={"width": 6000, "length": 6000, "wind": 10, "direction": 30, "fetch": 9000, "waves": 1.0, "choppiness": 1.15, "foam": 1.1,
+                                      "color": [0.010, 0.060, 0.075], "clarity": 6})
 ball("sea", "ball", (0, 3.2, 0), 1.6)
 
 # The desert: the same dominoes, but as tall as houses
@@ -240,7 +275,7 @@ add("desert", "wake", (0, 1, 90), (25, 180, 0), particles={
     "size": 2.5, "end_size": 11, "opacity": 0.26, "color": [0.80, 0.62, 0.46], "end_color": [0.80, 0.64, 0.50]})
 
 # --- What belongs to no set --------------------------------------------------------------------------------
-entities["camera"] = {"transform": {"position": [0, 1, 4]}, "camera": {"fov": 30, "near": 0.05, "far": 4000, "f_stop": 1.0, "focus": 4, "shutter": 0.012},
+entities["camera"] = {"transform": {"position": [0, 1, 4]}, "camera": {"fov": 30, "near": 0.05, "far": 4000, "f_stop": 1.0, "focus": 4, "shutter": 0.012, "sharpness": 0.4},
                       "film": {"look": "film", "contrast": 1.08, "saturation": 1.05, "vignette": 0.35, "grain": 0.025, "fringe": 0.25, "streaks": 0.2},
                       "script": {"source": "scripts/director.lua"}}
 entities["sky"] = {"environment": {"image": "skies/studio_small_09.hdr", "intensity": 0.1, "occlusion_radius": 1}}
@@ -252,7 +287,7 @@ entities["word"] = {"ui": {"anchor": "center"}, "text": {"value": "", "size": 27
 entities["line"] = {"ui": {"anchor": "center", "y": 430}, "text": {"value": "", "size": 60, "shadow": 0.8, "font": "fonts/Michroma-Regular.ttf", "align": "center"}}
 
 write("scenes/main.scene.json", {"entities": entities})
-write("project.json", {"name": "Momentum", "main_scene": "scenes/main.scene.json", "width": 1920, "height": 1080, "picture_aspect": 2.39,
+write("project.json", {"name": "Momentum", "main_scene": "scenes/main.scene.json", "width": 1920, "height": 1080, "picture_aspect": 2.39, "render_scale": 0.85,
                        "audio_groups": {"music": 0.78, "effects": 0.7}, "actions": {"quit": ["escape", "pad1_back"], "again": ["space", "pad1_start"]}})
 
 
@@ -266,7 +301,7 @@ def lua(value):
 
 places["sets"] = SETS
 places["pieces"] = [[round(cx, 3), round(cy, 3)] for (cx, cy), _ in PIECES]
-places["members"] = {s: [n for n, e in entities.items() if n.startswith(s + "_") and ("mesh" in e or "light" in e)] for s in SETS}
+places["members"] = {s: [n for n, e in entities.items() if n.startswith(s + "_") and any(c in e for c in ("mesh", "light", "decal", "water", "swarm"))] for s in SETS}
 lines = "".join(f"shared.{name} = {lua(value)}\n" for name, value in places.items())
 (root / "scripts" / "places.lua").write_text("-- Written by tools/make_scene.py. Where things are, for the director.\n" + lines)
 print(len(entities), "entities")

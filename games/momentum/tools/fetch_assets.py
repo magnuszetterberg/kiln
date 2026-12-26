@@ -9,7 +9,7 @@ root = pathlib.Path(__file__).parent.parent
 
 # Sharp behind the action at 4K, and out of focus at 2K
 SKIES = {"studio_small_09": "2k", "machine_shop_01": "2k", "workshop": "2k", "small_hangar_01": "2k", "burnt_warehouse": "2k",
-         "machine_shop_02": "2k", "monochrome_studio_02": "2k", "shanghai_bund": "4k", "qwantani_sunset": "4k", "the_sky_is_on_fire": "4k"}
+         "machine_shop_02": "2k", "monochrome_studio_02": "2k", "shanghai_bund": "4k"}
 SURFACES = {"wood_table_worn": "4k", "dark_wood": "2k", "concrete_floor_worn_001": "2k", "concrete_wall_006": "2k", "asphalt_04": "2k",
             "metal_plate_02": "2k", "hangar_concrete_floor": "2k"}
 

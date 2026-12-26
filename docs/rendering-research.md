@@ -323,7 +323,7 @@ Each frame has 16.6 ms on the CPU and on the GPU for 60 frames per second. `kiln
 | GeForce GTX 1080 | 1920x1080 | 15.6 | 11.4 | 6.1 | 12.0 | 2.9 |
 | UHD Graphics 770 | 1280x720 | 77.6 | 51.4 | 33.6 | 49.0 | 10.5 |
 
-The film `momentum` takes 12.6 on the GTX 1080 at 1920x1080, with a picture of 1920x804 between its bars.
+The film `momentum` took 12.6 on the GTX 1080 at 1920x1080, with a picture of 1920x804 between its bars. Now it also has waves, clouds, rain, decals, glass that bends light, and 52 lamps with shadows, and takes 13.5 at a `render_scale` of 0.85, or 17.1 without it.
 
 A GPU like the GTX 1080 or faster is the target. Integrated GPUs work, but only simple games reach 60 frames per second on them. `scripts/ci` compares the small scene of Blocks with earlier results on the same machine.
 
