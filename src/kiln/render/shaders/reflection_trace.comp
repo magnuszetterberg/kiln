@@ -5,7 +5,7 @@
 #include "noise.glsl"
 #include "reflections.glsl"
 
-// Follows one ray from every smooth pixel through the depth buffer, and returns the light that the
+// Follows a ray from every second smooth pixel through the depth buffer, and returns the light that the
 // last frame had where the ray ends (Stachowiak 2015).
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(set = 0, binding = 0) uniform texture2D normal_roughness;
@@ -107,7 +107,7 @@ vec4 trace(ivec2 pixel, float depth, vec3 normal, float roughness) {
 
 void main() {
     const ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
-    if (any(greaterThanEqual(pixel, ivec2(frame.target_size)))) return;
+    if (any(greaterThanEqual(pixel, ivec2(frame.target_size))) || !has_reflection_ray(pixel)) return;
     const float depth = texelFetch(depth_buffer, pixel, 0).r;
     const vec4 surface = texelFetch(normal_roughness, pixel, 0);
     const float share = screen_reflection_share(surface.w);

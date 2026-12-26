@@ -26,8 +26,18 @@ void main() {
     }
     const vec3 position = world_position(vec2(pixel) + 0.5, depth);
     const vec3 normal = normalize(surface.xyz);
-    const float tolerance = 0.02 * linear_depth(depth);
-    const int spacing = surface.w < 0.1 ? 1 : 2;
+    // The depth of a flat surface changes evenly across the screen. This is the depth that the
+    // surface of this pixel has at its neighbors.
+    const vec4 plane = vec4(normal, -dot(normal, position)) * frame.inverse_view_projection;
+    const vec2 slope = -plane.xy / (plane.z == 0.0 ? 1e-9 : plane.z) * vec2(2.0, -2.0) /
+                       frame.target_size;
+    const float away = linear_depth(depth);
+    const float facing =
+        abs(dot(normal, position - frame.camera_position.xyz)) / max(away, 1e-4);
+    const float tolerance = 0.02 * away;
+    // Odd, so that neighbors have a ray whenever x + y is even or odd, depending on this pixel.
+    const int spacing = surface.w < 0.1 ? 1 : 3;
+    const int first = has_reflection_ray(pixel) ? 0 : 1;
 
     vec4 sum = vec4(0.0);
     vec4 mean = vec4(0.0);
@@ -35,14 +45,15 @@ void main() {
     float weights = 0.0;
     float total = 0.0;
     for (int y = -2; y <= 2; ++y) {
-        for (int x = -2; x <= 2; ++x) {
+        for (int x = -2 + ((y + first) & 1); x <= 2; x += 2) {
             const ivec2 p = pixel + ivec2(x, y) * spacing;
             if (any(lessThan(p, ivec2(0))) || any(greaterThanEqual(p, size))) continue;
             const float near_depth = texelFetch(depth_buffer, p, 0).r;
             if (near_depth == 0.0) continue;
             const vec4 near = texelFetch(normal_roughness, p, 0);
-            const vec3 offset = world_position(vec2(p) + 0.5, near_depth) - position;
-            float weight = max(0.0, 1.0 - abs(dot(offset, normal)) / tolerance);
+            const float expected = depth + dot(slope, vec2(p - pixel));
+            const float gap = abs(linear_depth(near_depth) - linear_depth(max(expected, 1e-7)));
+            float weight = max(0.0, 1.0 - gap * facing / tolerance);
             // Mirrors need nearly the same direction, rough surfaces do not.
             weight *= pow(clamp(dot(normalize(near.xyz), normal), 0.0, 1.0),
                           mix(512.0, 16.0, clamp(surface.w * 2.0, 0.0, 1.0)));

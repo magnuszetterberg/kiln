@@ -2,8 +2,10 @@
 // docs/rendering-research.md. Include after declaring shadow_maps, shadow_sampler, and shadow_views.
 #include "noise.glsl"
 
-const int kBlockerSamples = 24;
-const int kFilterSamples = 32;
+// Antialiasing adds up frames with different noise, so that few samples are enough.
+const int kBlockerSamples = 16;
+const int kFilterSamples = 20;
+const int kFirstSamples = 8;
 
 // Points spread evenly over a disk with radius 1.
 vec2 disk_point(int i, int count, float rotation) {
@@ -127,13 +129,20 @@ float light_visibility(ShadowReceiver r, float light_size, vec2 pixel) {
         clamp(blur_radius(light_size, gap / blockers, r.light_distance), texel, search);
 
     float shadow = 0.0;
-    for (int i = 0; i < kFilterSamples; ++i) {
+    int samples = 0;
+    while (samples < kFilterSamples) {
+        // The first samples cover the whole disk. If they agree, the rest would too.
+        if (samples == kFirstSamples && (shadow == 0.0 || shadow == float(samples))) break;
+        const vec2 disk = samples < kFirstSamples
+                              ? disk_point(samples, kFirstSamples, rotation)
+                              : disk_point(samples - kFirstSamples, kFilterSamples - kFirstSamples,
+                                           rotation + 1.0);
+        ++samples;
         uint view;
-        const vec3 point =
-            shadow_sample(r, basis, disk_point(i, kFilterSamples, rotation) * radius, view);
+        const vec3 point = shadow_sample(r, basis, disk * radius, view);
         // The sampler returns 1 where the map is closer to the light than the point.
         shadow += textureGrad(sampler2DArrayShadow(shadow_maps, shadow_sampler),
                               vec4(point.xy, float(view), point.z), vec2(0.0), vec2(0.0));
     }
-    return mix(1.0 - shadow / float(kFilterSamples), 1.0, fade);
+    return mix(1.0 - shadow / float(samples), 1.0, fade);
 }

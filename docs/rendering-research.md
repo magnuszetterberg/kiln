@@ -36,7 +36,8 @@ For each feature: what was considered, what was chosen and why, and its known li
 * **Chosen:** four cascades for directional lights, one map for spot lights, and six for point lights. Each cascade is fitted to a sphere and moves by whole texels, so edges do not crawl when the camera moves
 * **Soft edges:** percentage-closer soft shadows ([Fernando, NVIDIA](https://developer.download.nvidia.com/shaderlibrary/docs/shadow_PCSS.pdf)) with samples on a Vogel disk, rotated by noise in each pixel ([overview](https://gamedev.net/tutorials/programming/graphics/contact-hardening-soft-shadows-made-fast-r4906))
 * **Our additions:** filter samples are placed on the receiver's own plane, taken from the G-buffer normal, so that wide filters do not make surfaces shadow themselves. Blockers only count if they are close enough to the center to cover part of the light
-* **Limits:** wide soft edges are slightly grainy until there is temporal anti-aliasing. Every caster is drawn into every map, because there is no culling yet. Slow on integrated GPUs, see Measurements
+* **Speed:** 16 samples look for blockers, and up to 20 soften the edge. The first 8 of these cover the whole disk, and the rest are skipped if they agree. Antialiasing adds up frames with different noise, which hides the difference
+* **Limits:** every light with shadows costs time at each pixel it reaches. Slow on integrated GPUs, see Measurements
 * **Revisit:** virtual shadow maps, once there is dense geometry
 
 ## Ambient occlusion
@@ -84,7 +85,7 @@ For each feature: what was considered, what was chosen and why, and its known li
 ## Reflections
 
 * **Considered**: planar reflections, which only work for flat floors and draw the scene twice, and screen-space rays ([Stachowiak 2015](https://www.ea.com/news/stochastic-screen-space-reflections), [FidelityFX SSSR](https://gpuopen.com/manuals/fidelityfx_sdk/techniques/stochastic-screen-space-reflections/))
-* **Chosen**: one ray per pixel in screen space, in a direction picked from the normals that the viewer can see ([Dupuy and Benyoub 2023](https://arxiv.org/pdf/2306.05044)). Rays take up to 48 growing steps and find the exact hit by halving. A filter shares rays between similar neighbors and adds up frames. Where no ray hits, light probes answer, and the sky where they see it
+* **Chosen**: rays in screen space, in a direction picked from the normals that the viewer can see ([Dupuy and Benyoub 2023](https://arxiv.org/pdf/2306.05044)). Rays take up to 48 growing steps and find the exact hit by halving. Half of the pixels follow a ray in each frame, in a checkerboard. A filter shares rays between similar neighbors and adds up frames. Where no ray hits, light probes answer, and the sky where they see it
 * **Why**: rays reflect moving objects without any preparation, and the fallback keeps the sky out of closed rooms
 * **Limits**: things outside the screen or behind other things only show as the blurry reflection of the probes. Surfaces rougher than 0.6 always use probes and the sky. See-through surfaces do too. Steps are at fixed places, so very thin objects can be missed. A depth pyramid would fix that
 
@@ -200,3 +201,10 @@ Gallery scene of 24 objects with a sky image, a wet floor, and fog at 1280x720, 
 |---|---|---|---|---|
 | GeForce GTX 1080 | 0.84 | 0.22 | 0.12 | 3.3 |
 | UHD Graphics 770 | 9.0 | 2.7 | 0.42 | 31 |
+
+Fewer samples for shadows and half as many reflection rays, a wet street at night with 50 lights, 10 of them with shadows, at 1920x1080 on a GeForce GTX 1080, one frame:
+
+| | Reflections | Lighting | All passes |
+|---|---|---|---|
+| Before | 7.0 | 12.0 | 24.1 |
+| After | 4.4 | 8.5 | 17.9 |

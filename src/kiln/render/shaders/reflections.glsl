@@ -3,6 +3,11 @@ float screen_reflection_share(float roughness) {
     return 1.0 - smoothstep(0.4, 0.6, roughness);
 }
 
+// Half of the pixels follow a ray, and the other half in the next frame.
+bool has_reflection_ray(ivec2 pixel) {
+    return ((pixel.x + pixel.y + int(frame.jitter.z)) & 1) == 0;
+}
+
 // Distance from the plane of the camera.
 float linear_depth(float depth) {
     return 1.0 / (depth * frame.depth_to_distance.x + frame.depth_to_distance.y);
