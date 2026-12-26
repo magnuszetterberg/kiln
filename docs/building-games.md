@@ -430,7 +430,7 @@ Set `transparency` in a material:
 * See-through surfaces may overlap and cut through each other in any way. Up to 32 at one pixel are drawn
 * Cast shadows are as dark as the surface is solid. `casts_shadows` turns them off
 * Thin things, such as leaves on a `plane`, need `"double_sided": true` to be visible from behind
-* Glass bends what is behind it with `"refraction": 1.5` (1.33 for water). Set `thickness` to the meters that light travels in it: the diameter for a ball, and a few millimeters for a window. Curved glass acts as a lens
+* Glass bends what is behind it with `"refraction": 1.5` (1.33 for water). For solid glass, use a closed mesh, and set `thickness` to at least its depth. For a window, a bulb, or anything else that is hollow, set it to a few millimeters. Curved glass acts as a lens, and it enlarges every dent, so its mesh must be smoother than that of other things
 * With `refraction`, glass takes colors away like a filter instead of being painted: `base_color` at full `opacity`, and clear at 0. `roughness` blurs what is behind, as in a bathroom window
 * It bends only what is solid and on the screen. Other see-through things and `particles` show behind it without bending
 

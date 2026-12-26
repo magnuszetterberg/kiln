@@ -50,6 +50,8 @@ Nothing here reads a clock or an unseeded random number, so the same input gives
 
 While a material in the scene has a `finish`, `gbuffer` and `lighting` use other shaders and one more target (`make_rich`).
 
+Before the see-through meshes, `transparent` draws the far side of glass that bends light, if any can be seen.
+
 Shaders of games are functions that `CustomShader` puts into `gbuffer`, `shadows`, `transparent`, and `tonemap`. `Renderer` makes these pipelines when they are first needed.
 
 For a camera with `compare`, `extract_render_scene` makes a second scene with what is on the left. A second `Renderer` inside the first one draws it, with its own history, probes, and shadow maps. Each side only draws its part of the screen (`seen_part`), and `tonemap` puts both together.

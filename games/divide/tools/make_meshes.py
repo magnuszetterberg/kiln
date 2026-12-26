@@ -30,10 +30,14 @@ def ring(radius, fold):
 
 
 def build(name):
-    done = subprocess.run([sys.argv[1], "eval", "--strict", "--scene", "--out", f"{name}.glb", f"{name}.sculta"], cwd=meshes, capture_output=True, text=True)
+    done = subprocess.run([sys.argv[1], "eval", "--strict", "--scene", "--allow-import-dir", ".", "--out", f"{name}.glb", f"{name}.sculta"], cwd=meshes, capture_output=True, text=True)
     return f"{name}: {'ok' if done.returncode == 0 else done.stdout + done.stderr}"
 
 
 names = sys.argv[2:] or sorted(path.stem for path in meshes.glob("*.sculta"))
+# The glass head is made from the finished head, so it comes last
+first, last = [n for n in names if n != "head_glass"], [n for n in names if n == "head_glass"]
 with concurrent.futures.ThreadPoolExecutor() as pool:
-    print("\n".join(pool.map(build, names)))
+    for some in first, last:
+        for line in pool.map(build, some):
+            print(line)

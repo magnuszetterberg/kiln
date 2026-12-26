@@ -174,11 +174,15 @@ Against pictures that were drawn much larger and then made smaller, SSIM rises b
 
 ## Glass that bends light
 
-* **Considered:** moving the picture along the normal, as in most games; two refractions with a guess of the thickness, as in [Filament](https://google.github.io/filament/Filament.md.html); and ray tracing, which is ruled out
-* **Chosen:** two refractions. How much the surface curves, from its derivatives, tells whether the far side is that of a ball or that of a pane, so no setting is needed. The way on from there is followed to what the depth buffer says is behind, in 4 steps, so a ball turns the picture around at any distance
+* **Considered:** moving the picture along the normal, as in most games; two refractions with a guess of the thickness, as in [Filament](https://google.github.io/filament/Filament.md.html); two refractions through the real far side, which is drawn first ([Wyman 2005](https://history.siggraph.org/?p=113948)); and ray tracing, which is ruled out
+* **Chosen:** Wyman's. A pass draws depth and normal of the nearest far side of all glass that bends light. Light is followed to it in at most 8 steps, bent again, and followed to what the depth buffer says is behind in 4 more. A test compares four ellipsoids with exact results
+* **Before:** a guess of the far side from how much the surface curves at each pixel. That was fine for a ball, but tore the picture to pieces behind anything else, such as a head
+* **Total reflection:** where light leaves at a flat angle, a share of it by Fresnel's equations is thrown back inside, and once is enough
+* **Sparkle:** how far apart neighboring pixels look decides which level of the picture copy they read. Glass is always drawn with all triangles of its mesh, because it enlarges every dent
+* **Sheets and hollow things:** a mesh without a far side, or one much deeper than its `thickness`, acts like a pane
 * **Rough glass:** both sides together spread light by about 1.4 * (index - 1) times the slope of the surface, a simple form of [de Rousiers et al. 2011](https://inria.hal.science/inria-00545955v5). The blur is a level of the picture copy, with a random offset that the antialiasing smooths
 * **Overlaps:** glass subtracts the straight background and adds the bent one, so other see-through surfaces keep their place in between
-* **Limits:** only one object thick, and only what is on the screen. The rest comes from light probes and the sky
+* **Limits:** only one object thick: glass behind other glass that bends light only reflects. Only what is on the screen, which is continued a little beside it. The rest comes from light probes and the sky. A picture that is split by `compare` draws a side with such glass in its whole width
 
 ## Animated meshes
 
@@ -472,12 +476,14 @@ A million particles of a `swarm`, the pass that draws them and all passes. The s
 | Glowing dots | 0.6 of 4.0 | 5.0 of 13.4 |
 | Glowing streaks of an explosion, all over the screen | 3.8 of 8.6 | 24.3 of 36.2 |
 
-Glass that bends light, a ball that fills the height of the picture in front of a wall. The copies of the picture are the fixed cost, once there is any such material:
+Glass that bends light, a ball that fills the height of the picture in front of a wall. Measured before its far side was drawn. The copies of the picture are the fixed cost, while any such glass can be seen:
 
 | Scene | GeForce GTX 1080, 1920x1080 | UHD Graphics 770, 960x540 |
 |---|---|---|
 | Plain glass, `picture copy` and `transparent` | 0.00 and 0.50 | 0.00 and 2.06 |
 | It bends light | 0.22 and 0.62 | 0.24 and 2.10 |
 | It also blurs | 0.22 and 0.61 | 0.25 and 2.10 |
+
+With the far side, a view full of glass (a head of 96,512 triangles, a vase, and a ball) at 1920x1080 went from 6.9 to 7.8 for the whole frame on the GTX 1080, and from 53.3 to 60.4 on the UHD 770.
 
 A picture that is split by `compare`, 1920x1080 on a GeForce GTX 1080. The first exhibit of the showcase takes 17.3 without a line and 23.3 with one. The film `divide`, with other things on each side and a `render_scale` of 0.58, has a median of 9.9, and 13.8 for the slowest 5%.

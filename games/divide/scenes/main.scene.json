@@ -478,21 +478,21 @@
     },
     "glass_head_old": {
       "transform": {
-        "position": [5040, 0.75, 0],
+        "position": [5040, 0.627, 0],
         "rotation": [0, 180, 0],
         "scale": [1.55, 1.55, 1.55]
       },
       "compare_side": {},
-      "mesh": {"source": "meshes/head.glb", "material": "materials/glass_old.material.json"}
+      "mesh": {"source": "meshes/head_glass.glb", "material": "materials/glass_old.material.json"}
     },
     "glass_head": {
       "transform": {
-        "position": [5040, 0.75, 0],
+        "position": [5040, 0.627, 0],
         "rotation": [0, 180, 0],
         "scale": [1.55, 1.55, 1.55]
       },
       "compare_side": {"side": "right"},
-      "mesh": {"source": "meshes/head.glb", "material": "materials/glass.material.json"}
+      "mesh": {"source": "meshes/head_glass.glb", "material": "materials/glass.material.json"}
     },
     "glass_vase_old": {
       "transform": {"position": [5038.25, 0.72, 0.2], "scale": [1.9, 1.9, 1.9]},

@@ -2465,6 +2465,122 @@ TEST_CASE_FIXTURE(Fixture, "glass bends what is behind it, like a lens or like a
     CHECK(tinted.at(kCenter - 2, kCenter, 1) < 0.05f);
 }
 
+namespace {
+
+constexpr float kStripe = 0.6f;
+
+bool is_red(float x) {
+    return static_cast<int>(std::floor(x / kStripe)) % 2 == 0;
+}
+
+// A wall with red and green stripes, 2 meters behind the origin.
+void add_striped_wall(kiln::RenderScene& scene) {
+    scene.materials.resize(3);
+    scene.materials[1].base_color = scene.materials[2].base_color = glm::vec3(0.0f);
+    scene.materials[1].emissive = glm::vec3(1, 0, 0);
+    scene.materials[2].emissive = glm::vec3(0, 1, 0);
+    for (int i = -8; i < 8; ++i) {
+        const float middle = (static_cast<float>(i) + 0.5f) * kStripe;
+        const glm::mat4 place = glm::translate(glm::mat4(1.0f), glm::vec3(middle, 0, -2.5f));
+        scene.instances.push_back(
+            {glm::scale(place, glm::vec3(kStripe, 8, 1)), kCube, is_red(middle) ? 1u : 2u});
+    }
+}
+
+// Where the light that reaches the camera of the fixture from this direction comes from, on that
+// wall. It goes through an ellipsoid around the origin. Nothing if it misses, or does not get out.
+std::optional<glm::vec2> through_ellipsoid(glm::vec3 direction, glm::vec3 radii, float index) {
+    glm::vec3 from(0, 0, 3);
+    for (const bool entering : {true, false}) {
+        // In a space where it is a ball with a radius of 1.
+        const glm::vec3 o = from / radii;
+        const glm::vec3 d = direction / radii;
+        const float a = glm::dot(d, d);
+        const float b = glm::dot(o, d);
+        const float root = b * b - a * (glm::dot(o, o) - 1.0f);
+        if (root <= 0.0f) return std::nullopt;
+        from += direction * ((-b + (entering ? -1.0f : 1.0f) * std::sqrt(root)) / a);
+        const glm::vec3 normal = glm::normalize(from / radii / radii);
+        direction =
+            glm::refract(direction, entering ? normal : -normal, entering ? 1.0f / index : index);
+        if (glm::dot(direction, direction) < 0.5f) return std::nullopt;
+    }
+    if (direction.z > -0.1f) return std::nullopt;
+    return glm::vec2(from + direction * ((-2.0f - from.z) / direction.z));
+}
+
+}  // namespace
+
+TEST_CASE_FIXTURE(Fixture, "glass of any shape bends light like the real one") {
+    constexpr float kIndex = 1.45f;
+    add_striped_wall(scene);
+    scene.materials[0].transparency = kiln::Transparency::kGlass;
+    scene.materials[0].opacity = 0.0f;
+    scene.materials[0].roughness = 0.0f;
+    scene.materials[0].refraction = kIndex;
+    scene.materials[0].thickness = 1.0f;
+    scene.instances.push_back({glm::mat4(1.0f), kSphere, 0});
+    for (const glm::vec3 radii : {glm::vec3(0.7f), glm::vec3(0.6f, 0.9f, 1.0f),
+                                  glm::vec3(0.9f, 0.7f, 0.2f), glm::vec3(1.0f, 0.5f, 0.6f)}) {
+        CAPTURE(radii.x);
+        CAPTURE(radii.z);
+        scene.instances.back().world = glm::scale(glm::mat4(1.0f), radii * 2.0f);
+        const kiln::FloatImage seen = draw("hdr");
+        const auto trace = [&](uint32_t x, uint32_t y) {
+            const glm::vec2 off =
+                ((glm::vec2(x, y) + 0.5f) / (0.5f * kSize) - 1.0f) * std::tan(glm::radians(30.0f));
+            return through_ellipsoid(glm::normalize(glm::vec3(off.x, -off.y, -1.0f)), radii,
+                                     kIndex);
+        };
+        int count = 0;
+        int right = 0;
+        for (uint32_t y = 0; y < kSize - 1; ++y) {
+            for (uint32_t x = 0; x < kSize - 1; ++x) {
+                const auto hit = trace(x, y);
+                const auto beside = trace(x + 1, y);
+                const auto below = trace(x, y + 1);
+                if (!hit || !beside || !below) continue;
+                // Only where a pixel shows one stripe, and nothing from beside the screen.
+                const float into_stripe = hit->x / kStripe - std::floor(hit->x / kStripe);
+                if (std::abs(into_stripe - 0.5f) > 0.25f) continue;
+                if (glm::distance(*hit, *beside) + glm::distance(*hit, *below) > 0.4f) continue;
+                if (std::max(std::abs(hit->x), std::abs(hit->y)) > 2.7f) continue;
+                ++count;
+                if ((seen.at(x, y, 0) > seen.at(x, y, 1)) == is_red(hit->x)) ++right;
+            }
+        }
+        CHECK(count > 100);
+        CHECK(right > count * 0.97);
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "glass shows what is on the other side of a split picture") {
+    add_striped_wall(scene);
+    auto other = std::make_shared<kiln::RenderScene>(scene);
+    scene.materials[0].transparency = kiln::Transparency::kGlass;
+    scene.materials[0].opacity = 0.0f;
+    scene.materials[0].roughness = 0.0f;
+    scene.materials[0].refraction = 1.5f;
+    scene.materials[0].thickness = 1.0f;
+    scene.instances.push_back({glm::mat4(1.6f), kSphere, 0});
+    scene.instances.back().world[3] = glm::vec4(0.7f, 0.0f, 0.0f, 1.0f);
+    const kiln::FloatImage alone = draw("final");
+    kiln::Compare settings;
+    settings.split = 0.7f;
+    settings.line = 0.0f;
+    settings.angle = 0.0f;
+    scene.comparison = {settings, other};
+    const kiln::FloatImage both = draw("final");
+    // The ball turns the picture around, so its right half shows what is left of the line.
+    for (uint32_t x = kSize * 7 / 10 + 1; x < kSize; ++x) {
+        CAPTURE(x);
+        for (const uint32_t channel : {0u, 1u}) {
+            CHECK(both.at(x, kCenter, channel) ==
+                  doctest::Approx(alone.at(x, kCenter, channel)).epsilon(0.03));
+        }
+    }
+}
+
 TEST_CASE_FIXTURE(Fixture,
                   "see-through things show behind glass that bends, and hide its picture") {
     scene.environment = glm::vec3(0.5f);

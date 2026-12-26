@@ -39,8 +39,9 @@ void main() {
         // and keeps other see-through things that are in between.
         const float unbent = max(let_through.r, max(let_through.g, let_through.b));
         const vec3 straight = texelFetch(behind, ivec2(gl_FragCoord.xy), 0).rgb;
-        bent = light_through(surface, mesh.surface_normal, position, bending.x, bending.y,
-                             gradient_noise(gl_FragCoord.xy)) * let_through -
+        const vec3 seen = light_through(surface, mesh.surface_normal, position, in_material,
+                                        bending.x, bending.y, gradient_noise(gl_FragCoord.xy));
+        bent = (is_behind_glass(gl_FragCoord.xy, gl_FragCoord.z) ? straight : seen) * let_through -
                straight * unbent;
         color = vec4(lit.specular + mesh.emissive, 1.0 - unbent);
     } else if (glass) {

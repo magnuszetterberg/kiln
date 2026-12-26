@@ -167,6 +167,10 @@ glm::vec4 surface_finish(const Material& material) {
                      material.finish_tint);
 }
 
+bool bends_light(const Material& material) {
+    return material.transparency == Transparency::kGlass && material.refraction > 1.0f;
+}
+
 void set_facing(nvrhi::RasterState& state, Facing facing) {
     state.cullMode =
         facing == kBothSides ? nvrhi::RasterCullMode::None : nvrhi::RasterCullMode::Back;
@@ -409,10 +413,12 @@ struct Renderer::Impl {
     void run_deform(const std::vector<DeformJob>& jobs, const std::vector<glm::mat4>& binds);
     void make_passes();
     void make_rich();
+    void make_glass();
     // Pipelines with the shader of a game, given as an index into shown_shaders. Made when they are
     // first needed.
     nvrhi::IGraphicsPipeline* pipeline(size_t kind, uint32_t shader);
     nvrhi::IGraphicsPipeline* shadow_pipeline(bool solid, uint32_t shader);
+    nvrhi::IGraphicsPipeline* glass_pipeline(Facing facing, uint32_t shader);
     nvrhi::IGraphicsPipeline* picture_pipeline();
     nvrhi::GraphicsPipelineHandle make_custom(nvrhi::GraphicsPipelineDesc desc, PassIndex pass,
                                               const std::vector<uint32_t>* vertex,
@@ -430,6 +436,7 @@ struct Renderer::Impl {
     void adapt_exposure_to(const RenderScene& scene);
     void draw_meshes();
     void draw_transparent();
+    void draw_glass_back();
     bool shows_water() const { return water && water->shown(); }
     bool has_transparent() const {
         return !camera_draws.empty() && camera_draws.back().kind >= DrawKind{kSeeThrough}.index();
@@ -594,14 +601,23 @@ struct Renderer::Impl {
     bool is_rich = false;  // in this frame
     bool has_skin = false;
     std::unique_ptr<PictureCopy> picture_copy;  // made when something needs it
-    bool needs_copy = false;                    // in this frame
-    std::unique_ptr<WaterPass> water;           // made when something needs it
+    // The far side of glass that bends light. Made when the first one is seen.
+    struct Glass {
+        nvrhi::TextureHandle back;
+        nvrhi::TextureHandle back_depth;
+        nvrhi::FramebufferHandle framebuffer;
+        std::array<nvrhi::GraphicsPipelineHandle, kFacingCount> pipelines;
+    };
+    std::optional<Glass> glass;
+    bool shows_glass = false;          // in this frame, and only if it bends light
+    std::unique_ptr<WaterPass> water;  // made when something needs it
     // What Kiln's own pipelines are made of, to put the shaders of games into them.
     nvrhi::GraphicsPipelineDesc pipeline_descs[kPassCount];
     struct CustomPipelines {
         std::array<nvrhi::GraphicsPipelineHandle, kKindCount> meshes;
         std::array<nvrhi::GraphicsPipelineHandle, kKindCount> rich_meshes;
         std::array<nvrhi::GraphicsPipelineHandle, 2> shadows;  // solid, and all others
+        std::array<nvrhi::GraphicsPipelineHandle, kFacingCount> glass_backs;
         nvrhi::GraphicsPipelineHandle picture;
     };
     std::map<std::shared_ptr<const CustomShader>, CustomPipelines> custom_pipelines;
@@ -975,6 +991,8 @@ void Renderer::Impl::make_passes() {
          Item::Texture_SRV(20),
          Item::Texture_SRV(21),
          Item::Texture_SRV(29),
+         Item::Texture_SRV(30),
+         Item::Texture_SRV(31),
          Item::Sampler(0),
          Item::Sampler(1),
          Item::Sampler(2),
@@ -1186,6 +1204,36 @@ void Renderer::Impl::make_rich() {
     rich = std::move(made);
 }
 
+void Renderer::Impl::make_glass() {
+    Glass made;
+    // Half floats, because a number of a material does not fit into less.
+    made.back = make_target("glass back", nvrhi::Format::RGBA16_FLOAT);
+    made.back_depth = make_target("glass back depth", nvrhi::Format::D32);
+    made.framebuffer = rhi->createFramebuffer(
+        nvrhi::FramebufferDesc().addColorAttachment(made.back).setDepthAttachment(made.back_depth));
+    glass = std::move(made);
+}
+
+nvrhi::IGraphicsPipeline* Renderer::Impl::glass_pipeline(Facing facing, uint32_t index) {
+    const std::shared_ptr<const CustomShader>& shader = shown_shaders[index];
+    const bool moves = shader && shader->has_vertex();
+    nvrhi::GraphicsPipelineHandle& made =
+        moves ? custom_pipelines[shader].glass_backs[facing] : glass->pipelines[facing];
+    if (made) return made;
+    // Draws like the G-buffer, but the sides that it leaves out.
+    nvrhi::GraphicsPipelineDesc desc = pipeline_descs[kGbuffer];
+    set_facing(desc.renderState.rasterState, facing);
+    desc.renderState.rasterState.cullMode = nvrhi::RasterCullMode::Front;
+    desc.PS = make_shader(shaders::glass_back_frag(), nvrhi::ShaderType::Pixel);
+    if (moves) {
+        const std::vector<uint32_t>& code = shader->code(CustomShader::Stage::kVertex);
+        desc.VS = make_shader({"game shader", code.data(), code.size() * sizeof(uint32_t)},
+                              nvrhi::ShaderType::Vertex);
+    }
+    made = rhi->createGraphicsPipeline(desc, glass->framebuffer->getFramebufferInfo());
+    return made;
+}
+
 nvrhi::IGraphicsPipeline* Renderer::Impl::pipeline(size_t kind, uint32_t index) {
     const std::shared_ptr<const CustomShader>& shader = shown_shaders[index];
     const Layer layer = static_cast<Layer>(kind / kFacingCount);
@@ -1315,6 +1363,8 @@ void Renderer::Impl::bind() {
          Item::Texture_SRV(20, behind),
          Item::Texture_SRV(21, depth),
          Item::Texture_SRV(29, sky_painter.shade()),
+         Item::Texture_SRV(30, glass ? glass->back.Get() : no_reflections.Get()),
+         Item::Texture_SRV(31, glass ? glass->back_depth.Get() : no_reflections.Get()),
          Item::Sampler(0, material_sampler),
          Item::Sampler(1, shadow_sampler),
          Item::Sampler(2, sky_maps.sampler()),
@@ -1546,13 +1596,10 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         material_shaders.push_back(static_cast<uint32_t>(found - shown_shaders.begin()));
         if (found == shown_shaders.end()) shown_shaders.push_back(material.custom);
     }
-    is_rich = has_skin = needs_copy = false;
+    is_rich = has_skin = shows_glass = false;
     for (const RenderScene::Instance& instance : scene.instances) {
         const TexturedMaterial& material = scene.materials[instance.material];
-        if (material.transparency == Transparency::kGlass) {
-            needs_copy = needs_copy || material.refraction > 1.0f;
-            continue;
-        }
+        if (material.transparency == Transparency::kGlass) continue;
         if (material.finish == Finish::kPlain || material.finish_strength <= 0.0f) continue;
         is_rich = true;
         has_skin = has_skin || material.finish == Finish::kSkin;
@@ -1569,10 +1616,6 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     if (swarms) swarms->update(commands, scene, frame_number != first_frame);
     if (!scene.waters.empty() && !water) {
         water = std::make_unique<WaterPass>(rhi, hdr, velocity, depth);
-        replaced = true;
-    }
-    if ((needs_copy || water) && !picture_copy) {
-        picture_copy = std::make_unique<PictureCopy>(rhi, width, height);
         replaced = true;
     }
     // Group by kind, shader, mesh, and shadows, so each group becomes one indirect draw.
@@ -1683,7 +1726,10 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
             std::max({glm::length(axes[0]), glm::length(axes[1]), glm::length(axes[2])});
         const float moved = scene.materials[instance.material].reach;
         spheres.push_back({center, glm::length(half_size) * scale + moved});
-        levels.push_back(level_of(meshes[instance.mesh], spheres.back(), scale));
+        // Glass that bends light enlarges every dent.
+        levels.push_back(bends_light(scene.materials[instance.material])
+                             ? uint8_t{0}
+                             : level_of(meshes[instance.mesh], spheres.back(), scale));
         scales.push_back(std::max(scale, 1e-6f));
         if (!instance.casts_shadows) continue;
         const glm::vec3 reach = glm::abs(axes[0]) * half_size.x + glm::abs(axes[1]) * half_size.y +
@@ -1738,6 +1784,19 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         }
         batches.back().range.count += added;
     };
+    for (size_t i = 0; i < sorted.size() && !shows_glass; ++i) {
+        shows_glass = bends_light(scene.materials[sorted[i].material]) && can_see(eye, spheres[i]);
+    }
+    if (shows_glass && !glass) {
+        make_glass();
+        replaced = true;
+    }
+    if ((shows_glass || water) && !picture_copy) {
+        picture_copy = std::make_unique<PictureCopy>(rhi, width, height);
+        replaced = true;
+    }
+    // Glass can show what is on the other side of the line that splits the picture.
+    if (shows_glass) seen_part = {0.0f, 1.0f};
     camera_draws.clear();
     for (const Group& group : groups) add_to(camera_draws, group, group.kind.index(), eye);
     shown_meshes = {static_cast<uint32_t>(visible_instances.size()), 0};
@@ -2156,7 +2215,23 @@ void Renderer::Impl::draw_meshes() {
     draw_solid(late_draws);
 }
 
+void Renderer::Impl::draw_glass_back() {
+    commands->clearTextureFloat(glass->back, nvrhi::AllSubresources, nvrhi::Color(0.0f));
+    commands->clearDepthStencilTexture(glass->back_depth, nvrhi::AllSubresources, true, 0.0f, false,
+                                       0);
+    nvrhi::GraphicsState state = pass_state(kGbuffer);
+    state.framebuffer = glass->framebuffer;
+    for (const DrawBatch& batch : camera_draws) {
+        if (batch.kind < DrawKind{kSeeThrough}.index()) continue;
+        state.pipeline =
+            glass_pipeline(static_cast<Facing>(batch.kind % kFacingCount), batch.shader);
+        commands->setGraphicsState(state);
+        draw_range({late_draws + batch.range.first, batch.range.count});
+    }
+}
+
 void Renderer::Impl::draw_transparent() {
+    if (shows_glass) draw_glass_back();
     commands->clearBufferUInt(fragment_heads, 0);
     nvrhi::GraphicsState state = pass_state(kTransparent);
     for (const DrawBatch& batch : camera_draws) {
@@ -2379,11 +2454,11 @@ void Renderer::draw(const RenderScene& scene) {
         } else if (index == kSkin) {
             if (r.has_skin) r.draw_fullscreen(index);
         } else if (index == kPictureCopy) {
-            if (r.needs_copy || r.shows_water()) r.picture_copy->run(r.commands, r.hdr);
+            if (r.shows_glass || r.shows_water()) r.picture_copy->run(r.commands, r.hdr);
         } else if (index == kWater) {
             if (r.shows_water()) r.water->render(r.commands, r.seen_area(r.width, r.height));
             // For glass in front of the water.
-            if (r.shows_water() && r.needs_copy) r.picture_copy->run(r.commands, r.hdr);
+            if (r.shows_water() && r.shows_glass) r.picture_copy->run(r.commands, r.hdr);
         } else if (r.options.occlusion || (index != kOcclusion && index != kOcclusionBlur)) {
             r.draw_fullscreen(index);
         }

@@ -37,8 +37,8 @@ material("cloth", base_color=[0.34, 0.010, 0.025], roughness=0.95, finish="cloth
 material("skin_old", base_color=[0.66, 0.40, 0.29], roughness=0.42)
 material("skin", base_color=[0.66, 0.40, 0.29], roughness=0.42, finish="skin", spread=0.035)
 for name, bend in (("glass_old", {}), ("glass", {"refraction": 1.45})):
-    material(name, base_color=[0.90, 0.97, 0.98], roughness=0.02, transparency="glass", opacity=0.05, thickness=0.30, **bend)
-material("ice", base_color=[0.75, 0.92, 1.0], roughness=0.32, transparency="glass", opacity=0.08, thickness=0.25, refraction=1.35)
+    material(name, base_color=[0.90, 0.97, 0.98], roughness=0.02, transparency="glass", opacity=0.05, thickness=1.0, **bend)
+material("ice", base_color=[0.75, 0.92, 1.0], roughness=0.32, transparency="glass", opacity=0.08, thickness=1.1, refraction=1.35)
 material("ice_old", base_color=[0.75, 0.92, 1.0], roughness=0.32, transparency="glass", opacity=0.08)
 material("panel", base_color=[1, 1, 1], roughness=0.8, base_color_texture="textures/panel.png", emissive=[0.55, 0.55, 0.55], emissive_texture="textures/panel.png")
 material("floor_black", base_color=[0.010, 0.010, 0.011], roughness=0.13)
@@ -163,9 +163,9 @@ both("skin", "head", (0, 1.14, 0), mesh("head", "skin_old"), mesh("head", "skin"
 add("skin", "plinth", (0, 0, 0), mesh=mesh("plinth", "floor_black"))
 light("skin", "a", (-1.5, 2.5, -1.9), (-22, -142, 0), type="area", width=0.4, height=0.8, intensity=24, range=10, color=[1, 0.90, 0.80])
 light("skin", "b", (1.2, 1.8, 0.75), (-6, 58, 0), type="spot", inner_angle=16, outer_angle=30, intensity=34, range=10, color=[1, 0.78, 0.62], radius=0.03)
-# Glass: a head, a vase, and a ball of ice in front of stripes
+# Glass: a head whose lowest point is at 0.06, a vase, and a ball of ice in front of stripes
 add("glass", "panel", (0, 1.9, -1.9), size=(7.6, 3.8, 0.1), mesh=mesh("cube", "panel"))
-both("glass", "head", (0, 0.75, 0), mesh("head", "glass_old"), mesh("head", "glass"), (0, 180, 0), (1.55, 1.55, 1.55))
+both("glass", "head", (0, 0.627, 0), mesh("head_glass", "glass_old"), mesh("head_glass", "glass"), (0, 180, 0), (1.55, 1.55, 1.55))
 both("glass", "vase", (-1.75, 0.72, 0.2), mesh("vase", "glass_old"), mesh("vase", "glass"), size=(1.9, 1.9, 1.9))
 both("glass", "ball", (1.8, 1.28, 0.2), mesh("sphere", "ice_old"), mesh("sphere", "ice"), size=(1.1, 1.1, 1.1))
 box("glass", "table", (0, 0.36, 0.1), (5.4, 0.72, 1.3), "floor_black")

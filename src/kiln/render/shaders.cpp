@@ -17,6 +17,7 @@
 #include "shaders/gbuffer_cutout.frag.h"
 #include "shaders/gbuffer_rich.frag.h"
 #include "shaders/gbuffer_rich_cutout.frag.h"
+#include "shaders/glass_back.frag.h"
 #include "shaders/lens_blur.comp.h"
 #include "shaders/lens_combine.comp.h"
 #include "shaders/lens_motion.comp.h"
@@ -110,6 +111,10 @@ ShaderCode shadow_cutout_vert() {
 ShaderCode shadow_cutout_frag() {
     return {"shadow_cutout.frag", k_shadow_cutout_frag, sizeof(k_shadow_cutout_frag)};
 }
+ShaderCode glass_back_frag() {
+    return {"glass_back.frag", k_glass_back_frag, sizeof(k_glass_back_frag)};
+}
+
 ShaderCode transparent_frag() {
     return {"transparent.frag", k_transparent_frag, sizeof(k_transparent_frag)};
 }

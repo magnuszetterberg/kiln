@@ -27,6 +27,7 @@ ShaderCode shadow_vert();
 ShaderCode gbuffer_cutout_frag();
 ShaderCode shadow_cutout_vert();
 ShaderCode shadow_cutout_frag();
+ShaderCode glass_back_frag();
 ShaderCode transparent_frag();
 ShaderCode transparent_resolve_frag();
 ShaderCode probe_blend_comp();
