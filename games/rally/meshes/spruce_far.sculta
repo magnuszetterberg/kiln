@@ -1,0 +1,4 @@
+# The spruce for the distance.
+units("m")
+def star(r, turn) = [(r * (1 if i % 2 == 0 else 0.6) * cos((i + turn) * pi / 4), r * (1 if i % 2 == 0 else 0.6) * sin((i + turn) * pi / 4)) for i in range(8)]
+needles = [loft([(1.1, star(1.95, 0.0)), (4.4, star(0.5, 0.0))]), loft([(3.3, star(1.5, 0.6)), (6.6, star(0.35, 0.6))]), loft([(5.6, star(0.95, 0.2)), (9.0, star(0.06, 0.2))])] | mat("needles", color=(0.06, 0.135, 0.045), roughness=0.9)

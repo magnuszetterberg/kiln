@@ -1,0 +1,8 @@
+# A big red barn, 16 by 9 meters.
+units("m")
+_white = (0.78, 0.77, 0.74)
+base = box(16.1, 9.1, 1.6, at=(0, 0, -0.5)) | mat("stone", color=(0.22, 0.21, 0.20), roughness=0.9)
+walls = extrude2d([(-4.5, 0.2), (4.5, 0.2), (4.5, 4.2), (2.8, 6.4), (0, 7.8), (-2.8, 6.4), (-4.5, 4.2)], -8, 8, plane="yz") | mat("red", color=(0.27, 0.03, 0.018), roughness=0.9)
+roof = [box(16.8, 3.0, 0.14, at=(0, 0, 0)) | rot(52.3 * s, 0, 0) | move(0, -3.72 * s, 5.33) for s in [-1, 1]] + [box(16.8, 3.25, 0.14, at=(0, 0, 0)) | rot(26.6 * s, 0, 0) | move(0, -1.42 * s, 7.18) for s in [-1, 1]] | mat("tin", color=(0.16, 0.16, 0.165), roughness=0.5, metallic=0.5)
+doors = [box(1.9, 0.12, 3.4, at=(x, -4.52, 1.9)) for x in [-1.0, 1.0]] | mat("door", color=(0.20, 0.022, 0.014), roughness=0.9)
+trim = [box(0.14, 0.16, 3.6, at=(x, -4.55, 1.95)) for x in [-2.02, 0, 2.02]] + [box(4.2, 0.16, 0.16, at=(0, -4.55, 3.7))] + [box(0.2, 0.2, 4.0, at=(7.98 * s, 4.48 * t, 2.2)) for s in [-1, 1] for t in [-1, 1]] | mat("white", color=_white, roughness=0.7)

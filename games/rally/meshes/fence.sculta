@@ -1,0 +1,4 @@
+# 4 meters of wooden fence along X.
+units("m")
+posts = [cyl(0.05, 1.7, segs=7, at=(x, 0, 0.35)) for x in [-1.9, 0.1]] | mat("wood", color=(0.27, 0.23, 0.18), roughness=0.95)
+rails = [tube([(-2.05, 0.05, z - 0.03), (2.05, 0.05, z + 0.04)], r=0.04, segs=6) for z in [0.45, 0.78, 1.08]] | mat("wood", color=(0.27, 0.23, 0.18), roughness=0.95)

@@ -1,0 +1,4 @@
+# Low shrubs between the trees.
+units("m")
+def puff(x, y, z, r, s) = icosphere(1, subdiv=1) | deform("noise", amount=0.35, scale=2.0, seed=s) | scale(r, r, r * 0.8) | move(x, y, z)
+leaves = [puff(0, 0, 0.32, 0.42, 1), puff(0.38, 0.15, 0.22, 0.32, 2), puff(-0.28, 0.28, 0.2, 0.34, 3), puff(-0.1, -0.36, 0.2, 0.3, 4)] | mat("leaves", color=(0.14, 0.22, 0.05), roughness=0.9)

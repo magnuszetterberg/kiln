@@ -1,0 +1,4 @@
+# A round bale of hay on its side.
+units("m")
+bale = cyl(0.65, 1.25, segs=20, axis=x, at=[(0, 0, 0.62)]) | bevel("sharp", 0.06) | mat("hay", color=(0.52, 0.40, 0.16), roughness=0.95)
+bands = pipe(0.662, 0.6, 0.03) | rot(0, 90, 0) | move(0, 0, 0.62) | mat("band", color=(0.35, 0.27, 0.11), roughness=0.95)

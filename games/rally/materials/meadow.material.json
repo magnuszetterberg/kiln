@@ -1,0 +1,11 @@
+{
+ "base_color": [
+  0.9,
+  1.0,
+  0.7
+ ],
+ "roughness": 1,
+ "tiling": 657,
+ "base_color_texture": "textures/leafy_grass_diff.jpg",
+ "normal_texture": "textures/leafy_grass_nor_gl.jpg"
+}

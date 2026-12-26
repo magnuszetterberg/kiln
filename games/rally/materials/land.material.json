@@ -1,0 +1,15 @@
+{
+ "base_color": [
+  1,
+  1,
+  1
+ ],
+ "base_color_texture": "terrain/tint.jpg",
+ "layer_weights": "terrain/weights.png",
+ "layers": [
+  "materials/forest.material.json",
+  "materials/gravel.material.json",
+  "materials/meadow.material.json",
+  "materials/stone.material.json"
+ ]
+}

@@ -1,0 +1,450 @@
+{
+ "entities": {
+  "car": {
+   "transform": {},
+   "vehicle": {
+    "engine_torque": 430,
+    "max_rpm": 7600,
+    "gear_ratio": 5.4,
+    "shift_seconds": 0.07,
+    "anti_roll": 2500
+   },
+   "rigid_body": {
+    "mass": 1230,
+    "center_of_mass": [
+     0,
+     -0.24,
+     0.02
+    ],
+    "damping": 0.02,
+    "angular_damping": 0.2
+   },
+   "collider": {
+    "shape": "hull",
+    "source": "meshes/car_hull.glb",
+    "friction": 0.35,
+    "bounce": 0.1
+   },
+   "script": {
+    "source": "scripts/car.lua"
+   }
+  },
+  "body": {
+   "parent": "car",
+   "transform": {
+    "position": [
+     0,
+     -0.55,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car.glb"
+   }
+  },
+  "lights": {
+   "parent": "car",
+   "transform": {
+    "position": [
+     0,
+     -0.55,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/lights.glb",
+    "max_distance": 0.001
+   }
+  },
+  "flame": {
+   "parent": "car",
+   "transform": {
+    "position": [
+     -0.42,
+     -0.25,
+     2.2
+    ],
+    "rotation": [
+     0,
+     180,
+     0
+    ]
+   },
+   "particles": {
+    "look": "spark",
+    "emitting": false,
+    "life": 0.09,
+    "speed": 5,
+    "spread": 16,
+    "inherit": 1,
+    "size": 0.12,
+    "end_size": 0.03,
+    "color": [
+     1,
+     0.55,
+     0.15
+    ],
+    "end_color": [
+     1,
+     0.2,
+     0.05
+    ],
+    "glow": 14
+   }
+  },
+  "wheel_1": {
+   "parent": "car",
+   "transform": {
+    "position": [
+     -0.79,
+     -0.215,
+     -1.275
+    ]
+   },
+   "wheel": {
+    "radius": 0.335,
+    "width": 0.21,
+    "driven": true,
+    "travel": 0.26,
+    "stiffness": 2.0,
+    "damping": 0.55,
+    "brake_torque": 1900,
+    "max_steer": 34
+   },
+   "mesh": {
+    "source": "meshes/wheel.glb"
+   }
+  },
+  "wheel_2": {
+   "parent": "car",
+   "transform": {
+    "position": [
+     0.79,
+     -0.215,
+     -1.275
+    ]
+   },
+   "wheel": {
+    "radius": 0.335,
+    "width": 0.21,
+    "driven": true,
+    "travel": 0.26,
+    "stiffness": 2.0,
+    "damping": 0.55,
+    "brake_torque": 1900,
+    "max_steer": 34
+   },
+   "mesh": {
+    "source": "meshes/wheel.glb"
+   }
+  },
+  "wheel_3": {
+   "parent": "car",
+   "transform": {
+    "position": [
+     -0.79,
+     -0.215,
+     1.275
+    ]
+   },
+   "wheel": {
+    "radius": 0.335,
+    "width": 0.21,
+    "driven": true,
+    "travel": 0.26,
+    "stiffness": 2.0,
+    "damping": 0.55,
+    "brake_torque": 1900,
+    "handbrake_torque": 5200
+   },
+   "mesh": {
+    "source": "meshes/wheel.glb"
+   }
+  },
+  "wheel_4": {
+   "parent": "car",
+   "transform": {
+    "position": [
+     0.79,
+     -0.215,
+     1.275
+    ]
+   },
+   "wheel": {
+    "radius": 0.335,
+    "width": 0.21,
+    "driven": true,
+    "travel": 0.26,
+    "stiffness": 2.0,
+    "damping": 0.55,
+    "brake_torque": 1900,
+    "handbrake_torque": 5200
+   },
+   "mesh": {
+    "source": "meshes/wheel.glb"
+   }
+  },
+  "lamp_left": {
+   "parent": "car",
+   "transform": {
+    "position": [
+     -0.5925,
+     0.16,
+     -2.2
+    ],
+    "rotation": [
+     -1.2,
+     5,
+     0
+    ]
+   },
+   "light": {
+    "type": "spot",
+    "intensity": 0,
+    "range": 130,
+    "inner_angle": 7,
+    "outer_angle": 32,
+    "color": [
+     1,
+     0.94,
+     0.85
+    ],
+    "radius": 0.08
+   }
+  },
+  "dust_left": {
+   "parent": "car",
+   "transform": {
+    "position": [
+     -0.79,
+     -0.45,
+     1.5
+    ],
+    "rotation": [
+     35,
+     180,
+     0
+    ]
+   },
+   "particles": {
+    "emitting": false,
+    "rate": 30,
+    "life": 2.3,
+    "speed": 1.6,
+    "spread": 38,
+    "radius": 0.15,
+    "inherit": 0.12,
+    "drag": 1.2,
+    "gravity": -0.012,
+    "size": 0.7,
+    "end_size": 4.6,
+    "opacity": 0.3,
+    "color": [
+     0.56,
+     0.46,
+     0.34
+    ],
+    "end_color": [
+     0.6,
+     0.52,
+     0.42
+    ]
+   }
+  },
+  "dust_left_stones": {
+   "parent": "car",
+   "transform": {
+    "position": [
+     -0.79,
+     -0.42,
+     1.55
+    ],
+    "rotation": [
+     28,
+     180,
+     0
+    ]
+   },
+   "particles": {
+    "emitting": false,
+    "rate": 30,
+    "life": 0.65,
+    "speed": 5.5,
+    "spread": 24,
+    "inherit": 0.35,
+    "gravity": 1,
+    "size": 0.05,
+    "end_size": 0.05,
+    "opacity": 1,
+    "color": [
+     0.17,
+     0.14,
+     0.11
+    ],
+    "end_color": [
+     0.17,
+     0.14,
+     0.11
+    ]
+   }
+  },
+  "lamp_right": {
+   "parent": "car",
+   "transform": {
+    "position": [
+     0.5925,
+     0.16,
+     -2.2
+    ],
+    "rotation": [
+     -1.2,
+     -5,
+     0
+    ]
+   },
+   "light": {
+    "type": "spot",
+    "intensity": 0,
+    "range": 130,
+    "inner_angle": 7,
+    "outer_angle": 32,
+    "color": [
+     1,
+     0.94,
+     0.85
+    ],
+    "radius": 0.08
+   }
+  },
+  "dust_right": {
+   "parent": "car",
+   "transform": {
+    "position": [
+     0.79,
+     -0.45,
+     1.5
+    ],
+    "rotation": [
+     35,
+     180,
+     0
+    ]
+   },
+   "particles": {
+    "emitting": false,
+    "rate": 30,
+    "life": 2.3,
+    "speed": 1.6,
+    "spread": 38,
+    "radius": 0.15,
+    "inherit": 0.12,
+    "drag": 1.2,
+    "gravity": -0.012,
+    "size": 0.7,
+    "end_size": 4.6,
+    "opacity": 0.3,
+    "color": [
+     0.56,
+     0.46,
+     0.34
+    ],
+    "end_color": [
+     0.6,
+     0.52,
+     0.42
+    ]
+   }
+  },
+  "dust_right_stones": {
+   "parent": "car",
+   "transform": {
+    "position": [
+     0.79,
+     -0.42,
+     1.55
+    ],
+    "rotation": [
+     28,
+     180,
+     0
+    ]
+   },
+   "particles": {
+    "emitting": false,
+    "rate": 30,
+    "life": 0.65,
+    "speed": 5.5,
+    "spread": 24,
+    "inherit": 0.35,
+    "gravity": 1,
+    "size": 0.05,
+    "end_size": 0.05,
+    "opacity": 1,
+    "color": [
+     0.17,
+     0.14,
+     0.11
+    ],
+    "end_color": [
+     0.17,
+     0.14,
+     0.11
+    ]
+   }
+  },
+  "engine_load": {
+   "parent": "car",
+   "audio_source": {
+    "clip": "sounds/engine_load.wav",
+    "loop": true,
+    "volume": 0,
+    "group": "effects"
+   }
+  },
+  "engine_coast": {
+   "parent": "car",
+   "audio_source": {
+    "clip": "sounds/engine_coast.wav",
+    "loop": true,
+    "volume": 0,
+    "group": "effects"
+   }
+  },
+  "turbo": {
+   "parent": "car",
+   "audio_source": {
+    "clip": "sounds/turbo.wav",
+    "loop": true,
+    "volume": 0,
+    "group": "effects"
+   }
+  },
+  "gravel": {
+   "parent": "car",
+   "audio_source": {
+    "clip": "sounds/gravel.wav",
+    "loop": true,
+    "volume": 0,
+    "group": "effects"
+   }
+  },
+  "slide": {
+   "parent": "car",
+   "audio_source": {
+    "clip": "sounds/slide.wav",
+    "loop": true,
+    "volume": 0,
+    "group": "effects"
+   }
+  },
+  "wind": {
+   "parent": "car",
+   "audio_source": {
+    "clip": "sounds/wind.wav",
+    "loop": true,
+    "volume": 0,
+    "group": "effects"
+   }
+  }
+ }
+}

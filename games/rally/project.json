@@ -1,0 +1,54 @@
+{
+ "name": "Gravel Rally",
+ "main_scene": "scenes/main.scene.json",
+ "width": 1280,
+ "height": 720,
+ "audio_groups": {
+  "music": 0.5,
+  "effects": 0.75,
+  "voice": 1.0
+ },
+ "actions": {
+  "gas": [
+   "pad1_right_trigger",
+   "w",
+   "up"
+  ],
+  "brake": [
+   "pad1_left_trigger",
+   "s",
+   "down"
+  ],
+  "steer": [
+   "pad1_left_x",
+   "d",
+   "right",
+   "-a",
+   "-left"
+  ],
+  "handbrake": [
+   "space",
+   "pad1_a"
+  ],
+  "recover": [
+   "r",
+   "pad1_y"
+  ],
+  "view": [
+   "c",
+   "pad1_x"
+  ],
+  "look_back": [
+   "b",
+   "pad1_right_shoulder"
+  ],
+  "restart": [
+   "backspace",
+   "pad1_back"
+  ],
+  "pause": [
+   "escape",
+   "pad1_start"
+  ]
+ }
+}

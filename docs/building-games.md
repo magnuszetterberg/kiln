@@ -1,6 +1,6 @@
 # How to build a game with Kiln
 
-This guide is for an LLM agent. A Kiln game is a folder of text files, and `kiln` is the only tool you need. `games` has complete examples: `blocks` is small, and `drone` uses most features.
+This guide is for an LLM agent. A Kiln game is a folder of text files, and `kiln` is the only tool you need. `games` has complete examples: `blocks` is small. `drone` flies through a real place, and `rally` has a car, a landscape, and a co-driver.
 
 ## Start
 

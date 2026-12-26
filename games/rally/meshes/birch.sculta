@@ -1,0 +1,6 @@
+# A birch in late summer.
+units("m")
+def puff(x, y, z, r, s) = icosphere(1, subdiv=1) | deform("noise", amount=0.28, scale=1.5, seed=s) | scale(r * 0.9, r * 0.9, r * 1.15) | move(x, y, z)
+trunk = tube([(0, 0, -0.4), (0.08, 0.02, 2.2), (0.0, 0.12, 4.4), (0.12, 0.06, 7.2)], r=0.10, segs=7) | mat("birch", color=(0.62, 0.60, 0.56), roughness=0.8)
+marks = [cyl(0.104, h, segs=7, at=(x, y, z)) for (x, y, z, h) in [(0.03, 0.0, 0.5, 0.35), (0.065, 0.01, 1.55, 0.10), (0.05, 0.06, 2.9, 0.12), (0.02, 0.1, 3.8, 0.08)]] | mat("marks", color=(0.05, 0.045, 0.04), roughness=0.9)
+crown = [puff(0.1, 0.0, 7.3, 1.05, 1), puff(0.75, 0.25, 6.0, 0.95, 2), puff(-0.65, 0.45, 5.7, 1.0, 3), puff(-0.1, -0.75, 5.4, 0.95, 4), puff(0.45, 0.35, 4.4, 0.8, 5), puff(-0.5, -0.2, 4.2, 0.7, 6)] | mat("leaves", color=(0.30, 0.38, 0.07), roughness=0.85)

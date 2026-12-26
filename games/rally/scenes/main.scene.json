@@ -1,0 +1,1501 @@
+{
+ "entities": {
+  "stage_data": {
+   "script": {
+    "source": "scripts/stage.lua"
+   }
+  },
+  "track": {
+   "parent": "stage_data",
+   "script": {
+    "source": "scripts/track.lua"
+   }
+  },
+  "sky": {
+   "environment": {
+    "image": "day.hdr",
+    "rotation": 40,
+    "sun_shadow_distance": 170,
+    "occlusion_radius": 1.2
+   }
+  },
+  "haze": {
+   "transform": {
+    "position": [
+     0,
+     60,
+     0
+    ]
+   },
+   "fog": {
+    "density": 0.0003,
+    "falloff": 0.012,
+    "color": [
+     0.95,
+     0.97,
+     1
+    ]
+   }
+  },
+  "land": {
+   "mesh": {
+    "source": "terrain/land.terrain.json",
+    "material": "materials/land.material.json"
+   },
+   "collider": {
+    "shape": "mesh",
+    "friction": 1
+   }
+  },
+  "spruce": {
+   "mesh": {
+    "source": "meshes/spruce.glb",
+    "copies": "terrain/spruce.copies.json",
+    "max_distance": 90
+   },
+   "collider": {
+    "shape": "capsule",
+    "radius": 0.2,
+    "height": 7
+   }
+  },
+  "spruce_far": {
+   "mesh": {
+    "source": "meshes/spruce_far.glb",
+    "copies": "terrain/spruce.copies.json",
+    "min_distance": 90,
+    "max_distance": 1500
+   }
+  },
+  "pine": {
+   "mesh": {
+    "source": "meshes/pine.glb",
+    "copies": "terrain/pine.copies.json",
+    "max_distance": 100
+   },
+   "collider": {
+    "shape": "capsule",
+    "radius": 0.2,
+    "height": 8
+   }
+  },
+  "pine_far": {
+   "mesh": {
+    "source": "meshes/pine_far.glb",
+    "copies": "terrain/pine.copies.json",
+    "min_distance": 100,
+    "max_distance": 1500
+   }
+  },
+  "birch": {
+   "mesh": {
+    "source": "meshes/birch.glb",
+    "copies": "terrain/birch.copies.json",
+    "max_distance": 420
+   },
+   "collider": {
+    "shape": "capsule",
+    "radius": 0.15,
+    "height": 7
+   }
+  },
+  "grass": {
+   "mesh": {
+    "source": "meshes/grass.glb",
+    "copies": "terrain/grass.copies.json",
+    "max_distance": 42,
+    "casts_shadows": false
+   }
+  },
+  "bush": {
+   "mesh": {
+    "source": "meshes/bush.glb",
+    "copies": "terrain/bush.copies.json",
+    "max_distance": 140
+   }
+  },
+  "rock": {
+   "mesh": {
+    "source": "meshes/rock.glb",
+    "copies": "terrain/rock.copies.json",
+    "max_distance": 180
+   },
+   "collider": {
+    "shape": "sphere",
+    "radius": 0.42
+   }
+  },
+  "cottage": {
+   "mesh": {
+    "source": "meshes/cottage.glb",
+    "copies": "terrain/cottage.copies.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "barn": {
+   "mesh": {
+    "source": "meshes/barn.glb",
+    "copies": "terrain/barn.copies.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "fence": {
+   "mesh": {
+    "source": "meshes/fence.glb",
+    "copies": "terrain/fence.copies.json",
+    "max_distance": 260
+   },
+   "collider": {
+    "size": [
+     4,
+     2,
+     0.12
+    ]
+   }
+  },
+  "tape": {
+   "mesh": {
+    "source": "meshes/tape.glb",
+    "copies": "terrain/tape.copies.json",
+    "max_distance": 200
+   }
+  },
+  "sign": {
+   "mesh": {
+    "source": "meshes/sign.glb",
+    "copies": "terrain/sign.copies.json",
+    "max_distance": 320
+   }
+  },
+  "sign_left": {
+   "mesh": {
+    "source": "meshes/sign_left.glb",
+    "copies": "terrain/sign_left.copies.json",
+    "max_distance": 320
+   }
+  },
+  "logs": {
+   "mesh": {
+    "source": "meshes/logs.glb",
+    "copies": "terrain/logs.copies.json",
+    "max_distance": 260
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "bale": {
+   "mesh": {
+    "source": "meshes/bale.glb",
+    "copies": "terrain/bale.copies.json",
+    "max_distance": 260
+   },
+   "collider": {
+    "size": [
+     1.25,
+     2.4,
+     1.2
+    ]
+   }
+  },
+  "fan_a": {
+   "mesh": {
+    "source": "meshes/fan_a.glb",
+    "copies": "terrain/fan_a.copies.json",
+    "max_distance": 200
+   }
+  },
+  "fan_b": {
+   "mesh": {
+    "source": "meshes/fan_b.glb",
+    "copies": "terrain/fan_b.copies.json",
+    "max_distance": 200
+   }
+  },
+  "fan_c": {
+   "mesh": {
+    "source": "meshes/fan_c.glb",
+    "copies": "terrain/fan_c.copies.json",
+    "max_distance": 200
+   }
+  },
+  "arch_start": {
+   "transform": {
+    "position": [
+     0,
+     -100,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/arch_start.glb"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "arch_split_1": {
+   "transform": {
+    "position": [
+     0,
+     -100,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/arch_split.glb"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "arch_split_2": {
+   "transform": {
+    "position": [
+     0,
+     -100,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/arch_split.glb"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "arch_finish": {
+   "transform": {
+    "position": [
+     0,
+     -100,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/arch_finish.glb"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "crowd_1": {
+   "transform": {
+    "position": [
+     -627.8,
+     56.2,
+     653.3
+    ]
+   },
+   "audio_source": {
+    "clip": "sounds/crowd.wav",
+    "loop": true,
+    "spatial": true,
+    "volume": 1.3,
+    "pitch": 0.92,
+    "min_distance": 9,
+    "max_distance": 95,
+    "group": "effects"
+   }
+  },
+  "crowd_2": {
+   "transform": {
+    "position": [
+     -203.8,
+     31.0,
+     563.4
+    ]
+   },
+   "audio_source": {
+    "clip": "sounds/crowd.wav",
+    "loop": true,
+    "spatial": true,
+    "volume": 1.3,
+    "pitch": 1.039,
+    "min_distance": 9,
+    "max_distance": 95,
+    "group": "effects"
+   }
+  },
+  "crowd_3": {
+   "transform": {
+    "position": [
+     -304.7,
+     55.2,
+     401.0
+    ]
+   },
+   "audio_source": {
+    "clip": "sounds/crowd.wav",
+    "loop": true,
+    "spatial": true,
+    "volume": 1.3,
+    "pitch": 0.988,
+    "min_distance": 9,
+    "max_distance": 95,
+    "group": "effects"
+   }
+  },
+  "crowd_4": {
+   "transform": {
+    "position": [
+     -553.6,
+     62.6,
+     382.5
+    ]
+   },
+   "audio_source": {
+    "clip": "sounds/crowd.wav",
+    "loop": true,
+    "spatial": true,
+    "volume": 1.3,
+    "pitch": 0.937,
+    "min_distance": 9,
+    "max_distance": 95,
+    "group": "effects"
+   }
+  },
+  "crowd_5": {
+   "transform": {
+    "position": [
+     -659.3,
+     71.3,
+     349.1
+    ]
+   },
+   "audio_source": {
+    "clip": "sounds/crowd.wav",
+    "loop": true,
+    "spatial": true,
+    "volume": 1.3,
+    "pitch": 1.056,
+    "min_distance": 9,
+    "max_distance": 95,
+    "group": "effects"
+   }
+  },
+  "crowd_6": {
+   "transform": {
+    "position": [
+     -414.6,
+     71.3,
+     181.9
+    ]
+   },
+   "audio_source": {
+    "clip": "sounds/crowd.wav",
+    "loop": true,
+    "spatial": true,
+    "volume": 1.3,
+    "pitch": 1.005,
+    "min_distance": 9,
+    "max_distance": 95,
+    "group": "effects"
+   }
+  },
+  "crowd_7": {
+   "transform": {
+    "position": [
+     -285.3,
+     76.9,
+     178.4
+    ]
+   },
+   "audio_source": {
+    "clip": "sounds/crowd.wav",
+    "loop": true,
+    "spatial": true,
+    "volume": 1.3,
+    "pitch": 0.954,
+    "min_distance": 9,
+    "max_distance": 95,
+    "group": "effects"
+   }
+  },
+  "crowd_8": {
+   "transform": {
+    "position": [
+     166.2,
+     53.7,
+     635.8
+    ]
+   },
+   "audio_source": {
+    "clip": "sounds/crowd.wav",
+    "loop": true,
+    "spatial": true,
+    "volume": 1.3,
+    "pitch": 1.073,
+    "min_distance": 9,
+    "max_distance": 95,
+    "group": "effects"
+   }
+  },
+  "crowd_9": {
+   "transform": {
+    "position": [
+     204.9,
+     52.8,
+     260.7
+    ]
+   },
+   "audio_source": {
+    "clip": "sounds/crowd.wav",
+    "loop": true,
+    "spatial": true,
+    "volume": 1.3,
+    "pitch": 1.022,
+    "min_distance": 9,
+    "max_distance": 95,
+    "group": "effects"
+   }
+  },
+  "crowd_10": {
+   "transform": {
+    "position": [
+     574.6,
+     54.3,
+     389.7
+    ]
+   },
+   "audio_source": {
+    "clip": "sounds/crowd.wav",
+    "loop": true,
+    "spatial": true,
+    "volume": 1.3,
+    "pitch": 0.971,
+    "min_distance": 9,
+    "max_distance": 95,
+    "group": "effects"
+   }
+  },
+  "crowd_11": {
+   "transform": {
+    "position": [
+     567.4,
+     33.9,
+     139.8
+    ]
+   },
+   "audio_source": {
+    "clip": "sounds/crowd.wav",
+    "loop": true,
+    "spatial": true,
+    "volume": 1.3,
+    "pitch": 0.92,
+    "min_distance": 9,
+    "max_distance": 95,
+    "group": "effects"
+   }
+  },
+  "crowd_12": {
+   "transform": {
+    "position": [
+     -205.4,
+     72.7,
+     -16.7
+    ]
+   },
+   "audio_source": {
+    "clip": "sounds/crowd.wav",
+    "loop": true,
+    "spatial": true,
+    "volume": 1.3,
+    "pitch": 1.039,
+    "min_distance": 9,
+    "max_distance": 95,
+    "group": "effects"
+   }
+  },
+  "crowd_13": {
+   "transform": {
+    "position": [
+     -379.6,
+     66.5,
+     -213.0
+    ]
+   },
+   "audio_source": {
+    "clip": "sounds/crowd.wav",
+    "loop": true,
+    "spatial": true,
+    "volume": 1.3,
+    "pitch": 0.988,
+    "min_distance": 9,
+    "max_distance": 95,
+    "group": "effects"
+   }
+  },
+  "crowd_14": {
+   "transform": {
+    "position": [
+     -555.5,
+     66.6,
+     -494.0
+    ]
+   },
+   "audio_source": {
+    "clip": "sounds/crowd.wav",
+    "loop": true,
+    "spatial": true,
+    "volume": 1.3,
+    "pitch": 0.937,
+    "min_distance": 9,
+    "max_distance": 95,
+    "group": "effects"
+   }
+  },
+  "crowd_15": {
+   "transform": {
+    "position": [
+     -37.4,
+     75.9,
+     -440.2
+    ]
+   },
+   "audio_source": {
+    "clip": "sounds/crowd.wav",
+    "loop": true,
+    "spatial": true,
+    "volume": 1.3,
+    "pitch": 1.056,
+    "min_distance": 9,
+    "max_distance": 95,
+    "group": "effects"
+   }
+  },
+  "crowd_16": {
+   "transform": {
+    "position": [
+     371.5,
+     37.4,
+     -394.4
+    ]
+   },
+   "audio_source": {
+    "clip": "sounds/crowd.wav",
+    "loop": true,
+    "spatial": true,
+    "volume": 1.3,
+    "pitch": 1.005,
+    "min_distance": 9,
+    "max_distance": 95,
+    "group": "effects"
+   }
+  },
+  "crowd_17": {
+   "transform": {
+    "position": [
+     667.7,
+     40.5,
+     -418.1
+    ]
+   },
+   "audio_source": {
+    "clip": "sounds/crowd.wav",
+    "loop": true,
+    "spatial": true,
+    "volume": 1.3,
+    "pitch": 0.954,
+    "min_distance": 9,
+    "max_distance": 95,
+    "group": "effects"
+   }
+  },
+  "car": {
+   "prefab": "prefabs/car.prefab.json",
+   "transform": {
+    "position": [
+     -680,
+     80,
+     690
+    ]
+   }
+  },
+  "ghost": {
+   "transform": {
+    "position": [
+     0,
+     -300,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car.glb",
+    "material": "materials/ghost.material.json",
+    "casts_shadows": false
+   }
+  },
+  "camera": {
+   "transform": {
+    "position": [
+     -690,
+     90,
+     720
+    ]
+   },
+   "camera": {
+    "fov": 60,
+    "near": 0.08,
+    "far": 6000,
+    "bloom": 0.06
+   },
+   "audio_listener": {},
+   "script": {
+    "source": "scripts/camera.lua"
+   }
+  },
+  "codriver": {
+   "script": {
+    "source": "scripts/notes.lua"
+   }
+  },
+  "game": {
+   "script": {
+    "source": "scripts/game.lua"
+   }
+  },
+  "music": {
+   "audio_source": {
+    "clip": "sounds/music.wav",
+    "loop": true,
+    "group": "music"
+   }
+  },
+  "shade": {
+   "ui": {
+    "fill_x": true,
+    "fill_y": true
+   },
+   "image": {
+    "source": "images/shade.png",
+    "opacity": 0.5
+   }
+  },
+  "hud": {
+   "ui": {
+    "fill_x": true,
+    "fill_y": true,
+    "visible": false
+   },
+   "script": {
+    "source": "scripts/hud.lua"
+   }
+  },
+  "dial": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "bottom_right",
+    "x": -30,
+    "y": -26,
+    "width": 210,
+    "height": 210
+   },
+   "image": {
+    "source": "images/dial.png",
+    "opacity": 0.95
+   }
+  },
+  "needle": {
+   "parent": "dial",
+   "ui": {
+    "anchor": "center",
+    "width": 176,
+    "height": 176
+   },
+   "image": {
+    "source": "images/needle.png"
+   }
+  },
+  "gear": {
+   "parent": "dial",
+   "ui": {
+    "anchor": "center",
+    "y": -34,
+    "width": 80
+   },
+   "text": {
+    "value": "1",
+    "size": 44,
+    "font": "fonts/BarlowCondensed-BoldItalic.ttf",
+    "shadow": 0.6,
+    "color": [
+     0.55,
+     0.95,
+     0.05
+    ],
+    "align": "center"
+   }
+  },
+  "speed": {
+   "parent": "dial",
+   "ui": {
+    "anchor": "center",
+    "y": 36,
+    "width": 160
+   },
+   "text": {
+    "value": "0",
+    "size": 62,
+    "font": "fonts/BarlowCondensed-BoldItalic.ttf",
+    "shadow": 0.6,
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "align": "center"
+   }
+  },
+  "speed_unit": {
+   "parent": "dial",
+   "ui": {
+    "anchor": "center",
+    "y": 76,
+    "width": 100
+   },
+   "text": {
+    "value": "km/h",
+    "size": 18,
+    "font": "fonts/BarlowCondensed-BoldItalic.ttf",
+    "shadow": 0.6,
+    "color": [
+     0.75,
+     0.8,
+     0.85
+    ],
+    "align": "center"
+   }
+  },
+  "clock": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "top_right",
+    "x": -36,
+    "y": 20,
+    "width": 300
+   },
+   "text": {
+    "value": "0:00.00",
+    "size": 46,
+    "font": "fonts/ShareTechMono-Regular.ttf",
+    "shadow": 0.6,
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "align": "right"
+   }
+  },
+  "best": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "top_right",
+    "x": -36,
+    "y": 72,
+    "width": 400
+   },
+   "text": {
+    "value": "",
+    "size": 21,
+    "font": "fonts/ShareTechMono-Regular.ttf",
+    "shadow": 0.6,
+    "color": [
+     0.75,
+     0.8,
+     0.85
+    ],
+    "align": "right"
+   }
+  },
+  "message": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "center",
+    "y": -120,
+    "width": 1100
+   },
+   "text": {
+    "value": "",
+    "size": 92,
+    "font": "fonts/BarlowCondensed-BoldItalic.ttf",
+    "shadow": 0.6,
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "align": "center"
+   }
+  },
+  "message_note": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "center",
+    "y": -42,
+    "width": 1100
+   },
+   "text": {
+    "value": "",
+    "size": 30,
+    "font": "fonts/BarlowCondensed-BoldItalic.ttf",
+    "shadow": 0.6,
+    "color": [
+     0.75,
+     0.8,
+     0.85
+    ],
+    "align": "center"
+   }
+  },
+  "progress": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "bottom_left",
+    "x": 40,
+    "y": -60,
+    "width": 6,
+    "height": 300,
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "opacity": 0.28,
+    "corner_radius": 3
+   }
+  },
+  "progress_dot": {
+   "parent": "progress",
+   "ui": {
+    "anchor": "bottom",
+    "width": 18,
+    "height": 18,
+    "color": [
+     0.55,
+     0.95,
+     0.05
+    ],
+    "opacity": 1,
+    "corner_radius": 9
+   }
+  },
+  "left": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "bottom_left",
+    "x": 36,
+    "y": -22
+   },
+   "text": {
+    "value": "",
+    "size": 22,
+    "font": "fonts/ShareTechMono-Regular.ttf",
+    "shadow": 0.6,
+    "color": [
+     0.75,
+     0.8,
+     0.85
+    ]
+   }
+  },
+  "menu": {
+   "ui": {
+    "fill_x": true,
+    "fill_y": true
+   },
+   "script": {
+    "source": "scripts/menu.lua"
+   }
+  },
+  "menu_fade": {
+   "parent": "menu",
+   "ui": {
+    "width": 760,
+    "fill_y": true
+   },
+   "image": {
+    "source": "images/fade.png",
+    "opacity": 0.8
+   }
+  },
+  "title": {
+   "parent": "menu",
+   "ui": {
+    "anchor": "top_left",
+    "x": 80,
+    "y": 40
+   },
+   "text": {
+    "value": "GRAVEL",
+    "size": 150,
+    "font": "fonts/BarlowCondensed-BoldItalic.ttf",
+    "shadow": 0.6,
+    "color": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  "subtitle": {
+   "parent": "menu",
+   "ui": {
+    "anchor": "top_left",
+    "x": 86,
+    "y": 180
+   },
+   "text": {
+    "value": "RALLY",
+    "size": 60,
+    "font": "fonts/BarlowCondensed-BoldItalic.ttf",
+    "shadow": 0.6,
+    "color": [
+     0.55,
+     0.95,
+     0.05
+    ]
+   }
+  },
+  "info": {
+   "parent": "menu",
+   "ui": {
+    "anchor": "top_left",
+    "x": 240,
+    "y": 204
+   },
+   "text": {
+    "value": "",
+    "size": 26,
+    "font": "fonts/BarlowCondensed-BoldItalic.ttf",
+    "shadow": 0.6,
+    "color": [
+     0.75,
+     0.8,
+     0.85
+    ]
+   }
+  },
+  "buttons": {
+   "parent": "menu",
+   "ui": {
+    "anchor": "top_left",
+    "x": 80,
+    "y": 270,
+    "stack": "column",
+    "gap": 8,
+    "width": 400
+   }
+  },
+  "help": {
+   "parent": "menu",
+   "ui": {
+    "anchor": "bottom_left",
+    "x": 84,
+    "y": -34
+   },
+   "text": {
+    "value": "",
+    "size": 18,
+    "font": "fonts/ShareTechMono-Regular.ttf",
+    "shadow": 0.6,
+    "color": [
+     0.75,
+     0.8,
+     0.85
+    ]
+   }
+  },
+  "note_1": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "top",
+    "x": -60,
+    "y": 18,
+    "width": 128,
+    "height": 128,
+    "color": [
+     0.01,
+     0.015,
+     0.02
+    ],
+    "opacity": 0.55,
+    "corner_radius": 14
+   }
+  },
+  "note_image_1": {
+   "parent": "note_1",
+   "ui": {
+    "anchor": "center",
+    "width": 114,
+    "height": 114
+   },
+   "image": {
+    "source": "images/6_right.png",
+    "opacity": 1
+   }
+  },
+  "note_number_1": {
+   "parent": "note_1",
+   "ui": {
+    "anchor": "bottom_right",
+    "x": -9,
+    "y": -2
+   },
+   "text": {
+    "value": "",
+    "size": 40,
+    "font": "fonts/BarlowCondensed-BoldItalic.ttf",
+    "shadow": 0.6,
+    "color": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  "note_text_1": {
+   "parent": "note_1",
+   "ui": {
+    "anchor": "bottom",
+    "y": 56,
+    "width": 180
+   },
+   "text": {
+    "value": "",
+    "size": 24,
+    "font": "fonts/BarlowCondensed-BoldItalic.ttf",
+    "shadow": 0.6,
+    "color": [
+     0.55,
+     0.95,
+     0.05
+    ],
+    "align": "center"
+   }
+  },
+  "note_distance_1": {
+   "parent": "note_1",
+   "ui": {
+    "anchor": "bottom",
+    "y": 28,
+    "width": 120
+   },
+   "text": {
+    "value": "",
+    "size": 24,
+    "font": "fonts/ShareTechMono-Regular.ttf",
+    "shadow": 0.6,
+    "color": [
+     0.75,
+     0.8,
+     0.85
+    ],
+    "align": "center"
+   }
+  },
+  "note_2": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "top",
+    "x": 58,
+    "y": 34,
+    "width": 78,
+    "height": 78,
+    "color": [
+     0.01,
+     0.015,
+     0.02
+    ],
+    "opacity": 0.4,
+    "corner_radius": 14
+   }
+  },
+  "note_image_2": {
+   "parent": "note_2",
+   "ui": {
+    "anchor": "center",
+    "width": 64,
+    "height": 64
+   },
+   "image": {
+    "source": "images/6_right.png",
+    "opacity": 0.8
+   }
+  },
+  "note_number_2": {
+   "parent": "note_2",
+   "ui": {
+    "anchor": "bottom_right",
+    "x": -9,
+    "y": -2
+   },
+   "text": {
+    "value": "",
+    "size": 24,
+    "font": "fonts/BarlowCondensed-BoldItalic.ttf",
+    "shadow": 0.6,
+    "color": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  "note_text_2": {
+   "parent": "note_2",
+   "ui": {
+    "anchor": "bottom",
+    "y": 56,
+    "width": 180
+   },
+   "text": {
+    "value": "",
+    "size": 24,
+    "font": "fonts/BarlowCondensed-BoldItalic.ttf",
+    "shadow": 0.6,
+    "color": [
+     0.55,
+     0.95,
+     0.05
+    ],
+    "align": "center"
+   }
+  },
+  "note_distance_2": {
+   "parent": "note_2",
+   "ui": {
+    "anchor": "bottom",
+    "y": 22,
+    "width": 120
+   },
+   "text": {
+    "value": "",
+    "size": 18,
+    "font": "fonts/ShareTechMono-Regular.ttf",
+    "shadow": 0.6,
+    "color": [
+     0.75,
+     0.8,
+     0.85
+    ],
+    "align": "center"
+   }
+  },
+  "note_3": {
+   "parent": "hud",
+   "ui": {
+    "anchor": "top",
+    "x": 146,
+    "y": 34,
+    "width": 78,
+    "height": 78,
+    "color": [
+     0.01,
+     0.015,
+     0.02
+    ],
+    "opacity": 0.4,
+    "corner_radius": 14
+   }
+  },
+  "note_image_3": {
+   "parent": "note_3",
+   "ui": {
+    "anchor": "center",
+    "width": 64,
+    "height": 64
+   },
+   "image": {
+    "source": "images/6_right.png",
+    "opacity": 0.8
+   }
+  },
+  "note_number_3": {
+   "parent": "note_3",
+   "ui": {
+    "anchor": "bottom_right",
+    "x": -9,
+    "y": -2
+   },
+   "text": {
+    "value": "",
+    "size": 24,
+    "font": "fonts/BarlowCondensed-BoldItalic.ttf",
+    "shadow": 0.6,
+    "color": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  "note_text_3": {
+   "parent": "note_3",
+   "ui": {
+    "anchor": "bottom",
+    "y": 56,
+    "width": 180
+   },
+   "text": {
+    "value": "",
+    "size": 24,
+    "font": "fonts/BarlowCondensed-BoldItalic.ttf",
+    "shadow": 0.6,
+    "color": [
+     0.55,
+     0.95,
+     0.05
+    ],
+    "align": "center"
+   }
+  },
+  "note_distance_3": {
+   "parent": "note_3",
+   "ui": {
+    "anchor": "bottom",
+    "y": 22,
+    "width": 120
+   },
+   "text": {
+    "value": "",
+    "size": 18,
+    "font": "fonts/ShareTechMono-Regular.ttf",
+    "shadow": 0.6,
+    "color": [
+     0.75,
+     0.8,
+     0.85
+    ],
+    "align": "center"
+   }
+  },
+  "button_race": {
+   "parent": "buttons",
+   "ui": {
+    "fill_x": true,
+    "padding": 9,
+    "color": [
+     0.01,
+     0.015,
+     0.02
+    ],
+    "opacity": 0.6,
+    "corner_radius": 3
+   },
+   "text": {
+    "value": "DRIVE",
+    "size": 32,
+    "font": "fonts/BarlowCondensed-BoldItalic.ttf",
+    "color": [
+     1,
+     1,
+     1
+    ]
+   },
+   "button": {
+    "hover_color": [
+     0.2,
+     0.42,
+     0.01
+    ],
+    "pressed_color": [
+     0.4,
+     0.7,
+     0.03
+    ],
+    "selected": true
+   }
+  },
+  "button_restart": {
+   "parent": "buttons",
+   "ui": {
+    "fill_x": true,
+    "padding": 9,
+    "color": [
+     0.01,
+     0.015,
+     0.02
+    ],
+    "opacity": 0.6,
+    "corner_radius": 3
+   },
+   "text": {
+    "value": "RESTART",
+    "size": 32,
+    "font": "fonts/BarlowCondensed-BoldItalic.ttf",
+    "color": [
+     1,
+     1,
+     1
+    ]
+   },
+   "button": {
+    "hover_color": [
+     0.2,
+     0.42,
+     0.01
+    ],
+    "pressed_color": [
+     0.4,
+     0.7,
+     0.03
+    ],
+    "selected": false
+   }
+  },
+  "button_stage": {
+   "parent": "buttons",
+   "ui": {
+    "fill_x": true,
+    "padding": 9,
+    "color": [
+     0.01,
+     0.015,
+     0.02
+    ],
+    "opacity": 0.6,
+    "corner_radius": 3
+   },
+   "text": {
+    "value": "STAGE",
+    "size": 32,
+    "font": "fonts/BarlowCondensed-BoldItalic.ttf",
+    "color": [
+     1,
+     1,
+     1
+    ]
+   },
+   "button": {
+    "hover_color": [
+     0.2,
+     0.42,
+     0.01
+    ],
+    "pressed_color": [
+     0.4,
+     0.7,
+     0.03
+    ],
+    "selected": false
+   }
+  },
+  "button_daytime": {
+   "parent": "buttons",
+   "ui": {
+    "fill_x": true,
+    "padding": 9,
+    "color": [
+     0.01,
+     0.015,
+     0.02
+    ],
+    "opacity": 0.6,
+    "corner_radius": 3
+   },
+   "text": {
+    "value": "TIME",
+    "size": 32,
+    "font": "fonts/BarlowCondensed-BoldItalic.ttf",
+    "color": [
+     1,
+     1,
+     1
+    ]
+   },
+   "button": {
+    "hover_color": [
+     0.2,
+     0.42,
+     0.01
+    ],
+    "pressed_color": [
+     0.4,
+     0.7,
+     0.03
+    ],
+    "selected": false
+   }
+  },
+  "button_view": {
+   "parent": "buttons",
+   "ui": {
+    "fill_x": true,
+    "padding": 9,
+    "color": [
+     0.01,
+     0.015,
+     0.02
+    ],
+    "opacity": 0.6,
+    "corner_radius": 3
+   },
+   "text": {
+    "value": "VIEW",
+    "size": 32,
+    "font": "fonts/BarlowCondensed-BoldItalic.ttf",
+    "color": [
+     1,
+     1,
+     1
+    ]
+   },
+   "button": {
+    "hover_color": [
+     0.2,
+     0.42,
+     0.01
+    ],
+    "pressed_color": [
+     0.4,
+     0.7,
+     0.03
+    ],
+    "selected": false
+   }
+  },
+  "button_quit": {
+   "parent": "buttons",
+   "ui": {
+    "fill_x": true,
+    "padding": 9,
+    "color": [
+     0.01,
+     0.015,
+     0.02
+    ],
+    "opacity": 0.6,
+    "corner_radius": 3
+   },
+   "text": {
+    "value": "QUIT",
+    "size": 32,
+    "font": "fonts/BarlowCondensed-BoldItalic.ttf",
+    "color": [
+     1,
+     1,
+     1
+    ]
+   },
+   "button": {
+    "hover_color": [
+     0.2,
+     0.42,
+     0.01
+    ],
+    "pressed_color": [
+     0.4,
+     0.7,
+     0.03
+    ],
+    "selected": false
+   }
+  }
+ }
+}

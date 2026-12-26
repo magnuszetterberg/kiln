@@ -1,0 +1,11 @@
+{
+ "base_color": [
+  0.85,
+  0.85,
+  0.8
+ ],
+ "roughness": 1,
+ "tiling": 575,
+ "base_color_texture": "textures/forrest_ground_01_diff.jpg",
+ "normal_texture": "textures/forrest_ground_01_nor_gl.jpg"
+}

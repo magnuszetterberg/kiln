@@ -1,0 +1,5 @@
+# Extra lamps on the bonnet for the night. In the coordinates of car.sculta.
+units("m")
+bar = tube([(-0.62, 2.02, 0.70), (0.62, 2.02, 0.70)], r=0.02) | mat("dark", color=(0.018, 0.019, 0.021), roughness=0.7)
+cans = [cyl(0.115, 0.13, segs=24, axis=y, at=(x, 2.03, 0.80)) for x in [-0.47, -0.17, 0.17, 0.47]] | mat("dark", color=(0.018, 0.019, 0.021), roughness=0.7)
+glass = [cyl(0.10, 0.02, segs=24, axis=y, at=(x, 2.10, 0.80)) for x in [-0.47, -0.17, 0.17, 0.47]] | mat("lamp", color=(1, 1, 1), emissive=(0.95, 0.97, 1), emissive_strength=30, roughness=0.2)
