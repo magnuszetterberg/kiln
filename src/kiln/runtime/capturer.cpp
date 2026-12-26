@@ -9,22 +9,30 @@ namespace kiln {
 
 bool parse_size(const std::string& text, uint32_t& width, uint32_t& height) {
     const char* end = text.data() + text.size();
-    const auto first = std::from_chars(text.data(), end, width);
+    uint32_t across = 0;
+    uint32_t down = 0;
+    const auto first = std::from_chars(text.data(), end, across);
     if (first.ec != std::errc() || first.ptr == end || *first.ptr != 'x') return false;
-    const auto second = std::from_chars(first.ptr + 1, end, height);
-    return second.ec == std::errc() && second.ptr == end && width > 0 && height > 0;
+    const auto second = std::from_chars(first.ptr + 1, end, down);
+    if (second.ec != std::errc() || second.ptr != end || across == 0 || down == 0) return false;
+    width = across;
+    height = down;
+    return true;
 }
 
 bool parse_crop(const std::string& text, std::array<uint32_t, 4>& crop) {
+    std::array<uint32_t, 4> numbers{};
     const char* next = text.data();
     const char* end = next + text.size();
     for (size_t i = 0; i < crop.size(); ++i) {
         if (i > 0 && (next == end || *next++ != ',')) return false;
-        const auto result = std::from_chars(next, end, crop[i]);
+        const auto result = std::from_chars(next, end, numbers[i]);
         if (result.ec != std::errc()) return false;
         next = result.ptr;
     }
-    return next == end && crop[2] > 0 && crop[3] > 0;
+    if (next != end || numbers[2] == 0 || numbers[3] == 0) return false;
+    crop = numbers;
+    return true;
 }
 
 Capturer::Capturer(std::filesystem::path root, const ProjectSettings& settings, std::string gpu)

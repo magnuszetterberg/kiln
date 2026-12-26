@@ -1,0 +1,5 @@
+# A plate that hangs from the arm. It hangs from the origin.
+units("m")
+bar = tube([(0, 0, 0), (0, 0, -0.10)], r=0.008) | mat("steel", color=(0.6, 0.6, 0.62), metallic=1, roughness=0.3)
+plate = box(0.44, 0.02, 0.20, at=(0, 0, -0.20)) | bevel("sharp", 0.008) | mat("yellow", color=(0.80, 0.42, 0.02), roughness=0.38)
+words = text3d("25 KG", height=0.09, depth=0.012) | rot(90, 0, 0) | align(x, center, 0) | align(y, center, -0.012) | align(z, center, -0.20) | mat("ink", color=(0.02, 0.02, 0.02), roughness=0.6)

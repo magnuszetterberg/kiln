@@ -38,6 +38,12 @@ struct VehicleState {
     std::vector<WheelState> wheels;
 };
 
+struct JointState {
+    // Degrees of a hinge, or meters of a slide. 0 for other joints.
+    float position = 0.0f;
+    float speed = 0.0f;
+};
+
 // Simulates every entity that has a collider. The world is the source of truth: bodies follow
 // changes to components, and the results are written back to transforms.
 class Physics {
@@ -76,6 +82,8 @@ public:
 
     // Nothing if the entity is not a vehicle.
     std::optional<VehicleState> vehicle(Entity entity);
+    // Nothing if the entity has no working joint.
+    std::optional<JointState> joint(Entity entity);
 
 private:
     struct Impl;

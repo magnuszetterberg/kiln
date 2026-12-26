@@ -1,12 +1,5 @@
 {
- "base_color": [
-  1,
-  1,
-  1
- ],
- "layer_weights": "terrain/weights.png",
- "layers": [
-  "materials/grass.material.json",
-  "materials/gravel.material.json"
- ]
+  "base_color": [1, 1, 1],
+  "layers": ["materials/grass.material.json", "materials/gravel.material.json"],
+  "layer_weights": "terrain/weights.png"
 }

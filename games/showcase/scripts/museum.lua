@@ -10,7 +10,7 @@ local EXHIBITS = {
     {name = "fighter", title = "Characters", eye = vec3(-0.5, 1.6, 1.6), target = vec3(-0.5, 1.35, -2.4),
      about = "One mesh with bones. Walking blends into running, and a blow makes sparks where the fist is."},
     {name = "physics", title = "Physics", eye = vec3(5.1, 3.0, 3.6), target = vec3(5.2, 0.9, -3.2),
-     about = "Drag a crate with the mouse, throw it, or pull it closer with shift. The sensor on the right counts what lies in it."},
+     about = "Drag a crate or the ball of the crane with the mouse, and throw it. Shift pulls it closer. The sensor on the right counts what lies in it."},
     {name = "particles", title = "Particles", eye = vec3(11.3, 1.8, 3.2), target = vec3(11.3, 1.7, -3.0),
      about = "Fire, smoke that light falls on, sparks, and leaves with a picture of their own."},
     {name = "sound", title = "Sound", eye = vec3(17.3, 1.6, 2.6), target = vec3(17.3, 1.2, -3.6),
@@ -121,6 +121,7 @@ local function press(name)
         world.quit()
     elseif name == "stack" or name == "shake" then
         part("yard"):call(name)
+        if name == "stack" then part("crane"):call("rest") end
     elseif name == "burst" then
         part("fountain"):emit(260)
         audio.play_once("sounds/whoosh.wav", {position = part("fountain").world_position, group = "effects"})
@@ -157,6 +158,8 @@ function on_change(element)
         part("fighter"):call("set_pace", element.slider.value)
     elseif name == "use_bat" then
         part("bat").mesh.visible = element.toggle.on
+    elseif name == "crane_turn" or name == "crane_reach" then
+        part("crane"):call("take_over")
     elseif name == "size" then
         part("ghost"):call("set_size", element.slider.value)
     elseif name == "use_fire" then

@@ -1,6 +1,6 @@
 # Kiln showcase
 
-A small museum with eight exhibits: materials, lights, glass, characters, physics, particles, sound, and a garden with a car. It uses every component and script function of Kiln at least once, so it is both a test of the engine and a place to look up how something is done. `tests/showcase_test.cpp` fails if something is missing here.
+A small museum with eight exhibits: materials, lights, glass, characters, physics with a crane, particles, sound, and a garden with a car. It uses every component and script function of Kiln at least once, so it is both a test of the engine and a place to look up how something is done. `tests/showcase_test.cpp` fails if something is missing here.
 
 `kiln run --project games/showcase`
 

@@ -1,11 +1,7 @@
 {
- "base_color": [
-  0.9,
-  0.9,
-  0.9
- ],
- "metallic": 1,
- "roughness": 1,
- "metallic_roughness_texture": "textures/red_brick_03_diff.jpg",
- "tiling": 2
+  "base_color": [0.9, 0.9, 0.9],
+  "metallic": 1,
+  "roughness": 1,
+  "metallic_roughness_texture": "textures/red_brick_03_diff.jpg",
+  "tiling": 2
 }

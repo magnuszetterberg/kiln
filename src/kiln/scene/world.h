@@ -149,4 +149,8 @@ private:
     std::unordered_map<std::type_index, std::unique_ptr<ComponentStorageBase>> storages_;
 };
 
+// The entity that a joint holds on to: the named one, which in a copy of a prefab is the one of the
+// same copy, or else the nearest parent with a collider. Not alive if there is none.
+Entity joint_partner(const World& world, Entity entity, const Joint& joint);
+
 }  // namespace kiln

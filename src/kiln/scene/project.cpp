@@ -164,6 +164,26 @@ void check_components(const fs::path& root, const World& world, Entity entity, c
                                             "use the shape \"hull\", or remove the rigid_body"));
         }
     }
+    if (const Joint* joint = world.get<Joint>(entity)) {
+        const RigidBody* body = world.get<RigidBody>(entity);
+        if (body == nullptr || body->type != BodyType::kDynamic) {
+            errors.push_back(document.error(json_of("joint"), "a joint needs a dynamic rigid_body",
+                                            "add \"rigid_body\": {} to this entity"));
+        }
+        if (joint->axis == glm::vec3(0.0f)) {
+            errors.push_back(document.error(json_of("joint"), "joint.axis must have a direction",
+                                            "for example [0, 1, 0]"));
+        }
+        const Entity other = joint_partner(world, entity, *joint);
+        if (!joint->to.empty() && world.get<Collider>(other) == nullptr) {
+            const bool exists = world.alive(other);
+            errors.push_back(document.error(
+                json_of("joint"),
+                exists ? "\"" + joint->to + "\" has no collider, so nothing can be joined to it"
+                       : "there is no entity \"" + joint->to + "\"",
+                exists ? "add a collider component to it" : suggest(joint->to, world.names())));
+        }
+    }
     if (world.get<Vehicle>(entity) != nullptr) {
         const RigidBody* body = world.get<RigidBody>(entity);
         if (body == nullptr || body->type != BodyType::kDynamic) {

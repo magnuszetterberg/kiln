@@ -141,6 +141,30 @@ e["counter_label"] = {"parent": "counter", "ui": {"follow": True, "y": -40, "anc
 e["top"] = {"transform": at(X - 1.0, 2.6, -4.2, scale=[0.7, 0.12, 0.7]), "mesh": {"source": "cube", "material": "materials/gold.material.json"},
             "collider": {}, "rigid_body": {"gravity": 0, "damping": 0.8, "angular_damping": 0.02, "mass": 2}}
 
+# A crane with a ball that knocks the crates over. Joints hold its parts together.
+e["crane"] = {"transform": at(X + 0.9, 0.2, -4.12), "mesh": {"source": "meshes/crane_mast.glb"}, "collider": {"size": [0.3, 4.4, 0.3]},
+              "script": {"source": "scripts/crane.lua"}}
+e["boom"] = {"parent": "crane", "transform": at(0, 2.29, 0), "mesh": {"source": "meshes/crane_boom.glb"},
+             "collider": {"size": [0.3, 0.2, 0.9]}, "rigid_body": {"mass": 40},
+             "joint": {"min": -85, "max": 85, "motor": "position", "speed": 60, "strength": 900}}
+e["boom_slide"] = {"parent": "boom", "transform": at(0, 0.12, 0.35), "mesh": {"source": "meshes/crane_reach.glb"},
+              "collider": {"size": [0.12, 0.12, 1.5]}, "rigid_body": {"mass": 10},
+              "joint": {"type": "slide", "axis": [0, 0, 1], "max": 1.2, "motor": "position", "speed": 0.7, "strength": 900}}
+e["wrecker"] = {"parent": "boom_slide", "transform": at(0, -1.8, 0.75), "mesh": {"source": "meshes/crane_ball.glb"},
+             "collider": {"shape": "sphere", "radius": 0.21, "bounce": 0.2}, "rigid_body": {"mass": 25, "angular_damping": 0.6},
+             "joint": {"type": "rope", "anchor": [0, 0.29, 0], "to_anchor": [0, -0.11, 0.75], "length": 1.4}}
+e["rope"] = {"transform": at(X + 0.9, 1.8, -2.85, scale=[0.016, 0.016, 1.4]), "mesh": {"source": "cube", "material": dark}}
+e["counterweight"] = {"parent": "boom", "transform": at(0, 0.12, -0.62), "mesh": {"source": "meshes/crane_weight.glb"},
+                      "collider": {"size": [0.44, 0.36, 0.3]}, "rigid_body": {"mass": 25}, "joint": {"type": "fixed"}}
+e["plate"] = {"parent": "boom", "transform": at(0, 0.03, -0.38), "mesh": {"source": "meshes/crane_plate.glb"},
+              "collider": {"size": [0.44, 0.6, 0.03]}, "rigid_body": {"mass": 1, "center_of_mass": [0, -0.2, 0], "angular_damping": 0.8},
+              "joint": {"type": "ball"}}
+e["beacon"] = {"parent": "boom", "transform": at(0, 0.24, 0), "mesh": {"source": "meshes/crane_beacon.glb"},
+               "collider": {"size": [0.12, 0.1, 0.12]}, "rigid_body": {"mass": 0.5},
+               "joint": {"motor": "speed", "target": 260, "strength": 5}}
+e["beacon_light"] = {"parent": "beacon", "transform": at(0, 0.055, 0.07, 180),
+                     "light": {"type": "spot", "color": [1, 0.32, 0.04], "intensity": 9, "range": 6, "inner_angle": 14, "outer_angle": 34, "shadows": False}}
+
 for name, dx in (("yard_light", 6), ("particle_light", 12), ("stage_light", 18)):
     e[name] = {"transform": at(dx + 0.4, 4.4, 0.9, [-55, 0, 0]),
                "light": {"type": "spot", "intensity": 38 if dx != 12 else 8, "range": 7.5, "inner_angle": 15, "outer_angle": 42, "color": [1, 0.9, 0.78]}}
@@ -239,8 +263,11 @@ for move in ("jab", "kick", "spin"):
     button(f"move_{move}", "moves", move.capitalize(), fill_x=False)
 toggle("use_bat", "controls_fighter", "Hold the bat", False)
 group("physics")
-button("stack", "controls_physics", "Stack the crates again")
-button("shake", "controls_physics", "Shake")
+e["yard_buttons"] = {"parent": "controls_physics", "ui": {"fill_x": True, "stack": "row", "gap": 8}}
+button("stack", "yard_buttons", "Stack again", fill_x=False)
+button("shake", "yard_buttons", "Shake", fill_x=False)
+slider("crane_turn", "controls_physics", "Turn the crane", -80, 80, 80)
+slider("crane_reach", "controls_physics", "Length of its arm", 0, 1.2, 0.5)
 group("particles")
 button("burst", "controls_particles", "Fountain")
 toggle("use_fire", "controls_particles", "Fire", True)

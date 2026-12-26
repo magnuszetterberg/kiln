@@ -1,0 +1,4 @@
+# A warning light that turns on its foot. The open side of the shade is at -Y.
+units("m")
+lamp = cyl(0.03, 0.09, segs=16, at=(0, 0, 0.055)) | mat("lamp", color=(1, 0.4, 0.05), emissive=(1, 0.32, 0.03), emissive_strength=14)
+shade = cut(cyl(0.062, 0.12, segs=28, at=(0, 0, 0.065)), union([cyl(0.05, 0.2, segs=28, at=(0, 0, 0.065)), box(0.2, 0.2, 0.2, at=(0, -0.115, 0.065))])) | mat("dark", color=(0.03, 0.03, 0.035), roughness=0.5)

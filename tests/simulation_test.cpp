@@ -485,6 +485,64 @@ TEST_CASE("scripts turn bodies, find what is near, and learn how hard things hit
           "vec3(0, 2, 0)\nfloor\nball\ntop\ntrue\nfloor vec3(0, 1, 0)\nfloor true true\n");
 }
 
+TEST_CASE("joints hold, turn, slide, and stop at their limits") {
+    Game game(R"({"entities": {
+        "post": {"transform": {"position": [0, 5, 0]}, "collider": {"size": [0.2, 0.2, 0.2]},
+                 "script": {"source": "joints.lua"}},
+        "arm": {"parent": "post", "transform": {"position": [1, 0, 0]},
+                "collider": {"size": [2, 0.1, 0.1]}, "rigid_body": {},
+                "joint": {"anchor": [-1, 0, 0], "axis": [0, 0, 1], "min": -30, "max": 10}},
+        "tip": {"parent": "arm", "transform": {"position": [1, 0, 0]},
+                "collider": {"size": [0.1, 0.1, 0.1]}, "rigid_body": {},
+                "joint": {"type": "fixed"}},
+        "lift": {"transform": {"position": [10, 0, 0]}, "collider": {}, "rigid_body": {},
+                 "joint": {"type": "slide", "motor": "position", "target": 2, "speed": 1}},
+        "wheel": {"transform": {"position": [20, 0, 0]}, "collider": {}, "rigid_body": {},
+                  "joint": {"axis": [1, 0, 0], "motor": "speed", "target": 90}},
+        "bob": {"transform": {"position": [30, 0, 0]}, "collider": {}, "rigid_body": {},
+                "joint": {"type": "ball", "anchor": [1, 0, 0]}},
+        "hook": {"transform": {"position": [40, 5, 0]}, "collider": {}},
+        "weight": {"transform": {"position": [41, 5, 0]}, "collider": {}, "rigid_body": {},
+                   "joint": {"type": "rope", "to": "hook", "length": 3}}
+    }})",
+              {{"joints.lua", R"(
+        local function at(name) return world.find(name).world_position end
+        local function state(name) return world.find(name):joint_state() end
+        local function near(a, b, slack) return math.abs(a - b) < (slack or 0.02) end
+        function update()
+            if time.tick == 60 then
+                log("rising", near(state("lift").position, 1, 0.05), near(state("lift").speed, 1))
+            elseif time.tick == 300 then
+                log("arm", near(state("arm").position, -30, 1), near(at("arm").y, 5 - math.sin(math.rad(30)), 0.03))
+                local straight = at("arm") + (at("arm") - at("post"))
+                log("tip", (at("tip") - straight):length() < 0.03)
+                log("lift", near(state("lift").position, 2), near(at("lift").y, 2), near(at("lift").x, 10))
+                log("wheel", near(state("wheel").speed, 90, 1), near(at("wheel").x, 20), near(at("wheel").y, 0))
+                log("bob", near((at("bob") - vec3(31, 0, 0)):length(), 1))
+                log("weight", (at("weight") - at("hook")):length() < 3.03, at("weight").y < 3)
+                -- Changes that make a joint again must not move its zero.
+                world.find("lift").rigid_body.mass = 2
+                world.find("lift").joint.target = -1
+                world.find("arm").joint.max = 20
+                world.find("arm").joint.motor = "position"
+                world.find("arm").joint.target = 15
+                world.find("bob"):remove("joint")
+            elseif time.tick == 600 then
+                log("later", near(at("lift").y, -1), near(state("arm").position, 15, 1))
+                log("free", at("bob").y < -20, state("bob"), state("post"))
+                world.find("hook"):destroy()
+            elseif time.tick == 660 then
+                log("cut", at("weight").y < -2, world.find("weight"):joint_state())
+            end
+        end)"}});
+    game.run(700);
+    for (const kiln::Error& error : game.errors) CHECK(error.message == "");
+    CHECK(game.log() ==
+          "rising true true\narm true true\ntip true\nlift true true true\nwheel true true "
+          "true\nbob true\n"
+          "weight true true\nlater true true\nfree true nil nil\ncut true nil\n");
+}
+
 // A car on a large floor. The script says what the driver does.
 std::string car_scene(const std::string& more_setup = "") {
     const auto wheel = [](const std::string& x, const std::string& z, bool front) {

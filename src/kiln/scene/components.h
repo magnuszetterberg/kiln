@@ -151,6 +151,29 @@ struct RigidBody {
     bool operator==(const RigidBody&) const = default;
 };
 
+enum class JointType { kFixed, kHinge, kSlide, kBall, kRope };
+enum class MotorType { kNone, kSpeed, kPosition };
+
+// Holds a moving body to another one, or to the world.
+struct Joint {
+    JointType type = JointType::kHinge;
+    std::string to;
+    glm::vec3 anchor{0.0f};
+    glm::vec3 to_anchor{0.0f};
+    glm::vec3 axis{0.0f, 1.0f, 0.0f};
+    float min = 0.0f;
+    float max = 0.0f;
+    float length = 1.0f;
+    MotorType motor = MotorType::kNone;
+    float target = 0.0f;
+    float strength = 100.0f;
+    float speed = 0.0f;
+    float friction = 0.0f;
+    bool collide = false;
+
+    bool operator==(const Joint&) const = default;
+};
+
 // The engine, brakes, and controls of a body that drives on the wheels below it.
 struct Vehicle {
     float throttle = 0.0f;

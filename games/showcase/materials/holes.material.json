@@ -1,14 +1,9 @@
 {
- "base_color": [
-  1,
-  0.8,
-  0.45
- ],
- "metallic": 1,
- "roughness": 0.3,
- "tiling": 2,
- "base_color_texture": "textures/holes.png",
- "transparency": "cutout",
- "cutoff": 0.5,
- "double_sided": true
+  "base_color": [1, 0.8, 0.45],
+  "metallic": 1,
+  "roughness": 0.3,
+  "base_color_texture": "textures/holes.png",
+  "tiling": 2,
+  "transparency": "cutout",
+  "double_sided": true
 }

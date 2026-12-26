@@ -278,6 +278,19 @@ int entity_vehicle_state(lua_State* lua) {
     lua_setfield(lua, -2, "wheels");
     return 1;
 }
+int entity_joint_state(lua_State* lua) {
+    const auto state = host(lua).physics->joint(check_entity(lua, 1));
+    if (!state) {
+        lua_pushnil(lua);
+        return 1;
+    }
+    lua_createtable(lua, 0, 2);
+    lua_pushnumber(lua, static_cast<lua_Number>(state->position));
+    lua_setfield(lua, -2, "position");
+    lua_pushnumber(lua, static_cast<lua_Number>(state->speed));
+    lua_setfield(lua, -2, "speed");
+    return 1;
+}
 int entity_animate(lua_State* lua) {
     const Entity entity = check_entity(lua, 1);
     Animator* animator = host(lua).world->get<Animator>(entity);
@@ -417,6 +430,9 @@ constexpr ScriptFunction kEntityMethods[] = {
      "is "
      "what the wheel touches or nil, and slip is how fast the tire slides over it",
      entity_vehicle_state},
+    {"joint_state", "entity:joint_state() -> {position, speed} or nil",
+     "Where a hinge or slide is, in degrees or meters from where it started, and how fast it moves",
+     entity_joint_state},
     {"animate", "entity:animate(animation)",
      "Play an animation from its beginning, even if it is already playing. Fades like setting "
      "animator.animation",

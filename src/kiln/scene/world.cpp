@@ -167,4 +167,21 @@ bool World::part_of_prefab(Entity entity) const {
     return alive(entity) && slots_[entity.index].part_of_prefab;
 }
 
+Entity joint_partner(const World& world, Entity entity, const Joint& joint) {
+    if (joint.to.empty()) {
+        Entity above = world.parent(entity);
+        while (world.alive(above) && world.get<Collider>(above) == nullptr) {
+            above = world.parent(above);
+        }
+        return above;
+    }
+    const std::string& name = world.name(entity);
+    const size_t slash = name.rfind('/');
+    if (slash != std::string::npos) {
+        const Entity near = world.find(name.substr(0, slash + 1) + joint.to);
+        if (world.alive(near)) return near;
+    }
+    return world.find(joint.to);
+}
+
 }  // namespace kiln

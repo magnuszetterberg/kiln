@@ -1,25 +1,10 @@
 {
- "entities": {
-  "marble": {
-   "transform": {
-    "scale": [
-     0.36,
-     0.36,
-     0.36
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/glaze.material.json"
-   },
-   "collider": {
-    "shape": "sphere",
-    "radius": 0.5,
-    "bounce": 0.75
-   },
-   "rigid_body": {
-    "mass": 6
-   }
+  "entities": {
+    "marble": {
+      "transform": {"scale": [0.36, 0.36, 0.36]},
+      "mesh": {"source": "sphere", "material": "materials/glaze.material.json"},
+      "collider": {"shape": "sphere", "bounce": 0.75},
+      "rigid_body": {"mass": 6}
+    }
   }
- }
 }

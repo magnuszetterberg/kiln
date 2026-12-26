@@ -166,6 +166,25 @@ A car is a dynamic body with a `vehicle`, and an entity with a `wheel` below it 
 * `entity:vehicle_state()` has the speed, engine speed, and gear, and for each wheel what it stands on and how much it slides. Use these for the sound of the engine, for dust, and for skid marks
 * If the car tips over, lower `center_of_mass`. If it slides too much, raise the `grip` of the wheels or the `friction` of the ground
 
+### Doors, chains, and machines
+
+A `joint` holds a dynamic body to its nearest parent with a collider, to the entity named in `to`, or to the world:
+
+```json
+"frame": {"transform": {"position": [2, 0, 0]}, "collider": {"size": [0.1, 2, 0.1]}},
+"door": {"parent": "frame", "transform": {"position": [0.5, 0, 0]},
+         "collider": {"size": [0.9, 2, 0.05]}, "rigid_body": {"mass": 20},
+         "joint": {"type": "hinge", "anchor": [-0.5, 0, 0], "axis": [0, 1, 0], "min": -90, "max": 90, "friction": 2}}
+```
+
+* `hinge` turns around `axis`, `slide` moves along it, `ball` swings in all directions, `rope` only limits the distance, and `fixed` glues. For a chain, join each link to the one above with `ball`
+* Where things are at the start is 0. `min` and `max` are degrees or meters from there
+* `"motor": "position"` moves to `target` and holds it, like a servo: `entity.joint.target = 45`. `"motor": "speed"` keeps turning. Raise `strength` if the load is too heavy, and set `speed` to limit how fast it moves
+* `entity:joint_state()` tells where a hinge or slide is, and how fast it moves
+* Joined bodies pass through each other, unless `collide` is true. Bodies that are not joined directly do bump into each other, so leave some room
+* Joints hold best if neighbors are not much heavier than each other, up to about ten times
+* A rope is not drawn. Stretch a thin cube between its ends in a script, as `games/showcase/scripts/crane.lua` does
+
 ## Meshes
 
 Make meshes with [Sculta](https://github.com/wrong-nebula/sculta), and keep the script next to the result. Use version 0.5.1, because the language changes between versions:

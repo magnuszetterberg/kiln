@@ -1,11 +1,6 @@
 {
- "base_color": [
-  0.6,
-  0.6,
-  0.6
- ],
- "roughness": 0.5,
- "tiling": 2,
- "normal_texture": "textures/red_brick_03_nor_gl.jpg",
- "normal_strength": 2
+  "base_color": [0.6, 0.6, 0.6],
+  "normal_texture": "textures/red_brick_03_nor_gl.jpg",
+  "normal_strength": 2,
+  "tiling": 2
 }

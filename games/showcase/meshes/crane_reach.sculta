@@ -1,0 +1,5 @@
+# The part that slides out of the arm. Its front end, where the rope hangs, is at Y -0.75.
+units("m")
+beam = box(0.12, 1.5, 0.12, at=(0, 0, 0)) | bevel("sharp", 0.012) | mat("steel", color=(0.6, 0.6, 0.62), metallic=1, roughness=0.32)
+cap = box(0.17, 0.07, 0.17, at=(0, -0.72, 0)) | bevel("sharp", 0.015) | mat("dark", color=(0.03, 0.03, 0.035), roughness=0.5)
+roller = cyl(0.055, 0.05, segs=20, axis=x, at=(0, -0.75, -0.11)) | mat("yellow", color=(0.80, 0.42, 0.02), roughness=0.38)

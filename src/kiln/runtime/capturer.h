@@ -45,9 +45,9 @@ private:
     uint32_t height_ = 0;
 };
 
-// Reads "640x360". Returns false for anything else.
+// These return false and change nothing if the text is something else. This reads "640x360".
 bool parse_size(const std::string& text, uint32_t& width, uint32_t& height);
-// Reads "x,y,width,height".
+// Reads "x,y,width,height" in pixels.
 bool parse_crop(const std::string& text, std::array<uint32_t, 4>& crop);
 
 }  // namespace kiln

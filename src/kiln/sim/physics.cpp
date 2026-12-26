@@ -20,6 +20,11 @@
 #include <Jolt/Physics/Collision/Shape/OffsetCenterOfMassShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
 #include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
+#include <Jolt/Physics/Constraints/DistanceConstraint.h>
+#include <Jolt/Physics/Constraints/FixedConstraint.h>
+#include <Jolt/Physics/Constraints/HingeConstraint.h>
+#include <Jolt/Physics/Constraints/PointConstraint.h>
+#include <Jolt/Physics/Constraints/SliderConstraint.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/Physics/Vehicle/VehicleCollisionTester.h>
 #include <Jolt/Physics/Vehicle/VehicleConstraint.h>
@@ -30,6 +35,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <map>
+#include <set>
 #include <tuple>
 #include <utility>
 
@@ -105,7 +111,15 @@ public:
         records.push_back({low, high, glm::vec3(point.GetX(), point.GetY(), point.GetZ()),
                            std::abs(speed.Dot(where.mWorldSpaceNormal))});
     }
+    JPH::ValidateResult OnContactValidate(const JPH::Body& a, const JPH::Body& b, JPH::RVec3Arg,
+                                          const JPH::CollideShapeResult&) override {
+        return joined.contains(std::minmax(a.GetUserData(), b.GetUserData()))
+                   ? JPH::ValidateResult::RejectAllContactsForThisBodyPair
+                   : JPH::ValidateResult::AcceptAllContactsForThisBodyPair;
+    }
     std::vector<Record> records;
+    // Pairs that a joint holds together. They overlap where they meet.
+    std::set<std::pair<uint64_t, uint64_t>> joined;
 };
 
 JPH::Vec3 to_jolt(glm::vec3 v) {
@@ -202,6 +216,15 @@ struct Physics::Impl {
         // Where each wheel is when the car stands still. The suspension moves its transform.
         std::map<uint64_t, glm::vec3> rests = {};
     };
+    struct JointRecord {
+        Joint made;  // as it was when the constraint was made
+        JPH::Ref<JPH::TwoBodyConstraint> constraint;
+        JPH::BodyID body;
+        JPH::BodyID other;  // invalid for the world
+        uint64_t other_key = 0;
+        // Where the body was relative to the other at the start, which is 0 for the joint.
+        Pose rest;
+    };
     // Corners and triangles of a mesh, before scaling.
     struct Triangles {
         std::vector<glm::vec3> corners;
@@ -224,6 +247,9 @@ struct Physics::Impl {
     JPH::BodyInterface& bodies() { return system.GetBodyInterfaceNoLock(); }
     void remove(BodyRecord& record) {
         remove_vehicle(record);
+        for (auto& [key, joint] : joints) {
+            if (joint.body == record.id || joint.other == record.id) release(key, joint);
+        }
         bodies().RemoveBody(record.id);
         bodies().DestroyBody(record.id);
     }
@@ -233,6 +259,18 @@ struct Physics::Impl {
         system.RemoveConstraint(record.vehicle);
         record.vehicle = nullptr;
     }
+    // Lets go of a joint, but remembers where it was at the start.
+    void release(uint64_t key, JointRecord& joint) {
+        if (joint.constraint == nullptr) return;
+        system.RemoveConstraint(joint.constraint);
+        joint.constraint = nullptr;
+        contacts.joined.erase(std::minmax(key, joint.other_key));
+    }
+    void sync_joints();
+    void sync_joint(Entity entity, const Joint& joint);
+    JPH::Ref<JPH::TwoBodyConstraint> make_joint(const Joint& joint, const Pose& rest,
+                                                glm::vec3 scale, glm::vec3 other_scale,
+                                                JPH::Body& other, JPH::Body& body);
     std::string mesh_of(Entity entity, const Collider& collider) const;
     const Triangles& triangles(const std::string& source);
     JPH::ShapeRefC make_shape(const Collider& collider, const std::string& mesh, glm::vec3 scale);
@@ -260,6 +298,7 @@ struct Physics::Impl {
     JPH::JobSystemSingleThreaded jobs;
     JPH::PhysicsSystem system;
     std::map<uint64_t, BodyRecord> records;
+    std::map<uint64_t, JointRecord> joints;
 };
 
 std::string Physics::Impl::mesh_of(Entity entity, const Collider& collider) const {
@@ -486,6 +525,156 @@ void Physics::Impl::sync_bodies(float dt) {
         it = records.erase(it);
     }
     for (const Entity entity : world.with<Collider>()) sync_body(entity, dt);
+    sync_joints();
+}
+
+JPH::Ref<JPH::TwoBodyConstraint> Physics::Impl::make_joint(const Joint& joint, const Pose& rest,
+                                                           glm::vec3 scale, glm::vec3 other_scale,
+                                                           JPH::Body& other, JPH::Body& body) {
+    // Jolt measures from the centers of mass.
+    const JPH::Vec3 center = body.GetShape()->GetCenterOfMass();
+    const JPH::Vec3 other_center = other.GetShape()->GetCenterOfMass();
+    const glm::vec3 anchor = joint.anchor * scale;
+    const JPH::Vec3 point = to_jolt(anchor) - center;
+    const JPH::Vec3 other_point = to_jolt(rest.position + rest.rotation * anchor) - other_center;
+    const JPH::Quat turn = to_jolt(rest.rotation);
+    const JPH::Vec3 axis = to_jolt(joint.axis).NormalizedOr(JPH::Vec3::sAxisY());
+    const JPH::Vec3 normal = axis.GetNormalizedPerpendicular();
+    const bool limited = joint.min < joint.max;
+    const auto setup = [&](auto& settings) {
+        settings.mSpace = JPH::EConstraintSpace::LocalToBodyCOM;
+        settings.mPoint1 = other_point;
+        settings.mPoint2 = point;
+    };
+    if (joint.type == JointType::kHinge) {
+        JPH::HingeConstraintSettings settings;
+        setup(settings);
+        settings.mHingeAxis1 = turn * axis;
+        settings.mHingeAxis2 = axis;
+        settings.mNormalAxis1 = turn * normal;
+        settings.mNormalAxis2 = normal;
+        if (limited) {
+            settings.mLimitsMin = glm::radians(std::max(joint.min, -180.0f));
+            settings.mLimitsMax = glm::radians(std::min(joint.max, 180.0f));
+        }
+        settings.mMaxFrictionTorque = joint.friction;
+        settings.mMotorSettings.SetTorqueLimit(joint.strength);
+        return static_cast<JPH::TwoBodyConstraint*>(settings.Create(other, body));
+    }
+    if (joint.type == JointType::kSlide) {
+        JPH::SliderConstraintSettings settings;
+        setup(settings);
+        settings.mSliderAxis1 = turn * axis;
+        settings.mSliderAxis2 = axis;
+        settings.mNormalAxis1 = turn * normal;
+        settings.mNormalAxis2 = normal;
+        if (limited) {
+            settings.mLimitsMin = joint.min;
+            settings.mLimitsMax = joint.max;
+        }
+        settings.mMaxFrictionForce = joint.friction;
+        settings.mMotorSettings.SetForceLimit(joint.strength);
+        return static_cast<JPH::TwoBodyConstraint*>(settings.Create(other, body));
+    }
+    if (joint.type == JointType::kFixed) {
+        JPH::FixedConstraintSettings settings;
+        setup(settings);
+        settings.mAxisX1 = turn * axis;
+        settings.mAxisX2 = axis;
+        settings.mAxisY1 = turn * normal;
+        settings.mAxisY2 = normal;
+        return static_cast<JPH::TwoBodyConstraint*>(settings.Create(other, body));
+    }
+    if (joint.type == JointType::kRope) {
+        JPH::DistanceConstraintSettings settings;
+        setup(settings);
+        settings.mPoint1 = to_jolt(joint.to_anchor * other_scale) - other_center;
+        settings.mMinDistance = 0.0f;
+        settings.mMaxDistance = joint.length;
+        return static_cast<JPH::TwoBodyConstraint*>(settings.Create(other, body));
+    }
+    JPH::PointConstraintSettings settings;
+    setup(settings);
+    return static_cast<JPH::TwoBodyConstraint*>(settings.Create(other, body));
+}
+
+void Physics::Impl::sync_joints() {
+    for (auto it = joints.begin(); it != joints.end();) {
+        if (world.get<Joint>(unpack(it->first)) != nullptr) {
+            ++it;
+            continue;
+        }
+        release(it->first, it->second);
+        it = joints.erase(it);
+    }
+    for (const Entity entity : world.with<Joint>()) sync_joint(entity, *world.get<Joint>(entity));
+}
+
+// Makes a joint again if it or one of its bodies has changed, and passes on what its motor does.
+void Physics::Impl::sync_joint(Entity entity, const Joint& joint) {
+    const uint64_t key = pack(entity);
+    const auto body = records.find(key);
+    if (body == records.end() || body->second.body.type != BodyType::kDynamic) return;
+    const Entity partner = joint_partner(world, entity, joint);
+    const auto other = world.alive(partner) ? records.find(pack(partner)) : records.end();
+    const uint64_t other_key = other != records.end() ? other->first : 0;
+    // Nobody to hold on to yet, or not any more.
+    const bool lost = !joint.to.empty() && other == records.end();
+
+    const auto [entry, added] = joints.try_emplace(key);
+    JointRecord& record = entry->second;
+    // The target of a motor changes often, and needs no new joint.
+    Joint settings = joint;
+    settings.target = record.made.target;
+    const bool same_place = !added && record.made.type == joint.type &&
+                            record.made.to == joint.to && record.other_key == other_key;
+    if (record.constraint != nullptr && !lost && same_place && settings == record.made) {
+        if (joint.target != record.made.target) bodies().ActivateBody(body->second.id);
+    } else {
+        release(key, record);
+        if (lost) return;
+        if (!same_place) {
+            const Pose above = other != records.end() ? other->second.pose : Pose();
+            const glm::quat back = glm::inverse(above.rotation);
+            record.rest.position = back * (body->second.pose.position - above.position);
+            record.rest.rotation = back * body->second.pose.rotation;
+        }
+        const JPH::BodyLockInterfaceNoLock& lock = system.GetBodyLockInterfaceNoLock();
+        JPH::Body& other_body =
+            other != records.end() ? *lock.TryGetBody(other->second.id) : JPH::Body::sFixedToWorld;
+        record.body = body->second.id;
+        record.other = other != records.end() ? other->second.id : JPH::BodyID();
+        record.other_key = other_key;
+        record.constraint =
+            make_joint(joint, record.rest, body->second.pose.scale,
+                       other != records.end() ? other->second.pose.scale : glm::vec3(1.0f),
+                       other_body, *lock.TryGetBody(record.body));
+        system.AddConstraint(record.constraint);
+        if (!joint.collide) contacts.joined.insert(std::minmax(key, other_key));
+        bodies().ActivateBody(record.body);
+    }
+    record.made = joint;
+
+    const JPH::EMotorState state =
+        joint.motor == MotorType::kNone ? JPH::EMotorState::Off : JPH::EMotorState::Velocity;
+    // Jolt's own motors for positions are springs, which give way under a load. This slows down
+    // near the target instead, and then holds with all its strength.
+    const auto speed_from = [&](float position) {
+        if (joint.motor != MotorType::kPosition) return joint.target;
+        constexpr float kShareLeftPerSecond = 10.0f;
+        const float limit = joint.speed > 0.0f ? joint.speed : INFINITY;
+        return std::clamp((joint.target - position) * kShareLeftPerSecond, -limit, limit);
+    };
+    if (joint.type == JointType::kHinge) {
+        auto* hinge = static_cast<JPH::HingeConstraint*>(record.constraint.GetPtr());
+        hinge->SetMotorState(state);
+        hinge->SetTargetAngularVelocity(
+            glm::radians(speed_from(glm::degrees(hinge->GetCurrentAngle()))));
+    } else if (joint.type == JointType::kSlide) {
+        auto* slide = static_cast<JPH::SliderConstraint*>(record.constraint.GetPtr());
+        slide->SetMotorState(state);
+        slide->SetTargetVelocity(speed_from(slide->GetCurrentPosition()));
+    }
 }
 
 void Physics::Impl::sync_body(Entity entity, float dt) {
@@ -588,8 +777,20 @@ void Physics::Impl::sync_body(Entity entity, float dt) {
 }
 
 void Physics::Impl::write_transforms() {
-    for (auto& [key, record] : records) {
+    // Parents first, because places are written relative to them.
+    std::vector<std::pair<int, uint64_t>> order;
+    for (const auto& [key, record] : records) {
         if (record.body.type != BodyType::kDynamic) continue;
+        int depth = 0;
+        for (Entity above = world.parent(unpack(key)); world.alive(above);
+             above = world.parent(above)) {
+            ++depth;
+        }
+        order.emplace_back(depth, key);
+    }
+    std::sort(order.begin(), order.end());
+    for (const auto& [depth, key] : order) {
+        BodyRecord& record = records.at(key);
         const Entity entity = unpack(key);
         JPH::RVec3 position;
         JPH::Quat rotation;
@@ -632,6 +833,7 @@ void Physics::prepare() {
 }
 
 Physics::~Physics() {
+    for (auto& [key, joint] : impl_->joints) impl_->release(key, joint);
     for (auto& [key, record] : impl_->records) impl_->remove(record);
 }
 
@@ -763,6 +965,31 @@ std::optional<VehicleState> Physics::vehicle(Entity entity) {
             wheel_state.slip = std::sqrt(along * along + across * across);
         }
         state.wheels.push_back(wheel_state);
+    }
+    return state;
+}
+
+std::optional<JointState> Physics::joint(Entity entity) {
+    const auto found = impl_->joints.find(pack(entity));
+    if (found == impl_->joints.end() || found->second.constraint == nullptr) return std::nullopt;
+    const Impl::JointRecord& joint = found->second;
+    const JPH::BodyLockInterfaceNoLock& lock = impl_->system.GetBodyLockInterfaceNoLock();
+    const JPH::Body& body = *lock.TryGetBody(joint.body);
+    const JPH::Body& other =
+        joint.other.IsInvalid() ? JPH::Body::sFixedToWorld : *lock.TryGetBody(joint.other);
+    const JPH::Vec3 axis =
+        body.GetRotation() * to_jolt(joint.made.axis).NormalizedOr(JPH::Vec3::sAxisY());
+    JointState state;
+    if (joint.made.type == JointType::kHinge) {
+        const auto* hinge = static_cast<const JPH::HingeConstraint*>(joint.constraint.GetPtr());
+        state.position = glm::degrees(hinge->GetCurrentAngle());
+        const JPH::Vec3 turning = body.GetAngularVelocity() - other.GetAngularVelocity();
+        state.speed = glm::degrees(turning.Dot(axis));
+    } else if (joint.made.type == JointType::kSlide) {
+        const auto* slide = static_cast<const JPH::SliderConstraint*>(joint.constraint.GetPtr());
+        state.position = slide->GetCurrentPosition();
+        const JPH::RVec3 point = body.GetCenterOfMassPosition();
+        state.speed = (body.GetLinearVelocity() - other.GetPointVelocity(point)).Dot(axis);
     }
     return state;
 }

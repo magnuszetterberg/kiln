@@ -2,12 +2,14 @@
 
 #include <doctest/doctest.h>
 
+#include <array>
 #include <filesystem>
 #include <sstream>
 
 #include "kiln/audio/mixer.h"
 #include "kiln/core/json.h"
 #include "kiln/core/text.h"
+#include "kiln/runtime/capturer.h"
 #include "kiln/runtime/player.h"
 #include "kiln/scene/components.h"
 #include "temp_folder.h"
@@ -116,6 +118,23 @@ TEST_CASE("batch runs every line and fails if any line fails") {
     CHECK(bad.code == 1);
     CHECK(bad.out == "ok\n");
     CHECK(bad.err.find("did you mean \"inspect\"?") != std::string::npos);
+}
+
+TEST_CASE("sizes and parts of pictures are only read from complete text") {
+    uint32_t width = 1;
+    uint32_t height = 2;
+    CHECK_FALSE(kiln::parse_size("640,0,20,10", width, height));
+    CHECK_FALSE(kiln::parse_size("640x", width, height));
+    CHECK(width == 1);
+    CHECK(height == 2);
+    CHECK(kiln::parse_size("640x360", width, height));
+    CHECK(width == 640);
+    std::array<uint32_t, 4> crop{};
+    CHECK_FALSE(kiln::parse_crop("1,2,3,0", crop));
+    CHECK_FALSE(kiln::parse_crop("640x360", crop));
+    CHECK(crop == std::array<uint32_t, 4>{});
+    CHECK(kiln::parse_crop("1,2,3,4", crop));
+    CHECK(crop == std::array<uint32_t, 4>{1, 2, 3, 4});
 }
 
 TEST_CASE("capture writes an image of the main scene") {

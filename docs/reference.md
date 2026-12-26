@@ -269,6 +269,27 @@ Keeps the entity at a bone of its parent, for example a weapon in a hand. Put ch
 |---|---|---|---|
 | `bone` | string | required | Name of the bone |
 
+### `joint`
+
+Holds a dynamic rigid_body to another body, for doors, chains, machines, and robots. Where the entities are at the start is where the joint is at 0
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `type` | `fixed`, `hinge`, `slide`, `ball`, `rope` | `"hinge"` | fixed glues them together, hinge turns around the axis, slide moves along the axis, ball turns freely around the anchor, rope lets the anchors be at most length apart |
+| `to` | string | `""` | Entity to hold on to. Empty is the nearest parent with a collider, or the world if there is none |
+| `anchor` | \[x, y, z] | `[0, 0, 0]` | Where the joint is, in this entity's own space |
+| `to_anchor` | \[x, y, z] | `[0, 0, 0]` | Where the other end of a rope is, in the space of the other entity |
+| `axis` | \[x, y, z] | `[0, 1, 0]` | Direction of a hinge or slide in this entity's own space |
+| `min` | number, at most 0 | `0` | Lowest degrees of a hinge or meters of a slide, 0 or less. The same min and max mean no limits |
+| `max` | number, at least 0 | `0` | Highest degrees or meters |
+| `length` | number, at least 0 | `1` | Length of a rope in meters |
+| `motor` | `none`, `speed`, `position` | `"none"` | speed keeps a hinge or slide moving, position brings it to a place and holds it there |
+| `target` | number | `0` | What the motor aims for: degrees or meters, or for a speed motor degrees or meters per second |
+| `strength` | number, at least 0 | `100` | Most that the motor can do, in newton-meters for a hinge and newtons for a slide |
+| `speed` | number, at least 0 | `0` | Fastest that a position motor moves, in degrees or meters per second. 0 is as fast as its strength allows |
+| `friction` | number, at least 0 | `0` | Slows a hinge or slide without a motor, in newton-meters or newtons |
+| `collide` | bool | `false` | Whether the two entities also bump into each other |
+
 ### `vehicle`
 
 Drives a dynamic rigid_body on the entities below it that have a wheel. Set the controls from scripts. Forward is -Z
@@ -605,6 +626,7 @@ Lua 5.5. A script is attached with the script component, and its global variable
 | `entity:angular_velocity() -> vec3` | Turning speed of a moving body around the world axes, in radians per second |
 | `entity:set_angular_velocity(vec3)` | Set the turning speed of a moving body |
 | `entity:vehicle_state() -> {speed, rpm, gear, wheels = {{entity, ground, slip}}} or nil` | What a vehicle is doing. Speed is forward in meters per second, gear -1 is reverse, ground is what the wheel touches or nil, and slip is how fast the tire slides over it |
+| `entity:joint_state() -> {position, speed} or nil` | Where a hinge or slide is, in degrees or meters from where it started, and how fast it moves |
 | `entity:animate(animation)` | Play an animation from its beginning, even if it is already playing. Fades like setting animator.animation |
 | `entity:emit(count)` | Make this many particles at once, also while its particles are not emitting |
 | `entity:animation_time() -> number` | Seconds since its animation started or repeated |

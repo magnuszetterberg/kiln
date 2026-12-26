@@ -108,6 +108,28 @@ function test_mouse_drags_a_crate()
     expect(crates()[1] ~= crate and not crate.alive)
 end
 
+function test_the_crane_knocks_the_crates_over()
+    visit("Physics")
+    step(180)
+    local before = {}
+    for i, crate in ipairs(crates()) do before[i] = crate.world_position end
+    step(600)
+    local moved = 0
+    for i, crate in ipairs(crates()) do
+        if (crate.world_position - before[i]):length() > 0.3 then moved = moved + 1 end
+    end
+    expect(moved >= 2, "moved crates: " .. moved)
+    -- Then the visitor takes over.
+    local crane = part("crane")
+    part("crane_turn").slider.value = -40
+    part("crane_reach").slider.value = 0.8
+    crane:call("take_over")
+    step(300)
+    local turn, reach = crane:call("errors")
+    expect(turn < 1 and reach < 0.02, turn .. " degrees, " .. reach .. " meters")
+    expect((part("wrecker").world_position - part("boom_slide").world_position):length() < 2.2)
+end
+
 function test_sensor_counts()
     visit("Physics")
     step(200)

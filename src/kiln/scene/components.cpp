@@ -238,6 +238,47 @@ std::vector<ComponentType> make_component_types() {
                                       "weapon in a hand. Put children below it to place them")
             .field(&BoneAttachment::bone, "bone", "Name of the bone", {.required = true})
             .build()));
+    types.push_back(component<Joint>(
+        StructBuilder<Joint>("joint",
+                             "Holds a dynamic rigid_body to another body, for doors, chains, "
+                             "machines, and robots. Where the entities are at the start is where "
+                             "the joint is at 0")
+            .choice(&Joint::type, "type", {"fixed", "hinge", "slide", "ball", "rope"},
+                    "fixed glues them together, hinge turns around the axis, slide moves along the "
+                    "axis, ball turns freely around the anchor, rope lets the anchors be at most "
+                    "length apart")
+            .field(&Joint::to, "to",
+                   "Entity to hold on to. Empty is the nearest parent with a collider, or the "
+                   "world if there is none")
+            .field(&Joint::anchor, "anchor", "Where the joint is, in this entity's own space")
+            .field(&Joint::to_anchor, "to_anchor",
+                   "Where the other end of a rope is, in the space of the other entity")
+            .field(&Joint::axis, "axis", "Direction of a hinge or slide in this entity's own space")
+            .field(&Joint::min, "min",
+                   "Lowest degrees of a hinge or meters of a slide, 0 or less. The same min and "
+                   "max mean no limits",
+                   {.max = 0.0f})
+            .field(&Joint::max, "max", "Highest degrees or meters", {.min = 0.0f})
+            .field(&Joint::length, "length", "Length of a rope in meters", {.min = 0.0f})
+            .choice(&Joint::motor, "motor", {"none", "speed", "position"},
+                    "speed keeps a hinge or slide moving, position brings it to a place and holds "
+                    "it there")
+            .field(&Joint::target, "target",
+                   "What the motor aims for: degrees or meters, or for a speed motor degrees or "
+                   "meters per second")
+            .field(&Joint::strength, "strength",
+                   "Most that the motor can do, in newton-meters for a hinge and newtons for a "
+                   "slide",
+                   {.min = 0.0f})
+            .field(&Joint::speed, "speed",
+                   "Fastest that a position motor moves, in degrees or meters per second. 0 is as "
+                   "fast as its strength allows",
+                   {.min = 0.0f})
+            .field(&Joint::friction, "friction",
+                   "Slows a hinge or slide without a motor, in newton-meters or newtons",
+                   {.min = 0.0f})
+            .field(&Joint::collide, "collide", "Whether the two entities also bump into each other")
+            .build()));
     types.push_back(component<Vehicle>(
         StructBuilder<Vehicle>("vehicle",
                                "Drives a dynamic rigid_body on the entities below it that have a "
