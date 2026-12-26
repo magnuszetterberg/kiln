@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <glm/glm.hpp>
+#include <span>
 
 #include "kiln/render/shadows.h"
 
@@ -34,5 +35,14 @@ bool can_see(const CullView& view, const Sphere& sphere);
 // cube_project in cube.glsl. Offset is from the point to the sphere. Spheres whose radius is less
 // than this share of the distance are left out.
 uint32_t faces_that_see(glm::vec3 offset, float radius, float smallest);
+
+// A simpler version of a mesh.
+struct MeshLevel {
+    uint32_t index_count;
+    uint32_t first_index;
+    float error;  // how far it is from the whole mesh, before scaling
+};
+// How many levels simpler than the whole mesh something may be when this error does not show.
+size_t level_for(std::span<const MeshLevel> levels, float allowed);
 
 }  // namespace kiln

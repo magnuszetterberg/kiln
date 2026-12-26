@@ -10,8 +10,9 @@ layout(set = 0, binding = 256, std140) uniform Frame {
     vec4 camera_right_occlusion_radius;
     vec4 camera_up_pixel_scale;  // w: how many pixels a meter covers at a distance of 1 meter
     vec4 sky;  // cosine and sine of its rotation, and the number of versions for reflections
-    vec4 probe_origin;   // position of the first light probe, and the distance between them
-    uvec4 probe_counts;  // in each direction, and whether there are any
+    vec4 probe_origin[4];   // of each grid: position of its first light probe, and the distance
+                            // between them. From the finest to the coarsest
+    uvec4 probe_counts[4];  // in each direction, and the number of the first one
     mat4 previous_view_projection;  // without jitter
     vec4 jitter;  // how far the picture is moved in pixels, number of the frame, and whether there
                   // was one before it
@@ -26,7 +27,8 @@ layout(set = 0, binding = 256, std140) uniform Frame {
     vec4 film_noise;  // grain, colored edges, streaks, and a number that changes with every frame
     vec4 film_shadows;
     vec4 film_highlights;
-    vec4 clock;  // time in seconds now, and at the last picture. z: number of decals
+    vec4 clock;  // time in seconds now, and at the last picture. z: number of decals. w: number of
+                 // grids of light probes
     vec4 picture_parameters[2];  // for a shader of the game that changes the finished picture
     vec4 mirror;  // middle and radius of what reflects its surroundings. No radius if there is none
 } frame;

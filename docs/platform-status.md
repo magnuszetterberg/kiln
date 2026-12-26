@@ -40,6 +40,7 @@ First results from Windows, at commit 1a1ff23: Windows 11, Visual C++ 14.44 (Bui
 | Sound through speakers | checked by hand with PipeWire and a USB speaker, not by tests | unverified on Windows |
 | Sky images (.hdr) with reflections and a separate sun | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
 | Transparency: cutout, fade, and glass | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
+| Several boxes of light probes, moved out of walls | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified |
 | Bounced light from light probes | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
 | Antialiasing and upscaling over several frames | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
 | Screen-space reflections | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |

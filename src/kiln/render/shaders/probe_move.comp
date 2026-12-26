@@ -1,0 +1,88 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_samplerless_texture_functions : require
+#include "frame.glsl"
+#include "directions.glsl"
+#include "cube.glsl"
+#define PROBE_LIST
+#include "probe_layout.glsl"
+
+// Moves probes out of walls and furniture, and away from surfaces that would fill their view
+// (Majercik et al. 2021). The new places are used when the probes take pictures from there.
+layout(local_size_x = 1) in;
+layout(set = 0, binding = 0) uniform texture2D seen_distance;
+layout(set = 0, binding = 384, std430) writeonly buffer NewPlaces { vec4 new_places[]; };
+layout(push_constant) uniform Range { uint count; } range;
+
+const float kFarthest = 0.45;  // in each direction, as a share of the spacing
+const float kRoom = 0.12;      // to keep between a probe and a surface
+
+// Whether a probe at the side of the grid would leave it. Directions are not exact.
+bool leaves(vec3 place, vec3 inward, float spacing) {
+    return any(lessThan(place * inward, vec3(-0.01 * spacing)));
+}
+
+void main() {
+    if (gl_GlobalInvocationID.x >= range.count) return;
+    const uint probe = probe_list[gl_GlobalInvocationID.x];
+    const float spacing = probe_spacing(probe);
+    const ivec2 corner = probe_tile(probe, ivec2(kFaceSize * 6, kFaceSize));
+    const vec3 moved = probe_place(probe).xyz;
+    const float back = length(moved);
+    // Probes at the sides of the grid may only move into it, or those in the walls of a house would
+    // bring the light from outside.
+    const uint grid = probe_grid(probe);
+    const uvec3 cell = probe_cell(probe, grid);
+    const vec3 inward = vec3(equal(cell, uvec3(0))) -
+                        vec3(equal(cell, frame.probe_counts[grid].xyz - 1));
+    float total = 0.0, inside = 0.0;
+    float way_out = 1e9, nearest = 1e9, way_back = 1e9;
+    vec3 outward = vec3(0.0), toward = vec3(0.0), open = vec3(0.0);
+    for (int y = 0; y < kFaceSize; ++y) {
+        for (int x = 0; x < kFaceSize * 6; ++x) {
+            const vec2 on_face = vec2(x % kFaceSize, y) + 0.5;
+            const vec3 direction = cube_direction(on_face, uint(x / kFaceSize), float(kFaceSize));
+            const vec2 p = on_face / float(kFaceSize) * 2.0 - 1.0;
+            const float weight = pow(1.0 + dot(p, p), -1.5);
+            const float raw = texelFetch(seen_distance, corner + ivec2(x, y), 0).r;
+            const float away = raw == 0.0 ? 1e9 : abs(raw);
+            total += weight;
+            if (raw < 0.0) {
+                inside += weight;
+                if (away < way_out && all(greaterThan(direction * inward, vec3(-0.2)))) {
+                    way_out = away;
+                    outward = direction;
+                }
+            } else {
+                if (away > 2.0 * kRoom * spacing) open += direction * weight;
+                if (away < nearest) {
+                    nearest = away;
+                    toward = direction;
+                }
+            }
+            if (back > 0.0 && dot(direction, moved) < -0.9 * back) way_back = min(way_back, away);
+        }
+    }
+    const float room = kRoom * spacing;
+    const float limit = kFarthest * spacing;
+    const bool is_inside = inside > 0.25 * total;
+    vec3 place = moved;
+    if (is_inside && inside < 0.75 * total && dot(open, open) > 0.0) {
+        // On a surface, or almost out already.
+        way_out = 0.0;
+        outward = normalize(open);
+    }
+    if (is_inside) {
+        place += outward * (way_out + room);
+        // Where the way out is too far, another probe has a better view.
+        if (any(greaterThan(abs(place), vec3(limit))) || leaves(place, inward, spacing)) {
+            place = moved;
+        }
+    } else if (nearest < room * 0.9) {
+        place = clamp(place - toward * (room - nearest), vec3(-limit), vec3(limit));
+        if (leaves(place, inward, spacing)) place = moved;
+    } else if (back > 0.0 && way_back > back + room) {
+        place = vec3(0.0);
+    }
+    new_places[gl_GlobalInvocationID.x] = vec4(place, is_inside && place == moved ? 0.0 : 1.0);
+}

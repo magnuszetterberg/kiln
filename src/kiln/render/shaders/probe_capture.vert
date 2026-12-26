@@ -1,18 +1,17 @@
 #version 460
 #extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_samplerless_texture_functions : require
 #include "frame.glsl"
 #include "geometry.glsl"
 #include "directions.glsl"
 #include "cube.glsl"
 #include "probe_layout.glsl"
 
-// Pairs of an instance and one of the six faces of a new probe that sees it.
+// Pairs of an instance and one of the faces that see it, counting six for every probe.
 layout(set = 0, binding = 6, std430) readonly buffer Seen { uvec2 seen[]; };
 
 // Draws all faces of all new probes into one large picture.
 layout(push_constant) uniform Capture {
-    uint first_probe;
-    uint probe_count;
     vec2 target_size;
 } capture;
 
@@ -31,12 +30,12 @@ const float kNear = 0.01;
 void main() {
     const uvec2 pair = seen[gl_InstanceIndex];
     const Instance instance = instances[pair.x];
-    const uint probe = capture.first_probe + pair.y / 6;
+    const uint probe = pair.y / 6;
     const uint face = pair.y % 6;
     const Vertex vertex = vertices[gl_VertexIndex];
 
     const vec3 position = (instance.world * vec4(vertex.position_u.xyz, 1.0)).xyz;
-    out_offset = position - probe_position(probe_cell(probe));
+    out_offset = position - probe_position(probe);
     const mat3 m = mat3(instance.world);
     const mat3 cofactor = mat3(cross(m[1], m[2]), cross(m[2], m[0]), cross(m[0], m[1]));
     out_normal = cofactor * vertex.normal_v.xyz * sign(determinant(m));

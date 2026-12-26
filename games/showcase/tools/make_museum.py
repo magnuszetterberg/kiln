@@ -68,6 +68,9 @@ e["flag"] = {"parent": "pole", "transform": at(0.05, 5.1, 0, 12),
              "mesh": {"source": "meshes/flag.glb", "parameters": {"wind": 1.1},
                       "material": material("flag", base_color=[1, 1, 1], roughness=0.85, shader="shaders/flag.glsl", reach=0.4)}}
 e["bounce"] = {"transform": at(0, 2.6, 0), "light_probes": {"size": [43, 5.6, 12], "spacing": 1.3}}
+# Between the shelves and on the stage, light changes over short distances, so the probes there are closer to each other.
+e["bounce_shelves"] = {"transform": at(-18, 1.7, -4.0), "light_probes": {"size": [4.4, 3.2, 1.6], "spacing": 0.4}}
+e["bounce_stage"] = {"transform": at(-12, 1.3, -3.6), "light_probes": {"size": [5.6, 2.4, 2.4], "spacing": 0.5}}
 
 # 1: materials
 X = -18

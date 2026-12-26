@@ -34,7 +34,7 @@ Nothing here reads a clock or an unseeded random number, so the same input gives
 
 1. `gbuffer`: color, normals, roughness, depth, and motion of solid surfaces. With many triangles, `HiddenCulling` leaves out what is behind other things
 2. `shadows`: up to 32 shadow maps
-3. `probes`: a part of the light probes, if there are any
+3. `probes`: a part of the light probes, if there are any. Those that wait longest and are nearest to the camera come first
 4. `mirror`: the surroundings of one entity with a `mirror`, in all directions
 5. `occlusion` and its blur
 6. `reflections`: rays through what is on the screen

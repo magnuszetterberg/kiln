@@ -74,7 +74,7 @@ struct RenderScene {
     std::shared_ptr<const Sky> sky;
     float sky_rotation = 0.0f;  // degrees around Y
     float occlusion_radius = 0.0f;
-    std::optional<ProbeVolume> probes;
+    std::vector<ProbeVolume> probes;
     Fog fog;
     float time = 0.0f;  // in seconds, for waves
     std::vector<Instance> instances;

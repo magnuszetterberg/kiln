@@ -101,8 +101,11 @@ For each feature: what was considered, what was chosen and why, and its known li
 * **Why**: hardware ray tracing is ruled out, and this needs only plain drawing and small compute passes, so it runs on every Vulkan 1.3 GPU. The distances stop light from passing through walls. All light comes from the scene itself, so there is no noise and nothing to bake
 * **Considered**: [ray marching through distance fields (SDFDDGI)](https://arxiv.org/pdf/2007.14394) and [FidelityFX Brixelizer](https://gpuopen.com/download/GDC2024_GI_with_AMD_FidelityFX_Brixelizer.pdf), which need distance fields for every mesh and have trouble with thin walls. [GI-1.0](https://gpuopen.com/download/GPUOpen2022_GI1_0.pdf) needs ray tracing for its best quality and a denoiser
 * **Own additions**: the directional light gets one more shadow map that covers the whole box, because cascades only cover what the camera sees. Low shares of the visibility test count as none, which removes the last leaks. Probes start dark instead of with the light of the sky, which would take many bounces to fade from a closed room. The same probes also store a blurry reflection and how much of the sky is visible in each direction, so the sky reflects through a window but not through a wall
-* **Limits**: light is smooth between probes, so small gaps and thin objects can be missed. Every probe draws all it can see, also through walls, so scenes with millions of triangles take long to update
-* **Speed**: each of the 6 views only draws what is inside it and looks larger than half a pixel. The CPU finds that out, because it has the spheres for other culling anyway. Work is limited in each frame while a game runs, and 16 times higher for pictures that nobody waits for
+* **Several boxes**: up to 4 grids, from fine to coarse. A finer grid gives way to the next one at its edges, and also where few of its probes can see a surface. Without that, the light jumped from cell to cell there, because the last probe with a view got all the weight. This is simpler than the [moving cascades around the camera](https://arxiv.org/pdf/2009.10796) that open worlds use, and fits levels that somebody has built
+* **Moved probes**: a probe inside something, or very close to it, moves by up to 0.45 of the spacing, as in [Majercik et al. 2021](https://jcgt.org/published/0010/02/01/). Those at the sides of a box only move inward, or they would bring in light from outside the walls
+* **Movement**: each probe adds up how far things have moved in its view, by distance, and only takes new pictures after about half a pixel. Before, anything that moved anywhere made all pictures out of date, and a game with physics never got to the end. New light is mixed with the old one, so that steps do not show
+* **Limits**: light is smooth between probes, so small gaps and thin objects can be missed. A small and very bright thing covers a few pixels of a probe's picture, and more or fewer of them from the next probe, so a fine grid shows blotches around it. It should get a light, and glow less itself. Every probe draws all it can see, also through walls, so scenes with millions of triangles take long to update
+* **Speed**: each of the 6 views only draws what is inside it and looks larger than a pixel, with simpler meshes far away. The CPU finds that out, because it has the spheres for other culling anyway. Work is limited in each frame while a game runs, 8 times higher until all probes have pictures, and 32 times higher for pictures that nobody waits for
 
 ## Antialiasing and upscaling
 
@@ -335,6 +338,15 @@ Fewer and more orderly reads of the shadow maps, at 1920x1080, lighting pass. Th
 All passes of the brawler went from 14.4 to 12.2, and of the rally from 12.7 to 11.2.
 
 Culling for light probes, a still picture of the showcase with 1700 probes, 260 trees, and a landscape at 1280x720, in seconds: 28.9 before and 3.3 after on a GeForce GTX 1080.
+
+Three grids with 3318 probes in place of one with 1700, moved out of walls and shelves. The showcase from its entrance, median of 700 frames at 1920x1080 on the GTX 1080, and of 60 at 960x540 on the UHD 770:
+
+| GPU | Probes before | after | Mirror before | after | Lighting before | after |
+|---|---|---|---|---|---|---|
+| GeForce GTX 1080 | 1.1 | 1.9 | 1.5 | 1.8 | 7.3 | 8.0 |
+| UHD Graphics 770 | 4.4 | 8.2 | 8.4 | 9.9 | 10.1 | 11.2 |
+
+A picture of the surroundings of one probe there went from about 1,000,000 vertices to 160,000 with simpler versions of the landscape and the trees. The light on the stage is there after 80 frames. Before, it was still changing after 600.
 
 Tiles and depth bins for lights, small point lights without shadows on a floor with 60 boxes at 1920x1080, lighting pass:
 

@@ -3,6 +3,7 @@
 #include <stb_image.h>
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <memory>
 
@@ -26,6 +27,40 @@ glm::vec3 normal_at(const Terrain& terrain, uint32_t x, uint32_t z) {
     const glm::vec3 along_z =
         terrain.position(x, std::min(z + 1, last)) - terrain.position(x, z > 0 ? z - 1 : 0);
     return glm::normalize(glm::cross(along_z, along_x));
+}
+
+// Leaves out points between every so many. Its edges fit together with those of its neighbors.
+Geometry::Level simpler_part(const Geometry& part, uint32_t across, uint32_t deep, uint32_t skip,
+                             float square) {
+    const uint32_t row = across + 1;
+    const auto height = [&](uint32_t x, uint32_t z) {
+        return part.vertices[z * row + x].position.y;
+    };
+    Geometry::Level level;
+    for (uint32_t z = 0; z < deep; z += skip) {
+        for (uint32_t x = 0; x < across; x += skip) {
+            const uint32_t right = std::min(x + skip, across);
+            const uint32_t end = std::min(z + skip, deep);
+            const uint32_t a = z * row + x, b = z * row + right;
+            const uint32_t c = end * row + x, d = end * row + right;
+            level.indices.insert(level.indices.end(), {a, c, d, a, d, b});
+            for (uint32_t j = z; j <= end; ++j) {
+                for (uint32_t i = x; i <= right; ++i) {
+                    const float u = static_cast<float>(i - x) / static_cast<float>(right - x);
+                    const float v = static_cast<float>(j - z) / static_cast<float>(end - z);
+                    // On the triangle of the two that this point is in.
+                    const float corner = u > v ? height(right, z) : height(x, end);
+                    const float flat = height(x, z) * (1.0f - std::max(u, v)) +
+                                       corner * std::abs(u - v) +
+                                       height(right, end) * std::min(u, v);
+                    level.error = std::max(level.error, std::abs(height(i, j) - flat));
+                }
+            }
+        }
+    }
+    // The light on it is wrong too, even where it is flat.
+    level.error = std::max(level.error, 0.1f * square * static_cast<float>(skip));
+    return level;
 }
 
 std::shared_ptr<const Geometry> make_part(const Terrain& terrain, uint32_t first_x,
@@ -61,6 +96,12 @@ std::shared_ptr<const Geometry> make_part(const Terrain& terrain, uint32_t first
             const uint32_t corner = z * row + x;
             add_square(corner, corner + 1, corner + row, corner + row + 1);
         }
+    }
+    // The levels of the landscape follow the camera. Light probes need simple ones up close.
+    const float square = static_cast<float>(step) * terrain.size.x / static_cast<float>(last);
+    for (uint32_t skip = 2; skip <= kPartSquares / 4; skip *= 2) {
+        if (across < 2 * skip || deep < 2 * skip) break;
+        geometry->levels.push_back(simpler_part(*geometry, across, deep, skip, square));
     }
     // A strip that hangs down from every edge hides gaps next to parts with another level.
     const float drop = 2.0f * static_cast<float>(step) * terrain.size.x / static_cast<float>(last);

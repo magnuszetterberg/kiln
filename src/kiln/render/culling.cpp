@@ -63,4 +63,10 @@ uint32_t faces_that_see(glm::vec3 offset, float radius, float smallest) {
     return faces;
 }
 
+size_t level_for(std::span<const MeshLevel> levels, float allowed) {
+    size_t level = 0;
+    while (level < levels.size() && levels[level].error < allowed) ++level;
+    return level;
+}
+
 }  // namespace kiln

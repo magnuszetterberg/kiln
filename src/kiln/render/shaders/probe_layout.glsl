@@ -10,11 +10,34 @@ ivec2 probe_tile(uint probe, ivec2 tile) {
     return ivec2(probe % kProbesPerRow, probe / kProbesPerRow) * tile;
 }
 
-uvec3 probe_cell(uint probe) {
-    const uvec3 counts = frame.probe_counts.xyz;
+// How far each probe was moved out of what it was in, and whether it can be used.
+layout(set = 0, binding = 22) uniform texture2D probe_places;
+
+vec4 probe_place(uint probe) { return texelFetch(probe_places, probe_tile(probe, ivec2(1)), 0); }
+
+#ifdef PROBE_LIST
+// What a shader works on: numbers of probes, with a mark on those whose old light is wrong.
+layout(set = 0, binding = 23, std430) readonly buffer ProbeList { uint probe_list[]; };
+const uint kFresh = 0x80000000u;
+#endif
+
+// The grid that a probe belongs to.
+uint probe_grid(uint probe) {
+    uint grid = uint(frame.clock.w) - 1;
+    while (grid > 0 && probe < frame.probe_counts[grid].w) --grid;
+    return grid;
+}
+
+float probe_spacing(uint probe) { return frame.probe_origin[probe_grid(probe)].w; }
+
+uvec3 probe_cell(uint probe, uint grid) {
+    const uvec3 counts = frame.probe_counts[grid].xyz;
+    probe -= frame.probe_counts[grid].w;
     return uvec3(probe % counts.x, probe / counts.x % counts.y, probe / (counts.x * counts.y));
 }
 
-vec3 probe_position(uvec3 cell) {
-    return frame.probe_origin.xyz + vec3(cell) * frame.probe_origin.w;
+vec3 probe_position(uint probe) {
+    const uint grid = probe_grid(probe);
+    return frame.probe_origin[grid].xyz +
+           vec3(probe_cell(probe, grid)) * frame.probe_origin[grid].w + probe_place(probe).xyz;
 }

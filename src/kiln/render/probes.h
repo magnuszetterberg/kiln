@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <glm/glm.hpp>
 #include <optional>
 #include <string>
@@ -10,6 +11,7 @@
 #include "kiln/render/compute_pass.h"
 #include "kiln/render/culling.h"
 #include "kiln/render/render_scene.h"
+#include "kiln/render/surroundings.h"
 
 namespace kiln {
 
@@ -26,7 +28,8 @@ public:
         uint32_t total() const { return counts.x * counts.y * counts.z; }
         bool operator==(const Grid&) const = default;
     };
-    static constexpr uint32_t kMaxProbes = 4096;
+    static constexpr uint32_t kMaxProbes = 4096;  // in a grid
+    static constexpr size_t kMaxGrids = 4;        // must match frame.glsl
     // The wanted grid, or a coarser one if that has too many probes.
     static Grid make_grid(const RenderScene::ProbeVolume& volume);
 
@@ -51,38 +54,58 @@ public:
 
     ProbeField(nvrhi::IDevice* device, nvrhi::IBindingLayout* material_images);
 
-    // Follows changes in the scene. The strings are any description of the shapes and the light
-    // that differs when they do. Returns true if the textures were replaced.
-    bool update(nvrhi::ICommandList* commands,
-                const std::optional<RenderScene::ProbeVolume>& volume, std::string shapes,
-                std::string light);
-    using Draw = nvrhi::DrawIndexedIndirectArguments;
+    // Something that probes can see.
+    struct Thing {
+        glm::mat4 world{1.0f};
+        uint32_t mesh = 0;
+        uint32_t material = 0;
+        Sphere sphere;
+        bool operator==(const Thing& other) const {
+            return world == other.world && mesh == other.mesh && material == other.material;
+        }
+    };
+    // Follows changes in the scene. The strings are any description of all meshes and materials,
+    // and of the light, that differs when they do. Returns true if the textures were replaced.
+    bool update(nvrhi::ICommandList* commands, const std::vector<RenderScene::ProbeVolume>& volumes,
+                std::string shapes, std::vector<Thing> things, std::string light, bool hurry);
+    using Draw = SurroundingDraws::Draw;
+    using Surface = SurroundingDraws::Surface;
     // Chooses the work of this frame. Surfaces are what probes can see, with a sphere around each
-    // instance. Adds draws, and pairs of numbers to the list of visible instances. In a hurry, a
-    // frame may take long, but fewer are needed.
-    void plan(const std::vector<Draw>& surfaces, const std::vector<Sphere>& spheres, bool hurry,
-              std::vector<Draw>& draws, std::vector<uint32_t>& visible);
+    // instance, and how much it is enlarged. Adds draws, and pairs of numbers to the list of
+    // visible instances. Probes near the eye come first. In a hurry, a frame may take long, but
+    // fewer are needed.
+    void plan(const std::vector<Surface>& surfaces, const std::vector<Sphere>& spheres,
+              const std::vector<float>& scales, glm::vec3 eye, bool hurry, std::vector<Draw>& draws,
+              std::vector<uint32_t>& visible);
     void bind(const Resources& resources);
     // Does what was planned. The buffer has the draws that plan() has added to.
     void render(nvrhi::ICommandList* commands, nvrhi::IDescriptorTable* material_images,
                 nvrhi::IBuffer* draws);
 
-    const Grid& grid() const { return grid_; }
+    // From the finest to the coarsest. Their probes are numbered one after the other.
+    const std::vector<Grid>& grids() const { return grids_; }
     // Whether more frames would not change anything, as long as the scene stays the same.
-    bool settled() const { return captures_left_ == 0 && updates_left_ == 0; }
+    bool settled() const {
+        return stale_count_ == 0 && again_.empty() && moves_.empty() && updates_left_ == 0;
+    }
     bool ready() const;
 
     nvrhi::ITexture* irradiance() const { return irradiance_; }
     nvrhi::ITexture* distance() const { return distance_; }
     nvrhi::ITexture* reflection() const { return reflection_; }
+    nvrhi::ITexture* places() const { return places_; }
 
 private:
     void make_textures(nvrhi::ICommandList* commands);
-    void blend(nvrhi::ICommandList* commands, uint32_t kind, uint32_t first, uint32_t count);
+    void blend(nvrhi::ICommandList* commands, uint32_t kind, uint32_t first, uint32_t count,
+               float keep);
+    glm::vec3 position(uint32_t probe) const;
 
     nvrhi::IDevice* device_;
-    Grid grid_;
+    std::vector<Grid> grids_;
+    uint32_t total_ = 0;
     std::string shapes_;
+    std::vector<Thing> things_;
     std::string light_;
 
     // What the probes see.
@@ -97,24 +120,64 @@ private:
     nvrhi::TextureHandle irradiance_;
     nvrhi::TextureHandle distance_;
     nvrhi::TextureHandle reflection_;
+    // How far each probe was moved, and whether it can be used.
+    nvrhi::TextureHandle places_;
+    nvrhi::BufferHandle new_places_;
+    nvrhi::BufferHandle list_;  // what to work on in this frame
 
     nvrhi::BindingLayoutHandle capture_layout_;
     nvrhi::GraphicsPipelineHandle clear_pipeline_;
     nvrhi::GraphicsPipelineHandle capture_pipeline_;
     nvrhi::BindingSetHandle capture_bindings_;
+    ComputePass move_;
+    nvrhi::BindingSetHandle move_bindings_;
     ComputePass relight_;
     nvrhi::BindingSetHandle relight_bindings_;
     ComputePass blend_;
     nvrhi::BindingSetHandle blend_bindings_[3];
     nvrhi::IBuffer* indices_ = nullptr;
 
-    uint32_t captured_ = 0;       // probes that have pictures
-    uint32_t next_capture_ = 0;   // probe
-    uint32_t captures_left_ = 0;  // probes whose pictures are out of date
-    uint32_t planned_ = 0;        // captures in this frame
+    // New places on their way from the GPU.
+    struct Move {
+        nvrhi::BufferHandle buffer;
+        std::vector<uint32_t> probes;
+        uint64_t frame = 0;
+    };
+    void read_moves();
+    void find_changes(std::vector<Thing> things);
+    void mark_all_stale();
+    void mark_stale(uint32_t probe);
+    // How soon a probe needs work that it got last in this frame.
+    float urgency(uint64_t last, uint32_t probe, glm::vec3 eye) const;
+    void choose_lights(glm::vec3 eye);
+    void capture(nvrhi::ICommandList* commands, nvrhi::IDescriptorTable* material_images,
+                 nvrhi::IBuffer* draws);
+
+    // About each probe.
+    struct State {
+        glm::vec4 place{0.0f};      // where it takes its next pictures
+        glm::vec4 old_place{0.0f};  // where it took the ones before, if it is about to move
+        uint64_t captured = 0;      // the frame of its pictures, or 0
+        uint64_t lit = 0;           // the frame of its light, or 0
+        float drift = 0.0f;         // how far things moved in its view since its pictures
+        uint8_t tries = 0;          // how often it has moved
+        bool waiting = false;       // whether it has a new place, but no pictures from there
+        bool stale = false;         // whether its pictures are out of date
+        bool fresh = false;         // whether its light is from another place, or missing
+    };
+    std::vector<State> states_;
+    uint32_t stale_count_ = 0;
+    uint32_t missing_count_ = 0;   // probes without pictures
+    bool missed_changes_ = false;  // whether some were too small for new pictures
+    bool places_changed_ = false;
+    std::vector<uint32_t> again_;  // probes that need pictures from their new place
+    std::deque<Move> moves_;
+    uint64_t frame_ = 0;
+    std::vector<uint32_t> planned_;  // captures in this frame
+    std::vector<uint32_t> to_light_;
+    bool hurry_ = false;
     uint32_t first_draw_ = 0;
     uint32_t draw_count_ = 0;
-    uint32_t affordable_updates_ = 0;
     uint32_t next_update_ = 0;   // probe
     uint32_t updates_left_ = 0;  // probes whose light is out of date, counting every bounce
 };

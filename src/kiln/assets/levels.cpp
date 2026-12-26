@@ -29,14 +29,23 @@ void add_levels(Geometry& geometry) {
         const size_t target =
             static_cast<size_t>(static_cast<float>(last->size()) * kShare) / 3 * 3;
         float step = 0.0f;
-        const size_t count = meshopt_simplifyWithAttributes(
+        size_t count = meshopt_simplifyWithAttributes(
             level.indices.data(), last->data(), last->size(), positions, geometry.vertices.size(),
             sizeof(Vertex), &geometry.vertices[0].u, sizeof(Vertex), kWeights, std::size(kWeights),
             nullptr, target, kMaxError, meshopt_SimplifyErrorClamped | meshopt_SimplifyPrune,
             &step);
-        // Such as a crowd of separate triangles, which cannot be merged.
-        if (count == 0 || static_cast<float>(count) > 0.8f * static_cast<float>(last->size()))
-            break;
+        const auto too_many = [&] {
+            return count == 0 ||
+                   static_cast<float>(count) > 0.8f * static_cast<float>(last->size());
+        };
+        // A crowd of separate triangles, such as the needles of a tree, can only be merged by
+        // moving points to where others are.
+        if (too_many()) {
+            count = meshopt_simplifySloppy(level.indices.data(), last->data(), last->size(),
+                                           positions, geometry.vertices.size(), sizeof(Vertex),
+                                           nullptr, target, kMaxError, &step);
+        }
+        if (too_many()) break;
         level.indices.resize(count);
         meshopt_optimizeVertexCache(level.indices.data(), level.indices.data(), count,
                                     geometry.vertices.size());

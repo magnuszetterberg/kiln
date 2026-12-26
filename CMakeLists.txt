@@ -52,7 +52,7 @@ set(KILN_SHADER_HEADERS)
 foreach(shader gbuffer.vert gbuffer.frag gbuffer_cutout.frag fullscreen.vert lighting.frag lighting_area.frag occlusion.frag
         occlusion_blur.frag present.frag temporal.comp reflection_trace.comp reflection_filter.comp
         bloom_shrink.comp lens_blur.comp lens_combine.comp lens_motion.comp lens_shrink.comp lens_tiles.comp mirror.vert mirror.frag mirror_finish.comp
-        shafts.comp gbuffer_rich.frag gbuffer_rich_cutout.frag skin.frag lighting_rich.frag cull.comp pyramid.comp deform.comp particle.vert particle.frag bloom_grow.comp probe_blend.comp probe_capture.frag probe_capture.vert
+        shafts.comp probe_move.comp gbuffer_rich.frag gbuffer_rich_cutout.frag skin.frag lighting_rich.frag cull.comp pyramid.comp deform.comp particle.vert particle.frag bloom_grow.comp probe_blend.comp probe_capture.frag probe_capture.vert
         probe_clear.frag probe_clear.vert probe_relight.comp shadow.vert shadow_cutout.vert shadow_cutout.frag sky_filter.comp sky_project.comp tonemap.frag transparent.frag transparent_resolve.frag ui.vert ui.frag)
     set(header ${CMAKE_CURRENT_BINARY_DIR}/generated/shaders/${shader}.h)
     string(REPLACE "." "_" variable k_${shader})
@@ -162,6 +162,7 @@ add_library(kiln STATIC
     src/kiln/render/shaders.cpp
     src/kiln/render/shadows.cpp
     src/kiln/render/sky_maps.cpp
+    src/kiln/render/surroundings.cpp
     src/kiln/render/vulkan_dispatcher.cpp
     $<IF:$<BOOL:${KILN_ENABLE_ROS2}>,src/kiln/ros/node.cpp,src/kiln/ros/node_missing.cpp>
     $<$<BOOL:${KILN_ENABLE_ROS2}>:src/kiln/ros/messages.cpp>
@@ -261,10 +262,10 @@ foreach(name animation assets audio benchmark cli debug_overlay gpu_device light
 endforeach()
 
 # The renderer tests take the longest, so they are split. The last part takes all that are left.
-foreach(part 1 2 3 4)
+foreach(part RANGE 1 8)
     math(EXPR first "(${part} - 1) * 11 + 1")
     math(EXPR last "${part} * 11")
-    if(part EQUAL 4)
+    if(part EQUAL 8)
         set(last 9999)
     endif()
     add_test(NAME renderer_${part}

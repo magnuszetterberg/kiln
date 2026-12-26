@@ -205,7 +205,7 @@ Light from every direction, also shown as the background
 
 ### `light_probes`
 
-A box in which light bounces between surfaces, and the sky only lights what it can reach. Centered on the entity. Only the first one in a scene is used
+A box in which light bounces between surfaces, and the sky only lights what it can reach. Centered on the entity. Boxes with a smaller spacing count first where several overlap. At most 4 in a scene are used
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|

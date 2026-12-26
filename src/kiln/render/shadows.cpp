@@ -142,7 +142,7 @@ ShadowPlan plan_shadows(const RenderScene& scene, float aspect, const Bounds& ca
         const Light& light = source.light;
         const int count = views_needed(light);
         const bool for_probes =
-            probes && light.type == LightType::kDirectional && scene.probes.has_value();
+            probes && light.type == LightType::kDirectional && !scene.probes.empty();
         const int total = count + (for_probes ? 1 : 0);
         const int first = static_cast<int>(plan.views.size());
         if (!light.shadows || light.intensity <= 0.0f || first + total > kMaxShadowViews) continue;
@@ -150,9 +150,13 @@ ShadowPlan plan_shadows(const RenderScene& scene, float aspect, const Bounds& ca
             add_cascades(scene, source, aspect, casters, texels, plan.views);
             if (for_probes) {
                 // Probes see a little further than the space between them.
-                const glm::vec3 reach = scene.probes->size * 0.75f + scene.probes->spacing * 2.0f;
-                add_box(source, {scene.probes->center - reach, scene.probes->center + reach},
-                        casters, texels, plan.views);
+                Bounds around{glm::vec3(INFINITY), glm::vec3(-INFINITY)};
+                for (const RenderScene::ProbeVolume& volume : scene.probes) {
+                    const glm::vec3 reach = volume.size * 0.75f + volume.spacing * 2.0f;
+                    around.low = glm::min(around.low, volume.center - reach);
+                    around.high = glm::max(around.high, volume.center + reach);
+                }
+                add_box(source, around, casters, texels, plan.views);
             }
         } else {
             const glm::vec3 closest = glm::clamp(source.position, casters.low, casters.high);

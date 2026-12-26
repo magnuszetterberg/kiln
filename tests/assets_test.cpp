@@ -510,6 +510,11 @@ TEST_CASE("a terrain follows its image at every level of detail") {
         }
     }
     CHECK(highest == doctest::Approx(198.0f));
+    // A slope is flat, so its simpler versions fit exactly, apart from the light on it.
+    const std::vector<kiln::Geometry::Level>& levels = model.value().parts[0].geometry->levels;
+    REQUIRE(levels.size() == 4);
+    CHECK(levels[0].indices.size() == 32 * 32 * 6);
+    CHECK(levels[0].error == doctest::Approx(0.1f * 2.0f * 2.0f));
 
     write("wide.terrain.json", R"({"heights": "missing.png"})");
     CHECK_FALSE(kiln::load_project_model(folder.path, "wide.terrain.json").ok());
@@ -563,4 +568,22 @@ TEST_CASE("simpler versions of a mesh keep its shape") {
     kiln::Geometry cube = kiln::make_builtin_mesh("cube");
     kiln::add_levels(cube);
     CHECK(cube.levels.empty());
+
+    // A cloud of separate triangles, like the needles of a tree.
+    kiln::Geometry needles;
+    for (uint32_t i = 0; i < 600; ++i) {
+        const float turn = static_cast<float>(i) * 2.4f;
+        const float height = static_cast<float>(i) / 600.0f;
+        const glm::vec3 center(std::cos(turn) * height, height, std::sin(turn) * height);
+        for (const glm::vec3 corner :
+             {glm::vec3(0.0f), glm::vec3(0.05f, 0, 0), glm::vec3(0, 0.05f, 0)}) {
+            kiln::Vertex vertex;
+            vertex.position = center + corner;
+            needles.indices.push_back(static_cast<uint32_t>(needles.vertices.size()));
+            needles.vertices.push_back(vertex);
+        }
+    }
+    kiln::add_levels(needles);
+    REQUIRE(!needles.levels.empty());
+    CHECK(needles.levels[0].indices.size() < 600 * 3 / 2);
 }

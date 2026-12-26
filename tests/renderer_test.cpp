@@ -60,6 +60,12 @@ struct Fixture {
         return kiln::to_float(renderer->capture(target).value()).value();
     }
 
+    // Does more work in each frame, which takes far less time where many are needed.
+    kiln::FloatImage still(const std::string& target) {
+        renderer->render_still(scene);
+        return kiln::to_float(renderer->capture(target).value()).value();
+    }
+
     std::unique_ptr<kiln::GpuDevice> device;
     std::unique_ptr<kiln::Renderer> renderer;
     kiln::RenderScene scene;
@@ -819,7 +825,7 @@ TEST_CASE("the grid of light probes covers its box, and never has too many") {
 TEST_CASE_FIXTURE(Fixture, "light bounces in a room, and the sky does not leak in") {
     scene.camera_world = glm::translate(glm::mat4(1.0f), glm::vec3(0, 0, 1.5f));
     scene.environment = glm::vec3(1.0f);
-    scene.probes = {glm::vec3(0.0f), glm::vec3(4.0f), 1.0f};
+    scene.probes = {{glm::vec3(0.0f), glm::vec3(4.0f), 1.0f}};
     scene.materials.resize(2);
     scene.materials[0].base_color = glm::vec3(0.8f);
     scene.materials[1].base_color = glm::vec3(0.8f, 0.0f, 0.0f);
@@ -870,11 +876,82 @@ TEST_CASE_FIXTURE(Fixture, "light bounces in a room, and the sky does not leak i
     CHECK(open.at(kCenter, kCenter, 2) < 0.8f);
 }
 
+// Light that changes from one probe to the next must not show where cells or boxes end. The camera
+// looks at a partition next to shelves, where many probes have no clear view.
+TEST_CASE_FIXTURE(Fixture, "bounced light has no edges between probes, or where boxes meet") {
+    scene.camera_world = glm::rotate(glm::translate(glm::mat4(1.0f), glm::vec3(-0.8f, 0, -0.6f)),
+                                     glm::radians(-80.0f), glm::vec3(0, 1, 0));
+    scene.materials.resize(2);
+    scene.materials[0].base_color = glm::vec3(0.5f);
+    scene.materials[1].emissive = glm::vec3(2.0f);
+    const auto box = [&](glm::vec3 center, glm::vec3 size, uint32_t material) {
+        const glm::mat4 world = glm::scale(glm::translate(glm::mat4(1.0f), center), size);
+        scene.instances.push_back({world, kCube, material});
+    };
+    box({0, 0, -2.1f}, {8, 8, 0.2f}, 0);
+    for (const float height : {-0.9f, 0.0f, 0.9f}) {
+        box({-0.4f, height, -1.6f}, {2.2f, 0.08f, 0.8f}, 0);
+    }
+    box({1.5f, 0, -1.0f}, {0.2f, 4, 2.0f}, 0);
+    // A large lamp to the left.
+    box({-3.5f, 0, 0}, {0.2f, 5, 4}, 1);
+    // How suddenly light changes on the wall, as a share of the brightest.
+    const auto steepest = [&] {
+        const kiln::FloatImage hdr = still("hdr");
+        float brightest = 0.0f;
+        float step = 0.0f;
+        for (uint32_t y = 8; y + 8 < kSize; ++y) {
+            for (uint32_t x = 24; x < 48; ++x) {
+                const auto slope = [&](uint32_t right, uint32_t down) {
+                    return std::abs(hdr.at(x + right, y + down, 0) +
+                                    hdr.at(x - right, y - down, 0) - 2.0f * hdr.at(x, y, 0));
+                };
+                brightest = std::max(brightest, hdr.at(x, y, 0));
+                step = std::max({step, slope(1, 0), slope(0, 1)});
+            }
+        }
+        CHECK(brightest > 0.02f);
+        return step / brightest;
+    };
+    scene.probes = {{glm::vec3(0, 0, -0.5f), glm::vec3(8, 5, 4), 1.0f}};
+    CHECK(steepest() < 0.025f);
+    // A finer box that ends between the shelf and the partition.
+    scene.probes.push_back({glm::vec3(-0.4f, 0, -1.4f), glm::vec3(2.4f, 1.6f, 1.2f), 0.4f});
+    CHECK(steepest() < 0.025f);
+}
+
+// Something always moves in a game. It must not keep probes that do not notice it from their work.
+TEST_CASE_FIXTURE(Fixture, "bounced light arrives soon while things move") {
+    scene.camera_world = glm::translate(glm::mat4(1.0f), glm::vec3(0, 0, 1.5f));
+    scene.probes = {{glm::vec3(0.0f), glm::vec3(10, 4, 10), 1.0f}};
+    scene.materials[0].base_color = glm::vec3(0.8f);
+    const auto box = [&](glm::vec3 center, glm::vec3 size) {
+        const glm::mat4 world = glm::scale(glm::translate(glm::mat4(1.0f), center), size);
+        scene.instances.push_back({world, kCube, 0});
+    };
+    box({0, 0, -2.1f}, {4, 4, 0.2f});
+    box({0, -2.1f, 0}, {10, 0.2f, 10});
+    box({5, -1.8f, 5}, {0.4f, 0.4f, 0.4f});
+    kiln::Light light;
+    light.type = kiln::LightType::kSpot;
+    light.intensity = 40.0f;
+    scene.lights.push_back({light, glm::vec3(0, 1, -0.5f), glm::vec3(0, -1, 0.3f)});
+    for (int frame = 0; frame < 120; ++frame) {
+        scene.instances.back().world[3].x = 5.0f - 0.02f * static_cast<float>(frame);
+        renderer->render(scene);
+    }
+    const float now =
+        kiln::to_float(renderer->capture("hdr").value()).value().at(kCenter, kCenter, 0);
+    const float settled = still("hdr").at(kCenter, kCenter, 0);
+    CHECK(settled > 0.01f);
+    CHECK(now == doctest::Approx(settled).epsilon(0.1));
+}
+
 // Sunlight that enters a room through a gap must light it, even when nothing on screen shows the
 // gap, and must not come through the walls.
 TEST_CASE_FIXTURE(Fixture, "walls keep sunlight away from light probes") {
     scene.camera_world = glm::translate(glm::mat4(1.0f), glm::vec3(0, 0, 1.5f));
-    scene.probes = {glm::vec3(0.0f), glm::vec3(4.0f), 1.0f};
+    scene.probes = {{glm::vec3(0.0f), glm::vec3(4.0f), 1.0f}};
     scene.materials[0].base_color = glm::vec3(0.8f);
     kiln::Light sun;
     sun.intensity = 3.0f;
@@ -958,7 +1035,7 @@ TEST_CASE_FIXTURE(Fixture, "quality settings turn off occlusion and probes, and 
 
     recreate({});
     const kiln::FloatImage sky_only = draw("hdr");
-    scene.probes = {glm::vec3(0.0f), glm::vec3(4.0f), 1.0f};
+    scene.probes = {{glm::vec3(0.0f), glm::vec3(4.0f), 1.0f}};
     CHECK(draw("hdr").values != sky_only.values);
     recreate({.probes = false});
     CHECK(draw("hdr").values == sky_only.values);

@@ -49,6 +49,7 @@ ShaderCode mirror_frag();
 ShaderCode mirror_finish_comp();
 ShaderCode shafts_comp();
 ShaderCode deform_comp();
+ShaderCode probe_move_comp();
 ShaderCode skin_frag();
 ShaderCode lighting_rich_frag();
 ShaderCode gbuffer_rich_cutout_frag();

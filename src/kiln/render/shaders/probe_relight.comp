@@ -4,6 +4,7 @@
 #include "frame.glsl"
 #include "directions.glsl"
 #include "cube.glsl"
+#define PROBE_LIST
 #include "light.glsl"
 
 // Lights what the probes see. It includes the light from the probes themselves, so every update
@@ -14,7 +15,7 @@ layout(set = 0, binding = 15) uniform texture2D seen_normal;
 layout(set = 0, binding = 16) uniform texture2D seen_emissive;
 layout(set = 0, binding = 17) uniform texture2D seen_distance;
 layout(set = 0, binding = 384, rgba16f) writeonly uniform image2D radiance;
-layout(push_constant) uniform Range { uint first_probe; } range;
+layout(push_constant) uniform Range { uint first; } range;  // in the list
 
 // One look at the shadow map. Probes average so many points that soft edges would not show.
 float quick_visibility(Light light, vec3 position, vec3 normal, vec3 to_light) {
@@ -36,7 +37,7 @@ float quick_visibility(Light light, vec3 position, vec3 normal, vec3 to_light) {
 void main() {
     const ivec2 place = ivec2(gl_GlobalInvocationID.xy);
     if (place.y >= kFaceSize) return;
-    const uint probe = range.first_probe + gl_GlobalInvocationID.z;
+    const uint probe = probe_list[range.first + gl_GlobalInvocationID.z] & ~kFresh;
     const ivec2 texel = probe_tile(probe, ivec2(kFaceSize * 6, kFaceSize)) + place;
     const vec3 direction = cube_direction(vec2(place.x % kFaceSize, place.y) + 0.5,
                                           uint(place.x / kFaceSize), float(kFaceSize));
@@ -52,7 +53,7 @@ void main() {
         imageStore(radiance, texel, vec4(0.0));
         return;
     }
-    const vec3 position = probe_position(probe_cell(probe)) + direction * distance;
+    const vec3 position = probe_position(probe) + direction * distance;
     const vec3 normal = decode_direction(texelFetch(seen_normal, texel, 0).rg);
     const ProbeLight bounced = probe_light(position, normal, normal, -direction, normal);
     vec3 light = mix(sky_light(sky_diffuse, normal, 0.0), bounced.diffuse, bounced.confidence);

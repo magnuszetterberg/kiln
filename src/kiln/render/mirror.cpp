@@ -27,6 +27,7 @@ LiveMirror::LiveMirror(nvrhi::IDevice* device, nvrhi::IBindingLayout* material_i
                        Item::StructuredBuffer_SRV(3),   Item::Texture_SRV(4),
                        Item::StructuredBuffer_SRV(5),   Item::StructuredBuffer_SRV(6)};
     for (uint32_t slot = 8; slot <= 13; ++slot) layout.bindings.push_back(Item::Texture_SRV(slot));
+    layout.bindings.push_back(Item::Texture_SRV(22));
     for (uint32_t slot = 0; slot < 3; ++slot) layout.bindings.push_back(Item::Sampler(slot));
     layout_ = device->createBindingLayout(layout);
     nvrhi::GraphicsPipelineDesc desc;
@@ -83,30 +84,18 @@ bool LiveMirror::update(const std::optional<RenderScene::MirrorPlace>& place) {
     return true;
 }
 
-void LiveMirror::plan(const std::vector<Draw>& surfaces, const std::vector<Sphere>& spheres,
+void LiveMirror::plan(const std::vector<SurroundingDraws::Surface>& surfaces,
+                      const std::vector<Sphere>& spheres, const std::vector<float>& scales,
                       const std::vector<bool>& shown, std::vector<Draw>& draws,
                       std::vector<uint32_t>& visible) {
     first_draw_ = static_cast<uint32_t>(draws.size());
     draw_count_ = 0;
     if (!place_) return;
-    // The shader reads pairs.
-    if (visible.size() % 2 != 0) visible.push_back(0);
-    for (const Draw& surface : surfaces) {
-        Draw draw = surface;
-        draw.startInstanceLocation = static_cast<uint32_t>(visible.size() / 2);
-        for (uint32_t i = 0; i < surface.instanceCount; ++i) {
-            const uint32_t instance = surface.startInstanceLocation + i;
-            if (!shown[instance]) continue;
-            const Sphere& sphere = spheres[instance];
-            const uint32_t faces =
-                faces_that_see(sphere.center - place_->position, sphere.radius, kSmallest);
-            for (uint32_t face = 0; face < 6; ++face) {
-                if (faces >> face & 1) visible.insert(visible.end(), {instance, face});
-            }
-        }
-        draw.instanceCount = static_cast<uint32_t>(visible.size() / 2) - draw.startInstanceLocation;
-        if (draw.instanceCount > 0) draws.push_back(draw);
-    }
+    // Two thirds of a pixel.
+    const float error = 1.3f / static_cast<float>(size_);
+    SurroundingDraws pictures(surfaces, spheres, scales, {kSmallest, error, 0.0f});
+    pictures.add(place_->position, 0, &shown);
+    pictures.write(draws, visible);
     draw_count_ = static_cast<uint32_t>(draws.size()) - first_draw_;
 }
 
@@ -128,6 +117,7 @@ void LiveMirror::bind(const ProbeField& probes, const ProbeField::Resources& r) 
                      Item::Texture_SRV(11, probes.irradiance()),
                      Item::Texture_SRV(12, probes.distance()),
                      Item::Texture_SRV(13, probes.reflection()),
+                     Item::Texture_SRV(22, probes.places()),
                      Item::Sampler(0, r.material_sampler),
                      Item::Sampler(1, r.shadow_sampler),
                      Item::Sampler(2, r.sky_sampler)};

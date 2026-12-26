@@ -44,8 +44,8 @@ struct FrameConstants {
     glm::vec4 camera_right_occlusion_radius;
     glm::vec4 camera_up_pixel_scale;
     glm::vec4 sky;
-    glm::vec4 probe_origin;
-    glm::uvec4 probe_counts;
+    std::array<glm::vec4, ProbeField::kMaxGrids> probe_origin;
+    std::array<glm::uvec4, ProbeField::kMaxGrids> probe_counts;
     glm::mat4 previous_view_projection;
     glm::vec4 jitter;
     glm::vec4 depth_to_distance;
@@ -184,12 +184,7 @@ struct MeshRange {
     uint32_t vertex_count;
     int32_t first_skin;  // -1 if it cannot be deformed
     Bounds bounds;
-    struct Level {
-        uint32_t index_count;
-        uint32_t first_index;
-        float error;
-    };
-    std::vector<Level> levels;
+    std::vector<MeshLevel> levels;
 };
 
 // A structured buffer that grows as needed.
@@ -780,7 +775,7 @@ void Renderer::Impl::upload_meshes(const std::vector<std::shared_ptr<const Geome
     for (const std::shared_ptr<const Geometry>& mesh : added) add(*mesh);
     // Behind the whole meshes, so that those stay next to each other.
     for (MeshRange& mesh : meshes) {
-        for (MeshRange::Level& level : mesh.levels) {
+        for (MeshLevel& level : mesh.levels) {
             level.first_index += static_cast<uint32_t>(all.indices.size());
         }
     }
@@ -865,6 +860,7 @@ void Renderer::Impl::make_passes() {
          Item::Texture_SRV(11),
          Item::Texture_SRV(12),
          Item::Texture_SRV(13),
+         Item::Texture_SRV(22),
          Item::Texture_SRV(14),
          Item::StructuredBuffer_SRV(15),
          Item::StructuredBuffer_SRV(16),
@@ -890,6 +886,7 @@ void Renderer::Impl::make_passes() {
          Item::Texture_SRV(11),
          Item::Texture_SRV(12),
          Item::Texture_SRV(13),
+         Item::Texture_SRV(22),
          Item::StructuredBuffer_SRV(15),
          Item::StructuredBuffer_SRV(16),
          Item::Texture_SRV(17),
@@ -906,7 +903,7 @@ void Renderer::Impl::make_passes() {
          Item::StructuredBuffer_SRV(2), Item::StructuredBuffer_SRV(3), Item::Texture_SRV(4),
          Item::StructuredBuffer_SRV(5), Item::Texture_SRV(8), Item::Texture_SRV(9),
          Item::Texture_SRV(10), Item::Texture_SRV(11), Item::Texture_SRV(12), Item::Texture_SRV(13),
-         Item::Sampler(0), Item::Sampler(1), Item::Sampler(2)},
+         Item::Texture_SRV(22), Item::Sampler(0), Item::Sampler(1), Item::Sampler(2)},
         {},
         {},
         {},
@@ -1182,6 +1179,7 @@ void Renderer::Impl::bind() {
          Item::Texture_SRV(11, probes->irradiance()),
          Item::Texture_SRV(12, probes->distance()),
          Item::Texture_SRV(13, probes->reflection()),
+         Item::Texture_SRV(22, probes->places()),
          Item::Texture_SRV(14, reflections ? reflections->result() : no_reflections.Get()),
          Item::StructuredBuffer_SRV(15, light_sets.handle),
          Item::StructuredBuffer_SRV(16, area_light_table.handle),
@@ -1208,6 +1206,7 @@ void Renderer::Impl::bind() {
          Item::Texture_SRV(11, probes->irradiance()),
          Item::Texture_SRV(12, probes->distance()),
          Item::Texture_SRV(13, probes->reflection()),
+         Item::Texture_SRV(22, probes->places()),
          Item::StructuredBuffer_SRV(15, light_sets.handle),
          Item::StructuredBuffer_SRV(16, area_light_table.handle),
          Item::Texture_SRV(17, mirror->result()),
@@ -1227,8 +1226,8 @@ void Renderer::Impl::bind() {
          Item::Texture_SRV(8, sky_maps.background()), Item::Texture_SRV(9, sky_maps.reflection()),
          Item::Texture_SRV(10, sky_maps.diffuse()), Item::Texture_SRV(11, probes->irradiance()),
          Item::Texture_SRV(12, probes->distance()), Item::Texture_SRV(13, probes->reflection()),
-         Item::Sampler(0, picture_sampler), Item::Sampler(1, shadow_sampler),
-         Item::Sampler(2, sky_maps.sampler())},
+         Item::Texture_SRV(22, probes->places()), Item::Sampler(0, picture_sampler),
+         Item::Sampler(1, shadow_sampler), Item::Sampler(2, sky_maps.sampler())},
         {},
         {},
         {},
@@ -1320,7 +1319,7 @@ FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
     frame.film_shadows = glm::vec4(film.shadows, tinted ? 1.0f : 0.0f);
     frame.film_highlights = glm::vec4(film.highlights, 0.0f);
     frame.clock = {scene.time, age > 0 ? last_time : scene.time, static_cast<float>(decal_count),
-                   0.0f};
+                   static_cast<float>(probes->grids().size())};
     last_time = scene.time;
     frame.picture_parameters = scene.picture_values;
     picture_shader = scene.picture_shader;
@@ -1343,9 +1342,13 @@ FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
                                             0.5f * static_cast<float>(height) * projection[1][1]);
     const float rotation = glm::radians(scene.sky_rotation);
     frame.sky = {std::cos(rotation), std::sin(rotation), sky_maps.reflection_levels(), 0.0f};
-    const ProbeField::Grid& grid = probes->grid();
-    frame.probe_origin = glm::vec4(grid.origin, grid.spacing);
-    frame.probe_counts = glm::uvec4(grid.counts, grid.total() > 0 ? 1 : 0);
+    uint32_t first_probe = 0;
+    for (size_t i = 0; i < probes->grids().size(); ++i) {
+        const ProbeField::Grid& grid = probes->grids()[i];
+        frame.probe_origin[i] = glm::vec4(grid.origin, grid.spacing);
+        frame.probe_counts[i] = glm::uvec4(grid.counts, first_probe);
+        first_probe += grid.total();
+    }
     return frame;
 }
 
@@ -1457,7 +1460,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         uint32_t shader;
         bool casts_shadows;
         bool animated;
-        std::span<const MeshRange::Level> levels;
+        std::span<const MeshLevel> levels;
     };
     std::vector<Group> groups;
 
@@ -1522,15 +1525,15 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     // the camera, so that surfaces and their shadows fit together.
     std::vector<uint8_t> levels;
     levels.reserve(sorted.size());
+    std::vector<float> scales;  // how much each instance is enlarged
+    scales.reserve(sorted.size());
     const float pixels_at_one_meter =
         0.5f * static_cast<float>(height) / std::tan(glm::radians(scene.camera.fov) * 0.5f);
     const auto level_of = [&](const MeshRange& mesh, const Sphere& sphere, float scale) {
         const float away =
             glm::distance(sphere.center, glm::vec3(scene.camera_world[3])) - sphere.radius;
         const float allowed = options.level_error * away / (pixels_at_one_meter * scale);
-        uint8_t level = 0;
-        while (level < mesh.levels.size() && mesh.levels[level].error < allowed) ++level;
-        return level;
+        return static_cast<uint8_t>(level_for(mesh.levels, allowed));
     };
     for (const RenderScene::Instance& instance : sorted) {
         const Bounds& bounds = meshes[instance.mesh].bounds;
@@ -1544,6 +1547,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         const float moved = scene.materials[instance.material].reach;
         spheres.push_back({center, glm::length(half_size) * scale + moved});
         levels.push_back(level_of(meshes[instance.mesh], spheres.back(), scale));
+        scales.push_back(std::max(scale, 1e-6f));
         if (!instance.casts_shadows) continue;
         const glm::vec3 reach = glm::abs(axes[0]) * half_size.x + glm::abs(axes[1]) * half_size.y +
                                 glm::abs(axes[2]) * half_size.z + moved;
@@ -1672,23 +1676,22 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     // Animated meshes receive bounced light, but do not affect it. They never stand still, so the
     // probes would never finish.
     // See-through surfaces hardly change the light around them.
-    std::vector<nvrhi::DrawIndexedIndirectArguments> captured;
+    std::vector<SurroundingDraws::Surface> captured;
+    std::vector<ProbeField::Thing> things;
     for (const Group& group : groups) {
         if (group.animated || group.kind.layer == kSeeThrough) continue;
-        captured.push_back(group.draw);
+        captured.push_back({group.draw, group.levels});
     }
-    const auto probe_volume = options.probes ? scene.probes : decltype(scene.probes)();
-    if (probe_volume) {
-        for (size_t i = 0; i < sorted.size(); ++i) {
-            if (sorted[i].pose != nullptr) continue;
-            append_bytes(shapes, gpu_instances[i].world);
-            append_bytes(shapes, gpu_instances[i].material);
+    const auto probe_volumes = options.probes ? scene.probes : decltype(scene.probes)();
+    if (!probe_volumes.empty()) {
+        for (const SurroundingDraws::Surface& surface : captured) {
+            const uint32_t first = surface.draw.startInstanceLocation;
+            for (uint32_t i = first; i < first + surface.draw.instanceCount; ++i) {
+                things.push_back({sorted[i].world, sorted[i].mesh, sorted[i].material, spheres[i]});
+            }
         }
         append_bytes(shapes, gpu_materials);
         append_bytes(shapes, mesh_version);
-        for (const nvrhi::DrawIndexedIndirectArguments& draw : captured) {
-            append_bytes(shapes, draw);
-        }
         for (const RenderScene::LightSource& source : scene.lights) {
             const Light& l = source.light;
             for (const float value :
@@ -1703,15 +1706,17 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         append_bytes(light_state, scene.sky_rotation);
         append_bytes(light_state, scene.sky.get());
     }
-    replaced = probes->update(commands, probe_volume, std::move(shapes), std::move(light_state)) ||
+    replaced = probes->update(commands, probe_volumes, std::move(shapes), std::move(things),
+                              std::move(light_state), hurry) ||
                replaced;
-    probes->plan(captured, spheres, hurry, arguments, visible_instances);
+    probes->plan(captured, spheres, scales, glm::vec3(scene.camera_world[3]), hurry, arguments,
+                 visible_instances);
     shown_mirror = nearest_mirror(scene, eye);
     if (shown_mirror >= 0) {
         replaced = mirror->update(scene.mirrors[static_cast<size_t>(shown_mirror)]) || replaced;
-        std::vector<nvrhi::DrawIndexedIndirectArguments> around;
+        std::vector<SurroundingDraws::Surface> around;
         for (const Group& group : groups) {
-            if (group.kind.layer != kSeeThrough) around.push_back(group.draw);
+            if (group.kind.layer != kSeeThrough) around.push_back({group.draw, group.levels});
         }
         std::vector<bool> shown;
         shown.reserve(sorted.size());
@@ -1719,7 +1724,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         for (const RenderScene::Instance& instance : sorted) {
             shown.push_back(instance.mirror != shown_mirror);
         }
-        mirror->plan(around, spheres, shown, arguments, visible_instances);
+        mirror->plan(around, spheres, scales, shown, arguments, visible_instances);
     } else {
         replaced = mirror->update(std::nullopt) || replaced;
     }

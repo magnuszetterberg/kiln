@@ -31,6 +31,7 @@
 #include "shaders/probe_capture.vert.h"
 #include "shaders/probe_clear.frag.h"
 #include "shaders/probe_clear.vert.h"
+#include "shaders/probe_move.comp.h"
 #include "shaders/probe_relight.comp.h"
 #include "shaders/pyramid.comp.h"
 #include "shaders/reflection_filter.comp.h"
@@ -159,6 +160,10 @@ ShaderCode lighting_rich_frag() {
 
 ShaderCode skin_frag() {
     return {"skin.frag", k_skin_frag, sizeof(k_skin_frag)};
+}
+
+ShaderCode probe_move_comp() {
+    return {"probe_move.comp", k_probe_move_comp, sizeof(k_probe_move_comp)};
 }
 
 ShaderCode deform_comp() {

@@ -2,6 +2,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstring>
+#include <functional>
+#include <iterator>
+#include <limits>
 #include <numbers>
 #include <utility>
 
@@ -20,25 +25,49 @@ constexpr uint32_t kDetailTile = 16;
 enum Kind : uint32_t { kIrradiance, kReflection, kDistance, kKindCount };
 
 // Limits on the work in one frame, so that it stays short.
-constexpr uint64_t kVerticesPerFrame = 2'000'000;
-constexpr uint32_t kUpdatesPerFrame = 256;
+constexpr uint64_t kVerticesPerFrame = 500'000;
+constexpr uint32_t kUpdatesPerFrame = 128;
 // Checking what a probe sees takes time too, about as long as this many vertices.
 constexpr uint64_t kVerticesPerCheck = 16;
 // Times more work in a frame when nobody waits for the next one.
-constexpr uint32_t kHurry = 16;
+constexpr uint32_t kHurry = 32;
+// And while some probes have no pictures at all.
+constexpr uint32_t kFirstTime = 8;
+// Share of the updates that goes to the probes near the eye, on top of their turn with the others.
+constexpr float kNearShare = 0.5f;
+// At this distance in meters, a probe gets half as many updates as next to the eye.
+constexpr float kHalfAsOften = 4.0f;
+// How much of the old light stays when a probe gets new light.
+constexpr float kKeep = 0.5f;
 // Things that look smaller than this are left out: radius by distance. A pixel is 0.17 wide.
-constexpr float kSmallest = 0.04f;
+constexpr float kSmallest = 0.08f;
+// And simpler meshes are used if they are wrong by less than this.
+constexpr float kSmallestError = 0.05f;
+// Or by less than this in meters, such as the landscape under a house.
+constexpr float kCloseError = 0.25f;
+// While a game runs, pictures are only taken again after something that looks at least this large
+// has moved this far, both by distance.
+constexpr float kSmallestMover = 0.12f;
+constexpr float kFarEnough = 0.08f;
 // After this many bounces, the rest is too weak to see.
 constexpr uint32_t kBounces = 24;
+// While old light is kept, each update is only a part of a bounce.
+constexpr uint32_t kSlowBounces = 60;
+// Probes in something solid move after taking pictures, and take new ones. Few need more than two
+// moves.
+constexpr uint8_t kMostMoves = 3;
+// Marks probes in the list whose old light is wrong. Must match probe_layout.glsl.
+constexpr uint32_t kFresh = 0x80000000u;
+// Frames until the GPU is done for certain.
+constexpr uint64_t kReadDelay = 3;
 
 struct CaptureConstants {
-    uint32_t first_probe;
-    uint32_t probe_count;
     glm::vec2 target_size;
 };
 struct BlendConstants {
-    uint32_t first_probe;
+    uint32_t first;
     uint32_t kind;
+    float keep;
 };
 
 }  // namespace
@@ -76,6 +105,8 @@ ProbeField::ProbeField(nvrhi::IDevice* device, nvrhi::IBindingLayout* material_i
                        Item::StructuredBuffer_SRV(1),
                        Item::StructuredBuffer_SRV(2),
                        Item::StructuredBuffer_SRV(6),
+                       Item::Texture_SRV(22),
+                       Item::StructuredBuffer_SRV(23),
                        Item::Sampler(0)};
     capture_layout_ = device->createBindingLayout(layout);
     nvrhi::GraphicsPipelineDesc capture;
@@ -101,6 +132,8 @@ ProbeField::ProbeField(nvrhi::IDevice* device, nvrhi::IBindingLayout* material_i
         Item::VolatileConstantBuffer(0), Item::PushConstants(1, sizeof(uint32_t)),
         Item::StructuredBuffer_SRV(3), Item::Texture_SRV(4), Item::StructuredBuffer_SRV(5)};
     for (uint32_t slot = 8; slot <= 17; ++slot) relight.push_back(Item::Texture_SRV(slot));
+    relight.push_back(Item::Texture_SRV(22));
+    relight.push_back(Item::StructuredBuffer_SRV(23));
     relight.push_back(Item::Sampler(1));
     relight.push_back(Item::Sampler(2));
     relight.push_back(Item::Texture_UAV(0));
@@ -109,15 +142,21 @@ ProbeField::ProbeField(nvrhi::IDevice* device, nvrhi::IBindingLayout* material_i
     blend_ = ComputePass(
         device, shaders::probe_blend_comp(),
         {Item::VolatileConstantBuffer(0), Item::PushConstants(1, sizeof(BlendConstants)),
-         Item::Texture_SRV(0), Item::Texture_SRV(1), Item::Texture_UAV(0)});
+         Item::Texture_SRV(0), Item::Texture_SRV(1), Item::Texture_SRV(22),
+         Item::StructuredBuffer_SRV(23), Item::Texture_UAV(0)});
+    move_ = ComputePass(device, shaders::probe_move_comp(),
+                        {Item::VolatileConstantBuffer(0), Item::PushConstants(1, sizeof(uint32_t)),
+                         Item::Texture_SRV(0), Item::Texture_SRV(22),
+                         Item::StructuredBuffer_SRV(23), Item::StructuredBuffer_UAV(0)});
 }
 
 bool ProbeField::ready() const {
-    return capture_pipeline_ && clear_pipeline_ && relight_.ready() && blend_.ready();
+    return capture_pipeline_ && clear_pipeline_ && relight_.ready() && blend_.ready() &&
+           move_.ready();
 }
 
 void ProbeField::make_textures(nvrhi::ICommandList* commands) {
-    const uint32_t total = std::max(grid_.total(), 1u);
+    const uint32_t total = std::max(total_, 1u);
     const uint32_t columns = std::min(total, kProbesPerRow);
     const uint32_t rows = (total + kProbesPerRow - 1) / kProbesPerRow;
     const auto make = [&](const char* name, nvrhi::Format format, uint32_t tile_width,
@@ -154,73 +193,303 @@ void ProbeField::make_textures(nvrhi::ICommandList* commands) {
         make("probe light", Format::RGBA16_FLOAT, kIrradianceTile, kIrradianceTile, false);
     distance_ = make("probe view", Format::RGBA16_FLOAT, kDetailTile, kDetailTile, false);
     reflection_ = make("probe reflection", Format::RGBA16_FLOAT, kDetailTile, kDetailTile, false);
-    // Zero marks probes that are not ready.
+    nvrhi::TextureDesc places;
+    places.width = kProbesPerRow;
+    places.height = rows;
+    places.format = Format::RGBA32_FLOAT;
+    places.debugName = "probe places";
+    places.initialState = nvrhi::ResourceStates::ShaderResource;
+    places.keepInitialState = true;
+    places_ = create_texture(device_, places);
+    nvrhi::BufferDesc new_places;
+    new_places.debugName = "new probe places";
+    new_places.structStride = sizeof(glm::vec4);
+    new_places.byteSize = total * sizeof(glm::vec4);
+    new_places.canHaveUAVs = true;
+    new_places.initialState = nvrhi::ResourceStates::UnorderedAccess;
+    new_places.keepInitialState = true;
+    new_places_ = create_buffer(device_, new_places);
+    nvrhi::BufferDesc list = new_places;
+    list.debugName = "probe list";
+    list.structStride = sizeof(uint32_t);
+    list.byteSize = 2 * total * sizeof(uint32_t);
+    list.canHaveUAVs = false;
+    list.initialState = nvrhi::ResourceStates::ShaderResource;
+    list_ = create_buffer(device_, list);
+    states_.assign(total_, {});
+    stale_count_ = 0;
+    missing_count_ = total_;
+    places_changed_ = true;
+    again_.clear();
+    moves_.clear();
+    // New light is mixed with the old one, which must not be garbage.
     commands->clearTextureFloat(irradiance_, nvrhi::AllSubresources, nvrhi::Color(0.0f));
+    commands->clearTextureFloat(reflection_, nvrhi::AllSubresources, nvrhi::Color(0.0f));
 }
 
 bool ProbeField::update(nvrhi::ICommandList* commands,
-                        const std::optional<RenderScene::ProbeVolume>& volume, std::string shapes,
-                        std::string light) {
-    const Grid wanted = volume ? make_grid(*volume) : Grid{};
-    const bool replaced = !irradiance_ || !(wanted == grid_);
-    if (replaced) {
-        grid_ = wanted;
-        make_textures(commands);
-        captured_ = next_capture_ = next_update_ = 0;
-        shapes_.clear();
+                        const std::vector<RenderScene::ProbeVolume>& volumes, std::string shapes,
+                        std::vector<Thing> things, std::string light, bool hurry) {
+    std::vector<Grid> wanted;
+    for (size_t i = 0; i < std::min(volumes.size(), kMaxGrids); ++i) {
+        wanted.push_back(make_grid(volumes[i]));
     }
-    const uint32_t total = grid_.total();
-    if (total == 0) {
-        captures_left_ = updates_left_ = 0;
+    std::stable_sort(wanted.begin(), wanted.end(),
+                     [](const Grid& a, const Grid& b) { return a.spacing < b.spacing; });
+    const bool replaced = !irradiance_ || wanted != grids_;
+    if (replaced) {
+        grids_ = std::move(wanted);
+        total_ = 0;
+        for (const Grid& grid : grids_) total_ += grid.total();
+        make_textures(commands);
+        next_update_ = 0;
+    }
+    ++frame_;
+    if (total_ == 0) {
+        updates_left_ = 0;
+        things_.clear();
         return replaced;
     }
-    if (replaced || shapes != shapes_) captures_left_ = total;
-    if (replaced || shapes != shapes_ || light != light_) updates_left_ = total * kBounces;
+    // Something that is not in a hurry must not change what others get.
+    if (replaced || shapes != shapes_ || (hurry && (missed_changes_ || things != things_))) {
+        mark_all_stale();
+        things_ = std::move(things);
+    } else {
+        find_changes(std::move(things));
+    }
+    if (stale_count_ > 0 || light != light_) {
+        updates_left_ = total_ * (hurry ? kBounces : kSlowBounces);
+    }
     shapes_ = std::move(shapes);
     light_ = std::move(light);
+    read_moves();
     return replaced;
 }
 
-void ProbeField::plan(const std::vector<Draw>& surfaces, const std::vector<Sphere>& spheres,
-                      bool hurry, std::vector<Draw>& draws, std::vector<uint32_t>& visible) {
-    const uint32_t most = std::min(captures_left_, grid_.total() - next_capture_);
-    const uint64_t affordable = kVerticesPerFrame * (hurry ? kHurry : 1);
-    affordable_updates_ = kUpdatesPerFrame * (hurry ? kHurry : 1);
-    first_draw_ = static_cast<uint32_t>(draws.size());
-    std::vector<std::vector<glm::uvec2>> seen(surfaces.size());
-    uint64_t cost = 0;
-    for (planned_ = 0; planned_ < most && cost < affordable; ++planned_) {
-        const uint32_t probe = next_capture_ + planned_;
-        const glm::uvec3 cell(probe % grid_.counts.x, probe / grid_.counts.x % grid_.counts.y,
-                              probe / (grid_.counts.x * grid_.counts.y));
-        const glm::vec3 position = grid_.origin + glm::vec3(cell) * grid_.spacing;
-        for (size_t i = 0; i < surfaces.size(); ++i) {
-            const Draw& surface = surfaces[i];
-            const size_t before = seen[i].size();
-            for (uint32_t k = 0; k < surface.instanceCount; ++k) {
-                const uint32_t instance = surface.startInstanceLocation + k;
-                const Sphere& sphere = spheres[instance];
-                const uint32_t faces =
-                    faces_that_see(sphere.center - position, sphere.radius, kSmallest);
-                for (uint32_t face = 0; face < 6; ++face) {
-                    if (faces >> face & 1) seen[i].emplace_back(instance, planned_ * 6 + face);
+void ProbeField::mark_stale(uint32_t probe) {
+    if (!states_[probe].stale) ++stale_count_;
+    states_[probe].stale = true;
+}
+
+void ProbeField::mark_all_stale() {
+    for (uint32_t probe = 0; probe < total_; ++probe) {
+        mark_stale(probe);
+        states_[probe].tries = 0;
+    }
+    missed_changes_ = false;
+}
+
+void ProbeField::find_changes(std::vector<Thing> things) {
+    if (things == things_) return;
+    missed_changes_ = true;
+    struct Change {
+        Sphere before;
+        Sphere now;
+        float amount;  // in meters
+    };
+    constexpr float kEverything = std::numeric_limits<float>::infinity();
+    std::vector<Change> changes;
+    // Things keep their order, unless some were added or removed.
+    if (things.size() == things_.size()) {
+        for (size_t i = 0; i < things.size(); ++i) {
+            const Thing& before = things_[i];
+            const Thing& now = things[i];
+            if (before == now) continue;
+            float amount = kEverything;
+            if (before.mesh == now.mesh && before.material == now.material) {
+                float turned = 0.0f;
+                for (int axis = 0; axis < 3; ++axis) {
+                    const glm::vec3 side(now.world[axis]);
+                    turned = std::max(turned, glm::distance(glm::vec3(before.world[axis]), side) /
+                                                  std::max(glm::length(side), 1e-6f));
                 }
+                amount = glm::distance(before.sphere.center, now.sphere.center) +
+                         turned * now.sphere.radius;
             }
-            cost += (seen[i].size() - before) * surface.indexCount +
-                    surface.instanceCount * kVerticesPerCheck;
+            changes.push_back({before.sphere, now.sphere, amount});
+        }
+    } else {
+        const auto less = [](const Thing& a, const Thing& b) {
+            return std::memcmp(&a, &b, offsetof(Thing, sphere)) < 0;
+        };
+        std::vector<Thing> before = things_;
+        std::vector<Thing> now = things;
+        std::sort(before.begin(), before.end(), less);
+        std::sort(now.begin(), now.end(), less);
+        std::vector<Thing> different;
+        std::set_symmetric_difference(before.begin(), before.end(), now.begin(), now.end(),
+                                      std::back_inserter(different), less);
+        for (const Thing& thing : different) {
+            changes.push_back({thing.sphere, thing.sphere, kEverything});
         }
     }
-    // The shader reads pairs.
-    if (visible.size() % 2 != 0) visible.push_back(0);
-    for (size_t i = 0; i < surfaces.size(); ++i) {
-        if (seen[i].empty()) continue;
-        Draw draw = surfaces[i];
-        draw.startInstanceLocation = static_cast<uint32_t>(visible.size() / 2);
-        draw.instanceCount = static_cast<uint32_t>(seen[i].size());
-        draws.push_back(draw);
-        for (const glm::uvec2 pair : seen[i]) visible.insert(visible.end(), {pair.x, pair.y});
+    things_ = std::move(things);
+    for (const auto& [before, now, amount] : changes) {
+        const float radius = std::max(before.radius, now.radius);
+        const float reach = radius / kSmallestMover;
+        uint32_t first = 0;
+        for (const Grid& grid : grids_) {
+            const glm::vec3 last = glm::vec3(grid.counts - 1u);
+            const glm::vec3 low =
+                (glm::min(before.center, now.center) - reach - grid.origin) / grid.spacing;
+            const glm::vec3 high =
+                (glm::max(before.center, now.center) + reach - grid.origin) / grid.spacing;
+            const glm::uvec3 from(glm::clamp(glm::ceil(low), glm::vec3(0.0f), last + 1.0f));
+            const glm::uvec3 to(glm::clamp(glm::floor(high) + 1.0f, glm::vec3(0.0f), last + 1.0f));
+            for (uint32_t z = from.z; z < to.z; ++z) {
+                for (uint32_t y = from.y; y < to.y; ++y) {
+                    for (uint32_t x = from.x; x < to.x; ++x) {
+                        const uint32_t probe = first + x + grid.counts.x * (y + grid.counts.y * z);
+                        State& state = states_[probe];
+                        if (state.stale) continue;
+                        const glm::vec3 place = grid.origin + glm::vec3(x, y, z) * grid.spacing +
+                                                glm::vec3(state.place);
+                        const float away = std::min(glm::distance(before.center, place),
+                                                    glm::distance(now.center, place));
+                        if (away > reach) continue;
+                        state.drift += amount / std::max(away - radius, 0.1f * grid.spacing);
+                        if (state.drift <= kFarEnough) continue;
+                        mark_stale(probe);
+                        // It may have to move again, but not each time.
+                        state.tries = std::min<uint8_t>(state.tries, kMostMoves - 1);
+                    }
+                }
+            }
+            first += grid.total();
+        }
     }
+}
+
+void ProbeField::read_moves() {
+    while (!moves_.empty() && moves_.front().frame + kReadDelay <= frame_) {
+        const Move move = std::move(moves_.front());
+        moves_.pop_front();
+        const void* const mapped = device_->mapBuffer(move.buffer, nvrhi::CpuAccessMode::Read);
+        if (mapped == nullptr) continue;
+        const glm::vec4* const places = static_cast<const glm::vec4*>(mapped);
+        for (size_t i = 0; i < move.probes.size(); ++i) {
+            State& state = states_[move.probes[i]];
+            // It may have moved since these pictures.
+            if (state.waiting || places[i] == state.place) continue;
+            const bool moved = glm::vec3(places[i]) != glm::vec3(state.place);
+            if (moved && state.tries >= kMostMoves) continue;
+            if (moved) state.old_place = state.place;
+            state.place = places[i];
+            // The GPU gets a new place together with the pictures from there.
+            if (moved) {
+                ++state.tries;
+                state.waiting = true;
+                again_.push_back(move.probes[i]);
+            } else {
+                places_changed_ = true;
+            }
+        }
+        device_->unmapBuffer(move.buffer);
+    }
+}
+
+glm::vec3 ProbeField::position(uint32_t probe) const {
+    size_t i = 0;
+    for (; probe >= grids_[i].total(); ++i) probe -= grids_[i].total();
+    const Grid& grid = grids_[i];
+    const glm::uvec3 cell(probe % grid.counts.x, probe / grid.counts.x % grid.counts.y,
+                          probe / (grid.counts.x * grid.counts.y));
+    return grid.origin + glm::vec3(cell) * grid.spacing;
+}
+
+void ProbeField::plan(const std::vector<Surface>& surfaces, const std::vector<Sphere>& spheres,
+                      const std::vector<float>& scales, glm::vec3 eye, bool hurry,
+                      std::vector<Draw>& draws, std::vector<uint32_t>& visible) {
+    planned_.clear();
+    hurry_ = hurry;
+    const uint64_t affordable =
+        kVerticesPerFrame * (hurry ? kHurry : (missing_count_ > 0 ? kFirstTime : 1));
+    first_draw_ = static_cast<uint32_t>(draws.size());
+    SurroundingDraws pictures(surfaces, spheres, scales, {kSmallest, kSmallestError, kCloseError});
+    uint64_t cost = 0;
+    const uint64_t checks = spheres.size() * kVerticesPerCheck;
+    const auto add = [&](uint32_t probe) {
+        State& state = states_[probe];
+        if (state.captured == frame_) return;
+        if (state.captured == 0) {
+            --missing_count_;
+            state.place.w = 1.0f;
+            state.fresh = true;
+        }
+        if (state.stale) --stale_count_;
+        state.stale = false;
+        state.drift = 0.0f;
+        state.captured = frame_;
+        state.waiting = false;
+        cost += pictures.add(position(probe) + glm::vec3(state.place), probe * 6) + checks;
+        planned_.push_back(probe);
+    };
+    // Those that moved first, because what is known about them is wrong.
+    size_t done = 0;
+    for (; done < again_.size() && cost < affordable; ++done) {
+        State& state = states_[again_[done]];
+        if (!state.waiting) continue;
+        state.fresh = true;
+        add(again_[done]);
+    }
+    again_.erase(again_.begin(), again_.begin() + static_cast<ptrdiff_t>(done));
+    if (stale_count_ > 0 && cost < affordable) {
+        std::vector<std::pair<float, uint32_t>> waiting;
+        for (uint32_t probe = 0; probe < total_; ++probe) {
+            if (!states_[probe].stale) continue;
+            waiting.emplace_back(urgency(states_[probe].captured, probe, eye), probe);
+        }
+        std::make_heap(waiting.begin(), waiting.end());
+        while (!waiting.empty() && cost < affordable) {
+            add(waiting.front().second);
+            std::pop_heap(waiting.begin(), waiting.end());
+            waiting.pop_back();
+        }
+    }
+    places_changed_ = places_changed_ || !planned_.empty();
+    pictures.write(draws, visible);
     draw_count_ = static_cast<uint32_t>(draws.size()) - first_draw_;
+    choose_lights(eye);
+}
+
+float ProbeField::urgency(uint64_t last, uint32_t probe, glm::vec3 eye) const {
+    const float waited = last == 0 ? 1e9f : static_cast<float>(frame_ - last);
+    return waited / (1.0f + glm::distance(position(probe), eye) / kHalfAsOften);
+}
+
+void ProbeField::choose_lights(glm::vec3 eye) {
+    to_light_.clear();
+    if (updates_left_ == 0) return;
+    const auto add = [&](uint32_t probe) {
+        State& state = states_[probe];
+        if (state.lit == frame_ || state.captured == 0) return;
+        state.lit = frame_;
+        to_light_.push_back(state.fresh || hurry_ ? probe | kFresh : probe);
+        state.fresh = false;
+    };
+    // New pictures are of no use without light.
+    for (const uint32_t probe : planned_) add(probe);
+    const uint32_t affordable = kUpdatesPerFrame * (hurry_ ? kHurry : 1);
+    uint32_t near = 0;
+    if (!hurry_ && affordable < total_) {
+        near = static_cast<uint32_t>(kNearShare * static_cast<float>(affordable));
+        std::vector<std::pair<float, uint32_t>> waiting;
+        waiting.reserve(total_);
+        for (uint32_t probe = 0; probe < total_; ++probe) {
+            waiting.emplace_back(urgency(states_[probe].lit, probe, eye), probe);
+        }
+        std::nth_element(waiting.begin(), waiting.begin() + near, waiting.end(), std::greater<>());
+        for (uint32_t i = 0; i < near; ++i) add(waiting[i].second);
+    }
+    const uint32_t count = std::min({affordable - near, updates_left_, total_});
+    for (uint32_t i = 0; i < count; ++i) {
+        add(next_update_);
+        next_update_ = (next_update_ + 1) % total_;
+    }
+    // Until all pictures are up to date, light only follows along.
+    if (stale_count_ == 0 && again_.empty() && moves_.empty() && planned_.empty()) {
+        updates_left_ -= count;
+    }
 }
 
 void ProbeField::bind(const Resources& r) {
@@ -233,73 +502,119 @@ void ProbeField::bind(const Resources& r) {
                         Item::StructuredBuffer_SRV(1, r.instances),
                         Item::StructuredBuffer_SRV(2, r.materials),
                         Item::StructuredBuffer_SRV(6, r.visible),
+                        Item::Texture_SRV(22, places_),
+                        Item::StructuredBuffer_SRV(23, list_),
                         Item::Sampler(0, r.material_sampler)};
     capture_bindings_ = device_->createBindingSet(capture, capture_layout_);
-    relight_bindings_ = relight_.bind(
-        {Item::ConstantBuffer(0, r.frame), Item::PushConstants(1, sizeof(uint32_t)),
-         Item::StructuredBuffer_SRV(3, r.lights), Item::Texture_SRV(4, r.shadow_maps),
-         Item::StructuredBuffer_SRV(5, r.shadow_views), Item::Texture_SRV(8, r.sky_background),
-         Item::Texture_SRV(9, r.sky_reflection), Item::Texture_SRV(10, r.sky_diffuse),
-         Item::Texture_SRV(11, irradiance_), Item::Texture_SRV(12, distance_),
-         Item::Texture_SRV(13, reflection_), Item::Texture_SRV(14, seen_color_),
-         Item::Texture_SRV(15, seen_normal_), Item::Texture_SRV(16, seen_emissive_),
-         Item::Texture_SRV(17, seen_distance_), Item::Sampler(1, r.shadow_sampler),
-         Item::Sampler(2, r.sky_sampler), Item::Texture_UAV(0, radiance_)});
+    relight_bindings_ = relight_.bind({Item::ConstantBuffer(0, r.frame),
+                                       Item::PushConstants(1, sizeof(uint32_t)),
+                                       Item::StructuredBuffer_SRV(3, r.lights),
+                                       Item::Texture_SRV(4, r.shadow_maps),
+                                       Item::StructuredBuffer_SRV(5, r.shadow_views),
+                                       Item::Texture_SRV(8, r.sky_background),
+                                       Item::Texture_SRV(9, r.sky_reflection),
+                                       Item::Texture_SRV(10, r.sky_diffuse),
+                                       Item::Texture_SRV(11, irradiance_),
+                                       Item::Texture_SRV(12, distance_),
+                                       Item::Texture_SRV(13, reflection_),
+                                       Item::Texture_SRV(14, seen_color_),
+                                       Item::Texture_SRV(15, seen_normal_),
+                                       Item::Texture_SRV(16, seen_emissive_),
+                                       Item::Texture_SRV(17, seen_distance_),
+                                       Item::Texture_SRV(22, places_),
+                                       Item::StructuredBuffer_SRV(23, list_),
+                                       Item::Sampler(1, r.shadow_sampler),
+                                       Item::Sampler(2, r.sky_sampler),
+                                       Item::Texture_UAV(0, radiance_)});
     nvrhi::ITexture* const results[kKindCount] = {irradiance_, reflection_, distance_};
     for (uint32_t kind = 0; kind < kKindCount; ++kind) {
         blend_bindings_[kind] = blend_.bind(
             {Item::ConstantBuffer(0, r.frame), Item::PushConstants(1, sizeof(BlendConstants)),
              Item::Texture_SRV(0, radiance_), Item::Texture_SRV(1, seen_distance_),
+             Item::Texture_SRV(22, places_), Item::StructuredBuffer_SRV(23, list_),
              Item::Texture_UAV(0, results[kind])});
     }
+    move_bindings_ = move_.bind(
+        {Item::ConstantBuffer(0, r.frame), Item::PushConstants(1, sizeof(uint32_t)),
+         Item::Texture_SRV(0, seen_distance_), Item::Texture_SRV(22, places_),
+         Item::StructuredBuffer_SRV(23, list_), Item::StructuredBuffer_UAV(0, new_places_)});
 }
 
-void ProbeField::blend(nvrhi::ICommandList* commands, uint32_t kind, uint32_t first,
-                       uint32_t count) {
+void ProbeField::blend(nvrhi::ICommandList* commands, uint32_t kind, uint32_t first, uint32_t count,
+                       float keep) {
     const uint32_t size = kind == kIrradiance ? kIrradianceTile : kDetailTile;
-    blend_.run(commands, blend_bindings_[kind], size, size, count, BlendConstants{first, kind});
+    blend_.run(commands, blend_bindings_[kind], size, size, count,
+               BlendConstants{first, kind, keep});
 }
 
 void ProbeField::render(nvrhi::ICommandList* commands, nvrhi::IDescriptorTable* material_images,
                         nvrhi::IBuffer* draws) {
-    if (planned_ > 0) {
-        const nvrhi::TextureDesc& target = seen_color_->getDesc();
-        const float width = static_cast<float>(target.width);
-        const float height = static_cast<float>(target.height);
-        nvrhi::GraphicsState state;
-        state.pipeline = clear_pipeline_;
-        state.framebuffer = framebuffer_;
-        state.bindings = {capture_bindings_};
-        state.viewport.addViewportAndScissorRect(nvrhi::Viewport(width, height));
-        const CaptureConstants constants{next_capture_, planned_, {width, height}};
-        commands->setGraphicsState(state);
-        commands->setPushConstants(&constants, sizeof(constants));
-        commands->draw(nvrhi::DrawArguments().setVertexCount(6).setInstanceCount(planned_));
-        if (draw_count_ > 0) {
-            state.pipeline = capture_pipeline_;
-            state.bindings = {capture_bindings_, material_images};
-            state.indexBuffer = {indices_, nvrhi::Format::R32_UINT, 0};
-            state.indirectParams = draws;
-            commands->setGraphicsState(state);
-            commands->setPushConstants(&constants, sizeof(constants));
-            commands->drawIndexedIndirect(first_draw_ * static_cast<uint32_t>(sizeof(Draw)),
-                                          draw_count_);
+    if (places_changed_) {
+        std::vector<glm::vec4> places;
+        places.reserve(states_.size());
+        for (const State& state : states_) places.push_back(state.place);
+        // Those that wait for new pictures still have the old ones.
+        for (const uint32_t probe : again_) {
+            if (states_[probe].waiting) places[probe] = states_[probe].old_place;
         }
-        blend(commands, kDistance, next_capture_, planned_);
-        captured_ = std::max(captured_, next_capture_ + planned_);
-        next_capture_ = (next_capture_ + planned_) % grid_.total();
-        captures_left_ -= planned_;
+        if (!places.empty()) {
+            places.resize(size_t{places_->getDesc().height} * kProbesPerRow);
+            commands->writeTexture(places_, 0, 0, places.data(), kProbesPerRow * sizeof(glm::vec4));
+        }
+        places_changed_ = false;
     }
+    if (planned_.empty() && to_light_.empty()) return;
+    std::vector<uint32_t> list = planned_;
+    list.insert(list.end(), to_light_.begin(), to_light_.end());
+    commands->writeBuffer(list_, list.data(), list.size() * sizeof(uint32_t));
+    const uint32_t captures = static_cast<uint32_t>(planned_.size());
+    if (captures > 0) {
+        capture(commands, material_images, draws);
+        blend(commands, kDistance, 0, captures, 0.0f);
+        move_.run_groups(commands, move_bindings_, captures, captures);
+        Move move;
+        move.probes = std::move(planned_);
+        move.frame = frame_;
+        nvrhi::BufferDesc desc;
+        desc.debugName = "probe moves";
+        desc.byteSize = captures * sizeof(glm::vec4);
+        desc.cpuAccess = nvrhi::CpuAccessMode::Read;
+        desc.initialState = nvrhi::ResourceStates::CopyDest;
+        desc.keepInitialState = true;
+        move.buffer = create_buffer(device_, desc);
+        commands->copyBuffer(move.buffer, 0, new_places_, 0, desc.byteSize);
+        moves_.push_back(std::move(move));
+    }
+    const uint32_t lights = static_cast<uint32_t>(to_light_.size());
+    if (lights == 0) return;
+    relight_.run(commands, relight_bindings_, kFaceSize * 6, kFaceSize, lights, captures);
+    blend(commands, kIrradiance, captures, lights, kKeep);
+    blend(commands, kReflection, captures, lights, kKeep);
+}
 
-    if (updates_left_ == 0 || captured_ == 0) return;
-    if (next_update_ >= captured_) next_update_ = 0;
-    const uint32_t count = std::min({affordable_updates_, updates_left_, captured_ - next_update_});
-    relight_.run(commands, relight_bindings_, kFaceSize * 6, kFaceSize, count, next_update_);
-    blend(commands, kIrradiance, next_update_, count);
-    blend(commands, kReflection, next_update_, count);
-    next_update_ += count;
-    // Until all probes have pictures, updates only follow along.
-    if (captures_left_ == 0) updates_left_ -= count;
+void ProbeField::capture(nvrhi::ICommandList* commands, nvrhi::IDescriptorTable* material_images,
+                         nvrhi::IBuffer* draws) {
+    const nvrhi::TextureDesc& target = seen_color_->getDesc();
+    const float width = static_cast<float>(target.width);
+    const float height = static_cast<float>(target.height);
+    const CaptureConstants constants{{width, height}};
+    nvrhi::GraphicsState state;
+    state.pipeline = clear_pipeline_;
+    state.framebuffer = framebuffer_;
+    state.bindings = {capture_bindings_};
+    state.viewport.addViewportAndScissorRect(nvrhi::Viewport(width, height));
+    commands->setGraphicsState(state);
+    commands->setPushConstants(&constants, sizeof(constants));
+    commands->draw(nvrhi::DrawArguments().setVertexCount(6).setInstanceCount(
+        static_cast<uint32_t>(planned_.size())));
+    if (draw_count_ == 0) return;
+    state.pipeline = capture_pipeline_;
+    state.bindings = {capture_bindings_, material_images};
+    state.indexBuffer = {indices_, nvrhi::Format::R32_UINT, 0};
+    state.indirectParams = draws;
+    commands->setGraphicsState(state);
+    commands->setPushConstants(&constants, sizeof(constants));
+    commands->drawIndexedIndirect(first_draw_ * static_cast<uint32_t>(sizeof(Draw)), draw_count_);
 }
 
 }  // namespace kiln

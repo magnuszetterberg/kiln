@@ -61,10 +61,10 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
         }
     }
 
-    if (const std::vector<Entity> found = world.with<LightProbes>(); !found.empty()) {
-        const LightProbes& probes = *world.get<LightProbes>(found.front());
-        const glm::vec3 center(world.world_matrix(found.front())[3]);
-        scene.probes = RenderScene::ProbeVolume{center, probes.size, probes.spacing};
+    for (const Entity entity : world.with<LightProbes>()) {
+        const LightProbes& probes = *world.get<LightProbes>(entity);
+        const glm::vec3 center(world.world_matrix(entity)[3]);
+        scene.probes.push_back({center, probes.size, probes.spacing});
     }
 
     if (const std::vector<Entity> found = world.with<Fog>(); !found.empty()) {
