@@ -115,13 +115,13 @@ size_t Ui::font(const Text& text) {
 }
 
 std::optional<glm::vec2> Ui::project(const World& world, Entity parent) const {
-    const std::vector<Entity> cameras = world.with<Camera>();
-    if (cameras.empty() || !world.alive(parent)) return std::nullopt;
-    const glm::vec3 point = glm::inverse(world.world_matrix(cameras.front())) *
+    const Entity camera = main_camera(world);
+    if (!world.alive(camera) || !world.alive(parent)) return std::nullopt;
+    const glm::vec3 point = glm::inverse(world.world_matrix(camera)) *
                             glm::vec4(glm::vec3(world.world_matrix(parent)[3]), 1.0f);
-    if (point.z > -world.get<Camera>(cameras.front())->near_plane) return std::nullopt;
+    if (point.z > -world.get<Camera>(camera)->near_plane) return std::nullopt;
     const float half_height =
-        -point.z * std::tan(glm::radians(world.get<Camera>(cameras.front())->fov) * 0.5f);
+        -point.z * std::tan(glm::radians(world.get<Camera>(camera)->fov) * 0.5f);
     return screen_ * 0.5f + glm::vec2(point.x, -point.y) / half_height * screen_.y * 0.5f;
 }
 

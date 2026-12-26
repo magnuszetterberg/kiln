@@ -13,6 +13,7 @@
 #include "kiln/scene/world.h"
 #include "kiln/sim/animations.h"
 #include "kiln/sim/input.h"
+#include "kiln/sim/messenger.h"
 #include "kiln/sim/particles.h"
 #include "kiln/sim/physics.h"
 
@@ -63,6 +64,14 @@ public:
     // release, tap, and expect. step advances the game by one tick.
     void run_test(const std::string& path, const std::string& function,
                   const std::function<void(Errors&)>& step, Input& keys, Errors& errors);
+
+    // Connects the ros functions to another program. Without one, they do nothing. Pass
+    // null before it is destroyed.
+    void set_messenger(Messenger* messenger);
+    // Passes a message on to the function that waits for this number.
+    void receive(int number, const Json& message, Errors& errors);
+    // Drops the functions that wait for messages, because their scripts are gone.
+    void forget_messages();
 
     // Returns what scripts passed to log() since the last call.
     std::vector<std::string> take_log();

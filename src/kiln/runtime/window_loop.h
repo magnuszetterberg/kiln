@@ -12,6 +12,7 @@
 
 namespace kiln {
 
+class RosNode;
 class Session;
 
 struct WindowOptions {
@@ -24,6 +25,8 @@ struct WindowOptions {
     bool debug = false;
     // Takes commands while the game runs. May be null.
     Session* session = nullptr;
+    // Shares the game with ROS 2. May be null.
+    RosNode* ros = nullptr;
 };
 
 // Plays the game in a window, in real time, until it is closed or a script fails.

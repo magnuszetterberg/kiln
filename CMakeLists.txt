@@ -25,6 +25,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     endif()
 endif()
 
+option(KILN_ENABLE_ROS2 "Build the ROS 2 module. Needs a sourced ROS 2 installation" OFF)
+
 add_subdirectory(third_party)
 
 add_library(kiln_warnings INTERFACE)
@@ -108,6 +110,9 @@ add_library(kiln STATIC
     src/kiln/render/shadows.cpp
     src/kiln/render/sky_maps.cpp
     src/kiln/render/vulkan_dispatcher.cpp
+    $<IF:$<BOOL:${KILN_ENABLE_ROS2}>,src/kiln/ros/node.cpp,src/kiln/ros/node_missing.cpp>
+    $<$<BOOL:${KILN_ENABLE_ROS2}>:src/kiln/ros/messages.cpp>
+    src/kiln/ros/run.cpp
     src/kiln/runtime/benchmark.cpp
     src/kiln/runtime/capturer.cpp
     src/kiln/runtime/player.cpp
@@ -139,6 +144,17 @@ if(WIN32)
     target_link_libraries(kiln PRIVATE ws2_32)
 endif()
 
+if(KILN_ENABLE_ROS2)
+    set(KILN_ROS_PACKAGES geometry_msgs nav_msgs rosgraph_msgs sensor_msgs simulation_interfaces tf2_msgs)
+    find_package(ament_cmake REQUIRED)
+    find_package(rclcpp REQUIRED)
+    target_link_libraries(kiln PRIVATE rclcpp::rclcpp)
+    foreach(package ${KILN_ROS_PACKAGES})
+        find_package(${package} REQUIRED)
+        target_link_libraries(kiln PRIVATE ${${package}_TARGETS})
+    endforeach()
+endif()
+
 add_executable(kiln_cli src/tools/kiln_main.cpp)
 set_target_properties(kiln_cli PROPERTIES OUTPUT_NAME kiln)
 target_link_libraries(kiln_cli PRIVATE kiln kiln_warnings)
@@ -165,6 +181,7 @@ add_executable(kiln_tests
     tests/gpu_device_test.cpp
     tests/light_grid_test.cpp
     tests/renderer_test.cpp
+    tests/ros_test.cpp
     tests/scene_test.cpp
     tests/session_test.cpp
     tests/showcase_test.cpp
@@ -176,7 +193,7 @@ target_compile_definitions(kiln_tests PRIVATE
     KILN_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data"
     KILN_TEST_GAMES="${CMAKE_CURRENT_SOURCE_DIR}/games")
 # One ctest entry per file, so they run in parallel.
-foreach(name animation assets audio benchmark cli debug_overlay gpu_device light_grid scene session showcase simulation ui)
+foreach(name animation assets audio benchmark cli debug_overlay gpu_device light_grid ros scene session showcase simulation ui)
     add_test(NAME ${name} COMMAND kiln_tests --source-file=*${name}_test.cpp)
     set_tests_properties(${name} PROPERTIES TIMEOUT 120 FAIL_REGULAR_EXPRESSION "test cases: +0 ")
 endforeach()
@@ -206,6 +223,12 @@ if(KILN_XVFB)
         --project ${CMAKE_CURRENT_SOURCE_DIR}/games/blocks)
     set_tests_properties(window window_game PROPERTIES TIMEOUT 120 RESOURCE_LOCK display
         ENVIRONMENT "KILN_TEST_WINDOW=1;WAYLAND_DISPLAY=;XDG_SESSION_TYPE=x11")
+    if(KILN_ENABLE_ROS2)
+        add_test(NAME ros_window COMMAND ${KILN_XVFB} $<TARGET_FILE:kiln_cli> run --ros --frames 30
+            --project ${CMAKE_CURRENT_SOURCE_DIR}/tests/ros/game)
+        set_tests_properties(ros_window PROPERTIES TIMEOUT 120 RESOURCE_LOCK display
+            ENVIRONMENT "WAYLAND_DISPLAY=;XDG_SESSION_TYPE=x11;ROS_DOMAIN_ID=72;ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST")
+    endif()
 endif()
 
 # The sample games are tested through the same command that agents use.
@@ -214,3 +237,16 @@ foreach(game showcase blocks drone rally brawler)
         COMMAND kiln_cli test --project ${CMAKE_CURRENT_SOURCE_DIR}/games/${game})
     set_tests_properties(game_${game} PROPERTIES TIMEOUT 120)
 endforeach()
+
+# Lets `ros2 run kiln kiln` find the program in a colcon workspace.
+if(KILN_ENABLE_ROS2)
+    # Each ROS test has a domain of its own, so that games that run at the same time do not mix.
+    find_program(KILN_LAUNCH_TEST launch_test)
+    if(KILN_LAUNCH_TEST)
+        add_test(NAME ros_launch COMMAND ${KILN_LAUNCH_TEST} ${CMAKE_CURRENT_SOURCE_DIR}/tests/ros/kiln_launch_test.py)
+        set_tests_properties(ros_launch PROPERTIES TIMEOUT 300
+            ENVIRONMENT "KILN_PROGRAM=$<TARGET_FILE:kiln_cli>;ROS_DOMAIN_ID=71;ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST")
+    endif()
+    install(TARGETS kiln_cli kiln_player DESTINATION lib/${PROJECT_NAME})
+    ament_package()
+endif()

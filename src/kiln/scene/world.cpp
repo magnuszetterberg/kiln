@@ -184,4 +184,12 @@ Entity joint_partner(const World& world, Entity entity, const Joint& joint) {
     return world.find(joint.to);
 }
 
+Entity main_camera(const World& world) {
+    const std::vector<Entity> cameras = world.with<Camera>();
+    for (const Entity camera : cameras) {
+        if (world.get<RosCamera>(camera) == nullptr) return camera;
+    }
+    return cameras.empty() ? Entity{} : cameras.front();
+}
+
 }  // namespace kiln

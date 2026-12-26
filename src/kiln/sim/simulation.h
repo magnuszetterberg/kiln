@@ -37,7 +37,10 @@ public:
     World& world() { return *state_->world; }
     Input& input() { return state_->input; }
     Scripts& scripts() { return state_->scripts; }
+    Physics& physics() { return state_->physics; }
     Ui& ui() { return state_->ui; }
+    // Lets scripts talk to other programs, also after a restart. Pass null before it is destroyed.
+    void set_messenger(Messenger* messenger);
     const Audio& audio() const { return state_->audio; }
     // The file of the current scene, relative to the project.
     const std::string& scene() const { return state_->scene; }
@@ -69,6 +72,7 @@ private:
     ProjectSettings settings_;
     uint32_t seed_;
     float dt_;
+    Messenger* messenger_ = nullptr;
     std::unique_ptr<State> state_;
 };
 

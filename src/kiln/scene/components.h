@@ -308,6 +308,45 @@ struct Scroll {
     glm::vec3 bar_color{0.5f};
 };
 
+// How a robot part talks to ROS 2. These do nothing unless the game runs with --ros.
+struct RosTopic {
+    std::string topic;
+    std::string frame;
+    float rate = 30.0f;
+    bool reliable = false;
+};
+struct RosCamera {
+    RosTopic out{"camera", "", 30.0f};
+    int width = 640;
+    int height = 480;
+    bool depth = false;
+};
+struct RosLidar {
+    RosTopic out{"scan", "", 10.0f};
+    int samples = 360;
+    int rings = 1;
+    float min_angle = -180.0f;
+    float max_angle = 180.0f;
+    float min_elevation = -15.0f;
+    float max_elevation = 15.0f;
+    float min_range = 0.1f;
+    float max_range = 30.0f;
+};
+struct RosImu {
+    RosTopic out{"imu", "", 60.0f};
+};
+struct RosOdometry {
+    RosTopic out{"odom", "world", 30.0f, true};
+};
+struct RosJointStates {
+    RosTopic out{"joint_states", "", 30.0f, true};
+    std::string command_topic = "joint_command";
+};
+struct RosTwist {
+    std::string topic = "cmd_vel";
+    float timeout = 0.5f;
+};
+
 struct ComponentType {
     StructType layout;
     std::type_index id;

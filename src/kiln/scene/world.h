@@ -153,4 +153,8 @@ private:
 // same copy, or else the nearest parent with a collider. Not alive if there is none.
 Entity joint_partner(const World& world, Entity entity, const Joint& joint);
 
+// The camera that the player looks through: the first one that is not a robot's, if there is one.
+// Not alive if there is no camera.
+Entity main_camera(const World& world);
+
 }  // namespace kiln

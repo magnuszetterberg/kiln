@@ -9,13 +9,13 @@ namespace kiln {
 RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui, glm::vec2 screen,
                                  Errors& errors) {
     RenderScene scene;
-    const std::vector<Entity> cameras = world.with<Camera>();
-    if (cameras.empty()) {
+    const Entity camera = main_camera(world);
+    if (!world.alive(camera)) {
         errors.push_back({"the scene has no camera", "add a camera component to an entity"});
         return scene;
     }
-    scene.camera = *world.get<Camera>(cameras.front());
-    scene.camera_world = world.world_matrix(cameras.front());
+    scene.camera = *world.get<Camera>(camera);
+    scene.camera_world = world.world_matrix(camera);
     scene.time = static_cast<float>(world.time());
 
     if (const std::vector<Entity> found = world.with<Environment>(); !found.empty()) {

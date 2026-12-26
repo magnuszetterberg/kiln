@@ -27,6 +27,13 @@ Simulation::Simulation(std::unique_ptr<World> world, const std::filesystem::path
 
 void Simulation::restart(std::unique_ptr<World> world, std::string scene) {
     state_ = std::make_unique<State>(std::move(world), root_, settings_, seed_, std::move(scene));
+    set_messenger(messenger_);
+}
+
+void Simulation::set_messenger(Messenger* messenger) {
+    messenger_ = messenger;
+    if (messenger != nullptr) messenger->forget();
+    state_->scripts.set_messenger(messenger);
 }
 
 void Simulation::step(Errors& errors) {
@@ -59,6 +66,7 @@ void Simulation::step(Errors& errors) {
 void Simulation::change_scene(const std::string& path, Errors& errors) {
     World& world = *state_->world;
     for (const Entity entity : world.entities()) world.destroy(entity);
+    state_->scripts.forget_messages();
     state_->scene = path;
     SceneLoader(root_).load(world, root_ / path, errors);
     state_->physics.prepare();

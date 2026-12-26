@@ -37,6 +37,9 @@ struct Host {
     std::string next_scene;
     bool quit = false;
     Json saved = Json::object();
+    Messenger* messenger = nullptr;
+    // Lua functions that wait for a message, by their number. True if they wait for only one.
+    std::map<int, bool> waiting;
     bool saved_changed = false;
     std::map<uint64_t, int> environments;  // registry references, by packed entity
     std::vector<std::string> log;
@@ -685,16 +688,16 @@ int input_mouse(lua_State* lua) {
 }
 int input_mouse_ray(lua_State* lua) {
     const World& world = *host(lua).world;
-    const std::vector<Entity> cameras = world.with<Camera>();
-    if (cameras.empty()) return 0;
+    const Entity camera = main_camera(world);
+    if (!world.alive(camera)) return 0;
     const glm::vec2 screen = host(lua).input->screen();
     // From the middle, with up as positive, and 1 at the top.
     const glm::vec2 at =
         (host(lua).input->mouse() - screen * 0.5f) / (screen.y * 0.5f) * glm::vec2(1, -1);
-    const float reach = std::tan(glm::radians(world.get<Camera>(cameras.front())->fov) * 0.5f);
-    const glm::mat4 camera = world.world_matrix(cameras.front());
-    push_vec3(lua, glm::vec3(camera[3]));
-    push_vec3(lua, glm::normalize(glm::mat3(camera) * glm::vec3(at * reach, -1.0f)));
+    const float reach = std::tan(glm::radians(world.get<Camera>(camera)->fov) * 0.5f);
+    const glm::mat4 view = world.world_matrix(camera);
+    push_vec3(lua, glm::vec3(view[3]));
+    push_vec3(lua, glm::normalize(glm::mat3(view) * glm::vec3(at * reach, -1.0f)));
     return 2;
 }
 constexpr ScriptFunction kInputFunctions[] = {
@@ -757,6 +760,64 @@ constexpr ScriptFunction kPhysicsFunctions[] = {
      "Find the nearest collider along a ray", physics_raycast},
     {"overlap", "physics.overlap(center, radius) -> {entities}",
      "All entities whose collider touches a sphere", physics_overlap},
+};
+
+int ros_active(lua_State* lua) {
+    lua_pushboolean(lua, host(lua).messenger != nullptr);
+    return 1;
+}
+void check_sent(lua_State* lua, const std::optional<Error>& error) {
+    if (error) fail(lua, error->message + (error->hint.empty() ? "" : " (" + error->hint + ")"));
+}
+// Keeps the function at this place on the stack, and returns its number.
+int wait_for_message(lua_State* lua, int index, bool once) {
+    luaL_checktype(lua, index, LUA_TFUNCTION);
+    lua_pushvalue(lua, index);
+    const int number = luaL_ref(lua, LUA_REGISTRYINDEX);
+    host(lua).waiting[number] = once;
+    return number;
+}
+int ros_publish(lua_State* lua) {
+    const std::string topic = luaL_checkstring(lua, 1);
+    const std::string type = luaL_checkstring(lua, 2);
+    const Json message = lua_isnoneornil(lua, 3) ? Json::object() : to_json(lua, 3);
+    if (Messenger* messenger = host(lua).messenger) {
+        check_sent(lua, messenger->publish(topic, type, message));
+    }
+    return 0;
+}
+int ros_subscribe(lua_State* lua) {
+    const std::string topic = luaL_checkstring(lua, 1);
+    const std::string type = luaL_checkstring(lua, 2);
+    luaL_checktype(lua, 3, LUA_TFUNCTION);
+    if (Messenger* messenger = host(lua).messenger) {
+        check_sent(lua, messenger->subscribe(topic, type, wait_for_message(lua, 3, false)));
+    }
+    return 0;
+}
+int ros_call(lua_State* lua) {
+    const std::string service = luaL_checkstring(lua, 1);
+    const std::string type = luaL_checkstring(lua, 2);
+    const Json request = lua_isnoneornil(lua, 3) ? Json::object() : to_json(lua, 3);
+    luaL_checktype(lua, 4, LUA_TFUNCTION);
+    if (Messenger* messenger = host(lua).messenger) {
+        check_sent(lua, messenger->call(service, type, request, wait_for_message(lua, 4, true)));
+    }
+    return 0;
+}
+constexpr ScriptFunction kRosFunctions[] = {
+    {"active", "ros.active() -> bool",
+     "Whether the game runs with --ros. Otherwise the other functions do nothing", ros_active},
+    {"publish", "ros.publish(topic, type, {message})",
+     "Send a message, for example ros.publish(\"speed\", \"std_msgs/msg/Float64\", {data = 3}). "
+     "Fields that are left out keep their default",
+     ros_publish},
+    {"subscribe", "ros.subscribe(topic, type, function(message))",
+     "Call a function with every message, until the scene changes", ros_subscribe},
+    {"call", "ros.call(service, type, {request}, function(response))",
+     "Ask another program for something. The function gets the answer in a later tick, or nil if "
+     "nobody offers the service",
+     ros_call},
 };
 
 int saved_get(lua_State* lua) {
@@ -1046,6 +1107,7 @@ int open_libraries(lua_State* lua) {
     register_library(lua, "input", kInputFunctions);
     register_library(lua, "physics", kPhysicsFunctions);
     register_library(lua, "audio", kAudioFunctions);
+    register_library(lua, "ros", kRosFunctions);
     register_library(lua, "saved", kSavedFunctions);
     lua_pushcfunction(lua, write_log);
     lua_setglobal(lua, "log");
@@ -1273,6 +1335,35 @@ void Scripts::collide(const Contact& contact, Errors& errors) {
     }
 }
 
+void Scripts::set_messenger(Messenger* messenger) {
+    impl_->host.messenger = messenger;
+}
+
+void Scripts::receive(int number, const Json& message, Errors& errors) {
+    const auto found = impl_->host.waiting.find(number);
+    if (found == impl_->host.waiting.end()) return;
+    lua_State* lua = impl_->lua;
+    lua_rawgeti(lua, LUA_REGISTRYINDEX, number);
+    if (found->second) {
+        luaL_unref(lua, LUA_REGISTRYINDEX, number);
+        impl_->host.waiting.erase(found);
+    }
+    if (message.is_null()) {
+        lua_pushnil(lua);
+    } else {
+        push_json(lua, message, false);
+    }
+    impl_->protected_call(1, "a ros function", errors);
+}
+
+void Scripts::forget_messages() {
+    for (const auto& [number, once] : impl_->host.waiting) {
+        luaL_unref(impl_->lua, LUA_REGISTRYINDEX, number);
+    }
+    impl_->host.waiting.clear();
+    if (impl_->host.messenger != nullptr) impl_->host.messenger->forget();
+}
+
 void Scripts::set_saved(Json saved) {
     impl_->host.saved = std::move(saved);
 }
@@ -1447,6 +1538,7 @@ Json scripting_schema() {
     describe(functions, kInputFunctions);
     describe(functions, kPhysicsFunctions);
     describe(functions, kAudioFunctions);
+    describe(functions, kRosFunctions);
     describe(functions, kSavedFunctions);
     describe(functions, kEntityMethods);
     Json test_functions = Json::object();

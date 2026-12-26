@@ -482,6 +482,100 @@ std::vector<ComponentType> make_component_types() {
                    "Linear RGB color of the bar that shows the position",
                    {.min = 0.0f, .max = 1.0f})
             .build()));
+    types.push_back(component<RosCamera>(
+        StructBuilder<RosCamera>(
+            "ros_camera",
+            "Sends what the camera of this entity sees to ROS 2, as topic/image_raw and "
+            "topic/camera_info. The frame of the pictures has _optical added to it")
+            .field(&RosCamera::out, &RosTopic::topic, "topic", "Name of the topic")
+            .field(&RosCamera::out, &RosTopic::frame, "frame",
+                   "Name of the frame in its messages. Empty is the name of the entity")
+            .field(&RosCamera::out, &RosTopic::rate, "rate",
+                   "Messages per second of game time, at most one per tick", {.min = 0.01f})
+            .field(&RosCamera::width, "width", "Width of the picture in pixels",
+                   {.min = 1.0f, .max = 8192.0f})
+            .field(&RosCamera::height, "height", "Height of the picture in pixels",
+                   {.min = 1.0f, .max = 8192.0f})
+            .field(&RosCamera::depth, "depth",
+                   "Also send distances in meters, as topic/depth/image_raw")
+            .field(&RosCamera::out, &RosTopic::reliable, "reliable",
+                   "Repeat messages that get lost, instead of only sending new ones")
+            .build()));
+    types.push_back(component<RosLidar>(
+        StructBuilder<RosLidar>(
+            "ros_lidar",
+            "Measures distances to colliders all around, and sends them to ROS 2: a LaserScan with "
+            "one ring, a PointCloud2 with more. Ignores the body that it is mounted on")
+            .field(&RosLidar::out, &RosTopic::topic, "topic", "Name of the topic")
+            .field(&RosLidar::out, &RosTopic::frame, "frame",
+                   "Name of the frame in its messages. Empty is the name of the entity")
+            .field(&RosLidar::out, &RosTopic::rate, "rate",
+                   "Messages per second of game time, at most one per tick", {.min = 0.01f})
+            .field(&RosLidar::samples, "samples", "Rays in each ring",
+                   {.min = 1.0f, .max = 65536.0f})
+            .field(&RosLidar::rings, "rings", "Rings above each other",
+                   {.min = 1.0f, .max = 256.0f})
+            .field(&RosLidar::min_angle, "min_angle",
+                   "Start of a ring in degrees. 0 is ahead, 90 left",
+                   {.min = -360.0f, .max = 360.0f})
+            .field(&RosLidar::max_angle, "max_angle", "End of a ring in degrees",
+                   {.min = -360.0f, .max = 360.0f})
+            .field(&RosLidar::min_elevation, "min_elevation", "Angle of the lowest ring in degrees",
+                   {.min = -90.0f, .max = 90.0f})
+            .field(&RosLidar::max_elevation, "max_elevation",
+                   "Angle of the highest ring in degrees", {.min = -90.0f, .max = 90.0f})
+            .field(&RosLidar::min_range, "min_range", "Closest distance in meters", {.min = 0.0f})
+            .field(&RosLidar::max_range, "max_range", "Farthest distance in meters", {.min = 0.01f})
+            .field(&RosLidar::out, &RosTopic::reliable, "reliable",
+                   "Repeat messages that get lost, instead of only sending new ones")
+            .build()));
+    types.push_back(component<RosImu>(
+        StructBuilder<RosImu>("ros_imu",
+                              "Sends how a moving body turns and accelerates to ROS 2, as an Imu")
+            .field(&RosImu::out, &RosTopic::topic, "topic", "Name of the topic")
+            .field(&RosImu::out, &RosTopic::frame, "frame",
+                   "Name of the frame in its messages. Empty is the name of the entity")
+            .field(&RosImu::out, &RosTopic::rate, "rate",
+                   "Messages per second of game time, at most one per tick", {.min = 0.01f})
+            .field(&RosImu::out, &RosTopic::reliable, "reliable",
+                   "Repeat messages that get lost, instead of only sending new ones")
+            .build()));
+    types.push_back(component<RosOdometry>(
+        StructBuilder<RosOdometry>(
+            "ros_odometry",
+            "Sends where a moving body is and how fast it moves to ROS 2, without "
+            "any error, as an Odometry")
+            .field(&RosOdometry::out, &RosTopic::topic, "topic", "Name of the topic")
+            .field(&RosOdometry::out, &RosTopic::frame, "frame",
+                   "Frame that the position is given in")
+            .field(&RosOdometry::out, &RosTopic::rate, "rate",
+                   "Messages per second of game time, at most one per tick", {.min = 0.01f})
+            .field(&RosOdometry::out, &RosTopic::reliable, "reliable",
+                   "Repeat messages that get lost, instead of only sending new ones")
+            .build()));
+    types.push_back(component<RosJointStates>(
+        StructBuilder<RosJointStates>(
+            "ros_joint_states",
+            "Sends the hinges and slides of this entity and all below it to ROS 2, as a "
+            "JointState in radians and meters")
+            .field(&RosJointStates::out, &RosTopic::topic, "topic", "Name of the topic")
+            .field(&RosJointStates::out, &RosTopic::frame, "frame",
+                   "Name of the frame in its messages. Empty is the name of the entity")
+            .field(&RosJointStates::out, &RosTopic::rate, "rate",
+                   "Messages per second of game time, at most one per tick", {.min = 0.01f})
+            .field(&RosJointStates::command_topic, "command_topic",
+                   "Listens here for a JointState with targets for the motors of the named joints")
+            .field(&RosJointStates::out, &RosTopic::reliable, "reliable",
+                   "Repeat messages that get lost, instead of only sending new ones")
+            .build()));
+    types.push_back(component<RosTwist>(
+        StructBuilder<RosTwist>("ros_twist",
+                                "Moves the body as a Twist from ROS 2 says: ahead, sideways, and "
+                                "turning around the vertical axis")
+            .field(&RosTwist::topic, "topic", "Name of the topic")
+            .field(&RosTwist::timeout, "timeout",
+                   "Stops after this many seconds without a message. 0 never does", {.min = 0.0f})
+            .build()));
     return types;
 }
 

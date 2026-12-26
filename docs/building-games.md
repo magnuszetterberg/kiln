@@ -465,6 +465,37 @@ function test_player_moves_right()
 end
 ```
 
+## Robots and ROS 2
+
+A game can be a robot simulator: `kiln run --ros` makes it a ROS 2 node named `/kiln`. Kiln must be built for this, with `-DKILN_ENABLE_ROS2=ON` in a shell with ROS 2 Jazzy, or with `colcon build` when this repository is in the `src` folder of a workspace. Then `ros2 run kiln kiln run --ros` works too. In all other builds the `ros_*` components are still checked, but do nothing.
+
+With `--headless`, the game runs in real time without a window until it is stopped.
+
+* `/clock` has the time of the game, so start other nodes with `use_sim_time`
+* `/tf` and `/tf_static` have a frame for every entity, with its name, below its parent. The top is `world`
+* `ros_camera`, `ros_lidar`, `ros_imu`, `ros_odometry`, and `ros_joint_states` send measurements. Pictures and rays are only made while somebody listens
+* `ros_twist` moves a body, and `ros_joint_states` also takes targets for motors
+* Two robots from one prefab need topics of their own: give `ros_lidar` and the others another `topic` where you place each robot
+* A camera with `ros_camera` is never the one that the player looks through, as long as there is another
+
+ROS has other axes: X is ahead, Y is left, and Z is up. Kiln converts everything that these components, frames, and services use. Messages that a script sends are passed on as they are.
+
+The services are those of `simulation_interfaces`: `get_simulation_state`, `set_simulation_state`, `step_simulation` (while paused), `reset_simulation`, `spawn_entity` (`uri` is the path of a prefab), `delete_entity`, `get_entities`, `get_entity_state`, `set_entity_state`, and `get_simulator_features`.
+
+Scripts can use any message type that is installed:
+
+```lua
+function start()
+    ros.subscribe("speed_limit", "std_msgs/msg/Float64", function(message) limit = message.data end)
+end
+
+function update(dt)
+    ros.publish("height", "std_msgs/msg/Float64", {data = entity.world_position.y})
+end
+```
+
+Without `--ros` these do nothing. If a script's entity can be destroyed, check `entity.alive` in the functions that wait for messages. `tests/ros/game` is a small robot with all of this.
+
 ## Give the game to players
 
 `kiln export ../mygame-linux` makes a folder with a program named after the game, and only the files that it needs. Players start the program. They need nothing else but a graphics driver with Vulkan 1.3.

@@ -1,0 +1,1 @@
+{"name": "kiln", "type": "ros.ament_cmake", "cmake-args": ["-DKILN_ENABLE_ROS2=ON"]}

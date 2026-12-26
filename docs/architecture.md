@@ -47,6 +47,16 @@ The window loop runs ticks at the fixed rate and draws as often as the display w
 
 [rendering-research.md](rendering-research.md) says why each technique was chosen, and what it costs.
 
+## ROS 2
+
+`src/kiln/ros` is optional. `node.cpp` and `messages.cpp` are only built with `KILN_ENABLE_ROS2`; otherwise `node_missing.cpp` takes their place, so the rest of the code needs no `#if`.
+
+* `RosNode` wraps the simulation: the loops call `RosNode::step` instead of `Simulation::step`. Everything runs on one thread, so ROS callbacks never see a tick that is half done
+* Sensors read the same physics and renderer as the game. Each camera has its own renderer, because antialiasing and bounced light depend on the frames before
+* Scripts only know the `Messenger` interface in `sim`. Messages are JSON there, and `MessageTypes` turns them into any ROS type with the descriptions that ROS packages bring along
+* Messages for scripts wait until ROS is done with its callbacks, because a script may subscribe or change the scene
+* `frames.h` has the only conversion between the axes of Kiln and ROS
+
 ## Where to add things
 
 | To add | Change |

@@ -5,7 +5,21 @@
       "collider": {"shape": "hull", "source": "meshes/car_hull.glb", "friction": 0.35},
       "rigid_body": {"mass": 1230, "center_of_mass": [0, -0.24, 0]},
       "vehicle": {"engine_torque": 300, "max_rpm": 6500, "gear_ratio": 4.5, "anti_roll": 2500},
-      "script": {"source": "scripts/car.lua"}
+      "script": {"source": "scripts/car.lua"},
+      "ros_imu": {"topic": "car/imu"},
+      "ros_odometry": {"topic": "car/odom"},
+      "ros_twist": {"topic": "car/cmd_vel"}
+    },
+    "lidar": {
+      "parent": "car",
+      "transform": {"position": [0, 1.1, 0]},
+      "ros_lidar": {"topic": "car/scan", "min_range": 0.5}
+    },
+    "front_camera": {
+      "parent": "car",
+      "transform": {"position": [0, 0.6, -1.2]},
+      "camera": {"fov": 70},
+      "ros_camera": {"topic": "car/camera", "rate": 15}
     },
     "body": {
       "parent": "car",

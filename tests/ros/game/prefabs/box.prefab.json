@@ -1,0 +1,10 @@
+{
+  "entities": {
+    "box": {
+      "transform": {},
+      "mesh": {"source": "cube"},
+      "collider": {},
+      "rigid_body": {"mass": 5}
+    }
+  }
+}

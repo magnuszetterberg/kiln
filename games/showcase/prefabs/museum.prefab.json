@@ -379,7 +379,8 @@
       "transform": {"position": [6.9, 0.2, -4.12]},
       "mesh": {"source": "meshes/crane_mast.glb"},
       "collider": {"size": [0.3, 4.4, 0.3]},
-      "script": {"source": "scripts/crane.lua"}
+      "script": {"source": "scripts/crane.lua"},
+      "ros_joint_states": {"topic": "crane/joint_states", "command_topic": "crane/joint_command"}
     },
     "boom": {
       "parent": "crane",

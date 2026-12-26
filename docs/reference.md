@@ -32,9 +32,9 @@ Render a scene without a window. Targets: final, hdr, albedo, normal, occlusion,
 
 ### `kiln run`
 
-`kiln run [scene] [--headless] [--listen] [--frames <n>] [--input <file>] [--seed <n>] [--inspect <entity>] [--ui] [--sounds] [--record <file.wav>] [--capture <file>] [--target <name>] [--size <WxH>] [--crop <x,y,width,height>] [--gpu <name>]`
+`kiln run [scene] [--headless] [--listen] [--ros] [--frames <n>] [--input <file>] [--seed <n>] [--inspect <entity>] [--ui] [--sounds] [--record <file.wav>] [--capture <file>] [--target <name>] [--size <WxH>] [--crop <x,y,width,height>] [--gpu <name>]`
 
-Play a scene in a window until it is closed. With --headless, simulate --frames ticks (default 60) without a window as fast as possible. --input names a file with lines like "30 press left", "40 mouse 640 360", or "50 click play_button". Afterwards, --inspect prints an entity, --ui lists visible UI with text and bounds, --sounds lists sounds with their state and volume, and --capture saves an image. --record saves everything that was heard. With --listen, the game takes commands from `kiln send`, and changed scenes, prefabs, and scripts are loaded while it runs. Together with --headless, it stands still between commands.
+Play a scene in a window until it is closed. With --headless, simulate --frames ticks (default 60) without a window as fast as possible. --input names a file with lines like "30 press left", "40 mouse 640 360", or "50 click play_button". Afterwards, --inspect prints an entity, --ui lists visible UI with text and bounds, --sounds lists sounds with their state and volume, and --capture saves an image. --record saves everything that was heard. With --listen, the game takes commands from `kiln send`, and changed scenes, prefabs, and scripts are loaded while it runs. Together with --headless, it stands still between commands. With --ros, the game is a ROS 2 node, and with --headless it then runs in real time until it is stopped.
 
 ### `kiln send`
 
@@ -457,6 +457,82 @@ Cuts off the children outside the entity's ui rectangle, which needs a height, a
 | `offset` | number, at least 0 | `0` | How far down it is, in pixels |
 | `bar_color` | \[x, y, z], 0 to 1 | `[0.5, 0.5, 0.5]` | Linear RGB color of the bar that shows the position |
 
+### `ros_camera`
+
+Sends what the camera of this entity sees to ROS 2, as topic/image_raw and topic/camera_info. The frame of the pictures has _optical added to it
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `topic` | string | `"camera"` | Name of the topic |
+| `frame` | string | `""` | Name of the frame in its messages. Empty is the name of the entity |
+| `rate` | number, at least 0.01 | `30` | Messages per second of game time, at most one per tick |
+| `width` | int, 1 to 8192 | `640` | Width of the picture in pixels |
+| `height` | int, 1 to 8192 | `480` | Height of the picture in pixels |
+| `depth` | bool | `false` | Also send distances in meters, as topic/depth/image_raw |
+| `reliable` | bool | `false` | Repeat messages that get lost, instead of only sending new ones |
+
+### `ros_lidar`
+
+Measures distances to colliders all around, and sends them to ROS 2: a LaserScan with one ring, a PointCloud2 with more. Ignores the body that it is mounted on
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `topic` | string | `"scan"` | Name of the topic |
+| `frame` | string | `""` | Name of the frame in its messages. Empty is the name of the entity |
+| `rate` | number, at least 0.01 | `10` | Messages per second of game time, at most one per tick |
+| `samples` | int, 1 to 65536 | `360` | Rays in each ring |
+| `rings` | int, 1 to 256 | `1` | Rings above each other |
+| `min_angle` | number, -360 to 360 | `-180` | Start of a ring in degrees. 0 is ahead, 90 left |
+| `max_angle` | number, -360 to 360 | `180` | End of a ring in degrees |
+| `min_elevation` | number, -90 to 90 | `-15` | Angle of the lowest ring in degrees |
+| `max_elevation` | number, -90 to 90 | `15` | Angle of the highest ring in degrees |
+| `min_range` | number, at least 0 | `0.1` | Closest distance in meters |
+| `max_range` | number, at least 0.01 | `30` | Farthest distance in meters |
+| `reliable` | bool | `false` | Repeat messages that get lost, instead of only sending new ones |
+
+### `ros_imu`
+
+Sends how a moving body turns and accelerates to ROS 2, as an Imu
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `topic` | string | `"imu"` | Name of the topic |
+| `frame` | string | `""` | Name of the frame in its messages. Empty is the name of the entity |
+| `rate` | number, at least 0.01 | `60` | Messages per second of game time, at most one per tick |
+| `reliable` | bool | `false` | Repeat messages that get lost, instead of only sending new ones |
+
+### `ros_odometry`
+
+Sends where a moving body is and how fast it moves to ROS 2, without any error, as an Odometry
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `topic` | string | `"odom"` | Name of the topic |
+| `frame` | string | `"world"` | Frame that the position is given in |
+| `rate` | number, at least 0.01 | `30` | Messages per second of game time, at most one per tick |
+| `reliable` | bool | `true` | Repeat messages that get lost, instead of only sending new ones |
+
+### `ros_joint_states`
+
+Sends the hinges and slides of this entity and all below it to ROS 2, as a JointState in radians and meters
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `topic` | string | `"joint_states"` | Name of the topic |
+| `frame` | string | `""` | Name of the frame in its messages. Empty is the name of the entity |
+| `rate` | number, at least 0.01 | `30` | Messages per second of game time, at most one per tick |
+| `command_topic` | string | `"joint_command"` | Listens here for a JointState with targets for the motors of the named joints |
+| `reliable` | bool | `true` | Repeat messages that get lost, instead of only sending new ones |
+
+### `ros_twist`
+
+Moves the body as a Twist from ROS 2 says: ahead, sideways, and turning around the vertical axis
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `topic` | string | `"cmd_vel"` | Name of the topic |
+| `timeout` | number, at least 0 | `0.5` | Stops after this many seconds without a message. 0 never does |
+
 ## Files
 
 ### `project`
@@ -614,6 +690,10 @@ Lua 5.5. A script is attached with the script component, and its global variable
 | `audio.playing(entity or clip) -> bool` | Whether the entity's sound, or any sound with this file, is playing. False while paused |
 | `audio.group_volume(group) -> number` | Volume of an audio group |
 | `audio.set_group_volume(group, volume)` | Change the volume of all sounds in an audio group |
+| `ros.active() -> bool` | Whether the game runs with --ros. Otherwise the other functions do nothing |
+| `ros.publish(topic, type, {message})` | Send a message, for example ros.publish("speed", "std_msgs/msg/Float64", {data = 3}). Fields that are left out keep their default |
+| `ros.subscribe(topic, type, function(message))` | Call a function with every message, until the scene changes |
+| `ros.call(service, type, {request}, function(response))` | Ask another program for something. The function gets the answer in a later tick, or nil if nobody offers the service |
 | `saved.get(name) -> value or nil` | Read what was saved under this name, also by an earlier run of the game |
 | `saved.set(name, value)` | Keep a number, string, boolean, or table for the next time the game runs. nil removes it. Without a window, such as in tests, nothing is kept after the run |
 | `entity:destroy()` | Remove the entity and its children |

@@ -362,7 +362,8 @@ const std::vector<Command>& commands() {
          run_capture,
          {"--target", "--size", "--crop", "--gpu"}},
         {"run",
-         "kiln run [scene] [--headless] [--listen] [--frames <n>] [--input <file>] [--seed <n>] "
+         "kiln run [scene] [--headless] [--listen] [--ros] [--frames <n>] [--input <file>] [--seed "
+         "<n>] "
          "[--inspect <entity>] [--ui] [--sounds] [--record <file.wav>] [--capture <file>] "
          "[--target <name>] [--size <WxH>] [--crop <x,y,width,height>] [--gpu <name>]",
          "Play a scene in a window until it is closed. With --headless, simulate --frames ticks "
@@ -372,12 +373,13 @@ const std::vector<Command>& commands() {
          "sounds with their state and volume, and --capture saves an image. --record saves "
          "everything that was heard. With --listen, the game takes commands from `kiln send`, and "
          "changed scenes, prefabs, and scripts are loaded while it runs. Together with --headless, "
-         "it stands still between commands",
+         "it stands still between commands. With --ros, the game is a ROS 2 node, and with "
+         "--headless it then runs in real time until it is stopped",
          0,
          1,
          run_game,
-         {"--headless", "--listen", "--ui", "--sounds", "--record", "--frames", "--input", "--seed",
-          "--inspect", "--capture", "--target", "--size", "--crop", "--gpu"}},
+         {"--headless", "--listen", "--ros", "--ui", "--sounds", "--record", "--frames", "--input",
+          "--seed", "--inspect", "--capture", "--target", "--size", "--crop", "--gpu"}},
         {"send", "kiln send [command]...",
          "Give commands to a game that was started with --listen. Put each in quotes, for example "
          "kiln send \"step 60\" \"show player\". Without any, reads one per line from standard "
@@ -442,8 +444,8 @@ int run_cli(const std::vector<std::string>& arguments, std::istream& in, std::os
             } else {
                 context.project = arguments[++i];
             }
-        } else if (argument == "--headless" || argument == "--listen" || argument == "--ui" ||
-                   argument == "--sounds") {
+        } else if (argument == "--headless" || argument == "--listen" || argument == "--ros" ||
+                   argument == "--ui" || argument == "--sounds") {
             context.options[argument] = "true";
         } else if (argument.starts_with("--")) {
             // Which options are valid depends on the command, so that is checked below.

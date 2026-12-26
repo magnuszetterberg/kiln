@@ -11,7 +11,7 @@ A 3D game engine operated by LLM agents through text files and one CLI. The full
 | `scripts/format` | Format all sources |
 | `scripts/ci` | Format check, plus build and test with every compiler for this platform. Must pass before every commit |
 
-On Linux, `format` and `ci` run in the Ubuntu 24.04 container from `tools/ci` (needs Docker), with a software Vulkan driver. On Windows, run from a Visual Studio developer prompt with Ninja and clang-format 18 on the path. CI logs are in `build/logs`.
+On Linux, `format` and `ci` run in the Ubuntu 24.04 container from `tools/ci` (needs Docker), with a software Vulkan driver. `ci` also builds the ROS 2 module and runs `tests/ros` in a second container with ROS 2 Jazzy. On Windows, run from a Visual Studio developer prompt with Ninja and clang-format 18 on the path. CI logs are in `build/logs`.
 
 Test settings: `KILN_TEST_DEVICE=<part of name>` picks the GPU, and `KILN_TEST_VALIDATION=0` allows running without the Vulkan validation layers. The window tests only run with `KILN_TEST_WINDOW=1`, because they open a window. `ctest` sets it where a virtual display (`xvfb-run`) is available.
 
@@ -29,12 +29,13 @@ Test settings: `KILN_TEST_DEVICE=<part of name>` picks the GPU, and `KILN_TEST_V
 * `src/kiln/scene`: entities, components, and the project, scene, and material formats. Each format and component is described once in a `StructType`, which drives parsing, saving, validation, and `kiln schema`
 * `src/kiln/sim`: the fixed-tick simulation: Lua scripts, physics, animation, and input
 * `src/kiln/ui`: layout, text, and buttons for game UI
+* `src/kiln/ros`: the optional ROS 2 node, only built with `KILN_ENABLE_ROS2`
 * `src/kiln/runtime`: the real-time loop that plays a game in a window, the session behind `kiln send`, and the player that exported games use
 * `src/kiln/cli`: the `kiln` command
 * `games`: complete sample games. Their tests are part of `scripts/ci`. `showcase` must use every component and script function: `tests/showcase_test.cpp` fails if a new one is missing there
 * `.claude/skills`: the steps for building a game, and for changing the engine
 * `docs/building-games.md`: how to make a game. Read it before working in `games`, and keep its list of missing features current
-* `tests`: unit tests, one file per source module
+* `tests`: unit tests, one file per source module. `tests/ros` starts a game and talks to it as other ROS 2 nodes do
 * `third_party`: pinned snapshots; never edit them
 
 ## Code style

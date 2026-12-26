@@ -10,6 +10,7 @@
 #include "kiln/audio/mixer.h"
 #include "kiln/cli/command.h"
 #include "kiln/core/text.h"
+#include "kiln/ros/node.h"
 #include "kiln/runtime/benchmark.h"
 #include "kiln/runtime/capturer.h"
 #include "kiln/runtime/session.h"
@@ -123,6 +124,15 @@ int run_game(Context& context) {
                               "use `kiln send` for this"});
         }
     }
+    const bool ros = !context.option("--ros").empty();
+    if (ros) {
+        for (const char* option : {"--listen", "--input", "--record"}) {
+            if (context.option(option).empty()) continue;
+            errors.push_back({std::string(option) + " does not work together with --ros",
+                              "leave one of them out"});
+        }
+        if (context.option("--frames").empty()) frames = 0;
+    }
     const InputScript keys = read_input(context, errors);
     if (!errors.empty()) return report(context, errors);
     LoadedScene loaded = load(context, 0, errors);
@@ -146,10 +156,20 @@ int run_game(Context& context) {
         session = std::move(opened.value());
         write_log("ready for `kiln send`");
     }
+    std::unique_ptr<RosNode> node;
+    if (ros) {
+        auto opened =
+            RosNode::open(context.project, loaded.settings, context.option("--gpu"), simulation);
+        if (!opened.ok()) return report(context, {opened.error()});
+        node = std::move(opened.value());
+        write_log("the ROS 2 node /kiln is ready");
+    }
     const std::string recording = context.option("--record");
     if (headless && listen) {
         // Time only passes when somebody asks for it.
         while (!session->quit()) session->serve(std::chrono::seconds(1));
+    } else if (headless && ros) {
+        run_with_ros(*node, simulation, loaded.settings.tick_rate, frames, write_log, errors);
     } else if (headless) {
         Mixer mixer;
         std::vector<float> samples;
@@ -171,8 +191,8 @@ int run_game(Context& context) {
         }
     } else {
         run_in_window(simulation, loaded.settings, context.project,
-                      {context.option("--gpu"), frames, {}, true, session.get()}, write_log,
-                      errors);
+                      {context.option("--gpu"), frames, {}, true, session.get(), node.get()},
+                      write_log, errors);
     }
     if (!errors.empty()) return report(context, errors);
 

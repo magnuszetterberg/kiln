@@ -11,6 +11,7 @@
 #include "kiln/platform/window.h"
 #include "kiln/render/presenter.h"
 #include "kiln/render/renderer.h"
+#include "kiln/ros/node.h"
 #include "kiln/runtime/debug_overlay.h"
 #include "kiln/runtime/session.h"
 
@@ -18,8 +19,8 @@ namespace kiln {
 namespace {
 
 glm::mat4 game_camera(const World& world) {
-    const std::vector<Entity> cameras = world.with<Camera>();
-    return cameras.empty() ? glm::mat4(1.0f) : world.world_matrix(cameras.front());
+    const Entity camera = main_camera(world);
+    return world.alive(camera) ? world.world_matrix(camera) : glm::mat4(1.0f);
 }
 
 }  // namespace
@@ -95,8 +96,18 @@ void run_in_window(Simulation& simulation, const ProjectSettings& settings,
             }
             if (session->paused()) pending = Seconds(0);
         }
+        if (RosNode* ros = options.ros) {
+            ros->serve(std::chrono::microseconds(0), errors);
+            if (ros->quit()) break;
+            if (ros->paused()) pending = Seconds(0);
+            for (const std::string& line : ros->take_messages()) log(line);
+        }
         for (; pending >= tick_length && !finished && errors.empty(); pending -= tick_length) {
-            simulation.step(errors);
+            if (options.ros != nullptr) {
+                options.ros->step(errors);
+            } else {
+                simulation.step(errors);
+            }
             stop_for_mistake();
             mixer.sync(simulation.audio());
             finished = simulation.scripts().quit() ||

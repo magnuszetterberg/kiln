@@ -24,9 +24,9 @@ struct Listener {
 Listener find_listener(const World& world) {
     Listener listener;
     const std::vector<Entity> listeners = world.with<AudioListener>();
-    const std::vector<Entity> cameras = world.with<Camera>();
-    if (listeners.empty() && cameras.empty()) return listener;
-    const Entity entity = listeners.empty() ? cameras.front() : listeners.front();
+    const Entity camera = main_camera(world);
+    if (listeners.empty() && !world.alive(camera)) return listener;
+    const Entity entity = listeners.empty() ? camera : listeners.front();
     if (!listeners.empty()) listener.volume = world.get<AudioListener>(entity)->volume;
     const glm::mat4 matrix = world.world_matrix(entity);
     listener.position = glm::vec3(matrix[3]);

@@ -184,6 +184,27 @@ void check_components(const fs::path& root, const World& world, Entity entity, c
                 exists ? "add a collider component to it" : suggest(joint->to, world.names())));
         }
     }
+    if (world.get<RosCamera>(entity) != nullptr && world.get<Camera>(entity) == nullptr) {
+        errors.push_back(document.error(json_of("ros_camera"), "a ros_camera needs a camera",
+                                        "add \"camera\": {} to this entity"));
+    }
+    for (const char* name : {"ros_imu", "ros_odometry", "ros_twist"}) {
+        const RigidBody* body = world.get<RigidBody>(entity);
+        if (written.contains(name) && (body == nullptr || body->type != BodyType::kDynamic)) {
+            errors.push_back(document.error(
+                json_of(name), std::string("a ") + name + " needs a dynamic rigid_body",
+                "add \"rigid_body\": {} to this entity"));
+        }
+    }
+    if (const RosLidar* lidar = world.get<RosLidar>(entity);
+        lidar != nullptr &&
+        (lidar->min_angle >= lidar->max_angle || lidar->min_range >= lidar->max_range ||
+         lidar->min_elevation > lidar->max_elevation)) {
+        errors.push_back(document.error(json_of("ros_lidar"),
+                                        "the angles and ranges of a ros_lidar must go from low to "
+                                        "high",
+                                        "for example min_angle -90 and max_angle 90"));
+    }
     if (world.get<Vehicle>(entity) != nullptr) {
         const RigidBody* body = world.get<RigidBody>(entity);
         if (body == nullptr || body->type != BodyType::kDynamic) {
