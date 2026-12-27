@@ -39,7 +39,7 @@ What was wrong, and is better now:
 
 What is still wrong:
 
-* **Single long frames:** when several shadow maps are drawn in the same frame, it takes up to 80 ms
+* **Single longer frames:** one shadow map of the whole `jungle` takes up to 11 ms, and is drawn again every few steps
 * **The first start** is slow
 * **CPU:** choosing what to draw takes 20 ms in `jungle`
 * **Main memory:** `jungle` takes 10 GB, because all meshes are kept there with all their detail

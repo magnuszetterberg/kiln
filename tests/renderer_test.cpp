@@ -7,6 +7,7 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <glm/gtc/matrix_transform.hpp>
 #include <numeric>
 #include <optional>
@@ -445,6 +446,15 @@ TEST_CASE("shadow cascades stay in place while the camera walks a few steps") {
     CHECK(changes[0] <= 6);
     CHECK(changes[1] <= 3);
     CHECK(changes[3] <= 1);
+
+    // On both sides of the middle of the world. The renderer compares bytes, and those of -0 are
+    // not those of 0.
+    for (const kiln::ShadowView& view :
+         kiln::plan_shadows(scene, 1.5f, casters, 2048, 1000.0f).views) {
+        const glm::vec3 left = kiln::shadow_cull_view(view, glm::vec3(-0.01f)).eye;
+        const glm::vec3 right = kiln::shadow_cull_view(view, glm::vec3(0.01f)).eye;
+        CHECK(std::memcmp(&left, &right, sizeof(left)) == 0);
+    }
 }
 
 TEST_CASE("the closest lights get shadows when there are too many") {

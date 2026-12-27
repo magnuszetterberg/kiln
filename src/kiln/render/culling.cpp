@@ -39,7 +39,8 @@ CullView shadow_cull_view(const ShadowView& view, glm::vec3 eye) {
         // In large steps, so that the map is not drawn again whenever the camera moves.
         const glm::vec3 across(glm::row(view.view_projection, 0));
         const float step = 0.25f / glm::length(across);
-        cull.eye = glm::round(eye / step) * step;
+        // Adding zero makes 0 of -0. They are equal, but would look like a change.
+        cull.eye = glm::round(eye / step) * step + 0.0f;
         // So nothing has more triangles than what the camera sees. A simple surface is a little
         // inside of the whole one, whose shadow would fall on it.
         cull.eye_error = 0.5f * std::numbers::sqrt3_v<float> * step;
