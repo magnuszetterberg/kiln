@@ -1,5 +1,7 @@
 // The air of the Earth and the light in it (Hillaire 2020). Distances are in kilometers. Include
 // after frame.glsl. Must match assets/air.cpp.
+#ifndef AIR
+#define AIR
 const float kGroundRadius = 6360.0;
 const float kTopRadius = 6460.0;
 
@@ -62,6 +64,9 @@ vec3 view_direction(vec2 place, float radius) {
     return vec3(around.x * cos(height), sin(height), around.y * cos(height));
 }
 
-float eye_radius() {
-    return kGroundRadius + clamp(frame.camera_position.y * 0.001, 0.001, 90.0);
-}
+// In kilometers.
+float eye_height() { return max(frame.camera_position.y * 0.001, 0.001); }
+float eye_radius() { return kGroundRadius + eye_height(); }
+// From 0 where the sky has the color of the air, to 1 where it is black.
+float in_space() { return smoothstep(30.0, 100.0, eye_height()); }
+#endif

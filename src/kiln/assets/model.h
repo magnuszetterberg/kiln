@@ -27,6 +27,8 @@ struct TexturedMaterial : Material {
     // Null without a shader of the game.
     std::shared_ptr<const CustomShader> custom;
     CustomShader::Values custom_values{};
+    // Whether some of it is not there yet, so that nothing should be drawn with it.
+    bool is_loading = false;
 };
 TextureUse texture_use(TexturedMaterial::Slot slot, Transparency transparency);
 

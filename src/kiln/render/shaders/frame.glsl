@@ -35,7 +35,8 @@ layout(set = 0, binding = 256, std140) uniform Frame {
     vec4 air_moon;       // toward the moon. w: how bright stars are
     vec4 air_moonlight;  // w: how bright the darkest night is
     vec4 clouds;         // how much of the sky they cover, their height, thickness, and density
-    vec4 cloud_move;     // along X and Z. z: how far stars turned
+    vec4 cloud_move;     // along X and Z. z: how far stars turned. w: how much of the air is seen in
+                         // front of the land
     vec4 cloud_step;     // how far they moved along X and Z since the last picture
     vec4 cloud_shade;    // middle of the shade of clouds along X and Z, half its width, and height
     vec4 mirror;  // middle and radius of what reflects its surroundings. No radius if there is none

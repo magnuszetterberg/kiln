@@ -42,6 +42,8 @@ public:
         nvrhi::IBuffer* heights;
         nvrhi::IBuffer* indices;
         nvrhi::IBuffer* instances;
+        nvrhi::IBuffer* copies;
+        nvrhi::IBuffer* copied_meshes;
         nvrhi::IBuffer* materials;
         nvrhi::IBuffer* visible;
         nvrhi::IBuffer* lights;
@@ -70,8 +72,11 @@ public:
     };
     // Follows changes in the scene. The strings are any description of all meshes and materials,
     // and of the light, that differs when they do. Returns true if the textures were replaced.
+    // Copies of meshes stand still, so they are only looked at if they are another list. Not null.
+    using Things = std::vector<Thing>;
     bool update(nvrhi::ICommandList* commands, const std::vector<RenderScene::ProbeVolume>& volumes,
-                std::string shapes, std::vector<Thing> things, std::string light, bool hurry);
+                std::string shapes, Things things, std::shared_ptr<const Things> copies,
+                std::string light, bool hurry);
     using Draw = SurroundingDraws::Draw;
     using Surface = SurroundingDraws::Surface;
     // Chooses the work of this frame. Surfaces are what probes can see, and shown can leave out
@@ -112,7 +117,8 @@ private:
     std::vector<Grid> grids_;
     uint32_t total_ = 0;
     std::string shapes_;
-    std::vector<Thing> things_;
+    Things things_;
+    std::shared_ptr<const Things> copies_ = std::make_shared<Things>();
     std::string light_;
 
     // What the probes see.
@@ -151,7 +157,7 @@ private:
         uint64_t frame = 0;
     };
     void read_moves();
-    void find_changes(std::vector<Thing> things);
+    void find_changes(const Things& old, const Things& things);
     void mark_all_stale();
     void mark_stale(uint32_t probe);
     // How soon a probe needs work that it got last in this frame.

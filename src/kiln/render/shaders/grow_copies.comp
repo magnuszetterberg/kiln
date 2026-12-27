@@ -1,0 +1,94 @@
+#version 460
+// Places what grows on a landscape. Each group fills 64 places of a page. Must match
+// CopyTiles::grown, because the CPU chooses pages, and what is near mirrors, by itself.
+layout(local_size_x = 64) in;
+struct PackedCopy {
+    vec3 position;
+    uint turn_and_size;
+};
+struct Job {
+    uint first;           // place on the GPU
+    uint first_in_file;
+    uint first_in_layer;
+    float side;           // of the square around each copy, in meters
+};
+layout(set = 0, binding = 384, std430) writeonly buffer Copies { PackedCopy copies[]; };
+layout(set = 0, binding = 0, std430) readonly buffer Jobs { Job jobs[]; };
+// As in geometry.glsl.
+layout(set = 0, binding = 1, std430) readonly buffer Heights { uint heights[]; };
+// How much grows where, four squares in each number.
+layout(set = 0, binding = 2, std430) readonly buffer Growth { uint growth[]; };
+layout(push_constant) uniform Push {
+    uint first_job;
+    uint ground;  // where the landscape starts in the heights
+    uint across;  // of growth
+    uint seed;
+    float min_size;
+    float max_size;
+} push;
+
+uvec2 place_on_curve(uint number) {
+    uvec2 bits = uvec2(number, number >> 1) & 0x55555555u;
+    bits = (bits | bits >> 1) & 0x33333333u;
+    bits = (bits | bits >> 2) & 0x0F0F0F0Fu;
+    bits = (bits | bits >> 4) & 0x00FF00FFu;
+    return (bits | bits >> 8) & 0x0000FFFFu;
+}
+uint next_random(inout uint state) {
+    state = state * 747796405u + 2891336453u;
+    const uint word = ((state >> ((state >> 28) + 4)) ^ state) * 277803737u;
+    return word >> 22 ^ word;
+}
+vec2 halves(uint bits) {
+    return vec2(bits & 0xFFFF, bits >> 16) / 65536.0;
+}
+float height_at(uvec2 point, uint points) {
+    const uint index = point.y * points + point.x;
+    return float(heights[push.ground + 4 + index / 2] >> (index % 2 * 16) & 0xFFFF);
+}
+
+PackedCopy grow(Job job, uint number) {
+    const uint points = heights[push.ground];
+    const vec3 size = uintBitsToFloat(uvec3(heights[push.ground + 1], heights[push.ground + 2],
+                                            heights[push.ground + 3]));
+    uint state = (job.first_in_file + number) ^ (push.seed * 2654435769u);
+    const vec2 first = halves(next_random(state));
+    const vec2 second = halves(next_random(state));
+    const uint third = next_random(state);
+    const vec2 place = (vec2(place_on_curve(job.first_in_layer + number)) + first) * job.side;
+    const vec2 share = place / size.xz;
+    const PackedCopy none = PackedCopy(vec3(0.0), 0);
+    if (share.x >= 1.0 || share.y >= 1.0) return none;
+    const vec2 from = vec2(third >> 16 & 0xFF, third >> 24) / 256.0 - 0.5;
+    const uvec2 grows =
+        uvec2(clamp(share * float(push.across) + from, vec2(0.0), vec2(float(push.across) - 1.0)));
+    const uint square = grows.y * push.across + grows.x;
+    const uint found = growth[square / 4] >> (square % 4 * 8) & 0xFF;
+    if (second.x * 255.0 >= float(found)) return none;
+
+    const vec2 on_grid = share * float(points - 1);
+    const uvec2 corner = min(uvec2(on_grid), uvec2(points - 2));
+    const vec2 part = on_grid - vec2(corner);
+    const float low = height_at(corner, points);
+    const float high = height_at(corner + 1, points);
+    float height;
+    if (part.x > part.y) {
+        const float beside = height_at(corner + uvec2(1, 0), points);
+        height = low + part.x * (beside - low) + part.y * (high - beside);
+    } else {
+        const float beside = height_at(corner + uvec2(0, 1), points);
+        height = low + part.y * (beside - low) + part.x * (high - beside);
+    }
+    const float grown = mix(push.min_size, push.max_size, float(third & 0xFFFF) / 65536.0);
+    return PackedCopy(vec3(place.x - 0.5 * size.x, height / 65535.0 * size.y,
+                           place.y - 0.5 * size.z),
+                      uint(second.y * 65536.0) | packHalf2x16(vec2(0.0, grown)));
+}
+
+void main() {
+    const uint group = gl_WorkGroupID.y * 32768 + gl_WorkGroupID.x;
+    // A page has 16 groups.
+    const Job job = jobs[push.first_job + group / 16];
+    const uint number = group % 16 * 64 + gl_LocalInvocationIndex;
+    copies[job.first + number] = grow(job, number);
+}

@@ -52,7 +52,7 @@ set(KILN_SHADER_HEADERS)
 foreach(shader gbuffer.vert gbuffer.frag gbuffer_cutout.frag fullscreen.vert lighting.frag lighting_area.frag occlusion.frag
         occlusion_blur.frag present.frag temporal.comp reflection_trace.comp reflection_filter.comp
         bloom_shrink.comp lens_blur.comp lens_combine.comp lens_motion.comp lens_shrink.comp lens_tiles.comp mirror.vert mirror.frag mirror_finish.comp
-        shafts.comp swarm_glow.frag swarm_solid_rich.frag swarm_solid.frag swarm_glow.vert swarm_solid.vert exposure.comp sky_paint.comp cloud_shade.comp clouds.comp cloud_noise.comp air_view.comp air_bounce.comp air_through.comp water_inside.frag water.frag water.vert waves_foam.comp waves.comp probe_move.comp gbuffer_rich.frag gbuffer_rich_cutout.frag glass_back.frag skin.frag lighting_rich.frag cull.comp pyramid.comp deform.comp particle.vert particle.frag bloom_grow.comp probe_blend.comp probe_capture.frag probe_capture.vert
+        shafts.comp swarm_glow.frag swarm_solid_rich.frag swarm_solid.frag swarm_glow.vert swarm_solid.vert exposure.comp sky_paint.comp cloud_shade.comp clouds.comp cloud_noise.comp air_view.comp air_bounce.comp air_through.comp water_inside.frag water.frag water.vert waves_foam.comp waves.comp probe_move.comp gbuffer_rich.frag gbuffer_rich_cutout.frag glass_back.frag skin.frag lighting_rich.frag cull.comp cull_copies.comp grow_copies.comp pyramid.comp deform.comp particle.vert particle.frag bloom_grow.comp probe_blend.comp probe_capture.frag probe_capture.vert
         probe_clear.frag probe_clear.vert probe_relight.comp shadow.vert shadow_cutout.vert shadow_cutout.frag sky_blend.comp sky_filter.comp sky_project.comp tonemap.frag transparent.frag transparent_resolve.frag ui.vert ui.frag)
     set(header ${CMAKE_CURRENT_BINARY_DIR}/generated/shaders/${shader}.h)
     string(REPLACE "." "_" variable k_${shader})
@@ -146,6 +146,7 @@ add_library(kiln STATIC
     src/kiln/cli/render_commands.cpp
     src/kiln/core/input_names.cpp
     src/kiln/core/json.cpp
+    src/kiln/core/background.cpp
     src/kiln/core/parallel.cpp
     src/kiln/core/text.cpp
     src/kiln/core/xml.cpp
@@ -153,6 +154,8 @@ add_library(kiln STATIC
     src/kiln/render/culling.cpp
     src/kiln/render/exposure_meter.cpp
     src/kiln/render/gpu_device.cpp
+    src/kiln/render/copy_store.cpp
+    src/kiln/render/texture_store.cpp
     src/kiln/render/hidden_culling.cpp
     src/kiln/render/image_io.cpp
     src/kiln/platform/local_socket.cpp
@@ -186,6 +189,7 @@ add_library(kiln STATIC
     src/kiln/runtime/film_recorder.cpp
     src/kiln/runtime/player.cpp
     src/kiln/runtime/session.cpp
+    src/kiln/runtime/statistics.cpp
     src/kiln/runtime/debug_overlay.cpp
     src/kiln/runtime/window_loop.cpp
     src/kiln/scene/components.cpp
@@ -205,7 +209,9 @@ add_library(kiln STATIC
     src/kiln/ui/glyph_atlas.cpp
     src/kiln/ui/ui.cpp
     $<IF:$<BOOL:${WIN32}>,src/kiln/platform/dynamic_library_windows.cpp,src/kiln/platform/dynamic_library_posix.cpp>
-    $<IF:$<BOOL:${WIN32}>,src/kiln/platform/folders_windows.cpp,src/kiln/platform/folders_posix.cpp>)
+    $<IF:$<BOOL:${WIN32}>,src/kiln/platform/folders_windows.cpp,src/kiln/platform/folders_posix.cpp>
+    $<IF:$<BOOL:${WIN32}>,src/kiln/platform/memory_windows.cpp,src/kiln/platform/memory_posix.cpp>
+    $<IF:$<BOOL:${WIN32}>,src/kiln/platform/thread_windows.cpp,src/kiln/platform/thread_posix.cpp>)
 target_include_directories(kiln PUBLIC src PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_compile_definitions(kiln PUBLIC GLM_FORCE_DEPTH_ZERO_TO_ONE)
 target_link_libraries(kiln PUBLIC nvrhi glm::glm json Vulkan::Headers PRIVATE nvrhi_vk bc7enc stb cgltf mikktspace miniaudio_impl ufbx glslang meshoptimizer Jolt lua glfw kiln_warnings ${CMAKE_DL_LIBS})
@@ -276,10 +282,10 @@ foreach(name animation assets audio benchmark cli debug_overlay gpu_device light
 endforeach()
 
 # The renderer tests take the longest, so they are split. The last part takes all that are left.
-foreach(part RANGE 1 8)
+foreach(part RANGE 1 11)
     math(EXPR first "(${part} - 1) * 11 + 1")
     math(EXPR last "${part} * 11")
-    if(part EQUAL 8)
+    if(part EQUAL 11)
         set(last 9999)
     endif()
     add_test(NAME renderer_${part}

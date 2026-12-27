@@ -158,6 +158,40 @@ std::vector<ComponentType> make_component_types() {
                    "Numbers for the shader of the material, instead of those in its file")
             .field(&Mesh::decals, "decals", "Whether decals can be on it")
             .build()));
+    types.push_back(component<GroundCover>(
+        StructBuilder<GroundCover>(
+            "ground_cover",
+            "Grass, flowers, or pebbles all over a landscape. Goes on a child of the entity with "
+            "the .terrain.json mesh. The GPU places them while the camera moves, so even a "
+            "very large landscape needs no file with places, and little memory. Scripts and "
+            "physics "
+            "do not know them")
+            .field(&GroundCover::source, "source",
+                   "What grows: the path of a mesh file, or a built-in mesh. Its origin is on the "
+                   "ground",
+                   {.required = true})
+            .field(&GroundCover::material, "material",
+                   "Path of a .material.json file. Empty uses the materials in the mesh file")
+            .field(&GroundCover::density, "density", "How many there are on each square meter",
+                   {.min = 0.0001f, .max = 1000.0f})
+            .field(&GroundCover::distance, "distance",
+                   "How far from the camera they grow, in meters. They get smaller over the last "
+                   "third",
+                   {.min = 1.0f})
+            .field(&GroundCover::min_size, "min_size", "Smallest size, as a multiple",
+                   {.min = 0.01f})
+            .field(&GroundCover::max_size, "max_size", "Largest size", {.min = 0.01f})
+            .field(&GroundCover::layer, "layer",
+                   "Only where this layer of the landscape's material is, counted from 1. 0 is "
+                   "everywhere",
+                   {.min = 0.0f, .max = 4.0f})
+            .field(&GroundCover::max_slope, "max_slope",
+                   "Nothing grows where the ground is steeper than this, in degrees",
+                   {.min = 0.0f, .max = 90.0f})
+            .field(&GroundCover::casts_shadows, "casts_shadows",
+                   "Whether they block light. Costs a lot for grass")
+            .field(&GroundCover::seed, "seed", "Another number gives other random places")
+            .build()));
     types.push_back(component<Light>(
         StructBuilder<Light>("light", "Lights the scene. All but point lights shine along -Z")
             .choice(&Light::type, "type", {"directional", "point", "spot", "area"},
@@ -258,6 +292,11 @@ std::vector<ComponentType> make_component_types() {
                    "Where they go, in degrees around Y. 0 is along -Z")
             .field(&Atmosphere::shadow_distance, "shadow_distance",
                    "How far from the camera the shadows of the sun reach, in meters", {.min = 1.0f})
+            .field(&Atmosphere::air_before_land, "air_before_land",
+                   "How much the air hides what is far away, for landscapes of many kilometers and "
+                   "for flights into space. 1 is as on Earth, with the sea at a height of 0. 0 "
+                   "leaves that to fog",
+                   {.min = 0.0f, .max = 10.0f})
             .build()));
     types.push_back(component<LightProbes>(
         StructBuilder<LightProbes>(

@@ -1,0 +1,149 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+// Chooses which copies of meshes are drawn, and with how many triangles. Each group looks at the
+// copies of one cluster: at first at all of them together, and then at each one. Like cull.comp, it
+// runs twice for the camera. Shadow maps only need the first time, and keep what is hidden.
+layout(local_size_x = 64) in;
+#include "copies.glsl"
+#include "hidden.glsl"
+
+// Must match CopyStore::Work.
+struct Work {
+    vec4 sphere;  // around all of them
+    uint first;
+    uint count;
+    uint field;
+    uint first_in_layer;
+    uint draw;    // of the finest level
+    // From the lowest bit: 8 for the finest one, 8 for the coarsest one, 1 for whether they are
+    // see-through, and 15 for the view.
+    uint levels;
+    float from;   // the ranks in this layer
+    float to;
+};
+struct Draw {
+    uint index_count;
+    uint instance_count;
+    uint first_index;
+    int base_vertex;
+    uint first_instance;
+};
+
+layout(push_constant) uniform Push {
+    uint count;
+    uint second_time;
+    uint second_draws;
+    uint has_pyramid;
+    vec4 eye;
+} push;
+// Must match HiddenCulling::Seer. The first one is the camera.
+struct Seer {
+    vec4 planes[5];
+    float smallest;  // smaller things are left out
+    float smallest_by_distance;
+    float unused[2];
+};
+layout(set = 0, binding = 2, std430) readonly buffer Seers { Seer seers[]; };
+layout(set = 0, binding = 1, std430) readonly buffer Works { Work works[]; };
+layout(set = 0, binding = 384, std430) buffer Draws { Draw draws[]; };
+layout(set = 0, binding = 385, std430) buffer Visible { uvec2 visible[]; };
+// One bit for each copy that was hidden the first time.
+layout(set = 0, binding = 386, std430) coherent buffer Waiting { uint waiting[]; };
+layout(set = 0, binding = 387, std430) buffer Counts { uint drawn_instances; uint drawn_triangles; };
+
+shared uint is_out;
+
+// Must match Thinning in copies.h.
+const float kFade = 0.3;
+const float kLeastShare = 1.0 / 64.0;
+
+float thinning_limit(float away, float full) {
+    if (full <= 0.0 || away <= full) return 1.0 / (1.0 - kFade);
+    const float share = full / away;
+    return max(share * share, kLeastShare) / (1.0 - kFade);
+}
+float thinning_growth(float limit) {
+    const float whole = limit * (1.0 - kFade);
+    if (whole >= 1.0) return 1.0;
+    const float last = max((limit - 1.0) / (kFade * limit), 0.0);
+    return 1.0 / sqrt(whole + kFade * limit / 3.0 * (1.0 - last * last * last));
+}
+float thinning_fade(float limit, float rank) {
+    return clamp((limit - rank) / (kFade * limit), 0.0, 1.0);
+}
+
+void main() {
+    // Groups can be counted up to 65535 in one direction.
+    const uint index = gl_WorkGroupID.y * 32768 + gl_WorkGroupID.x;
+    if (index >= push.count) return;
+    const Work work = works[index];
+    const uint number = gl_LocalInvocationIndex;
+    const uint word = index * 2 + number / 32;
+    const uint bit = 1u << (number % 32);
+    const bool second = push.second_time != 0;
+    const uint seer = work.levels >> 17;
+    const bool looks_behind = seer == 0 && (second || push.has_pyramid != 0);
+    if (number == 0) {
+        bool out_of_sight;
+        if (second) {
+            out_of_sight = (waiting[word] | waiting[word + 1]) == 0 || is_hidden(work.sphere);
+        } else {
+            out_of_sight = seer == 0 && ((work.levels >> 16 & 1) != 0 ||
+                                         (looks_behind && is_hidden(work.sphere)));
+            // All of them wait.
+            waiting[word] = out_of_sight ? 0xFFFFFFFF : 0;
+            waiting[word + 1] = waiting[word];
+        }
+        is_out = out_of_sight ? 1 : 0;
+    }
+    memoryBarrierShared();
+    memoryBarrierBuffer();
+    barrier();
+    if (is_out != 0 || number >= work.count) return;
+    if (second && (waiting[word] & bit) == 0) return;
+
+    const PackedCopy copy = packed_copies[work.first + number];
+    // Where nothing grows.
+    if (copy.turn_and_size >> 16 == 0) return;
+    const CopyField field = copy_fields[work.field];
+    const float away = distance((field.world * vec4(copy.position, 1.0)).xyz, push.eye.xyz);
+    if (away < field.least || away >= field.most) return;
+    const float limit = thinning_limit(away, field.full);
+    const float share =
+        float(((work.first_in_layer + number) * 2654435769u) >> 8) / 16777216.0;
+    float fade = thinning_fade(limit, work.from + (work.to - work.from) * share);
+    if (field.fades > 0.0) fade *= min((field.most - away) / field.fades, 1.0);
+    if (fade <= 0.0) return;
+    const float growth = thinning_growth(limit);
+    const float size = packed_copy_size(copy) * growth;
+    const float scale = field.scale * size;
+    const vec4 sphere =
+        vec4((field.world * (packed_copy_matrix(copy, size) * vec4(field.sphere.xyz, 1.0))).xyz,
+             field.sphere.w * scale + field.reach);
+    for (uint i = 0; i < 5; ++i) {
+        const vec4 plane = seers[seer].planes[i];
+        if (dot(plane.xyz, sphere.xyz) + plane.w < -sphere.w) return;
+    }
+    const float middle_away = distance(sphere.xyz, push.eye.xyz);
+    const float smallest =
+        max(seers[seer].smallest, seers[seer].smallest_by_distance * middle_away);
+    if (2.0 * sphere.w < smallest) return;
+    if (looks_behind && is_hidden(sphere)) {
+        if (!second) atomicOr(waiting[word], bit);
+        return;
+    }
+
+    const float allowed = field.allowed_error * (middle_away - sphere.w) / scale;
+    const uint finest = work.levels & 0xFF;
+    const uint coarsest = work.levels >> 8 & 0xFF;
+    uint level = 0;
+    while (level < field.material.w && field.errors[level] < allowed) ++level;
+    level = clamp(level, finest, coarsest);
+    const uint draw = work.draw + level - finest + (second ? push.second_draws : 0);
+    const uint place = atomicAdd(draws[draw].instance_count, 1);
+    visible[draws[draw].first_instance + place] =
+        uvec2(work.first + number, (work.field + 1) | packHalf2x16(vec2(0.0, growth * fade)));
+    if (seer != 0) return;
+    atomicAdd(drawn_instances, 1);
+    atomicAdd(drawn_triangles, draws[draw].index_count / 3);
+}

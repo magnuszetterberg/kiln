@@ -4,8 +4,8 @@
 #include "geometry.glsl"
 #include "cube.glsl"
 
-// Pairs of an instance and one of the six directions that see it.
-layout(set = 0, binding = 6, std430) readonly buffer Seen { uvec2 seen[]; };
+// Three numbers each: what is seen, as in read_instance, and one of the six directions that see it.
+layout(set = 0, binding = 6, std430) readonly buffer Seen { uint seen[]; };
 
 // Draws what is around a point, with all six views next to each other in one picture.
 layout(location = 0) out vec3 out_normal;
@@ -23,8 +23,9 @@ out gl_PerVertex {
 const float kNear = 0.001;
 
 void main() {
-    const uvec2 pair = seen[gl_InstanceIndex];
-    const Instance instance = instances[pair.x];
+    const uint start = gl_InstanceIndex * 3;
+    const Instance instance = read_instance(uvec2(seen[start], seen[start + 1]));
+    const uint picture = seen[start + 2];
     const Vertex vertex = read_vertex(instance, gl_VertexIndex);
     out_offset = (instance.world * vec4(vertex.position_u.xyz, 1.0)).xyz - frame.mirror.xyz;
     const mat3 m = mat3(instance.world);
@@ -37,12 +38,12 @@ void main() {
     out_uv = vec2(vertex.position_u.w, vertex.normal_v.w);
     out_material = instance.material.x;
 
-    const vec3 p = cube_project(out_offset, pair.y);
+    const vec3 p = cube_project(out_offset, picture);
     // Cut off at the edges, because the neighbors in the picture are other views.
     gl_ClipDistance[0] = p.z - p.x;
     gl_ClipDistance[1] = p.z + p.x;
     gl_ClipDistance[2] = p.z - p.y;
     gl_ClipDistance[3] = p.z + p.y;
-    const float x = (float(pair.y) * p.z + (p.x + p.z) * 0.5) / 6.0 * 2.0 - p.z;
+    const float x = (float(picture) * p.z + (p.x + p.z) * 0.5) / 6.0 * 2.0 - p.z;
     gl_Position = vec4(x, -p.y, kNear, p.z);
 }

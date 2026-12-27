@@ -1,0 +1,4 @@
+# A tuft of grass for the ground_cover of the landscape. There are thousands, so each has few triangles.
+units("m")
+def blade(a, r, lean, h, w) = sheet([[(r - w * 0.5, 0, -0.03), (r + w * 0.5, 0, -0.03)], [(r - w * 0.4, lean * 0.35, h * 0.55), (r + w * 0.4, lean * 0.35, h * 0.55)], [(r - w * 0.06, lean, h), (r + w * 0.06, lean, h)]], t=0.002) | rotate(0, 0, a)
+[blade(i * 51, 0.03 + 0.012 * (i % 3), 0.07 + 0.03 * (i % 4), 0.2 + 0.035 * (i % 5), 0.014) for i in range(0, 7)] | mat("blade", color=(0.56, 0.62, 0.32), roughness=0.85)

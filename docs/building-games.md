@@ -253,9 +253,22 @@ To show a mesh many times, list the places as `[x, y, z, turn, size]` in a `.cop
            "collider": {"shape": "capsule", "radius": 0.3, "height": 4}}
 ```
 
-* Write a small program that makes this file, and keep it in the project. 6000 trees with 1000 triangles each take about 2 ms on a GTX 1080. Copies that are out of view or too far away cost next to nothing, even 100,000 of them
+* Write a small program that makes this file, and keep it in the project. 6000 trees with 1000 triangles each take about 2 ms on a GTX 1080. Copies that are out of view or too far away cost next to nothing. Millions are possible: far away, Kiln shows fewer and larger ones by itself, and all of them together take at most 128 MB of graphics memory
 * Grass can be a mesh of a tuft with many blades. Far away, Kiln draws fewer and wider blades by itself. `kiln inspect meshes/grass.glb` lists these `levels` with their triangles, and with how many meters they are off. A level is used where that is less than a pixel. If a mesh with many copies has none, make a simpler one for the distance, and use `min_distance` and `max_distance`
 * A `collider` on the entity applies to every copy. Copies cannot move
+
+Grass and other small things all over a landscape need no file. Put a `ground_cover` on a child of the landscape, and the GPU places them around the camera:
+
+```json
+"grass": {"parent": "land", "ground_cover": {"source": "meshes/tuft.glb", "layer": 1, "density": 9, "distance": 45}}
+```
+
+* `layer` is one of the layers of the landscape's material, counted from 1, so grass only grows where the ground is green. `max_slope` keeps it off cliffs
+* Cost grows with `density` and with the square of `distance`. Use a mesh with few triangles, and leave `casts_shadows` off
+* Scripts, physics, and light probes do not know it. For trees that somebody can run into, use `copies`
+
+More about meshes:
+
 * Only what the camera or a light can see is drawn, so a large landscape is faster as several meshes than as one
 * `visible` hides a mesh from a script, for example a weapon that nobody holds. `max_distance` hides one that is far away, and `min_distance` one that is close. With both, a simple mesh can replace a detailed one
 
@@ -451,6 +464,8 @@ Set `transparency` in a material:
 * The sun is highest in the south. With `north` at 0, that is along +Z, morning is along +X, and evening along -X. `day` and `latitude` say how high it gets: at 50 degrees, 63 degrees up on day 172, and 17 degrees on day 355
 * `clouds` from 0 to 1 is how much of the sky they cover. They have a volume, move with the `wind`, and their shade moves over the ground. The camera can fly through them and look down on them
 * `haze` makes the air milky, and sunsets redder
+* `air_before_land` at 1 lets the air turn distant land blue, as in reality. Use it for views over many kilometers, instead of `fog`. The sea is then at a height of 0
+* The camera can go up into space: the sky turns black, stars come out, and the air is a thin rim around the Earth. For that, the land has to bend, with a radius of 6360 km. `benchmarks/journey` shows how
 * The sun and moon are lights with shadows, up to `shadow_distance` meters from the camera. Do not add another light for them
 * Nights are dark, as in reality. Give the camera an [`auto_exposure`](#fog-glow-and-brightness), raise `moonlight`, or place lamps
 * An `environment` in the same scene still sets `intensity`, `color`, and `occlusion_radius`. Its `image` is not used
@@ -531,8 +546,12 @@ These settings in `project.json` trade looks for speed:
 * `ambient_occlusion`: false saves the `occlusion` passes, about a quarter of a frame in `rally`, but things look less connected to the ground
 * `bounced_light`: false ignores `light_probes`. Rooms then get the full light of the sky, so only do this outdoors
 
+`"show_statistics": true` in `project.json` always shows what pictures cost and how much memory is in use, in the window and in films. It also says how long the game froze.
+
 `kiln benchmark --size 1920x1080` plays the game without a window and prints how many milliseconds frames cost, on the CPU and the GPU and for every pass. 60 frames per second leave 16.6 ms for each, and both work at the same time.
 
+* `--timeline file.csv` saves the times, memory, and number of triangles of every single frame, and how many things were still `loading`
+* Files load in the background while a game runs in a window, so something that a script spawns can appear a moment later than it was spawned. The first frame of a scene waits for everything. To have something ready in time, spawn it earlier, or keep an entity with `"visible": false` in the scene: its files are loaded all the same
 * `slowest_by_second` tells when a game is slow: the slowest frame of each second, for the GPU and the CPU
 * `--budget 16.6` fails if more than one frame in twenty takes longer. Use `--input keys.txt` to measure a busy moment instead of the menu
 * `--baseline before.json` keeps the first result, and fails if a later one is more than 25% slower. Do this before and after a change

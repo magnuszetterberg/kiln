@@ -20,6 +20,8 @@ public:
     // Null if the scene has none. Returns true if the textures were replaced.
     bool update(const std::optional<RenderScene::MirrorPlace>& place);
     using Draw = nvrhi::DrawIndexedIndirectArguments;
+    // Whether something is large enough to show in a mirror here. As in ProbeField::sees.
+    static bool sees(const RenderScene::MirrorPlace& place, const Sphere& sphere, float largest);
     // Adds the draws of this frame to those of the renderer, and to the instances that they use.
     // Shown has whether mirrors see each instance.
     void plan(const std::vector<SurroundingDraws::Surface>& surfaces, const InstanceList& instances,

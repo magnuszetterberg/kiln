@@ -68,9 +68,9 @@ Give commands to a game that was started with --listen. Put each in quotes, for 
 
 ### `kiln benchmark`
 
-`kiln benchmark [scene] [--frames <n>] [--input <file>] [--size <WxH>] [--gpu <name>] [--budget <ms>] [--baseline <file>] [--threshold <percent>]`
+`kiln benchmark [scene] [--frames <n>] [--input <file>] [--size <WxH>] [--gpu <name>] [--budget <ms>] [--baseline <file>] [--threshold <percent>] [--timeline <file.csv>]`
 
-Play a scene without a window and measure the milliseconds that its frames cost, by default over 300 frames. Fails if the slowest 5% are over --budget, on the CPU or the GPU. --baseline keeps the first result in a file, and fails if later ones are slower by more than --threshold, which is 25 by default.
+Play a scene without a window and measure the milliseconds that its frames cost, by default over 300 frames. Fails if the slowest 5% are over --budget, on the CPU or the GPU. --baseline keeps the first result in a file, and fails if later ones are slower by more than --threshold, which is 25 by default. --timeline writes a line for every frame, from the very first, with its times, triangles, and memory, to find single slow frames.
 
 ### `kiln test`
 
@@ -204,6 +204,23 @@ Draws a mesh at the entity's transform
 | `parameters` | {name: number} | `{}` | Numbers for the shader of the material, instead of those in its file |
 | `decals` | bool | `true` | Whether decals can be on it |
 
+### `ground_cover`
+
+Grass, flowers, or pebbles all over a landscape. Goes on a child of the entity with the .terrain.json mesh. The GPU places them while the camera moves, so even a very large landscape needs no file with places, and little memory. Scripts and physics do not know them
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `source` | string | required | What grows: the path of a mesh file, or a built-in mesh. Its origin is on the ground |
+| `material` | string | `""` | Path of a .material.json file. Empty uses the materials in the mesh file |
+| `density` | number, 0.0001 to 1000 | `4` | How many there are on each square meter |
+| `distance` | number, at least 1 | `60` | How far from the camera they grow, in meters. They get smaller over the last third |
+| `min_size` | number, at least 0.01 | `0.8` | Smallest size, as a multiple |
+| `max_size` | number, at least 0.01 | `1.2` | Largest size |
+| `layer` | int, 0 to 4 | `0` | Only where this layer of the landscape's material is, counted from 1. 0 is everywhere |
+| `max_slope` | number, 0 to 90 | `40` | Nothing grows where the ground is steeper than this, in degrees |
+| `casts_shadows` | bool | `false` | Whether they block light. Costs a lot for grass |
+| `seed` | int | `0` | Another number gives other random places |
+
 ### `light`
 
 Lights the scene. All but point lights shine along -Z
@@ -258,6 +275,7 @@ The sky of a day and a night: air that colors sunsets, clouds with volume whose 
 | `wind` | number | `10` | How fast clouds move, in meters per second |
 | `wind_direction` | number | `0` | Where they go, in degrees around Y. 0 is along -Z |
 | `shadow_distance` | number, at least 1 | `100` | How far from the camera the shadows of the sun reach, in meters |
+| `air_before_land` | number, 0 to 10 | `0` | How much the air hides what is far away, for landscapes of many kilometers and for flights into space. 1 is as on Earth, with the sea at a height of 0. 0 leaves that to fog |
 
 ### `light_probes`
 
@@ -716,6 +734,7 @@ Project settings, stored in project.json
 | `shadow_resolution` | int, 128 to 8192 | `2048` | Largest width and height of a shadow map in pixels. 1024 is faster than 2048, but shadow edges are softer and less exact |
 | `ambient_occlusion` | bool | `true` | Darken corners and gaps that little light from around gets into |
 | `bounced_light` | bool | `true` | Use the light_probes of scenes. Without them, light from the sky is everywhere |
+| `show_statistics` | bool | `false` | Always show the time that pictures take on the GPU and the CPU, the memory in use, and how long the game froze, in the window and in films |
 | `audio_groups` | {name: number}, 0 to 10 | `{}` | Volume of each group of sounds, for example {"music": 0.5, "effects": 1} |
 | `actions` | {name: \[string]} | `{}` | Names for things the player can do, each with the keys, buttons, and axes that do it. A - in front turns the value around, for example {"jump": ["space", "pad1_a"], "steer": ["pad1_left_x", "d", "-a"]} |
 

@@ -56,6 +56,12 @@ public:
     const GpuInfo& info() const;
     VulkanHandles vulkan() const;
 
+    // How many bytes of its own memory the GPU uses for this program. 0 if the driver cannot tell.
+    uint64_t used_memory() const;
+    // How much it could use right now, which depends on other programs. 0 if the driver cannot
+    // tell.
+    uint64_t memory_budget() const;
+
     // Copies mip 0 of one layer of a texture to the CPU. Waits for the GPU.
     Result<Image> read_texture(nvrhi::ITexture* texture, uint32_t layer = 0);
 

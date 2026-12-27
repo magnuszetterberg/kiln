@@ -74,6 +74,8 @@ ShaderCode lighting_rich_frag();
 ShaderCode gbuffer_rich_cutout_frag();
 ShaderCode gbuffer_rich_frag();
 ShaderCode cull_comp();
+ShaderCode cull_copies_comp();
+ShaderCode grow_copies_comp();
 ShaderCode pyramid_comp();
 ShaderCode particle_vert();
 ShaderCode particle_frag();

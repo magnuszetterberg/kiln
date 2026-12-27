@@ -14,8 +14,16 @@ thread_local bool is_helping = false;
 }  // namespace
 
 void parallel_for(size_t count, const std::function<void(size_t)>& work) {
-    const size_t cores = std::max(std::thread::hardware_concurrency(), 1u);
-    const size_t helpers = is_helping ? 0 : std::min(cores, count) - std::min<size_t>(count, 1);
+    // Several of these can run at the same time, and share the cores.
+    static std::atomic<int> spare =
+        static_cast<int>(std::max(std::thread::hardware_concurrency(), 1u)) - 1;
+    const int wanted = is_helping ? 0 : static_cast<int>(std::min<size_t>(count, 1024)) - 1;
+    int helpers = 0;
+    for (int free = spare; free > 0 && wanted > 0;) {
+        helpers = std::min(free, wanted);
+        if (spare.compare_exchange_weak(free, free - helpers)) break;
+        helpers = 0;
+    }
     if (helpers == 0) {
         for (size_t i = 0; i < count; ++i) work(i);
         return;
@@ -27,10 +35,11 @@ void parallel_for(size_t count, const std::function<void(size_t)>& work) {
         is_helping = false;
     };
     std::vector<std::thread> threads;
-    threads.reserve(helpers);
-    for (size_t i = 0; i < helpers; ++i) threads.emplace_back(help);
+    threads.reserve(static_cast<size_t>(helpers));
+    for (int i = 0; i < helpers; ++i) threads.emplace_back(help);
     help();
     for (std::thread& thread : threads) thread.join();
+    spare += helpers;
 }
 
 }  // namespace kiln

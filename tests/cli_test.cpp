@@ -196,6 +196,16 @@ TEST_CASE("run saves every tick as a picture of a video") {
     const std::string header = "YUV4MPEG2 W64 H32 F60:1 Ip A1:1 C420jpeg\n";
     CHECK(film.starts_with(header + "FRAME\n"));
     CHECK(film.size() == header.size() + 3 * (6 + 64 * 32 * 3 / 2));
+    // Statistics are in the picture.
+    const std::filesystem::path settings = project.root / "project.json";
+    kiln::Json changed = kiln::Json::parse(kiln::read_file(settings).value());
+    changed["show_statistics"] = true;
+    REQUIRE(!kiln::write_file(settings, changed.dump()));
+    REQUIRE(project.kiln({"run", "--headless", "--frames", "3", "--size", "64x32", "--film", file})
+                .code == 0);
+    const std::string with_numbers = kiln::read_file(file).value();
+    CHECK(with_numbers.size() == film.size());
+    CHECK(with_numbers != film);
     CHECK(project.kiln({"run", "--headless", "--frames", "1", "--size", "63x32", "--film", file})
               .err.find("even") != std::string::npos);
 }

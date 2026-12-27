@@ -92,10 +92,12 @@ void for_each_mesh(const RenderScene& scene, Found found) {
     }
     const glm::vec3 eye(scene.camera_world[3]);
     for (const RenderScene::CopiedMesh& copies : scene.copies) {
-        for (const glm::mat4& place : *copies.places) {
-            const glm::mat4 world = copies.world * place;
+        // Nobody asks for a blade of grass.
+        if (copies.places->cover() != nullptr) continue;
+        copies.places->for_each([&](const Copy& copy) {
+            const glm::mat4 world = copies.world * copy.matrix();
             if (copies.in_range(world[3], eye)) found(world, copies.mesh, copies.entity);
-        }
+        });
     }
 }
 

@@ -32,7 +32,7 @@ constexpr uint64_t kVerticesPerCheck = 16;
 // Times more work in a frame when nobody waits for the next one.
 constexpr uint32_t kHurry = 32;
 // And while some probes have no pictures at all.
-constexpr uint32_t kFirstTime = 8;
+constexpr uint32_t kFirstTime = 16;
 // Share of the updates that goes to the probes near the eye, on top of their turn with the others.
 constexpr float kNearShare = 0.5f;
 // At this distance in meters, a probe gets half as many updates as next to the eye.
@@ -101,7 +101,8 @@ ProbeField::ProbeField(nvrhi::IDevice* device, nvrhi::IBindingLayout* material_i
         Item::VolatileConstantBuffer(0), Item::PushConstants(1, sizeof(CaptureConstants)),
         Item::StructuredBuffer_SRV(0),   Item::StructuredBuffer_SRV(1),
         Item::StructuredBuffer_SRV(2),   Item::StructuredBuffer_SRV(6),
-        Item::StructuredBuffer_SRV(7),   Item::Texture_SRV(22),
+        Item::StructuredBuffer_SRV(7),   Item::StructuredBuffer_SRV(40),
+        Item::StructuredBuffer_SRV(41),  Item::Texture_SRV(22),
         Item::StructuredBuffer_SRV(23),  Item::Sampler(0)};
     capture_layout_ = device->createBindingLayout(layout);
     nvrhi::GraphicsPipelineDesc capture;
@@ -225,7 +226,8 @@ void ProbeField::make_textures(nvrhi::ICommandList* commands) {
 
 bool ProbeField::update(nvrhi::ICommandList* commands,
                         const std::vector<RenderScene::ProbeVolume>& volumes, std::string shapes,
-                        std::vector<Thing> things, std::string light, bool hurry) {
+                        Things things, std::shared_ptr<const Things> copies, std::string light,
+                        bool hurry) {
     std::vector<Grid> wanted;
     for (size_t i = 0; i < std::min(volumes.size(), kMaxGrids); ++i) {
         wanted.push_back(make_grid(volumes[i]));
@@ -244,15 +246,21 @@ bool ProbeField::update(nvrhi::ICommandList* commands,
     if (total_ == 0) {
         updates_left_ = 0;
         things_.clear();
+        copies_ = std::make_shared<Things>();
         return replaced;
     }
     // Something that is not in a hurry must not change what others get.
-    if (replaced || shapes != shapes_ || (hurry && (missed_changes_ || things != things_))) {
+    const bool other_copies = copies != copies_ && *copies != *copies_;
+    const bool changed = other_copies || things != things_;
+    if (replaced || shapes != shapes_ || (hurry && (missed_changes_ || changed))) {
         mark_all_stale();
-        things_ = std::move(things);
-    } else {
-        find_changes(std::move(things));
+    } else if (changed) {
+        missed_changes_ = true;
+        find_changes(things_, things);
+        if (other_copies) find_changes(*copies_, *copies);
     }
+    things_ = std::move(things);
+    copies_ = std::move(copies);
     if (stale_count_ > 0 || light != light_) {
         updates_left_ = total_ * (hurry ? kBounces : kSlowBounces);
     }
@@ -275,9 +283,7 @@ void ProbeField::mark_all_stale() {
     missed_changes_ = false;
 }
 
-void ProbeField::find_changes(std::vector<Thing> things) {
-    if (things == things_) return;
-    missed_changes_ = true;
+void ProbeField::find_changes(const Things& old, const Things& things) {
     struct Change {
         Sphere before;
         Sphere now;
@@ -286,9 +292,9 @@ void ProbeField::find_changes(std::vector<Thing> things) {
     constexpr float kEverything = std::numeric_limits<float>::infinity();
     std::vector<Change> changes;
     // Things keep their order, unless some were added or removed.
-    if (things.size() == things_.size()) {
+    if (things.size() == old.size()) {
         for (size_t i = 0; i < things.size(); ++i) {
-            const Thing& before = things_[i];
+            const Thing& before = old[i];
             const Thing& now = things[i];
             if (before == now) continue;
             float amount = kEverything;
@@ -308,7 +314,7 @@ void ProbeField::find_changes(std::vector<Thing> things) {
         const auto less = [](const Thing& a, const Thing& b) {
             return std::memcmp(&a, &b, offsetof(Thing, sphere)) < 0;
         };
-        std::vector<Thing> before = things_;
+        std::vector<Thing> before = old;
         std::vector<Thing> now = things;
         std::sort(before.begin(), before.end(), less);
         std::sort(now.begin(), now.end(), less);
@@ -319,7 +325,6 @@ void ProbeField::find_changes(std::vector<Thing> things) {
             changes.push_back({thing.sphere, thing.sphere, kEverything});
         }
     }
-    things_ = std::move(things);
     for (const auto& [before, now, amount] : changes) {
         const float radius = std::max(before.radius, now.radius);
         const float reach = radius / kSmallestMover;
@@ -417,9 +422,9 @@ void ProbeField::plan(const std::vector<Surface>& surfaces, const InstanceList& 
     uint64_t cost = 0;
     uint64_t checks = 0;
     for (const Surface& surface : surfaces) {
-        checks +=
-            (surface.clusters.empty() ? surface.draw.instanceCount : surface.clusters.size()) *
-            kVerticesPerCheck;
+        checks += (surface.copies == nullptr ? surface.draw.instanceCount
+                                             : surface.copies->groups.size()) *
+                  kVerticesPerCheck;
     }
     const auto add = [&](uint32_t probe) {
         State& state = states_[probe];
@@ -516,6 +521,8 @@ void ProbeField::bind(const Resources& r) {
                         Item::StructuredBuffer_SRV(2, r.materials),
                         Item::StructuredBuffer_SRV(6, r.visible),
                         Item::StructuredBuffer_SRV(7, r.heights),
+                        Item::StructuredBuffer_SRV(40, r.copies),
+                        Item::StructuredBuffer_SRV(41, r.copied_meshes),
                         Item::Texture_SRV(22, places_),
                         Item::StructuredBuffer_SRV(23, list_),
                         Item::Sampler(0, r.material_sampler)};

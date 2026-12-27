@@ -108,9 +108,12 @@ For each feature: what was considered, what was chosen and why, and its known li
 * **Chosen:** Hillaire's. Three images: how much light comes through the air (256x64), light that bounced more than once (32x32), and the sky as the camera sees it (192x128). The first two only change with the haze. Half of what the last one stores is close to the horizon, where colors change fastest
 * **Sun and moon:** two directional lights. The CPU calculates their color with the same air, and a test compares both. The moon is always full and opposite the sun, and far brighter than the real one
 * **Clouds:** steps through a layer, with a repeating 3D image of noise (64x64x64) for their shape, as in [Schneider and Vos 2015](https://www.advances.realtimerendering.com/s2015/The%20Real-time%20Volumetric%20Cloudscapes%20of%20Horizon%20-%20Zero%20Dawn%20-%20ARTR.pdf). Light that scatters many times is a sum of four terms that each get weaker and reach farther, after [Wrenninge et al. 2013](https://fpsunflower.github.io/ckulla/data/oz_volumes.pdf)
-* **Drawing:** at half the size and only where the sky is visible. The noise of the steps changes with every frame, and antialiasing averages it. For that, it has to know where the clouds were: a second image keeps how far away they are, and their place then follows from the wind
+* **Drawing:** at half the size and only where the sky is visible, or everywhere if the camera is above the clouds, so that they cover the land. The noise of the steps changes with every frame, and antialiasing averages it. For that, it has to know where the clouds were: a second image keeps how far away they are, and their place then follows from the wind
 * **Far from the middle of the world:** the direction of a pixel comes from the axes of the camera. It used to be the difference between a point just in front of the camera and the camera itself, both in the world. A few kilometers out, 32 bits are too coarse for that, and the whole sky shook by up to 40 pixels
-* **Shade:** an image of 10 by 10 kilometers around the camera says how much light clouds let through. Every use of a light from the sky reads it
+* **From high above:** patterns that are smaller than a pixel turn into their average, or they would flicker. The noise repeats after 26 kilometers, which one can see from space, so three larger patterns move it around, and make some countries cloudier than others. Around the camera, they change nothing
+* **Shade:** an image of 10 by 10 kilometers around the camera says how much light clouds let through. Every use of a light from the sky reads it. For a higher camera it covers more, up to 600 by 600 kilometers. Beyond it, there is an average. The value at its edge used to go on forever, as dark stripes to the horizon
+* **Air in front of land** (`air_before_land`): 12 steps for each pixel, closer together where the air is thicker. Hillaire stores this in a small 3D image instead, which is cheaper, but needs one more image in every pass and does not reach into space. How much sunlight arrives is a formula ([Kasten and Young 1989](https://doi.org/10.1364/AO.28.004735)) in place of the image, so that water and see-through surfaces can use it too
+* **Space:** the image of the sky works from any height, because it is stored by the angle to the horizon. Between 30 and 100 kilometers, stars appear
 * **Reflections and ambient light:** the same images as for a [sky image](#light-from-a-sky-image), drawn anew in small parts over 13 frames. Over the next 13, what is shown turns into them in equal steps, so clouds in a mirror move in every frame. That costs 0.12 ms on a GTX 1080, and 0.34 ms on a UHD 770. A still, and the first frame after a cut, draws them at once, so pictures do not depend on what came before
 
 ## Bounced light
@@ -202,8 +205,29 @@ Against pictures that were drawn much larger and then made smaller, SSIM rises b
 * **Chosen:** the CPU tests the sphere around every instance against the view of the camera and of every shadow map. Each view gets its own list of visible instances, which shares one vertex shader and one buffer with the others. Things smaller than half a pixel, or 1.5 texels of a shadow map, are left out
 * **Why:** the lists are needed on the CPU anyway to group the draws, and 6000 trees with 1000 triangles take 1.1 ms in the G-buffer and 0.7 ms in 4 shadow maps on a GTX 1080
 * **Shadows:** a directional light has no near limit, because something outside the picture and close to the sun can still cast a shadow into it
-* **Copies:** sorted by place when they are loaded, and tested in groups of 64. A group that is out of view or too far away needs one test, and copies stay on the GPU between frames. 100,000 copies that nobody sees take about 0.1 ms
 * **Limits:** with far more than 10,000 instances that move, a compute shader is the better choice
+
+## Many copies of the same meshes
+
+A forest of 5.8 million plants took 2.4 GB of graphics memory, because each part of each mesh had two matrices for every plant.
+
+* **Considered:** a fixed amount of memory for what is near, with a coarse version that is always there ([Karis et al. 2021, Nanite](https://advances.realtimerendering.com/s2021/Karis_Nanite_SIGGRAPH_Advances_2021_final.pdf)), clusters that the GPU chooses ([Haar and Aaltonen 2015](https://advances.realtimerendering.com/s2015/aaltonenhaar_siggraph2015_combined_final_footer_220dpi.pdf)), and plants that the GPU places from maps ([van Muijden 2017](https://www.guerrilla-games.com/media/News/Files/GDC2017_VanMuijden_GPUBasedProceduralPlacementInHorizonZeroDawn.pdf))
+* **Chosen:** one tree of tiles for everything. `CopyTiles` sorts copies along a curve (Morton 1966), in clusters of 64 and pages of 1024. A tile is left out, loaded, and released as a whole. A copy takes 16 bytes, and all parts of a mesh share it
+* **Layers:** the first one has every 64th copy, and each of the next three has three times as many as all before. Far away, only the first ones are needed, and nothing is stored twice
+* **Thinning:** where copies are smaller than 4 pixels, fewer of them remain, and those grow, so that together they cover as much. Each one shrinks before it goes, so nothing pops
+* **Memory:** `CopyStore` keeps at most 128 MB of pages. If that is not enough, copies are thinned closer to the camera
+* **Choice:** the CPU walks through the tree, and planes of the view that a tile is inside of are not tested again for its children ([Assarsson and Möller 2000](https://doi.org/10.1080/10867651.2000.10487517)). With many triangles, `cull_copies.comp` tests single copies, for the camera and for shadow maps
+* **Ground cover:** `ground_cover` has the same tiles, but `grow_copies.comp` fills a page when the camera gets near. Only the settings, and a small map of where it grows, are stored. The CPU has the same formula, for mirrors and tests. Light probes leave it out
+* **Limits:** at most 2 million pages on one landscape. Copies stand upright, and cannot move
+
+## Loading while the game runs
+
+* **Chosen:** images, meshes, and files with copies load side by side in the background. In real time, nothing waits for them after the first frame of a scene: something is drawn once all of its files are there. Films, captures, and tests wait, so they always show everything
+* **Images:** `TextureStore` first sends a version with at most 512 pixels along each side, and then the rest in pieces of 2 MB, 12 MB in each frame. The memory for these pieces is used again, because getting some from the driver takes 3 to 12 ms while other threads are busy, and is given back one piece per frame
+* **Room:** images may take what is left of 85% of the memory that the driver offers. If they need more, the largest ones lose their largest version, instead of ending the program
+* **Meshes:** new ones are written behind those that are there. Only when less than half is in use, all of them are written again
+* **Release:** what nothing has used for 10 seconds is dropped, the oldest first, as soon as it takes more than 1 GB
+* **Limits:** skies, sounds, and shaders still load at once. The first time an image is used, it is compressed, which takes much longer than later on
 
 ## What is hidden behind other things
 
@@ -412,6 +436,8 @@ Fewer and more orderly reads of the shadow maps, at 1920x1080, lighting pass. Th
 All passes of the brawler went from 14.4 to 12.2, and of the rally from 12.7 to 11.2.
 
 Culling for light probes, a still picture of the showcase with 1700 probes, 260 trees, and a landscape at 1280x720, in seconds: 28.9 before and 3.3 after on a GeForce GTX 1080.
+
+A box of 3240 probes on the moon of `benchmarks/journey`: each probe drew 3 million vertices, 2.2 million of them for the moon itself, whose middle is so far below that every probe is inside the ball around it. Only 2 probes per frame were done, so it took half a minute until all had light. Things of that size now use simpler meshes, and the first pictures get twice the time.
 
 Three grids with 3318 probes in place of one with 1700, moved out of walls and shelves. The showcase from its entrance, median of 700 frames at 1920x1080 on the GTX 1080, and of 60 at 960x540 on the UHD 770:
 

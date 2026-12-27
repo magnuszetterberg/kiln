@@ -105,6 +105,22 @@ void check_components(const fs::path& root, const World& world, Entity entity, c
                                             "remove the rigid_body, or use separate entities"));
         }
     }
+    if (const GroundCover* cover = world.get<GroundCover>(entity)) {
+        const Entity parent = world.parent(entity);
+        const Mesh* const land = world.alive(parent) ? world.get<Mesh>(parent) : nullptr;
+        if (land == nullptr || !land->source.ends_with(kTerrainSuffix)) {
+            errors.push_back(
+                document.error(json_of("ground_cover"), "ground_cover needs a landscape to grow on",
+                               "make this entity a child of the one with the .terrain.json mesh"));
+        }
+        if (!cover->material.empty()) {
+            check_file(json_of("ground_cover"), cover->material, kMaterialSuffix, "material");
+        }
+        if (!is_builtin_mesh(cover->source) && !fs::is_regular_file(root / cover->source)) {
+            errors.push_back(document.error(json_of("ground_cover"),
+                                            "mesh \"" + cover->source + "\" does not exist"));
+        }
+    }
     if (const Mesh* mesh = world.get<Mesh>(entity); mesh != nullptr && !mesh->rig.empty()) {
         check_file(json_of("mesh"), mesh->rig, kRigSuffix, "rig");
     }
@@ -451,6 +467,9 @@ const StructType& project_type() {
                    "Darken corners and gaps that little light from around gets into")
             .field(&ProjectSettings::bounced_light, "bounced_light",
                    "Use the light_probes of scenes. Without them, light from the sky is everywhere")
+            .field(&ProjectSettings::show_statistics, "show_statistics",
+                   "Always show the time that pictures take on the GPU and the CPU, the memory in "
+                   "use, and how long the game froze, in the window and in films")
             .field(&ProjectSettings::audio_groups, "audio_groups",
                    "Volume of each group of sounds, for example {\"music\": 0.5, \"effects\": 1}",
                    {.min = 0.0f, .max = 10.0f})

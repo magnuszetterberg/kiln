@@ -23,6 +23,7 @@ struct PassTiming {
 struct SideWork {
     float gpu_ms = 0.0f;
     uint32_t triangles = 0;
+    float cpu_ms = 0.0f;  // of the last frame, without waiting for the GPU
 };
 
 struct RendererOptions {
@@ -44,6 +45,12 @@ struct RendererOptions {
     uint32_t hidden_culling_from = 300'000;
     // How many pixels a mesh may be off when it is drawn with fewer triangles. 0 always draws all.
     float level_error = 0.7f;
+    // The most that copies of meshes, such as the trees of a forest, take of the GPU's memory, in
+    // bytes. If all of them need more, only those that matter to the camera are there.
+    uint64_t copies_limit = uint64_t{128} << 20;
+    // The most that images of materials take, in bytes. 0 is what the GPU has left. If all of them
+    // need more, the largest ones are shown with less detail.
+    uint64_t images_limit = 0;
 };
 
 RendererOptions renderer_options(const ProjectSettings& settings);

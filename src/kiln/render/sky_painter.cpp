@@ -12,7 +12,8 @@ constexpr glm::uvec2 kViewSize(192, 128);
 constexpr uint32_t kBounceSize = 32;
 constexpr uint32_t kLumpsSize = 64;
 constexpr uint32_t kShadeSize = 256;
-constexpr float kShadeReach = 5000.0f;  // in meters to each side of the camera
+constexpr float kShadeReach = 5000.0f;  // in meters to each side of a camera on the ground
+constexpr float kFarthestShade = 300'000.0f;
 
 using Layout = nvrhi::BindingLayoutItem;
 using Item = nvrhi::BindingSetItem;
@@ -92,12 +93,13 @@ SkyPainter::Constants SkyPainter::constants(const RenderScene& scene) {
     const double moved = static_cast<double>(air.wind) * scene.time;
     result.cloud_move = {static_cast<float>(std::sin(toward) * moved),
                          static_cast<float>(std::cos(toward) * moved),
-                         glm::two_pi<float>() * air.time / 24.0f, 0.0f};
+                         glm::two_pi<float>() * air.time / 24.0f, air.air_before_land};
     const glm::vec3 eye(scene.camera_world[3]);
     // In whole texels, so that edges do not crawl.
-    constexpr float kTexel = 2.0f * kShadeReach / static_cast<float>(kShadeSize);
-    result.cloud_shade = {std::floor(eye.x / kTexel) * kTexel, std::floor(eye.z / kTexel) * kTexel,
-                          kShadeReach, 0.0f};
+    const float reach = std::clamp(5.0f * eye.y, kShadeReach, kFarthestShade);
+    const float texel = 2.0f * reach / static_cast<float>(kShadeSize);
+    result.cloud_shade = {std::floor(eye.x / texel) * texel, std::floor(eye.z / texel) * texel,
+                          reach, 0.0f};
     return result;
 }
 

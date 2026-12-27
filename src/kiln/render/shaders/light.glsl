@@ -33,8 +33,13 @@ float light_through_clouds(Light light, vec3 position) {
     const vec3 to_light = -light.direction_type.xyz;
     const vec2 place = position.xz -
                        to_light.xz / max(to_light.y, 0.12) * (position.y - frame.cloud_shade.w);
-    const vec2 uv = (place - frame.cloud_shade.xy) / frame.cloud_shade.z * 0.5 + 0.5;
-    return textureLod(sampler2D(cloud_shade, sky_sampler), uv, 0.0).r;
+    const vec2 off = (place - frame.cloud_shade.xy) / frame.cloud_shade.z;
+    // Farther away, only the average is known.
+    const float average = 1.0 - 0.6 * frame.clouds.x;
+    const float known = 1.0 - smoothstep(0.75, 0.98, max(abs(off.x), abs(off.y)));
+    if (known <= 0.0) return average;
+    return mix(average, textureLod(sampler2D(cloud_shade, sky_sampler), off * 0.5 + 0.5, 0.0).r,
+               known);
 }
 
 // Light arriving at a point, and the direction it comes from.

@@ -1,10 +1,13 @@
 // Fog that gets thinner with height. Include after light.glsl.
 #include "fog_share.glsl"
+#include "air.glsl"
+#include "air_before.glsl"
 
-// Rgb is the light that the fog adds between the camera and a point, a is the share of the light
+// Rgb is the light that fog and air add between the camera and a point, a is the share of the light
 // from the point that still arrives.
 vec4 fog_toward(vec3 position) {
-    if (frame.fog_color_density.w <= 0.0) return vec4(0.0, 0.0, 0.0, 1.0);
+    const vec4 air = air_before(position);
+    if (frame.fog_color_density.w <= 0.0) return air;
     const vec3 offset = position - frame.camera_position.xyz;
     const float distance = length(offset);
     const vec3 direction = offset / max(distance, 1e-4);
@@ -23,5 +26,6 @@ vec4 fog_toward(vec3 position) {
             (1.0 - g * g) / (4.0 * kPi * pow(1.0 + g * g - 2.0 * g * cosine, 1.5));
         light += lights[i].color.rgb * phase;
     }
-    return vec4(light * frame.fog_color_density.rgb * (1.0 - through), through);
+    const vec3 fog = light * frame.fog_color_density.rgb * (1.0 - through);
+    return vec4(air.rgb * through + fog, air.a * through);
 }

@@ -147,12 +147,20 @@ RenderScene extract_side(const World& world, AssetCache& assets, PictureSide sid
         if (is_builtin_mesh(mesh.source) || models.contains(source)) continue;
         models[source] = assets.model(mesh.source, mesh.rig, errors);
     }
+    for (const Entity entity : shown.with<GroundCover>()) {
+        const GroundCover& cover = *world.get<GroundCover>(entity);
+        add_material(cover.material);
+        const std::pair source(cover.source, std::string());
+        if (is_builtin_mesh(cover.source) || models.contains(source)) continue;
+        models[source] = assets.model(cover.source, "", errors);
+    }
     // The list grows while layers are added. Layers of layers are not used.
     for (size_t i = 0, count = scene.materials.size(); i < count; ++i) {
         const std::vector<std::string> layers = scene.materials[i].layers;
         for (size_t k = 0; k < std::min(layers.size(), Material::kMaxLayers); ++k) {
             const uint32_t layer = add_material(layers[k]);
             scene.materials[i].layer_materials[k] = layer;
+            scene.materials[i].is_loading |= scene.materials[layer].is_loading;
         }
     }
     scene.meshes = assets.meshes();
@@ -165,7 +173,7 @@ RenderScene extract_side(const World& world, AssetCache& assets, PictureSide sid
         // Its files were loaded above all the same, so that showing it later causes no pause.
         if (!mesh.visible) continue;
         const glm::mat4 matrix = world.world_matrix(entity);
-        std::shared_ptr<const std::vector<glm::mat4>> copies;
+        std::shared_ptr<const CopyTiles> copies;
         if (!mesh.copies.empty()) {
             copies = assets.copies(mesh.copies, errors);
             if (copies == nullptr) continue;
@@ -175,6 +183,8 @@ RenderScene extract_side(const World& world, AssetCache& assets, PictureSide sid
             if (mesh.max_distance > 0.0f && distance >= mesh.max_distance) continue;
         }
         uint32_t material = materials.at(mesh.material);
+        // Things appear when all of their files are there, and not in gray before.
+        if (scene.materials[material].is_loading) continue;
         if (!mesh.parameters.empty() && scene.materials[material].custom) {
             TexturedMaterial own = scene.materials[material];
             NumbersByName parameters = mesh.parameters;
@@ -215,12 +225,16 @@ RenderScene extract_side(const World& world, AssetCache& assets, PictureSide sid
         }
         uint32_t index = static_cast<uint32_t>(builtin.size()) + loaded->first_mesh;
         if (loaded->model.terrain != nullptr) {
-            const std::vector<glm::mat4> once = {glm::mat4(1.0f)};
-            for (const glm::mat4& copy : copies == nullptr ? once : *copies) {
-                scene.grounds.push_back({matrix * copy, loaded->model.terrain,
+            const auto add_ground = [&](const Copy& copy) {
+                scene.grounds.push_back({matrix * copy.matrix(), loaded->model.terrain,
                                          mesh.material.empty() ? own_materials->second : material,
                                          mesh.casts_shadows, copies == nullptr ? id : 0, entity,
                                          mesh.decals, mirror});
+            };
+            if (copies == nullptr) {
+                add_ground(Copy());
+            } else {
+                copies->for_each(add_ground);
             }
             continue;
         }
@@ -232,6 +246,55 @@ RenderScene extract_side(const World& world, AssetCache& assets, PictureSide sid
         }
     }
 
+    for (const Entity entity : shown.with<GroundCover>()) {
+        const GroundCover& cover = *world.get<GroundCover>(entity);
+        const Entity parent = world.parent(entity);
+        const Mesh* const land = world.alive(parent) ? world.get<Mesh>(parent) : nullptr;
+        if (land == nullptr || !land->visible) continue;
+        const auto on = models.find({land->source, land->rig});
+        if (on == models.end() || on->second == nullptr || !on->second->model.terrain) continue;
+        const TexturedMaterial& ground = scene.materials[materials.at(land->material)];
+        const auto layers = static_cast<uint32_t>(ground.layers.size());
+        const auto layer = static_cast<uint32_t>(std::max(cover.layer, 0));
+        if (layer > layers) {
+            errors.push_back(
+                Error{"the landscape under a ground_cover has no layer " + std::to_string(layer),
+                      "its material has " + std::to_string(layers) +
+                          " layers. Use 0 to grow everywhere"});
+            continue;
+        }
+        const uint32_t material = materials.at(cover.material);
+        const CoverSettings settings{cover.density, cover.min_size,
+                                     std::max(cover.min_size, cover.max_size), cover.max_slope,
+                                     static_cast<uint32_t>(cover.seed)};
+        const std::shared_ptr<const CopyTiles> places = assets.cover(
+            on->second->model.terrain, layer == 0 ? std::string() : ground.layer_weights,
+            layer == 0 ? 0 : layer - 1, layers, settings, errors);
+        if (places == nullptr || scene.materials[material].is_loading) continue;
+        const auto add = [&](uint32_t mesh, uint32_t with) {
+            scene.copies.push_back({world.world_matrix(parent), places, mesh, with,
+                                    cover.casts_shadows, 0.0f, cover.distance, entity, false,
+                                    mirror_of(entity)});
+        };
+        const auto name = std::find(builtin.begin(), builtin.end(), cover.source);
+        if (name != builtin.end()) {
+            add(static_cast<uint32_t>(name - builtin.begin()), material);
+            continue;
+        }
+        const AssetCache::LoadedModel* const loaded = models.at({cover.source, ""});
+        if (loaded == nullptr) continue;
+        const auto [own_materials, first_use] =
+            model_materials.try_emplace(loaded, static_cast<uint32_t>(scene.materials.size()));
+        if (first_use) {
+            const std::vector<TexturedMaterial>& own = loaded->model.materials;
+            scene.materials.insert(scene.materials.end(), own.begin(), own.end());
+        }
+        uint32_t index = static_cast<uint32_t>(builtin.size()) + loaded->first_mesh;
+        for (const Model::Part& part : loaded->model.parts) {
+            add(index++, cover.material.empty() ? own_materials->second + part.material : material);
+        }
+    }
+
     std::vector<Entity> decals = shown.with<Decal>();
     std::stable_sort(decals.begin(), decals.end(), [&](Entity a, Entity b) {
         return world.get<Decal>(a)->order < world.get<Decal>(b)->order;
@@ -239,8 +302,10 @@ RenderScene extract_side(const World& world, AssetCache& assets, PictureSide sid
     for (const Entity entity : decals) {
         const Decal& decal = *world.get<Decal>(entity);
         if (decal.opacity <= 0.0f) continue;
-        scene.decals.push_back({glm::scale(world.world_matrix(entity), decal.size),
-                                add_material(decal.material), decal.opacity, decal.angle});
+        const uint32_t material = add_material(decal.material);
+        if (scene.materials[material].is_loading) continue;
+        scene.decals.push_back({glm::scale(world.world_matrix(entity), decal.size), material,
+                                decal.opacity, decal.angle});
     }
 
     for (const Entity entity : shown.with<Light>()) {
@@ -264,6 +329,9 @@ RenderScene extract_side(const World& world, AssetCache& assets, PictureSide sid
         if (added) scene.materials.push_back(assets.image(batch.image, errors));
         scene.sprite_materials.push_back(image->second);
     }
+    for (size_t i = 0; i < scene.sprites.size(); ++i) {
+        if (scene.materials[scene.sprite_materials[i]].is_loading) scene.sprites[i].sprites.clear();
+    }
     return scene;
 }
 
@@ -277,13 +345,15 @@ void add_ui(RenderScene& scene, const World& world, AssetCache& assets, Ui& ui, 
     for (UiQuad& quad : scene.ui) {
         if (quad.kind == UiQuad::kImage) quad.image += static_cast<float>(first);
     }
+    std::erase_if(scene.ui, [&](const UiQuad& quad) {
+        return quad.kind == UiQuad::kImage &&
+               scene.materials[static_cast<size_t>(quad.image)].is_loading;
+    });
     scene.glyphs = &ui.atlas();
 }
 
-}  // namespace
-
-RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui, glm::vec2 screen,
-                                 Errors& errors) {
+RenderScene extract_all(const World& world, AssetCache& assets, Ui& ui, glm::vec2 screen,
+                        Errors& errors) {
     const Entity camera = main_camera(world);
     if (!world.alive(camera)) {
         errors.push_back({"the scene has no camera", "add a camera component to an entity"});
@@ -307,6 +377,22 @@ RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui,
     }
     add_ui(scene, world, assets, ui, screen, errors);
     return scene;
+}
+
+}  // namespace
+
+RenderScene extract_render_scene(const World& world, AssetCache& assets, Ui& ui, glm::vec2 screen,
+                                 Errors& errors) {
+    // The first round only starts to load what is missing, so that all of it loads at once.
+    while (true) {
+        Errors found;
+        assets.start();
+        RenderScene scene = extract_all(world, assets, ui, screen, found);
+        if (assets.finish()) continue;
+        scene.streams = !assets.waits();
+        errors.insert(errors.end(), found.begin(), found.end());
+        return scene;
+    }
 }
 
 }  // namespace kiln

@@ -7,6 +7,8 @@
 #include <vector>
 
 #include "kiln/render/compute_pass.h"
+#include "kiln/render/copy_store.h"
+#include "kiln/render/culling.h"
 
 namespace kiln {
 
@@ -27,18 +29,42 @@ public:
         glm::vec4 depth{0.0f};
         glm::vec4 size{0.0f};
     };
+    // Something that draws copies: at first the camera, and then shadow maps. Must match
+    // cull_copies.comp.
+    struct Seer {
+        std::array<glm::vec4, 5> planes{};
+        float smallest = 0.0f;
+        float smallest_by_distance = 0.0f;
+        float unused[2] = {};
+        Seer() = default;
+        explicit Seer(const CullView& view)
+            : planes(view.planes),
+              smallest(view.smallest),
+              smallest_by_distance(view.smallest_by_distance) {}
+    };
+    // What the shader does with copies. Those that the camera may see come first.
+    struct CopyWork {
+        std::vector<CopyStore::Work> works;
+        size_t of_camera = 0;
+        std::vector<Seer> seers;
+        glm::vec3 eye{0.0f};
+        const CopyStore* store = nullptr;
+    };
     struct Shown {
         uint32_t instances = 0;
         uint32_t triangles = 0;
     };
 
     HiddenCulling(nvrhi::IDevice* device, nvrhi::ITexture* depth);
-    bool ready() const { return shrink_.ready() && cull_.ready(); }
+    bool ready() const { return shrink_.ready() && cull_.ready() && cull_copies_.ready(); }
 
     // Starts a frame. The draws have no instances yet. Those for the second time come this many
     // places after those for the first time, and write to their own places in visible.
+    // For copies, the shader also decides which are in the view, and how many triangles they get.
+    // It does so for shadow maps too.
     void begin(nvrhi::ICommandList* commands, const std::vector<Candidate>& candidates,
-               uint32_t second_draws, nvrhi::IBuffer* draws, nvrhi::IBuffer* visible);
+               CopyWork copies, uint32_t second_draws, nvrhi::IBuffer* draws,
+               nvrhi::IBuffer* visible);
     // Adds instances to the draws for the first time: those that were not hidden in the last frame.
     void find_first(nvrhi::ICommandList* commands);
     // Call when they are drawn. Adds the others that can be seen.
@@ -55,11 +81,16 @@ private:
     nvrhi::ITexture* depth_;
     ComputePass shrink_;
     ComputePass cull_;
+    ComputePass cull_copies_;
     nvrhi::TextureHandle pyramid_;
     std::vector<nvrhi::BindingSetHandle> levels_;
     nvrhi::BufferHandle view_buffer_;
     nvrhi::BufferHandle candidates_;
     nvrhi::BufferHandle waiting_;
+    nvrhi::BufferHandle works_;
+    nvrhi::BufferHandle waiting_copies_;
+    nvrhi::BufferHandle seers_;
+    CopyWork copies_;
     nvrhi::BufferHandle counts_;
     std::array<nvrhi::BufferHandle, 3> read_counts_;
     nvrhi::BufferHandle draws_;

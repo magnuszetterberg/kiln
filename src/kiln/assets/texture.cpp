@@ -16,7 +16,7 @@
 namespace kiln {
 namespace {
 
-constexpr int kMaxSize = 8192;
+constexpr int kMaxSize = 16384;  // what every GPU of a desktop computer can do
 
 // Conversions between sRGB bytes and linear light, as tables because every pixel needs them.
 struct SrgbTables {

@@ -12,7 +12,10 @@ layout(local_size_x = 8, local_size_y = 8) in;
 layout(set = 0, binding = 27) uniform texture2D air_bounce;
 layout(set = 0, binding = 384, rgba16f) writeonly uniform image2D result;
 
-vec3 scattered(vec3 to_light, vec3 light, vec3 direction, float radius, float way) {
+// Over the way that begins and ends at these distances. Also finds how much light gets through.
+vec3 scattered(vec3 to_light, vec3 light, vec3 direction, float radius, float from, float way,
+               out vec3 through) {
+    through = vec3(1.0);
     if (dot(light, vec3(1.0)) <= 0.0) return vec3(0.0);
     const int kSteps = 32;
     const float cosine = dot(direction, to_light);
@@ -21,14 +24,14 @@ vec3 scattered(vec3 to_light, vec3 light, vec3 direction, float radius, float wa
     const float dust_phase = 3.0 / (8.0 * kPi) * (1.0 - g * g) * (1.0 + cosine * cosine) /
                              ((2.0 + g * g) * pow(1.0 + g * g - 2.0 * g * cosine, 1.5));
     vec3 sum = vec3(0.0);
-    vec3 through = vec3(1.0);
     float before = 0.0;
     for (int i = 0; i < kSteps; ++i) {
         const float share = float(i + 1) / float(kSteps);
-        const float next = way * share * share;
+        // Most air is next to the eye if that is near the ground.
+        const float next = way * mix(share * share, share, in_space());
         const float between = next - before;
         const vec3 position =
-            vec3(0.0, radius, 0.0) + direction * (before + 0.3 * between);
+            vec3(0.0, radius, 0.0) + direction * (from + before + 0.3 * between);
         before = next;
         const float here = length(position);
         const Air air = air_at(max(here - kGroundRadius, 0.0));
@@ -56,11 +59,21 @@ void main() {
     const float radius = eye_radius();
     const vec3 direction = view_direction(from_texel(texel, kViewSize), radius);
     const float ground = to_ball(radius, direction.y, kGroundRadius, true);
-    const float way = ground > 0.0 ? ground : to_ball(radius, direction.y, kTopRadius, false);
-    vec3 light = scattered(frame.air_sun.xyz, frame.air_sunlight.rgb, direction, radius, way) +
-                 scattered(frame.air_moon.xyz, frame.air_moonlight.rgb, direction, radius, way);
+    const float end = ground > 0.0 ? ground : to_ball(radius, direction.y, kTopRadius, false);
+    const float from =
+        radius > kTopRadius ? to_ball(radius, direction.y, kTopRadius, true) : 0.0;
+    if (from < 0.0) {
+        // Past the Earth.
+        imageStore(result, ivec2(texel), vec4(0.0, 0.0, 0.0, 1.0));
+        return;
+    }
+    vec3 through;
+    vec3 light = scattered(frame.air_moon.xyz, frame.air_moonlight.rgb, direction, radius, from,
+                           end - from, through) +
+                 scattered(frame.air_sun.xyz, frame.air_sunlight.rgb, direction, radius, from,
+                           end - from, through);
     // Even the darkest night has a little light.
-    light += vec3(0.0004, 0.0007, 0.0016) * frame.air_moonlight.w;
+    light += vec3(0.0004, 0.0007, 0.0016) * frame.air_moonlight.w * (1.0 - in_space());
     if (ground > 0.0) {
         // Below the horizon there is a land that nobody sees, but that reflects light.
         const vec3 below = normalize(vec3(0.0, radius, 0.0) + direction * ground);
@@ -69,7 +82,7 @@ void main() {
                 max(dot(below, frame.air_sun.xyz), 0.0) * frame.air_sunlight.rgb +
             light_through_air(kGroundRadius + 0.001, dot(below, frame.air_moon.xyz)) *
                 max(dot(below, frame.air_moon.xyz), 0.0) * frame.air_moonlight.rgb;
-        light += lit * 0.2 / kPi * exp(-ground * 0.02);
+        light += lit * 0.2 / kPi * mix(vec3(exp(-ground * 0.02)), through, in_space());
     }
     imageStore(result, ivec2(texel), vec4(light, 1.0));
 }

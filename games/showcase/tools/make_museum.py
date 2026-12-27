@@ -59,6 +59,8 @@ e["land"] = {"transform": at(0, -5.02, 32),
 for name, mesh in (("pines", "pine"), ("rocks", "rock")):
     e[name] = {"parent": "land", "mesh": {"source": f"meshes/{mesh}.glb", "copies": f"terrain/{name}.copies.json"}}
 e["pines"]["collider"] = {"shape": "capsule", "radius": 0.25, "height": 5}
+e["grass"] = {"parent": "land", "ground_cover": {"source": "meshes/tuft.glb", "layer": 1, "density": 9, "distance": 45,
+                                                 "min_size": 0.6, "max_size": 1.3, "max_slope": 35, "seed": 4}}
 # The lake, with things that float in it. The buoy follows the waves with a script.
 e["lake"] = {"transform": at(0, -0.75, 32), "water": {"width": 34, "length": 34, "wind": 4.5, "direction": 50, "clarity": 3.5,
                                                       "color": [0.02, 0.09, 0.085]}}

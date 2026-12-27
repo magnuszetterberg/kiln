@@ -1,5 +1,6 @@
 #include <charconv>
 #include <chrono>
+#include <fstream>
 #include <istream>
 #include <memory>
 #include <ostream>
@@ -267,6 +268,12 @@ int run_benchmark_command(Context& context) {
             {"invalid size \"" + size + "\"", "write it as WIDTHxHEIGHT, for example 1920x1080"});
     }
     if (options.frames == 0) errors.push_back({"--frames must be at least 1"});
+    std::ofstream timeline;
+    if (const std::string file = context.option("--timeline"); !file.empty()) {
+        timeline.open(file);
+        if (!timeline) errors.push_back({"cannot write \"" + file + "\"", "check the folder"});
+        options.timeline = &timeline;
+    }
     if (!errors.empty()) return report(context, errors);
 
     Simulation simulation(std::move(loaded.world), context.project, loaded.settings, 1,

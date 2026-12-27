@@ -20,7 +20,7 @@ layout(location = 7) flat out vec3 out_middle;
 #endif
 
 void main() {
-    const Instance instance = instances[visible[gl_InstanceIndex]];
+    const Instance instance = read_instance(visible[gl_InstanceIndex]);
     const Vertex vertex = read_vertex(instance, gl_VertexIndex);
     vec3 position = (instance.world * vec4(vertex.position_u.xyz, 1.0)).xyz;
     vec3 normal = normalize(mat3(instance.world) * vertex.normal_v.xyz);

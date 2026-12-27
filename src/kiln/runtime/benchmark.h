@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include <ostream>
 #include <string>
 
 #include "kiln/core/json.h"
@@ -14,6 +15,9 @@ struct BenchmarkOptions {
     uint32_t width = 0;
     uint32_t height = 0;
     uint32_t frames = 300;
+    // Gets one line of comma-separated numbers for each frame, also for those of the warm-up. Null
+    // if nobody wants them.
+    std::ostream* timeline = nullptr;
 };
 
 // Plays a game without a window, one tick for each frame, and measures what the frames cost.

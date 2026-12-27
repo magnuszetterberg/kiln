@@ -9,6 +9,7 @@
 #include "shaders/cloud_shade.comp.h"
 #include "shaders/clouds.comp.h"
 #include "shaders/cull.comp.h"
+#include "shaders/cull_copies.comp.h"
 #include "shaders/deform.comp.h"
 #include "shaders/exposure.comp.h"
 #include "shaders/fullscreen.vert.h"
@@ -18,6 +19,7 @@
 #include "shaders/gbuffer_rich.frag.h"
 #include "shaders/gbuffer_rich_cutout.frag.h"
 #include "shaders/glass_back.frag.h"
+#include "shaders/grow_copies.comp.h"
 #include "shaders/lens_blur.comp.h"
 #include "shaders/lens_combine.comp.h"
 #include "shaders/lens_motion.comp.h"
@@ -163,6 +165,13 @@ ShaderCode particle_frag() {
 }
 ShaderCode cull_comp() {
     return {"cull.comp", k_cull_comp, sizeof(k_cull_comp)};
+}
+
+ShaderCode cull_copies_comp() {
+    return {"cull_copies.comp", k_cull_copies_comp, sizeof(k_cull_copies_comp)};
+}
+ShaderCode grow_copies_comp() {
+    return {"grow_copies.comp", k_grow_copies_comp, sizeof(k_grow_copies_comp)};
 }
 
 ShaderCode pyramid_comp() {

@@ -5,8 +5,9 @@
 
 namespace kiln {
 
-FilmRecorder::FilmRecorder(const std::filesystem::path& root, const std::filesystem::path& file)
-    : assets_(root), file_(file, std::ios::binary) {}
+FilmRecorder::FilmRecorder(const std::filesystem::path& root, const ProjectSettings& settings,
+                           const std::filesystem::path& file)
+    : assets_(root), file_(file, std::ios::binary), statistics_(settings) {}
 
 Result<std::unique_ptr<FilmRecorder>> FilmRecorder::create(const std::filesystem::path& root,
                                                            const ProjectSettings& settings,
@@ -16,7 +17,7 @@ Result<std::unique_ptr<FilmRecorder>> FilmRecorder::create(const std::filesystem
     if (width % 2 != 0 || height % 2 != 0) {
         return Error{"a video needs an even width and height", "for example --size 1920x1080"};
     }
-    std::unique_ptr<FilmRecorder> film(new FilmRecorder(root, file));
+    std::unique_ptr<FilmRecorder> film(new FilmRecorder(root, settings, file));
     if (!film->file_) return Error{"cannot write " + file.string(), "check that its folder exists"};
     auto device = GpuDevice::create({gpu, false});
     if (!device.ok()) return device.error();
@@ -35,12 +36,17 @@ void FilmRecorder::add(const World& world, Ui& ui, Errors& errors) {
     RenderScene scene = extract_render_scene(world, assets_, ui, screen_, errors);
     if (!errors.empty()) return;
     scene.frame_seconds = frame_seconds_;
+    const std::chrono::duration<double, std::milli> passed =
+        std::chrono::steady_clock::now() - last_;
+    statistics_.apply(scene, ui, errors);
     renderer_->render(scene);
     meter_.add(ui, *renderer_, frame_seconds_);
+    statistics_.add(*device_, *renderer_, passed.count(), frame_seconds_);
     const Result<Image> image = renderer_->capture("final");
     if (!image.ok()) return errors.push_back(image.error());
     file_ << "FRAME\n" << to_yuv420(image.value());
     if (!file_) errors.push_back({"cannot write the video", "check that there is enough space"});
+    last_ = std::chrono::steady_clock::now();
 }
 
 std::string to_yuv420(const Image& image) {

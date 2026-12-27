@@ -212,6 +212,21 @@ struct GpuDevice::Impl {
     nvrhi::vulkan::DeviceHandle vulkan_rhi;
     nvrhi::DeviceHandle rhi;  // vulkan_rhi, or a validation layer around it
     GpuInfo info;
+    bool knows_memory = false;
+
+    VkPhysicalDeviceMemoryBudgetPropertiesEXT memory_budget(
+        VkPhysicalDeviceMemoryProperties& properties) {
+        VkPhysicalDeviceMemoryBudgetPropertiesEXT budget{};
+        budget.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT;
+        VkPhysicalDeviceMemoryProperties2 memory{};
+        memory.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2;
+        memory.pNext = &budget;
+        proc<PFN_vkGetPhysicalDeviceMemoryProperties2>("vkGetPhysicalDeviceMemoryProperties2")(
+            physical, &memory);
+        properties = memory.memoryProperties;
+        budget.pNext = nullptr;
+        return budget;
+    }
 };
 
 std::optional<Error> GpuDevice::Impl::create_instance(const GpuDeviceOptions& options) {
@@ -369,6 +384,8 @@ std::optional<Error> GpuDevice::Impl::create_device(const GpuDeviceOptions& opti
 
     std::vector<const char*> extensions;
     if (info.mesh_shaders) extensions.push_back(VK_EXT_MESH_SHADER_EXTENSION_NAME);
+    knows_memory = has_extension(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
+    if (knows_memory) extensions.push_back(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
     if (!options.window_extensions.empty()) {
         if (!has_extension(VK_KHR_SWAPCHAIN_EXTENSION_NAME)) {
             return Error{info.name + " cannot draw into a window", "choose another device"};
@@ -431,6 +448,32 @@ const GpuInfo& GpuDevice::info() const {
 VulkanHandles GpuDevice::vulkan() const {
     return {impl_->get_instance_proc, impl_->instance,     impl_->physical,  impl_->device,
             impl_->vulkan_queue,      impl_->queue_family, impl_->vulkan_rhi};
+}
+
+namespace {
+
+uint64_t sum_of_heaps(const VkPhysicalDeviceMemoryProperties& memory, const VkDeviceSize* sizes) {
+    uint64_t sum = 0;
+    for (uint32_t i = 0; i < memory.memoryHeapCount; ++i) {
+        if ((memory.memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) != 0) sum += sizes[i];
+    }
+    return sum;
+}
+
+}  // namespace
+
+uint64_t GpuDevice::used_memory() const {
+    if (!impl_->knows_memory) return 0;
+    VkPhysicalDeviceMemoryProperties memory{};
+    const VkPhysicalDeviceMemoryBudgetPropertiesEXT budget = impl_->memory_budget(memory);
+    return sum_of_heaps(memory, budget.heapUsage);
+}
+
+uint64_t GpuDevice::memory_budget() const {
+    if (!impl_->knows_memory) return 0;
+    VkPhysicalDeviceMemoryProperties memory{};
+    const VkPhysicalDeviceMemoryBudgetPropertiesEXT budget = impl_->memory_budget(memory);
+    return sum_of_heaps(memory, budget.heapBudget);
 }
 
 namespace {

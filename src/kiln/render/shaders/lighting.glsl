@@ -81,4 +81,9 @@ void main() {
     out_radiance = vec4((lit.diffuse + lit.specular) * fog.a + fog.rgb +
                             shafts_before(distance(position, frame.camera_position.xyz)),
                         fog.a);
+    if (is_below_clouds(position)) {
+        const float clear = behind_clouds(vec3(1.0), gl_FragCoord.xy).r -
+                            behind_clouds(vec3(0.0), gl_FragCoord.xy).r;
+        out_radiance = vec4(behind_clouds(out_radiance.rgb, gl_FragCoord.xy), fog.a * clear);
+    }
 }

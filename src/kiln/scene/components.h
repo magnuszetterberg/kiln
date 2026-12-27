@@ -90,6 +90,19 @@ struct Mesh {
     bool decals = true;
 };
 
+struct GroundCover {
+    std::string source;
+    std::string material;
+    float density = 4.0f;
+    float distance = 60.0f;
+    float min_size = 0.8f;
+    float max_size = 1.2f;
+    int layer = 0;
+    float max_slope = 40.0f;
+    bool casts_shadows = false;
+    int seed = 0;
+};
+
 struct Animator {
     std::string animation;
     float speed = 1.0f;
@@ -206,6 +219,7 @@ struct Atmosphere {
     float wind = 10.0f;
     float wind_direction = 0.0f;
     float shadow_distance = 100.0f;
+    float air_before_land = 0.0f;
 };
 
 // A box in which light bounces between surfaces.

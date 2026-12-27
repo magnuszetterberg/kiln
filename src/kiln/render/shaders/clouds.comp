@@ -22,17 +22,27 @@ void main() {
     if (any(greaterThanEqual(texel, imageSize(result)))) return;
     const ivec2 last = textureSize(depth_buffer, 0) - 1;
     bool sky = false;
+    // From above, clouds are in front of the land.
+    const bool above = frame.camera_position.y > frame.clouds.y + frame.clouds.z;
+    float least = 0.0;  // depth of what is farthest
     const bool hidden = is_out_of_sight(float(texel.x) / float(imageSize(result).x));
     // One pixel around too, because the picture blends what is next to each other.
     for (int i = 0; i < 16 && !sky && !hidden; ++i) {
         const ivec2 pixel = clamp(texel * 2 + ivec2(i & 3, i >> 2) - 1, ivec2(0), last);
-        sky = texelFetch(depth_buffer, pixel, 0).r == 0.0;
+        const float depth = texelFetch(depth_buffer, pixel, 0).r;
+        sky = depth == 0.0;
+        least = i == 0 ? depth : min(least, depth);
     }
     vec4 clouds = vec4(0.0, 0.0, 0.0, 1.0);
     float away = 0.0;
-    if (sky) {
-        const vec3 direction = normalize(toward_pixel(vec2(texel * 2 + 1)));
-        clouds = clouds_toward(direction, 44, gradient_noise(vec2(texel)), away);
+    if (sky || (above && !hidden)) {
+        const vec3 toward = toward_pixel(vec2(texel * 2 + 1));
+        const float farthest =
+            sky ? 1e9
+                : length(toward) * 0.001 /
+                      (least * frame.depth_to_distance.x + frame.depth_to_distance.y);
+        clouds = clouds_toward(normalize(toward), farthest, 2.0 / frame.camera_up_pixel_scale.w, 44,
+                               gradient_noise(vec2(texel)), away);
     }
     // The sun and the stars behind very thin ones do not move with them.
     imageStore(cloud_distance, texel, vec4(clouds.a < 0.95 ? away * 0.001 : 0.0));

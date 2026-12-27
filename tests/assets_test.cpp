@@ -9,7 +9,9 @@
 #include <functional>
 #include <map>
 #include <numbers>
+#include <set>
 #include <string>
+#include <thread>
 #include <utility>
 
 #include "kiln/assets/asset_cache.h"
@@ -186,6 +188,69 @@ TEST_CASE("the asset cache reloads changed files and survives broken ones") {
 
     CHECK(errors.empty());
     CHECK(assets.model("missing.glb", "", errors) == nullptr);
+    CHECK(errors.size() == 1);
+}
+
+TEST_CASE("files load in the background, and what is not used anymore goes") {
+    const TempFolder folder;
+    const auto write = [&](const std::string& name, const std::string& data_name) {
+        REQUIRE_FALSE(
+            kiln::write_file(folder.path / name, kiln::read_file(kData / data_name).value()));
+    };
+    write("a.glb", "lamp.glb");
+    write("b.fbx", "maya_cube.fbx");
+    kiln::AssetCache assets(folder.path);
+    kiln::Errors errors;
+
+    // Those who wait get everything in the second round.
+    assets.start();
+    CHECK(assets.model("a.glb", "", errors) == nullptr);
+    CHECK(assets.finish());
+    assets.start();
+    CHECK(assets.model("a.glb", "", errors) != nullptr);
+    CHECK_FALSE(assets.finish());
+
+    // A file can be there when it is asked for again in the same round.
+    write("c.glb", "lamp.glb");
+    assets.start();
+    CHECK(assets.model("c.glb", "", errors) == nullptr);
+    std::this_thread::sleep_for(std::chrono::milliseconds(500));
+    CHECK(assets.model("c.glb", "", errors) != nullptr);
+    CHECK(assets.finish());
+
+    // Those who do not wait get it in one of the next frames.
+    assets.set_waits(false);
+    const auto frame = [&](const std::string& path) {
+        assets.start();
+        const bool found = assets.model(path, "", errors) != nullptr;
+        CHECK_FALSE(assets.finish());
+        return found;
+    };
+    CHECK_FALSE(frame("b.fbx"));
+    const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(20);
+    while (!frame("b.fbx") && std::chrono::steady_clock::now() < until) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    CHECK(errors.empty());
+    CHECK(assets.meshes().size() == 5);
+
+    // Only what is in use stays when there is no room for more.
+    assets.set_kept({0, std::chrono::milliseconds(50)});
+    std::this_thread::sleep_for(std::chrono::milliseconds(60));
+    CHECK(frame("b.fbx"));
+    CHECK(assets.meshes().size() == 1);
+    assets.set_waits(true);
+    CHECK(assets.model("a.glb", "", errors) != nullptr);
+    CHECK(assets.meshes().size() == 3);
+
+    // A file that is missing is reported in every frame, and not only once.
+    assets.set_waits(false);
+    for (int i = 0; i < 50; ++i) {
+        frame("missing.glb");
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    errors.clear();
+    frame("missing.glb");
     CHECK(errors.size() == 1);
 }
 
@@ -568,24 +633,118 @@ TEST_CASE("validation finds wrong files with copies, and copies that would have 
     CHECK(validate(R"({"copies": []})", R"("collider": {}, "rigid_body": {}, )").size() == 1);
 }
 
-TEST_CASE("places that are close together are next to each other") {
-    std::vector<glm::mat4> places;
-    for (int i = 0; i < 4096; ++i) {
+TEST_CASE("copies are the same however their file is written") {
+    const TempFolder folder;
+    const auto load = [&](const std::string& text) {
+        REQUIRE_FALSE(kiln::write_file(folder.path / "a.copies.json", text));
+        kiln::Errors errors;
+        const std::vector<kiln::Copy> copies =
+            kiln::load_copies(folder.path / "a.copies.json", errors);
+        return errors.empty() ? copies : std::vector<kiln::Copy>();
+    };
+    // The last one has an escaped name, which only the general reader knows.
+    for (const char* text :
+         {R"({"copies":[[1,-2.5,3e1],[0,0,0.125,45,2]]})",
+          "{ \"copies\": [\n [1, -2.5, 30.0],\r\n\t[0, -0, 0.125, 45, 2.0] ] }\n",
+          R"({"c\u006fpies": [[1, -2.5, 30], [0, 0, 0.125, 45, 2]]})"}) {
+        CAPTURE(text);
+        const std::vector<kiln::Copy> copies = load(text);
+        REQUIRE(copies.size() == 2);
+        CHECK(copies[0].position == glm::vec3(1.0f, -2.5f, 30.0f));
+        CHECK(copies[0].size == 1.0f);
+        CHECK(copies[1].turn == 45.0f);
+        CHECK(copies[1].size == 2.0f);
+    }
+    for (const char* text : {R"({"copies": [[1, 2, 3],]})", R"({"copies": [[1, 2, 03]]})",
+                             R"({"copies": [[1, 2, .5]]})", R"({"copies": [[1, 2, 3.]]})",
+                             R"({"copies": [[1, 2, 3]]} x)", R"({"copies": [[1, 2, 3])",
+                             R"({"copies": [[1, 2, inf]]})", R"({"copies": [[1 2, 3, 4]]})"}) {
+        CAPTURE(text);
+        CHECK(load(text).empty());
+    }
+}
+
+TEST_CASE("copies are packed into 16 bytes, and come out as they were") {
+    for (const kiln::Copy& copy : {kiln::Copy{{1.5f, -2.0f, 4000.25f}, 90.0f, 1.0f},
+                                   kiln::Copy{{0.0f, 0.0f, 0.0f}, -90.0f, 0.37f},
+                                   kiln::Copy{{0.0f, 0.0f, 0.0f}, 719.999f, 25.0f}}) {
+        const kiln::Copy found = kiln::PackedCopy(copy).unpack();
+        CHECK(found.position == copy.position);
+        CHECK(found.size == doctest::Approx(copy.size).epsilon(0.001));
+        const float turned = std::remainder(found.turn - copy.turn, 360.0f);
+        CHECK(std::abs(turned) < 0.006f);
+    }
+}
+
+TEST_CASE("copies are split into tiles that are close together, and into even layers") {
+    using kiln::CopyTiles;
+    std::vector<kiln::Copy> copies;
+    for (int i = 0; i < 128 * 128; ++i) {
         // Every place in a square, in an order that jumps around.
-        const int at = i * 1571 % 4096;
-        places.push_back(glm::translate(glm::mat4(1.0f), glm::vec3(at % 64, 0, at / 64)));
+        const int at = i * 1571 % (128 * 128);
+        copies.push_back({glm::vec3(at % 128, 0, at / 128)});
     }
-    kiln::sort_by_place(places);
-    REQUIRE(places.size() == 4096);
-    for (size_t first = 0; first < places.size(); first += 64) {
-        glm::vec3 low(INFINITY);
-        glm::vec3 high(-INFINITY);
-        for (size_t i = first; i < first + 64; ++i) {
-            low = glm::min(low, glm::vec3(places[i][3]));
-            high = glm::max(high, glm::vec3(places[i][3]));
+    const CopyTiles tiles(copies);
+    CHECK(tiles.count() == copies.size());
+    std::set<std::pair<float, float>> found;
+    tiles.for_each(
+        [&](const kiln::Copy& copy) { found.insert({copy.position.x, copy.position.z}); });
+    CHECK(found.size() == copies.size());
+
+    REQUIRE(tiles.layers().size() == 4);
+    float before = 0.0f;
+    float spacing = 8.0f;
+    for (const CopyTiles::Layer& layer : tiles.layers()) {
+        CHECK(layer.from == before);
+        CHECK(layer.first_copy % CopyTiles::kPerPage == 0);
+        before = layer.to;
+        // As many in each quarter of the square.
+        int in_quarter = 0;
+        uint32_t clusters = 0;
+        const auto enter = [](const CopyTiles::Node&, int&) { return true; };
+        const auto look_at = [&](uint32_t index, const CopyTiles::Node& node, int) {
+            ++clusters;
+            CHECK(node.box.high.x - node.box.low.x <= 16.0f * spacing);
+            const CopyTiles::Cluster cluster = tiles.cluster(layer, index);
+            for (uint32_t i = cluster.first; i < cluster.first + cluster.count; ++i) {
+                const glm::vec3 position = tiles.copies()[i].position;
+                CHECK(position.x >= node.box.low.x);
+                CHECK(position.z <= node.box.high.z);
+                in_quarter += position.x < 64 && position.z < 64 ? 1 : 0;
+            }
+        };
+        tiles.visit(layer, CopyTiles::Part::kCluster, 0, enter, look_at);
+        CHECK(clusters == layer.cluster_count);
+        const float share = (layer.to - layer.from) * static_cast<float>(copies.size());
+        CHECK(static_cast<float>(in_quarter) == doctest::Approx(share / 4).epsilon(0.05));
+        spacing = std::max(spacing / 2, 1.0f);
+    }
+    CHECK(before == 1.0f);
+    CHECK(CopyTiles({{glm::vec3(1.0f)}}).layers().size() == 1);
+    CHECK(CopyTiles({}).count() == 0);
+}
+
+TEST_CASE("far away, fewer copies cover as much of the picture") {
+    using kiln::Thinning;
+    CHECK(Thinning::growth(Thinning::limit(100.0f, 0.0f)) == 1.0f);
+    CHECK(Thinning::fade(Thinning::limit(50.0f, 100.0f), 1.0f) == 1.0f);
+    float last = 1.0f;
+    for (const float distance : {100.0f, 105.0f, 130.0f, 200.0f, 400.0f, 800.0f}) {
+        CAPTURE(distance);
+        const float limit = Thinning::limit(distance, 100.0f);
+        const float growth = Thinning::growth(limit);
+        double area = 0.0;
+        for (int i = 0; i < 10000; ++i) {
+            const float rank = (static_cast<float>(i) + 0.5f) / 10000.0f;
+            area += std::pow(growth * Thinning::fade(limit, rank), 2.0f);
         }
-        CHECK(glm::distance(low, high) < 16.0f);
+        CHECK(area / 10000.0 == doctest::Approx(1.0).epsilon(0.01));
+        CHECK(growth >= last);
+        // They look as large as at the first distance, or a little smaller.
+        CHECK(growth <= distance / 100.0f * 1.01f);
+        last = growth;
     }
+    CHECK(Thinning::growth(Thinning::limit(1e9f, 100.0f)) == doctest::Approx(last));
 }
 
 TEST_CASE("the picture has copies at their places, but nothing hidden, too far, or turned off") {
@@ -617,10 +776,10 @@ TEST_CASE("the picture has copies at their places, but nothing hidden, too far, 
     REQUIRE(scene.copies.size() == 1);
     const kiln::RenderScene::CopiedMesh& trees = scene.copies[0];
     std::vector<glm::mat4> shown;
-    for (const glm::mat4& place : *trees.places) {
-        const glm::mat4 tree = trees.world * place;
+    trees.places->for_each([&](const kiln::Copy& copy) {
+        const glm::mat4 tree = trees.world * copy.matrix();
         if (trees.in_range(tree[3], scene.camera_world[3])) shown.push_back(tree);
-    }
+    });
     REQUIRE(shown.size() == 1);
     CHECK(shown[0][3] == glm::vec4(0, 1, -5, 1));
     CHECK(glm::length(shown[0][0]) == doctest::Approx(2.0f));
@@ -680,6 +839,76 @@ TEST_CASE("a split picture has different things and another camera on the left")
     seen(R"(, "compare": {"left_camera": "both"})");
     REQUIRE(errors.size() == 1);
     CHECK(errors[0].message.find("both") != std::string::npos);
+}
+
+TEST_CASE("what grows on a landscape stands on it, only where it should, and in its tile") {
+    auto land = std::make_shared<kiln::Terrain>();
+    land->points = 129;
+    land->size = {256, 40, 256};
+    // Flat on the left, and a steep slope on the right.
+    for (uint32_t z = 0; z < land->points; ++z) {
+        for (uint32_t x = 0; x < land->points; ++x) {
+            const uint32_t up = x > 64 ? (x - 64) * 1000 : 0;
+            land->heights.push_back(static_cast<uint16_t>(1000 + up + z % 2 * 100));
+        }
+    }
+    kiln::measure_patches(*land);
+    // Only the half with a small Z.
+    kiln::CoverMask mask{2, 64, {}};
+    for (uint32_t i = 0; i < 128; ++i) mask.pixels.push_back(i < 64 ? 255 : 0);
+
+    kiln::CoverSettings settings{2.0f, 0.5f, 1.5f, 90.0f, 3};
+    const auto look = [&](const kiln::CopyTiles& tiles) {
+        size_t count = 0;
+        bool is_good = true;
+        float smallest = 9.0f;
+        float largest = 0.0f;
+        glm::vec3 low(INFINITY);
+        glm::vec3 high(-INFINITY);
+        for (const kiln::CopyTiles::Layer& layer : tiles.layers()) {
+            const auto enter = [](const kiln::CopyTiles::Node&, int&) { return true; };
+            tiles.visit(
+                layer, kiln::CopyTiles::Part::kCluster, 0, enter,
+                [&](uint32_t number, const kiln::CopyTiles::Node& node, int) {
+                    const auto cluster = tiles.cluster(layer, number);
+                    for (uint32_t i = 0; i < cluster.count; ++i) {
+                        const kiln::Copy copy = tiles.copy(cluster.first + i);
+                        if (copy.size == 0.0f) continue;
+                        ++count;
+                        const glm::vec3 more(0.001f);
+                        is_good &=
+                            glm::all(glm::greaterThanEqual(copy.position, node.box.low - more)) &&
+                            glm::all(glm::lessThanEqual(copy.position, node.box.high + more));
+                        smallest = std::min(smallest, copy.size);
+                        largest = std::max(largest, copy.size);
+                        low = glm::min(low, copy.position);
+                        high = glm::max(high, copy.position);
+                    }
+                });
+        }
+        CHECK(is_good);
+        CHECK(smallest >= 0.5f);
+        CHECK(smallest < 0.52f);
+        CHECK(largest <= 1.5f);
+        CHECK(largest > 1.48f);
+        CHECK(low.x < -127.0f);
+        CHECK(low.z < -127.0f);
+        return std::pair(static_cast<double>(count), high);
+    };
+    const kiln::Result<kiln::CopyTiles> everywhere = kiln::CopyTiles::grow(land, {}, settings);
+    REQUIRE(everywhere.ok());
+    CHECK(look(everywhere.value()).first == doctest::Approx(2.0 * 256 * 256).epsilon(0.02));
+    const auto half = look(kiln::CopyTiles::grow(land, mask, settings).value());
+    CHECK(half.first == doctest::Approx(256.0 * 256).epsilon(0.05));
+    CHECK(half.second.z < 6.0f);
+    settings.max_slope = 10.0f;
+    const auto flat = look(kiln::CopyTiles::grow(land, {}, settings).value());
+    CHECK(flat.first == doctest::Approx(256.0 * 256).epsilon(0.05));
+    CHECK(flat.second.x < 4.0f);
+
+    settings.density = 1000.0f;
+    land->size = {16000, 40, 16000};
+    CHECK_FALSE(kiln::CopyTiles::grow(land, {}, settings).ok());
 }
 
 TEST_CASE("the patches of a landscape cover it once, with fewer points far away") {

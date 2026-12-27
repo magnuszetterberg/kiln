@@ -1,4 +1,5 @@
 // Meshes and where they are, for vertex shaders. Must match the structs in renderer.cpp.
+#include "copies.glsl"
 struct Vertex {
     vec4 position_u;
     vec4 normal_v;
@@ -15,6 +16,18 @@ struct Instance {
 };
 layout(set = 0, binding = 0, std430) readonly buffer Vertices { Vertex vertices[]; };
 layout(set = 0, binding = 1, std430) readonly buffer Instances { Instance instances[]; };
+
+// What to draw: an instance, and 0, or a copy. For a copy, the second number has the number of its
+// field plus 1 in the lower half, and how much it is enlarged as a half float in the upper one.
+Instance read_instance(uvec2 entry) {
+    if (entry.y == 0) return instances[entry.x];
+    const CopyField field = copy_fields[(entry.y & 0xFFFF) - 1];
+    const PackedCopy copy = packed_copies[entry.x];
+    const mat4 world =
+        field.world * packed_copy_matrix(copy, packed_copy_size(copy) * unpackHalf2x16(entry.y).y);
+    return Instance(world, world, uvec4(field.material.xyz, 0));
+}
+
 // Landscapes, one after the other. Each starts with the number of its points along each side, and its
 // size in meters. Then follow the heights, two in each number.
 layout(set = 0, binding = 7, std430) readonly buffer Heights { uint heights[]; };

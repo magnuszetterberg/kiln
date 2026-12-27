@@ -14,6 +14,7 @@
 #include "kiln/ros/node.h"
 #include "kiln/runtime/debug_overlay.h"
 #include "kiln/runtime/session.h"
+#include "kiln/runtime/statistics.h"
 #include "kiln/runtime/work_meter.h"
 
 namespace kiln {
@@ -58,6 +59,7 @@ void run_in_window(Simulation& simulation, const ProjectSettings& settings,
     }
 
     AssetCache assets(root, AssetCache::kRealTime);
+    std::string loaded_scene;  // that nothing is missing in
     DebugOverlay overlay;
     DebugOverlay::Times times;
     const auto milliseconds_since = [](Clock::time_point start) {
@@ -65,6 +67,7 @@ void run_in_window(Simulation& simulation, const ProjectSettings& settings,
     };
     std::unique_ptr<Renderer> renderer;
     WorkMeter meter;
+    Statistics statistics(settings);
     Window::Size rendered_size;
     const Seconds tick_length(1.0 / settings.tick_rate);
     // After a long pause, such as the window being dragged, the game slows down instead of jumping.
@@ -144,6 +147,9 @@ void run_in_window(Simulation& simulation, const ProjectSettings& settings,
         const Clock::time_point collecting = Clock::now();
         const PictureArea picture = picture_area(size.width, size.height, settings.picture_aspect);
         simulation.input().set_screen_corner(picture.corner);
+        // A new scene begins complete. After that, nothing waits for files.
+        assets.set_waits(simulation.scene() != loaded_scene);
+        loaded_scene = simulation.scene();
         RenderScene scene =
             extract_render_scene(simulation.world(), assets, simulation.ui(), picture.size, errors);
         scene.frame_seconds = std::clamp(passed, 1.0f / 500.0f, 1.0f / 20.0f);
@@ -166,8 +172,10 @@ void run_in_window(Simulation& simulation, const ProjectSettings& settings,
             overlay.apply(
                 scene, simulation.ui(), passed, times, [&] { return renderer->timings(); }, errors);
         }
+        statistics.apply(scene, simulation.ui(), errors);
         renderer->render(scene);
         meter.add(simulation.ui(), *renderer, passed);
+        statistics.add(*device.value(), *renderer, times.simulate + times.collect, passed);
         times.render = milliseconds_since(drawing);
         if (auto error = presenter.value()->present(renderer->final_image())) {
             errors.push_back(*error);

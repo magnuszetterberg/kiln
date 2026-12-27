@@ -18,6 +18,8 @@ namespace kiln {
 
 // Everything the renderer needs from one frame of the world.
 struct RenderScene {
+    // Whether large images may appear with less detail at first, so that no frame takes long.
+    bool streams = false;
     struct Instance {
         glm::mat4 world{1.0f};
         uint32_t mesh = 0;      // index into builtin_meshes(), continuing into meshes
@@ -34,7 +36,7 @@ struct RenderScene {
     // A mesh at many places that stand still.
     struct CopiedMesh {
         glm::mat4 world{1.0f};
-        std::shared_ptr<const std::vector<glm::mat4>> places;  // relative to world
+        std::shared_ptr<const CopyTiles> places;  // relative to world
         uint32_t mesh = 0;
         uint32_t material = 0;
         bool casts_shadows = true;
@@ -73,6 +75,7 @@ struct RenderScene {
         glm::vec3 center{0.0f};
         glm::vec3 size{1.0f};
         float spacing = 1.0f;
+        bool operator==(const ProbeVolume&) const = default;
     };
 
     // Projects a material along -Z onto what is in a box.

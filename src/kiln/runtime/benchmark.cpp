@@ -7,6 +7,7 @@
 #include <map>
 #include <vector>
 
+#include "kiln/platform/memory.h"
 #include "kiln/render/renderer.h"
 
 namespace kiln {
@@ -72,6 +73,42 @@ private:
     std::vector<double> values_;
 };
 
+// Times are in milliseconds, and memory is in megabytes.
+class Timeline {
+public:
+    explicit Timeline(std::ostream* out) : out_(out) {}
+
+    void add(uint32_t frame, const std::vector<std::pair<const char*, double>>& numbers,
+             const std::vector<PassTiming>& passes) {
+        if (out_ == nullptr) return;
+        if (frame == 0) {
+            *out_ << "frame";
+            for (const auto& [name, number] : numbers) *out_ << ',' << name;
+            for (const PassTiming& pass : passes) *out_ << ",gpu " << pass.pass;
+            for (const PassTiming& pass : passes) *out_ << ",cpu " << pass.pass;
+            *out_ << '\n';
+        }
+        *out_ << frame;
+        for (const auto& [name, number] : numbers) write(number);
+        for (const PassTiming& pass : passes) write(static_cast<double>(pass.gpu_ms));
+        for (const PassTiming& pass : passes) write(static_cast<double>(pass.cpu_ms));
+        *out_ << '\n';
+    }
+
+private:
+    void write(double number) {
+        char text[32];
+        std::snprintf(text, sizeof(text), ",%.3f", number);
+        *out_ << text;
+    }
+
+    std::ostream* out_;
+};
+
+double megabytes(uint64_t bytes) {
+    return static_cast<double>(bytes) / (1024.0 * 1024.0);
+}
+
 }  // namespace
 
 Json run_benchmark(Simulation& simulation, const ProjectSettings& settings,
@@ -88,6 +125,8 @@ Json run_benchmark(Simulation& simulation, const ProjectSettings& settings,
     if (!renderer.ok()) return fail(renderer.error());
 
     AssetCache assets(root, AssetCache::kRealTime);
+    std::string loaded_scene;
+    Timeline timeline(options.timeline);
     Samples simulate;
     Samples collect;
     Samples render;
@@ -104,6 +143,9 @@ Json run_benchmark(Simulation& simulation, const ProjectSettings& settings,
         simulation.step(errors);
         const double simulated = watch.lap();
         if (!errors.empty()) return {};
+        // As in a window.
+        assets.set_waits(simulation.scene() != loaded_scene);
+        loaded_scene = simulation.scene();
         const RenderScene scene =
             extract_render_scene(simulation.world(), assets, simulation.ui(), screen, errors);
         const double collected = watch.lap();
@@ -113,19 +155,34 @@ Json run_benchmark(Simulation& simulation, const ProjectSettings& settings,
         simulation.take_log();
         // Waits for the GPU, so the next frame finds it idle.
         const std::vector<PassTiming> timings = renderer.value()->timings();
+        const double shown = static_cast<double>(renderer.value()->shown_triangles());
+        double total = 0.0;
+        for (const PassTiming& timing : timings) total += static_cast<double>(timing.gpu_ms);
+        if (options.timeline != nullptr) {
+            timeline.add(frame,
+                         {{"simulate", simulated},
+                          {"collect", collected},
+                          {"render", rendered},
+                          {"cpu", simulated + collected + rendered},
+                          {"gpu", total},
+                          {"triangles", shown},
+                          {"loading", static_cast<double>(assets.missing())},
+                          {"entities", static_cast<double>(simulation.world().entities().size())},
+                          {"memory", megabytes(used_memory())},
+                          {"gpu_memory", megabytes(device.value()->used_memory())}},
+                         timings);
+        }
         if (frame < kWarmUp) continue;
         simulate.add(simulated);
         collect.add(collected);
         render.add(rendered);
         cpu.add(simulated + collected + rendered);
-        triangles.add(static_cast<double>(renderer.value()->shown_triangles()));
-        double total = 0.0;
+        triangles.add(shown);
         for (const PassTiming& timing : timings) {
             const auto [entry, added] = passes.try_emplace(timing.pass);
             if (added) order.push_back(timing.pass);
             entry->second.first.add(static_cast<double>(timing.cpu_ms));
             entry->second.second.add(static_cast<double>(timing.gpu_ms));
-            total += static_cast<double>(timing.gpu_ms);
         }
         gpu.add(total);
     }

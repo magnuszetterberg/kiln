@@ -412,15 +412,18 @@ const std::vector<Command>& commands() {
          0, SIZE_MAX, run_send},
         {"benchmark",
          "kiln benchmark [scene] [--frames <n>] [--input <file>] [--size <WxH>] [--gpu <name>] "
-         "[--budget <ms>] [--baseline <file>] [--threshold <percent>]",
+         "[--budget <ms>] [--baseline <file>] [--threshold <percent>] [--timeline <file.csv>]",
          "Play a scene without a window and measure the milliseconds that its frames cost, by "
          "default over 300 frames. Fails if the slowest 5% are over --budget, on the CPU or the "
          "GPU. --baseline keeps the first result in a file, and fails if later ones are slower by "
-         "more than --threshold, which is 25 by default",
+         "more than --threshold, which is 25 by default. --timeline writes a line for every frame, "
+         "from "
+         "the very first, with its times, triangles, and memory, to find single slow frames",
          0,
          1,
          run_benchmark_command,
-         {"--frames", "--input", "--size", "--gpu", "--budget", "--baseline", "--threshold"}},
+         {"--frames", "--input", "--size", "--gpu", "--budget", "--baseline", "--threshold",
+          "--timeline"}},
         {"test", "kiln test [name]",
          "Run the test_* functions in every .test.lua file, or only those whose name contains the "
          "given text",

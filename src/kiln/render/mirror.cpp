@@ -26,7 +26,8 @@ LiveMirror::LiveMirror(nvrhi::IDevice* device, nvrhi::IBindingLayout* material_i
                        Item::StructuredBuffer_SRV(1),   Item::StructuredBuffer_SRV(2),
                        Item::StructuredBuffer_SRV(3),   Item::Texture_SRV(4),
                        Item::StructuredBuffer_SRV(5),   Item::StructuredBuffer_SRV(6),
-                       Item::StructuredBuffer_SRV(7)};
+                       Item::StructuredBuffer_SRV(7),   Item::StructuredBuffer_SRV(40),
+                       Item::StructuredBuffer_SRV(41)};
     for (uint32_t slot = 8; slot <= 13; ++slot) layout.bindings.push_back(Item::Texture_SRV(slot));
     layout.bindings.push_back(Item::Texture_SRV(22));
     layout.bindings.push_back(Item::Texture_SRV(29));
@@ -48,6 +49,11 @@ LiveMirror::LiveMirror(nvrhi::IDevice* device, nvrhi::IBindingLayout* material_i
                     {Item::VolatileConstantBuffer(0), Item::PushConstants(1, sizeof(uint32_t)),
                      Item::Texture_SRV(0), Item::Texture_SRV(1), Item::Texture_SRV(8),
                      Item::Sampler(2), Item::Texture_UAV(0)});
+}
+
+bool LiveMirror::sees(const RenderScene::MirrorPlace& place, const Sphere& sphere, float largest) {
+    const float away = glm::distance(sphere.center, place.position) - sphere.radius;
+    return away * kSmallest <= largest;
 }
 
 bool LiveMirror::update(const std::optional<RenderScene::MirrorPlace>& place) {
@@ -113,6 +119,8 @@ void LiveMirror::bind(const ProbeField& probes, const ProbeField::Resources& r) 
                      Item::StructuredBuffer_SRV(5, r.shadow_views),
                      Item::StructuredBuffer_SRV(6, r.visible),
                      Item::StructuredBuffer_SRV(7, r.heights),
+                     Item::StructuredBuffer_SRV(40, r.copies),
+                     Item::StructuredBuffer_SRV(41, r.copied_meshes),
                      Item::Texture_SRV(8, r.sky_background),
                      Item::Texture_SRV(9, r.sky_reflection),
                      Item::Texture_SRV(10, r.sky_diffuse),

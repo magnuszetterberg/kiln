@@ -2142,22 +2142,22 @@ TEST_CASE_FIXTURE(Fixture, "copies look like single meshes, within their distanc
         scene.instances.push_back({world, mesh, 1});
     };
     const auto places = [](float height) {
-        std::vector<glm::mat4> all;
+        std::vector<kiln::Copy> all;
         for (int i = 0; i < 300; ++i) {
             const glm::vec3 place(static_cast<float>(i % 20) - 9.5f, height, -i / 20);
-            all.push_back(glm::scale(glm::translate(glm::mat4(1.0f), place * 0.8f),
-                                     glm::vec3(0.2f + 0.02f * static_cast<float>(i % 7))));
+            all.push_back({place * 0.8f, 0.0f, 0.2f + 0.02f * static_cast<float>(i % 7)});
         }
         return all;
     };
     const glm::mat4 turn = glm::rotate(glm::mat4(1.0f), 0.3f, glm::vec3(0, 1, 0));
     const glm::vec3 eye(scene.camera_world[3]);
     const auto compare = [&](float least, float most, float height) {
-        const std::vector<glm::mat4> all = places(height);
+        const std::vector<kiln::Copy> all = places(height);
         scene.instances = {{floor, kCube, 0}};
         scene.copies.clear();
         size_t shown = 0;
-        for (const glm::mat4& place : all) {
+        for (const kiln::Copy& copy : all) {
+            const glm::mat4 place = copy.matrix();
             const float away = glm::distance(glm::vec3((turn * place)[3]), eye);
             if (away < least || (most > 0.0f && away >= most)) continue;
             single(turn * place, kSphere);
@@ -2167,7 +2167,7 @@ TEST_CASE_FIXTURE(Fixture, "copies look like single meshes, within their distanc
         scene.instances = {{floor, kCube, 0}};
         kiln::RenderScene::CopiedMesh copies;
         copies.world = turn;
-        copies.places = std::make_shared<const std::vector<glm::mat4>>(all);
+        copies.places = std::make_shared<const kiln::CopyTiles>(all);
         copies.mesh = kSphere;
         copies.material = 1;
         copies.min_distance = least;
@@ -2189,13 +2189,207 @@ TEST_CASE_FIXTURE(Fixture, "copies look like single meshes, within their distanc
     CHECK(compare(100.0f, 200.0f, 0.5f) == 0);
 }
 
+TEST_CASE_FIXTURE(Fixture, "the GPU chooses the same copies as the CPU, also for shadows") {
+    scene.environment = glm::vec3(0.1f);
+    kiln::Light sun;
+    sun.intensity = 3.0f;
+    scene.lights.push_back({sun, glm::vec3(0), glm::normalize(glm::vec3(-0.5f, -1, -0.5f))});
+    std::vector<kiln::Copy> places;
+    for (int i = 0; i < 128 * 128; ++i) {
+        const float size = 0.2f + 0.02f * static_cast<float>(i % 7);
+        places.push_back(
+            {glm::vec3(i % 128 - 64, -1, i / 128 - 120) * 0.7f, static_cast<float>(i % 360), size});
+    }
+    const auto tiles = std::make_shared<const kiln::CopyTiles>(places);
+    // Two meshes that take turns, as with the simple version of a tree.
+    for (const uint32_t mesh : {kCube, kSphere}) {
+        kiln::RenderScene::CopiedMesh copies;
+        copies.places = tiles;
+        copies.mesh = mesh;
+        copies.world = glm::rotate(glm::mat4(1.0f), 0.3f, glm::vec3(0, 1, 0));
+        (mesh == kCube ? copies.max_distance : copies.min_distance) = 15.0f;
+        scene.copies.push_back(copies);
+    }
+    const auto put = [&](glm::vec3 place, glm::vec3 size) {
+        scene.instances.push_back(
+            {glm::scale(glm::translate(glm::mat4(1.0f), place), size), kCube, 0});
+    };
+    put({0, -1, -40}, {200, 0.1f, 200});
+    put({2, 0, -6}, {3, 4, 0.2f});
+    std::vector<kiln::FloatImage> expected;
+    std::vector<uint32_t> triangles;
+    for (const uint32_t from : {UINT32_MAX, 0u}) {
+        recreate({.antialiasing = true, .hidden_culling_from = from});
+        for (int frame = 0; frame < 16; ++frame) {
+            scene.camera_world[3] = glm::vec4(-2.0f + 0.2f * static_cast<float>(frame), 0.5f, 3, 1);
+            renderer->render(scene);
+            if (frame % 5 != 0) continue;
+            const auto image = kiln::to_float(renderer->capture("hdr").value()).value();
+            if (from != 0) {
+                expected.push_back(image);
+                continue;
+            }
+            size_t different = 0;
+            const kiln::FloatImage& other = expected[static_cast<size_t>(frame / 5)];
+            for (size_t i = 0; i < image.values.size(); ++i) {
+                different += std::abs(image.values[i] - other.values[i]) > 0.02f ? 1 : 0;
+            }
+            // Those that change over from one mesh to the other can do so a little earlier or
+            // later.
+            CHECK(different < image.values.size() / 200);
+        }
+        triangles.push_back(renderer->shown_triangles());
+    }
+    CHECK(triangles[1] > 0);
+    CHECK(triangles[1] < triangles[0]);
+}
+
+TEST_CASE_FIXTURE(Fixture, "a large image is blurred at first, and stays so without room") {
+    // Stripes of one pixel, which the smaller versions blend to gray.
+    constexpr uint32_t kWide = 2048;
+    std::vector<uint8_t> pixels;
+    for (uint32_t i = 0; i < kWide * kWide; ++i) {
+        const uint8_t value = i % 2 == 0 ? 255 : 0;
+        pixels.insert(pixels.end(), {value, value, value, 255});
+    }
+    const auto stripes = kiln::make_texture(kWide, kWide, pixels, kiln::TextureUse::kColor);
+    scene.environment = glm::vec3(1.0f);
+    scene.materials[0].base_color = glm::vec3(1.0f);
+    scene.materials[0].textures[kiln::TexturedMaterial::kBaseColor] = stripes;
+    // So close that each stripe covers a few pixels of the picture.
+    scene.instances = {{glm::scale(glm::mat4(1.0f), glm::vec3(100.0f)), kCube, 0}};
+    scene.camera_world = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.0f, 50.4f));
+    const auto contrast = [&] {
+        const kiln::FloatImage image = kiln::to_float(renderer->capture("hdr").value()).value();
+        float low = INFINITY;
+        float high = 0.0f;
+        for (uint32_t x = 0; x < kSize; ++x) {
+            low = std::min(low, image.at(x, kCenter, 1));
+            high = std::max(high, image.at(x, kCenter, 1));
+        }
+        return high / std::max(low, 1e-4f);
+    };
+    recreate({});
+    renderer->render(scene);
+    const float whole = contrast();
+    CHECK(whole > 3.0f);
+
+    scene.streams = true;
+    recreate({});
+    renderer->render(scene);
+    CHECK(contrast() < 1.5f);
+    for (int frame = 0; frame < 20; ++frame) renderer->render(scene);
+    CHECK(contrast() == doctest::Approx(whole).epsilon(0.05));
+
+    for (const bool streams : {true, false}) {
+        scene.streams = streams;
+        recreate({.images_limit = 8 << 20});
+        for (int frame = 0; frame < 20; ++frame) renderer->render(scene);
+        CHECK(contrast() < 1.5f);
+    }
+}
+
+namespace {
+
+glm::mat4 looking(glm::vec3 direction, glm::vec3 from = glm::vec3(0, 2, 0)) {
+    const glm::vec3 up = std::abs(direction.y) > 0.9f ? glm::vec3(0, 0, -1) : glm::vec3(0, 1, 0);
+    return glm::inverse(glm::lookAt(from, from + direction, up));
+}
+
+}  // namespace
+
+TEST_CASE_FIXTURE(Fixture, "the GPU grows the same on a landscape as the CPU") {
+    scene.environment = glm::vec3(0.6f);
+    auto land = std::make_shared<kiln::Terrain>();
+    land->points = 65;
+    land->size = {128, 6, 128};
+    for (uint32_t z = 0; z < land->points; ++z) {
+        for (uint32_t x = 0; x < land->points; ++x) {
+            land->heights.push_back(static_cast<uint16_t>(
+                (std::sin(0.4f * static_cast<float>(x)) * std::cos(0.3f * static_cast<float>(z)) +
+                 1.0f) *
+                30000.0f));
+        }
+    }
+    kiln::measure_patches(*land);
+    kiln::CoverMask mask{8, 8, {}};
+    for (int i = 0; i < 64; ++i) mask.pixels.push_back(static_cast<uint8_t>(i % 5 * 60));
+    kiln::RenderScene::CopiedMesh cover;
+    cover.places = std::make_shared<const kiln::CopyTiles>(
+        kiln::CopyTiles::grow(land, mask, {1.5f, 0.3f, 0.6f, 60.0f, 7}).value());
+    cover.mesh = kCube;
+    cover.max_distance = 45.0f;
+    cover.casts_shadows = false;
+    scene.copies = {cover};
+    // Far away, others would remain.
+    scene.draws_all = true;
+    scene.camera_world = looking(glm::normalize(glm::vec3(0.3f, -0.4f, -1)), {0, 14, 20});
+    const kiln::FloatImage grown = still("depth");
+
+    // The same places, but stored.
+    std::vector<kiln::Copy> places;
+    for (const kiln::CopyTiles::Layer& layer : cover.places->layers()) {
+        for (uint32_t i = 0; i < layer.cluster_count * kiln::CopyTiles::kPerCluster; ++i) {
+            kiln::Copy copy = cover.places->copy(layer.first_copy + i);
+            const glm::vec3 eye(0, 14, 20);
+            const float away = glm::distance(copy.position, eye);
+            if (copy.size == 0.0f || away >= 45.0f) continue;
+            // They get smaller toward the end.
+            copy.size *= std::min((45.0f - away) / (0.3f * 45.0f), 1.0f);
+            places.push_back(copy);
+        }
+    }
+    CHECK(places.size() > 1000);
+    scene.copies[0].places = std::make_shared<const kiln::CopyTiles>(places);
+    scene.copies[0].max_distance = 0.0f;
+    const kiln::FloatImage stored = still("depth");
+    size_t different = 0;
+    size_t covered = 0;
+    for (uint32_t y = 0; y < kSize; ++y) {
+        for (uint32_t x = 0; x < kSize; ++x) {
+            const float a = grown.at(x, y, 0);
+            const float b = stored.at(x, y, 0);
+            covered += b > 0.0f ? 1 : 0;
+            different += std::abs(a - b) > 0.02f * std::max(a, b) ? 1 : 0;
+        }
+    }
+    CHECK(covered > kSize * kSize / 10);
+    CHECK(different < kSize * kSize / 50);
+}
+
+TEST_CASE_FIXTURE(Fixture,
+                  "with little memory, there are fewer copies far away, and none are lost near") {
+    scene.environment = glm::vec3(1.0f);
+    std::vector<kiln::Copy> places;
+    for (int i = 0; i < 256 * 256; ++i) {
+        places.push_back({glm::vec3(i % 256 - 128, -2, -i / 256), 0.0f, 0.5f});
+    }
+    kiln::RenderScene::CopiedMesh copies;
+    copies.places = std::make_shared<const kiln::CopyTiles>(places);
+    copies.mesh = kCube;
+    scene.copies = {copies};
+    const auto covered = [&](uint32_t from_row, uint32_t to_row) {
+        const kiln::FloatImage image = still("depth");
+        size_t count = 0;
+        for (uint32_t y = from_row; y < to_row; ++y) {
+            for (uint32_t x = 0; x < kSize; ++x) count += image.at(x, y, 0) > 0.0f ? 1 : 0;
+        }
+        return static_cast<float>(count) / static_cast<float>((to_row - from_row) * kSize);
+    };
+    const float near_before = covered(kSize * 3 / 4, kSize);
+    const float far_before = covered(kSize / 2 + 1, kSize / 2 + 4);
+    recreate({.copies_limit = 16 * 1024 * 16});
+    CHECK(covered(kSize * 3 / 4, kSize) == doctest::Approx(near_before).epsilon(0.05));
+    CHECK(covered(kSize / 2 + 1, kSize / 2 + 4) == doctest::Approx(far_before).epsilon(0.35));
+}
+
 TEST_CASE_FIXTURE(Fixture, "everything in the picture is drawn once") {
     scene.instances.push_back({glm::mat4(1.0f), kCube, 0});
     renderer->render(scene);
     CHECK(renderer->shown_triangles() == 12);
     scene.instances.clear();
     kiln::RenderScene::CopiedMesh copies;
-    copies.places = std::make_shared<const std::vector<glm::mat4>>(3, glm::mat4(1.0f));
+    copies.places = std::make_shared<const kiln::CopyTiles>(std::vector<kiln::Copy>(3));
     copies.mesh = kCube;
     scene.copies = {copies};
     renderer->render(scene);
@@ -2203,12 +2397,10 @@ TEST_CASE_FIXTURE(Fixture, "everything in the picture is drawn once") {
 }
 
 TEST_CASE_FIXTURE(Fixture, "copies that nobody sees cost next to nothing") {
-    std::vector<glm::mat4> places;
-    for (int i = 0; i < 100'000; ++i) {
-        places.push_back(glm::translate(glm::mat4(1.0f), glm::vec3(i % 400, 0, i / 400)));
-    }
+    std::vector<kiln::Copy> places;
+    for (int i = 0; i < 100'000; ++i) places.push_back({glm::vec3(i % 400, 0, i / 400)});
     kiln::RenderScene::CopiedMesh copies;
-    copies.places = std::make_shared<const std::vector<glm::mat4>>(std::move(places));
+    copies.places = std::make_shared<const kiln::CopyTiles>(places);
     copies.mesh = kSphere;
     const auto prepare = [&](glm::vec3 where, float most) {
         copies.world = glm::translate(glm::mat4(1.0f), where);
@@ -2889,11 +3081,6 @@ TEST_CASE_FIXTURE(Fixture, "deep water hides the ground, and clear water does no
 
 namespace {
 
-glm::mat4 looking(glm::vec3 direction, glm::vec3 from = glm::vec3(0, 2, 0)) {
-    const glm::vec3 up = std::abs(direction.y) > 0.9f ? glm::vec3(0, 0, -1) : glm::vec3(0, 1, 0);
-    return glm::inverse(glm::lookAt(from, from + direction, up));
-}
-
 // A scene with nothing but this sky.
 void show_sky(kiln::RenderScene& scene, const kiln::Atmosphere& settings) {
     scene.environment = glm::vec3(1.0f);
@@ -3027,6 +3214,67 @@ TEST_CASE_FIXTURE(Fixture, "clouds hide the sky, and their shade is on the groun
     }
     CHECK(highest > 1.5f * lowest);
     CHECK(corner[0] != corner[1]);
+}
+
+TEST_CASE_FIXTURE(Fixture, "from space, the sky is black, and clouds cover the land") {
+    kiln::Atmosphere sky;
+    sky.sunlight = 1.0f;
+    sky.stars = 0.0f;
+    sky.clouds = 0.0f;
+    scene.camera.far_plane = 1e7f;
+    scene.materials[0].base_color = glm::vec3(0.0f);
+    scene.instances = {{glm::scale(glm::mat4(1.0f), glm::vec3(1e6f, 1, 1e6f)), kCube, 0}};
+    show_sky(scene, sky);
+    scene.camera_world = looking({0, 1, 0});
+    const float day = color_at(still("hdr"), 4, 4).b;
+    scene.camera_world = looking({0, 1, 0}, {0, 400'000, 0});
+    CHECK(color_at(still("hdr"), 4, 4).b < 0.01f * day);
+
+    // In the corners, this flat land is higher than the clouds, which follow the round Earth.
+    scene.camera_world = looking({0, -1, 0}, {0, 400'000, 0});
+    const float land = color_at(still("hdr"), kCenter, kCenter).g;
+    sky.clouds = 1.0f;
+    show_sky(scene, sky);
+    CHECK(color_at(still("hdr"), kCenter, kCenter).g > land + 0.1f);
+}
+
+TEST_CASE_FIXTURE(Fixture, "air turns distant land blue, but not what is near") {
+    kiln::Atmosphere sky;
+    sky.clouds = 0.0f;
+    scene.camera.far_plane = 1e6f;
+    scene.materials[0].base_color = glm::vec3(0.0f);
+    const auto wall = [&](float away, float air) {
+        const glm::mat4 place = glm::translate(glm::mat4(1.0f), glm::vec3(0, 0, -away));
+        scene.instances = {{glm::scale(place, glm::vec3(4.0f * away, 4.0f * away, 1)), kCube, 0}};
+        sky.air_before_land = air;
+        show_sky(scene, sky);
+        scene.camera_world = looking({0, 0, -1});
+        return color_at(still("hdr"), 4, 4);
+    };
+    const glm::vec3 without = wall(30'000.0f, 0.0f);
+    const glm::vec3 with = wall(30'000.0f, 1.0f);
+    CHECK(with.b > without.b + 0.1f);
+    CHECK(with.b > with.r);
+    CHECK(std::abs(wall(20.0f, 1.0f).b - wall(20.0f, 0.0f).b) < 0.01f);
+}
+
+TEST_CASE_FIXTURE(Fixture, "the shade of clouds has no stripes far away") {
+    kiln::Atmosphere sky;
+    sky.clouds = 0.4f;
+    scene.camera.far_plane = 1e6f;
+    scene.materials[0].base_color = glm::vec3(0.5f);
+    scene.instances = {{glm::scale(glm::mat4(1.0f), glm::vec3(1e5f, 1, 1e5f)), kCube, 0}};
+    show_sky(scene, sky);
+    // Lower than the clouds, at land that is 10 kilometers away.
+    scene.camera_world = looking(glm::normalize(glm::vec3(0, -0.1f, -1)), {0, 1000, 0});
+    const kiln::FloatImage image = still("hdr");
+    float lowest = 1e9f;
+    float highest = 0.0f;
+    for (uint32_t x = 0; x < kSize; ++x) {
+        lowest = std::min(lowest, image.at(x, kCenter, 1));
+        highest = std::max(highest, image.at(x, kCenter, 1));
+    }
+    CHECK(highest < 1.2f * lowest);
 }
 
 // How much pictures differ on average, compared to how bright they are.

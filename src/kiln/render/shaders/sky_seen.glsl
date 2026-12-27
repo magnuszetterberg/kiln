@@ -6,8 +6,9 @@ layout(set = 0, binding = 25) uniform texture2D clouds;
 
 vec3 star_light(vec3 direction) {
     // The light of the day hides them.
-    const float dark = smoothstep(-0.05, -0.2, frame.air_sun.y);
-    if (frame.air_moon.w * dark <= 0.0 || direction.y < -0.05) return vec3(0.0);
+    const float space = in_space();
+    const float dark = max(smoothstep(-0.05, -0.2, frame.air_sun.y), space);
+    if (frame.air_moon.w * dark <= 0.0 || (space <= 0.0 && direction.y < -0.05)) return vec3(0.0);
     // They turn around an axis that leans to the north.
     const vec3 axis = normalize(vec3(0.0, 0.75, -0.66));
     const float c = cos(frame.cloud_move.z), s = sin(frame.cloud_move.z);
@@ -36,6 +37,26 @@ float craters(vec2 place) {
     return mix(mix(corners.x, corners.y, f.x), mix(corners.z, corners.w, f.x), f.y);
 }
 
+// Puts the clouds between the camera and something in front of it.
+vec3 behind_clouds(vec3 light, vec2 pixel) {
+    const vec4 found = textureLod(sampler2D(clouds, sky_sampler), pixel / frame.target_size, 0.0);
+    return light * found.a + found.rgb;
+}
+
+// Whether clouds can be between the camera and a place. They are only drawn over the land for a
+// camera that is above them.
+bool is_below_clouds(vec3 position) {
+    const float top = frame.clouds.y + frame.clouds.z;
+    if (frame.air_sun.w <= 0.0 || frame.clouds.x <= 0.0 || frame.camera_position.y <= top) {
+        return false;
+    }
+    const vec3 offset = (position - frame.camera_position.xyz) * 0.001;
+    const float away = length(offset);
+    const float enters =
+        to_ball(eye_radius(), offset.y / away, kGroundRadius + top * 0.001, true);
+    return enters > 0.0 && away > enters;
+}
+
 vec3 sky_seen(vec3 direction, vec2 pixel) {
     direction = normalize(direction);
     vec3 light = clear_sky(direction);
@@ -59,6 +80,5 @@ vec3 sky_seen(vec3 direction, vec2 pixel) {
         light += through * star_light(direction);
     }
     if (frame.clouds.x <= 0.0) return light;
-    const vec4 found = textureLod(sampler2D(clouds, sky_sampler), pixel / frame.target_size, 0.0);
-    return light * found.a + found.rgb;
+    return behind_clouds(light, pixel);
 }

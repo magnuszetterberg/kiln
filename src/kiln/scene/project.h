@@ -32,6 +32,7 @@ struct ProjectSettings {
     int shadow_resolution = 2048;
     bool ambient_occlusion = true;
     bool bounced_light = true;
+    bool show_statistics = false;
     NumbersByName audio_groups;
     NamesByName actions;
 };

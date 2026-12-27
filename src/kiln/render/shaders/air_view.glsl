@@ -3,6 +3,13 @@ layout(set = 0, binding = 24) uniform texture2D sky_view;
 layout(set = 0, binding = 26) uniform texture2D air_through;
 
 vec3 light_through_air(float radius, float up) {
+    if (radius > kTopRadius) {
+        // Nothing is lost on the way to the air.
+        const float enters = to_ball(radius, up, kTopRadius, true);
+        if (enters <= 0.0) return vec3(1.0);
+        up = (radius * up + enters) / kTopRadius;
+        radius = kTopRadius;
+    }
     if (to_ball(radius, up, kGroundRadius, true) > 0.0) return vec3(0.0);
     return textureLod(sampler2D(air_through, AIR_SAMPLER),
                       to_texel(through_place(radius, up), kThroughSize), 0.0).rgb;

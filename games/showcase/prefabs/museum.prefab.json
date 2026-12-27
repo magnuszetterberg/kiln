@@ -33,6 +33,19 @@
       "parent": "land",
       "mesh": {"source": "meshes/rock.glb", "copies": "terrain/rocks.copies.json"}
     },
+    "grass": {
+      "parent": "land",
+      "ground_cover": {
+        "source": "meshes/tuft.glb",
+        "density": 9,
+        "distance": 45,
+        "min_size": 0.6,
+        "max_size": 1.3,
+        "layer": 1,
+        "max_slope": 35,
+        "seed": 4
+      }
+    },
     "lake": {
       "parent": "museum",
       "transform": {"position": [0, -0.75, 32]},
