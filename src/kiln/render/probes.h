@@ -112,6 +112,8 @@ private:
     void blend(nvrhi::ICommandList* commands, uint32_t kind, uint32_t first, uint32_t count,
                float keep);
     glm::vec3 position(uint32_t probe) const;
+    // How much earlier than others a probe gets its first pictures.
+    float head_start(uint32_t probe, glm::vec3 eye) const;
 
     nvrhi::IDevice* device_;
     std::vector<Grid> grids_;
@@ -163,6 +165,8 @@ private:
     // How soon a probe needs work that it got last in this frame.
     float urgency(uint64_t last, uint32_t probe, glm::vec3 eye) const;
     void choose_lights(glm::vec3 eye);
+    // Lets probes without pictures use the light of the nearest one that has some.
+    void lend_light(std::vector<glm::vec4>& places) const;
     void capture(nvrhi::ICommandList* commands, nvrhi::IDescriptorTable* material_images,
                  nvrhi::IBuffer* draws);
 
@@ -177,6 +181,7 @@ private:
         bool waiting = false;       // whether it has a new place, but no pictures from there
         bool stale = false;         // whether its pictures are out of date
         bool fresh = false;         // whether its light is from another place, or missing
+        bool checked = false;       // whether its place is known to be a good one
     };
     std::vector<State> states_;
     uint32_t stale_count_ = 0;

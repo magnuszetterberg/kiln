@@ -57,17 +57,21 @@ ProbeLight grid_light(uint grid, bool is_last, vec3 position, vec3 surface_norma
         const float share_of_cell = blend.x * blend.y * blend.z;
         if (share_of_cell < 0.004) continue;
         const vec4 moved = probe_place(probe);
-        if (moved.w == 0.0) continue;  // inside something solid, or not ready yet
+        if (moved.w == 0.0) continue;  // inside something solid
+        const bool is_borrowed = moved.w >= 2.0;
+        const uint source = is_borrowed ? uint(moved.w - 1.5) : probe;
         const vec3 probe_place = origin.xyz + vec3(cell) * spacing + moved.xyz;
         // Probes behind the surface matter less, but a hard limit would show as edges.
         const float facing = dot(normalize(probe_place - position), normal) * 0.5 + 0.5;
         float weight = facing * facing + 0.2;
         const vec3 offset = lifted - probe_place;
         const float gap = length(offset);
+        // What another probe can see says nothing about this place.
         const vec2 seen =
-            read_probe(probe_distance, detail_texel, probe,
-                       on_tile(offset / max(gap, 1e-4), kDetailTile), kDetailTile)
-                .rg;
+            is_borrowed ? vec2(1e9)
+                        : read_probe(probe_distance, detail_texel, probe,
+                                     on_tile(offset / max(gap, 1e-4), kDetailTile), kDetailTile)
+                              .rg;
         if (gap > seen.x) {
             // The largest share of the view that can reach this far (Chebyshev's inequality).
             const float variance = abs(seen.x * seen.x - seen.y);
@@ -84,9 +88,9 @@ ProbeLight grid_light(uint grid, bool is_last, vec3 position, vec3 surface_norma
         weight *= share_of_cell;
 
         const vec4 irradiance =
-            read_probe(probe_irradiance, light_texel, probe, toward_normal, kIrradianceTile);
+            read_probe(probe_irradiance, light_texel, source, toward_normal, kIrradianceTile);
         const vec4 reflection =
-            read_probe(probe_reflection, detail_texel, probe, toward_reflected, kDetailTile);
+            read_probe(probe_reflection, detail_texel, source, toward_reflected, kDetailTile);
         light.diffuse += irradiance.rgb * weight;
         light.reflected += reflection.rgb * weight;
         light.sky += reflection.a * weight;

@@ -654,6 +654,35 @@ TEST_CASE_FIXTURE(Fixture, "occlusion has no stripes") {
     CHECK(widest < 0.05f);
 }
 
+// Leaves on the ground are such small things next to each other. Each search takes few samples, and
+// what is between them must not be missed.
+TEST_CASE_FIXTURE(Fixture, "narrow gaps between thin things are dark") {
+    auto large = kiln::Renderer::create(*device, 512, 512);
+    REQUIRE(large.ok());
+    renderer = std::move(large.value());
+    scene.camera_world[3] = glm::vec4(0, 0, 1, 1);
+    scene.environment = glm::vec3(1.0f);
+    scene.occlusion_radius = 1.0f;
+    const glm::mat4 one(1.0f);
+    constexpr float kGap = 0.1f;
+    constexpr float kThin = 0.02f;
+    constexpr float kHigh = 0.1f;
+    scene.instances = {
+        {glm::scale(glm::translate(one, glm::vec3(0, 0, -0.05f)), glm::vec3(4, 4, 0.1f)), kCube,
+         0}};
+    for (int i = -12; i < 12; ++i) {
+        const glm::vec3 place((static_cast<float>(i) + 0.5f) * (kGap + kThin), 0, 0.5f * kHigh);
+        scene.instances.push_back(
+            {glm::scale(glm::translate(one, place), glm::vec3(kThin, 4, kHigh)), kCube, 0});
+    }
+    const kiln::FloatImage image = draw("occlusion");
+    float seen = 0.0f;
+    for (uint32_t y = 224; y < 288; ++y) seen += image.at(256, y, 0) / 64.0f;
+    // The share of the light that gets to the middle of a long gap.
+    const float expected = 0.5f * kGap / std::hypot(0.5f * kGap, kHigh);
+    CHECK(seen == doctest::Approx(expected).epsilon(0.12));
+}
+
 TEST_CASE_FIXTURE(Fixture, "a thin object in the distance does not darken what is behind it") {
     scene.environment = glm::vec3(1.0f);
     scene.occlusion_radius = 0.5f;
@@ -1253,6 +1282,28 @@ TEST_CASE_FIXTURE(Fixture, "bounced light arrives soon while things move") {
 
 // Sunlight that enters a room through a gap must light it, even when nothing on screen shows the
 // gap, and must not come through the walls.
+// With many detailed things around, it takes seconds until all probes have taken their pictures.
+TEST_CASE_FIXTURE(Fixture, "no place is black while light probes are not ready") {
+    scene.environment = glm::vec3(1.0f);
+    scene.probes = {{glm::vec3(0, 0, 0), glm::vec3(40, 6, 40), 2.0f}};
+    const glm::mat4 one(1.0f);
+    scene.instances = {
+        {glm::scale(glm::translate(one, glm::vec3(0, -1, 0)), glm::vec3(60, 0.1f, 60)), kCube, 0}};
+    for (int i = 0; i < 3000; ++i) {
+        const glm::vec3 place(static_cast<float>(i % 60) * 0.6f - 18.0f, 1.0f,
+                              8.0f + static_cast<float>(i / 60) * 0.2f);
+        scene.instances.push_back(
+            {glm::scale(glm::translate(one, place), glm::vec3(0.5f)), kSphere, 0});
+    }
+    // After a few frames, it is known which probes are in the floor.
+    for (int i = 0; i < 6; ++i) renderer->render(scene);
+    REQUIRE_FALSE(renderer->settled());
+    // The floor about 12 meters away. In the end, it is about as bright as the one in front.
+    const kiln::FloatImage image = kiln::to_float(renderer->capture("hdr").value()).value();
+    CHECK(image.at(kCenter, 36, 0) > 0.5f);
+    CHECK(image.at(kCenter, 60, 0) > 0.7f);
+}
+
 TEST_CASE_FIXTURE(Fixture, "walls keep sunlight away from light probes") {
     scene.camera_world = glm::translate(glm::mat4(1.0f), glm::vec3(0, 0, 1.5f));
     scene.probes = {{glm::vec3(0.0f), glm::vec3(4.0f), 1.0f}};

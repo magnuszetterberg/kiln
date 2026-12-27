@@ -12,8 +12,8 @@ layout(set = 0, binding = 0) uniform texture2D surface_normals;
 layout(set = 0, binding = 1) uniform texture2D depth_buffer;
 layout(location = 0) out vec4 out_visibility;
 
-const int kSlices = 2;
-const int kSteps = 6;
+const int kSlices = 1;
+const int kSteps = 16;
 const float kSectors = 32.0;
 
 // Unlit light arriving between the view direction and an angle in the slice, weighted by how much

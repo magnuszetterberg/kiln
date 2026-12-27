@@ -37,6 +37,11 @@ constexpr uint32_t kFirstTime = 16;
 constexpr float kNearShare = 0.5f;
 // At this distance in meters, a probe gets half as many updates as next to the eye.
 constexpr float kHalfAsOften = 4.0f;
+// The first pictures are those of probes this many cells apart, so that all places soon have about
+// the right light. Only the ones around the eye come before them.
+constexpr uint32_t kCoarse = 4;
+// Large enough to matter more than any distance.
+constexpr float kFirst = 1e3f;
 // How much of the old light stays when a probe gets new light.
 constexpr float kKeep = 0.5f;
 // Things that look smaller than this are left out: radius by distance. A pixel is 0.17 wide.
@@ -371,9 +376,10 @@ void ProbeField::read_moves() {
         for (size_t i = 0; i < move.probes.size(); ++i) {
             State& state = states_[move.probes[i]];
             // It may have moved since these pictures.
-            if (state.waiting || places[i] == state.place) continue;
+            if (state.waiting) continue;
             const bool moved = glm::vec3(places[i]) != glm::vec3(state.place);
-            if (moved && state.tries >= kMostMoves) continue;
+            state.checked = !moved || state.tries >= kMostMoves;
+            if (places[i] == state.place || (moved && state.checked)) continue;
             if (moved) state.old_place = state.place;
             state.place = places[i];
             // The GPU gets a new place together with the pictures from there.
@@ -396,6 +402,65 @@ glm::vec3 ProbeField::position(uint32_t probe) const {
     const glm::uvec3 cell(probe % grid.counts.x, probe / grid.counts.x % grid.counts.y,
                           probe / (grid.counts.x * grid.counts.y));
     return grid.origin + glm::vec3(cell) * grid.spacing;
+}
+
+float ProbeField::head_start(uint32_t probe, glm::vec3 eye) const {
+    const float away = glm::distance(position(probe), eye);
+    size_t i = 0;
+    for (; probe >= grids_[i].total(); ++i) probe -= grids_[i].total();
+    // The corners of the cell with the eye.
+    if (away < 1.8f * grids_[i].spacing) return kFirst * kFirst;
+    const glm::uvec3 counts = grids_[i].counts;
+    // Not those at the sides, which are often outside of the walls.
+    const bool is_coarse = probe % counts.x % kCoarse == 1 &&
+                           probe / counts.x % counts.y % kCoarse == 1 &&
+                           probe / (counts.x * counts.y) % kCoarse == 1;
+    return is_coarse ? kFirst : 1.0f;
+}
+
+void ProbeField::lend_light(std::vector<glm::vec4>& places) const {
+    // Probes in something solid are black, but that is only known a few frames after their
+    // pictures.
+    const bool some_are_checked =
+        std::any_of(states_.begin(), states_.end(),
+                    [](const State& state) { return state.checked && state.place.w != 0.0f; });
+    // Spreads from the probes with light, one cell at a time.
+    std::vector<uint32_t> source(total_, total_);
+    std::vector<uint32_t> reached;
+    reached.reserve(total_);
+    for (uint32_t probe = 0; probe < total_; ++probe) {
+        const State& state = states_[probe];
+        if (state.lit == 0 || places[probe].w == 0.0f) continue;
+        if (some_are_checked && !state.checked) continue;
+        source[probe] = probe;
+        reached.push_back(probe);
+    }
+    if (reached.empty()) return;
+    const uint32_t any = reached.front();
+    for (size_t next = 0; next < reached.size(); ++next) {
+        const uint32_t probe = reached[next];
+        size_t i = 0;
+        uint32_t first = 0;
+        for (; probe - first >= grids_[i].total(); ++i) first += grids_[i].total();
+        const glm::uvec3 counts = grids_[i].counts;
+        const uint32_t steps[3] = {1, counts.x, counts.x * counts.y};
+        for (int axis = 0; axis < 3; ++axis) {
+            const uint32_t cell = (probe - first) / steps[axis] % counts[axis];
+            const auto spread = [&](uint32_t to) {
+                if (source[to] != total_) return;
+                source[to] = source[probe];
+                reached.push_back(to);
+            };
+            if (cell > 0) spread(probe - steps[axis]);
+            if (cell + 1 < counts[axis]) spread(probe + steps[axis]);
+        }
+    }
+    for (uint32_t probe = 0; probe < total_; ++probe) {
+        if (states_[probe].lit != 0) continue;
+        // A whole grid without light uses that of another one.
+        const uint32_t from = source[probe] == total_ ? any : source[probe];
+        places[probe].w = 2.0f + static_cast<float>(from);
+    }
 }
 
 bool ProbeField::sees(const std::vector<RenderScene::ProbeVolume>& volumes, const Sphere& sphere,
@@ -455,7 +520,9 @@ void ProbeField::plan(const std::vector<Surface>& surfaces, const InstanceList& 
         std::vector<std::pair<float, uint32_t>> waiting;
         for (uint32_t probe = 0; probe < total_; ++probe) {
             if (!states_[probe].stale) continue;
-            waiting.emplace_back(urgency(states_[probe].captured, probe, eye), probe);
+            const uint64_t last = states_[probe].captured;
+            waiting.emplace_back(
+                urgency(last, probe, eye) * (last == 0 ? head_start(probe, eye) : 1.0f), probe);
         }
         std::make_heap(waiting.begin(), waiting.end());
         while (!waiting.empty() && cost < affordable) {
@@ -579,6 +646,7 @@ void ProbeField::render(nvrhi::ICommandList* commands, nvrhi::IDescriptorTable* 
         for (const uint32_t probe : again_) {
             if (states_[probe].waiting) places[probe] = states_[probe].old_place;
         }
+        if (missing_count_ > 0) lend_light(places);
         if (!places.empty()) {
             places.resize(size_t{places_->getDesc().height} * kProbesPerRow);
             commands->writeTexture(places_, 0, 0, places.data(), kProbesPerRow * sizeof(glm::vec4));

@@ -10,7 +10,9 @@ ivec2 probe_tile(uint probe, ivec2 tile) {
     return ivec2(probe % kProbesPerRow, probe / kProbesPerRow) * tile;
 }
 
-// How far each probe was moved out of what it was in, and whether it can be used.
+// How far each probe was moved out of what it was in. The last number is 0 if it cannot be used, 1 if
+// it can, and 2 or more if it has no pictures yet. Then it has the light of the probe with the number
+// that is left after taking away 2.
 layout(set = 0, binding = 22) uniform texture2D probe_places;
 
 vec4 probe_place(uint probe) { return texelFetch(probe_places, probe_tile(probe, ivec2(1)), 0); }

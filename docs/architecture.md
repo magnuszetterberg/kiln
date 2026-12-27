@@ -35,7 +35,7 @@ Nothing here reads a clock or an unseeded random number, so the same input gives
 1. `gbuffer`: color, normals, roughness, depth, and motion of solid surfaces. With many triangles, `HiddenCulling` leaves out what is behind other things
 2. `shadows`: the shadow maps that changed. `ShadowAtlas` keeps all of them as tiles of a few large images, and `plan_shadows` decides how large each one is
 3. `sky`: the air, clouds, and their shade, if the scene has an `atmosphere`. `SkyPainter` also draws them into `SkyMaps`, a part in every frame, for reflections and ambient light
-4. `probes`: a part of the light probes, if there are any. Those that wait longest and are nearest to the camera come first
+4. `probes`: a part of the light probes, if there are any. Those that wait longest and are nearest to the camera come first. Until a probe is ready, the nearest one that is lends its light
 5. `mirror`: the surroundings of one entity with a `mirror`, in all directions
 6. `occlusion` and its blur
 7. `reflections`: rays through what is on the screen
