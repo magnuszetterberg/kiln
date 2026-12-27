@@ -24,6 +24,9 @@ constexpr uint32_t kLeastSize = 256;
 constexpr uint64_t kFramesInFlight = 8;
 constexpr uint64_t kFramesToKeep = 300;
 constexpr uint64_t kStagingToKeep = 60;
+// Making an image smaller takes more memory at first. This part of the room is the most that all of
+// them take for that at the same time.
+constexpr uint64_t kShrinkingShare = 16;
 
 nvrhi::Format format_of(PixelFormat format, bool is_srgb) {
     switch (format) {
@@ -63,8 +66,8 @@ uint32_t longer_side(const Texture& texture, uint32_t skipped) {
 
 }  // namespace
 
-TextureStore::TextureStore(nvrhi::IDevice* device)
-    : device_(device), list_(device->createCommandList()) {
+TextureStore::TextureStore(nvrhi::IDevice* device, uint64_t memory)
+    : device_(device), list_(device->createCommandList()), memory_(memory) {
     nvrhi::BindlessLayoutDesc layout;
     layout.visibility = nvrhi::ShaderType::AllGraphics;
     layout.maxCapacity = kMaxTextures;
@@ -76,13 +79,16 @@ TextureStore::TextureStore(nvrhi::IDevice* device)
 
 void TextureStore::start_frame(uint64_t room, bool at_once) {
     ++frame_;
-    room_ = room;
+    room_ = std::min(room, most_);
+    lacks_some_ = false;
     at_once_ = at_once;
 }
 
 TextureStore::Version TextureStore::make(const Texture& texture, uint32_t skipped) {
     Version version;
     version.skipped = skipped;
+    version.bytes = bytes_of(texture, skipped);
+    if (on_gpu_ + version.bytes > memory_) return {};
     for (const Part& part : parts_of(texture)) {
         nvrhi::TextureDesc desc;
         desc.width = std::max(texture.width >> skipped, 1u);
@@ -92,11 +98,19 @@ TextureStore::Version TextureStore::make(const Texture& texture, uint32_t skippe
         desc.debugName = "material image";
         desc.initialState = nvrhi::ResourceStates::ShaderResource;
         desc.keepInitialState = true;
-        const nvrhi::TextureHandle handle = create_texture(device_, desc);
+        // Not create_texture, which would end the game. A smaller version may still fit.
+        const nvrhi::TextureHandle handle = device_->createTexture(desc);
         if (!handle) return {};
         version.parts.push_back(handle);
     }
+    on_gpu_ += version.bytes;
     return version;
+}
+
+void TextureStore::take_less() {
+    // The rest of the game needs memory too, and cannot make do with less.
+    most_ = std::min(most_, on_gpu_ / 10 * 9);
+    room_ = std::min(room_, most_);
 }
 
 nvrhi::ICommandList* TextureStore::list() {
@@ -225,13 +239,25 @@ TextureStore::Slots TextureStore::slots(const std::shared_ptr<const Texture>& te
         entry.wanted = skipped;
     }
     entry.shown = make(*texture, skipped);
-    if (!entry.shown) return {};
+    if (!entry.shown) take_less();
+    while (!entry.shown && skipped < most) {
+        entry.wanted = ++skipped;
+        entry.shown = make(*texture, skipped);
+    }
+    if (!entry.shown) {
+        lacks_some_ = true;
+        return {};
+    }
     Progress progress;
     send_piece(*texture, entry.shown, progress, UINT64_MAX);
     give_slots(entry.shown);
     entry.id = next_id_++;
     entry.shown.slots.id = entry.id;
     return entries_.emplace(texture, std::move(entry)).first->second.shown.slots;
+}
+
+uint64_t TextureStore::bytes_on_gpu() const {
+    return on_gpu_;
 }
 
 uint64_t TextureStore::bytes() const {
@@ -243,13 +269,20 @@ uint64_t TextureStore::bytes() const {
 }
 
 bool TextureStore::is_busy() const {
+    // One that is missing has its chance when the GPU gives back what is retired.
+    if (grows_ || (lacks_some_ && !retired_.empty())) return true;
     return std::any_of(entries_.begin(), entries_.end(), [](const auto& entry) {
         return entry.second.shown.skipped != entry.second.wanted;
     });
 }
 
-void TextureStore::retire(Version version) {
-    if (version) retired_.push_back({std::move(version), frame_});
+bool TextureStore::is_limited() const {
+    return std::any_of(entries_.begin(), entries_.end(),
+                       [](const auto& entry) { return entry.second.wanted > 0; });
+}
+
+void TextureStore::retire(Version version, uint64_t smaller) {
+    if (version) retired_.push_back({std::move(version), frame_, smaller});
 }
 
 void TextureStore::remove_retired() {
@@ -258,11 +291,14 @@ void TextureStore::remove_retired() {
         for (const uint32_t slot : {retired.version.slots.image, retired.version.slots.agreement}) {
             if (slot != kNone) free_slots_.push_back(slot);
         }
+        on_gpu_ -= retired.version.bytes;
+        shrinking_ -= retired.smaller;
         return true;
     });
 }
 
 void TextureStore::fit() {
+    grows_ = false;
     uint64_t total = 0;
     for (const auto& [texture, entry] : entries_) total += bytes_of(*texture, entry.wanted);
     while (total > room_) {
@@ -291,7 +327,35 @@ void TextureStore::fit() {
             total - bytes_of(*texture, entry.wanted) + bytes_of(*texture, entry.wanted - 1);
         if (larger > safe) continue;
         --entry.wanted;
+        grows_ = true;
         return;
+    }
+}
+
+void TextureStore::make_next(const Texture& texture, Entry& entry) {
+    const uint64_t bytes = bytes_of(texture, entry.wanted);
+    const bool shrinks = entry.wanted > entry.shown.skipped;
+    if (shrinks) {
+        // All at once could take the last memory, just when there is little. One is always
+        // possible.
+        if (shrinking_ > 0 && shrinking_ + bytes > room_ / kShrinkingShare) return;
+    } else if (on_gpu_ - entry.shown.bytes + bytes > room_) {
+        // Others have to get smaller first.
+        return;
+    }
+    entry.next = make(texture, entry.wanted);
+    entry.progress = {};
+    if (entry.next) {
+        if (shrinks) shrinking_ += bytes;
+        return;
+    }
+    take_less();
+    if (!shrinks) {
+        entry.wanted = entry.shown.skipped;
+    } else if (retired_.empty()) {
+        // Nothing can get smaller without some memory. So this one goes, and is made again when the
+        // GPU has given it back, in a few frames.
+        retire(std::exchange(entry.shown, {}));
     }
 }
 
@@ -303,8 +367,9 @@ void TextureStore::finish_frame() {
             ++entry;
             continue;
         }
+        const uint64_t smaller = entry->second.bytes_if_smaller();
         retire(std::move(entry->second.shown));
-        retire(std::move(entry->second.next));
+        retire(std::move(entry->second.next), smaller);
         entry = entries_.erase(entry);
     }
     remove_retired();
@@ -321,22 +386,29 @@ void TextureStore::finish_frame() {
     for (auto& [texture, entry] : entries_) {
         if (left == 0) break;
         if (entry.next && entry.next.skipped != entry.wanted) {
-            retire(std::exchange(entry.next, {}));
+            const uint64_t smaller = entry.bytes_if_smaller();
+            retire(std::exchange(entry.next, {}), smaller);
         }
         if (entry.shown.skipped == entry.wanted) continue;
         if (!entry.next) {
             if (free_slots_.size() < 2 || (has_made_one && !at_once_)) continue;
-            has_made_one = true;
-            entry.next = make(*texture, entry.wanted);
-            entry.progress = {};
+            make_next(*texture, entry);
             if (!entry.next) continue;
+            has_made_one = true;
         }
         const uint64_t sent = send_piece(*texture, entry.next, entry.progress, left);
         left -= std::min(left, sent);
         if (entry.progress.part < entry.next.parts.size()) continue;
         give_slots(entry.next);
         entry.next.slots.id = entry.id;
-        retire(std::exchange(entry.shown, std::exchange(entry.next, {})));
+        const uint64_t smaller = entry.bytes_if_smaller();
+        retire(std::exchange(entry.shown, std::exchange(entry.next, {})), smaller);
+    }
+    std::erase_if(entries_, [](const auto& entry) { return !entry.second.shown; });
+    if (lacks_some_ && retired_.empty() && !std::exchange(said_no_memory_, true)) {
+        std::fprintf(stderr,
+                     "error: the GPU has no memory left for some images, so some surfaces have "
+                     "none (use smaller images, or close other programs that use the GPU)\n");
     }
     if (is_open_) {
         // Images in the table are not tracked, but at its end, the list makes them readable again.

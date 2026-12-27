@@ -347,6 +347,10 @@ bool matters_to(const std::vector<RenderScene::ProbeVolume>& volumes,
     });
 }
 
+// Shadow maps, light probes, and what tells copies apart are made in the first frames, some of it
+// after the images. Until then, nobody knows how much memory is left.
+constexpr uint64_t kFirstFrames = 16;
+
 // The rest is for pictures, shadow maps, images of materials, and meshes on their way to another
 // place.
 uint64_t room_for_meshes(const GpuDevice& gpu) {
@@ -562,7 +566,7 @@ struct Renderer::Impl {
     std::unordered_map<uint64_t, glm::mat4> previous_worlds;  // by instance id
     glm::mat4 previous_view_projection{1.0f};
     uint64_t first_frame = 0;   // since start_over
-    uint32_t still_frames = 0;  // since the light probes last changed
+    uint32_t still_frames = 0;  // since something was last missing
     bool hurry = false;         // frames may take long
     std::unique_ptr<ProbeField> probes;
     std::vector<ShadowView> shown_shadows;  // of the last frame
@@ -780,14 +784,14 @@ void Renderer::Impl::make_texture_table() {
 uint64_t Renderer::Impl::room_for_images() {
     if (options.images_limit > 0) return options.images_limit;
     // Asking takes the driver some time.
-    if (frame_number % 16 == 0) {
+    if (frame_number < kFirstFrames || frame_number % 16 == 0) {
         budget = gpu.memory_budget();
         const uint64_t used = gpu.used_memory();
-        other_memory = used - std::min(used, textures->bytes());
+        other_memory = used - std::min(used, textures->bytes_on_gpu());
     }
     if (budget == 0) return UINT64_MAX;
     // The rest is for what comes suddenly, such as more shadow maps, and for other programs.
-    const uint64_t safe = budget / 100 * 85;
+    const uint64_t safe = budget / 100 * (frame_number < kFirstFrames ? 65 : 85);
     return safe - std::min(safe, other_memory);
 }
 
@@ -2950,8 +2954,11 @@ void Renderer::draw(const RenderScene& scene) {
     r.rhi->executeCommandList(r.commands);
     r.rhi->setEventQuery(finished, nvrhi::CommandQueue::Graphics);
     ++r.frame_number;
-    r.still_frames =
-        r.probes->settled() && r.meshes.settled() && !r.shadows_wait ? r.still_frames + 1 : 0;
+    // Images may get larger after the first frames.
+    const bool images_wait =
+        r.textures->is_busy() || (r.frame_number <= kFirstFrames && r.textures->is_limited());
+    const bool complete = r.probes->settled() && r.meshes.settled() && !images_wait;
+    r.still_frames = complete && !r.shadows_wait ? r.still_frames + 1 : 0;
     while (!r.uploads.empty() &&
            r.uploads.front().frame + r.frames_in_flight.size() < r.frame_number) {
         r.uploads.pop_front();

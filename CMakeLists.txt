@@ -273,6 +273,7 @@ add_executable(kiln_tests
     tests/session_test.cpp
     tests/showcase_test.cpp
     tests/simulation_test.cpp
+    tests/texture_store_test.cpp
     tests/ui_test.cpp
     tests/window_test.cpp)
 target_link_libraries(kiln_tests PRIVATE kiln doctest Vulkan::Headers kiln_warnings)
@@ -280,7 +281,7 @@ target_compile_definitions(kiln_tests PRIVATE
     KILN_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data"
     KILN_TEST_GAMES="${CMAKE_CURRENT_SOURCE_DIR}/games")
 # One ctest entry per file, so they run in parallel.
-foreach(name animation assets audio benchmark cli debug_overlay gpu_device light_grid mesh_store ros scene session showcase simulation ui)
+foreach(name animation assets audio benchmark cli debug_overlay gpu_device light_grid mesh_store ros scene session showcase simulation texture_store ui)
     add_test(NAME ${name} COMMAND kiln_tests --source-file=*${name}_test.cpp)
     set_tests_properties(${name} PROPERTIES TIMEOUT 120 FAIL_REGULAR_EXPRESSION "test cases: +0 ")
 endforeach()
