@@ -536,6 +536,7 @@ TEST_CASE("a shadow map is only drawn again when it would change") {
                     {lamp, glm::vec3(5, 2, 0), glm::vec3(0, -1, 0)}};
     const kiln::Bounds casters{glm::vec3(-9), glm::vec3(9)};
     kiln::ShadowAtlas atlas(2048);
+    using Change = kiln::ShadowAtlas::Change;
     const auto place = [&] {
         auto plan = kiln::plan_shadows(scene, 1.0f, casters, 2048, 1000.0f);
         atlas.place(plan);
@@ -543,22 +544,28 @@ TEST_CASE("a shadow map is only drawn again when it would change") {
     };
     place();
     CHECK_FALSE(atlas.same_nearby(0, 1));
-    CHECK_FALSE(atlas.same_contents(0, 1, 7));
-    CHECK_FALSE(atlas.same_contents(1, 1, 7));
+    // There is nothing to show in the meantime, so neither can wait.
+    CHECK(atlas.look_at(0, 1, {7, 1}, true) == Change::kThings);
+    CHECK(atlas.look_at(1, 1, {7, 1}, true) == Change::kThings);
     place();
     CHECK(atlas.same_nearby(0, 1));
     // Something moved near the light, but not in its cone.
     CHECK_FALSE(atlas.same_nearby(0, 2));
-    CHECK(atlas.same_contents(0, 2, 7));
-    CHECK_FALSE(atlas.same_contents(0, 3, 8));
+    CHECK(atlas.look_at(0, 2, {7, 1}, false) == Change::kNone);
+    CHECK(atlas.look_at(0, 3, {8, 1}, true) == Change::kThings);
+    // Something gets simpler. The map waits until it is its turn.
+    CHECK(atlas.look_at(0, 4, {8, 2}, true) == Change::kWaits);
+    CHECK_FALSE(atlas.same_nearby(0, 4));
+    CHECK(atlas.look_at(0, 4, {8, 2}, false) == Change::kDetail);
+    CHECK(atlas.look_at(0, 4, {8, 2}, false) == Change::kNone);
     // Only the second light moves.
     scene.lights[1].position.x = 4.0f;
     place();
-    CHECK(atlas.same_nearby(0, 3));
+    CHECK(atlas.same_nearby(0, 4));
     CHECK_FALSE(atlas.same_nearby(1, 1));
     atlas.clear();
     place();
-    CHECK_FALSE(atlas.same_nearby(0, 3));
+    CHECK_FALSE(atlas.same_nearby(0, 4));
 }
 
 // Lamps in a row, each above its own cube on a long floor.

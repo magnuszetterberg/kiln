@@ -25,8 +25,8 @@ constexpr uint64_t kPerFrame = 24 * kMegabyte;
 constexpr uint64_t kAtOnce = 256 * kMegabyte;
 // Goes through another buffer when gaps are closed.
 constexpr uint64_t kMoved = 32 * kMegabyte;
-// Levels are loaded before the camera is close enough to see the difference.
-constexpr float kAhead = 0.7f;
+// How much simpler everything gets in one step if there is not enough room.
+constexpr float kSimpler = 1.25f;
 constexpr uint64_t kVertex = sizeof(Vertex);
 constexpr uint64_t kIndex = sizeof(uint32_t);
 
@@ -151,10 +151,13 @@ void MeshStore::choose_targets(const Needs& needs) {
         entry.pixel_size = entry.wanted && !entry.stays ? std::min(entry.pixel_size, size) : size;
         entry.wanted = true;
     }
+    // In a hurry, the result must not depend on what came before.
+    const float before = std::exchange(scale_, 1.0f) * (needs.hurry ? 0.0f : 1.0f);
     if (!streams_) return;
     // Everything is a little simpler if there is not enough room.
-    for (float error = needs.allowed_error * kAhead; error < 1e6f;
-         error = std::max(error, 0.1f) * 1.25f) {
+    for (; scale_ < 1e6f; scale_ *= kSimpler) {
+        const float error =
+            std::max(needs.allowed_error, scale_ > 1.0f ? 0.1f : 0.0f) * kAhead * scale_;
         uint64_t vertices = 0;
         uint64_t indices = 0;
         for (Entry& entry : entries_) {
@@ -167,7 +170,11 @@ void MeshStore::choose_targets(const Needs& needs) {
             vertices += vertices_of(*entry.mesh, entry.target);
             indices += indices_of(*entry.mesh, entry.target);
         }
-        if (with_spare(vertices) <= vertices_.size && with_spare(indices) <= indices_.size) return;
+        // Better than before only if there is clearly enough room, or it would change all the time.
+        const auto fits = [&](uint64_t size, const Pool& pool) {
+            return with_spare(size) + (scale_ < before ? size / 16 : 0) <= pool.size;
+        };
+        if (fits(vertices, vertices_) && fits(indices, indices_)) return;
     }
 }
 

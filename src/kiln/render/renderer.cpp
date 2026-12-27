@@ -639,6 +639,7 @@ struct Renderer::Impl {
     };
     std::vector<ShadowDraw> shadow_draws;
     std::optional<ShadowAtlas> shadow_atlas;
+    bool shadows_wait = false;  // whether some map is not up to date
     Camera camera;
 };
 
@@ -1686,17 +1687,18 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     // How many levels simpler than the whole mesh an instance is drawn for the camera.
     std::vector<uint8_t> levels;
     // The same for any place that something is seen from. A shadow has the level of its surface, or
-    // a simpler one, so that they fit together.
+    // a simpler one, so that they fit together. If there is no room for the right levels, shadows
+    // must not ask for them: they would change whenever a better one comes or goes.
     const auto level_from = [&](std::span<const MeshLevel> mesh, uint32_t instance, glm::vec3 from,
-                                float error) {
+                                float error, float scale) {
         const Sphere& sphere = known.spheres()[instance];
         const float away = glm::distance(sphere.center, from) + error - sphere.radius;
         const float allowed =
-            allowed_error * away / (pixels_at_one_meter * known.scales()[instance]);
+            scale * allowed_error * away / (pixels_at_one_meter * known.scales()[instance]);
         return static_cast<uint8_t>(level_for(mesh, allowed));
     };
     const auto level_of = [&](std::span<const MeshLevel> mesh, uint32_t instance) {
-        return level_from(mesh, instance, eye_place, 0.0f);
+        return level_from(mesh, instance, eye_place, 0.0f, 1.0f);
     };
     Bounds casters{glm::vec3(INFINITY), glm::vec3(-INFINITY)};
     const auto add_caster = [&](const Bounds& bounds) {
@@ -1932,7 +1934,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         return draw;
     };
     const auto add_visible = [&](const Group& group, const CullView& view,
-                                 const CopyStore::Test* reaches, uint64_t* look) {
+                                 const CopyStore::Test* reaches, ShadowAtlas::Look* look) {
         if (by_level.size() <= group.levels.size()) by_level.resize(group.levels.size() + 1);
         for (std::vector<CopyStore::Entry>& list : by_level) list.clear();
         if (group.field) {
@@ -1946,8 +1948,8 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                     }
                     by_level[copy.level].push_back(copy.entry);
                     if (look != nullptr) {
-                        *look = mix_hash(mix_hash(*look, copy.id),
-                                         uint64_t{copy.entry.field} << 8 | copy.level);
+                        look->things = mix_hash(mix_hash(look->things, copy.id), copy.entry.field);
+                        look->detail = mix_hash(look->detail, copy.level);
                     }
                 }
             }
@@ -1959,10 +1961,14 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                 if (reaches != nullptr && !(*reaches)(sphere, sphere.radius)) continue;
                 // The camera's own levels are known, and glass has special ones.
                 const uint8_t level = view.eye_error > 0.0f
-                                          ? level_from(group.levels, i, view.eye, view.eye_error)
+                                          ? level_from(group.levels, i, view.eye, view.eye_error,
+                                                       meshes.error_scale())
                                           : levels[i];
                 by_level[level].push_back({i, 0});
-                if (look != nullptr) *look = mix_hash(*look, look_now(i, group.missing + level));
+                if (look != nullptr) {
+                    look->things = mix_hash(look->things, looks[i]);
+                    look->detail = mix_hash(look->detail, group.missing + level);
+                }
             }
         }
         uint32_t added = 0;
@@ -2213,6 +2219,8 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     }
     shadow_draws.clear();
     shown_shadow_tiles.clear();
+    shadows_wait = false;
+    bool drew_detail = false;
     // Those that the GPU counts the instances of.
     std::vector<uint32_t> gpu_draws;
     for (uint32_t i = 0; i < late_draws * 2; ++i) gpu_draws.push_back(i);
@@ -2257,7 +2265,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
             const uint32_t seer = static_cast<uint32_t>(copy_work.seers.size());
             copy_work.seers.emplace_back(seen);
             ShadowDraw draw{static_cast<uint32_t>(view), {}};
-            uint64_t contents = copies.version();
+            ShadowAtlas::Look contents{copies.version(), 0};
             for (const bool solid : {true, false}) {
                 for (const Group& group : groups) {
                     if (!group.casts_shadows || (group.kind.layer == kSolid) != solid) continue;
@@ -2272,20 +2280,29 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                             gpu_draws.push_back(i);
                         }
                         for (const CopyStore::Part& part : found_parts) {
-                            contents = mix_hash(mix_hash(contents, part.first_in_file),
-                                                uint64_t{part.field} << 8 | part.finest);
-                            if (part.varies) contents = mix_hash(contents, camera_look);
+                            // Where the camera is can also decide which copies there are.
+                            uint64_t& things = contents.things;
+                            things = mix_hash(mix_hash(things, part.first_in_file), part.field);
+                            if (part.varies) things = mix_hash(things, camera_look);
                             if (part.varies_with_eye)
-                                contents = hash_bytes(contents, &seen.eye, sizeof(seen.eye));
+                                things = hash_bytes(things, &seen.eye, sizeof(seen.eye));
+                            contents.detail = mix_hash(contents.detail, part.finest);
                         }
                     } else {
                         added = add_visible(group, seen, &reaches, &contents);
                     }
                     add_batch(draw.batches, group, solid ? 0 : 1, first, added);
-                    if (added > 0) contents = mix_hash(contents, group.look);
+                    if (added > 0) contents.things = mix_hash(contents.things, group.look);
                 }
             }
-            if (shadow_atlas->same_contents(view, nearby, contents)) {
+            // The old map is good enough for a few frames if only the detail is different. All of
+            // them can change at once, when everything gets simpler.
+            const bool can_wait = drew_detail && !hurry;
+            const ShadowAtlas::Change change =
+                shadow_atlas->look_at(view, nearby, contents, can_wait);
+            drew_detail = drew_detail || change == ShadowAtlas::Change::kDetail;
+            shadows_wait = shadows_wait || change == ShadowAtlas::Change::kWaits;
+            if (change == ShadowAtlas::Change::kNone || change == ShadowAtlas::Change::kWaits) {
                 arguments.resize(first_draw);
                 visible_entries.resize(first_visible);
                 copy_work.works.resize(first_work);
@@ -2933,7 +2950,8 @@ void Renderer::draw(const RenderScene& scene) {
     r.rhi->executeCommandList(r.commands);
     r.rhi->setEventQuery(finished, nvrhi::CommandQueue::Graphics);
     ++r.frame_number;
-    r.still_frames = r.probes->settled() && r.meshes.settled() ? r.still_frames + 1 : 0;
+    r.still_frames =
+        r.probes->settled() && r.meshes.settled() && !r.shadows_wait ? r.still_frames + 1 : 0;
     while (!r.uploads.empty() &&
            r.uploads.front().frame + r.frames_in_flight.size() < r.frame_number) {
         r.uploads.pop_front();

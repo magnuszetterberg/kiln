@@ -33,10 +33,23 @@ public:
     // How many layers the texture needs.
     uint32_t layers() const { return layers_; }
 
-    // The numbers stand for everything near the light, and for what is in the map. A map with the
-    // same ones as before does not have to be drawn.
+    // Numbers that stand for what is in a map, and for how detailed it is.
+    struct Look {
+        uint64_t things = 0;
+        uint64_t detail = 0;
+        bool operator==(const Look&) const = default;
+    };
+    enum class Change {
+        kNone,
+        kThings,
+        kDetail,  // only the detail
+        kWaits,   // only the detail, and the map stays like it is for now
+    };
+    // Nearby stands for everything near the light. A map does not have to be drawn if that is the
+    // same as before, or else if there is no change in what it shows.
     bool same_nearby(size_t view, uint64_t nearby) const;
-    bool same_contents(size_t view, uint64_t nearby, uint64_t contents);
+    // Unless there is none, or it waits, the map must be drawn now.
+    Change look_at(size_t view, uint64_t nearby, const Look& look, bool can_wait);
 
     // The textures were replaced, so that all maps must be drawn again.
     void forget_contents();
@@ -48,7 +61,7 @@ private:
         uint64_t key = 0;  // stands for the view
         Tile tile;
         std::optional<uint64_t> nearby;
-        std::optional<uint64_t> contents;
+        std::optional<Look> look;
         bool in_use = false;
     };
     bool try_place(const ShadowPlan& plan);

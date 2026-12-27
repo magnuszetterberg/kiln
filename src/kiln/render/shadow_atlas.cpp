@@ -62,7 +62,7 @@ void ShadowAtlas::clear() {
 void ShadowAtlas::forget_contents() {
     for (Entry& entry : entries_) {
         entry.nearby.reset();
-        entry.contents.reset();
+        entry.look.reset();
     }
 }
 
@@ -145,12 +145,19 @@ bool ShadowAtlas::same_nearby(size_t view, uint64_t nearby) const {
     return entries_[used_[view]].nearby == nearby;
 }
 
-bool ShadowAtlas::same_contents(size_t view, uint64_t nearby, uint64_t contents) {
+ShadowAtlas::Change ShadowAtlas::look_at(size_t view, uint64_t nearby, const Look& look,
+                                         bool can_wait) {
     Entry& entry = entries_[used_[view]];
-    const bool same = entry.contents == contents;
+    Change change = Change::kThings;
+    if (entry.look == look) {
+        change = Change::kNone;
+    } else if (entry.look && entry.look->things == look.things) {
+        if (can_wait) return Change::kWaits;
+        change = Change::kDetail;
+    }
     entry.nearby = nearby;
-    entry.contents = contents;
-    return same;
+    entry.look = look;
+    return change;
 }
 
 }  // namespace kiln

@@ -2,6 +2,7 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -219,4 +220,34 @@ TEST_CASE_FIXTURE(Fixture, "with little memory, all meshes are there, but simple
         if (round % 6 == 0) check(store);
     }
     check(store);
+}
+
+// Otherwise shadows ask for levels that come and go, and are drawn again each time.
+TEST_CASE_FIXTURE(Fixture, "with little memory, it is known which levels are always there") {
+    kiln::MeshStore store(device->rhi(), all / 3);
+    std::vector<float> sizes;
+    uint32_t better = 0;
+    std::vector<float> scales;
+    for (int step = 0; step < 40; ++step) {
+        CAPTURE(step);
+        // The camera goes back and forth a little.
+        const float away = 0.004f + 0.0002f * static_cast<float>(step % 4);
+        sizes.assign(meshes.size(), away);
+        update(store, sizes, step == 0);
+        scales.push_back(store.error_scale());
+        const size_t builtin = store.ranges().size() - meshes.size();
+        for (size_t i = 0; i < meshes.size(); ++i) {
+            std::vector<kiln::MeshLevel> levels;
+            for (const auto& level : meshes[i]->levels) levels.push_back({0, 0, level.error});
+            const uint32_t missing = store.ranges()[builtin + i].missing;
+            CHECK(kiln::level_for(levels, away * store.error_scale()) >= missing);
+            better += kiln::level_for(levels, away) < missing ? 1 : 0;
+        }
+    }
+    // Without the scale, some would not be there.
+    CHECK(better > 0);
+    CHECK(scales.front() > 1.0f);
+    // It may only change until it has found its place.
+    CHECK(std::count(scales.begin() + 4, scales.end(), scales.back()) ==
+          static_cast<std::ptrdiff_t>(scales.size()) - 4);
 }

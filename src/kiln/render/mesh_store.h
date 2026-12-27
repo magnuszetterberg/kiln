@@ -2,6 +2,7 @@
 
 #include <nvrhi/nvrhi.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -65,6 +66,10 @@ public:
         return static_cast<uint32_t>(entries_[shown_[mesh]].mesh->vertices.size());
     }
     const MeshRange& patch() const { return patch_; }
+    // How many times the allowed error the levels can have, because there is no room for better
+    // ones. At least 1. Whatever is drawn with this error or more is there, apart from what has
+    // just come near.
+    float error_scale() const { return std::max(scale_ * kAhead, 1.0f); }
     // Whether something better is still on its way.
     bool settled() const { return settled_; }
 
@@ -75,6 +80,9 @@ public:
     uint32_t room_begins() const { return static_cast<uint32_t>(vertices_.size); }
 
 private:
+    // Levels are loaded before the camera is close enough to see the difference.
+    static constexpr float kAhead = 0.7f;
+
     struct Block {
         uint64_t first = 0;
         uint64_t count = 0;
@@ -151,6 +159,7 @@ private:
     MeshRange patch_;
     std::optional<Arriving> arriving_;
     uint32_t next_id_ = 1;
+    float scale_ = 1.0f;  // of the error that levels are chosen for, so that all have room
     bool streams_ = false;
     bool streamed_ = false;  // in the last update
     bool settled_ = true;
