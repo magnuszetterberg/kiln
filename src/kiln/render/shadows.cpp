@@ -81,19 +81,23 @@ void add_cascades(const RenderScene& scene, const RenderScene::LightSource& sour
             glm::mix(start + (end - start) * t, start * std::pow(end / start, t), 0.8f);
 
         // The smallest sphere around this slice of the view. Its size does not depend on where the
-        // camera looks, and it moves by whole texels, so shadow edges do not crawl.
+        // camera looks. The map is a little wider and moves in large steps, so that it does not
+        // have to be drawn again all the time. They are whole texels, so shadow edges do not crawl.
         const float middle =
             std::min(slice_far, 0.5f * (slice_near + slice_far) * (1.0f + corner2));
         const float exact = std::sqrt((slice_far - middle) * (slice_far - middle) +
                                       slice_far * slice_far * corner2);
         const float radius = std::ceil(exact * 16.0f) / 16.0f;
-        const float texel = 2.0f * radius / resolution;
+        constexpr float kSteps = 8.0f;  // that a map is wide
+        const float reach = radius / (1.0f - 1.0f / kSteps);
+        const float texel = 2.0f * reach / resolution;
+        const float step = 2.0f * reach / kSteps;
         const glm::vec3 center(rotation * glm::vec4(eye + forward * middle, 1.0f));
-        const float x = std::floor(center.x / texel) * texel;
-        const float y = std::floor(center.y / texel) * texel;
+        const float x = std::round(center.x / step) * step;
+        const float y = std::round(center.y / step) * step;
         // Near and far are swapped: depth is 1 at the light, as in the main camera.
         const glm::mat4 projection =
-            glm::orthoRH_ZO(x - radius, x + radius, y - radius, y + radius, far_plane, near_plane);
+            glm::orthoRH_ZO(x - reach, x + reach, y - reach, y + reach, far_plane, near_plane);
         views.push_back(
             {projection * rotation, glm::vec4(texel, far_plane - near_plane, 0.0f, 0.0f)});
         slice_near = slice_far;

@@ -102,14 +102,23 @@ void CopyStore::measure() {
 }
 
 CopyStore::Place CopyStore::place_of(const Known& known, const CopyTiles::Node& node) const {
+    return place_of(known, node, eye_.place);
+}
+
+CopyStore::Place CopyStore::place_of(const Known& known, const CopyTiles::Node& node,
+                                     glm::vec3 eye) const {
     Place place;
     place.center = known.field.world * glm::vec4((node.box.low + node.box.high) * 0.5f, 1.0f);
     // A little more, because of rounding.
     place.half_size = known.turned * ((node.box.high - node.box.low) * 0.5f) +
                       1e-6f * glm::abs(place.center) + 1e-5f;
-    const glm::vec3 offset = glm::abs(eye_.place - place.center);
-    place.nearest = glm::length(glm::max(offset - place.half_size, 0.0f));
-    place.farthest = glm::length(offset + place.half_size);
+    const auto measure = [&](glm::vec3 from, float& nearest, float& farthest) {
+        const glm::vec3 offset = glm::abs(from - place.center);
+        nearest = glm::length(glm::max(offset - place.half_size, 0.0f));
+        farthest = glm::length(offset + place.half_size);
+    };
+    measure(eye_.place, place.nearest, place.farthest);
+    measure(eye, place.nearest_to_eye, place.farthest_to_eye);
     return place;
 }
 
@@ -452,12 +461,12 @@ bool CopyStore::any(size_t field, const Test& test) const {
 
 CopyStore::Part CopyStore::part_of(size_t field, const CopyTiles::Layer& layer, uint32_t cluster,
                                    uint32_t slot, const CopyTiles::Node& node, const Place& place,
-                                   bool thins) const {
+                                   bool thins, float eye_error) const {
     const Known& known = fields_[field];
     const CopyTiles::Cluster range = known.field.tiles->cluster(layer, cluster);
     const float full = thins ? known.full : 0.0f;
-    const float smallest_growth = Thinning::growth(Thinning::limit(place.nearest, full));
-    const float largest_growth = Thinning::growth(Thinning::limit(place.farthest, full));
+    const float smallest_growth = Thinning::growth(Thinning::limit(place.nearest_to_eye, full));
+    const float largest_growth = Thinning::growth(Thinning::limit(place.farthest_to_eye, full));
     const float size = known.scale * node.largest * largest_growth;
     Part part;
     part.field = static_cast<uint32_t>(field);
@@ -470,15 +479,16 @@ CopyStore::Part CopyStore::part_of(size_t field, const CopyTiles::Layer& layer, 
     // The distance to the surface of the sphere around the mesh, whose middle can be away from its
     // origin.
     const float more = known.away * size + part.largest;
-    const float least = std::max(place.nearest - more, 0.0f) * known.allowed_error / size;
-    const float most = (place.farthest + known.away * size) * known.allowed_error /
-                       (known.scale * node.smallest * smallest_growth);
+    const float least =
+        (std::max(place.nearest_to_eye - more, 0.0f) + eye_error) * known.allowed_error / size;
+    const float most = (place.farthest_to_eye + known.away * size + eye_error) *
+                       known.allowed_error / (known.scale * node.smallest * smallest_growth);
     part.finest = static_cast<uint8_t>(level_for(known.field.levels, least * 0.999f));
     part.coarsest = static_cast<uint8_t>(level_for(known.field.levels, most * 1.001f));
     part.varies =
-        part.finest != part.coarsest || largest_growth > 1.0f ||
         place.nearest < known.field.least ||
         (known.field.most > 0.0f && place.farthest >= known.field.most - known.field.fades);
+    part.varies_with_eye = part.finest != part.coarsest || largest_growth > 1.0f;
     return part;
 }
 
@@ -493,11 +503,11 @@ void CopyStore::find(size_t field, const CullView& view, const Test* test,
         uint32_t all_planes = (1u << view.planes.size()) - 1;
         Place place{};
         const auto enter = [&](const CopyTiles::Node& node, uint32_t& planes) {
-            place = place_of(known, node);
+            place = place_of(known, node, view.eye);
             if (!in_range(known, place, 1.0f)) return false;
-            if (layer.from >= Thinning::limit(place.nearest, known.full)) return false;
+            if (layer.from >= Thinning::limit(place.nearest_to_eye, known.full)) return false;
             const float size = known.scale * node.largest *
-                               Thinning::growth(Thinning::limit(place.farthest, known.full));
+                               Thinning::growth(Thinning::limit(place.farthest_to_eye, known.full));
             const float away = known.away * size + known.field.reach;
             const float radius = known.radius * size + known.field.reach;
             if (2.0f * radius < view.smallest) return false;
@@ -519,7 +529,8 @@ void CopyStore::find(size_t field, const CullView& view, const Test* test,
                         const uint32_t first = tiles.cluster(layer, cluster).first;
                         const uint32_t slot = slots[first / CopyTiles::kPerPage];
                         if (slot == kNone) return;
-                        parts.push_back(part_of(field, layer, cluster, slot, node, place, true));
+                        parts.push_back(part_of(field, layer, cluster, slot, node, place, true,
+                                                view.eye_error));
                     });
     }
 }
@@ -537,10 +548,11 @@ std::vector<CopyStore::Part> CopyStore::find_all(size_t field, const Test& test)
                 around(place.center, place.half_size, known.away * size + known.field.reach),
                 known.radius * size + known.field.reach);
         };
-        tiles.visit(layer, CopyTiles::Part::kCluster, 0, enter,
-                    [&](uint32_t cluster, const CopyTiles::Node& node, int) {
-                        parts.push_back(part_of(field, layer, cluster, 0, node, place, false));
-                    });
+        tiles.visit(
+            layer, CopyTiles::Part::kCluster, 0, enter,
+            [&](uint32_t cluster, const CopyTiles::Node& node, int) {
+                parts.push_back(part_of(field, layer, cluster, 0, node, place, false, 0.0f));
+            });
     }
     return parts;
 }
@@ -563,8 +575,8 @@ bool CopyStore::hold(nvrhi::ICommandList* commands, std::vector<Part>& parts) {
 
 // The same as in cull_copies.comp. A distance that is not that of the camera also means that all
 // copies are shown.
-bool CopyStore::look_at(const Part& part, uint32_t number, const Distance* distance,
-                        Shown& shown) const {
+bool CopyStore::look_at(const Part& part, uint32_t number, const Distance* distance, glm::vec3 eye,
+                        float eye_error, Shown& shown) const {
     const Known& known = fields_[part.field];
     const Field& field = known.field;
     const uint32_t in_file = part.first_in_file + number;
@@ -573,7 +585,8 @@ bool CopyStore::look_at(const Part& part, uint32_t number, const Distance* dista
     const glm::vec3 place(field.world * glm::vec4(copy.position, 1.0f));
     const float away = distance != nullptr ? (*distance)(place) : glm::distance(place, eye_.place);
     if (away < field.least || (field.most > 0.0f && away >= field.most)) return false;
-    const float limit = Thinning::limit(away, distance == nullptr ? known.full : 0.0f);
+    const float limit =
+        Thinning::limit(glm::distance(place, eye), distance == nullptr ? known.full : 0.0f);
     float fade =
         Thinning::fade(limit, Thinning::rank(*part.layer, in_file - part.layer->first_copy));
     if (field.fades > 0.0f && field.most > 0.0f) {
@@ -587,7 +600,8 @@ bool CopyStore::look_at(const Part& part, uint32_t number, const Distance* dista
     const glm::vec4 middle((field.bounds.low + field.bounds.high) * 0.5f, 1.0f);
     shown.sphere = {field.world * (grown.matrix() * middle),
                     known.radius * shown.scale + field.reach};
-    const float to_surface = glm::distance(shown.sphere.center, eye_.place) - shown.sphere.radius;
+    const float to_surface =
+        glm::distance(shown.sphere.center, eye) + eye_error - shown.sphere.radius;
     shown.level = static_cast<uint8_t>(
         level_for(field.levels, known.allowed_error * to_surface / shown.scale));
     shown.entry = {part.first + number,

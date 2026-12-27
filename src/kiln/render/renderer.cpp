@@ -1795,15 +1795,20 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     };
     std::vector<Group> groups;
 
-    // How many levels simpler than the whole mesh an instance is drawn. Shadows use the same one as
-    // the camera, so that surfaces and their shadows fit together.
+    // How many levels simpler than the whole mesh an instance is drawn for the camera.
     std::vector<uint8_t> levels;
-    const auto level_of = [&](std::span<const MeshLevel> mesh, uint32_t instance) {
+    // The same for any place that something is seen from. A shadow has the level of its surface, or
+    // a simpler one, so that they fit together.
+    const auto level_from = [&](std::span<const MeshLevel> mesh, uint32_t instance, glm::vec3 from,
+                                float error) {
         const Sphere& sphere = known.spheres()[instance];
-        const float away = glm::distance(sphere.center, eye_place) - sphere.radius;
+        const float away = glm::distance(sphere.center, from) + error - sphere.radius;
         const float allowed =
             allowed_error * away / (pixels_at_one_meter * known.scales()[instance]);
         return static_cast<uint8_t>(level_for(mesh, allowed));
+    };
+    const auto level_of = [&](std::span<const MeshLevel> mesh, uint32_t instance) {
+        return level_from(mesh, instance, eye_place, 0.0f);
     };
     Bounds casters{glm::vec3(INFINITY), glm::vec3(-INFINITY)};
     const auto add_caster = [&](const Bounds& bounds) {
@@ -2005,20 +2010,24 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     // What shows in a shadow map of each instance, apart from its level. Two that look the same
     // have the same number.
     std::vector<uint64_t> looks;
-    const auto look_now = [&](uint32_t instance) {
-        return mix_hash(looks[instance], levels[instance]);
+    const auto look_now = [&](uint32_t instance, size_t level) {
+        return mix_hash(looks[instance], level);
     };
     std::vector<std::vector<CopyStore::Entry>> by_level;
     std::vector<CopyStore::Part> found_parts;
     // The copies of clusters that the CPU chooses from, by field and place in the file. Many views
     // can look at the same ones.
     std::unordered_map<uint64_t, std::vector<CopyStore::Shown>> copies_of_clusters;
-    const auto copies_in =
-        [&](const CopyStore::Part& part) -> const std::vector<CopyStore::Shown>& {
+    glm::vec4 eye_of_clusters(eye_place, 0.0f);
+    const auto copies_in = [&](const CopyStore::Part& part,
+                               const CullView& view) -> const std::vector<CopyStore::Shown>& {
+        const glm::vec4 seen_from(view.eye, view.eye_error);
+        if (seen_from != eye_of_clusters) copies_of_clusters.clear();
+        eye_of_clusters = seen_from;
         const auto [entry, added] =
             copies_of_clusters.try_emplace(uint64_t{part.field} << 32 | part.first_in_file);
         if (added) {
-            copies.for_each(part,
+            copies.for_each(part, view,
                             [&](const CopyStore::Shown& copy) { entry->second.push_back(copy); });
         }
         return entry->second;
@@ -2039,7 +2048,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
             found_parts.clear();
             copies.find(*group.field, view, reaches, found_parts);
             for (const CopyStore::Part& part : found_parts) {
-                for (const CopyStore::Shown& copy : copies_in(part)) {
+                for (const CopyStore::Shown& copy : copies_in(part, view)) {
                     if (!can_see(view, copy.sphere)) continue;
                     if (reaches != nullptr && !(*reaches)(copy.sphere, copy.sphere.radius)) {
                         continue;
@@ -2057,8 +2066,12 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                 const Sphere& sphere = known.spheres()[i];
                 if (!can_see(view, sphere)) continue;
                 if (reaches != nullptr && !(*reaches)(sphere, sphere.radius)) continue;
-                by_level[levels[i]].push_back({i, 0});
-                if (look != nullptr) *look = mix_hash(*look, look_now(i));
+                // The camera's own levels are known, and glass has special ones.
+                const uint8_t level = view.eye_error > 0.0f
+                                          ? level_from(group.levels, i, view.eye, view.eye_error)
+                                          : levels[i];
+                by_level[level].push_back({i, 0});
+                if (look != nullptr) *look = mix_hash(*look, look_now(i, level));
             }
         }
         uint32_t added = 0;
@@ -2338,14 +2351,15 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
             }
             const uint32_t first = group.draw.startInstanceLocation;
             for (uint32_t i = first; i < first + group.draw.instanceCount; ++i) {
-                if (reaches(known.spheres()[i], 0.0f)) nearby = mix_hash(nearby, look_now(i));
+                if (reaches(known.spheres()[i], 0.0f))
+                    nearby = mix_hash(nearby, look_now(i, levels[i]));
             }
         }
         const int end = std::max(views.first + views.count, views.probes + 1);
         for (size_t view = static_cast<size_t>(views.first); view < static_cast<size_t>(end);
              ++view) {
             if (shadow_atlas->same_nearby(view, nearby)) continue;
-            const CullView seen = shadow_cull_view(shadows.views[view]);
+            const CullView seen = shadow_cull_view(shadows.views[view], eye_place);
             const size_t first_draw = arguments.size();
             const size_t first_visible = visible_entries.size();
             const size_t first_work = copy_work.works.size();
@@ -2372,6 +2386,8 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                             contents = mix_hash(mix_hash(contents, part.first_in_file),
                                                 uint64_t{part.field} << 8 | part.finest);
                             if (part.varies) contents = mix_hash(contents, camera_look);
+                            if (part.varies_with_eye)
+                                contents = hash_bytes(contents, &seen.eye, sizeof(seen.eye));
                         }
                     } else {
                         added = add_visible(group, seen, &reaches, &contents);

@@ -58,8 +58,10 @@ public:
         float largest = 0.0f;  // radius of a single one
         uint8_t finest = 0;    // the levels that they may need
         uint8_t coarsest = 0;
-        // Whether the camera decides which of them are shown, how large, and with which level.
+        // Whether the camera decides which of them are shown.
         bool varies = false;
+        // Whether the eye of the view does, and how large and with which level.
+        bool varies_with_eye = false;
     };
     struct Shown {
         Entry entry;
@@ -106,12 +108,12 @@ public:
     bool any(size_t field, const Test& test) const;
     // Adds what a view can see. The test can be null, and leaves out more.
     void find(size_t field, const CullView& view, const Test* test, std::vector<Part>& parts) const;
-    // Calls found with each copy that the camera or a shadow map shows.
+    // Calls found with each copy that the eye of a view shows.
     template <typename Found>
-    void for_each(const Part& part, Found found) const {
+    void for_each(const Part& part, const CullView& view, Found found) const {
         for (uint32_t i = 0; i < part.count; ++i) {
             Shown shown;
-            if (look_at(part, i, nullptr, shown)) found(shown);
+            if (look_at(part, i, nullptr, view.eye, view.eye_error, shown)) found(shown);
         }
     }
     // For things that do not depend on the camera: every copy that passes the test and is within
@@ -122,7 +124,7 @@ public:
     void for_each(const Part& part, const Distance& distance, Found found) const {
         for (uint32_t i = 0; i < part.count; ++i) {
             Shown shown;
-            if (look_at(part, i, &distance, shown)) found(shown);
+            if (look_at(part, i, &distance, eye_.place, 0.0f, shown)) found(shown);
         }
     }
     // Keeps the pages of parts on the GPU during this frame. Returns true if some have moved there,
@@ -163,6 +165,8 @@ private:
         glm::vec3 half_size;
         float nearest;
         float farthest;
+        float nearest_to_eye;  // of a view
+        float farthest_to_eye;
     };
     // A page that grows. Must match grow_copies.comp.
     struct Job {
@@ -179,10 +183,13 @@ private:
     };
 
     Place place_of(const Known& known, const CopyTiles::Node& node) const;
+    Place place_of(const Known& known, const CopyTiles::Node& node, glm::vec3 eye) const;
     bool in_range(const Known& known, const Place& place, float more) const;
-    bool look_at(const Part& part, uint32_t number, const Distance* distance, Shown& shown) const;
+    bool look_at(const Part& part, uint32_t number, const Distance* distance, glm::vec3 eye,
+                 float eye_error, Shown& shown) const;
     Part part_of(size_t field, const CopyTiles::Layer& layer, uint32_t cluster, uint32_t slot,
-                 const CopyTiles::Node& node, const Place& place, bool thins) const;
+                 const CopyTiles::Node& node, const Place& place, bool thins,
+                 float eye_error) const;
     void measure();
     std::vector<Need> needs() const;
     bool resize(nvrhi::ICommandList* commands);

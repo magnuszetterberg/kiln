@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <glm/gtc/matrix_access.hpp>
 #include <numbers>
 
 namespace kiln {
@@ -25,15 +26,24 @@ std::array<glm::vec4, 5> planes_of(const glm::mat4& m) {
 
 CullView camera_cull_view(const glm::mat4& view_projection, glm::vec3 eye, float pixel_scale) {
     constexpr float kSmallestPixels = 0.5f;
-    return {planes_of(view_projection), eye, 0.0f, kSmallestPixels / pixel_scale};
+    return {planes_of(view_projection), eye, 0.0f, 0.0f, kSmallestPixels / pixel_scale};
 }
 
-CullView shadow_cull_view(const ShadowView& view) {
+CullView shadow_cull_view(const ShadowView& view, glm::vec3 eye) {
     // Shadows thinner than this many texels would only be noise.
     constexpr float kSmallestTexels = 1.5f;
-    CullView cull{planes_of(view.view_projection), glm::vec3(0.0f), 0.0f, 0.0f};
+    CullView cull{planes_of(view.view_projection), eye, 0.0f, 0.0f, 0.0f};
     const bool directional = view.scale.z == 0.0f;
-    if (directional) cull.smallest = view.scale.x * kSmallestTexels;
+    if (directional) {
+        cull.smallest = view.scale.x * kSmallestTexels;
+        // In large steps, so that the map is not drawn again whenever the camera moves.
+        const glm::vec3 across(glm::row(view.view_projection, 0));
+        const float step = 0.25f / glm::length(across);
+        cull.eye = glm::round(eye / step) * step;
+        // So nothing has more triangles than what the camera sees. A simple surface is a little
+        // inside of the whole one, whose shadow would fall on it.
+        cull.eye_error = 0.5f * std::numbers::sqrt3_v<float> * step;
+    }
     return cull;
 }
 

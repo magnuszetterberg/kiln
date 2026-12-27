@@ -36,11 +36,13 @@ public:
         float smallest = 0.0f;
         float smallest_by_distance = 0.0f;
         float unused[2] = {};
+        glm::vec4 eye{0.0f};
         Seer() = default;
         explicit Seer(const CullView& view)
             : planes(view.planes),
               smallest(view.smallest),
-              smallest_by_distance(view.smallest_by_distance) {}
+              smallest_by_distance(view.smallest_by_distance),
+              eye(view.eye, view.eye_error) {}
     };
     // What the shader does with copies. Those that the camera may see come first.
     struct CopyWork {

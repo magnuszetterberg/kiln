@@ -4,6 +4,7 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdlib>
 #include <glm/gtc/matrix_transform.hpp>
@@ -381,7 +382,8 @@ TEST_CASE_FIXTURE(Fixture, "larger lights cast softer shadows") {
         scene.lights[0].light.shadows = false;
         const kiln::FloatImage open = draw("hdr");
         int count = 0;
-        for (uint32_t x = 0; x < kCenter; ++x) {
+        // Only the wall. The cube begins next to it.
+        for (uint32_t x = 0; x < kCenter - 3; ++x) {
             const float ratio = shadowed.at(x, kCenter, 0) / open.at(x, kCenter, 0);
             if (ratio > 0.02f && ratio < 0.98f) ++count;
         }
@@ -389,8 +391,8 @@ TEST_CASE_FIXTURE(Fixture, "larger lights cast softer shadows") {
     };
     for (const auto type : {kiln::LightType::kDirectional, kiln::LightType::kPoint}) {
         CAPTURE(static_cast<int>(type));
-        CHECK(soft_pixels(type, 0.0f) <= 2);
-        CHECK(soft_pixels(type, 0.5f) >= 4);
+        CHECK(soft_pixels(type, 0.0f) <= 1);
+        CHECK(soft_pixels(type, 0.5f) >= 3);
     }
 }
 
@@ -414,6 +416,34 @@ TEST_CASE("shadow cascades keep their size and move by whole texels") {
         CHECK(std::abs(moved.x - std::round(moved.x)) < 0.05f);
         CHECK(std::abs(moved.y - std::round(moved.y)) < 0.05f);
     }
+}
+
+TEST_CASE("shadow cascades stay in place while the camera walks a few steps") {
+    kiln::RenderScene scene;
+    scene.lights.push_back(
+        {kiln::Light{}, glm::vec3(0.0f), glm::normalize(glm::vec3(1, -2, 0.5f))});
+    const kiln::Bounds casters{glm::vec3(-50), glm::vec3(50)};
+    std::array<int, kiln::kShadowCascades> changes{};
+    std::vector<kiln::CullView> before;
+    for (int step = 0; step < 100; ++step) {
+        const glm::vec3 eye(0.02f * static_cast<float>(step), 1.7f, 0.0f);
+        scene.camera_world[3] = glm::vec4(eye, 1);
+        const auto plan = kiln::plan_shadows(scene, 1.5f, casters, 2048, 1000.0f);
+        std::vector<kiln::CullView> now;
+        for (const kiln::ShadowView& view : plan.views) {
+            now.push_back(kiln::shadow_cull_view(view, eye));
+            // Or a shadow could have more triangles than the surface it falls on.
+            CHECK(glm::distance(now.back().eye, eye) <= now.back().eye_error);
+        }
+        for (size_t i = 0; i < before.size(); ++i) {
+            if (now[i].planes != before[i].planes || now[i].eye != before[i].eye) ++changes[i];
+        }
+        before = std::move(now);
+    }
+    // Two meters.
+    CHECK(changes[0] <= 6);
+    CHECK(changes[1] <= 3);
+    CHECK(changes[3] <= 1);
 }
 
 TEST_CASE("the closest lights get shadows when there are too many") {

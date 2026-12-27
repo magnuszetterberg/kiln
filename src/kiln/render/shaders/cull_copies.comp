@@ -42,6 +42,7 @@ struct Seer {
     float smallest;  // smaller things are left out
     float smallest_by_distance;
     float unused[2];
+    vec4 eye;  // and how far from it the camera can be
 };
 layout(set = 0, binding = 2, std430) readonly buffer Seers { Seer seers[]; };
 layout(set = 0, binding = 1, std430) readonly buffer Works { Work works[]; };
@@ -108,7 +109,8 @@ void main() {
     const CopyField field = copy_fields[work.field];
     const float away = distance((field.world * vec4(copy.position, 1.0)).xyz, push.eye.xyz);
     if (away < field.least || away >= field.most) return;
-    const float limit = thinning_limit(away, field.full);
+    const float limit = thinning_limit(
+        distance((field.world * vec4(copy.position, 1.0)).xyz, seers[seer].eye.xyz), field.full);
     const float share =
         float(((work.first_in_layer + number) * 2654435769u) >> 8) / 16777216.0;
     float fade = thinning_fade(limit, work.from + (work.to - work.from) * share);
@@ -133,7 +135,9 @@ void main() {
         return;
     }
 
-    const float allowed = field.allowed_error * (middle_away - sphere.w) / scale;
+    const float to_surface =
+        distance(sphere.xyz, seers[seer].eye.xyz) + seers[seer].eye.w - sphere.w;
+    const float allowed = field.allowed_error * to_surface / scale;
     const uint finest = work.levels & 0xFF;
     const uint coarsest = work.levels >> 8 & 0xFF;
     uint level = 0;

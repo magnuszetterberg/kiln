@@ -18,7 +18,10 @@ struct Sphere {
 struct CullView {
     // Left, right, bottom, top, and far. A point is inside if it is in front of all.
     std::array<glm::vec4, 5> planes{};
+    // Decides how simple meshes are, and which copies are left out in the distance. For the sun it
+    // is only near the camera, which is never farther from it than this many meters.
     glm::vec3 eye{0.0f};
+    float eye_error = 0.0f;
     // Smaller things cannot be seen, in meters plus meters per meter of distance to the eye.
     float smallest = 0.0f;
     float smallest_by_distance = 0.0f;
@@ -26,7 +29,8 @@ struct CullView {
 
 // Pixel_scale is how many pixels a meter covers at a distance of one meter.
 CullView camera_cull_view(const glm::mat4& view_projection, glm::vec3 eye, float pixel_scale);
-CullView shadow_cull_view(const ShadowView& view);
+// Eye is the place of the camera.
+CullView shadow_cull_view(const ShadowView& view, glm::vec3 eye);
 
 // May be true for something just outside, but never false for something inside.
 bool can_see(const CullView& view, const Sphere& sphere);
