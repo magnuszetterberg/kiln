@@ -128,7 +128,9 @@ add_library(kiln STATIC
     src/kiln/assets/copies.cpp
     src/kiln/assets/crowds.cpp
     src/kiln/assets/custom_shader.cpp
+    src/kiln/assets/disk_cache.cpp
     src/kiln/assets/geometry.cpp
+    src/kiln/assets/geometry_cache.cpp
     src/kiln/assets/levels.cpp
     src/kiln/assets/model.cpp
     src/kiln/assets/sky.cpp

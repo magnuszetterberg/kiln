@@ -1,12 +1,15 @@
 #include "kiln/assets/model.h"
+#include "kiln/assets/levels.h"
 
 #include <cgltf.h>
 #include <ufbx.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
 #include <functional>
 #include <glm/gtc/type_ptr.hpp>
 #include <locale>
@@ -403,19 +406,73 @@ std::string unique_name(const char* name, size_t length, const Skeleton& skeleto
     return unique;
 }
 
-Result<Model> load_gltf(const fs::path& path, bool with_images) {
+struct GlbHeader {
+    std::string json;   // says what is in the file
+    uint64_t data = 0;  // where the rest begins
+};
+
+std::optional<GlbHeader> read_glb_header(const fs::path& path) {
+    std::ifstream stream(path, std::ios::binary);
+    // Three numbers for the whole file, and two for its first chunk, which has the JSON.
+    std::array<uint32_t, 5> start{};
+    if (!stream.read(reinterpret_cast<char*>(start.data()), sizeof(start))) return std::nullopt;
+    constexpr uint32_t kGlb = 0x46546C67;
+    constexpr uint32_t kJson = 0x4E4F534A;
+    if (start[0] != kGlb || start[4] != kJson || start[3] > start[2]) return std::nullopt;
+    // The second chunk also starts with two numbers.
+    GlbHeader header{std::string(start[3], ' '), sizeof(start) + uint64_t{start[3]} + 8};
+    if (!stream.read(header.json.data(), static_cast<std::streamsize>(header.json.size()))) {
+        return std::nullopt;
+    }
+    return header;
+}
+
+// An image inside of a .glb file, without reading the rest.
+Result<std::string> read_glb_image(const cgltf_buffer_view& view, const fs::path& path,
+                                   const GlbHeader& header) {
+    std::ifstream stream(path, std::ios::binary);
+    std::string image(view.size, '\0');
+    stream.seekg(static_cast<std::streamoff>(header.data + view.offset));
+    if (!stream.read(image.data(), static_cast<std::streamsize>(image.size()))) {
+        return Error{"cannot read an image in this file", "export it again", path.generic_string()};
+    }
+    return image;
+}
+
+size_t count_parts(const cgltf_data& data) {
+    size_t parts = 0;
+    for (size_t i = 0; i < data.nodes_count; ++i) {
+        if (data.nodes[i].mesh != nullptr) parts += data.nodes[i].mesh->primitives_count;
+    }
+    return parts;
+}
+
+// Parts that are ready are used if they fit, and then most files are not read any further than
+// their header.
+Result<Model> load_gltf(const fs::path& path, bool with_images,
+                        const GeometryParts* ready = nullptr, bool only_header = true) {
     const std::string name = path.generic_string();
     const auto fail = [&](const std::string& problem, const std::string& hint) {
         return Error{"cannot load this mesh file: " + problem, hint, name};
     };
     const std::string again = "export it again";
-    const Result<std::string> file = read_file(path);
-    if (!file.ok()) return file.error();
     const cgltf_options options{};
+    const std::optional<GlbHeader> header =
+        ready != nullptr && only_header ? read_glb_header(path) : std::nullopt;
+    const Result<std::string> file = header ? header->json : read_file(path);
+    if (!file.ok()) return file.error();
     cgltf_data* parsed = nullptr;
     cgltf_result result = cgltf_parse(&options, file.value().data(), file.value().size(), &parsed);
     if (result != cgltf_result_success) return fail(gltf_problem(result), again);
     const std::unique_ptr<cgltf_data, GltfDeleter> data(parsed);
+    if (header) {
+        const bool needs_more = data->skins_count > 0 || data->animations_count > 0;
+        if (needs_more) return load_gltf(path, with_images, ready, false);
+    }
+    // Some can be left out, such as those without triangles, and then it is not known which.
+    if (ready != nullptr && count_parts(*data) != ready->size()) {
+        return load_gltf(path, with_images);
+    }
 
     const std::vector<std::string> known = {
         "KHR_mesh_quantization", "KHR_materials_emissive_strength", "KHR_materials_clearcoat",
@@ -427,10 +484,12 @@ Result<Model> load_gltf(const fs::path& path, bool with_images) {
                         "export it without that extension, for example without compression");
         }
     }
-    result = cgltf_load_buffers(&options, data.get(), path.string().c_str());
-    if (result != cgltf_result_success) return fail(gltf_problem(result), again);
-    result = cgltf_validate(data.get());
-    if (result != cgltf_result_success) return fail(gltf_problem(result), again);
+    if (!header) {
+        result = cgltf_load_buffers(&options, data.get(), path.string().c_str());
+        if (result != cgltf_result_success) return fail(gltf_problem(result), again);
+        result = cgltf_validate(data.get());
+        if (result != cgltf_result_success) return fail(gltf_problem(result), again);
+    }
 
     Model model;
     ImageLoader images(path);
@@ -448,7 +507,11 @@ Result<Model> load_gltf(const fs::path& path, bool with_images) {
                 continue;
             }
             const cgltf_image& image = *view->texture->image;
-            images.load(&image, slot, material, [&] { return read_image(image, path); });
+            images.load(&image, slot, material, [&] {
+                return header && image.buffer_view != nullptr
+                           ? read_glb_image(*image.buffer_view, path, *header)
+                           : read_image(image, path);
+            });
         }
         if (source.normal_texture.texture != nullptr) {
             material.normal_strength = source.normal_texture.scale;
@@ -526,16 +589,21 @@ Result<Model> load_gltf(const fs::path& path, bool with_images) {
                 primitive.type != cgltf_primitive_type_triangle_fan) {
                 continue;
             }
+            const uint32_t material =
+                primitive.material != nullptr
+                    ? static_cast<uint32_t>(cgltf_material_index(data.get(), primitive.material))
+                    : no_material;
+            if (ready != nullptr) {
+                if (model.parts.size() == ready->size()) return load_gltf(path, with_images);
+                model.parts.push_back({(*ready)[model.parts.size()], material});
+                continue;
+            }
             Geometry geometry;
             const std::string problem = read_primitive(primitive, skin, first_bind, geometry);
             if (!problem.empty()) return fail(problem, again);
             if (geometry.indices.empty()) continue;
             transform(geometry, matrix);
             if (skin == nullptr && !skeleton.bones.empty()) bind_to_bone(geometry, first_bind);
-            const uint32_t material =
-                primitive.material != nullptr
-                    ? static_cast<uint32_t>(cgltf_material_index(data.get(), primitive.material))
-                    : no_material;
             model.parts.push_back({std::make_shared<Geometry>(std::move(geometry)), material});
         }
     }
@@ -935,6 +1003,40 @@ Result<Model> load_model(const fs::path& path, bool with_images) {
                      path.generic_string()};
     }
     return model;
+}
+
+Result<Model> load_ready_model(const fs::path& root, const std::string& path,
+                               const DiskCache& cache) {
+    // Others can need more files than one, or have little that takes long.
+    const bool keeps = path.ends_with(".glb");
+    const std::optional<DiskCache::Key> key = keeps ? geometry_key(root / path) : std::nullopt;
+    if (key) {
+        if (const std::optional<std::string> file = cache.load(*key)) {
+            if (const std::optional<GeometryParts> ready = unpack_geometry(*file)) {
+                Result<Model> model = load_gltf(root / path, true, &*ready);
+                const bool fits = model.ok() && !ready->empty() && !model.value().parts.empty() &&
+                                  model.value().parts[0].geometry == ready->front();
+                if (fits) return model;
+            }
+        }
+    }
+    Result<Model> loaded = load_project_model(root, path);
+    if (!loaded.ok()) return loaded;
+    GeometryParts parts;
+    size_t indices = 0;
+    for (Model::Part& part : loaded.value().parts) {
+        Geometry geometry = *part.geometry;
+        if (keeps) {
+            add_levels(geometry);
+        } else {
+            add_levels(geometry, cache);
+        }
+        indices += geometry.indices.size();
+        part.geometry = std::make_shared<Geometry>(std::move(geometry));
+        parts.push_back(part.geometry);
+    }
+    if (key && indices >= kWorthKeeping) cache.store(*key, pack_geometry(parts));
+    return loaded;
 }
 
 }  // namespace kiln

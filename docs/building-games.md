@@ -361,6 +361,7 @@ A material can use `.png`, `.jpg`, `.tga`, and `.bmp` files:
 * The built-in meshes have UVs. In Sculta, add `| unwrap()` to a part that uses images
 * Images inside `.glb` files load by themselves
 * Kiln compresses images from 128 by 128 pixels up when it first loads them, so keep them as `.png` or `.jpg` files. That can make the first start slower than later ones. The results are in `~/.cache/kiln` on Linux, and in `%LOCALAPPDATA%\kiln` on Windows. You can delete them at any time. Above 4 GB, Kiln removes those that no game has used for the longest time, but never what the running game uses
+* The same goes for meshes with more than 5000 triangles, and the simpler versions that Kiln makes of them. They take up to 16 GB
 
 ## Shaders of your own
 

@@ -9,6 +9,7 @@
 #include "kiln/assets/animation.h"
 #include "kiln/assets/custom_shader.h"
 #include "kiln/assets/geometry.h"
+#include "kiln/assets/geometry_cache.h"
 #include "kiln/assets/terrain.h"
 #include "kiln/assets/texture.h"
 #include "kiln/core/result.h"
@@ -58,6 +59,9 @@ Result<Model> load_project_model(const std::filesystem::path& root, const std::s
                                  bool with_images = true);
 // Loads a file that needs no others.
 Result<Model> load_model(const std::filesystem::path& path, bool with_images = true);
+// The same with levels for every part, which are kept on disk.
+Result<Model> load_ready_model(const std::filesystem::path& root, const std::string& path,
+                               const DiskCache& cache);
 
 // Gives a model a skeleton, and attaches every vertex to the bones near it.
 void apply_rig(Model& model, const Rig& rig);

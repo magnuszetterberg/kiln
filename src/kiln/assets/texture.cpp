@@ -245,7 +245,7 @@ Result<std::shared_ptr<const Texture>> decode_texture(std::string_view file, Tex
     if (!size.ok()) return size.error();
     const bool compresses = should_compress(size.value().x, size.value().y, use);
     const TextureCache& cache = TextureCache::of_user();
-    const TextureCache::Key key = compresses ? TextureCache::key(file, use) : TextureCache::Key();
+    const DiskCache::Key key = compresses ? TextureCache::key(file, use) : DiskCache::Key();
     if (compresses) {
         if (std::optional<Texture> known = cache.load(key)) {
             return std::make_shared<const Texture>(std::move(*known));

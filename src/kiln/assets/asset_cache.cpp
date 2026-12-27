@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <utility>
 
-#include "kiln/assets/levels.h"
+#include "kiln/assets/geometry_cache.h"
 #include "kiln/core/text.h"
 
 namespace kiln {
@@ -283,12 +283,17 @@ const AssetCache::LoadedModel* AssetCache::model(const std::string& path, const 
     std::shared_ptr<const Rig> bones;
     if (!rig.empty() && rigs_[rig].value) bones = std::make_shared<Rig>(*rigs_[rig].value);
     const auto load = [root = root_, path, bones]() -> Result<LoadedModel> {
+        if (!bones) {
+            Result<Model> ready = load_ready_model(root, path, geometry_cache());
+            if (!ready.ok()) return ready.error();
+            return LoadedModel{std::move(ready.value()), 0};
+        }
         Result<Model> loaded = load_project_model(root, path);
         if (!loaded.ok()) return loaded.error();
-        if (bones) apply_rig(loaded.value(), *bones);
+        apply_rig(loaded.value(), *bones);
         for (Model::Part& part : loaded.value().parts) {
             Geometry geometry = *part.geometry;
-            add_levels(geometry);
+            add_levels(geometry, geometry_cache());
             part.geometry = std::make_shared<Geometry>(std::move(geometry));
         }
         return LoadedModel{std::move(loaded.value()), 0};

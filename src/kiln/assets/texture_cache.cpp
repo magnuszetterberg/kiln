@@ -1,42 +1,25 @@
 #include "kiln/assets/texture_cache.h"
 
 #include <algorithm>
-#include <cstdio>
 #include <cstring>
-#include <random>
 #include <string>
 #include <utility>
 #include <vector>
 
-#include "kiln/core/hash.h"
-#include "kiln/core/text.h"
-#include "kiln/platform/folders.h"
-
 namespace kiln {
 namespace {
 
-namespace fs = std::filesystem;
-
 // Change it when images are compressed or made smaller in another way.
-constexpr uint64_t kVersion = 1;
-constexpr const char* kSuffix = ".kilntexture";
+constexpr uint64_t kVersion = 2;
 
 // At the start of every file. All levels follow, from the largest to the smallest.
 struct Header {
-    uint64_t version = kVersion;
     uint32_t width = 0;
     uint32_t height = 0;
     uint32_t use = 0;
     uint32_t format = 0;
-    uint64_t sum = 0;  // of everything, with 0 in this place
 };
-static_assert(sizeof(Header) == 32);
-
-uint64_t sum_of(Header header, std::string_view file) {
-    header.sum = 0;
-    const std::string_view levels = file.substr(sizeof(header));
-    return hash_bytes(hash_bytes(0, &header, sizeof(header)), levels.data(), levels.size());
-}
+static_assert(sizeof(Header) == 16);
 
 // Calls visit(levels, format) for everything that an image consists of.
 template <typename AnyTexture, typename Visit>
@@ -47,44 +30,29 @@ void for_each_part(AnyTexture& texture, Visit visit) {
 
 }  // namespace
 
-TextureCache::TextureCache(fs::path folder, uint64_t limit)
-    : folder_(std::move(folder)), limit_(limit) {}
+TextureCache::TextureCache(std::filesystem::path folder, uint64_t limit)
+    : files_(std::move(folder), ".kilntexture", limit) {}
 
 const TextureCache& TextureCache::of_user() {
-    const auto make = [] {
-        const fs::path folder = user_cache_folder();
-        return TextureCache(folder.empty() ? folder : folder / "kiln" / "textures");
-    };
-    static const TextureCache cache = make();
+    static const TextureCache cache(DiskCache::of_user("textures"));
     return cache;
 }
 
-TextureCache::Key TextureCache::key(std::string_view file, TextureUse use) {
-    Key key;
-    for (uint64_t i = 0; i < std::size(key.parts); ++i) {
-        const uint64_t start = mix_hash(mix_hash(i, kVersion), static_cast<uint64_t>(use));
-        key.parts[i] = hash_bytes(start, file.data(), file.size());
-    }
+DiskCache::Key TextureCache::key(std::string_view file, TextureUse use) {
+    const uint64_t how[] = {kVersion, static_cast<uint64_t>(use)};
+    DiskCache::Key key;
+    key.add(how, sizeof(how));
+    key.add(file.data(), file.size());
     return key;
 }
 
-fs::path TextureCache::path(const Key& key) const {
-    std::string name(32, '0');
-    std::snprintf(name.data(), name.size() + 1, "%016llx%016llx",
-                  static_cast<unsigned long long>(key.parts[0]),
-                  static_cast<unsigned long long>(key.parts[1]));
-    return folder_ / (name + kSuffix);
-}
-
-std::optional<Texture> TextureCache::load(const Key& key) const {
-    if (folder_.empty()) return std::nullopt;
-    const Result<std::string> file = read_file(path(key));
-    if (!file.ok()) return std::nullopt;
-    const std::string& bytes = file.value();
+std::optional<Texture> TextureCache::load(const DiskCache::Key& key) const {
+    const std::optional<std::string> file = files_.load(key);
+    if (!file) return std::nullopt;
+    const std::string& bytes = *file;
     Header header;
     if (bytes.size() < sizeof(header)) return std::nullopt;
     std::memcpy(&header, bytes.data(), sizeof(header));
-    if (header.version != kVersion || header.sum != sum_of(header, bytes)) return std::nullopt;
     Texture texture;
     texture.width = header.width;
     texture.height = header.height;
@@ -104,66 +72,22 @@ std::optional<Texture> TextureCache::load(const Key& key) const {
         }
     });
     if (!complete) return std::nullopt;
-    // Shows remove_oldest that it is still used.
-    std::error_code ignored;
-    fs::last_write_time(path(key), fs::file_time_type::clock::now(), ignored);
     return texture;
 }
 
-void TextureCache::store(const Key& key, const Texture& texture) const {
-    if (folder_.empty()) return;
-    std::string bytes(sizeof(Header), '\0');
-    for_each_part(texture, [&](const std::vector<std::vector<uint8_t>>& levels, PixelFormat) {
-        for (const std::vector<uint8_t>& level : levels) {
-            bytes.append(reinterpret_cast<const char*>(level.data()), level.size());
-        }
-    });
+void TextureCache::store(const DiskCache::Key& key, const Texture& texture) const {
     Header header;
     header.width = texture.width;
     header.height = texture.height;
     header.use = static_cast<uint32_t>(texture.use);
     header.format = static_cast<uint32_t>(texture.format);
-    header.sum = sum_of(header, bytes);
-    std::memcpy(bytes.data(), &header, sizeof(header));
-    // Written next to its place first, because another game may read it at the same time. If it
-    // cannot be written, the image is compressed again next time.
-    const fs::path target = path(key);
-    fs::path unfinished = target;
-    unfinished += "." + std::to_string(std::random_device{}());
-    std::error_code error;
-    if (!write_file(unfinished, bytes)) fs::rename(unfinished, target, error);
-    fs::remove(unfinished, error);
-    remove_oldest();
-}
-
-void TextureCache::remove_oldest() const {
-    struct File {
-        fs::file_time_type time;
-        uint64_t size = 0;
-        fs::path path;
-    };
-    std::vector<File> files;
-    uint64_t total = 0;
-    std::error_code error;
-    for (fs::directory_iterator entry(folder_, error), end; !error && entry != end;
-         entry.increment(error)) {
-        if (entry->path().extension() != kSuffix) continue;
-        std::error_code unknown;
-        const uint64_t size = entry->file_size(unknown);
-        const fs::file_time_type time = entry->last_write_time(unknown);
-        // Another game may have removed it.
-        if (unknown) continue;
-        files.push_back({time, size, entry->path()});
-        total += size;
-    }
-    if (total <= limit_) return;
-    std::sort(files.begin(), files.end(),
-              [](const File& a, const File& b) { return a.time < b.time; });
-    for (const File& file : files) {
-        if (total <= limit_ || file.time >= started_) return;
-        fs::remove(file.path, error);
-        total -= file.size;
-    }
+    std::string bytes(reinterpret_cast<const char*>(&header), sizeof(header));
+    for_each_part(texture, [&](const std::vector<std::vector<uint8_t>>& levels, PixelFormat) {
+        for (const std::vector<uint8_t>& level : levels) {
+            bytes.append(reinterpret_cast<const char*>(level.data()), level.size());
+        }
+    });
+    files_.store(key, bytes);
 }
 
 }  // namespace kiln

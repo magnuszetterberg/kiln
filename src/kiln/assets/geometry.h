@@ -35,6 +35,9 @@ struct Geometry {
     struct Level {
         std::vector<uint32_t> indices;
         float error = 0.0f;  // how far it is from the whole mesh, in meters
+        // This level and all simpler ones only need so many vertices, counted from the first of
+        // level_vertices, and then on from the first of the others.
+        uint32_t vertex_count = 0;
     };
     std::vector<Level> levels;
     // More vertices that only levels use. Their numbers follow those of the others.

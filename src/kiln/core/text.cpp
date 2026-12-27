@@ -31,6 +31,14 @@ Result<std::string> read_file(const std::filesystem::path& path) {
         return Error{"cannot read file", "check that the path exists", path.generic_string()};
     }
     std::string text;
+    std::error_code unknown;
+    const uint64_t size = std::filesystem::file_size(path, unknown);
+    if (!unknown && size > 0) {
+        text.resize(size);
+        stream.read(text.data(), static_cast<std::streamsize>(size));
+        text.resize(static_cast<size_t>(stream.gcount()));
+    }
+    // More, if it has grown meanwhile, or is not a normal file.
     std::vector<char> part(size_t{1} << 16);
     while (stream.read(part.data(), static_cast<std::streamsize>(part.size())),
            stream.gcount() > 0) {

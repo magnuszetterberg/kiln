@@ -75,6 +75,61 @@ void add_simpler_shapes(Geometry& geometry) {
     }
 }
 
+// Gives numbers to vertices in the order in which levels need them, from the simplest one.
+class NewNumbers {
+public:
+    explicit NewNumbers(size_t count) : numbers_(count, kNone) {}
+
+    void add(uint32_t old) {
+        if (numbers_[old] == kNone) numbers_[old] = next_++;
+    }
+    void add_rest() {
+        for (uint32_t i = 0; i < numbers_.size(); ++i) add(i);
+    }
+    uint32_t count() const { return next_; }
+    uint32_t operator[](uint32_t old) const { return numbers_[old]; }
+
+    template <typename T>
+    void sort(std::vector<T>& list) const {
+        if (list.empty()) return;
+        std::vector<T> sorted(list.size());
+        for (size_t i = 0; i < list.size(); ++i) sorted[numbers_[i]] = list[i];
+        list = std::move(sorted);
+    }
+
+private:
+    static constexpr uint32_t kNone = UINT32_MAX;
+    std::vector<uint32_t> numbers_;
+    uint32_t next_ = 0;
+};
+
+void sort_vertices(Geometry& geometry) {
+    const uint32_t own = static_cast<uint32_t>(geometry.vertices.size());
+    const uint32_t others = static_cast<uint32_t>(geometry.level_vertices.size());
+    // Levels either have vertices of their own, or those of the whole mesh.
+    const uint32_t first = others > 0 ? own : 0;
+    NewNumbers numbers(others > 0 ? others : own);
+    for (size_t i = geometry.levels.size(); i-- > 0;) {
+        Geometry::Level& level = geometry.levels[i];
+        for (const uint32_t index : level.indices) numbers.add(index - first);
+        level.vertex_count = numbers.count();
+    }
+    if (others == 0) {
+        for (const uint32_t index : geometry.indices) numbers.add(index);
+    }
+    numbers.add_rest();
+    for (Geometry::Level& level : geometry.levels) {
+        for (uint32_t& index : level.indices) index = first + numbers[index - first];
+    }
+    if (others > 0) {
+        numbers.sort(geometry.level_vertices);
+        return;
+    }
+    for (uint32_t& index : geometry.indices) index = numbers[index];
+    numbers.sort(geometry.vertices);
+    numbers.sort(geometry.skin);
+}
+
 }  // namespace
 
 void add_levels(Geometry& geometry) {
@@ -87,6 +142,7 @@ void add_levels(Geometry& geometry) {
     const float size = meshopt_simplifyScale(&geometry.vertices[0].position.x,
                                              geometry.vertices.size(), sizeof(Vertex));
     if (cost(crowd, size) < cost(geometry, size)) geometry = std::move(crowd);
+    if (!geometry.levels.empty()) sort_vertices(geometry);
 }
 
 }  // namespace kiln

@@ -16,6 +16,7 @@
 
 #include "kiln/assets/asset_cache.h"
 #include "kiln/assets/copies.h"
+#include "kiln/assets/geometry_cache.h"
 #include "kiln/assets/levels.h"
 #include "kiln/assets/model.h"
 #include "kiln/assets/sky.h"
@@ -403,6 +404,211 @@ TEST_CASE("compressed images are kept on disk until others need the room") {
     const kiln::TextureCache none{fs::path()};
     none.store(key("first"), first);
     CHECK(!none.load(key("first")));
+}
+
+TEST_CASE("simpler versions of large meshes are kept on disk") {
+    // A field of bumps.
+    constexpr uint32_t kSide = 100;
+    kiln::Geometry bumps;
+    for (uint32_t i = 0; i < kSide * kSide; ++i) {
+        const float x = static_cast<float>(i % kSide) / kSide;
+        const float z = static_cast<float>(i / kSide) / kSide;
+        bumps.vertices.push_back(
+            {{x, 0.02f * std::sin(x * 30.0f) * std::sin(z * 20.0f), z}, x, {0, 1, 0}, z});
+        if (i % kSide + 1 == kSide || i / kSide + 1 == kSide) continue;
+        for (const uint32_t corner : {i, i + kSide, i + 1, i + 1, i + kSide, i + kSide + 1}) {
+            bumps.indices.push_back(corner);
+        }
+    }
+    const TempFolder folder;
+    const kiln::DiskCache cache(folder.path / "cache", ".kilnmesh");
+    kiln::Geometry made = bumps;
+    kiln::add_levels(made, cache);
+    REQUIRE(made.levels.size() > 1);
+    const auto files = [&] {
+        std::vector<fs::path> found;
+        for (const auto& entry : fs::directory_iterator(folder.path / "cache")) {
+            found.push_back(entry.path());
+        }
+        return found;
+    };
+    REQUIRE(files().size() == 1);
+
+    const auto check_same = [&](const kiln::Geometry& other) {
+        REQUIRE(other.levels.size() == made.levels.size());
+        for (size_t i = 0; i < made.levels.size(); ++i) {
+            CHECK(other.levels[i].indices == made.levels[i].indices);
+            CHECK(other.levels[i].error == made.levels[i].error);
+        }
+        CHECK(other.level_vertices.size() == made.level_vertices.size());
+    };
+    // It does read the file: this one says that there are no levels.
+    const std::string whole = kiln::read_file(files()[0]).value();
+    kiln::DiskCache::Key key;
+    const uint64_t version = 1;
+    key.add(&version, sizeof(version));
+    key.add(bumps.vertices.data(), bumps.vertices.size() * sizeof(kiln::Vertex));
+    key.add(bumps.indices.data(), bumps.indices.size() * sizeof(uint32_t));
+    key.add(nullptr, 0);
+    cache.store(key, kiln::pack_geometry({std::make_shared<kiln::Geometry>(bumps)}));
+    kiln::Geometry none = bumps;
+    kiln::add_levels(none, cache);
+    CHECK(none.levels.empty());
+    CHECK(!kiln::write_file(files()[0], whole));
+    kiln::Geometry found = bumps;
+    kiln::add_levels(found, cache);
+    check_same(found);
+    // Neither a damaged file nor one that ends too early is used.
+    for (const std::string& bad : {whole.substr(0, 100), std::string()}) {
+        CHECK(!kiln::write_file(files()[0], bad));
+        kiln::Geometry again = bumps;
+        kiln::add_levels(again, cache);
+        check_same(again);
+    }
+    cache.store(key, whole.substr(0, whole.size() / 2));
+    kiln::Geometry again = bumps;
+    kiln::add_levels(again, cache);
+    check_same(again);
+    // Another mesh gets its own.
+    kiln::Geometry other = bumps;
+    other.vertices[0].position.y += 0.1f;
+    kiln::add_levels(other, cache);
+    CHECK(files().size() == 2);
+}
+
+TEST_CASE("a model from the cache is the same as from its file") {
+    const TempFolder folder;
+    REQUIRE(!kiln::write_image(folder.path / "colors.png",
+                               kiln::Image{4, 4, nvrhi::Format::SRGBA8_UNORM,
+                                           std::vector<std::byte>(64, std::byte{200})}));
+    std::string data = kiln::read_file(folder.path / "colors.png").value();
+    const size_t image_size = data.size();
+    data.resize((data.size() + 3) / 4 * 4, '\0');
+    const auto add = [&](const auto& list) {
+        const size_t at = data.size();
+        data.append(reinterpret_cast<const char*>(list.data()), list.size() * sizeof(list[0]));
+        return at;
+    };
+    constexpr uint32_t kSide = 100;
+    std::vector<glm::vec3> positions;
+    std::vector<glm::vec2> uvs;
+    std::vector<uint32_t> indices;
+    for (uint32_t i = 0; i < kSide * kSide; ++i) {
+        const glm::vec2 at(static_cast<float>(i % kSide) / kSide,
+                           static_cast<float>(i / kSide) / kSide);
+        positions.push_back({at.x, 0.02f * std::sin(at.x * 30.0f) * std::sin(at.y * 20.0f), at.y});
+        uvs.push_back(at);
+        if (i % kSide + 1 == kSide || i / kSide + 1 == kSide) continue;
+        indices.insert(indices.end(), {i, i + kSide, i + 1, i + 1, i + kSide, i + kSide + 1});
+    }
+    const std::vector<float> times = {0.0f, 1.0f};
+    const std::vector<glm::vec3> moves = {glm::vec3(0.0f), glm::vec3(1.0f)};
+    const size_t position_at = add(positions), uv_at = add(uvs), index_at = add(indices);
+    const size_t time_at = add(times), move_at = add(moves);
+    const auto view = [](size_t at, size_t size) {
+        return kiln::Json{{"buffer", 0}, {"byteOffset", at}, {"byteLength", size}};
+    };
+    const auto accessor = [](int buffer_view, int type, size_t count, const char* shape) {
+        return kiln::Json{{"bufferView", buffer_view},
+                          {"componentType", type},
+                          {"count", count},
+                          {"type", shape}};
+    };
+    constexpr int kFloat = 5126;
+    const kiln::Json file = {
+        {"asset", {{"version", "2.0"}}},
+        {"buffers", {{{"byteLength", data.size()}}}},
+        {"bufferViews",
+         {view(0, image_size), view(position_at, positions.size() * 12),
+          view(uv_at, uvs.size() * 8), view(index_at, indices.size() * 4), view(time_at, 8),
+          view(move_at, 24)}},
+        {"accessors",
+         {accessor(1, kFloat, positions.size(), "VEC3"), accessor(2, kFloat, uvs.size(), "VEC2"),
+          accessor(3, 5125, indices.size(), "SCALAR"), accessor(4, kFloat, 2, "SCALAR"),
+          accessor(5, kFloat, 2, "VEC3")}},
+        {"images", {{{"bufferView", 0}, {"mimeType", "image/png"}}}},
+        {"textures", {{{"source", 0}}}},
+        {"materials",
+         {{{"pbrMetallicRoughness",
+            {{"roughnessFactor", 0.3}, {"baseColorTexture", {{"index", 0}}}}}}}},
+        {"meshes",
+         {{{"primitives",
+            {{{"attributes", {{"POSITION", 0}, {"TEXCOORD_0", 1}}},
+              {"indices", 2},
+              {"material", 0}}}}}}},
+        {"nodes", {{{"mesh", 0}, {"translation", {0, 2, 0}}}}},
+        {"scenes", {{{"nodes", {0}}}}},
+        {"scene", 0}};
+    const auto write = [&](const char* name, const kiln::Json& contents) {
+        std::string json = contents.dump();
+        json.resize((json.size() + 3) / 4 * 4, ' ');
+        const auto number = [](size_t value) {
+            const uint32_t word = static_cast<uint32_t>(value);
+            return std::string(reinterpret_cast<const char*>(&word), sizeof(word));
+        };
+        REQUIRE(!kiln::write_file(folder.path / name,
+                                  "glTF" + number(2) + number(28 + json.size() + data.size()) +
+                                      number(json.size()) + "JSON" + json + number(data.size()) +
+                                      std::string("BIN\0", 4) + data));
+    };
+    write("still.glb", file);
+    kiln::Json moving = file;
+    moving["animations"] = {
+        {{"samplers", {{{"input", 3}, {"output", 4}}}},
+         {"channels", {{{"sampler", 0}, {"target", {{"node", 0}, {"path", "translation"}}}}}}}};
+    write("moving.glb", moving);
+
+    const kiln::DiskCache cache(folder.path / "cache", ".kilnmesh");
+    const auto files = [&] {
+        const fs::directory_iterator all(folder.path / "cache");
+        return std::distance(begin(all), end(all));
+    };
+    int count = 0;
+    for (const std::string name : {"still.glb", "moving.glb"}) {
+        CAPTURE(name);
+        const auto fresh = kiln::load_ready_model(folder.path, name, cache);
+        REQUIRE(fresh.ok());
+        CHECK(files() == ++count);
+        const auto cached = kiln::load_ready_model(folder.path, name, cache);
+        REQUIRE(cached.ok());
+        const kiln::Model& a = fresh.value();
+        const kiln::Model& b = cached.value();
+        REQUIRE(b.parts.size() == 1);
+        const kiln::Geometry& x = *a.parts[0].geometry;
+        const kiln::Geometry& y = *b.parts[0].geometry;
+        REQUIRE(x.levels.size() > 1);
+        REQUIRE(y.levels.size() == x.levels.size());
+        CHECK(y.indices == x.indices);
+        CHECK(y.skin.size() == x.skin.size());
+        REQUIRE(y.vertices.size() == x.vertices.size());
+        CHECK(std::memcmp(y.vertices.data(), x.vertices.data(),
+                          x.vertices.size() * sizeof(kiln::Vertex)) == 0);
+        for (size_t i = 0; i < x.levels.size(); ++i) {
+            CHECK(y.levels[i].indices == x.levels[i].indices);
+            CHECK(y.levels[i].error == x.levels[i].error);
+            // Simple levels only need the first vertices.
+            const auto& used = y.levels[i].indices;
+            CHECK(*std::max_element(used.begin(), used.end()) + 1 == y.levels[i].vertex_count);
+        }
+        CHECK(y.levels.back().vertex_count < y.levels.front().vertex_count);
+        REQUIRE(b.materials.size() == a.materials.size());
+        CHECK(b.materials[0].roughness == doctest::Approx(0.3f));
+        REQUIRE(b.materials[0].textures[0] != nullptr);
+        CHECK(b.materials[0].textures[0]->levels == a.materials[0].textures[0]->levels);
+        CHECK((b.skeleton != nullptr) == (name == "moving.glb"));
+        CHECK(b.animations.size() == a.animations.size());
+    }
+
+    // A newer file is read again.
+    kiln::Json higher = file;
+    higher["nodes"][0]["translation"] = {0, 3, 0};
+    write("still.glb", higher);
+    fs::last_write_time(folder.path / "still.glb",
+                        fs::file_time_type::clock::now() + std::chrono::seconds(2));
+    const auto changed = kiln::load_ready_model(folder.path, "still.glb", cache);
+    REQUIRE(changed.ok());
+    CHECK(changed.value().parts[0].geometry->vertices[0].position.y > 2.9f);
+    CHECK(files() == 3);
 }
 
 TEST_CASE("tangents follow the image across a surface") {
