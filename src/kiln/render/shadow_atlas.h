@@ -50,6 +50,11 @@ public:
     bool same_nearby(size_t view, uint64_t nearby) const;
     // Unless there is none, or it waits, the map must be drawn now.
     Change look_at(size_t view, uint64_t nearby, const Look& look, bool can_wait);
+    // For how many frames in a row a map has waited.
+    int waited(size_t view) const { return entries_[used_[view]].waited; }
+    // Whether it is already known that a map could wait, because nothing near the light has changed
+    // since then. If so, it waits for another frame.
+    bool waits_again(size_t view, uint64_t nearby);
 
     // The textures were replaced, so that all maps must be drawn again.
     void forget_contents();
@@ -62,6 +67,8 @@ private:
         Tile tile;
         std::optional<uint64_t> nearby;
         std::optional<Look> look;
+        int waited = 0;                    // frames in a row
+        std::optional<uint64_t> waits_at;  // what was nearby then
         bool in_use = false;
     };
     bool try_place(const ShadowPlan& plan);

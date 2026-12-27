@@ -116,7 +116,10 @@ bool ShadowAtlas::try_place(const ShadowPlan& plan) {
             index = unused.back();
             unused.pop_back();
         }
-        entries_[index] = {keys[view], *tile, {}, {}, true};
+        entries_[index] = {};
+        entries_[index].key = keys[view];
+        entries_[index].tile = *tile;
+        entries_[index].in_use = true;
         by_view_[keys[view]] = index;
         used_[view] = index;
     }
@@ -152,12 +155,25 @@ ShadowAtlas::Change ShadowAtlas::look_at(size_t view, uint64_t nearby, const Loo
     if (entry.look == look) {
         change = Change::kNone;
     } else if (entry.look && entry.look->things == look.things) {
-        if (can_wait) return Change::kWaits;
+        if (can_wait) {
+            ++entry.waited;
+            entry.waits_at = nearby;
+            return Change::kWaits;
+        }
         change = Change::kDetail;
     }
     entry.nearby = nearby;
     entry.look = look;
+    entry.waited = 0;
+    entry.waits_at.reset();
     return change;
+}
+
+bool ShadowAtlas::waits_again(size_t view, uint64_t nearby) {
+    Entry& entry = entries_[used_[view]];
+    if (!entry.look || entry.waits_at != nearby) return false;
+    ++entry.waited;
+    return true;
 }
 
 }  // namespace kiln

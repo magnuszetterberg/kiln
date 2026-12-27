@@ -1663,7 +1663,9 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         }
     }
     replaced = copies.start_frame(commands, std::move(fields),
-                                  {eye_place, pixels_at_one_meter, allowed_error, !scene.draws_all},
+                                  {eye_place, pixels_at_one_meter, allowed_error, !scene.draws_all,
+                                   // Still pictures are exact.
+                                   !hurry},
                                   heights, hurry) ||
                replaced;
     known.clear();
@@ -1952,7 +1954,8 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                     }
                     by_level[copy.level].push_back(copy.entry);
                     if (look != nullptr) {
-                        look->things = mix_hash(mix_hash(look->things, copy.id), copy.entry.field);
+                        // The field also has the size, which can depend on the camera.
+                        look->detail = mix_hash(mix_hash(look->detail, copy.id), copy.entry.field);
                         look->detail = mix_hash(look->detail, copy.level);
                     }
                 }
@@ -2192,9 +2195,6 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         }
         looks[i] = look;
     }
-    // The levels of copies depend on where the camera is.
-    uint64_t camera_look = hash_bytes(copies.version(), &eye_place, sizeof(eye_place));
-    camera_look = hash_bytes(camera_look, &pixels_at_one_meter, sizeof(pixels_at_one_meter));
     for (Group& group : groups) {
         if (!group.casts_shadows) continue;
         if (group.copies != nullptr) {
@@ -2224,7 +2224,12 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     shadow_draws.clear();
     shown_shadow_tiles.clear();
     shadows_wait = false;
-    bool drew_detail = false;
+    // The old map is good enough for a few frames if only the detail is different. All of them can
+    // change at once, when everything gets simpler. Those that have waited for long go first.
+    constexpr int kPatience = 8;     // in frames
+    constexpr int kMostDetails = 4;  // in one frame
+    int drawn_details = 0;
+    const bool can_any_wait = !hurry && !copies.many_are_new();
     // Those that the GPU counts the instances of.
     std::vector<uint32_t> gpu_draws;
     for (uint32_t i = 0; i < late_draws * 2; ++i) gpu_draws.push_back(i);
@@ -2240,27 +2245,38 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
             return directional || glm::distance(sphere.center, source.position) <
                                       sphere.radius + source.light.range;
         };
-        // Quick to find out, but it can change without a change in what the light shows.
-        uint64_t nearby = 0;
+        // Quick to find out, but it can change without a change in what the light shows. The levels
+        // of meshes follow from the accuracy and from the eye of each view.
+        const float accuracy[] = {meshes.error_scale(), allowed_error, pixels_at_one_meter};
+        uint64_t nearby = hash_bytes(0, accuracy, sizeof(accuracy));
         for (const Group& group : groups) {
             if (!group.casts_shadows) continue;
             if (group.field) {
-                if (copies.any(*group.field, reaches)) {
-                    nearby = mix_hash(mix_hash(nearby, group.look), camera_look);
-                }
+                // Each view of a light has the same eye, apart from those of the sun.
+                const CullView from = shadow_cull_view(
+                    shadows.views[static_cast<size_t>(views.first)], eye_place, source.position);
+                const uint64_t look = copies.shadow_look(*group.field, from);
+                if (look != 0) nearby = mix_hash(mix_hash(nearby, group.look), look);
                 continue;
             }
             const uint32_t first = group.draw.startInstanceLocation;
             for (uint32_t i = first; i < first + group.draw.instanceCount; ++i) {
                 if (reaches(known.spheres()[i], 0.0f))
-                    nearby = mix_hash(nearby, look_now(i, group.missing + levels[i]));
+                    nearby = mix_hash(nearby, look_now(i, group.missing));
             }
         }
         const int end = std::max(views.first + views.count, views.probes + 1);
         for (size_t view = static_cast<size_t>(views.first); view < static_cast<size_t>(end);
              ++view) {
-            if (shadow_atlas->same_nearby(view, nearby)) continue;
-            const CullView seen = shadow_cull_view(shadows.views[view], eye_place);
+            const CullView seen = shadow_cull_view(shadows.views[view], eye_place, source.position);
+            const uint64_t nearby_view = hash_bytes(nearby, &seen.eye, sizeof(seen.eye));
+            if (shadow_atlas->same_nearby(view, nearby_view)) continue;
+            const int most = shadow_atlas->waited(view) < kPatience ? 1 : kMostDetails;
+            const bool can_wait = can_any_wait && drawn_details >= most;
+            if (can_wait && shadow_atlas->waits_again(view, nearby_view)) {
+                shadows_wait = true;
+                continue;
+            }
             const size_t first_draw = arguments.size();
             const size_t first_visible = visible_entries.size();
             const size_t first_work = copy_work.works.size();
@@ -2269,7 +2285,8 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
             const uint32_t seer = static_cast<uint32_t>(copy_work.seers.size());
             copy_work.seers.emplace_back(seen);
             ShadowDraw draw{static_cast<uint32_t>(view), {}};
-            ShadowAtlas::Look contents{copies.version(), 0};
+            // Copies that come or go because the camera moves only change the detail.
+            ShadowAtlas::Look contents{copies.scene_version(), 0};
             for (const bool solid : {true, false}) {
                 for (const Group& group : groups) {
                     if (!group.casts_shadows || (group.kind.layer == kSolid) != solid) continue;
@@ -2285,12 +2302,15 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                         }
                         for (const CopyStore::Part& part : found_parts) {
                             // Where the camera is can also decide which copies there are.
-                            uint64_t& things = contents.things;
-                            things = mix_hash(mix_hash(things, part.first_in_file), part.field);
-                            if (part.varies) things = mix_hash(things, camera_look);
-                            if (part.varies_with_eye)
-                                things = hash_bytes(things, &seen.eye, sizeof(seen.eye));
-                            contents.detail = mix_hash(contents.detail, part.finest);
+                            uint64_t& detail = contents.detail;
+                            detail = mix_hash(mix_hash(detail, part.first_in_file), part.field);
+                            if (part.varies) {
+                                detail = mix_hash(detail, copies.limits_look(*group.field));
+                            }
+                            if (part.varies_with_eye) {
+                                detail = hash_bytes(detail, &seen.eye, sizeof(seen.eye));
+                            }
+                            detail = mix_hash(detail, part.finest);
                         }
                     } else {
                         added = add_visible(group, seen, &reaches, &contents);
@@ -2299,12 +2319,9 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                     if (added > 0) contents.things = mix_hash(contents.things, group.look);
                 }
             }
-            // The old map is good enough for a few frames if only the detail is different. All of
-            // them can change at once, when everything gets simpler.
-            const bool can_wait = drew_detail && !hurry;
             const ShadowAtlas::Change change =
-                shadow_atlas->look_at(view, nearby, contents, can_wait);
-            drew_detail = drew_detail || change == ShadowAtlas::Change::kDetail;
+                shadow_atlas->look_at(view, nearby_view, contents, can_wait);
+            drawn_details += change == ShadowAtlas::Change::kDetail ? 1 : 0;
             shadows_wait = shadows_wait || change == ShadowAtlas::Change::kWaits;
             if (change == ShadowAtlas::Change::kNone || change == ShadowAtlas::Change::kWaits) {
                 arguments.resize(first_draw);
@@ -2989,6 +3006,10 @@ std::array<SideWork, 2> Renderer::work() const {
     sides[1] = {impl_->gpu_ms, impl_->shown_meshes.triangles, cpu_ms};
     if (impl_->shows_left) sides[0] = impl_->left->work()[1];
     return sides;
+}
+
+uint32_t Renderer::drawn_shadow_maps() const {
+    return static_cast<uint32_t>(impl_->shadow_draws.size());
 }
 
 uint32_t Renderer::shown_triangles() const {

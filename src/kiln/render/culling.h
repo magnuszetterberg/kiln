@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <glm/glm.hpp>
 #include <span>
@@ -25,12 +26,18 @@ struct CullView {
     // Smaller things cannot be seen, in meters plus meters per meter of distance to the eye.
     float smallest = 0.0f;
     float smallest_by_distance = 0.0f;
+    // Shadow maps are kept, so distance limits only follow the camera in steps in them.
+    bool is_shadow = false;
+    // For the shadow map of a lamp, where it is and how far it reaches.
+    Sphere light{glm::vec3(0.0f), INFINITY};
 };
 
 // Pixel_scale is how many pixels a meter covers at a distance of one meter.
 CullView camera_cull_view(const glm::mat4& view_projection, glm::vec3 eye, float pixel_scale);
-// Eye is the place of the camera.
-CullView shadow_cull_view(const ShadowView& view, glm::vec3 eye);
+// Eye is the place of the camera. Light is that of the light, which does not matter for the sun.
+CullView shadow_cull_view(const ShadowView& view, glm::vec3 eye, glm::vec3 light);
+// The nearest place on a grid with this step.
+glm::vec3 in_steps(glm::vec3 place, float step);
 
 // May be true for something just outside, but never false for something inside.
 bool can_see(const CullView& view, const Sphere& sphere);

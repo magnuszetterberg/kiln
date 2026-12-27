@@ -433,7 +433,7 @@ TEST_CASE("shadow cascades stay in place while the camera walks a few steps") {
         const auto plan = kiln::plan_shadows(scene, 1.5f, casters, 2048, 1000.0f);
         std::vector<kiln::CullView> now;
         for (const kiln::ShadowView& view : plan.views) {
-            now.push_back(kiln::shadow_cull_view(view, eye));
+            now.push_back(kiln::shadow_cull_view(view, eye, glm::vec3(0)));
             // Or a shadow could have more triangles than the surface it falls on.
             CHECK(glm::distance(now.back().eye, eye) <= now.back().eye_error);
         }
@@ -451,8 +451,8 @@ TEST_CASE("shadow cascades stay in place while the camera walks a few steps") {
     // not those of 0.
     for (const kiln::ShadowView& view :
          kiln::plan_shadows(scene, 1.5f, casters, 2048, 1000.0f).views) {
-        const glm::vec3 left = kiln::shadow_cull_view(view, glm::vec3(-0.01f)).eye;
-        const glm::vec3 right = kiln::shadow_cull_view(view, glm::vec3(0.01f)).eye;
+        const glm::vec3 left = kiln::shadow_cull_view(view, glm::vec3(-0.01f), glm::vec3(0)).eye;
+        const glm::vec3 right = kiln::shadow_cull_view(view, glm::vec3(0.01f), glm::vec3(0)).eye;
         CHECK(std::memcmp(&left, &right, sizeof(left)) == 0);
     }
 }
@@ -558,6 +558,15 @@ TEST_CASE("a shadow map is only drawn again when it would change") {
     CHECK_FALSE(atlas.same_nearby(0, 4));
     CHECK(atlas.look_at(0, 4, {8, 2}, false) == Change::kDetail);
     CHECK(atlas.look_at(0, 4, {8, 2}, false) == Change::kNone);
+    // While it waits, nobody has to look again, unless something changes near the light.
+    CHECK_FALSE(atlas.waits_again(0, 5));
+    CHECK(atlas.look_at(0, 5, {8, 3}, true) == Change::kWaits);
+    CHECK(atlas.waits_again(0, 5));
+    CHECK(atlas.waited(0) == 2);
+    CHECK_FALSE(atlas.waits_again(0, 6));
+    CHECK(atlas.look_at(0, 4, {8, 2}, false) == Change::kNone);
+    CHECK(atlas.waited(0) == 0);
+    CHECK_FALSE(atlas.waits_again(0, 5));
     // Only the second light moves.
     scene.lights[1].position.x = 4.0f;
     place();
@@ -2408,6 +2417,96 @@ TEST_CASE_FIXTURE(Fixture, "the GPU chooses the same copies as the CPU, also for
     }
     CHECK(triangles[1] > 0);
     CHECK(triangles[1] < triangles[0]);
+}
+
+TEST_CASE("the shadow maps of a lamp stay the same while the camera walks a few steps") {
+    kiln::ShadowView view;
+    view.view_projection = glm::perspectiveRH_ZO(1.5f, 1.0f, 17.0f, 0.02f);
+    view.scale = glm::vec4(0.001f, 0.02f, 17.0f, 0.0f);
+    const glm::vec3 light(0, 5, 0);
+    for (const float away : {0.0f, 10.0f, 200.0f}) {
+        int changes = 0;
+        glm::vec3 before(0);
+        for (int step = 0; step < 100; ++step) {
+            const glm::vec3 eye(away + 0.02f * static_cast<float>(step), 1.7f, 0.0f);
+            const kiln::CullView seen = kiln::shadow_cull_view(view, eye, light);
+            CHECK(glm::distance(seen.eye, eye) <= seen.eye_error);
+            // Not much simpler than what the camera sees.
+            CHECK(seen.eye_error < 0.25f * std::max(away, 17.0f));
+            if (step > 0 && seen.eye != before) ++changes;
+            before = seen.eye;
+        }
+        CHECK(changes <= 2);
+    }
+}
+
+// A forest in which each tree has a simple version from some distance on, with the sun and a lamp.
+TEST_CASE_FIXTURE(Fixture, "shadow maps of copies are kept while the camera moves, and are right") {
+    scene.environment = glm::vec3(0.1f);
+    kiln::Light sun;
+    sun.shadow_distance = 40.0f;
+    scene.lights.push_back({sun, glm::vec3(0), glm::normalize(glm::vec3(-0.5f, -1, -0.5f))});
+    kiln::Light lamp;
+    lamp.type = kiln::LightType::kPoint;
+    lamp.range = 6.0f;
+    scene.lights.push_back({lamp, glm::vec3(0, 3, -6), glm::vec3(0, -1, 0)});
+    std::vector<kiln::Copy> places;
+    for (int i = 0; i < 128 * 128; ++i) {
+        const float size = 0.2f + 0.02f * static_cast<float>(i % 7);
+        places.push_back(
+            {glm::vec3(i % 128 - 64, -1, i / 128 - 64) * 0.7f, static_cast<float>(i % 360), size});
+    }
+    const auto tiles = std::make_shared<const kiln::CopyTiles>(places);
+    for (const uint32_t mesh : {kCube, kSphere}) {
+        kiln::RenderScene::CopiedMesh copies;
+        copies.places = tiles;
+        copies.mesh = mesh;
+        (mesh == kCube ? copies.max_distance : copies.min_distance) = 15.0f;
+        scene.copies.push_back(copies);
+    }
+    scene.instances.push_back(
+        {glm::scale(glm::translate(glm::mat4(1.0f), {0, -1, 0}), glm::vec3(200, 0.1f, 200)), kCube,
+         0});
+    constexpr int kMaps = kiln::kShadowCascades + 6;
+    // Chosen by the CPU, and by the GPU.
+    for (const uint32_t from : {UINT32_MAX, 0u}) {
+        recreate({.shadow_resolution = 512, .hidden_culling_from = from});
+        const auto maps = [&] {
+            // Until none is waiting.
+            do {
+                renderer->render(scene);
+            } while (!renderer->settled());
+            renderer->render(scene);
+            CHECK(renderer->drawn_shadow_maps() == 0);
+            std::vector<kiln::FloatImage> all;
+            for (int i = 0; i < kMaps; ++i) {
+                const auto map = renderer->capture("shadow_" + std::to_string(i));
+                REQUIRE(map.ok());
+                all.push_back(kiln::to_float(map.value()).value());
+            }
+            return all;
+        };
+        scene.camera_world[3] = glm::vec4(0, 0.5f, 3, 1);
+        maps();
+        // Two meters. All maps in every frame would be a thousand.
+        uint32_t drawn = 0;
+        for (int step = 1; step <= 100; ++step) {
+            scene.camera_world[3].x = 0.02f * static_cast<float>(step);
+            renderer->render(scene);
+            drawn += renderer->drawn_shadow_maps();
+        }
+        CHECK(drawn > 0);
+        CHECK(drawn < 100);
+        // Far enough that most trees near the limit have changed over.
+        for (int step = 1; step <= 60; ++step) {
+            scene.camera_world[3].z = 3.0f - 0.2f * static_cast<float>(step);
+            renderer->render(scene);
+        }
+        const std::vector<kiln::FloatImage> kept = maps();
+        recreate({.shadow_resolution = 512, .hidden_culling_from = from});
+        const std::vector<kiln::FloatImage> fresh = maps();
+        for (size_t i = 0; i < kMaps; ++i) CHECK(kept[i].values == fresh[i].values);
+    }
 }
 
 TEST_CASE_FIXTURE(Fixture, "a large image is blurred at first, and stays so without room") {

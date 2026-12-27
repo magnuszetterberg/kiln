@@ -46,6 +46,7 @@ public:
         float pixels_at_one_meter = 1.0f;
         float allowed_error = 0.0f;  // of simpler meshes, in pixels
         bool thins = true;           // whether there may be fewer in the distance
+        bool in_steps = false;       // whether distance limits follow it in steps in shadow maps
     };
     // Copies that are next to each other.
     struct Part {
@@ -58,7 +59,7 @@ public:
         float largest = 0.0f;  // radius of a single one
         uint8_t finest = 0;    // the levels that they may need
         uint8_t coarsest = 0;
-        // Whether the camera decides which of them are shown.
+        // Whether the distance limits decide which of them are shown.
         bool varies = false;
         // Whether the eye of the view does, and how large and with which level.
         bool varies_with_eye = false;
@@ -94,8 +95,8 @@ public:
     bool ready() const { return grow_.ready(); }
 
     size_t field_count() const { return fields_.size(); }
-    // Changes when copies do, or when pages come or go.
-    uint64_t version() const { return version_; }
+    // Whether so many pages came in this frame that something looks different, as after a jump.
+    bool many_are_new() const { return many_are_new_; }
     // Changes only when copies do.
     uint64_t scene_version() const { return scene_version_; }
     nvrhi::IBuffer* copies() const { return copies_; }
@@ -104,8 +105,12 @@ public:
     // Around everything within the distance limits. Returns false if there is nothing.
     bool bounds(size_t field, Bounds& bounds, float& nearest) const;
     using Test = std::function<bool(const Sphere& around, float largest)>;
-    // Whether this is true for some page.
-    bool any(size_t field, const Test& test) const;
+    // A number for everything that decides which copies are in the shadow maps of a light, or 0 if
+    // there are none. For the sun, it also changes with pages that are somewhere else, but is found
+    // at once.
+    uint64_t shadow_look(size_t field, const CullView& view) const;
+    // The same for where the distance limits of a field are, and how many copies are left out.
+    uint64_t limits_look(size_t field) const;
     // Adds what a view can see. The test can be null, and leaves out more.
     void find(size_t field, const CullView& view, const Test* test, std::vector<Part>& parts) const;
     // Calls found with each copy that the eye of a view shows.
@@ -113,7 +118,7 @@ public:
     void for_each(const Part& part, const CullView& view, Found found) const {
         for (uint32_t i = 0; i < part.count; ++i) {
             Shown shown;
-            if (look_at(part, i, nullptr, view.eye, view.eye_error, shown)) found(shown);
+            if (look_at(part, i, nullptr, view, shown)) found(shown);
         }
     }
     // For things that do not depend on the camera: every copy that passes the test and is within
@@ -124,7 +129,7 @@ public:
     void for_each(const Part& part, const Distance& distance, Found found) const {
         for (uint32_t i = 0; i < part.count; ++i) {
             Shown shown;
-            if (look_at(part, i, &distance, eye_.place, 0.0f, shown)) found(shown);
+            if (look_at(part, i, &distance, from_camera(), shown)) found(shown);
         }
     }
     // Keeps the pages of parts on the GPU during this frame. Returns true if some have moved there,
@@ -144,6 +149,8 @@ private:
         float away = 0.0f;    // how far the mesh gets from its origin
         float radius = 0.0f;  // of the mesh
         float allowed_error = 0.0f;
+        glm::vec3 least_eye{0.0f};  // where shadow maps measure the limits from
+        glm::vec3 most_eye{0.0f};
         glm::mat3 turned{1.0f};  // the absolute values of the world matrix
     };
     // The copies of one file, which several fields can share.
@@ -159,12 +166,14 @@ private:
         uint32_t page = 0;
         bool taken = false;
     };
-    // A node as seen from the camera.
+    // A node as seen from the camera, or for a shadow map, from where it measures the limits.
     struct Place {
         glm::vec3 center;
         glm::vec3 half_size;
-        float nearest;
+        float nearest;  // for the upper limit
         float farthest;
+        float nearest_to_least;  // for the lower one
+        float farthest_to_least;
         float nearest_to_eye;  // of a view
         float farthest_to_eye;
     };
@@ -183,10 +192,15 @@ private:
     };
 
     Place place_of(const Known& known, const CopyTiles::Node& node) const;
-    Place place_of(const Known& known, const CopyTiles::Node& node, glm::vec3 eye) const;
+    Place place_of(const Known& known, const CopyTiles::Node& node, const CullView& view) const;
+    CullView from_camera() const {
+        CullView view;
+        view.eye = eye_.place;
+        return view;
+    }
     bool in_range(const Known& known, const Place& place, float more) const;
-    bool look_at(const Part& part, uint32_t number, const Distance* distance, glm::vec3 eye,
-                 float eye_error, Shown& shown) const;
+    bool look_at(const Part& part, uint32_t number, const Distance* distance, const CullView& view,
+                 Shown& shown) const;
     Part part_of(size_t field, const CopyTiles::Layer& layer, uint32_t cluster, uint32_t slot,
                  const CopyTiles::Node& node, const Place& place, bool thins,
                  float eye_error) const;
@@ -212,8 +226,9 @@ private:
     nvrhi::BufferHandle heights_;
     ComputePass grow_;
     std::vector<std::pair<uint32_t, Job>> jobs_;  // with their set
-    uint64_t version_ = 0;
+    uint64_t version_ = 0;  // changes when copies do, or when pages come or go
     uint64_t scene_version_ = 0;
+    bool many_are_new_ = false;
     uint64_t frame_ = 0;
 };
 

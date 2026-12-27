@@ -107,10 +107,12 @@ void main() {
     // Where nothing grows.
     if (copy.turn_and_size >> 16 == 0) return;
     const CopyField field = copy_fields[work.field];
-    const float away = distance((field.world * vec4(copy.position, 1.0)).xyz, push.eye.xyz);
-    if (away < field.least || away >= field.most) return;
-    const float limit = thinning_limit(
-        distance((field.world * vec4(copy.position, 1.0)).xyz, seers[seer].eye.xyz), field.full);
+    const vec3 origin = (field.world * vec4(copy.position, 1.0)).xyz;
+    const bool is_camera = seer == 0;
+    const float away = distance(origin, is_camera ? push.eye.xyz : field.most_eye.xyz);
+    if (distance(origin, is_camera ? push.eye.xyz : field.least_eye.xyz) < field.least) return;
+    if (away >= field.most) return;
+    const float limit = thinning_limit(distance(origin, seers[seer].eye.xyz), field.full);
     const float share =
         float(((work.first_in_layer + number) * 2654435769u) >> 8) / 16777216.0;
     float fade = thinning_fade(limit, work.from + (work.to - work.from) * share);

@@ -87,6 +87,8 @@ public:
     // How many triangles the camera was given, without those that are known to be hidden. If they
     // are left out, this is the number of a few frames ago.
     uint32_t shown_triangles() const;
+    // How many shadow maps the last frame had to draw. The others were kept.
+    uint32_t drawn_shadow_maps() const;
     // The finished picture of the last rendered frame.
     nvrhi::ITexture* final_image() const;
 

@@ -29,22 +29,33 @@ CullView camera_cull_view(const glm::mat4& view_projection, glm::vec3 eye, float
     return {planes_of(view_projection), eye, 0.0f, 0.0f, kSmallestPixels / pixel_scale};
 }
 
-CullView shadow_cull_view(const ShadowView& view, glm::vec3 eye) {
+glm::vec3 in_steps(glm::vec3 place, float step) {
+    // Adding zero makes 0 of -0. They are equal, but would look like a change.
+    return glm::round(place / step) * step + 0.0f;
+}
+
+CullView shadow_cull_view(const ShadowView& view, glm::vec3 eye, glm::vec3 light) {
     // Shadows thinner than this many texels would only be noise.
     constexpr float kSmallestTexels = 1.5f;
     CullView cull{planes_of(view.view_projection), eye, 0.0f, 0.0f, 0.0f};
+    cull.is_shadow = true;
     const bool directional = view.scale.z == 0.0f;
+    // In large steps, so that the map is not drawn again whenever the camera moves.
+    float step = 0.0f;
     if (directional) {
         cull.smallest = view.scale.x * kSmallestTexels;
-        // In large steps, so that the map is not drawn again whenever the camera moves.
         const glm::vec3 across(glm::row(view.view_projection, 0));
-        const float step = 0.25f / glm::length(across);
-        // Adding zero makes 0 of -0. They are equal, but would look like a change.
-        cull.eye = glm::round(eye / step) * step + 0.0f;
-        // So nothing has more triangles than what the camera sees. A simple surface is a little
-        // inside of the whole one, whose shadow would fall on it.
-        cull.eye_error = 0.5f * std::numbers::sqrt3_v<float> * step;
+        step = 0.25f / glm::length(across);
+    } else {
+        // The farther away, the larger. A power of two, so that they rarely change their size.
+        const float away = std::max(glm::distance(eye, light), view.scale.z);
+        step = std::exp2(std::floor(std::log2(away / 8.0f)));
+        cull.light = {light, view.scale.z};
     }
+    cull.eye = in_steps(eye, step);
+    // So nothing has more triangles than what the camera sees. A simple surface is a little inside
+    // of the whole one, whose shadow would fall on it.
+    cull.eye_error = 0.5f * std::numbers::sqrt3_v<float> * step;
     return cull;
 }
 
