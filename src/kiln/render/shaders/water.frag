@@ -82,12 +82,17 @@ vec4 reflected_on_screen(vec3 position, vec3 direction, float roughness, float n
     return vec4(0.0);
 }
 
-// Nothing is known about what is outside of the picture. The closer its edge is, the less light
-// bends, so the place where it comes from is always inside.
+// Nothing is known about what is outside of the picture. Toward its edge, light bends less and less,
+// by at most this share of the way there. With more, many rows of water would show the same few rows
+// of the ground, which look like streaks.
 vec2 stay_inside(vec2 from, vec2 to) {
+    const float kShare = 0.3;
     const vec2 change = to - from;
-    const vec2 room = max(mix(from, 1.0 - from, greaterThan(change, vec2(0.0))), vec2(1e-4));
-    return from + sign(change) * room * (1.0 - exp(-abs(change) / room));
+    const vec2 most =
+        kShare * max(mix(from, 1.0 - from, greaterThan(change, vec2(0.0))), vec2(1e-4));
+    // Nearly unchanged up to half of the most, and then never more than it.
+    const vec2 part = min(abs(change) / most, vec2(100.0));
+    return from + sign(change) * most * part / pow(1.0 + part * part * part * part, vec2(0.25));
 }
 
 void main() {

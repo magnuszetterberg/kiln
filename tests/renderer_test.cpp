@@ -3226,10 +3226,10 @@ TEST_CASE_FIXTURE(Fixture, "water shows the ground where bent light comes from")
     CHECK(0.5f * static_cast<float>(seen.front() + seen.back() + 1) ==
           doctest::Approx(expected).epsilon(0.03));
 
-    // A bar at the lower edge of the picture must not be repeated in many rows above. A few are
-    // fine, because light bends less there.
+    // A bar at the lower edge of the picture must not be stretched over many rows above it. Without
+    // water, it covers two.
     const std::vector<uint32_t> last = rows_with_bar(3.0f / half_height, 0.4f);
-    CHECK(last.size() <= 6);
+    CHECK(last.size() <= 3);
 }
 
 namespace {
