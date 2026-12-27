@@ -30,6 +30,7 @@
 #include "kiln/render/instance_list.h"
 #include "kiln/render/lens.h"
 #include "kiln/render/light_grid.h"
+#include "kiln/render/mesh_store.h"
 #include "kiln/render/mirror.h"
 #include "kiln/render/post_effects.h"
 #include "kiln/render/probes.h"
@@ -184,16 +185,6 @@ struct DrawBatch {
     size_t kind = 0;      // see DrawKind::index
     uint32_t shader = 0;  // index into shown_shaders
     DrawRange range;
-};
-
-struct MeshRange {
-    uint32_t index_count;
-    uint32_t first_index;
-    int32_t first_vertex;
-    uint32_t vertex_count;
-    int32_t first_skin;  // -1 if it cannot be deformed
-    Bounds bounds;
-    std::vector<MeshLevel> levels;
 };
 
 // A structured buffer that grows as needed.
@@ -356,6 +347,13 @@ bool matters_to(const std::vector<RenderScene::ProbeVolume>& volumes,
     });
 }
 
+// The rest is for pictures, shadow maps, images of materials, and meshes on their way to another
+// place.
+uint64_t room_for_meshes(const GpuDevice& gpu) {
+    const uint64_t budget = gpu.memory_budget();
+    return budget > 0 ? budget / 100 * 45 : UINT64_MAX;
+}
+
 }  // namespace
 
 struct Renderer::Impl {
@@ -370,6 +368,8 @@ struct Renderer::Impl {
           height(scaled(picture.size.y)),
           output_width(picture.size.x),
           output_height(picture.size.y),
+          meshes(rhi, renderer_options.meshes_limit > 0 ? renderer_options.meshes_limit
+                                                        : room_for_meshes(gpu_device)),
           copies(rhi, renderer_options.copies_limit),
           sky_maps(rhi),
           sky_painter(rhi, width, height),
@@ -399,8 +399,8 @@ struct Renderer::Impl {
     void send_apart(const std::function<void(nvrhi::ICommandList*)>& work);
     // Returns true if the buffer was replaced.
     bool upload_heights(const RenderScene& scene);
-    // Room is for vertices that are made in each frame. Returns true if a buffer was replaced.
-    bool upload_meshes(const std::vector<std::shared_ptr<const Geometry>>& wanted, uint32_t room);
+    // Returns true if a buffer was replaced.
+    bool upload_meshes(const RenderScene& scene);
     void run_deform(const std::vector<DeformJob>& jobs, const std::vector<glm::mat4>& binds);
     void make_passes();
     void make_rich();
@@ -482,8 +482,7 @@ struct Renderer::Impl {
     nvrhi::TextureHandle final;
 
     nvrhi::BufferHandle frame_buffer;
-    nvrhi::BufferHandle vertices;
-    nvrhi::BufferHandle indices;
+    MeshStore meshes;
     std::optional<TextureStore> textures;
     uint64_t other_memory = 0;  // that the GPU uses for anything but these
     uint64_t budget = 0;        // 0 if unknown
@@ -492,26 +491,15 @@ struct Renderer::Impl {
     uint64_t frame_number = 0;
     // Signaled when the GPU finishes a frame. The CPU never gets further ahead than this many.
     std::array<nvrhi::EventQueryHandle, ExposureMeter::kFrames> frames_in_flight;
-    std::vector<MeshRange> meshes;
-    MeshRange patch{};  // the triangles of every patch of a landscape
     struct Uploads {
         nvrhi::CommandListHandle commands;
         uint64_t frame = 0;
     };
     std::deque<Uploads> uploads;
-    // Room for the vertices of deformed meshes begins after those of all meshes.
-    uint32_t static_vertices = 0;
-    uint32_t static_indices = 0;
-    uint32_t static_skin = 0;
-    std::vector<MeshRange> builtin_ranges;
-    std::unordered_map<std::shared_ptr<const Geometry>, MeshRange> stored_meshes;
-    nvrhi::BufferHandle skins;
     GrowingBuffer poses{structured_buffer("poses", sizeof(glm::mat4)), {}};
     ComputePass deform;
     // By instance id, to know where the vertices were in the last frame.
     std::unordered_map<uint64_t, World::Pose> previous_poses;
-    // The meshes on the GPU after the built-in ones. Kept to notice when the scene's list changes.
-    std::vector<std::shared_ptr<const Geometry>> uploaded_meshes;
     // The landscapes on the GPU, and where each starts in the heights.
     std::vector<std::shared_ptr<const Terrain>> uploaded_terrains;
     std::vector<uint32_t> terrain_starts;
@@ -521,7 +509,6 @@ struct Renderer::Impl {
     // The copies that light probes see, which only change with the scene.
     struct NearProbes {
         uint64_t scene_version = 0;
-        uint64_t mesh_version = 0;
         std::vector<RenderScene::ProbeVolume> volumes;
         struct Field {
             std::vector<CopyStore::Part> parts;
@@ -578,7 +565,6 @@ struct Renderer::Impl {
     uint32_t still_frames = 0;  // since the light probes last changed
     bool hurry = false;         // frames may take long
     std::unique_ptr<ProbeField> probes;
-    uint64_t mesh_version = 0;              // counts how often all of them got another place
     std::vector<ShadowView> shown_shadows;  // of the last frame
     std::vector<ShadowAtlas::Tile> shown_shadow_tiles;
     GrowingBuffer draws;
@@ -858,125 +844,41 @@ bool Renderer::Impl::upload_heights(const RenderScene& scene) {
     return true;
 }
 
-// Meshes stay where they are in the buffers, and new ones come after them. Only when more than half
-// is of no use anymore, or for the first time, all are written again.
-bool Renderer::Impl::upload_meshes(const std::vector<std::shared_ptr<const Geometry>>& wanted,
-                                   uint32_t room) {
-    uint64_t in_use = 0;
-    std::vector<std::shared_ptr<const Geometry>> added;
-    std::unordered_set<const Geometry*> seen;
-    for (const std::shared_ptr<const Geometry>& mesh : wanted) {
-        if (!seen.insert(mesh.get()).second) continue;
-        in_use += mesh->vertices.size() + mesh->level_vertices.size();
-        if (!stored_meshes.contains(mesh)) added.push_back(mesh);
+bool Renderer::Impl::upload_meshes(const RenderScene& scene) {
+    meshes.set_meshes(scene.meshes);
+    const size_t builtin = builtin_meshes().size();
+    MeshStore::Needs needs;
+    needs.hurry = hurry || !scene.streams;
+    needs.allowed_error = scene.draws_all ? 0.0f : options.level_error;
+    for (const RenderScene::Instance& instance : scene.instances) {
+        if (instance.pose == nullptr) continue;
+        // For this frame and the last one.
+        needs.room += 2 * meshes.vertex_count(instance.mesh);
     }
-    constexpr uint32_t kSmall = 1u << 20;
-    const bool starts_over =
-        builtin_ranges.empty() || (static_vertices > kSmall && in_use < static_vertices / 2);
-    Geometry all;
-    if (starts_over) {
-        added.clear();
-        seen.clear();
-        for (const std::shared_ptr<const Geometry>& mesh : wanted) {
-            if (seen.insert(mesh.get()).second) added.push_back(mesh);
+    if (meshes.streams()) {
+        needs.pixel_sizes.assign(scene.meshes.size(), INFINITY);
+        const glm::vec3 eye(scene.camera_world[3]);
+        const float at_one_meter =
+            2.0f * std::tan(glm::radians(scene.camera.fov) * 0.5f) / static_cast<float>(height);
+        for (const RenderScene::Instance& instance : scene.instances) {
+            if (instance.mesh < builtin) continue;
+            float& size = needs.pixel_sizes[instance.mesh - builtin];
+            const TexturedMaterial& material = scene.materials[instance.material];
+            if (instance.pose != nullptr || bends_light(material)) {
+                size = 0.0f;
+            } else {
+                const Extent extent =
+                    extent_of(meshes.bounds(instance.mesh), instance.world, material.reach);
+                const float away = glm::distance(extent.sphere.center, eye) - extent.sphere.radius;
+                size = std::min(size, std::max(away, 0.0f) * at_one_meter / extent.scale);
+            }
         }
-        stored_meshes.clear();
-        builtin_ranges.clear();
-        static_vertices = 0;
-        static_indices = 0;
-        static_skin = 0;
-        ++mesh_version;
+        // They are often everywhere.
+        for (const RenderScene::CopiedMesh& entry : scene.copies) {
+            if (entry.mesh >= builtin) needs.pixel_sizes[entry.mesh - builtin] = 0.0f;
+        }
     }
-    const auto add = [&](const Geometry& mesh) {
-        Bounds bounds{glm::vec3(INFINITY), glm::vec3(-INFINITY)};
-        for (const Vertex& vertex : mesh.vertices) {
-            bounds.low = glm::min(bounds.low, vertex.position);
-            bounds.high = glm::max(bounds.high, vertex.position);
-        }
-        const auto next_index = [&] {
-            return static_indices + static_cast<uint32_t>(all.indices.size());
-        };
-        MeshRange range{
-            static_cast<uint32_t>(mesh.indices.size()),
-            next_index(),
-            static_cast<int32_t>(static_vertices + all.vertices.size()),
-            static_cast<uint32_t>(mesh.vertices.size()),
-            mesh.skin.empty() ? -1 : static_cast<int32_t>(static_skin + all.skin.size()),
-            bounds,
-            {}};
-        all.indices.insert(all.indices.end(), mesh.indices.begin(), mesh.indices.end());
-        for (const Geometry::Level& level : mesh.levels) {
-            range.levels.push_back(
-                {static_cast<uint32_t>(level.indices.size()), next_index(), level.error});
-            all.indices.insert(all.indices.end(), level.indices.begin(), level.indices.end());
-        }
-        all.skin.insert(all.skin.end(), mesh.skin.begin(), mesh.skin.end());
-        all.vertices.insert(all.vertices.end(), mesh.vertices.begin(), mesh.vertices.end());
-        all.vertices.insert(all.vertices.end(), mesh.level_vertices.begin(),
-                            mesh.level_vertices.end());
-        return range;
-    };
-    if (starts_over) {
-        for (const std::string& name : builtin_meshes()) {
-            Geometry mesh = make_builtin_mesh(name);
-            add_levels(mesh);
-            builtin_ranges.push_back(add(mesh));
-        }
-        patch = add(make_patch_triangles());
-        // The shader makes its vertices.
-        patch.first_vertex = 0;
-    }
-    for (const std::shared_ptr<const Geometry>& mesh : added) {
-        stored_meshes.emplace(mesh, add(*mesh));
-    }
-    meshes = builtin_ranges;
-    for (const std::shared_ptr<const Geometry>& mesh : wanted) {
-        meshes.push_back(stored_meshes.at(mesh));
-    }
-    uploaded_meshes = wanted;
-
-    bool replaced = false;
-    // Makes room for more, and keeps what was there.
-    const auto grow = [&](nvrhi::BufferHandle& buffer, nvrhi::BufferDesc desc, uint64_t used,
-                          uint64_t needed) {
-        if (buffer && buffer->getDesc().byteSize >= needed && !starts_over) return;
-        // The first time, only what the scene needs.
-        desc.byteSize = std::max<uint64_t>(starts_over ? needed : needed + needed / 4, 16);
-        const nvrhi::BufferHandle larger = create_buffer(rhi, desc);
-        if (used > 0) {
-            send_apart(
-                [&](nvrhi::ICommandList* list) { list->copyBuffer(larger, 0, buffer, 0, used); });
-        }
-        buffer = larger;
-        replaced = true;
-    };
-    nvrhi::BufferDesc vertex_desc = structured_buffer("vertices", sizeof(Vertex));
-    vertex_desc.canHaveUAVs = true;
-    grow(vertices, vertex_desc, static_vertices * sizeof(Vertex),
-         (uint64_t{static_vertices} + all.vertices.size() + room) * sizeof(Vertex));
-    nvrhi::BufferDesc index_desc;
-    index_desc.debugName = "indices";
-    index_desc.isIndexBuffer = true;
-    index_desc.initialState = nvrhi::ResourceStates::IndexBuffer;
-    index_desc.keepInitialState = true;
-    grow(indices, index_desc, static_indices * sizeof(uint32_t),
-         (uint64_t{static_indices} + all.indices.size()) * sizeof(uint32_t));
-    grow(skins, structured_buffer("skins", sizeof(VertexSkin)), static_skin * sizeof(VertexSkin),
-         (uint64_t{static_skin} + all.skin.size()) * sizeof(VertexSkin));
-    send_apart([&](nvrhi::ICommandList* list) {
-        const auto write = [&](nvrhi::IBuffer* buffer, const auto& data, uint64_t first) {
-            if (data.empty()) return;
-            list->writeBuffer(buffer, data.data(), data.size() * sizeof(data[0]),
-                              first * sizeof(data[0]));
-        };
-        write(skins, all.skin, static_skin);
-        write(vertices, all.vertices, static_vertices);
-        write(indices, all.indices, static_indices);
-    });
-    static_vertices += static_cast<uint32_t>(all.vertices.size());
-    static_indices += static_cast<uint32_t>(all.indices.size());
-    static_skin += static_cast<uint32_t>(all.skin.size());
-    return replaced;
+    return meshes.update(needs, [this](const auto& work) { send_apart(work); });
 }
 
 void Renderer::Impl::make_passes() {
@@ -1381,7 +1283,7 @@ void Renderer::Impl::bind() {
     using Item = nvrhi::BindingSetItem;
     const std::vector<Item> resources[kPassCount] = {
         {},
-        {Item::ConstantBuffer(0, frame_buffer), Item::StructuredBuffer_SRV(0, vertices),
+        {Item::ConstantBuffer(0, frame_buffer), Item::StructuredBuffer_SRV(0, meshes.vertices()),
          Item::StructuredBuffer_SRV(1, instances.handle),
          Item::StructuredBuffer_SRV(2, materials.handle),
          Item::StructuredBuffer_SRV(3, decals.handle),
@@ -1390,7 +1292,8 @@ void Renderer::Impl::bind() {
          Item::StructuredBuffer_SRV(40, copies.copies()),
          Item::StructuredBuffer_SRV(41, copies.fields()), Item::Sampler(0, material_sampler)},
         {Item::ConstantBuffer(0, frame_buffer), Item::PushConstants(1, sizeof(uint32_t)),
-         Item::StructuredBuffer_SRV(0, vertices), Item::StructuredBuffer_SRV(1, instances.handle),
+         Item::StructuredBuffer_SRV(0, meshes.vertices()),
+         Item::StructuredBuffer_SRV(1, instances.handle),
          Item::StructuredBuffer_SRV(2, materials.handle),
          Item::StructuredBuffer_SRV(5, shadow_views.handle),
          Item::StructuredBuffer_SRV(6, visible.handle), Item::StructuredBuffer_SRV(7, heights),
@@ -1439,7 +1342,7 @@ void Renderer::Impl::bind() {
         {},
         {},
         {Item::ConstantBuffer(0, frame_buffer),
-         Item::StructuredBuffer_SRV(0, vertices),
+         Item::StructuredBuffer_SRV(0, meshes.vertices()),
          Item::StructuredBuffer_SRV(1, instances.handle),
          Item::StructuredBuffer_SRV(2, materials.handle),
          Item::StructuredBuffer_SRV(3, lights.handle),
@@ -1505,25 +1408,14 @@ void Renderer::Impl::bind() {
     if (swarms) swarms->bind(frame_buffer);
     if (temporal) temporal->bind(frame_buffer, hdr, depth, velocity, sky_painter.cloud_distance());
     if (reflections) reflections->bind({frame_buffer, normal, depth, velocity, picture});
-    const ProbeField::Resources around{frame_buffer,
-                                       vertices,
-                                       heights,
-                                       indices,
-                                       instances.handle,
-                                       copies.copies(),
-                                       copies.fields(),
-                                       materials.handle,
-                                       visible.handle,
-                                       lights.handle,
-                                       shadow_views.handle,
-                                       shadow_maps,
-                                       sky_maps.background(),
-                                       sky_maps.reflection(),
-                                       sky_maps.diffuse(),
-                                       sky_painter.shade(),
-                                       material_sampler,
-                                       shadow_sampler,
-                                       sky_maps.sampler()};
+    const ProbeField::Resources around{
+        frame_buffer,          meshes.vertices(),     heights,
+        meshes.indices(),      instances.handle,      copies.copies(),
+        copies.fields(),       materials.handle,      visible.handle,
+        lights.handle,         shadow_views.handle,   shadow_maps,
+        sky_maps.background(), sky_maps.reflection(), sky_maps.diffuse(),
+        sky_painter.shade(),   material_sampler,      shadow_sampler,
+        sky_maps.sampler()};
     probes->bind(around);
     mirror->bind(*probes, around);
     if (water) {
@@ -1665,29 +1557,22 @@ void Renderer::Impl::run_deform(const std::vector<DeformJob>& jobs,
     poses.upload(rhi, commands, binds);
     using Item = nvrhi::BindingSetItem;
     const nvrhi::BindingSetHandle bindings = deform.bind(
-        {Item::StructuredBuffer_UAV(0, vertices), Item::StructuredBuffer_SRV(0, skins),
-         Item::StructuredBuffer_SRV(1, poses.handle), Item::PushConstants(0, sizeof(DeformJob))});
+        {Item::StructuredBuffer_UAV(0, meshes.vertices()),
+         Item::StructuredBuffer_SRV(0, meshes.skins()), Item::StructuredBuffer_SRV(1, poses.handle),
+         Item::PushConstants(0, sizeof(DeformJob))});
     // Every job writes to its own place, so none has to wait for another.
-    commands->setEnableUavBarriersForBuffer(vertices, false);
+    commands->setEnableUavBarriersForBuffer(meshes.vertices(), false);
     for (const DeformJob& job : jobs)
         deform.run_groups(commands, bindings, (job.count + 63) / 64, job);
-    commands->setEnableUavBarriersForBuffer(vertices, true);
+    commands->setEnableUavBarriersForBuffer(meshes.vertices(), true);
 }
 
 void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     bool replaced = std::exchange(left_is_new, false) || sky_changed;
-    if (meshes.empty() || uploaded_meshes != scene.meshes) {
-        replaced = upload_meshes(scene.meshes, 0) || replaced;
-    }
+    replaced = upload_meshes(scene) || replaced;
     replaced = upload_heights(scene) || replaced;
-    uint32_t room = 0;
-    for (const RenderScene::Instance& instance : scene.instances) {
-        // For this frame and the last one.
-        if (instance.pose != nullptr) room += 2 * meshes[instance.mesh].vertex_count;
-    }
-    if ((uint64_t{static_vertices} + room) * sizeof(Vertex) > vertices->getDesc().byteSize) {
-        replaced = upload_meshes(scene.meshes, room + room / 2) || replaced;
-    }
+    const std::vector<MeshRange>& ranges = meshes.ranges();
+    const MeshRange& patch = meshes.patch();
     const auto kind = [&](uint32_t material, const glm::mat4& world) {
         return draw_kind(scene.materials[material], world);
     };
@@ -1748,7 +1633,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     // Glass that bends light enlarges every dent.
     const auto levels_of = [&](uint32_t mesh, uint32_t material) {
         return bends_light(scene.materials[material]) ? std::span<const MeshLevel>()
-                                                      : std::span(meshes[mesh].levels);
+                                                      : std::span(ranges[mesh].levels);
     };
     std::vector<CopyStore::Field> fields;
     fields.reserve(scene.copies.size());
@@ -1756,11 +1641,12 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         CopyStore::Field& field = fields.emplace_back();
         field.tiles = entry.places;
         field.world = entry.world;
-        field.bounds = meshes[entry.mesh].bounds;
+        field.bounds = ranges[entry.mesh].bounds;
         field.material = entry.material;
         field.decals = entry.decals;
         field.see_through = kind(entry.material, entry.world).layer == kSeeThrough;
-        field.levels = levels_of(entry.mesh, entry.material);
+        const std::span<const MeshLevel> levels = levels_of(entry.mesh, entry.material);
+        field.levels.assign(levels.begin(), levels.end());
         field.reach = scene.materials[entry.material].reach;
         field.least = entry.min_distance;
         field.most = entry.max_distance;
@@ -1791,6 +1677,8 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         bool only_probes = false;
         int first_mirror = -1;  // that all of it is a part of, for copies and landscapes
         float distance = 0.0f;  // from the camera to the nearest one
+        uint32_t mesh = 0;      // the number of its range, which stays the same
+        uint32_t missing = 0;   // better levels that are not on the GPU yet
         uint64_t look = 0;      // of copies: what they all have in common in a shadow map
     };
     std::vector<Group> groups;
@@ -1819,7 +1707,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     std::vector<nvrhi::DrawIndexedIndirectArguments> arguments;
     std::vector<DeformJob> jobs;
     std::vector<glm::mat4> binds;
-    uint32_t next_vertex = static_vertices;
+    uint32_t next_vertex = meshes.room_begins();
     // Returns where the deformed vertices will be.
     const auto add_job = [&](const MeshRange& mesh, const World::Pose& pose) {
         const uint32_t target = next_vertex;
@@ -1845,7 +1733,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     };
     for (size_t i = 0; i < sorted.size(); ++i) {
         const RenderScene::Instance& instance = sorted[i];
-        const MeshRange& mesh = meshes[instance.mesh];
+        const MeshRange& mesh = ranges[instance.mesh];
         const TexturedMaterial& material = scene.materials[instance.material];
         uint32_t to_previous = 0;
         if (i == 0 || order[i - 1].first != order[i].first) {
@@ -1865,6 +1753,8 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                         instance.casts_shadows,
                         instance.pose != nullptr,
                         mesh.levels};
+            group.mesh = mesh.id;
+            group.missing = mesh.missing;
             group.distance = INFINITY;
             groups.push_back(group);
         }
@@ -1892,13 +1782,14 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         Bounds bounds;
         float nearest = 0.0f;
         if (!copies.bounds(i, bounds, nearest)) continue;
-        Group group{draw_of(meshes[entry.mesh], 0, 0),
+        Group group{draw_of(ranges[entry.mesh], 0, 0),
                     kind(entry.material, entry.world),
                     material_shaders[entry.material],
                     entry.casts_shadows,
                     false,
                     levels_of(entry.mesh, entry.material)};
         group.field = i;
+        group.mesh = ranges[entry.mesh].id;
         group.copies = &entry;
         group.first_mirror = entry.mirror;
         group.distance = nearest;
@@ -2071,7 +1962,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                                           ? level_from(group.levels, i, view.eye, view.eye_error)
                                           : levels[i];
                 by_level[level].push_back({i, 0});
-                if (look != nullptr) *look = mix_hash(*look, look_now(i, level));
+                if (look != nullptr) *look = mix_hash(*look, look_now(i, group.missing + level));
             }
         }
         uint32_t added = 0;
@@ -2267,9 +2158,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     }
 
     const auto look_of = [&](uint32_t mesh, uint32_t index) {
-        // The first index tells meshes apart, until all of them get another place.
-        const uint32_t first = mesh == UINT32_MAX ? mesh : meshes[mesh].first_index;
-        const uint64_t parts[] = {mesh_version, first, index};
+        const uint64_t parts[] = {mesh == UINT32_MAX ? mesh : ranges[mesh].id, index};
         uint64_t look = hash_bytes(0, parts, sizeof(parts));
         const TexturedMaterial& material = scene.materials[index];
         if (material.transparency != Transparency::kNone || material.custom) {
@@ -2352,7 +2241,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
             const uint32_t first = group.draw.startInstanceLocation;
             for (uint32_t i = first; i < first + group.draw.instanceCount; ++i) {
                 if (reaches(known.spheres()[i], 0.0f))
-                    nearby = mix_hash(nearby, look_now(i, levels[i]));
+                    nearby = mix_hash(nearby, look_now(i, group.missing + levels[i]));
             }
         }
         const int end = std::max(views.first + views.count, views.probes + 1);
@@ -2443,11 +2332,9 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
             return nearest;
         };
         const bool is_new = !near_probes || near_probes->scene_version != copies.scene_version() ||
-                            near_probes->mesh_version != mesh_version ||
                             near_probes->volumes != probe_volumes;
         if (is_new) {
-            near_probes =
-                NearProbes{copies.scene_version(), mesh_version, probe_volumes, {}, nullptr};
+            near_probes = NearProbes{copies.scene_version(), probe_volumes, {}, nullptr};
             near_probes->fields.resize(copies.field_count());
             auto all = std::make_shared<ProbeField::Things>();
             for (const Group& group : groups) {
@@ -2461,8 +2348,8 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                     });
                 fill(near.copies, near.parts, to_probes);
                 for (const CopyStore::Shown& copy : near.copies.all) {
-                    all->push_back({copies.world(copy), group.draw.startIndexLocation,
-                                    group.copies->material, copy.sphere});
+                    all->push_back(
+                        {copies.world(copy), group.mesh, group.copies->material, copy.sphere});
                 }
             }
             near_probes->things = std::move(all);
@@ -2484,14 +2371,13 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                 const GpuInstance& instance = known.instances()[i];
                 // Nothing else tells one patch from another.
                 const uint32_t mesh = group.ground == nullptr
-                                          ? group.draw.startIndexLocation
+                                          ? group.mesh
                                           : instance.material.y ^ instance.material.w << 1;
                 things.push_back({instance.world, mesh, instance.material.x, known.spheres()[i]});
             }
             captured.push_back({group.draw, group.levels});
         }
         append_bytes(shapes, lasting_materials);
-        append_bytes(shapes, mesh_version);
         for (const RenderScene::LightSource& source : scene.lights) {
             // In a hurry, the result must not depend on what came before.
             if (!hurry && !matters_to(probe_volumes, source)) continue;
@@ -2686,7 +2572,7 @@ nvrhi::GraphicsState Renderer::Impl::pass_state(PassIndex index) const {
     state.bindings = {pass.bindings};
     if (index == kGbuffer || index == kShadows || index == kTransparent) {
         state.bindings.push_back(textures->table());
-        state.indexBuffer = {indices, nvrhi::Format::R32_UINT, 0};
+        state.indexBuffer = {meshes.indices(), nvrhi::Format::R32_UINT, 0};
         state.indirectParams = draws.handle;
     }
     if (index == kTonemap || index == kUi) {
@@ -3047,7 +2933,7 @@ void Renderer::draw(const RenderScene& scene) {
     r.rhi->executeCommandList(r.commands);
     r.rhi->setEventQuery(finished, nvrhi::CommandQueue::Graphics);
     ++r.frame_number;
-    r.still_frames = r.probes->settled() ? r.still_frames + 1 : 0;
+    r.still_frames = r.probes->settled() && r.meshes.settled() ? r.still_frames + 1 : 0;
     while (!r.uploads.empty() &&
            r.uploads.front().frame + r.frames_in_flight.size() < r.frame_number) {
         r.uploads.pop_front();

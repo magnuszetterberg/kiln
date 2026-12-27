@@ -100,6 +100,7 @@ private:
     nvrhi::DescriptorTableHandle table_;
     std::map<std::shared_ptr<const Texture>, Entry> entries_;
     std::vector<uint32_t> free_slots_;
+    bool is_full_ = false;  // and that was said
     std::vector<Retired> retired_;
     std::vector<Staging> staging_;
     uint64_t room_ = UINT64_MAX;

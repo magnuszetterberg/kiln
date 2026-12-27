@@ -476,6 +476,21 @@ TEST_CASE("simpler versions of large meshes are kept on disk") {
     CHECK(files().size() == 2);
 }
 
+TEST_CASE("the cache knows a file by any way to write its path") {
+    const TempFolder folder;
+    std::filesystem::create_directories(folder.path / "meshes");
+    REQUIRE_FALSE(kiln::write_file(folder.path / "meshes/a.glb", "first"));
+    REQUIRE_FALSE(kiln::write_file(folder.path / "meshes/b.glb", "first"));
+    const auto key = [&](const char* path) {
+        const auto made = kiln::geometry_key(folder.path / path);
+        REQUIRE(made.has_value());
+        return std::pair(made->parts[0], made->parts[1]);
+    };
+    CHECK(key("meshes/a.glb") == key("./meshes/../meshes/a.glb"));
+    CHECK(key("meshes/a.glb") != key("meshes/b.glb"));
+    CHECK_FALSE(kiln::geometry_key(folder.path / "meshes/c.glb").has_value());
+}
+
 TEST_CASE("a model from the cache is the same as from its file") {
     const TempFolder folder;
     REQUIRE(!kiln::write_image(folder.path / "colors.png",

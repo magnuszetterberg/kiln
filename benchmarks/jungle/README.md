@@ -19,20 +19,30 @@ It needs NumPy, Blender 5.3, about 20 GB of memory for the conversion, 7 GB on t
 
 ## What it found
 
-Kiln 0.4.0 on a GeForce GTX 1080 with 8 GB, at 1920x1080:
+On a GeForce GTX 1080 with 8 GB, at 1920x1080. "Before" is Kiln 0.4.0:
 
-| Scene | Until the first picture | Most memory | Graphics memory | GPU, standing | GPU, walking |
-|---|---|---|---|---|---|
-| `share_0` | 2.5 s | 0.7 GB | 0.6 GB | 17.5 ms | 28.1 ms |
-| `share_25` | 44 s | 9.2 GB | 3.2 GB | 28.3 ms | 49.1 ms |
-| `share_50` | 85 s | 16.6 GB | 5.5 GB | 32.3 ms | 60.9 ms |
-| `jungle` | | 28.3 GB | | | |
+| Scene | GPU, walking, before | After | First picture, before | After | Graphics memory, before | After |
+|---|---|---|---|---|---|---|
+| `share_0` | 28.1 ms | 15.3 ms | 2.5 s | 0.2 s | 0.6 GB | 0.6 GB |
+| `share_25` | 49.1 ms | 26.3 ms | 44 s | 1.3 s | 3.2 GB | 3.5 GB |
+| `share_50` | 60.9 ms | 31.0 ms | 85 s | 2.2 s | 5.5 GB | 4.2 GB |
+| `jungle` | stopped | 35.7 ms | never | 4.4 s | too much | 4.4 GB |
 
-`jungle` stops after 160 seconds, because there is no graphics memory left for 2.8 GB of indices.
+The first pictures after the change are those from the second start on. The very first start of `jungle` takes 100 seconds, because Kiln makes the simpler versions of its meshes then.
 
-* **Shadows:** they take 31 of the 61 ms while walking through `share_50`. Shadow maps are only drawn again when something in them changes, and that happens whenever the camera moves
-* **Memory:** every mesh is in graphics memory with all of its triangles, also when only a simple level of it is drawn
-* **Loading:** levels of detail are made again at every start
+What was wrong, and is better now:
+
+* **Shadows** took half of the time while walking, because all maps were drawn again whenever the camera moved
+* **Memory:** every mesh was in graphics memory with all of its triangles, also when only a simple level of it was drawn
+* **Loading:** levels of detail were made again at every start
+* **Images:** only 4096 fit at the same time, and all others were white. `jungle` has 8121
+
+What is still wrong:
+
+* **Single long frames:** when several shadow maps are drawn in the same frame, it takes up to 80 ms
+* **The first start** is slow
+* **CPU:** choosing what to draw takes 20 ms in `jungle`
+* **Main memory:** `jungle` takes 10 GB, because all meshes are kept there with all their detail
 * **Leaves:** no light comes through them, so they are black against the sun
 
 ## What is different from Blender

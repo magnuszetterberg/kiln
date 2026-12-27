@@ -162,6 +162,7 @@ add_library(kiln STATIC
     src/kiln/render/image_io.cpp
     src/kiln/platform/local_socket.cpp
     src/kiln/platform/window.cpp
+    src/kiln/render/mesh_store.cpp
     src/kiln/render/mirror.cpp
     src/kiln/render/presenter.cpp
     src/kiln/render/post_effects.cpp
@@ -265,6 +266,7 @@ add_executable(kiln_tests
     tests/debug_overlay_test.cpp
     tests/gpu_device_test.cpp
     tests/light_grid_test.cpp
+    tests/mesh_store_test.cpp
     tests/renderer_test.cpp
     tests/ros_test.cpp
     tests/scene_test.cpp
@@ -278,7 +280,7 @@ target_compile_definitions(kiln_tests PRIVATE
     KILN_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data"
     KILN_TEST_GAMES="${CMAKE_CURRENT_SOURCE_DIR}/games")
 # One ctest entry per file, so they run in parallel.
-foreach(name animation assets audio benchmark cli debug_overlay gpu_device light_grid ros scene session showcase simulation ui)
+foreach(name animation assets audio benchmark cli debug_overlay gpu_device light_grid mesh_store ros scene session showcase simulation ui)
     add_test(NAME ${name} COMMAND kiln_tests --source-file=*${name}_test.cpp)
     set_tests_properties(${name} PROPERTIES TIMEOUT 120 FAIL_REGULAR_EXPRESSION "test cases: +0 ")
 endforeach()

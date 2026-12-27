@@ -57,6 +57,7 @@ First results from Windows, at commit 1a1ff23: Windows 11, Visual C++ 14.44 (Bui
 | Leaving out what is hidden, and levels of detail | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
 | Compressed images, and their cache on disk | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
 | Finished meshes, and their cache on disk | passes (GCC 13, Clang 18; GTX 1080, llvmpipe) | unverified |
+| Only the needed levels of detail in graphics memory | passes (GCC 13, Clang 18; GTX 1080, llvmpipe) | unverified |
 | Levels of detail for grass, landscapes that are drawn from their heights, and copies that stay on the GPU | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
 | Clear coat, skin, cloth, and brushed metal | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
 | Air in front of distant land, and clouds and sky from space | passes (GTX 1080) | unverified |

@@ -12,6 +12,7 @@
 #include <optional>
 #include <string>
 
+#include "kiln/assets/levels.h"
 #include "kiln/assets/texture_compression.h"
 #include "kiln/core/text.h"
 #include "kiln/render/culling.h"
@@ -818,6 +819,26 @@ TEST_CASE_FIXTURE(Fixture, "compressed images look like the originals") {
         // Color and metallic, and then directions and roughness.
         CHECK(largest_difference("albedo", distance) < 0.012f);
         CHECK(largest_difference("normal", distance) < 0.05f);
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "thousands of materials can have their own image") {
+    constexpr uint32_t kMaterials = 5000;
+    scene.materials.resize(kMaterials);
+    for (uint32_t i = 0; i < kMaterials; ++i) {
+        scene.materials[i].base_color = glm::vec3(1.0f);
+        scene.materials[i].textures[kiln::TexturedMaterial::kBaseColor] =
+            one_color({static_cast<uint8_t>(i % 256), static_cast<uint8_t>(i / 256), 0, 255},
+                      kiln::TextureUse::kColor);
+    }
+    for (const uint32_t shown : {0u, 2500u, kMaterials - 1}) {
+        CAPTURE(shown);
+        scene.instances = {{glm::mat4(1.0f), kCube, shown}};
+        const kiln::FloatImage albedo = draw("albedo");
+        CHECK(albedo.at(kCenter, kCenter, 0) ==
+              doctest::Approx(static_cast<float>(shown % 256) / 255.0f).epsilon(0.02));
+        CHECK(albedo.at(kCenter, kCenter, 1) ==
+              doctest::Approx(static_cast<float>(shown / 256) / 255.0f).epsilon(0.05));
     }
 }
 
@@ -2123,6 +2144,53 @@ TEST_CASE_FIXTURE(Fixture, "leaving out what is hidden saves triangles, and chan
     }
     CHECK(triangles[1] > 0);
     CHECK(triangles[1] < triangles[0] * 2 / 3);
+}
+
+TEST_CASE_FIXTURE(Fixture, "pictures are the same if only parts of the meshes are there") {
+    scene.environment = glm::vec3(0.4f);
+    kiln::Light light;
+    light.type = kiln::LightType::kDirectional;
+    scene.lights.push_back({light, glm::vec3(0), glm::normalize(glm::vec3(-1, -1, -1))});
+    const uint32_t builtin = static_cast<uint32_t>(kiln::builtin_meshes().size());
+    uint64_t bytes = 0;
+    for (uint32_t i = 0; i < 10; ++i) {
+        kiln::Geometry ball = kiln::make_builtin_mesh("sphere");
+        kiln::add_levels(ball);
+        REQUIRE(ball.levels.size() >= 2);
+        bytes += (ball.vertices.size() + ball.level_vertices.size()) * sizeof(kiln::Vertex);
+        bytes += ball.indices.size() * sizeof(uint32_t);
+        for (const auto& level : ball.levels) bytes += level.indices.size() * sizeof(uint32_t);
+        scene.meshes.push_back(std::make_shared<const kiln::Geometry>(std::move(ball)));
+        const float along = -6.0f * static_cast<float>(i);
+        const glm::vec3 place(i % 2 == 0 ? -0.8f : 0.8f, 0, along);
+        scene.instances.push_back({glm::translate(glm::mat4(1.0f), place), builtin + i, 0});
+    }
+    const auto pictures = [&](uint64_t limit) {
+        recreate({.antialiasing = true, .meshes_limit = limit});
+        std::vector<kiln::FloatImage> images;
+        for (int step = 0; step < 8; ++step) {
+            scene.camera_world[3] = glm::vec4(0, 0, 14.0f - 6.0f * static_cast<float>(step), 1);
+            images.push_back(still("hdr"));
+        }
+        return images;
+    };
+    const auto expected = pictures(4 * bytes);
+    const auto in_parts = pictures(bytes * 3 / 2);
+    for (size_t i = 0; i < expected.size(); ++i) {
+        CAPTURE(i);
+        CHECK(expected[i].values == in_parts[i].values);
+    }
+
+    // In a game, detail arrives soon after a jump.
+    scene.streams = true;
+    recreate({.meshes_limit = bytes * 3 / 2});
+    scene.camera_world[3] = glm::vec4(0, 0, 200, 1);
+    draw("hdr");
+    scene.camera_world[3] = glm::vec4(0, 0, 1.2f, 1);
+    ++scene.cut;
+    const kiln::FloatImage arrived = draw("normal");
+    recreate({.meshes_limit = 4 * bytes});
+    CHECK(arrived.values == draw("normal").values);
 }
 
 TEST_CASE_FIXTURE(Fixture, "far things have fewer triangles, and look the same") {

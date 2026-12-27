@@ -1,6 +1,7 @@
 #include "kiln/render/texture_store.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
 #include <utility>
 
@@ -9,7 +10,8 @@
 namespace kiln {
 namespace {
 
-constexpr uint32_t kMaxTextures = 4096;
+// Vulkan promises room for 500,000.
+constexpr uint32_t kMaxTextures = 1u << 16;
 // Images that take less than this are always sent at once.
 constexpr uint64_t kSmall = uint64_t{1} << 20;
 // The first version of the others has no more pixels than this along each side.
@@ -200,7 +202,15 @@ TextureStore::Slots TextureStore::slots(const std::shared_ptr<const Texture>& te
         return found->second.shown.slots;
     }
     // For this version, and the one that may follow.
-    if (free_slots_.size() < 4) return {};
+    if (free_slots_.size() < 4) {
+        if (!std::exchange(is_full_, true)) {
+            std::fprintf(stderr,
+                         "error: the game uses more than %u images at the same time, so some "
+                         "surfaces have none (let materials share images)\n",
+                         kMaxTextures / 2);
+        }
+        return {};
+    }
     Entry entry;
     entry.last_used = frame_;
     const auto most = static_cast<uint32_t>(texture->levels.size()) - 1;

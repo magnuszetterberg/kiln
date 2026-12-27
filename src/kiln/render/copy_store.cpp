@@ -163,11 +163,12 @@ bool CopyStore::start_frame(nvrhi::ICommandList* commands, std::vector<Field> fi
     for (size_t i = 0; i < fields.size() && !changed; ++i) {
         const Field& a = fields[i];
         const Field& b = fields_[i].field;
-        changed = a.tiles != b.tiles || a.world != b.world || a.bounds != b.bounds ||
-                  a.material != b.material || a.decals != b.decals ||
-                  a.see_through != b.see_through || a.levels.data() != b.levels.data() ||
-                  a.levels.size() != b.levels.size() || a.reach != b.reach || a.least != b.least ||
-                  a.most != b.most || a.fades != b.fades;
+        changed =
+            a.tiles != b.tiles || a.world != b.world || a.bounds != b.bounds ||
+            a.material != b.material || a.decals != b.decals || a.see_through != b.see_through ||
+            // Where the triangles are makes no difference.
+            !std::ranges::equal(a.levels, b.levels, {}, &MeshLevel::error, &MeshLevel::error) ||
+            a.reach != b.reach || a.least != b.least || a.most != b.most || a.fades != b.fades;
     }
     if (changed) {
         ++version_;

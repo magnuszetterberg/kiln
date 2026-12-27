@@ -48,6 +48,10 @@ struct RendererOptions {
     // The most that copies of meshes, such as the trees of a forest, take of the GPU's memory, in
     // bytes. If all of them need more, only those that matter to the camera are there.
     uint64_t copies_limit = uint64_t{128} << 20;
+    // The most that meshes take, in bytes. 0 is almost half of what the GPU has. If all of them
+    // need more, only the simpler versions of those that are far away are there, and if that is not
+    // enough, also of others.
+    uint64_t meshes_limit = 0;
     // The most that images of materials take, in bytes. 0 is what the GPU has left. If all of them
     // need more, the largest ones are shown with less detail.
     uint64_t images_limit = 0;

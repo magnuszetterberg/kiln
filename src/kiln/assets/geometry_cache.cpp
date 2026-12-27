@@ -121,7 +121,9 @@ std::optional<GeometryParts> unpack_geometry(const std::string& file) {
 
 std::optional<DiskCache::Key> geometry_key(const std::filesystem::path& file) {
     std::error_code error;
-    const std::string path = std::filesystem::absolute(file, error).generic_string();
+    // The same for every way to write it, or a game that is started from another folder would make
+    // everything again.
+    const std::string path = std::filesystem::canonical(file, error).generic_string();
     if (error) return std::nullopt;
     const uint64_t size = std::filesystem::file_size(file, error);
     if (error) return std::nullopt;

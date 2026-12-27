@@ -34,7 +34,7 @@ public:
         uint32_t material = 0;
         bool decals = true;
         bool see_through = false;
-        std::span<const MeshLevel> levels;
+        std::vector<MeshLevel> levels;
         float reach = 0.0f;   // how far a shader may move its vertices
         float least = 0.0f;   // distances from the camera
         float most = 0.0f;    // or 0

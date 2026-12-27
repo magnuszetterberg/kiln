@@ -226,10 +226,16 @@ A forest of 5.8 million plants took 2.4 GB of graphics memory, because each part
 
 * **Chosen:** images, meshes, and files with copies load side by side in the background. In real time, nothing waits for them after the first frame of a scene: something is drawn once all of its files are there. Films, captures, and tests wait, so they always show everything
 * **Images:** `TextureStore` first sends a version with at most 512 pixels along each side, and then the rest in pieces of 2 MB, 12 MB in each frame. The memory for these pieces is used again, because getting some from the driver takes 3 to 12 ms while other threads are busy, and is given back one piece per frame
+* **How many:** 65,536 images at the same time. There were 4096, and all others were white
 * **Room:** images may take what is left of 85% of the memory that the driver offers. If they need more, the largest ones lose their largest version, instead of ending the program
-* **Meshes:** new ones are written behind those that are there. Only when less than half is in use, all of them are written again
+* **Meshes:** if all of them need less than 512 MB, they are always there. Otherwise, `MeshStore` only has the levels that the camera needs, from a third closer on, so that nothing changes visibly when a better one arrives. It sends 24 MB in each frame, what looks worst first. New meshes are there at once in the level that they need
+* **Order in a mesh:** vertices and triangles are sorted from the simplest level to the best one. A level only needs what comes before it, so detail that is not needed anymore is cut off at the end, and nothing is sent again
+* **Room for meshes:** at most 45% of the memory that the driver offers. It is taken once for a scene, because a buffer that grows needs memory for the old one and the new one at the same time, and that ended the program. If all blocks are taken, the gaps between them are closed in place. If the room is not enough, every mesh is allowed to be off by more pixels, until all of them fit. Detail that nobody needs stays until something else needs its place
+* **Considered for meshes:** pages of clusters as in [Nanite](https://advances.realtimerendering.com/s2021/Karis_Nanite_SIGGRAPH_Advances_2021_final.pdf). They also help with single meshes that are both near and far, but need another way to draw everything. Whole levels are enough for many plants, and all shaders stay the same
+* **Finished meshes on disk:** meshes with their levels are kept in the cache, so that they are only made at the first start
 * **Release:** what nothing has used for 10 seconds is dropped, the oldest first, as soon as it takes more than 1 GB
-* **Limits:** skies, sounds, and shaders still load at once. The first time an image is used, it is compressed, which takes much longer than later on
+* **What it brought:** `benchmarks/jungle` with 146 million different triangles did not fit into the 8 GB of a GTX 1080. Now it takes 4.4 GB, and shows its first picture after 4 seconds, from the second start on
+* **Limits:** a mesh with a file of `copies`, and one that bends light, is always there with all its detail. Skies, sounds, and shaders still load at once. The first time an image is used, it is compressed, which takes much longer than later on
 
 ## What is hidden behind other things
 

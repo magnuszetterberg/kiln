@@ -18,7 +18,8 @@ namespace kiln {
 
 // Everything the renderer needs from one frame of the world.
 struct RenderScene {
-    // Whether large images may appear with less detail at first, so that no frame takes long.
+    // Whether large images and meshes may appear with less detail at first, so that no frame takes
+    // long.
     bool streams = false;
     struct Instance {
         glm::mat4 world{1.0f};
