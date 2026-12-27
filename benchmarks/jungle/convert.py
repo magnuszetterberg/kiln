@@ -64,8 +64,9 @@ def scattered(thing):
 
 
 def layout():
+    # Only the square. The file also has a bay with hills and forest around it, below "Vista".
     placed = collections.defaultdict(list)
-    for name in ("Plants", "Rocks", "Vista plants", "Vista rocks"):
+    for name in ("Plants", "Rocks"):
         for thing in bpy.data.collections[name].all_objects:
             if thing.instance_type == "COLLECTION":
                 found = meshes_in(thing.instance_collection, thing.matrix_basis)
@@ -75,7 +76,7 @@ def layout():
                 placed[mesh].append([round(v, 5) for row in matrix.row[:3] for v in row])
     things = {name: [bpy.data.objects[name[7:]]] if name.startswith("object:") else
               [thing for thing in bpy.data.collections[name].all_objects if thing.type == "MESH"] for name in placed}
-    for name in ("Ground", "Ground sides", "Vista ground", "Surf on the reef"):
+    for name in ("Ground", "Ground sides"):
         placed["object:" + name] = [[1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]]
         things["object:" + name] = [bpy.data.objects[name]]
     ground = np.empty(len(bpy.data.objects["Ground"].data.vertices) * 3, np.float32)
@@ -84,11 +85,11 @@ def layout():
     cameras = {thing.name: {"place": list(thing.matrix_world.translation), "ahead": list(thing.matrix_world.to_quaternion() @ Vector((0, 0, -1))),
                             "lens": thing.data.lens} for thing in bpy.data.objects if thing.type == "CAMERA"}
     sky = next(node for node in bpy.context.scene.world.node_tree.nodes if node.bl_idname == "ShaderNodeTexSky")
-    sea = max(corner[2] for corner in bpy.data.objects["Sea"].bound_box)
+    water = max(corner[2] for corner in bpy.data.objects["Water"].bound_box)
     names = sorted(placed, key=lambda name: (-len(placed[name]), name))
     (OUT / "layout.json").write_text(json.dumps({
         "meshes": [{"name": name, "triangles": sum(triangles(thing.data) for thing in things[name]), "places": placed[name]} for name in names],
-        "cameras": cameras, "sea": sea, "sun": [sky.sun_elevation, sky.sun_rotation]}))
+        "cameras": cameras, "water": water, "sun": [sky.sun_elevation, sky.sun_rotation]}))
 
 
 def measured(thing, kind):
@@ -195,7 +196,7 @@ def convert_mesh(name, file):
         bpy.ops.object.join()
     thing = bpy.context.view_layer.objects.active
     count = triangles(thing.data)
-    if name in ("object:Ground", "object:Vista ground"):
+    if name == "object:Ground":
         color_image(thing, 4096)
     else:
         color_lines(thing)

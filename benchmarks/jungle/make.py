@@ -106,12 +106,12 @@ def sun(elevation, rotation):
     return hour, (math.degrees(wanted - math.atan2(-north, east)) + 180) % 360 - 180
 
 
-# Seconds, one of the scene's own cameras or x, y, and height, and the direction in degrees. Between them
+# Seconds, and one of the scene's own cameras, or x, y, height, direction, and tilt in degrees. Between them
 # the camera walks at about the speed of a person, and never lower than 1.1 meters above the ground.
 WALK = [(0, "stream-mouth"), (4, "stream-mouth"), (13, "stream-bank"), (16, "stream-bank"), (24, (1.6, -3.0, 1.2, 20)), (30, "brackish-pool"),
         (34, "brackish-pool"), (42, "looking-upstream"), (46, "looking-upstream"), (54, (12, 15.5, 1.7, -40)), (59, "the-beach"), (62, "the-beach"),
-        (73, (0, 16.5, 1.6, -15)), (82, "across-the-bay"), (86, "across-the-bay"), (95, (-15, 2, 3.2, 170)), (106, "valley-forest"), (110, "valley-forest"),
-        (119, (-4, -20.5, 2.4, 95)), (128, "breadfruit-clearing"), (132, "breadfruit-clearing"), (140, "birds-eye")]
+        (73, (0, 16.5, 1.6, 200)), (82, (-17, 14.2, 3.6, 150)), (86, (-17, 14.2, 3.6, 150)), (95, (-15, 2, 3.2, 170)), (106, "valley-forest"), (110, "valley-forest"),
+        (119, (-4, -20.5, 2.4, 95)), (128, "breadfruit-clearing"), (132, "breadfruit-clearing"), (140, (-15, -36, 68, 25, -55))]
 
 
 def walk(cameras):
@@ -123,8 +123,8 @@ def walk(cameras):
             ahead = cameras[stop]["ahead"]
             turn, tilt = math.degrees(math.atan2(-ahead[0], ahead[1])), math.degrees(math.asin(ahead[2]))
         else:
-            x, y, height, compass = stop
-            turn, tilt = -compass, -2
+            x, y, height, compass, tilt = (*stop, -2)[:5]
+            turn = -compass
             height = max(height, 1.6 + float(ground[np.argmin((ground[:, 0] - x) ** 2 + (ground[:, 1] - y) ** 2), 2]))
         turn = before + (turn - before + 180) % 360 - 180  # the short way around
         before = turn
@@ -142,14 +142,13 @@ def scenes():
         mesh["triangles"] = counts[file_name(mesh["name"]) + ".glb"]
     walk(layout["cameras"])
     hour, north = sun(*layout["sun"])
-    write("materials/surf.material.json", {"base_color": [0.9, 0.93, 0.95], "roughness": 0.9, "transparency": "fade", "opacity": 0.6, "double_sided": True})
     common = {
         "way": {"script": {"source": "scripts/way.lua"}},
-        "camera": {"transform": {"position": [0, 2, 20]}, "camera": {"fov": 50, "near": 0.05, "far": 5000, "bloom": 0.05},
+        "camera": {"transform": {"position": [0, 2, 20]}, "camera": {"fov": 50, "near": 0.05, "far": 1000, "bloom": 0.05},
                    "auto_exposure": {"strength": 0.6, "min": -2, "max": 2.5}, "script": {"source": "scripts/jungle.lua"}},
         "sky": {"atmosphere": {"time": round(hour, 3), "north": round(north, 2), "latitude": LATITUDE, "day": DAY, "clouds": 0.25, "haze": 1.5,
                                "shadow_distance": 120, "air_before_land": 1}},
-        "sea": {"transform": {"position": [0, layout["sea"], 0]}, "water": {"width": 4000, "length": 4000, "clarity": 9, "color": [0.02, 0.12, 0.13], "wind": 2.5}},
+        "water": {"transform": {"position": [0, layout["water"], 0]}, "water": {"width": 48, "length": 48, "clarity": 9, "color": [0.02, 0.12, 0.13], "wind": 2.5}},
         "bounced_light": {"transform": {"position": [0, 7, 0]}, "light_probes": {"size": [50, 16, 50], "spacing": 3}},
     }
     around = [mesh for mesh in layout["meshes"] if len(mesh["places"]) > 1 or mesh["name"].startswith("object:")]
@@ -157,7 +156,6 @@ def scenes():
     for share in (100, 50, 25, 0):
         kept = [mesh for i, mesh in enumerate(single) if (i * 37 % 100) < share]
         entities = {**common, **plants(around + kept)}
-        entities["surf_on_the_reef"]["mesh"].update(material="materials/surf.material.json", casts_shadows=False)
         write("scenes/jungle.scene.json" if share == 100 else f"scenes/share_{share}.scene.json", {"entities": entities})
         count = sum(mesh["triangles"] for mesh in around + kept)
         shown = sum(mesh["triangles"] * len(mesh["places"]) for mesh in around + kept)
