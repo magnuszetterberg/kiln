@@ -3187,6 +3187,51 @@ TEST_CASE_FIXTURE(Fixture, "deep water hides the ground, and clear water does no
     CHECK(inside.at(kCenter, kSize - 4, 2) > 0.1f);
 }
 
+TEST_CASE_FIXTURE(Fixture, "water shows the ground where bent light comes from") {
+    scene.environment = glm::vec3(1.0f);
+    scene.materials.resize(2);
+    scene.materials[0].base_color = {0.0f, 0.05f, 0.3f};
+    scene.materials[1].base_color = {1.0f, 0.0f, 0.0f};
+    kiln::Water water;
+    water.width = water.length = 100.0f;
+    water.wind = 0.0f;
+    water.foam = 0.0f;
+    water.color = glm::vec3(0.0f);
+    water.clarity = 100.0f;
+    scene.waters = {{glm::mat4(1.0f), water}};
+    // Two meters above the water, which is one meter deep.
+    scene.camera_world = glm::translate(glm::mat4(1.0f), glm::vec3(0, 2, 0));
+    const float half_height = std::tan(glm::radians(scene.camera.fov) * 0.5f);
+    const auto box = [](float along, float length, float height) {
+        return glm::scale(glm::translate(glm::mat4(1.0f), glm::vec3(0, -1 - 0.5f * height, -along)),
+                          glm::vec3(100, height, length));
+    };
+    const auto rows_with_bar = [&](float along, float length) {
+        scene.instances = {{box(0, 100, 1), kCube, 0}, {box(along, length, 0.98f), kCube, 1}};
+        // A little higher than the ground.
+        scene.instances[1].world[3].y += 0.01f;
+        const kiln::FloatImage image = draw("hdr");
+        std::vector<uint32_t> rows;
+        for (uint32_t y = 0; y < kSize; ++y) {
+            if (image.at(kCenter, y, 0) > 1.5f * image.at(kCenter, y, 2)) rows.push_back(y);
+        }
+        return rows;
+    };
+    // Light from a bar on the ground leaves the water 8 meters away from the camera.
+    const float flat = 8.0f / std::hypot(8.0f, 2.0f);
+    const float inside = std::tan(std::asin(flat / 1.333f));
+    const std::vector<uint32_t> seen = rows_with_bar(8.0f + inside, 1.2f);
+    REQUIRE(!seen.empty());
+    const float expected = (0.5f + 0.5f * (2.0f / 8.0f) / half_height) * kSize;
+    CHECK(0.5f * static_cast<float>(seen.front() + seen.back() + 1) ==
+          doctest::Approx(expected).epsilon(0.03));
+
+    // A bar at the lower edge of the picture must not be repeated in many rows above. A few are
+    // fine, because light bends less there.
+    const std::vector<uint32_t> last = rows_with_bar(3.0f / half_height, 0.4f);
+    CHECK(last.size() <= 6);
+}
+
 namespace {
 
 // A scene with nothing but this sky.

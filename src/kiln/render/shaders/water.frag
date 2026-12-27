@@ -82,6 +82,14 @@ vec4 reflected_on_screen(vec3 position, vec3 direction, float roughness, float n
     return vec4(0.0);
 }
 
+// Nothing is known about what is outside of the picture. The closer its edge is, the less light
+// bends, so the place where it comes from is always inside.
+vec2 stay_inside(vec2 from, vec2 to) {
+    const vec2 change = to - from;
+    const vec2 room = max(mix(from, 1.0 - from, greaterThan(change, vec2(0.0))), vec2(1e-4));
+    return from + sign(change) * room * (1.0 - exp(-abs(change) / room));
+}
+
 void main() {
     const Water water = waters[in_water];
     const vec2 dx = dFdx(in_place);
@@ -151,9 +159,13 @@ void main() {
     vec2 uv = pixel_uv;
     vec3 found = straight;
     if (!trapped) {
-        const float reach = min(straight_way, from_below ? 50.0 : water.color_clarity.w * 2.0);
+        // Down to the same depth. It is a shorter way, because bent light goes down more steeply.
+        const float down = from_below ? straight_way
+                                      : max(position.y - straight.y, 0.0) / max(-through.y, 0.1);
+        const float reach = min(min(down, straight_way),
+                                from_below ? 50.0 : water.color_clarity.w * 2.0);
         const vec3 place = on_screen(position + through * reach);
-        const vec2 bent = clamp(place.xy, 0.001, 0.999);
+        const vec2 bent = stay_inside(pixel_uv, place.xy);
         const float there = distance_behind(bent);
         // Not things that stand in front of the water.
         if (place.z > 0.0 && there > distance_here) {
@@ -182,7 +194,9 @@ void main() {
         const vec3 inside = color * (water.light.rgb + sky_light(sky_diffuse, vec3(0, 1, 0), 0.0));
         result = mix(seen, on_picture.a > 0.5 ? on_picture.rgb / on_picture.a : inside, share);
     } else {
-        const float way = distance(found, position);
+        // As if light did not bend. It would take a shorter way, but this is the color that water
+        // has in games, and it does not jump where only the straight view finds the ground.
+        const float way = max(position.y - found.y, 0.0) / max(view.y, 0.02);
         const vec3 left = exp(-way * water_extinction(water));
         const float deep = max(position.y - found.y, 0.0);
         const vec3 lit_floor = seen * mix(1.0, caustics(water, in_water, found, deep), 0.7);
