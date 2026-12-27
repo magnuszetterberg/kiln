@@ -162,6 +162,14 @@ void make_fit(ShadowPlan& plan, uint32_t resolution) {
     }
 }
 
+// Whether a lamp is on another planet. Rounding moves things by about as much as it reaches there,
+// so no map could be right, and lamps next to each other would even share theirs. A lamp that is
+// far from the camera but not from the origin still has good ones, which light probes use.
+bool is_out_of_this_world(const RenderScene::LightSource& source, glm::vec3 eye) {
+    const float away = std::min(glm::length(source.position), glm::distance(source.position, eye));
+    return away * 1e-6f > source.light.range;
+}
+
 }  // namespace
 
 ShadowPlan plan_shadows(const RenderScene& scene, float aspect, const Bounds& casters,
@@ -204,6 +212,7 @@ ShadowPlan plan_shadows(const RenderScene& scene, float aspect, const Bounds& ca
                 add_box(source, around, casters, texels, plan.views);
             }
         } else {
+            if (is_out_of_this_world(source, eye)) continue;
             const uint32_t size =
                 size_for(scene, source, detail, static_cast<uint32_t>(resolution));
             const float size_in_texels = static_cast<float>(size);

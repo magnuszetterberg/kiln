@@ -78,6 +78,11 @@ bool light_reaches(const Sphere& light, glm::vec3 center, glm::vec3 half_size, f
     return glm::length(outside) <= light.radius + more;
 }
 
+// How much a copy grows at most, at any distance.
+float most_growth_of(float full) {
+    return Thinning::growth(Thinning::limit(INFINITY, full));
+}
+
 // Of a sphere that nothing in the box gets out of, when each thing in it has this radius.
 Sphere around(glm::vec3 center, glm::vec3 half_size, float radius) {
     return {center, glm::length(half_size) + radius};
@@ -131,21 +136,36 @@ CopyStore::Place CopyStore::place_of(const Known& known, const CopyTiles::Node& 
 
 CopyStore::Place CopyStore::place_of(const Known& known, const CopyTiles::Node& node,
                                      const CullView& view) const {
-    Place place;
+    Place place = box_of(known, node);
+    add_distances(known, view, place);
+    return place;
+}
+
+CopyStore::Place CopyStore::box_of(const Known& known, const CopyTiles::Node& node) {
+    Place place{};
     place.center = known.field.world * glm::vec4((node.box.low + node.box.high) * 0.5f, 1.0f);
     // A little more, because of rounding.
     place.half_size = known.turned * ((node.box.high - node.box.low) * 0.5f) +
                       1e-6f * glm::abs(place.center) + 1e-5f;
+    return place;
+}
+
+void CopyStore::add_distances(const Known& known, const CullView& view, Place& place) const {
     const auto measure = [&](glm::vec3 from, float& nearest, float& farthest) {
         const glm::vec3 offset = glm::abs(from - place.center);
         nearest = glm::length(glm::max(offset - place.half_size, 0.0f));
         farthest = glm::length(offset + place.half_size);
     };
-    measure(view.is_shadow ? known.most_eye : eye_.place, place.nearest, place.farthest);
-    measure(view.is_shadow ? known.least_eye : eye_.place, place.nearest_to_least,
-            place.farthest_to_least);
     measure(view.eye, place.nearest_to_eye, place.farthest_to_eye);
-    return place;
+    // The camera measures everything from the same place.
+    if (view.is_shadow || view.eye != eye_.place) {
+        measure(view.is_shadow ? known.most_eye : eye_.place, place.nearest, place.farthest);
+        measure(view.is_shadow ? known.least_eye : eye_.place, place.nearest_to_least,
+                place.farthest_to_least);
+    } else {
+        place.nearest = place.nearest_to_least = place.nearest_to_eye;
+        place.farthest = place.farthest_to_least = place.farthest_to_eye;
+    }
 }
 
 bool CopyStore::in_range(const Known& known, const Place& place, float more) const {
@@ -450,18 +470,25 @@ bool CopyStore::bounds(size_t field, Bounds& bounds, float& nearest) const {
     bounds = {glm::vec3(INFINITY), glm::vec3(-INFINITY)};
     nearest = INFINITY;
     const CopyTiles& tiles = *known.field.tiles;
+    const Field& field_of = known.field;
     for (const CopyTiles::Layer& layer : tiles.layers()) {
+        const auto add = [&](const CopyTiles::Node& node, const Place& place) {
+            const float more = known.away * known.scale * node.largest + field_of.reach;
+            bounds.low = glm::min(bounds.low, place.center - place.half_size - more);
+            bounds.high = glm::max(bounds.high, place.center + place.half_size + more);
+            return std::max(place.nearest - more, 0.0f);
+        };
         const auto enter = [&](const CopyTiles::Node& node, int&) {
-            return in_range(known, place_of(known, node), 1.0f);
+            const Place place = place_of(known, node);
+            if (!in_range(known, place, 1.0f)) return false;
+            const bool all_in_range = place.nearest >= field_of.least &&
+                                      (field_of.most <= 0.0f || place.farthest < field_of.most);
+            // Then only what is nearer than everything so far is still of interest.
+            return !all_in_range || add(node, place) < nearest;
         };
         tiles.visit(layer, CopyTiles::Part::kPage, 0, enter,
                     [&](uint32_t, const CopyTiles::Node& node, int) {
-                        const Place place = place_of(known, node);
-                        const float more =
-                            known.away * known.scale * node.largest + known.field.reach;
-                        bounds.low = glm::min(bounds.low, place.center - place.half_size - more);
-                        bounds.high = glm::max(bounds.high, place.center + place.half_size + more);
-                        nearest = std::min(nearest, std::max(place.nearest - more, 0.0f));
+                        nearest = std::min(nearest, add(node, place_of(known, node)));
                     });
     }
     return nearest < INFINITY;
@@ -482,14 +509,25 @@ uint64_t CopyStore::shadow_look(size_t field, const CullView& view) const {
     const uint64_t limits = limits_look(field);
     if (std::isinf(view.light.radius)) return mix_hash(limits, version_);
     uint64_t look = 0;
+    const float most_growth = most_growth_of(known.full);
+    const auto more_for = [&](float size) {
+        return (known.away + known.radius) * size + 2.0f * known.field.reach;
+    };
     for (const CopyTiles::Layer& layer : tiles.layers()) {
         const auto enter = [&](const CopyTiles::Node& node, int&) {
-            const Place place = place_of(known, node, view);
-            const float size = known.scale * node.largest *
-                               Thinning::growth(Thinning::limit(place.farthest_to_eye, known.full));
-            const float more = (known.away + known.radius) * size + 2.0f * known.field.reach;
+            Place place = box_of(known, node);
+            const float size = known.scale * node.largest;
+            // Most lamps are far from most copies. This is the quickest way to find out.
+            if (!light_reaches(view.light, place.center, place.half_size,
+                               more_for(size * most_growth))) {
+                return false;
+            }
+            add_distances(known, view, place);
+            const float growth =
+                Thinning::growth(Thinning::limit(place.farthest_to_eye, known.full));
             return in_range(known, place, 1.0f) &&
-                   light_reaches(view.light, place.center, place.half_size, more);
+                   light_reaches(view.light, place.center, place.half_size,
+                                 more_for(size * growth));
         };
         tiles.visit(layer, CopyTiles::Part::kPage, 0, enter,
                     [&](uint32_t index, const CopyTiles::Node&, int) {
@@ -539,13 +577,31 @@ void CopyStore::find(size_t field, const CullView& view, const Test* test,
     const Known& known = fields_[field];
     const CopyTiles& tiles = *known.field.tiles;
     const std::vector<uint32_t>& slots = sets_[known.set].slots;
+    const float most_growth = most_growth_of(known.full);
     for (const CopyTiles::Layer& layer : tiles.layers()) {
         // One bit for each plane of the view that can still cut something off. What is inside of
         // one is inside for all children too (Sykora and Jelinek 2002).
         uint32_t all_planes = (1u << view.planes.size()) - 1;
         Place place{};
         const auto enter = [&](const CopyTiles::Node& node, uint32_t& planes) {
-            place = place_of(known, node, view);
+            place = box_of(known, node);
+            // Whether something is outside of the view, or not, for children too.
+            const auto is_outside = [&](float away) {
+                for (uint32_t i = 0; i < view.planes.size(); ++i) {
+                    if ((planes >> i & 1u) == 0) continue;
+                    const glm::vec3 normal(view.planes[i]);
+                    const float distance = glm::dot(normal, place.center) + view.planes[i].w;
+                    const float reach = glm::dot(glm::abs(normal), place.half_size) + away;
+                    if (distance < -reach) return true;
+                    if (distance > reach) planes &= ~(1u << i);
+                }
+                return false;
+            };
+            // Most of a forest is outside of the view. Distances take longer to find out, so what
+            // is outside at any size goes first.
+            const float most_size = known.scale * node.largest * most_growth;
+            if (is_outside(known.away * most_size + known.field.reach)) return false;
+            add_distances(known, view, place);
             if (!in_range(known, place, 1.0f)) return false;
             if (layer.from >= Thinning::limit(place.nearest_to_eye, known.full)) return false;
             const float size = known.scale * node.largest *
@@ -558,14 +614,7 @@ void CopyStore::find(size_t field, const CullView& view, const Test* test,
             }
             if (!light_reaches(view.light, place.center, place.half_size, away + radius))
                 return false;
-            for (uint32_t i = 0; i < view.planes.size(); ++i) {
-                if ((planes >> i & 1u) == 0) continue;
-                const glm::vec3 normal(view.planes[i]);
-                const float distance = glm::dot(normal, place.center) + view.planes[i].w;
-                const float reach = glm::dot(glm::abs(normal), place.half_size) + away;
-                if (distance < -reach) return false;
-                if (distance > reach) planes &= ~(1u << i);
-            }
+            if (is_outside(away)) return false;
             return test == nullptr || (*test)(around(place.center, place.half_size, away), radius);
         };
         tiles.visit(layer, CopyTiles::Part::kCluster, all_planes, enter,

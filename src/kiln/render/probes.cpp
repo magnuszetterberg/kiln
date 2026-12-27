@@ -463,13 +463,19 @@ void ProbeField::lend_light(std::vector<glm::vec4>& places) const {
     }
 }
 
-bool ProbeField::sees(const std::vector<RenderScene::ProbeVolume>& volumes, const Sphere& sphere,
-                      float largest) {
-    return std::any_of(volumes.begin(), volumes.end(), [&](const auto& volume) {
+std::vector<Bounds> ProbeField::reach_of(const std::vector<RenderScene::ProbeVolume>& volumes) {
+    std::vector<Bounds> reach;
+    for (const RenderScene::ProbeVolume& volume : volumes) {
         // Probes can move to the next one, but not farther.
         const glm::vec3 half_size = volume.size * 0.5f + 2.0f * make_grid(volume).spacing;
-        const glm::vec3 nearest =
-            glm::clamp(sphere.center, volume.center - half_size, volume.center + half_size);
+        reach.push_back({volume.center - half_size, volume.center + half_size});
+    }
+    return reach;
+}
+
+bool ProbeField::sees(const std::vector<Bounds>& reach, const Sphere& sphere, float largest) {
+    return std::any_of(reach.begin(), reach.end(), [&](const Bounds& box) {
+        const glm::vec3 nearest = glm::clamp(sphere.center, box.low, box.high);
         const float away = glm::distance(sphere.center, nearest) - sphere.radius;
         return away * kSmallest <= largest;
     });

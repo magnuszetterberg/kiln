@@ -347,6 +347,11 @@ bool matters_to(const std::vector<RenderScene::ProbeVolume>& volumes,
     });
 }
 
+// A sphere around a box.
+Sphere sphere_of(const Bounds& box) {
+    return {(box.low + box.high) * 0.5f, glm::distance(box.low, box.high) * 0.5f};
+}
+
 // Shadow maps, light probes, and what tells copies apart are made in the first frames, some of it
 // after the images. Until then, nobody knows how much memory is left.
 constexpr uint64_t kFirstFrames = 16;
@@ -1684,9 +1689,10 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         bool only_probes = false;
         int first_mirror = -1;  // that all of it is a part of, for copies and landscapes
         float distance = 0.0f;  // from the camera to the nearest one
-        uint32_t mesh = 0;      // the number of its range, which stays the same
-        uint32_t missing = 0;   // better levels that are not on the GPU yet
-        uint64_t look = 0;      // of copies: what they all have in common in a shadow map
+        Bounds around{glm::vec3(INFINITY), glm::vec3(-INFINITY)};  // all of them, but not copies
+        uint32_t mesh = 0;     // the number of its range, which stays the same
+        uint32_t missing = 0;  // better levels that are not on the GPU yet
+        uint64_t look = 0;     // of copies: what they all have in common in a shadow map
     };
     std::vector<Group> groups;
 
@@ -1782,6 +1788,9 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         // Glass that bends light enlarges every dent.
         levels.push_back(bends_light(material) ? uint8_t{0} : level_of(mesh.levels, index));
         group.distance = std::min(group.distance, glm::distance(extent.sphere.center, eye_place));
+        group.around.low = glm::min(group.around.low, extent.sphere.center - extent.sphere.radius);
+        group.around.high =
+            glm::max(group.around.high, extent.sphere.center + extent.sphere.radius);
         if (instance.casts_shadows) add_caster(extent.bounds);
     }
 
@@ -1842,6 +1851,8 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
             group.only_probes = only_probes;
             group.first_mirror = ground.mirror;
             group.distance = glm::distance(extent.sphere.center, eye_place);
+            group.around = {extent.sphere.center - extent.sphere.radius,
+                            extent.sphere.center + extent.sphere.radius};
             groups.push_back(group);
             if (group.casts_shadows) add_caster(extent.bounds);
         }
@@ -2230,6 +2241,17 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     constexpr int kMostDetails = 4;  // in one frame
     int drawn_details = 0;
     const bool can_any_wait = !hurry && !copies.many_are_new();
+    shown_mirror = nearest_mirror(scene, eye);
+    // Whether something that a lamp lights can be in the picture.
+    const auto shows_light_of = [&](const RenderScene::LightSource& source) {
+        if (source.light.type == LightType::kDirectional || hurry) return true;
+        const Sphere lit{source.position, source.light.range};
+        if (shown_mirror < 0) return can_see(eye, lit);
+        // A mirror can show what is beside the picture, but nothing looks larger in it.
+        CullView all_around = eye;
+        all_around.planes.fill(glm::vec4(0.0f));
+        return can_see(all_around, lit);
+    };
     // Those that the GPU counts the instances of.
     std::vector<uint32_t> gpu_draws;
     for (uint32_t i = 0; i < late_draws * 2; ++i) gpu_draws.push_back(i);
@@ -2248,28 +2270,48 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         // Quick to find out, but it can change without a change in what the light shows. The levels
         // of meshes follow from the accuracy and from the eye of each view.
         const float accuracy[] = {meshes.error_scale(), allowed_error, pixels_at_one_meter};
-        uint64_t nearby = hash_bytes(0, accuracy, sizeof(accuracy));
+        ShadowAtlas::Nearby nearby{hash_bytes(0, accuracy, sizeof(accuracy)),
+                                   copies.scene_version()};
+        const RenderScene::Ground* ground = nullptr;
         for (const Group& group : groups) {
-            if (!group.casts_shadows) continue;
-            if (group.field) {
-                // Each view of a light has the same eye, apart from those of the sun.
-                const CullView from = shadow_cull_view(
-                    shadows.views[static_cast<size_t>(views.first)], eye_place, source.position);
-                const uint64_t look = copies.shadow_look(*group.field, from);
-                if (look != 0) nearby = mix_hash(mix_hash(nearby, group.look), look);
-                continue;
-            }
+            if (!group.casts_shadows || group.field) continue;
+            if (!reaches(sphere_of(group.around), 0.0f)) continue;
             const uint32_t first = group.draw.startInstanceLocation;
             for (uint32_t i = first; i < first + group.draw.instanceCount; ++i) {
-                if (reaches(known.spheres()[i], 0.0f))
-                    nearby = mix_hash(nearby, look_now(i, group.missing));
+                if (!reaches(known.spheres()[i], 0.0f)) continue;
+                nearby.all = mix_hash(nearby.all, look_now(i, group.missing));
+                if (group.ground == nullptr) nearby.things = mix_hash(nearby.things, looks[i]);
+            }
+            // The camera decides which patches there are, but the landscape is the same.
+            if (group.ground != nullptr && group.ground != ground) {
+                ground = group.ground;
+                const auto terrain = reinterpret_cast<uintptr_t>(ground->terrain.get());
+                nearby.things = hash_bytes(mix_hash(nearby.things, terrain), &ground->world,
+                                           sizeof(ground->world));
             }
         }
         const int end = std::max(views.first + views.count, views.probes + 1);
+        // Wherever the camera goes, lamps that are out of sight, or on another planet, do not have
+        // to look for copies again. Their light still reaches the probes.
+        if (!shows_light_of(source)) {
+            bool can_all_stay = true;
+            for (int view = views.first; view < end; ++view) {
+                can_all_stay &= shadow_atlas->can_stay(static_cast<size_t>(view), nearby.things);
+            }
+            if (can_all_stay) continue;
+        }
+        for (const Group& group : groups) {
+            if (!group.casts_shadows || !group.field) continue;
+            // Each view of a light has the same eye, apart from those of the sun.
+            const CullView from = shadow_cull_view(shadows.views[static_cast<size_t>(views.first)],
+                                                   eye_place, source.position);
+            const uint64_t look = copies.shadow_look(*group.field, from);
+            if (look != 0) nearby.all = mix_hash(mix_hash(nearby.all, group.look), look);
+        }
         for (size_t view = static_cast<size_t>(views.first); view < static_cast<size_t>(end);
              ++view) {
             const CullView seen = shadow_cull_view(shadows.views[view], eye_place, source.position);
-            const uint64_t nearby_view = hash_bytes(nearby, &seen.eye, sizeof(seen.eye));
+            const uint64_t nearby_view = hash_bytes(nearby.all, &seen.eye, sizeof(seen.eye));
             if (shadow_atlas->same_nearby(view, nearby_view)) continue;
             const int most = shadow_atlas->waited(view) < kPatience ? 1 : kMostDetails;
             const bool can_wait = can_any_wait && drawn_details >= most;
@@ -2290,6 +2332,8 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
             for (const bool solid : {true, false}) {
                 for (const Group& group : groups) {
                     if (!group.casts_shadows || (group.kind.layer == kSolid) != solid) continue;
+                    // Most of a large world is nowhere near.
+                    if (!group.field && !can_see(seen, sphere_of(group.around))) continue;
                     const uint32_t first = static_cast<uint32_t>(arguments.size());
                     uint32_t added = 0;
                     if (late_draws > 0 && group.field) {
@@ -2320,7 +2364,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                 }
             }
             const ShadowAtlas::Change change =
-                shadow_atlas->look_at(view, nearby_view, contents, can_wait);
+                shadow_atlas->look_at(view, {nearby_view, nearby.things}, contents, can_wait);
             drawn_details += change == ShadowAtlas::Change::kDetail ? 1 : 0;
             shadows_wait = shadows_wait || change == ShadowAtlas::Change::kWaits;
             if (change == ShadowAtlas::Change::kNone || change == ShadowAtlas::Change::kWaits) {
@@ -2357,6 +2401,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         }
     };
     if (!probe_volumes.empty()) {
+        const std::vector<Bounds> probe_reach = ProbeField::reach_of(probe_volumes);
         // The light in a room must not change with the place of the camera, so distances are those
         // to the probes.
         const CopyStore::Distance to_probes = [&](glm::vec3 place) {
@@ -2382,7 +2427,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                 NearProbes::Field& near = near_probes->fields[*group.field];
                 near.parts =
                     copies.find_all(*group.field, [&](const Sphere& sphere, float largest) {
-                        return ProbeField::sees(probe_volumes, sphere, largest);
+                        return ProbeField::sees(probe_reach, sphere, largest);
                     });
                 fill(near.copies, near.parts, to_probes);
                 for (const CopyStore::Shown& copy : near.copies.all) {
@@ -2404,6 +2449,9 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                 captured.push_back({group.draw, group.levels, &near.copies});
                 continue;
             }
+            // Too small and far away for all probes.
+            const Sphere around = sphere_of(group.around);
+            if (!ProbeField::sees(probe_reach, around, around.radius)) continue;
             const uint32_t first = group.draw.startInstanceLocation;
             for (uint32_t i = first; i < first + group.draw.instanceCount; ++i) {
                 const GpuInstance& instance = known.instances()[i];
@@ -2443,7 +2491,6 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     if (water) {
         replaced = water->update(commands, scene, eye, frame_number != first_frame) || replaced;
     }
-    shown_mirror = nearest_mirror(scene, eye);
     if (shown_mirror >= 0) {
         replaced = mirror->update(scene.mirrors[static_cast<size_t>(shown_mirror)]) || replaced;
         std::vector<SurroundingDraws::Surface> around;

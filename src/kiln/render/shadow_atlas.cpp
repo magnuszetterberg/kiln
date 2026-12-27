@@ -148,21 +148,22 @@ bool ShadowAtlas::same_nearby(size_t view, uint64_t nearby) const {
     return entries_[used_[view]].nearby == nearby;
 }
 
-ShadowAtlas::Change ShadowAtlas::look_at(size_t view, uint64_t nearby, const Look& look,
+ShadowAtlas::Change ShadowAtlas::look_at(size_t view, const Nearby& nearby, const Look& look,
                                          bool can_wait) {
     Entry& entry = entries_[used_[view]];
+    entry.things_nearby = nearby.things;
     Change change = Change::kThings;
     if (entry.look == look) {
         change = Change::kNone;
     } else if (entry.look && entry.look->things == look.things) {
         if (can_wait) {
             ++entry.waited;
-            entry.waits_at = nearby;
+            entry.waits_at = nearby.all;
             return Change::kWaits;
         }
         change = Change::kDetail;
     }
-    entry.nearby = nearby;
+    entry.nearby = nearby.all;
     entry.look = look;
     entry.waited = 0;
     entry.waits_at.reset();
@@ -172,6 +173,14 @@ ShadowAtlas::Change ShadowAtlas::look_at(size_t view, uint64_t nearby, const Loo
 bool ShadowAtlas::waits_again(size_t view, uint64_t nearby) {
     Entry& entry = entries_[used_[view]];
     if (!entry.look || entry.waits_at != nearby) return false;
+    ++entry.waited;
+    return true;
+}
+
+bool ShadowAtlas::can_stay(size_t view, uint64_t things) {
+    Entry& entry = entries_[used_[view]];
+    if (!entry.look || entry.things_nearby != things) return false;
+    // So it is among the first when it is seen again.
     ++entry.waited;
     return true;
 }

@@ -87,8 +87,9 @@ public:
               std::vector<uint32_t>& visible);
     // Whether a probe can see something. It cannot if that is too small and far away. The sphere
     // can also be around a group, and then largest is the radius of a single one.
-    static bool sees(const std::vector<RenderScene::ProbeVolume>& volumes, const Sphere& sphere,
-                     float largest);
+    static bool sees(const std::vector<Bounds>& reach, const Sphere& sphere, float largest);
+    // Where the probes of each volume can be.
+    static std::vector<Bounds> reach_of(const std::vector<RenderScene::ProbeVolume>& volumes);
     void bind(const Resources& resources);
     // Does what was planned. The buffer has the draws that plan() has added to.
     void render(nvrhi::ICommandList* commands, nvrhi::IDescriptorTable* material_images,

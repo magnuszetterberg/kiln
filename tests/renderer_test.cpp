@@ -472,6 +472,25 @@ TEST_CASE("the closest lights get shadows when there are too many") {
     CHECK(plan.lights.back().count == 6);
 }
 
+TEST_CASE("a lamp on another planet has no shadow maps") {
+    kiln::RenderScene scene;
+    kiln::Light lamp;
+    lamp.type = kiln::LightType::kPoint;
+    lamp.range = 17.0f;
+    const glm::vec3 far(0, 384400000, 0);
+    scene.lights = {{lamp, glm::vec3(5, 3, 0), glm::vec3(0, -1, 0)},
+                    {lamp, far, glm::vec3(0, -1, 0)}};
+    const kiln::Bounds casters{glm::vec3(-1e9f), glm::vec3(1e9f)};
+    const auto counts = [&] {
+        const auto plan = kiln::plan_shadows(scene, 1.0f, casters, 2048, 1000.0f);
+        return std::pair(plan.lights[0].count, plan.lights[1].count);
+    };
+    CHECK(counts() == std::pair(6, 0));
+    // The numbers near the origin are good, so light probes there still get the right light.
+    scene.camera_world[3] = glm::vec4(far, 1.0f);
+    CHECK(counts() == std::pair(6, 6));
+}
+
 TEST_CASE("shadow maps are as large as they look, and fit into a few layers") {
     kiln::RenderScene scene;
     kiln::Light lamp;
@@ -545,28 +564,34 @@ TEST_CASE("a shadow map is only drawn again when it would change") {
     place();
     CHECK_FALSE(atlas.same_nearby(0, 1));
     // There is nothing to show in the meantime, so neither can wait.
-    CHECK(atlas.look_at(0, 1, {7, 1}, true) == Change::kThings);
-    CHECK(atlas.look_at(1, 1, {7, 1}, true) == Change::kThings);
+    CHECK(atlas.look_at(0, {1, 1}, {7, 1}, true) == Change::kThings);
+    CHECK(atlas.look_at(1, {1, 1}, {7, 1}, true) == Change::kThings);
     place();
     CHECK(atlas.same_nearby(0, 1));
     // Something moved near the light, but not in its cone.
     CHECK_FALSE(atlas.same_nearby(0, 2));
-    CHECK(atlas.look_at(0, 2, {7, 1}, false) == Change::kNone);
-    CHECK(atlas.look_at(0, 3, {8, 1}, true) == Change::kThings);
+    CHECK(atlas.look_at(0, {2, 1}, {7, 1}, false) == Change::kNone);
+    CHECK(atlas.look_at(0, {3, 1}, {8, 1}, true) == Change::kThings);
     // Something gets simpler. The map waits until it is its turn.
-    CHECK(atlas.look_at(0, 4, {8, 2}, true) == Change::kWaits);
+    CHECK(atlas.look_at(0, {4, 1}, {8, 2}, true) == Change::kWaits);
     CHECK_FALSE(atlas.same_nearby(0, 4));
-    CHECK(atlas.look_at(0, 4, {8, 2}, false) == Change::kDetail);
-    CHECK(atlas.look_at(0, 4, {8, 2}, false) == Change::kNone);
+    CHECK(atlas.look_at(0, {4, 1}, {8, 2}, false) == Change::kDetail);
+    CHECK(atlas.look_at(0, {4, 1}, {8, 2}, false) == Change::kNone);
     // While it waits, nobody has to look again, unless something changes near the light.
     CHECK_FALSE(atlas.waits_again(0, 5));
-    CHECK(atlas.look_at(0, 5, {8, 3}, true) == Change::kWaits);
+    CHECK(atlas.look_at(0, {5, 1}, {8, 3}, true) == Change::kWaits);
     CHECK(atlas.waits_again(0, 5));
     CHECK(atlas.waited(0) == 2);
     CHECK_FALSE(atlas.waits_again(0, 6));
-    CHECK(atlas.look_at(0, 4, {8, 2}, false) == Change::kNone);
+    CHECK(atlas.look_at(0, {4, 1}, {8, 2}, false) == Change::kNone);
     CHECK(atlas.waited(0) == 0);
     CHECK_FALSE(atlas.waits_again(0, 5));
+    // Out of sight, only other things matter. It is among the first when it is seen again.
+    CHECK(atlas.can_stay(0, 1));
+    CHECK(atlas.waited(0) == 1);
+    CHECK_FALSE(atlas.can_stay(0, 2));
+    CHECK(atlas.look_at(0, {4, 2}, {8, 2}, true) == Change::kNone);
+    CHECK(atlas.can_stay(0, 2));
     // Only the second light moves.
     scene.lights[1].position.x = 4.0f;
     place();
@@ -575,6 +600,8 @@ TEST_CASE("a shadow map is only drawn again when it would change") {
     atlas.clear();
     place();
     CHECK_FALSE(atlas.same_nearby(0, 4));
+    // There is no map that could stay.
+    CHECK_FALSE(atlas.can_stay(0, 0));
 }
 
 // Lamps in a row, each above its own cube on a long floor.
@@ -2507,6 +2534,74 @@ TEST_CASE_FIXTURE(Fixture, "shadow maps of copies are kept while the camera move
         const std::vector<kiln::FloatImage> fresh = maps();
         for (size_t i = 0; i < kMaps; ++i) CHECK(kept[i].values == fresh[i].values);
     }
+}
+
+TEST_CASE_FIXTURE(Fixture, "lamps out of sight only get new shadow maps when things move there") {
+    scene.environment = glm::vec3(0.1f);
+    kiln::Light lamp;
+    lamp.type = kiln::LightType::kPoint;
+    lamp.range = 6.0f;
+    scene.lights.push_back({lamp, glm::vec3(0, 3, -6), glm::vec3(0, -1, 0)});
+    std::vector<kiln::Copy> places;
+    for (int i = 0; i < 64 * 64; ++i) {
+        places.push_back(
+            {glm::vec3(i % 64 - 32, -1, i / 64 - 32) * 0.7f, static_cast<float>(i % 360), 0.3f});
+    }
+    const auto tiles = std::make_shared<const kiln::CopyTiles>(places);
+    for (const uint32_t mesh : {kCube, kSphere}) {
+        kiln::RenderScene::CopiedMesh copies;
+        copies.places = tiles;
+        copies.mesh = mesh;
+        (mesh == kCube ? copies.max_distance : copies.min_distance) = 15.0f;
+        scene.copies.push_back(copies);
+    }
+    scene.instances = {{glm::translate(glm::mat4(1.0f), {0, 1, -6}), kCube, 0}};
+    recreate({.shadow_resolution = 512});
+    const auto settle = [&] {
+        do {
+            renderer->render(scene);
+        } while (!renderer->settled());
+    };
+    const auto maps = [&] {
+        settle();
+        std::vector<kiln::FloatImage> all;
+        for (int i = 0; i < 6; ++i) {
+            const auto map = renderer->capture("shadow_" + std::to_string(i));
+            REQUIRE(map.ok());
+            all.push_back(kiln::to_float(map.value()).value());
+        }
+        return all;
+    };
+    const glm::mat4 start = glm::translate(glm::mat4(1.0f), {0, 0.5f, 3});
+    scene.camera_world = start;
+    const std::vector<kiln::FloatImage> first = maps();
+    // The camera turns around and walks away. The trees near the lamp change over to the simple
+    // version meanwhile, but the maps only change when they look smaller.
+    scene.camera_world = glm::rotate(start, glm::pi<float>(), glm::vec3(0, 1, 0));
+    uint32_t drawn = 0;
+    for (int step = 0; step < 100; ++step) {
+        scene.camera_world[3].z += 0.2f;
+        renderer->render(scene);
+        drawn += renderer->drawn_shadow_maps();
+    }
+    CHECK(drawn <= 12);
+    // Its light can still get to where the camera is, by way of light probes.
+    scene.instances[0].world[3].x = 0.5f;
+    renderer->render(scene);
+    CHECK(renderer->drawn_shadow_maps() > 0);
+    renderer->render(scene);
+    CHECK(renderer->drawn_shadow_maps() == 0);
+    // Everything is right again when it is seen.
+    scene.camera_world = start;
+    const std::vector<kiln::FloatImage> kept = maps();
+    recreate({.shadow_resolution = 512});
+    const std::vector<kiln::FloatImage> fresh = maps();
+    bool has_changed = false;
+    for (size_t i = 0; i < fresh.size(); ++i) {
+        CHECK(kept[i].values == fresh[i].values);
+        has_changed |= kept[i].values != first[i].values;
+    }
+    CHECK(has_changed);
 }
 
 TEST_CASE_FIXTURE(Fixture, "a large image is blurred at first, and stays so without room") {

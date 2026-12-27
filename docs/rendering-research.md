@@ -72,6 +72,9 @@ For each feature: what was considered, what was chosen and why, and its known li
 * **Only what changed:** a map is kept until something in its light changes, as in [Cyberpunk 2077](https://history.siggraph.org/wp-content/uploads/2022/06/2021-Talks-Dybisz_Shadows-Optimizations-in-Cyberpunk-2077.pdf). There, still and moving things have separate maps. Here, a number is computed from the shape, place, and pose of everything in the light, and the map is drawn again when that number differs. This finds every kind of change without marking anything as still
 * **Copies in kept maps:** a map with copies depends on the pages of them that are in it, and on the place of the camera only in steps. Each distance limit has steps of an eighth of itself, so where a tree gets its simple version, each tree is in the map exactly once. Lamps use steps of about an eighth of the distance to the camera. Before, any page that was loaded and any step of the camera drew nearly all maps again
 * **Taking turns:** if only copies come or go, or their detail changes, one map is drawn per frame, and up to four of those that have waited for 8 frames. While they wait, nothing is looked up for them. After a jump, when many pages come at once, none waits
+* **Lamps out of sight:** nobody sees their maps, but light probes use them. So such a map is only drawn again when something else than the camera changes near the lamp: copies that change with distance, and patches of a landscape, can wait until it is seen. While a mirror is in view, it can show what is beside the picture, so only lamps that are too small to see count as out of sight then
+* **Lamps on another planet:** a lamp gets no maps if it is a million times as far away as it reaches, both from the camera and from the origin. Numbers are rounded by about as much as it reaches there, so lamps next to each other got the same view, shared a map, and replaced it in every frame
+* **Tried:** no updates of light probes while the camera is thousands of times farther away than their volume is large. After the origin of the world moves, they need more than 12 seconds for new pictures, so the light was wrong when the camera arrived. If they finish the pictures first, they never rest in `benchmarks/journey`
 * **Limits:** every light with shadows costs time at each pixel it reaches. Slow on integrated GPUs, see Measurements. A light in which something moves is drawn again completely
 * **Revisit:** virtual shadow maps, once there is dense geometry. They also help [with many lights](https://www.cse.chalmers.se/~uffe/More%20Efficient%20Virtual%20Shadow%20Maps%20for%20Many%20Lights.pdf)
 
@@ -523,6 +526,17 @@ Shadow maps that are only drawn when something changes, median at 1920x1080 if n
 | 100 lamps, all still | UHD Graphics 770 | 13.5 | 0.0 | 10.1 | 41.9 | 66.7 | 84.8 |
 | 100 lamps, 100 objects move | GeForce GTX 1080 | | 0.6 | 1.4 | 6.8 | 6.8 | 12.4 |
 | 100 lamps, 100 objects move | UHD Graphics 770 | 13.5 | 5.0 | 10.0 | 41.8 | 66.8 | 89.8 |
+
+What is far out of sight in `benchmarks/journey`, median CPU milliseconds of a frame at 1920x1080 on an RTX 4070 Laptop, before and after most work for it was left out. Nearly all of it is from the maps of lamps out of sight:
+
+| Stage | `resident`, before and after | `burst`, before and after |
+|---|---|---|
+| Hangar | 13.2 and 11.2 | 3.2 and 3.2 |
+| Land | 13.1 and 9.4 | 10.3 and 7.7 |
+| Climb | 9.6 and 3.9 | 1.7 and 0.9 |
+| Space | 7.5 and 3.6 | 1.3 and 0.6 |
+| Moon | 8.8 and 4.5 | 2.7 and 2.7 |
+| Base | 7.0 and 4.9 | 2.5 and 2.5 |
 
 Water, `water` pass in milliseconds. The images of the waves are the part that does not depend on the size of the picture:
 

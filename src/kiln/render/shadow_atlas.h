@@ -45,11 +45,19 @@ public:
         kDetail,  // only the detail
         kWaits,   // only the detail, and the map stays like it is for now
     };
+    // Stands for everything near the light.
+    struct Nearby {
+        uint64_t all = 0;
+        uint64_t things = 0;  // without what depends on the camera
+    };
     // Nearby stands for everything near the light. A map does not have to be drawn if that is the
     // same as before, or else if there is no change in what it shows.
     bool same_nearby(size_t view, uint64_t nearby) const;
     // Unless there is none, or it waits, the map must be drawn now.
-    Change look_at(size_t view, uint64_t nearby, const Look& look, bool can_wait);
+    Change look_at(size_t view, const Nearby& nearby, const Look& look, bool can_wait);
+    // Whether the map of a light that nobody sees can stay like it is, because the same things are
+    // near it. Its detail follows once it is seen.
+    bool can_stay(size_t view, uint64_t things);
     // For how many frames in a row a map has waited.
     int waited(size_t view) const { return entries_[used_[view]].waited; }
     // Whether it is already known that a map could wait, because nothing near the light has changed
@@ -66,6 +74,7 @@ private:
         uint64_t key = 0;  // stands for the view
         Tile tile;
         std::optional<uint64_t> nearby;
+        uint64_t things_nearby = 0;
         std::optional<Look> look;
         int waited = 0;                    // frames in a row
         std::optional<uint64_t> waits_at;  // what was nearby then

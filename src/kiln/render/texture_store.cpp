@@ -227,14 +227,17 @@ TextureStore::Slots TextureStore::slots(const std::shared_ptr<const Texture>& te
     }
     Entry entry;
     entry.last_used = frame_;
+    for (uint32_t i = 0; i < texture->levels.size(); ++i) {
+        entry.bytes.push_back(bytes_of(*texture, i));
+    }
     const auto most = static_cast<uint32_t>(texture->levels.size()) - 1;
     uint32_t skipped = 0;
-    if (!at_once_ && bytes_of(*texture, 0) > kSmall) {
+    if (!at_once_ && entry.bytes[0] > kSmall) {
         while (skipped < most && longer_side(*texture, skipped) > kFirstSize) ++skipped;
     }
     // Without room, it does not even start at full size.
     while (skipped < most && longer_side(*texture, skipped) > kLeastSize &&
-           bytes() + bytes_of(*texture, skipped) > room_) {
+           bytes() + entry.bytes[skipped] > room_) {
         ++skipped;
         entry.wanted = skipped;
     }
@@ -263,7 +266,7 @@ uint64_t TextureStore::bytes_on_gpu() const {
 uint64_t TextureStore::bytes() const {
     uint64_t bytes = 0;
     for (const auto& [texture, entry] : entries_) {
-        bytes += bytes_of(*texture, std::min(entry.shown.skipped, entry.wanted));
+        bytes += entry.bytes[std::min(entry.shown.skipped, entry.wanted)];
     }
     return bytes;
 }
@@ -300,31 +303,28 @@ void TextureStore::remove_retired() {
 void TextureStore::fit() {
     grows_ = false;
     uint64_t total = 0;
-    for (const auto& [texture, entry] : entries_) total += bytes_of(*texture, entry.wanted);
+    for (const auto& [texture, entry] : entries_) total += entry.bytes[entry.wanted];
     while (total > room_) {
-        const std::shared_ptr<const Texture>* largest = nullptr;
         Entry* chosen = nullptr;
         uint64_t most = 0;
         for (auto& [texture, entry] : entries_) {
-            const uint64_t bytes = bytes_of(*texture, entry.wanted);
+            const uint64_t bytes = entry.bytes[entry.wanted];
             if (bytes <= most || longer_side(*texture, entry.wanted) <= kLeastSize ||
                 entry.wanted + 1 >= texture->levels.size()) {
                 continue;
             }
             most = bytes;
-            largest = &texture;
             chosen = &entry;
         }
         if (chosen == nullptr) return;
         ++chosen->wanted;
-        total -= most - bytes_of(**largest, chosen->wanted);
+        total -= most - chosen->bytes[chosen->wanted];
     }
     // One gets larger again when there is much room, so that nothing goes back and forth.
     const uint64_t safe = room_ / 10 * 9;
     for (auto& [texture, entry] : entries_) {
         if (entry.wanted == 0 || entry.last_used != frame_) continue;
-        const uint64_t larger =
-            total - bytes_of(*texture, entry.wanted) + bytes_of(*texture, entry.wanted - 1);
+        const uint64_t larger = total - entry.bytes[entry.wanted] + entry.bytes[entry.wanted - 1];
         if (larger > safe) continue;
         --entry.wanted;
         grows_ = true;
@@ -333,7 +333,7 @@ void TextureStore::fit() {
 }
 
 void TextureStore::make_next(const Texture& texture, Entry& entry) {
-    const uint64_t bytes = bytes_of(texture, entry.wanted);
+    const uint64_t bytes = entry.bytes[entry.wanted];
     const bool shrinks = entry.wanted > entry.shown.skipped;
     if (shrinks) {
         // All at once could take the last memory, just when there is little. One is always

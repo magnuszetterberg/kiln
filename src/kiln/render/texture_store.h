@@ -73,6 +73,8 @@ private:
         uint32_t wanted = 0;  // levels to skip
         uint32_t id = 0;
         uint64_t last_used = 0;
+        // Of the image without so many levels. Adding them up for many images takes long.
+        std::vector<uint64_t> bytes;
         // Of the next version, if it is there to save memory, or else 0.
         uint64_t bytes_if_smaller() const { return next.skipped > shown.skipped ? next.bytes : 0; }
     };

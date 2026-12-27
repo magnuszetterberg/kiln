@@ -193,6 +193,9 @@ private:
 
     Place place_of(const Known& known, const CopyTiles::Node& node) const;
     Place place_of(const Known& known, const CopyTiles::Node& node, const CullView& view) const;
+    // The two halves of that. The first one takes much less time, and leaves out all distances.
+    static Place box_of(const Known& known, const CopyTiles::Node& node);
+    void add_distances(const Known& known, const CullView& view, Place& place) const;
     CullView from_camera() const {
         CullView view;
         view.eye = eye_.place;
