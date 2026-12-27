@@ -94,7 +94,7 @@ def save_land(name, heights, wide):
     return low
 
 
-NEAR, FAR = 8192.0, 81920.0
+NEAR, FAR, WIDE = 8192.0, 81920.0, 655360.0
 STATION = (0, 400_000, -14_000)
 
 
@@ -389,12 +389,46 @@ def craters(heights, wide, count, smallest, largest, seed, keep):
         heights[j0:j1 + 1, i0:i1 + 1] += (size * min(1, (500 / size) ** 0.6) * bowl * step(2.2, 1.6, r)).astype(np.float32)
 
 
+def moon_from_above(x, z):
+    """The color of the globe below places in meters around the base, as planet.glsl shows it."""
+    source = earth.load([DOWNLOADS / "maps" / "moon8.jpg"], 8192)[0]
+    up = np.sqrt(MOON**2 - x * x - z * z)
+    u, v = 0.5 + np.arctan2(x, up) / (2 * math.pi), np.arccos(-z / MOON) / math.pi
+    return 0.9 * to_linear(earth.sample(source, u * source.shape[1], v * source.shape[0]) / 255)
+
+
+def moon_wide():
+    """The hills and colors around the ground of the base. They turn into the globe at the outside."""
+    x, z = grid(4097, WIDE)
+    away = np.hypot(x, z)
+    hills = 200 * np.pad(noise(4096, 1.7, 23), ((0, 1), (0, 1)), mode="wrap") * step(15_000, 60_000, away)
+    craters(hills, WIDE, 30_000, 900, 40_000, 24, 38_000)
+    hills *= step(320_000, 180_000, away)
+    sand = to_linear(earth.load([OUT / "textures" / "moon_dusted_01_diff.jpg"], 4096)[0, ::8, ::8] / 255).mean((0, 1))
+    spots = 1 + 0.07 * np.pad(noise(4096, 1.2, 25), ((0, 1), (0, 1)), mode="wrap") * step(15_000, 60_000, away) * step(320_000, 180_000, away)
+    share = step(12_000, 160_000, away)[..., None]
+    return hills, (sand * (1 - share) + moon_from_above(x.astype(np.float64), z.astype(np.float64)) * share) * spots[..., None], sand
+
+
 def moon():
+    dusty = surface("moon_dust", "moon_dusted_01", 900)
+    hills, colors, sand = moon_wide()
     wide = np.pad(noise(1024, 1.7, 15), ((0, 1), (0, 1)), mode="wrap")
     x, z = grid(1025, FAR)
     off = np.hypot(x, z - np.clip(z, -60, 700))
     far = 170 * wide * step(200, 3500, off)
     craters(far, FAR, 900, 500, 9000, 16, 5200)
+    far = far * step(FAR / 2, FAR / 2 - 9000, np.maximum(abs(x), abs(z))) + look_up(hills, WIDE, x, z)
+    tint = np.stack([look_up(colors[..., i], WIDE, x, z) for i in range(3)], -1)[:-1, :-1] / sand
+    save_picture("terrain/moon_tint.jpg", (to_srgb(np.clip(tint, 0, 1)) * 255).round().astype(np.uint8))
+    write_png("terrain/moon_weights.png", np.full((64, 64, 4), (255, 0, 0, 0), np.uint8))
+    # Lower below the next smaller square, so that only one of them shows.
+    x_wide, z_wide = grid(4097, WIDE)
+    cell = WIDE / 4096
+    hole = 3 * cell * step(FAR / 2 - 2 * cell, FAR / 2 - 8 * cell, np.maximum(abs(x_wide), abs(z_wide)))
+    sinks = MOON - np.sqrt(MOON**2 - x_wide.astype(np.float64) ** 2 - z_wide.astype(np.float64) ** 2)
+    wide_low = save_land("moon_wide", (hills - sinks - hole).astype(np.float32), WIDE)
+    save_picture("terrain/moon_wide.jpg", (to_srgb(np.clip(colors[:-1, :-1], 0, 1)) * 255).round().astype(np.uint8))
     sunk = 40 * (1 - step(NEAR / 2 - 500, NEAR / 2 - 90, np.maximum(abs(x), abs(z))))
     far_low = save_land("moon_far", far - np.hypot(x, z) ** 2 / (2 * MOON) - sunk, FAR)
     plain = look_up(far, FAR, *grid(4097, NEAR))
@@ -409,7 +443,9 @@ def moon():
     rng = np.random.default_rng(19)
     e = {"moon_near": {"transform": at(0, low, 0), "mesh": {"source": "terrain/moon_near.terrain.json", "material": surface("moon_near", "moon_01", 700)}},
          "moon_far": {"transform": at(0, far_low, 0),
-                      "mesh": {"source": "terrain/moon_far.terrain.json", "casts_shadows": False, "material": surface("moon_far", "moon_dusted_01", 900)}}}
+                      "mesh": {"source": "terrain/moon_far.terrain.json", "casts_shadows": False, "material": material("moon_far", base_color=[1, 1, 1], base_color_texture="terrain/moon_tint.jpg", layer_weights="terrain/moon_weights.png", layers=[dusty])}},
+         "moon_wide": {"transform": at(0, wide_low, 0),
+                       "mesh": {"source": "terrain/moon_wide.terrain.json", "casts_shadows": False, "material": material("moon_wide", base_color=[1, 1, 1], roughness=0.95, base_color_texture="terrain/moon_wide.jpg")}}}
     stone = surface("moon_stone", "moon_macro_01", 3)
     for name, count, reach, sizes in (("namaqualand_boulder_05", 9000, 1200, (0.3, 2.5)), ("namaqualand_boulder_06", 9000, 1200, (0.3, 2.5)), ("boulder_01", 3000, 2500, (0.5, 5))):
         px, pz = rng.normal(0, reach / 2, count), rng.normal(300, reach / 2, count)

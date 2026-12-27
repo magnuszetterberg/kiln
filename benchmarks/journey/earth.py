@@ -79,11 +79,11 @@ def heights(name):
 
 
 def load(paths, size):
-    """Many images of the same size at once, as (count, size, size, 3)."""
+    """Many images of the same size at once, as (count, height, size, 3). Size is their width."""
     kind = {".png": "png", ".jpg": "mjpeg"}[paths[0].suffix]
     done = subprocess.run(["ffmpeg", "-v", "error", "-f", "image2pipe", "-c:v", kind, "-i", "-", "-f", "rawvideo", "-pix_fmt", "rgb24",
                            "-fps_mode", "passthrough", "-"], input=b"".join(path.read_bytes() for path in paths), capture_output=True, check=True)
-    return np.frombuffer(done.stdout, np.uint8).reshape(len(paths), size, size, 3)
+    return np.frombuffer(done.stdout, np.uint8).reshape(len(paths), -1, size, 3)
 
 
 def load_picture(folder, name):
