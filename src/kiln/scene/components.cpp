@@ -256,7 +256,8 @@ std::vector<ComponentType> make_component_types() {
             "atmosphere",
             "The sky of a day and a night: air that colors sunsets, clouds with volume whose shade "
             "moves over the land, the sun, the moon, and stars. The light in the scene follows. "
-            "Takes the place of the image of an environment")
+            "Takes the place of the image of an environment. The sea is at the height of the "
+            "entity")
             .field(&Atmosphere::time, "time",
                    "Hour of the day. 0 is midnight, 12 is noon, and 18.5 is half past six in the "
                    "evening. Scripts can change it at any speed",
@@ -294,8 +295,7 @@ std::vector<ComponentType> make_component_types() {
                    "How far from the camera the shadows of the sun reach, in meters", {.min = 1.0f})
             .field(&Atmosphere::air_before_land, "air_before_land",
                    "How much the air hides what is far away, for landscapes of many kilometers and "
-                   "for flights into space. 1 is as on Earth, with the sea at a height of 0. 0 "
-                   "leaves that to fog",
+                   "for flights into space. 1 is as on Earth. 0 leaves that to fog",
                    {.min = 0.0f, .max = 10.0f})
             .build()));
     types.push_back(component<LightProbes>(

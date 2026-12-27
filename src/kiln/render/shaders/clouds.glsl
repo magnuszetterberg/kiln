@@ -49,7 +49,7 @@ float cloud_at(vec3 position, float height, bool detailed, float wide) {
     // Flat at the bottom, and round at the top. Small clouds are not as high.
     const float profile = smoothstep(0.0, 0.1, height) *
                           (1.0 - smoothstep(0.25 + 0.45 * amount, 0.45 + 0.55 * amount, height));
-    const vec3 place = vec3(moved.x, position.y, moved.y);
+    const vec3 place = vec3(moved.x, position.y - frame.cloud_step.z, moved.y);
     const float average = amount * profile * 0.3;
     const float blurred = smoothstep(150.0, 600.0, wide);
     if (blurred >= 1.0) return average * frame.clouds.w;
@@ -68,7 +68,7 @@ float cloud_at(vec3 position, float height, bool detailed, float wide) {
 float cloud_height(vec3 position) {
     // The layer follows the Earth, so that it meets the horizon.
     const vec2 away = (position.xz - frame.camera_position.xz) * 0.001;
-    const float middle = kGroundRadius + position.y * 0.001;
+    const float middle = kGroundRadius + height_of(position.y);
     const float square = dot(away, away);
     const float sinks = square / (sqrt(middle * middle + square) + middle) * 1000.0;
     return (position.y + sinks - frame.clouds.y) / frame.clouds.z;
@@ -85,8 +85,8 @@ vec4 clouds_toward(vec3 direction, float farthest, float wide, int steps, float 
                    out float away) {
     away = 0.0;
     if (frame.clouds.x <= 0.0) return vec4(0.0, 0.0, 0.0, 1.0);
-    const float eye = kGroundRadius + frame.camera_position.y * 0.001;
-    const float bottom = kGroundRadius + frame.clouds.y * 0.001;
+    const float eye = kGroundRadius + height_of(frame.camera_position.y);
+    const float bottom = kGroundRadius + height_of(frame.clouds.y);
     const float top = bottom + frame.clouds.z * 0.001;
     const float ground = to_ball(eye, direction.y, kGroundRadius, true);
     float from = 0.0;
@@ -176,7 +176,7 @@ vec4 clouds_toward(vec3 direction, float farthest, float wide, int steps, float 
     float clear = exp(-away / 32000.0);
     if (above) {
         // Only the lower part of the way has much air.
-        const float high = eye_height() - frame.clouds.y * 0.001;
+        const float high = eye_height() - height_of(frame.clouds.y);
         clear = exp(-away / 32000.0 * 8.0 / high * (1.0 - exp(-high / 8.0)));
     }
     // The horizon is hazy, and the end of the clouds must not be seen.

@@ -64,8 +64,9 @@ vec3 view_direction(vec2 place, float radius) {
     return vec3(around.x * cos(height), sin(height), around.y * cos(height));
 }
 
-// In kilometers.
-float eye_height() { return max(frame.camera_position.y * 0.001, 0.001); }
+// Above the sea, in kilometers.
+float height_of(float y) { return (y - frame.cloud_step.z) * 0.001; }
+float eye_height() { return max(height_of(frame.camera_position.y), 0.001); }
 float eye_radius() { return kGroundRadius + eye_height(); }
 // From 0 where the sky has the color of the air, to 1 where it is black.
 float in_space() { return smoothstep(30.0, 100.0, eye_height()); }

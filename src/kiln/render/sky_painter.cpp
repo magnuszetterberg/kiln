@@ -81,13 +81,13 @@ bool SkyPainter::ready() const {
 SkyPainter::Constants SkyPainter::constants(const RenderScene& scene) {
     Constants result;
     if (!scene.air) return result;
-    const auto& [air, light] = *scene.air;
+    const auto& [air, light, sea_height] = *scene.air;
     result.sun = glm::vec4(light.to_sun, 1.0f);
     result.sunlight = glm::vec4(light.sunlight, air.haze);
     result.moon = glm::vec4(light.to_moon, air.stars);
     result.moonlight = glm::vec4(light.moonlight, 1.0f);
     constexpr float kThickest = 0.035f;  // the share of light that a meter takes away
-    result.clouds = {air.clouds, air.cloud_height, air.cloud_thickness,
+    result.clouds = {air.clouds, sea_height + air.cloud_height, air.cloud_thickness,
                      kThickest * air.cloud_density};
     const float toward = glm::radians(air.wind_direction);
     const double moved = static_cast<double>(air.wind) * scene.time;
@@ -96,10 +96,11 @@ SkyPainter::Constants SkyPainter::constants(const RenderScene& scene) {
                          glm::two_pi<float>() * air.time / 24.0f, air.air_before_land};
     const glm::vec3 eye(scene.camera_world[3]);
     // In whole texels, so that edges do not crawl.
-    const float reach = std::clamp(5.0f * eye.y, kShadeReach, kFarthestShade);
+    const float reach = std::clamp(5.0f * (eye.y - sea_height), kShadeReach, kFarthestShade);
     const float texel = 2.0f * reach / static_cast<float>(kShadeSize);
     result.cloud_shade = {std::floor(eye.x / texel) * texel, std::floor(eye.z / texel) * texel,
-                          reach, 0.0f};
+                          reach, sea_height};
+    result.cloud_step.z = sea_height;
     return result;
 }
 

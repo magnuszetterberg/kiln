@@ -393,6 +393,12 @@ TEST_CASE("compressed images are kept on disk until others need the room") {
     CHECK(!small.load(key("second")));
     CHECK(small.load(key("third")).has_value());
 
+    // What this program has used stays, even if it is more than there is room for.
+    small.store(key("fourth"), image(40));
+    small.store(key("fifth"), image(50));
+    CHECK(files().size() == 4);
+    CHECK(small.load(key("first")).has_value());
+
     // Without a folder, nothing happens.
     const kiln::TextureCache none{fs::path()};
     none.store(key("first"), first);

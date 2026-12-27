@@ -9,9 +9,9 @@
 
 namespace kiln {
 
-void RenderScene::set_atmosphere(const Atmosphere& settings) {
+void RenderScene::set_atmosphere(const Atmosphere& settings, float sea_height) {
     const Daylight day = daylight(settings);
-    air = {settings, day};
+    air = {settings, day, sea_height};
     for (const auto& [color, toward] :
          {std::pair(day.sun_on_ground, day.to_sun), std::pair(day.moon_on_ground, day.to_moon)}) {
         if (color == glm::vec3(0.0f)) continue;
@@ -116,7 +116,8 @@ RenderScene extract_side(const World& world, AssetCache& assets, PictureSide sid
             scene.environment = glm::vec3(1.0f);
             scene.occlusion_radius = Environment().occlusion_radius;
         }
-        scene.set_atmosphere(*world.get<Atmosphere>(atmospheres.front()));
+        const Entity sky = atmospheres.front();
+        scene.set_atmosphere(*world.get<Atmosphere>(sky), world.world_matrix(sky)[3].y);
     }
 
     for (const Entity entity : shown.with<LightProbes>()) {

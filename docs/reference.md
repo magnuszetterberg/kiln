@@ -256,7 +256,7 @@ Light from every direction, also shown as the background
 
 ### `atmosphere`
 
-The sky of a day and a night: air that colors sunsets, clouds with volume whose shade moves over the land, the sun, the moon, and stars. The light in the scene follows. Takes the place of the image of an environment
+The sky of a day and a night: air that colors sunsets, clouds with volume whose shade moves over the land, the sun, the moon, and stars. The light in the scene follows. Takes the place of the image of an environment. The sea is at the height of the entity
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
@@ -275,7 +275,7 @@ The sky of a day and a night: air that colors sunsets, clouds with volume whose 
 | `wind` | number | `10` | How fast clouds move, in meters per second |
 | `wind_direction` | number | `0` | Where they go, in degrees around Y. 0 is along -Z |
 | `shadow_distance` | number, at least 1 | `100` | How far from the camera the shadows of the sun reach, in meters |
-| `air_before_land` | number, 0 to 10 | `0` | How much the air hides what is far away, for landscapes of many kilometers and for flights into space. 1 is as on Earth, with the sea at a height of 0. 0 leaves that to fog |
+| `air_before_land` | number, 0 to 10 | `0` | How much the air hides what is far away, for landscapes of many kilometers and for flights into space. 1 is as on Earth. 0 leaves that to fog |
 
 ### `light_probes`
 

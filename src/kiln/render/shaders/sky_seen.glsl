@@ -53,7 +53,7 @@ bool is_below_clouds(vec3 position) {
     const vec3 offset = (position - frame.camera_position.xyz) * 0.001;
     const float away = length(offset);
     const float enters =
-        to_ball(eye_radius(), offset.y / away, kGroundRadius + top * 0.001, true);
+        to_ball(eye_radius(), offset.y / away, kGroundRadius + height_of(top), true);
     return enters > 0.0 && away > enters;
 }
 

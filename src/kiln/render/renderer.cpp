@@ -1592,7 +1592,10 @@ FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
     const glm::vec4 clouds_before = air.cloud_move;
     const bool had_clouds = age > 0 && air.clouds.x > 0.0f;
     air = SkyPainter::constants(scene);
-    if (had_clouds && air.clouds.x > 0.0f) air.cloud_step = air.cloud_move - clouds_before;
+    if (had_clouds && air.clouds.x > 0.0f) {
+        air.cloud_step.x = air.cloud_move.x - clouds_before.x;
+        air.cloud_step.y = air.cloud_move.y - clouds_before.y;
+    }
     frame.sky_painter = air;
     picture_shader = scene.picture_shader;
     if (shown_mirror >= 0) {

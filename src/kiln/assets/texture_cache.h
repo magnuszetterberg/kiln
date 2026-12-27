@@ -20,7 +20,8 @@ public:
     static constexpr uint64_t kDefaultLimit = uint64_t{4} << 30;
 
     // Without a folder, it keeps nothing. When all files together have more bytes than the limit,
-    // it deletes those that have not been used for the longest time.
+    // it deletes those that have not been used for the longest time. What this program has used
+    // stays, or a game with more images than that would compress some of them at every start.
     explicit TextureCache(std::filesystem::path folder, uint64_t limit = kDefaultLimit);
 
     // The one for all games of the current user.
@@ -36,6 +37,7 @@ private:
 
     std::filesystem::path folder_;
     uint64_t limit_;
+    std::filesystem::file_time_type started_ = std::filesystem::file_time_type::clock::now();
 };
 
 }  // namespace kiln

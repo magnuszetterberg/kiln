@@ -97,6 +97,7 @@ struct RenderScene {
     struct Air {
         Atmosphere settings;
         Daylight light;
+        float sea_height = 0.0f;  // in the world. The air and the round Earth start from there
     };
 
     // The middle of a lake or a sea.
@@ -117,7 +118,7 @@ struct RenderScene {
     };
 
     // Adds the sky, and its sun and moon to the lights. After the environment is known.
-    void set_atmosphere(const Atmosphere& settings);
+    void set_atmosphere(const Atmosphere& settings, float sea_height = 0.0f);
 
     Camera camera;
     glm::mat4 camera_world{1.0f};

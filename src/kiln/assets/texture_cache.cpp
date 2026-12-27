@@ -160,7 +160,7 @@ void TextureCache::remove_oldest() const {
     std::sort(files.begin(), files.end(),
               [](const File& a, const File& b) { return a.time < b.time; });
     for (const File& file : files) {
-        if (total <= limit_) return;
+        if (total <= limit_ || file.time >= started_) return;
         fs::remove(file.path, error);
         total -= file.size;
     }

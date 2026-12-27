@@ -20,7 +20,7 @@ public:
         glm::vec4 moonlight{0.0f};    // w: how bright the darkest night is
         glm::vec4 clouds{0.0f};       // how much of the sky, height, thickness, and density
         glm::vec4 cloud_move{0.0f};   // along X and Z. z: how far stars turned
-        glm::vec4 cloud_step{0.0f};   // how far they moved since the last picture
+        glm::vec4 cloud_step{0.0f};   // how far they moved. z: height of the sea
         glm::vec4 cloud_shade{0.0f};  // middle along X and Z, half of the width, and height
     };
 

@@ -3290,6 +3290,35 @@ float difference(const kiln::FloatImage& a, const kiln::FloatImage& b) {
     return sum / light;
 }
 
+TEST_CASE_FIXTURE(Fixture, "the sky starts at the height of its entity") {
+    kiln::Atmosphere sky;
+    sky.clouds = 0.6f;
+    sky.wind = 0.0f;
+    sky.air_before_land = 1.0f;
+    scene.camera.far_plane = 1e7f;
+    scene.materials[0].base_color = glm::vec3(0.3f);
+    recreate({.antialiasing = false, .reflections = false});
+    const auto view = [&](float height, float sea_height) {
+        const glm::mat4 sea = glm::translate(glm::mat4(1.0f), glm::vec3(0, sea_height - 1.0f, 0));
+        scene.instances = {{glm::scale(sea, glm::vec3(1e6f, 1, 1e6f)), kCube, 0}};
+        scene.environment = glm::vec3(1.0f);
+        scene.lights.clear();
+        scene.set_atmosphere(sky, sea_height);
+        // Turned in the middle of the world, because it is too coarse for that up there.
+        scene.camera_world = looking(glm::normalize(glm::vec3(0, -0.4f, -1)));
+        scene.camera_world[3].y = sea_height + height;
+        return still("hdr");
+    };
+    // Below the clouds, just above them, and in space.
+    for (const float height : {500.0f, 6000.0f, 400'000.0f}) {
+        CAPTURE(height);
+        const kiln::FloatImage expected = view(height, 0.0f);
+        CHECK(difference(expected, view(height, -height)) < 0.01f);
+        // Another height is not the same picture.
+        CHECK(difference(expected, view(height + 0.5f * height, 0.0f)) > 0.02f);
+    }
+}
+
 TEST_CASE_FIXTURE(Fixture, "clouds do not shake kilometers from the middle of the world") {
     kiln::Atmosphere sky;
     sky.clouds = 0.5f;

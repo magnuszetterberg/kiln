@@ -360,7 +360,7 @@ A material can use `.png`, `.jpg`, `.tga`, and `.bmp` files:
 * Green in a normal map points up. If bumps look like dents, flip its green channel
 * The built-in meshes have UVs. In Sculta, add `| unwrap()` to a part that uses images
 * Images inside `.glb` files load by themselves
-* Kiln compresses images from 128 by 128 pixels up when it first loads them, so keep them as `.png` or `.jpg` files. That can make the first start slower than later ones. The results are in `~/.cache/kiln` on Linux, and in `%LOCALAPPDATA%\kiln` on Windows. You can delete them at any time
+* Kiln compresses images from 128 by 128 pixels up when it first loads them, so keep them as `.png` or `.jpg` files. That can make the first start slower than later ones. The results are in `~/.cache/kiln` on Linux, and in `%LOCALAPPDATA%\kiln` on Windows. You can delete them at any time. Above 4 GB, Kiln removes those that no game has used for the longest time, but never what the running game uses
 
 ## Shaders of your own
 
@@ -464,7 +464,8 @@ Set `transparency` in a material:
 * The sun is highest in the south. With `north` at 0, that is along +Z, morning is along +X, and evening along -X. `day` and `latitude` say how high it gets: at 50 degrees, 63 degrees up on day 172, and 17 degrees on day 355
 * `clouds` from 0 to 1 is how much of the sky they cover. They have a volume, move with the `wind`, and their shade moves over the ground. The camera can fly through them and look down on them
 * `haze` makes the air milky, and sunsets redder
-* `air_before_land` at 1 lets the air turn distant land blue, as in reality. Use it for views over many kilometers, instead of `fog`. The sea is then at a height of 0
+* `air_before_land` at 1 lets the air turn distant land blue, as in reality. Use it for views over many kilometers, instead of `fog`
+* The sea is at the height of the entity with the sky. Positions have 32 bits, which is a step of 3 centimeters at a height of 400 kilometers: enough to break the shadows of things that are close. For a visit to something up there, move the sky, the land, the thing, and the camera down together in one tick, and call `world.cut()`. The place you visit is then near the middle of the world, and the view stays the same
 * The camera can go up into space: the sky turns black, stars come out, and the air is a thin rim around the Earth. For that, the land has to bend, with a radius of 6360 km. `benchmarks/journey` shows how
 * The sun and moon are lights with shadows, up to `shadow_distance` meters from the camera. Do not add another light for them
 * Nights are dark, as in reality. Give the camera an [`auto_exposure`](#fog-glow-and-brightness), raise `moonlight`, or place lamps
