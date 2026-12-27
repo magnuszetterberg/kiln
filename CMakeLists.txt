@@ -287,10 +287,11 @@ foreach(name animation assets audio benchmark cli debug_overlay gpu_device light
 endforeach()
 
 # The renderer tests take the longest, so they are split. The last part takes all that are left.
-foreach(part RANGE 1 11)
-    math(EXPR first "(${part} - 1) * 11 + 1")
-    math(EXPR last "${part} * 11")
-    if(part EQUAL 11)
+# Parts are small, because CI runs those of two compilers at once on a slow software driver.
+foreach(part RANGE 1 16)
+    math(EXPR first "(${part} - 1) * 8 + 1")
+    math(EXPR last "${part} * 8")
+    if(part EQUAL 16)
         set(last 9999)
     endif()
     add_test(NAME renderer_${part}
