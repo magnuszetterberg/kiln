@@ -1,0 +1,5 @@
+# The shell of the moon base: half a pipe, 60 m long and open at both ends. Y runs along it.
+units("m")
+def arc(r, n) = [(r * cos(pi * i / n), r * 0.78 * sin(pi * i / n)) for i in range(n + 1)]
+def arc_back(r, n) = [(r * cos(pi * (n - i) / n), r * 0.78 * sin(pi * (n - i) / n)) for i in range(n + 1)]
+vault = extrude2d(arc(7.4, 96) + arc_back(7.05, 96), -30, 30, plane="xz") | smooth(30) | mat("shell", color=(0.74, 0.75, 0.76), metallic=0.05, roughness=0.55)

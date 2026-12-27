@@ -1,0 +1,9 @@
+# One roof truss of the hangar, 24 m wide. Y runs along the hangar.
+units("m")
+_steel = (0.32, 0.34, 0.36)
+chords = [box(24, 0.22, 0.05, at=(0, 0, 8.6)), box(24, 0.05, 0.26, at=(0, 0, 8.72)), box(24, 0.22, 0.05, at=(0, 0, 9.8)), box(24, 0.05, 0.26, at=(0, 0, 9.68))] | mat("steel", color=_steel, metallic=0.8, roughness=0.45)
+webs = [tube([(-11.5 + i * 1.0, 0, 8.7 if i % 2 == 0 else 9.7), (-10.5 + i * 1.0, 0, 9.7 if i % 2 == 0 else 8.7)], r=0.05) for i in range(23)] | mat("steel", color=_steel, metallic=0.8, roughness=0.45)
+plates = [box(0.42, 0.03, 0.42, at=(-11.5 + i * 1.0, 0.1, 8.7 if i % 2 == 0 else 9.7)) for i in range(24)] | mat("plate", color=(0.45, 0.42, 0.2), metallic=0.7, roughness=0.5)
+_bolt = cyl(0.028, 0.05, segs=24, axis=y) | add(sphere(0.026, segs=24, at=(0, 0.03, 0))) | mat("bolt", color=(0.6, 0.6, 0.62), metallic=0.9, roughness=0.3)
+bolts = inst(_bolt, at=[(-11.5 + i * 1.0 + 0.13 * a, 0.13, (8.7 if i % 2 == 0 else 9.7) + 0.13 * b) for i in range(24) for a in [-1, 1] for b in [-1, 1]])
+posts = [box(0.3, 0.3, 9.8, at=(-11.8, 0, 4.9)), box(0.3, 0.3, 9.8, at=(11.8, 0, 4.9))] | bevel("vertical", 0.04, segs=4) | mat("post", color=(0.55, 0.38, 0.05), metallic=0.3, roughness=0.5)

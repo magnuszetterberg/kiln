@@ -1,0 +1,7 @@
+# A frame of the moon base with its bolts, cables, and a light strip. Y runs along the base.
+units("m")
+def bow(r, z) = [(r * cos(pi * i / 128), z, r * 0.78 * sin(pi * i / 128)) for i in range(129)]
+frame = [tube(bow(6.98, 0), r=0.14), tube(bow(6.9, 0.22), r=0.05), tube(bow(6.9, -0.22), r=0.05)] | smooth(40) | mat("frame", color=(0.28, 0.3, 0.33), metallic=0.8, roughness=0.35)
+cables = [tube(bow(6.75, 0.07), r=0.022), tube(bow(6.75, 0.0), r=0.022), tube(bow(6.75, -0.07), r=0.022)] | smooth(40) | mat("cable", color=(0.7, 0.2, 0.03), roughness=0.6)
+_clamp = torus(0.13, 0.03, segs=32, rings=16) | add(box(0.3, 0.1, 0.06)) | add(cyl(0.03, 0.12, segs=24, at=(0.11, 0, 0.02))) | add(cyl(0.03, 0.12, segs=24, at=(-0.11, 0, 0.02))) | mat("clamp", color=(0.6, 0.61, 0.63), metallic=0.9, roughness=0.3)
+clamps = inst(_clamp, at=[(6.82 * cos(pi * i / 32), 0, 6.82 * 0.78 * sin(pi * i / 32)) for i in range(1, 32)], rot=[(0, 90 - 180 * i / 32, 0) for i in range(1, 32)])
