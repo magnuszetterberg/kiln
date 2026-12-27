@@ -4,7 +4,7 @@
 import csv
 import sys
 
-STAGES = [("load", 0, 0), ("hangar", 0, 14.5), ("land", 14.5, 34.5), ("climb", 34.5, 50), ("space", 50, 87.9), ("moon", 87.9, 100.9), ("base", 100.9, 108.5)]
+STAGES = [("load", 0, 0), ("hangar", 0, 14.5), ("land", 14.5, 34.5), ("climb", 34.5, 50), ("space", 50, 105.9), ("moon", 105.9, 118.9), ("base", 118.9, 126.5)]
 
 
 def share(values, part):

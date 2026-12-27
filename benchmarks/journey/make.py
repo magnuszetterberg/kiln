@@ -506,7 +506,7 @@ def main():
     common = {
         "camera": {"transform": at(0, 1.8, 27), "camera": {"fov": 62, "near": 0.1, "far": 1_000_000_000, "bloom": 0.05},
                    "auto_exposure": {"strength": 0.6, "min": -2, "max": 1.5, "to_dark": 1.2, "to_bright": 0.6}, "script": {"source": "scripts/journey.lua"}},
-        "air": {"atmosphere": {"time": 9.5, "clouds": 0.35, "haze": 0.8, "latitude": earth.SITE[0], "moonlight": 0, "shadow_distance": 220, "air_before_land": 1}},
+        "air": {"transform": {}, "atmosphere": {"time": 9.5, "clouds": 0.35, "haze": 0.8, "latitude": earth.SITE[0], "moonlight": 0, "shadow_distance": 220, "air_before_land": 1}},
     }
     for mode in ("resident", "burst", "spread"):
         entities = {**common, "mode_" + mode: {}}
@@ -519,7 +519,7 @@ def main():
             entities["moon_ball"] = moon_ball
         write(f"scenes/{mode}.scene.json", {"entities": entities})
     # Parts of the flight, to look at them without waiting for what comes before.
-    for second in range(0, 110, 5):
+    for second in range(0, 125, 5):
         look = {**common, "mode_burst": {}, "begin": {"transform": at(second, 1, 0)}}
         write(f"scenes/from_{second}.scene.json", {"entities": look})
     write("zones/moon_ball.prefab.json", {"entities": {"moon_ball": moon_ball}})
