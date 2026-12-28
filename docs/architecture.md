@@ -68,7 +68,7 @@ The window loop runs ticks at the fixed rate and draws as often as the display w
 
 Projects can bring native libraries, see [extensions.md](extensions.md). `load_project` loads them, and `ProjectSettings::component_types` has their components after Kiln's own. A `World` knows the component types it was made with, so use `World::component_types` and `World::find_component_type` wherever there is a world. The free functions of the same name only know Kiln's own.
 
-`RunningExtensions` in `scene` runs them, and does not know `sim`. For poses it has the interface `Poses`, which `Animations` implements.
+`RunningExtensions` in `scene` runs them, and does not know `sim`. For poses it has the interface `Poses`, which `Animations` implements, and for sounds `Sounds`, which `Audio` implements. A `SoundStream` is a sound that an extension makes while it plays. `Mixer` shares its blocks, and gets no new ones while the game waits for more.
 
 ## ROS 2
 

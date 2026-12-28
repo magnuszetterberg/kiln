@@ -657,8 +657,7 @@ std::vector<ComponentType> make_component_types() {
             "audio_source", "Plays a sound. Control it from scripts with the audio functions")
             .field(&AudioSource::clip, "clip",
                    "Path of a .wav, .ogg, .mp3, or .flac file. A change is heard the next time it "
-                   "plays",
-                   {.required = true})
+                   "plays. Empty if only an extension plays through it")
             .field(&AudioSource::volume, "volume", "1 is as loud as the file, 0 is silent",
                    {.min = 0.0f, .max = 10.0f})
             .field(&AudioSource::pitch, "pitch", "Speed: 2 is twice as fast and an octave higher",

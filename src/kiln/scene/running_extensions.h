@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -37,6 +38,26 @@ public:
     virtual void write(Entity entity, const kiln_transform* bones, const float* shapes) = 0;
 };
 
+// The sounds of a game. Audio has them.
+class Sounds {
+public:
+    // Samples per second that a stream can be fed with.
+    static constexpr uint32_t kMinRate = 8000;
+    static constexpr uint32_t kMaxRate = 192000;
+
+    virtual ~Sounds() = default;
+
+    // Returns false if the entity plays nothing. The clip is valid until the sounds change.
+    virtual bool playing(Entity entity, kiln_sound& sound) = 0;
+    // These return false if the sound is over.
+    virtual bool samples(uint64_t id, int64_t first, float* samples, size_t frames) = 0;
+    virtual bool feed(uint64_t id, const float* samples, size_t frames) = 0;
+    virtual bool finish(uint64_t id) = 0;
+    // 0 if the entity cannot play anything.
+    virtual Result<uint64_t> stream(const World& world, Entity entity, uint32_t rate,
+                                    uint32_t channels) = 0;
+};
+
 // The extensions of a game that runs. Each has its own state, which begins at the first tick and
 // ends with this object.
 class RunningExtensions {
@@ -44,7 +65,7 @@ public:
     // Without extensions, it does nothing. The world must outlive this object.
     RunningExtensions(std::shared_ptr<const Extensions> extensions, World& world, uint32_t seed);
     // Must be called before the first tick.
-    void set_poses(Poses* poses);
+    void connect(Poses& poses, Sounds& sounds);
     ~RunningExtensions();
 
     RunningExtensions(const RunningExtensions&) = delete;
@@ -82,5 +103,6 @@ private:
 // The part of the interface that works while a game runs.
 void add_running_calls(kiln_core& core);
 const kiln_pose& pose_calls();
+const kiln_audio& audio_calls();
 
 }  // namespace kiln

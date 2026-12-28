@@ -224,6 +224,7 @@ const void* get_group(kiln_setup* setup, const char* group) {
     const std::string name = text_of(group);
     if (name == KILN_CORE) return &core;
     if (name == KILN_POSE) return &pose_calls();
+    if (name == KILN_AUDIO) return &audio_calls();
     setup->missing_groups.push_back(name);
     return nullptr;
 }
@@ -415,7 +416,8 @@ std::shared_ptr<const Extensions> Extensions::create(const std::vector<Source>& 
                     ? Error{"this extension did not describe itself",
                             "call describe() in kiln_extension_main", source.file}
                     : Error{"this extension was built for another version of Kiln. It needs " +
-                                groups + ", and this Kiln has " KILN_CORE " and " KILN_POSE,
+                                groups +
+                                ", and this Kiln has " KILN_CORE ", " KILN_POSE ", and " KILN_AUDIO,
                             "build it again with the extension.h of this Kiln, or use another "
                             "version of the extension",
                             source.file});

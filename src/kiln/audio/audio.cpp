@@ -14,6 +14,7 @@ namespace {
 // How far a sound moves toward one ear. Below 1, because complete silence in the other ear is
 // unpleasant with headphones.
 constexpr float kPanWidth = 0.8f;
+static_assert(kSampleRate == KILN_SAMPLE_RATE);
 
 struct Listener {
     glm::vec3 position{0.0f};
@@ -76,6 +77,12 @@ const Sound* Audio::find(Entity entity) const {
     return found != sounds_.end() ? &*found : nullptr;
 }
 
+Sound* Audio::find(uint64_t id) {
+    const auto found = std::find_if(sounds_.begin(), sounds_.end(),
+                                    [&](const Sound& sound) { return sound.id == id; });
+    return found != sounds_.end() ? &*found : nullptr;
+}
+
 std::optional<Error> Audio::start(Sound sound) {
     const std::string& group = sound.settings.group;
     if (!group.empty() && !groups_.contains(group)) {
@@ -85,14 +92,17 @@ std::optional<Error> Audio::start(Sound sound) {
             "there is no audio group \"" + group + "\"",
             names.empty() ? "add it to audio_groups in project.json" : suggest(group, names)};
     }
-    const std::string& path = sound.settings.clip;
-    if (!is_clip_file(path) || !std::filesystem::is_regular_file(root_ / path)) {
-        return Error{"there is no sound file \"" + path + "\"",
-                     suggest(path, files_with_suffix(root_, clip_suffixes()))};
+    if (sound.stream == nullptr) {
+        const std::string& path = sound.settings.clip;
+        if (path.empty()) return Error{"no sound file was given", "set clip in audio_source"};
+        if (!is_clip_file(path) || !std::filesystem::is_regular_file(root_ / path)) {
+            return Error{"there is no sound file \"" + path + "\"",
+                         suggest(path, files_with_suffix(root_, clip_suffixes()))};
+        }
+        Errors errors;
+        sound.clip = assets_.clip(path, errors);
+        if (!errors.empty()) return errors.front();
     }
-    Errors errors;
-    sound.clip = assets_.clip(path, errors);
-    if (!errors.empty()) return errors.front();
     sound.id = next_id_++;
     sounds_.push_back(std::move(sound));
     return std::nullopt;
@@ -156,6 +166,73 @@ bool Audio::playing(const std::string& clip) const {
     });
 }
 
+bool Audio::playing(Entity entity, kiln_sound& sound) {
+    const Sound* found = find(entity);
+    if (found == nullptr) return false;
+    const uint64_t length = found->frames();
+    sound.id = found->id;
+    sound.clip = found->settings.clip.c_str();
+    sound.position = static_cast<int64_t>(found->rounds * length) +
+                     std::llround(found->time * static_cast<double>(kSampleRate));
+    sound.length = static_cast<int64_t>(length);
+    sound.pitch = static_cast<double>(found->settings.pitch);
+    sound.paused = found->paused ? 1 : 0;
+    return true;
+}
+
+bool Audio::samples(uint64_t id, int64_t first, float* samples, size_t frames) {
+    Sound* sound = find(id);
+    if (sound == nullptr) return false;
+    if (sound->stream) {
+        sound->stream->read(first, samples, frames);
+        return true;
+    }
+    if (!sound->window) sound->window = std::make_shared<ClipWindow>(sound->clip);
+    std::fill_n(samples, frames, 0.0f);
+    const int64_t length = static_cast<int64_t>(sound->clip->frames);
+    // A loop has no end, unless it was just told not to go on after this round.
+    const int64_t rounds = static_cast<int64_t>(sound->rounds) + 1;
+    const int64_t end = first + static_cast<int64_t>(frames);
+    const int64_t last = sound->settings.loop ? end : std::min(end, rounds * length);
+    for (int64_t at = std::max<int64_t>(first, 0); at < last;) {
+        const int64_t place = at % length;
+        const int64_t count = std::min(last - at, length - place);
+        sound->window->read(static_cast<uint64_t>(place), samples + (at - first),
+                            static_cast<size_t>(count));
+        at += count;
+    }
+    return true;
+}
+
+Result<uint64_t> Audio::stream(const World& world, Entity entity, uint32_t rate,
+                               uint32_t channels) {
+    const AudioSource* source = world.get<AudioSource>(entity);
+    if (source == nullptr) return uint64_t{0};
+    known_.insert(entity);
+    stop(entity, 0.0f);
+    Sound sound;
+    sound.settings = *source;
+    sound.settings.clip.clear();
+    sound.settings.loop = false;
+    sound.source = entity;
+    sound.stream = std::make_shared<SoundStream>(rate, channels);
+    if (auto error = start(std::move(sound))) return *error;
+    return sounds_.back().id;
+}
+
+bool Audio::feed(uint64_t id, const float* samples, size_t frames) {
+    Sound* sound = find(id);
+    if (sound == nullptr || !sound->stream || sound->stream->finished()) return false;
+    return sound->stream->feed(samples, frames);
+}
+
+bool Audio::finish(uint64_t id) {
+    Sound* sound = find(id);
+    if (sound == nullptr || !sound->stream) return false;
+    sound->stream->finish();
+    return true;
+}
+
 void Audio::advance(World& world, float dt) {
     stopped_.clear();
     for (Fade& fade : fades_) {
@@ -178,14 +255,23 @@ void Audio::advance(World& world, float dt) {
 
     std::erase_if(sounds_, [&](Sound& sound) {
         if (sound.paused) return false;
-        sound.time += static_cast<double>(dt * sound.settings.pitch);
+        const double step = static_cast<double>(dt * sound.settings.pitch);
+        if (!sound.stream) sound.time += step;
         sound.fade = std::min(sound.fade + sound.fade_per_second * dt, 1.0f);
         if (sound.fade <= 0.0f && sound.fade_per_second < 0.0f) {
             stopped_.push_back(sound.id);
             return true;
         }
+        if (sound.stream) {
+            sound.time = sound.stream->advance(sound.time, step);
+            return sound.stream->finished() &&
+                   sound.time >= static_cast<double>(sound.stream->frames()) / kSampleRate;
+        }
         const double length = sound.clip->seconds();
-        if (sound.settings.loop) sound.time = std::fmod(sound.time, length);
+        if (sound.settings.loop) {
+            sound.rounds += static_cast<uint64_t>(sound.time / length);
+            sound.time = std::fmod(sound.time, length);
+        }
         return sound.time >= length;
     });
 }
@@ -193,9 +279,9 @@ void Audio::advance(World& world, float dt) {
 void Audio::update(const World& world, Errors& errors) {
     std::erase_if(known_, [&](Entity entity) { return world.get<AudioSource>(entity) == nullptr; });
     for (const Entity entity : world.with<AudioSource>()) {
-        if (!known_.insert(entity).second || !world.get<AudioSource>(entity)->play_on_start) {
-            continue;
-        }
+        const AudioSource& source = *world.get<AudioSource>(entity);
+        // Without a clip, it is there for an extension.
+        if (!known_.insert(entity).second || !source.play_on_start || source.clip.empty()) continue;
         if (auto error = play(world, entity, 0.0f)) {
             error->message = "\"" + world.name(entity) + "\" cannot play: " + error->message;
             errors.push_back(std::move(*error));
@@ -216,6 +302,7 @@ void Audio::update(const World& world, Errors& errors) {
             sound.settings = *source;
             sound.settings.clip = clip;
             sound.settings.group = group;
+            if (sound.stream) sound.settings.loop = false;
             sound.position = glm::vec3(world.world_matrix(sound.source)[3]);
         }
         const auto group = groups_.find(sound.settings.group);
@@ -229,14 +316,15 @@ Json Audio::describe(const World& world) const {
     for (const Sound& sound : sounds_) {
         Json entry = {{"clip", sound.settings.clip}};
         if (world.alive(sound.source)) entry["entity"] = world.name(sound.source);
-        entry["state"] = sound.paused                   ? "paused"
-                         : sound.fade_per_second < 0.0f ? "stopping"
-                                                        : "playing";
+        entry["state"] = sound.paused                              ? "paused"
+                         : sound.fade_per_second < 0.0f            ? "stopping"
+                         : sound.stream && sound.stream->waiting() ? "waiting"
+                                                                   : "playing";
         entry["volume"] = number_to_json(sound.volume);
         entry["left"] = number_to_json(sound.left);
         entry["right"] = number_to_json(sound.right);
         entry["seconds"] = number_to_json(static_cast<float>(sound.time));
-        entry["length"] = number_to_json(static_cast<float>(sound.clip->seconds()));
+        entry["length"] = number_to_json(static_cast<float>(sound.frames()) / kSampleRate);
         list.push_back(std::move(entry));
     }
     return list;

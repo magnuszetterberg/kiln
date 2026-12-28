@@ -22,6 +22,8 @@ constexpr float kLimiterRecoverySeconds = 0.2f;
 constexpr double kMostSecondsOff = 0.07;
 // Share of a new difference that counts, so that one tick alone does not move a sound.
 constexpr double kOffsetShare = 0.1;
+// How long a sound fades when an extension does not make it fast enough.
+constexpr float kDryFrames = 240.0f;
 
 // Smooth curve through b and c, at t from 0 to 1 between them (Catmull-Rom).
 float interpolate(float a, float b, float c, float d, float t) {
@@ -33,11 +35,19 @@ float interpolate(float a, float b, float c, float d, float t) {
 }  // namespace
 
 struct Mixer::Voice {
+    using Block = SoundStream::Block;
+
     Voice(const Sound& sound, bool from_start)
-        : id(sound.id), channels(sound.clip->channels), reader(sound.clip) {
+        : id(sound.id), channels(sound.stream ? sound.stream->channels() : sound.clip->channels) {
+        if (sound.clip) reader.emplace(sound.clip);
         if (!from_start) {
             position = static_cast<uint64_t>(sound.time * kSampleRate);
-            reader.seek(position);
+            if (reader) reader->seek(position);
+        }
+        if (sound.stream) {
+            open = true;
+            next_block_frame = have = position;
+            take(*sound.stream);
         }
         const uint64_t first = position;
         loop = sound.settings.loop;
@@ -47,20 +57,65 @@ struct Mixer::Voice {
         position = first;
     }
 
+    // Shares what is new in a stream. The blocks that were used go along to be freed elsewhere.
+    void take(const SoundStream& stream,
+              std::vector<std::shared_ptr<const Block>>* used = nullptr) {
+        const auto unused = blocks.begin() + static_cast<std::ptrdiff_t>(block);
+        if (used != nullptr) used->insert(used->end(), blocks.begin(), unused);
+        blocks.erase(blocks.begin(), unused);
+        block = 0;
+        const auto& all = stream.blocks();
+        auto from = all.end();
+        while (from != all.begin() &&
+               (*std::prev(from))->first + (*std::prev(from))->frames > have) {
+            --from;
+        }
+        for (; from != all.end() && (*from)->first < stream.playable(); ++from) {
+            blocks.push_back(*from);
+            have = (*from)->first + (*from)->frames;
+        }
+        open = !stream.finished();
+    }
+
     void fill() {
-        buffered = reader.read(buffer, kBlockFrames);
         next = 0;
+        if (!reader) {
+            buffered = 0;
+            while (block < blocks.size() && buffered < kBlockFrames) {
+                const Block& from = *blocks[block];
+                next_block_frame = std::max(next_block_frame, from.first);
+                const size_t skipped = static_cast<size_t>(next_block_frame - from.first);
+                const size_t count =
+                    std::min(kBlockFrames - buffered, static_cast<size_t>(from.frames) - skipped);
+                std::copy_n(from.samples.data() + skipped * channels, count * channels,
+                            buffer + buffered * channels);
+                buffered += count;
+                next_block_frame += count;
+                if (skipped + count == from.frames) ++block;
+            }
+            return;
+        }
+        buffered = reader->read(buffer, kBlockFrames);
         if (buffered > 0 || !loop) return;
-        reader.seek(0);
-        buffered = reader.read(buffer, kBlockFrames);
+        reader->seek(0);
+        buffered = reader->read(buffer, kBlockFrames);
+    }
+
+    // Moves the volume down before a stream runs dry, and up when it goes on. Returns false while
+    // there is nothing to play.
+    bool stays_wet() {
+        const uint64_t left = have - next_block_frame + (buffered - next);
+        const bool enough =
+            !open || static_cast<float>(left) > kDryFrames * std::max(pitch, 1.0f) + 4.0f;
+        wet = std::clamp(wet + (enough ? 1.0f : -1.0f) / kDryFrames, 0.0f, 1.0f);
+        return wet > 0.0f;
     }
 
     // Whether this has been away from where the game has the sound for more than a moment. That
     // happens when a picture takes so long that the game leaves out ticks, but speakers go on.
     bool lost(const Sound& sound) {
-        const double length = sound.clip->seconds();
         double off = static_cast<double>(position) / kSampleRate - sound.time;
-        if (loop) off = std::remainder(off, length);
+        if (loop) off = std::remainder(off, sound.clip->seconds());
         offset += (off - offset) * kOffsetShare;
         return std::abs(offset) > kMostSecondsOff;
     }
@@ -73,7 +128,7 @@ struct Mixer::Voice {
         if (buffered == 0) {
             window[3] = glm::vec2(0.0f);
             // The last real frame has to leave the middle of the window first.
-            if (++frames_after_end > 2) finished = true;
+            if (!open && ++frames_after_end > 2) finished = true;
             return;
         }
         const float left = buffer[next * channels];
@@ -87,9 +142,19 @@ struct Mixer::Voice {
         ramp = kRampFrames;
     }
 
+    void stop() {
+        stopping = true;
+        target = glm::vec2(0.0f);
+        ramp = kRampFrames;
+    }
+
     void mix(float* out, size_t count) {
         const bool silent = paused && ramp == 0;
         for (size_t i = 0; i < count && !finished && !silent; ++i) {
+            if (!reader && !stays_wet()) {
+                finished = stopping;
+                return;
+            }
             if (ramp > 0) {
                 gain += (target - gain) / static_cast<float>(ramp);
                 if (--ramp == 0 && (stopping || paused)) {
@@ -104,15 +169,21 @@ struct Mixer::Voice {
             }
             // A sound with a place in the world comes from one point.
             if (spatial) value = glm::vec2((value.x + value.y) * 0.5f);
-            out[i * 2] += value.x * gain.x;
-            out[i * 2 + 1] += value.y * gain.y;
+            out[i * 2] += value.x * gain.x * wet;
+            out[i * 2 + 1] += value.y * gain.y * wet;
             for (fraction += pitch; fraction >= 1.0f; fraction -= 1.0f) advance();
         }
     }
 
     uint64_t id;
     uint32_t channels;
-    ClipReader reader;
+    std::optional<ClipReader> reader;  // none for a stream
+    std::vector<std::shared_ptr<const Block>> blocks;
+    size_t block = 0;               // that is read now
+    uint64_t next_block_frame = 0;  // to read from it, counted from the start of the stream
+    uint64_t have = 0;              // where the last block ends
+    bool open = false;              // there will be more blocks
+    float wet = 1.0f;
     float buffer[kBlockFrames * 2] = {};
     size_t buffered = 0;
     size_t next = 0;
@@ -153,6 +224,7 @@ void Mixer::sync(const Audio& audio) {
             return voice->id == sound->id && !voice->stopping;
         });
         if (exists || sound->paused) continue;
+        if (sound->stream && sound->stream->playable() == 0) continue;
         const bool from_start = sound->time == 0.0;
         added.push_back(std::make_unique<Voice>(*sound, from_start));
         // The first moment of a sound should not be softened.
@@ -160,6 +232,7 @@ void Mixer::sync(const Audio& audio) {
         added.back()->target = added.back()->gain;
     }
     std::vector<std::unique_ptr<Voice>> removed;
+    std::vector<std::shared_ptr<const SoundStream::Block>> used;
     {
         const std::lock_guard lock(mutex_);
         for (auto& voice : voices_) {
@@ -171,15 +244,18 @@ void Mixer::sync(const Audio& audio) {
             if (voice->stopping) continue;
             // Sounds that reached their end are in neither list, and play their last moments.
             if (std::find(stopped.begin(), stopped.end(), voice->id) != stopped.end()) {
-                voice->stopping = true;
-                voice->target = glm::vec2(0.0f);
-                voice->ramp = kRampFrames;
+                voice->stop();
                 continue;
             }
             const auto sound = std::find_if(wanted.begin(), wanted.end(), [&](const Sound* other) {
                 return other->id == voice->id;
             });
-            if (sound == wanted.end()) continue;
+            if (sound == wanted.end()) {
+                // Only happens when the game has begun again.
+                if (voice->open) voice->stop();
+                continue;
+            }
+            if ((*sound)->stream) voice->take(*(*sound)->stream, &used);
             const AudioSource& settings = (*sound)->settings;
             voice->pitch = settings.pitch;
             voice->loop = settings.loop;
@@ -187,9 +263,7 @@ void Mixer::sync(const Audio& audio) {
             voice->paused = (*sound)->paused;
             // Fades out here, and the next call lets it go on from the right place.
             if (!voice->paused && voice->lost(**sound)) {
-                voice->stopping = true;
-                voice->target = glm::vec2(0.0f);
-                voice->ramp = kRampFrames;
+                voice->stop();
                 continue;
             }
             voice->set_volume(voice->paused ? glm::vec2(0.0f)

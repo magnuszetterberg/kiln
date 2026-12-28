@@ -141,6 +141,7 @@ add_library(kiln STATIC
     src/kiln/assets/texture_compression.cpp
     src/kiln/audio/audio.cpp
     src/kiln/audio/mixer.cpp
+    src/kiln/audio/sound_stream.cpp
     src/kiln/cli/cli.cpp
     src/kiln/cli/command.cpp
     src/kiln/cli/export_command.cpp
@@ -286,7 +287,8 @@ target_link_libraries(kiln_tests PRIVATE kiln doctest Vulkan::Headers kiln_warni
 set(KILN_EXTENSION_LANGUAGE_meter c)
 set(KILN_EXTENSION_LANGUAGE_echo cpp)
 set(KILN_EXTENSION_LANGUAGE_sway c)
-foreach(name meter echo sway)
+set(KILN_EXTENSION_LANGUAGE_parrot c)
+foreach(name meter echo sway parrot)
     add_library(extension_${name} MODULE tests/extensions/${name}.${KILN_EXTENSION_LANGUAGE_${name}})
     set_target_properties(extension_${name} PROPERTIES PREFIX "" OUTPUT_NAME ${name}
         C_VISIBILITY_PRESET hidden CXX_VISIBILITY_PRESET hidden

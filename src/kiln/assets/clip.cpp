@@ -12,8 +12,16 @@ namespace kiln {
 namespace {
 
 constexpr uint64_t kMaxDecodedFrames = uint64_t{kSampleRate} * 10;
+// Together a bit less than a second.
+constexpr size_t kWindowFrames = 4096;
+constexpr size_t kWindowBlocks = 10;
 
 }  // namespace
+
+float middle_of(const float* samples, uint32_t channels, size_t frame) {
+    if (channels == 1) return samples[frame];
+    return (samples[frame * 2] + samples[frame * 2 + 1]) * 0.5f;
+}
 
 struct ClipReader::Decoder {
     ma_decoder state{};
@@ -64,6 +72,54 @@ size_t ClipReader::read(float* samples, size_t frames) {
 void ClipReader::seek(uint64_t frame) {
     position_ = std::min(frame, clip_->frames);
     if (decoder_ && decoder_->open) ma_decoder_seek_to_pcm_frame(&decoder_->state, position_);
+}
+
+ClipWindow::ClipWindow(std::shared_ptr<const Clip> clip) : clip_(clip), reader_(std::move(clip)) {}
+
+const ClipWindow::Block& ClipWindow::block_at(uint64_t first) {
+    ++reads_;
+    const auto known = std::find_if(blocks_.begin(), blocks_.end(),
+                                    [&](const Block& block) { return block.first == first; });
+    if (known != blocks_.end()) {
+        known->used = reads_;
+        return *known;
+    }
+    if (blocks_.size() < kWindowBlocks) blocks_.emplace_back();
+    Block& block =
+        *std::min_element(blocks_.begin(), blocks_.end(),
+                          [](const Block& a, const Block& b) { return a.used < b.used; });
+    if (next_ != first) reader_.seek(first);
+    std::vector<float> read(kWindowFrames * clip_->channels);
+    size_t count = 0;
+    while (count < kWindowFrames) {
+        const size_t more =
+            reader_.read(read.data() + count * clip_->channels, kWindowFrames - count);
+        if (more == 0) break;
+        count += more;
+    }
+    next_ = first + count;
+    block = {first, reads_, std::vector<float>(kWindowFrames)};
+    for (size_t i = 0; i < count; ++i)
+        block.samples[i] = middle_of(read.data(), clip_->channels, i);
+    return block;
+}
+
+void ClipWindow::read(uint64_t first, float* samples, size_t frames) {
+    if (!clip_->samples.empty()) {
+        for (size_t i = 0; i < frames; ++i) {
+            samples[i] = middle_of(clip_->samples.data(), clip_->channels, first + i);
+        }
+        return;
+    }
+    while (frames > 0) {
+        const size_t skipped = static_cast<size_t>(first % kWindowFrames);
+        const size_t count = std::min(frames, kWindowFrames - skipped);
+        const Block& block = block_at(first - skipped);
+        std::copy_n(block.samples.data() + skipped, count, samples);
+        first += count;
+        samples += count;
+        frames -= count;
+    }
 }
 
 const std::vector<std::string>& clip_suffixes() {

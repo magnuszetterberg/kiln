@@ -7,10 +7,12 @@
 #include <cmath>
 #include <cstring>
 #include <functional>
+#include <numbers>
 #include <set>
 #include <sstream>
 #include <thread>
 
+#include "kiln/audio/mixer.h"
 #include "kiln/cli/cli.h"
 #include "kiln/core/text.h"
 #include "kiln/platform/dynamic_library.h"
@@ -1008,4 +1010,445 @@ TEST_CASE("a library sways a bone and a blend shape") {
     const Output bad = run(R"({"bone": "tip"})");
     CHECK(bad.code != 0);
     CHECK((bad.out + bad.err).find("no bone") != std::string::npos);
+}
+
+namespace {
+
+const kiln_audio* audio = nullptr;
+
+void begin_audio(kiln_setup* setup, kiln_get get) {
+    begin(setup, get);
+    audio = static_cast<const kiln_audio*>(get(setup, KILN_AUDIO));
+    REQUIRE(audio != nullptr);
+}
+
+// A tone of 480 Hz, or an octave higher.
+float tone(size_t frame, double octave = 1.0) {
+    return static_cast<float>(0.5 * std::sin(2.0 * std::numbers::pi * 480.0 * octave *
+                                             static_cast<double>(frame) / KILN_SAMPLE_RATE));
+}
+
+// A game whose entity "s" has the given fields in its audio_source, and what is heard of it.
+struct Concert {
+    Concert(kiln::Extensions::Main main, const std::string& source, const std::string& script = "")
+        : game({main}, script) {
+        std::vector<float> ramp;
+        for (size_t i = 0; i < 48000; ++i) ramp.insert(ramp.end(), 2, ramp_at(i));
+        REQUIRE_FALSE(kiln::write_wav(game.folder.path / "ramp.wav", ramp).has_value());
+        fs::copy_file(fs::path(KILN_TEST_DATA) / "long.mp3", game.folder.path / "long.mp3");
+        game.write("a.scene.json", R"({"entities": {
+            "ears": {"transform": {}, "audio_listener": {}},
+            "game": {"script": {"source": "a.lua"}},
+            "s": {"transform": {}, "audio_source": {)" +
+                                       source + "}}}}");
+        game.simulation->restart(game.open(), "a.scene.json");
+    }
+    // Every moment sounds different.
+    static float ramp_at(size_t frame) { return static_cast<float>(frame % 48000) / 48000.0f; }
+
+    std::vector<float> run(int ticks) {
+        std::vector<float> samples(static_cast<size_t>(ticks) * 1600);
+        for (int i = 0; i < ticks; ++i) {
+            step();
+            mixer.mix(samples.data() + static_cast<size_t>(i) * 1600, 800);
+        }
+        for (const kiln::Error& error : game.errors) FAIL_CHECK(error.message);
+        return samples;
+    }
+    void step() {
+        game.simulation->step(game.errors);
+        mixer.sync(game.simulation->audio());
+    }
+
+    Game game;
+    kiln::Mixer mixer;
+};
+
+float steepest(const std::vector<float>& samples) {
+    float most = 0.0f;
+    for (size_t i = 2; i < samples.size(); ++i) {
+        most = std::max(most, std::abs(samples[i] - samples[i - 2]));
+    }
+    return most;
+}
+
+// What the listening extension has read, and the last thing that it knew about the sound.
+std::vector<float> listened;
+kiln_sound last_sound{};
+std::vector<uint64_t> sound_ids;
+
+void listen_to_s(kiln_setup* setup, kiln_get get) {
+    begin_audio(setup, get);
+    listened.clear();
+    sound_ids.clear();
+    core->add_step(setup, KILN_START_OF_TICK, [](void*, kiln_context* context) {
+        kiln_sound sound{};
+        if (!audio->playing(context, entity_named(context, "s"), &sound)) return;
+        if (sound_ids.empty() || sound_ids.back() != sound.id) {
+            sound_ids.push_back(sound.id);
+            listened.clear();
+        }
+        last_sound = sound;
+        // A tenth of a second before it is heard.
+        const int64_t from = static_cast<int64_t>(listened.size());
+        const int64_t to = sound.position + 4800;
+        listened.resize(static_cast<size_t>(to));
+        CHECK(audio->samples(context, sound.id, from, listened.data() + from,
+                             static_cast<uint32_t>(to - from)) == 1);
+    });
+}
+
+}  // namespace
+
+TEST_CASE("an extension hears what an entity plays, before the speakers do") {
+    SUBCASE("once") {
+        Concert concert(listen_to_s, R"("clip": "ramp.wav", "volume": 0.1)");
+        concert.run(31);
+        // It began at the end of the first tick, so 30 have passed.
+        CHECK(last_sound.position == 30 * 800);
+        CHECK(last_sound.length == 48000);
+        CHECK(last_sound.pitch == 1.0);
+        CHECK(last_sound.paused == 0);
+        concert.run(60);
+        CHECK(sound_ids.size() == 1);
+        REQUIRE(listened.size() > 48000);
+        for (size_t i = 0; i < listened.size(); i += 7) {
+            const float expected = i < 48000 ? Concert::ramp_at(i) : 0.0f;
+            REQUIRE(listened[i] == doctest::Approx(expected).epsilon(0.001).scale(1.0));
+        }
+    }
+    SUBCASE("in a loop, at another speed") {
+        Concert concert(listen_to_s, R"("clip": "ramp.wav", "loop": true, "pitch": 2.5)");
+        concert.run(121);
+        CHECK(last_sound.position == doctest::Approx(120 * 2000).epsilon(0.0001));
+        CHECK(sound_ids.size() == 1);
+        for (size_t i = 0; i < listened.size(); i += 7) {
+            REQUIRE(listened[i] == doctest::Approx(Concert::ramp_at(i)).epsilon(0.001).scale(1.0));
+        }
+    }
+    SUBCASE("paused, and again from the start") {
+        Concert concert(listen_to_s, R"("clip": "ramp.wav")", R"(function update()
+            local s = world.find("s")
+            if time.tick == 10 then audio.pause(s) end
+            if time.tick == 20 then audio.play(s) end end)");
+        concert.run(15);
+        CHECK(last_sound.paused == 1);
+        CHECK(last_sound.position == 10 * 800);
+        concert.run(10);
+        CHECK(last_sound.paused == 0);
+        CHECK(last_sound.position == 4 * 800);
+        CHECK(sound_ids.size() == 2);
+    }
+    SUBCASE("from a long file, that is decoded meanwhile") {
+        Concert concert(listen_to_s, R"("clip": "long.mp3")");
+        concert.run(300);
+        const auto clip = kiln::load_clip(concert.game.folder.path / "long.mp3").value();
+        REQUIRE(clip->samples.empty());
+        std::vector<float> expected(listened.size() * clip->channels);
+        REQUIRE(kiln::ClipReader(clip).read(expected.data(), listened.size()) == listened.size());
+        REQUIRE(listened.size() > 200000);
+        for (size_t i = 0; i < listened.size(); ++i) {
+            REQUIRE(listened[i] == kiln::middle_of(expected.data(), clip->channels, i));
+        }
+        // Several readers at different places, and one that goes back. A decoder that jumps can be
+        // a part of a sample away, and the tone changes by 0.006 per sample.
+        kiln::ClipWindow window(clip);
+        for (const uint64_t first : {0u, 100000u, 4000u, 104000u, 90000u, 5u}) {
+            std::vector<float> part(9000);
+            window.read(first, part.data(), part.size());
+            for (size_t i = 0; i < part.size(); i += 50) {
+                REQUIRE(part[i] == doctest::Approx(listened[first + i]).epsilon(0.006).scale(1.0));
+            }
+        }
+    }
+}
+
+namespace {
+
+uint64_t made = 0;
+size_t fed = 0;
+size_t to_feed = 0;  // in one tick
+int32_t fed_well = 0;
+uint32_t rate = 48000;
+uint32_t channels = 1;
+bool finish_now = false;
+
+// Plays a tone on "s". On the right, it is an octave higher.
+void play_on_s(kiln_setup* setup, kiln_get get) {
+    begin_audio(setup, get);
+    made = 0;
+    fed = to_feed = 0;
+    finish_now = false;
+    core->add_step(setup, KILN_AFTER_PHYSICS, [](void*, kiln_context* context) {
+        if (made == 0) {
+            made = audio->stream(context, entity_named(context, "s"), rate, channels);
+            CHECK(made != 0);
+        }
+        std::vector<float> samples;
+        for (size_t i = 0; i < to_feed; ++i, ++fed) {
+            for (uint32_t side = 0; side < channels; ++side) {
+                samples.push_back(tone(fed * KILN_SAMPLE_RATE / rate, side + 1.0));
+            }
+        }
+        fed_well = audio->feed(context, made, samples.data(), static_cast<uint32_t>(to_feed));
+        if (finish_now) audio->finish(context, made);
+        if (!audio->playing(context, entity_named(context, "s"), &last_sound)) last_sound.id = 0;
+    });
+}
+
+}  // namespace
+
+TEST_CASE("an extension plays what it makes") {
+    rate = 48000;
+    channels = 2;
+    Concert concert(play_on_s, R"("volume": 0.5)");
+    to_feed = 1200;
+    // It waits until a tenth of a second is there, which takes 4 ticks.
+    CHECK(steepest(concert.run(3)) == 0.0f);
+    std::vector<float> heard = concert.run(37);
+    CHECK(std::string(last_sound.clip).empty());
+    CHECK(last_sound.position == 36 * 800);
+    CHECK(last_sound.length == 40 * 1200);
+    for (size_t i = 0; i < heard.size() / 2; i += 7) {
+        REQUIRE(heard[i * 2] == doctest::Approx(0.5 * tone(i)).epsilon(0.001).scale(1.0));
+        REQUIRE(heard[i * 2 + 1] == doctest::Approx(0.5 * tone(i, 2.0)).epsilon(0.001).scale(1.0));
+    }
+    const kiln::Audio& sounds = concert.game.simulation->audio();
+    CHECK(sounds.describe(concert.game.simulation->world())[0]["state"] == "playing");
+    // Everything is heard to the last sample before it ends.
+    to_feed = 0;
+    finish_now = true;
+    heard = concert.run(30);
+    const size_t rest = 40 * 1200 - 37 * 800;
+    for (size_t i = 0; i < rest; i += 7) {
+        const float expected = 0.5f * tone(37 * 800 + i);
+        REQUIRE(heard[i * 2] == doctest::Approx(expected).epsilon(0.001).scale(1.0));
+    }
+    for (size_t i = rest; i < heard.size() / 2; ++i) REQUIRE(heard[i * 2] == 0.0f);
+    CHECK(sounds.sounds().empty());
+    CHECK(fed_well == 0);
+}
+
+TEST_CASE("a sound that is made too slowly waits without a click") {
+    rate = 48000;
+    channels = 1;
+    Concert concert(play_on_s, "");
+    to_feed = 9600;
+    concert.run(1);
+    to_feed = 0;
+    std::vector<float> heard = concert.run(30);
+    CHECK(last_sound.position == 9600);
+    const kiln::Audio& sounds = concert.game.simulation->audio();
+    CHECK(sounds.describe(concert.game.simulation->world())[0]["state"] == "waiting");
+    // Not enough to go on.
+    to_feed = 400;
+    std::vector<float> more = concert.run(8);
+    CHECK(last_sound.position == 9600);
+    heard.insert(heard.end(), more.begin(), more.end());
+    to_feed = 900;
+    more = concert.run(30);
+    CHECK(last_sound.position > 9600 + 20 * 800);
+    heard.insert(heard.end(), more.begin(), more.end());
+    // The tone itself changes by at most 0.031 per frame.
+    CHECK(steepest(heard) < 0.034f);
+    // Nothing was left out, and it is still in time with the game. Only the last few samples before
+    // a gap are played after it.
+    const size_t end = static_cast<size_t>(last_sound.position) + 800;
+    const auto is_late_by = [&](size_t late) {
+        for (size_t i = 1; i < 8000; i += 7) {
+            const float expected = tone(end - i - late);
+            if (std::abs(more[more.size() - i * 2] - expected) > 0.001f) return false;
+        }
+        return true;
+    };
+    size_t late = 0;
+    while (late < 100 && !is_late_by(late)) ++late;
+    CHECK(late < 10);
+}
+
+TEST_CASE("a sound that is made does not go on in the next game") {
+    rate = 48000;
+    channels = 1;
+    Concert concert(play_on_s, "");
+    to_feed = 40000;
+    concert.run(3);
+    concert.game.write("a.scene.json", R"({"entities": {"s": {"audio_source": {}}}})");
+    concert.game.simulation->restart(concert.game.open(), "a.scene.json");
+    made = 1;  // so that it does not begin another one
+    concert.run(1);
+    CHECK(steepest(concert.run(10)) == 0.0f);
+}
+
+TEST_CASE("sound that comes unevenly plays evenly, also when speakers are ahead") {
+    rate = 48000;
+    channels = 1;
+    Concert concert(play_on_s, "");
+    to_feed = 5600;
+    concert.run(1);
+    std::vector<float> heard;
+    for (int i = 0; i < 60; ++i) {
+        // Two packets at once, and then nothing for a tick.
+        to_feed = i % 2 == 0 ? 1600 : 0;
+        concert.step();
+        // Speakers take what two ticks need before the second one.
+        if (i % 2 != 0) continue;
+        std::vector<float> part(3200);
+        concert.mixer.mix(part.data(), 1600);
+        heard.insert(heard.end(), part.begin(), part.end());
+    }
+    CHECK(concert.game.errors.empty());
+    for (size_t i = 0; i < heard.size() / 2; i += 7) {
+        REQUIRE(heard[i * 2] == doctest::Approx(tone(800 + i)).epsilon(0.001).scale(1.0));
+    }
+}
+
+TEST_CASE("sound with another rate keeps its pitch and its length") {
+    for (const uint32_t other : {8000u, 22050u, 44100u, 96000u}) {
+        CAPTURE(other);
+        rate = other;
+        channels = 1;
+        Concert concert(play_on_s, "");
+        to_feed = other / 20;
+        std::vector<float> heard = concert.run(20);
+        to_feed = 0;
+        finish_now = true;
+        const std::vector<float> rest = concert.run(60);
+        heard.insert(heard.end(), rest.begin(), rest.end());
+        // A second with 480 waves.
+        int crossings = 0;
+        size_t first = 0;
+        size_t last = 0;
+        for (size_t i = 2; i < heard.size(); i += 2) {
+            crossings += (heard[i] > 0.0f) != (heard[i - 2] > 0.0f) ? 1 : 0;
+            if (std::abs(heard[i]) < 0.05f) continue;
+            if (first == 0) first = i / 2;
+            last = i / 2;
+        }
+        CHECK(crossings == doctest::Approx(960).epsilon(0.01));
+        CHECK(static_cast<double>(last - first) == doctest::Approx(48000).epsilon(0.001));
+        CHECK(concert.game.simulation->audio().sounds().empty());
+    }
+}
+
+TEST_CASE("scripts and entities can end what an extension plays") {
+    for (const std::string end : {"audio.stop(world.find('s'))", "world.find('s'):destroy()",
+                                  "audio.play(world.find('s'))"}) {
+        CAPTURE(end);
+        static uint64_t sound;
+        static int32_t taken;
+        sound = 0;
+        Concert concert(
+            [](kiln_setup* setup, kiln_get get) {
+                begin_audio(setup, get);
+                core->add_step(setup, KILN_AFTER_SCRIPTS, [](void*, kiln_context* context) {
+                    if (sound == 0)
+                        sound = audio->stream(context, entity_named(context, "s"), 48000, 1);
+                    std::vector<float> samples(1600, 0.25f);
+                    taken = audio->feed(context, sound, samples.data(), 1600);
+                    CHECK(audio->samples(context, sound, 0, samples.data(), 10) == taken);
+                });
+            },
+            R"("clip": "ramp.wav", "play_on_start": false)",
+            "function update() if time.tick == 20 then " + end + " end end");
+        const std::vector<float> heard = concert.run(20);
+        CHECK(taken == 1);
+        CHECK(heard.back() == doctest::Approx(0.25));
+        for (int i = 0; i < 5; ++i) concert.game.simulation->step(concert.game.errors);
+        CHECK(taken == 0);
+        CHECK(concert.game.errors.empty());
+    }
+}
+
+TEST_CASE("sounds that make no sense are refused") {
+    static int wrong = 0;
+    const auto main = [](kiln_setup* setup, kiln_get get) {
+        begin_audio(setup, get);
+        core->add_step(setup, KILN_START_OF_TICK, [](void*, kiln_context* context) {
+            const kiln_entity entity = entity_named(context, "s");
+            std::vector<float> samples(48000);
+            if (wrong == 0) CHECK(audio->stream(context, entity, 100, 1) == 0);
+            if (wrong == 1) CHECK(audio->stream(context, entity, 48000, 6) == 0);
+            if (wrong == 2) CHECK(audio->stream(context, entity, 48000, 1) == 0);
+            if (wrong < 3) return;
+            // These are no mistakes, because games change all the time.
+            kiln_sound sound{};
+            CHECK(audio->stream(context, entity_named(context, "game"), 48000, 1) == 0);
+            CHECK(audio->stream(context, {9999, 1}, 48000, 1) == 0);
+            CHECK(audio->playing(context, {9999, 1}, &sound) == 0);
+            CHECK(audio->playing(context, entity, &sound) == 0);
+            CHECK(audio->samples(context, 9999, 0, samples.data(), 10) == 0);
+            CHECK(audio->feed(context, 9999, samples.data(), 10) == 0);
+            CHECK(audio->finish(context, 9999) == 0);
+            const uint64_t id = audio->stream(context, entity, 48000, 1);
+            samples[0] = NAN;
+            samples[1] = INFINITY;
+            samples[2] = 0.5f;
+            for (int i = 0; i < 300; ++i)
+                CHECK(audio->feed(context, id, samples.data(), 48000) == 1);
+            CHECK(audio->feed(context, id, samples.data(), 48000) == 0);
+            CHECK(audio->samples(context, id, INT64_MAX, samples.data(), 10) == 1);
+            CHECK(audio->samples(context, id, INT64_MIN, samples.data(), 10) == 1);
+            CHECK(audio->samples(context, id, -1, samples.data(), 10) == 1);
+            CHECK(samples[0] == 0.0f);
+            CHECK(samples[1] == 0.0f);
+            CHECK(samples[2] == 0.0f);
+            CHECK(samples[3] == 0.5f);
+        });
+    };
+    const char* const expected[] = {"1 channels and 100 samples", "6 channels", "no audio group"};
+    for (wrong = 0; wrong < 4; ++wrong) {
+        Concert concert(main, wrong == 2 ? R"("group": "voices")" : "");
+        concert.game.simulation->step(concert.game.errors);
+        if (wrong == 3) {
+            CHECK(concert.game.errors.empty());
+        } else {
+            CHECK(concert.game.error().find(expected[wrong]) != std::string::npos);
+        }
+    }
+}
+
+TEST_CASE("a library repeats what it hears") {
+    Project project("parrot");
+    std::vector<float> samples;
+    for (size_t i = 0; i < 24000; ++i) samples.insert(samples.end(), 2, tone(i));
+    REQUIRE_FALSE(kiln::write_wav(project.folder.path / "word.wav", samples).has_value());
+    const auto run = [&](const std::string& name) {
+        project.write("main.scene.json", R"({"entities": {
+            "ears": {"transform": {}, "audio_listener": {}},
+            "sailor": {"transform": {}, "audio_source": {"clip": "word.wav"}},
+            "bird": {"transform": {}, "audio_source": {}, "parrot": {"pitch": 2, "listens_to": ")" +
+                                             name + R"("}}}})");
+        project.write("a.test.lua", R"(function test_it()
+            step(20)
+            expect(not audio.playing(world.find("bird")))
+            step(15)
+            expect(audio.playing(world.find("bird")) and not audio.playing(world.find("sailor")))
+            step(15)
+            expect(not audio.playing(world.find("bird")))
+        end)");
+        return project.kiln({"test"});
+    };
+    const Output good = run("sailor");
+    CHECK_MESSAGE(good.code == 0, good.out, good.err);
+    const Output bad = run("captain");
+    CHECK(bad.code != 0);
+    CHECK((bad.out + bad.err).find("does not exist") != std::string::npos);
+    run("sailor");
+    const fs::path recording = project.folder.path / "all.wav";
+    const Output heard =
+        project.kiln({"run", "--headless", "--frames", "60", "--record", recording.string()});
+    REQUIRE_MESSAGE(heard.code == 0, heard.out, heard.err);
+    const auto all = kiln::load_clip(recording);
+    REQUIRE(all.ok());
+    // Half a second of the word, and then a quarter with twice the pitch.
+    const auto waves = [&](size_t from, size_t to) {
+        int count = 0;
+        const std::vector<float>& heard_samples = all.value()->samples;
+        for (size_t i = from; i < to; ++i) {
+            count += heard_samples[i * 2] <= 0.0f && heard_samples[i * 2 + 2] > 0.0f ? 1 : 0;
+        }
+        return count;
+    };
+    CHECK(waves(0, 24000) == doctest::Approx(240).epsilon(0.02));
+    CHECK(waves(24000, 47000) == doctest::Approx(240).epsilon(0.02));
 }

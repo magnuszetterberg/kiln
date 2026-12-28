@@ -708,7 +708,7 @@ Without `--ros` these do nothing. If a script's entity can be destroyed, check `
 
 ## Extensions
 
-Native libraries can add components, script functions, and events to a game, for example for a network connection, and they can move the bones and blend shapes of characters. This is experimental. Copy the folder of an extension into the project, and list it in `project.json`:
+Native libraries can add components, script functions, and events to a game, for example for a network connection, and they can move the bones and blend shapes of characters, listen to sounds, and play their own. This is experimental. Copy the folder of an extension into the project, and list it in `project.json`:
 
 ```json
 "extensions": {"extensions/meter/meter.extension.json": {"scale": 3.28}}

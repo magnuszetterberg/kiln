@@ -2,7 +2,7 @@
 
 An extension is a native library that adds something to Kiln: components, Lua functions, events, and code that runs in every tick. It can be written in C, C++, Rust, or anything else that can make a library with C functions. Typical ones connect a game to a network, move faces and bodies, or bring in a library that already exists.
 
-**This is experimental.** The interface may change with every release of Kiln until the first real extensions have shown what is missing. What exists today is the *core*, which every extension needs, and [*pose*](#move-bones-and-blend-shapes), for bones and blend shapes. [Later groups](#later-groups) lists what comes next.
+**This is experimental.** The interface may change with every release of Kiln until the first real extensions have shown what is missing. What exists today is the *core*, which every extension needs, [*pose*](#move-bones-and-blend-shapes), for bones and blend shapes, and [*audio*](#listen-and-play-sounds), for what is heard. [Later groups](#later-groups) lists what comes next.
 
 * [Use an extension](#use-an-extension) is for people who make games
 * [Write an extension](#write-an-extension) is for people who add something to Kiln
@@ -44,11 +44,12 @@ end
 
 All you need is [include/kiln/extension.h](../include/kiln/extension.h). Nothing is linked: Kiln passes its functions to the extension.
 
-Three small examples are also the tests of the interface:
+Four small examples are also the tests of the interface:
 
 * [meter.c](../tests/extensions/meter.c) tells a script when its entity gets above a height. It shows components, settings, steps, and events
 * [echo.cpp](../tests/extensions/echo.cpp) repeats what it hears from a thread of its own. It shows how anything that waits, such as a network connection, talks to a game
 * [sway.c](../tests/extensions/sway.c) sways a head and a blend shape on top of any animation. It shows how to read and change a pose
+* [parrot.c](../tests/extensions/parrot.c) repeats what another entity plays, in a higher voice. It shows how to listen, and how to play a sound of its own
 
 ### Build it
 
@@ -141,6 +142,56 @@ poses->write(context, entity, bones, model.bone_count, shapes, model.shape_count
 * Things with a `bone_attachment` follow, at the end of the place in the tick
 * Written at `KILN_AFTER_ANIMATION`, a pose is there before physics moves. Written at `KILN_AFTER_PHYSICS`, it can follow what physics did
 
+### Listen and play sounds
+
+The group `KILN_AUDIO` is for sounds:
+
+| Function | What it does |
+|---|---|
+| `playing` | What an entity plays through its `audio_source`: the number of the sound, its file, how far it is, and how long |
+| `samples` | Reads any part of it as one channel, with 48000 samples per second |
+| `stream` | Begins a sound that the extension makes. The entity plays it through its `audio_source` |
+| `feed` | Adds samples to the end of that sound |
+| `finish` | Nothing more comes, so the sound ends when all of it was heard |
+
+To listen, read from where you stopped the last time. With an entity and what the extension remembers about it in `self`, a step does this:
+
+```c
+kiln_sound sound;
+if (!audio->playing(context, entity, &sound)) return;
+if (sound.id != self->id) {
+    self->id = sound.id;
+    self->next = sound.position;
+}
+const int64_t ahead = (int64_t)(0.05 * sound.pitch * KILN_SAMPLE_RATE);
+int64_t count = sound.position + ahead - self->next;
+if (count > ROOM) count = ROOM;
+if (count <= 0) return;
+audio->samples(context, sound.id, self->next, self->samples, (uint32_t)count);
+self->next += count;
+```
+
+* **Read ahead** if you need time to react, as lips do. How far is up to you: the whole file is there from the start. What another extension makes is only there up to `length`
+* **A new number** means that something else plays, or the same again from the start. `position` never goes back otherwise, also not in a loop
+* **When a sound is over**, it cannot be read any more. That can happen between two ticks, so read a little ahead if you must not miss the end
+* You get the sound as it is in the file. For how loud it is meant to be, read `volume` of the `audio_source`
+* What scripts play with `audio.play_once` belongs to no entity, so no extension hears it
+
+To play, `feed` whatever you have, in pieces of any size:
+
+```c
+if (self->sound == 0) self->sound = audio->stream(context, entity, 24000, 1);
+audio->feed(context, self->sound, samples, count);
+```
+
+* **The entity needs an `audio_source`**. Without a `clip`, it is only there for extensions. Its volume, group, pitch, and place in the world work as usual, and so do `audio.pause`, `audio.stop`, and `audio.fade` in scripts
+* **From a thread or a network**, hand over the samples with `post`, and `feed` them in `receive`
+* **Gaps make no clicks.** The sound begins when a tenth of a second is there. If less than half of that is left, it fades out at the end of what is there, and goes on when there is enough again
+* **If you make the sound just in time**, keep a little more than a tenth of a second in store. `playing` tells how much: `length - position`
+* `feed` returns 0 when the sound is over, because a script stopped it, the entity plays something else, or it is gone
+
+Sounds always play at full speed, also in slow motion. So use `position` to know where a sound is, and not the time of the game.
+
 ### The life of a game
 
 1. `start` is called in the first tick, and returns the state of the extension. Every later call gets it
@@ -200,14 +251,13 @@ What comes from outside, such as a network, cannot be the same every time. Becau
 
 ## Later groups
 
-The core must stay small enough for every extension to need it. The rest comes in groups that an extension asks for by name, such as `get(setup, KILN_POSE)`. `pose` is the first. These may follow, in the order that extensions need them:
+The core must stay small enough for every extension to need it. The rest comes in groups that an extension asks for by name, such as `get(setup, KILN_POSE)`. `pose` and `audio` are the first. These may follow, in the order that extensions need them:
 
 | Group | What for | What Kiln itself still lacks |
 |---|---|---|
 | `world` | Create and remove entities, and read and write many values at once | |
 | `mesh` | Read the vertices of a model, and which bones move them, to fit a body or a jaw to it | |
 | `physics` | Bodies, joints, forces, contacts, rays, and overlaps | Joints with three axes, limits and friction that change, the impulse of lasting contacts, and layers |
-| `sound` | Read the samples that play, and play generated ones | Samples a moment before they are heard, for lips |
 | `follow` | Move an entity smoothly along places with times from outside | |
 | `draw` | Points, lines, meshes, and images that change all the time | |
 | `view` | The picture of a camera | |
@@ -229,6 +279,8 @@ A new function must be useful for at least two quite different extensions. Nothi
 | A C interface | Every language can call it, and it does not depend on the compiler. A C++ interface would not even work between two compilers ([Our Machinery](https://ruby0x1.github.io/machinery_blog_archive/post/creating-cross-language-apis)) |
 | Groups that are found by name | [CLAP](https://github.com/free-audio/clap) does this for audio plugins, in both directions. Godot changed from one struct of functions [to looking them up by name](https://github.com/godotengine/godot-docs/pull/7378/files) |
 | The version is part of the name, and a version never changes | `core/2` can exist next to `core/1`, so old extensions keep working. [Our Machinery](https://ruby0x1.github.io/machinery_blog_archive/post/api-versioning) also gives each interface its own version, and only accepts an exact match while it is unstable. So it is `core.draft/2` for now, and every change makes that number higher |
+| Extensions listen to the game, and not to the speakers | A game must do the same with and without speakers, and in every run. It also makes reading ahead possible |
+| `feed` only works on the thread of the game | Sound from outside then comes through the inbox like everything else, so there is one place to record it |
 | Handles and copies, no pointers into Kiln | Kiln can move its data at any time, and an extension cannot break it by accident |
 | No state in static variables | Restarts, tests, and several games in one program just work |
 | One inbox, emptied at the start of a tick | Data from outside enters [in one place](https://root-11.github.io/intro-book/trunk/35_boundary_is_the_queue.html), so a run can be repeated. CLAP also marks each function with the thread it is for |

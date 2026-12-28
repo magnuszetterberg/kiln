@@ -16,7 +16,7 @@ Simulation::State::State(std::unique_ptr<World> new_world, const std::filesystem
       audio(root, settings.audio_groups),
       scripts(*world, physics, animations, particles, audio, input, extensions, root, seed),
       ui(settings.width, settings.height, root) {
-    extensions.set_poses(&animations);
+    extensions.connect(animations, audio);
 }
 
 Simulation::Simulation(std::unique_ptr<World> world, const std::filesystem::path& root,

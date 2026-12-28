@@ -511,7 +511,7 @@ Plays a sound. Control it from scripts with the audio functions
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
-| `clip` | string | required | Path of a .wav, .ogg, .mp3, or .flac file. A change is heard the next time it plays |
+| `clip` | string | `""` | Path of a .wav, .ogg, .mp3, or .flac file. A change is heard the next time it plays. Empty if only an extension plays through it |
 | `volume` | number, 0 to 10 | `1` | 1 is as loud as the file, 0 is silent |
 | `pitch` | number, 0.05 to 20 | `1` | Speed: 2 is twice as fast and an octave higher |
 | `loop` | bool | `false` | Start again at the end, without a gap |

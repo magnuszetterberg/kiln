@@ -277,6 +277,60 @@ typedef struct kiln_pose {
                      uint32_t bone_count, const float* shapes, uint32_t shape_count);
 } kiln_pose;
 
+/* What is heard. */
+
+#define KILN_AUDIO "audio.draft/1"
+
+/* All sounds have this many samples per second in Kiln, also those from files with another rate. */
+#define KILN_SAMPLE_RATE 48000
+
+/* What an entity plays through its audio_source. Places in it are counted in samples. */
+typedef struct kiln_sound {
+    /* A new number whenever something starts to play. Never 0. */
+    uint64_t id;
+    const char* clip; /* the path of the file, or "" for a sound that an extension makes */
+    /* The first sample that has not been heard yet. The picture of this tick is seen while this one
+       and those after it are heard. In a loop, it counts on and does not go back. */
+    int64_t position;
+    /* All that there is: of one round in a loop, or what an extension has made so far. */
+    int64_t length;
+    double pitch; /* how fast it plays: after a second, position is higher by this many times
+                     KILN_SAMPLE_RATE */
+    int32_t paused;
+} kiln_sound;
+
+/*
+ * To listen, ask what an entity plays, and read it from where you stopped the last time. What comes
+ * next can be read before it is heard. All of this follows the ticks of the game, so it is the same
+ * every time, and also works without speakers. Volume and distance make no difference to it.
+ * Sounds always play at full speed, also when the game is in slow motion or stands still.
+ */
+typedef struct kiln_audio {
+    /* Returns 0 if the entity plays nothing. */
+    int32_t (*playing)(kiln_context* context, kiln_entity entity, kiln_sound* sound);
+    /* Reads any part of a sound as one channel, the middle of both if it has two. There is silence
+       before its beginning, after its end, and where an extension has not made anything yet. Of
+       a sound that an extension makes, only the last second stays. Returns 0 if the sound is
+       over. */
+    int32_t (*samples)(kiln_context* context, uint64_t sound, int64_t first, float* samples,
+                       uint32_t count);
+
+    /* Begins a sound that you make, and returns its number. The entity plays it through its
+       audio_source, instead of what it has played before, so volume, place, and pausing work as
+       usual. Rate is the number of samples per second, from 8000 to 192000, and channels are 1 or
+       2. Returns 0 if the entity is gone or has no audio_source. */
+    uint64_t (*stream)(kiln_context* context, kiln_entity entity, uint32_t rate, uint32_t channels);
+    /* Adds samples to its end, from -1 to 1. Count is for each channel, and those of two channels
+       take turns: left, right, left, right. It is first heard when there is a tenth of a second.
+       If less than half of that is left to play, it stops at the end of what is there, and goes on
+       when there is a tenth of a second again. Returns 0 and takes nothing if the sound is over,
+       or if more than 5 minutes would be waiting to be heard. */
+    int32_t (*feed)(kiln_context* context, uint64_t sound, const float* samples, uint32_t count);
+    /* Nothing more comes: the sound ends when all of it was heard. Without this, it waits for more.
+       Returns 0 if the sound is over. */
+    int32_t (*finish)(kiln_context* context, uint64_t sound);
+} kiln_audio;
+
 /*
  * Returns a group of functions, such as the kiln_core for KILN_CORE and the kiln_pose for
  * KILN_POSE, or null if this Kiln does not have it. The result stays valid, so it can be kept in a

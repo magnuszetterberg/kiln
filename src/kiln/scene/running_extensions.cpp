@@ -28,6 +28,7 @@ struct kiln_context {
     const kiln::Extension* extension = nullptr;
     kiln::World* world = nullptr;
     kiln::Poses* poses = nullptr;
+    kiln::Sounds* sounds = nullptr;
     kiln::ExtensionEvents* events = nullptr;
     std::vector<std::string>* log = nullptr;
     kiln_time time{};
@@ -286,6 +287,48 @@ int32_t pose_write(kiln_context* context, kiln_entity entity, const kiln_transfo
     return 1;
 }
 
+int32_t audio_playing(kiln_context* context, kiln_entity entity, kiln_sound* sound) {
+    if (!usable(context) || sound == nullptr) return 0;
+    if (!context->sounds->playing(entity_of(entity), *sound)) return 0;
+    sound->clip = context->values.text(sound->clip).as.text;
+    return 1;
+}
+
+int32_t audio_samples(kiln_context* context, uint64_t sound, int64_t first, float* samples,
+                      uint32_t count) {
+    if (!usable(context) || (samples == nullptr && count > 0)) return 0;
+    // Far away from any sound, where numbers would no longer fit.
+    constexpr int64_t kFar = int64_t{1} << 60;
+    if (first > kFar || first < -kFar) first = -kFar;
+    return context->sounds->samples(sound, first, samples, count) ? 1 : 0;
+}
+
+uint64_t audio_stream(kiln_context* context, kiln_entity entity, uint32_t rate, uint32_t channels) {
+    if (!usable(context)) return 0;
+    if (rate < Sounds::kMinRate || rate > Sounds::kMaxRate || channels < 1 || channels > 2) {
+        add_error(*context,
+                  "a sound with " + std::to_string(channels) + " channels and " +
+                      std::to_string(rate) + " samples per second cannot be played",
+                  "use 1 or 2 channels, and " + std::to_string(Sounds::kMinRate) + " to " +
+                      std::to_string(Sounds::kMaxRate) + " samples per second");
+        return 0;
+    }
+    const Result<uint64_t> started =
+        context->sounds->stream(*context->world, entity_of(entity), rate, channels);
+    if (started.ok()) return started.value();
+    add_error(*context, started.error().message, started.error().hint);
+    return 0;
+}
+
+int32_t audio_feed(kiln_context* context, uint64_t sound, const float* samples, uint32_t count) {
+    if (!usable(context) || (samples == nullptr && count > 0)) return 0;
+    return context->sounds->feed(sound, samples, count) ? 1 : 0;
+}
+
+int32_t audio_finish(kiln_context* context, uint64_t sound) {
+    return usable(context) && context->sounds->finish(sound) ? 1 : 0;
+}
+
 int32_t inbox_post(kiln_inbox* inbox, uint32_t kind, const void* data, size_t size) {
     if (inbox == nullptr || (data == nullptr && size > 0)) return 0;
     kiln_inbox::Message message{kind, {}};
@@ -345,6 +388,12 @@ const kiln_pose& pose_calls() {
     return calls;
 }
 
+const kiln_audio& audio_calls() {
+    static const kiln_audio calls = {audio_playing, audio_samples, audio_stream, audio_feed,
+                                     audio_finish};
+    return calls;
+}
+
 RunningExtensions::RunningExtensions(std::shared_ptr<const Extensions> extensions, World& world,
                                      uint32_t seed)
     : extensions_(std::move(extensions)) {
@@ -359,8 +408,11 @@ RunningExtensions::RunningExtensions(std::shared_ptr<const Extensions> extension
     }
 }
 
-void RunningExtensions::set_poses(Poses* poses) {
-    for (const auto& context : contexts_) context->poses = poses;
+void RunningExtensions::connect(Poses& poses, Sounds& sounds) {
+    for (const auto& context : contexts_) {
+        context->poses = &poses;
+        context->sounds = &sounds;
+    }
 }
 
 RunningExtensions::~RunningExtensions() {

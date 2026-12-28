@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -23,6 +24,9 @@ struct Clip {
 
     double seconds() const { return static_cast<double>(frames) / kSampleRate; }
 };
+
+// One frame of 1 or 2 channels as a single one.
+float middle_of(const float* samples, uint32_t channels, size_t frame);
 
 // File name endings that load_clip reads.
 const std::vector<std::string>& clip_suffixes();
@@ -49,6 +53,30 @@ private:
     std::shared_ptr<const Clip> clip_;
     std::unique_ptr<Decoder> decoder_;  // only for clips that are not decoded yet
     uint64_t position_ = 0;
+};
+
+// Reads any part of a clip as one channel. Remembers what was read last, so parts that follow or
+// overlap each other are quick, also for several readers that are close to each other.
+class ClipWindow {
+public:
+    explicit ClipWindow(std::shared_ptr<const Clip> clip);
+
+    // All frames must be within the clip.
+    void read(uint64_t first, float* samples, size_t frames);
+
+private:
+    struct Block {
+        uint64_t first = 0;
+        uint64_t used = 0;  // when it was last read
+        std::vector<float> samples;
+    };
+    const Block& block_at(uint64_t first);
+
+    std::shared_ptr<const Clip> clip_;
+    ClipReader reader_;
+    uint64_t next_ = 0;  // what the reader reads next
+    uint64_t reads_ = 0;
+    std::vector<Block> blocks_;  // only for clips that are not decoded yet
 };
 
 }  // namespace kiln
