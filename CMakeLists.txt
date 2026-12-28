@@ -6,7 +6,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT DEFINED ENV{CMAKE_BUILD_TYPE})
     set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "Build type" FORCE)
 endif()
 
-project(kiln VERSION 0.5.1 LANGUAGES C CXX)
+project(kiln VERSION 0.6.0 LANGUAGES C CXX)
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "Kiln needs a 64-bit compiler. On Windows, use the x64 Native Tools Command Prompt for VS, and delete this build folder first")
