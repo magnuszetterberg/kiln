@@ -1,10 +1,10 @@
 """Makes a benchmark from a scene of Poly Haven (https://polyhaven.com/collections, CC0).
 
-    python3 make.py <name> <file.blend> <output folder> [scenes | only <part of a material's name>]
+    python3 make.py <name> <file.blend> <output folder> [scenes]
 
-Names are those in SCENES. Opens the file in Blender, which must be on the path or in the variable
-BLENDER, and writes a Kiln project with every triangle of it. With "scenes", only the scene is
-made again, and with "only", also the materials with this in their name.
+Names are those in SCENES. Starts "kiln import --detailed", and adds what only this scene needs. Kiln
+and Blender must be on the path, or in the variables KILN and BLENDER. With "scenes", it uses what
+was imported before.
 """
 
 import json
@@ -12,6 +12,7 @@ import math
 import os
 import shutil
 import subprocess
+import struct
 import sys
 from pathlib import Path
 
@@ -23,10 +24,9 @@ HERE = Path(__file__).parent
 SCENES = {
     "alley": {
         "title": "The Hidden Alley",
-        # Fog and sky are made by Kiln. The hair of the rat consists of curves.
-        "skip": ["Fog", "Sky"],
+        # Materials of things that are left out. Kiln makes the sky, and the hair of the rat consists of curves.
+        "skip": ["sky", "street_rat_hair"],
         "materials": {
-            "street_rat_hair": "skip",
             # Glass that only Blender's camera can see through.
             "blocking_glass_fake": {"base_color": [0.9, 0.9, 0.9], "roughness": 0.02, "metallic": 0, "transparency": "glass", "opacity": 0.05},
             # Paints a room behind each window that moves with the camera. This is its average.
@@ -37,16 +37,12 @@ SCENES = {
         # In Blender, their light goes through the glass around them.
         "glow": {"security_light_glass": {"emissive": [0.08, 0.1, 0.095]}, "security_light_bulb": {"emissive": [0.8, 1, 1]}},
         "no_shadows": ["security_light_glass", "security_light_bulb", "street_lamp_01_glass", "street_lamp_01_bulb", "street_lamp_02_glass", "street_lamp_02_bulb"],
-        # Walls and ground have this many pixels per meter near the way of the camera.
-        "pixels_per_meter": 512, "middle": [0, 6, 2], "reach": [8, 12, 8], "along": 1,
         # Only for shadows: seen from the alley, they face away, and nobody sees the back of a mesh.
-        "blockers": "LightBlocker_100Percent",
-        "environment": {"image": "flower_hillside_1k.hdr", "intensity": 1.4, "rotation": -90},
+        "blockers": "lightblocker_100percent", "middle": [0, 6, 2],
         # Fog and brightness are added to the finished picture in Blender.
         "fog": {"color": [0.8, 0.718, 0.534], "density": 0.005, "shafts": 1},
         "exposure": 1.3,
         "probes": [([0, 9, 4], [9, 9, 32], 1), ([0, 12, 12], [40, 30, 60], 3)],
-        "still": "hidden_alley_camera",
         # Lamps that are off in Blender: place, color, and candela at night.
         "lamps": {"lamp_gate": ((-1.65, -5.79, 3.26), [1, 0.6, 0.28], 9), "lamp_yard": ((-4.03, 6.97, 4.51), [1, 0.6, 0.28], 26),
                   "lamp_left": ((-1.67, 13.59, 2.65), [1, 0.6, 0.28], 7), "lamp_right": ((2.13, 13.59, 2.65), [1, 0.6, 0.28], 7),
@@ -59,25 +55,25 @@ SCENES = {
         "times": {
             "Day": ({}, []),
             "Evening": ({
-                "light_sun_001.light.color": [1, 0.5, 0.2], "light_sun_001.light.intensity": 8, "light_sun_005.light.color": [1, 0.42, 0.14], "light_sun_005.light.intensity": 17,
-                "sky.environment.color": [1, 0.6, 0.45], "sky.environment.intensity": 0.6, "light_area_003.light.color": [1, 0.45, 0.2], "light_area_003.light.intensity": 90,
-                "light_area_001.light.color": [1, 0.5, 0.22], "light_area_001.light.intensity": 7, "light_area_005.light.color": [1, 0.45, 0.2], "light_area_002.light.intensity": 2,
+                "sun_001.light.color": [1, 0.5, 0.2], "sun_001.light.intensity": 8, "sun_005.light.color": [1, 0.42, 0.14], "sun_005.light.intensity": 17,
+                "sky.environment.color": [1, 0.6, 0.45], "sky.environment.intensity": 0.6, "area_003.light.color": [1, 0.45, 0.2], "area_003.light.intensity": 90,
+                "area_001.light.color": [1, 0.5, 0.22], "area_001.light.intensity": 7, "area_005.light.color": [1, 0.45, 0.2], "area_002.light.intensity": 2,
                 "lamp_left.light.intensity": 5, "lamp_right.light.intensity": 5, "lamp_yard.light.intensity": 10, "lamp_gate.light.intensity": 5, "door.light.intensity": 3,
                 "fog.fog.color": [1, 0.6, 0.34], "fog.fog.density": 0.007, "fog.fog.shafts": 1.5}, ["lit", "warm"]),
             "Night": ({
-                "light_sun_001.light.intensity": 0, "light_sun_005.light.color": [0.45, 0.62, 1], "light_sun_005.light.intensity": 0.5,
-                "sky.environment.color": [0.25, 0.4, 1], "sky.environment.intensity": 0.06, "light_area_001.light.intensity": 0, "light_area_003.light.color": [0.35, 0.5, 1],
-                "light_area_003.light.intensity": 1.2, "light_area_004.light.intensity": 0, "light_area_005.light.intensity": 0, "light_area_002.light.intensity": 3,
+                "sun_001.light.intensity": 0, "sun_005.light.color": [0.45, 0.62, 1], "sun_005.light.intensity": 0.5,
+                "sky.environment.color": [0.25, 0.4, 1], "sky.environment.intensity": 0.06, "area_001.light.intensity": 0, "area_003.light.color": [0.35, 0.5, 1],
+                "area_003.light.intensity": 1.2, "area_004.light.intensity": 0, "area_005.light.intensity": 0, "area_002.light.intensity": 3,
                 "lamp_gate.light.intensity": 9, "lamp_yard.light.intensity": 26, "lamp_left.light.intensity": 7, "lamp_right.light.intensity": 7, "door.light.intensity": 7,
                 "fog.fog.color": [0.6, 0.7, 1], "camera.camera.exposure": 1.6, "camera.film.vignette": 0.3}, ["lit", "warm"]),
         },
         # The weather multiplies numbers, and mixes a share of gray into the colors of the sky's light.
         "weathers": {
             "Sunny": ({}, 0, {}, []),
-            "Foggy": ({"light_sun_001.light.intensity": 0.2, "light_sun_005.light.intensity": 0.35, "sky.environment.intensity": 0.9, "light_area_003.light.intensity": 0.6,
-                       "light_area_001.light.intensity": 0.8, "fog.fog.density": 6.5, "fog.fog.shafts": 1.2}, 0.6, {"camera.film.saturation": 0.88}, []),
-            "Rain": ({"light_sun_001.light.intensity": 0, "light_sun_005.light.intensity": 0, "sky.environment.intensity": 0.8, "light_area_003.light.intensity": 0.32,
-                      "light_area_001.light.intensity": 0.4, "light_area_005.light.intensity": 0.4, "fog.fog.density": 3, "fog.fog.shafts": 0.5}, 0.8,
+            "Foggy": ({"sun_001.light.intensity": 0.2, "sun_005.light.intensity": 0.35, "sky.environment.intensity": 0.9, "area_003.light.intensity": 0.6,
+                       "area_001.light.intensity": 0.8, "fog.fog.density": 6.5, "fog.fog.shafts": 1.2}, 0.6, {"camera.film.saturation": 0.88}, []),
+            "Rain": ({"sun_001.light.intensity": 0, "sun_005.light.intensity": 0, "sky.environment.intensity": 0.8, "area_003.light.intensity": 0.32,
+                      "area_001.light.intensity": 0.4, "area_005.light.intensity": 0.4, "fog.fog.density": 3, "fog.fog.shafts": 0.5}, 0.8,
                      {"rain.swarm.count": 60000, "camera.film.saturation": 0.85}, ["wet"]),
         },
         # Seconds, place, direction in degrees (0 is ahead, 90 to the left), and tilt.
@@ -93,61 +89,64 @@ def write(path, value):
     path.write_text(json.dumps(value) + "\n")
 
 
-def turned(places):
-    """The matrices of meshes, from Z up to Y up."""
-    m = np.asarray(places, np.float64).reshape(-1, 3, 4)
-    axes = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], np.float64)
-    return np.concatenate([axes @ m[..., :3] @ axes.T, axes @ m[..., 3:]], -1)
+def seen_from(place, transform):
+    """A place in the world, in the coordinates of something with this transform."""
+    x, y, z = np.radians(transform.get("rotation", [0, 0, 0]))
+    turn = (np.array([[math.cos(z), -math.sin(z), 0], [math.sin(z), math.cos(z), 0], [0, 0, 1]]) @
+            np.array([[math.cos(y), 0, math.sin(y)], [0, 1, 0], [-math.sin(y), 0, math.cos(y)]]) @
+            np.array([[1, 0, 0], [0, math.cos(x), -math.sin(x)], [0, math.sin(x), math.cos(x)]]))
+    return (np.array(place) - transform.get("position", [0, 0, 0])) @ turn / transform.get("scale", [1, 1, 1])
 
 
-def transform(m):
-    size = np.linalg.norm(m[:, :3], axis=0)
-    r = m[:, :3] / size
-    angles = [math.atan2(r[2, 1], r[2, 2]), math.asin(max(-1, min(1, -r[2, 0]))), math.atan2(r[1, 0], r[0, 0])]
-    return {"position": [round(v, 4) for v in m[:, 3]], "rotation": [round(math.degrees(a), 3) for a in angles], "scale": [round(v, 5) for v in size]}
+def face_away(path, middle):
+    """Lets the triangles of a mesh face away from a place. They are not seen from there, but their shadows are."""
+    data = bytearray(path.read_bytes())
+    start = 20 + struct.unpack_from("<I", data, 12)[0]
+    layout = json.loads(data[20:start])
+    part = layout["meshes"][0]["primitives"][0]
+
+    def read(number, kind):
+        accessor = layout["accessors"][number]
+        view = layout["bufferViews"][accessor["bufferView"]]
+        count = accessor["count"] * (3 if accessor["type"] == "VEC3" else 1)
+        return np.frombuffer(data, kind, count, start + 8 + view.get("byteOffset", 0) + accessor.get("byteOffset", 0)).reshape(-1, 3)
+
+    assert layout["accessors"][part["indices"]]["componentType"] == 5125
+    places, corners = read(part["attributes"]["POSITION"], "<f4"), read(part["indices"], "<u4")
+    a, b, c = np.moveaxis(places[corners], 1, 0)
+    wrong = np.einsum("ij,ij->i", np.cross(b - a, c - a), (a + b + c) / 3 - middle) < 0
+    corners[wrong] = corners[wrong][:, ::-1]
+    path.write_bytes(data)
 
 
-def meshes(out, layout, scene):
-    entities = {}
-    for mesh in layout["meshes"]:
-        name = mesh["file"].removeprefix("meshes/").removesuffix(".glb").replace("/", "_")
-        source = {"source": mesh["file"], "material": f"materials/{mesh['material']}.material.json"}
-        if mesh["material"] in scene.get("no_shadows", ()):
-            source["casts_shadows"] = False
-        if not mesh["places"]:
-            entities[name] = {"mesh": source}
-            continue
-        places = turned(mesh["places"])
-        # Copies can only turn around Y, and have one size.
-        size = np.linalg.norm(places[:, :, :3], axis=1)
-        if np.all(places[:, 1, 1] > 0.99999 * size[:, 1]) and np.all(np.ptp(size, axis=1) < 1e-3 * size[:, 1]):
-            turns = np.degrees(np.arctan2(places[:, 0, 2], places[:, 0, 0]))
-            write(out / f"copies/{name}.copies.json", {"copies": np.column_stack([places[:, :, 3], turns, size[:, 1]]).round(4).tolist()})
-            entities[name] = {"mesh": {**source, "copies": f"copies/{name}.copies.json"}}
-        else:
-            for i, place in enumerate(places):
-                entities[f"{name}_{i}"] = {"transform": transform(place), "mesh": source}
-    return entities
-
-
-def light(source):
-    """In Blender, a lamp has watts, and the sun has what arrives on a square meter."""
-    m = np.array(source["matrix"]).reshape(3, 4)
-    values = {"color": [round(min(c, 1), 4) for c in source["color"]]}
-    if source["type"] == "SUN":
-        values.update(type="directional", intensity=source["power"], angle=round(source["angle"], 3), shadow_distance=60)
-    elif source["type"] == "AREA":
-        size = np.linalg.norm(m[:, :3], axis=0)
-        values.update(type="area", intensity=round(source["power"] / math.pi, 3), width=round(source["size"][0] * size[0], 3), height=round(source["size"][1] * size[1], 3))
-    else:
-        values.update(type="point", intensity=round(source["power"] / (4 * math.pi), 3), radius=round(source["radius"], 3))
-        if source["type"] == "SPOT":
-            outer = min(source["angle"] / 2, 89)
-            values.update(type="spot", outer_angle=round(outer, 2), inner_angle=round(outer * (1 - source["blend"]), 2))
-    if source["type"] != "SUN":
-        # Until less than a hundredth of a lux arrives.
-        values["range"] = round(min(math.sqrt(values["intensity"] / 0.01), 60), 1)
-    return {"transform": transform(m), "light": values}
+def imported(out, name, scene):
+    """What the import has made, with the materials, lights, and things of this scene as they should be."""
+    entities = json.loads((out / f"scenes/{name}.scene.json").read_text())["entities"]
+    for material, values in {**scene["materials"], **scene["glow"]}.items():
+        path = out / f"materials/{name}/{material}.material.json"
+        write(path, values if material in scene["materials"] else {**json.loads(path.read_text()), **values})
+    result = {}
+    for entity, parts in entities.items():
+        if "mesh" in parts:
+            material = Path(parts["mesh"]["material"]).name.removesuffix(".material.json")
+            if material in scene["skip"]:
+                continue
+            if material in scene["no_shadows"]:
+                parts["mesh"]["casts_shadows"] = False
+            if material == scene["blockers"]:
+                x, y, z = scene["middle"]
+                face_away(out / parts["mesh"]["source"], seen_from([x, z, -y], parts.get("transform", {})))
+        elif parts.get("light", {}).get("type", "directional") == "directional" and "light" in parts:
+            parts["light"]["shadow_distance"] = 60
+        elif "light" in parts:
+            # Until less than a hundredth of a lux arrives.
+            parts["light"]["range"] = round(min(math.sqrt(parts["light"]["intensity"] / 0.01), 60), 1)
+        result[entity] = parts
+    # The probes of this scene fit better.
+    del result["bounced_light"]
+    result["sky"] = result.pop("world")
+    result["sky"]["environment"]["sun"] = False
+    return result
 
 
 def walk(out, stops):
@@ -168,7 +167,7 @@ def lua(value):
     return json.dumps(value)
 
 
-def make_moods(out, scene, entities):
+def make_moods(out, folder, scene, entities):
     """A scene that starts with the still, where keys change the light."""
     for name, (place, color, _) in scene["lamps"].items():
         x, y, z = place
@@ -179,18 +178,18 @@ def make_moods(out, scene, entities):
     entities["camera"]["film"].update(saturation=1, vignette=0)
     materials = {}
     for version, (names, changes) in scene["versions"].items():
-        for file in sorted((out / "materials").glob("*.material.json")):
+        for file in sorted((out / "materials" / folder).glob("*.material.json")):
             name = file.name.removesuffix(".material.json")
             if not name.startswith(names) or name.endswith(tuple(scene["versions"])):
                 continue
-            write(out / "materials" / f"{name}_{version}.material.json", {**json.loads(file.read_text()), **changes})
+            write(out / "materials" / folder / f"{name}_{version}.material.json", {**json.loads(file.read_text()), **changes})
             for entity, parts in entities.items():
-                if parts.get("mesh", {}).get("material") == f"materials/{name}.material.json":
+                if parts.get("mesh", {}).get("material") == f"materials/{folder}/{name}.material.json":
                     materials.setdefault(version, []).append((entity, name))
     # Every combination lists all that any of them changes, so that they can follow each other in any order.
     times, weathers = scene["times"], scene["weathers"]
     fields = sorted({field for values, _ in times.values() for field in values} | {field for factors, _, values, _ in weathers.values() for field in [*factors, *values]})
-    sky_light = [field for field in fields if field.endswith(".color") and field.startswith(("light_sun", "light_area_001", "light_area_003", "light_area_005", "sky", "fog"))]
+    sky_light = [field for field in fields if field.endswith(".color") and field.startswith(("sun_", "area_001", "area_003", "area_005", "sky", "fog"))]
     lines = []
     for time, (values_then, versions_then) in times.items():
         row = []
@@ -210,7 +209,7 @@ def make_moods(out, scene, entities):
             for version, found in materials.items():
                 for entity, name in found:
                     suffix = f"_{version}" if version in versions_then + versions_there else ""
-                    values.append(f'{{"{entity}", "mesh", "material", "materials/{name}{suffix}.material.json"}}')
+                    values.append(f'{{"{entity}", "mesh", "material", "materials/{folder}/{name}{suffix}.material.json"}}')
             row.append("{\n        " + ",\n        ".join(values) + "}")
         lines.append("    {" + ", ".join(row) + "}")
     (out / "scripts" / "mood_values.lua").write_text("-- Written by make.py. See \"times\" and \"weathers\" there.\nfunction start() shared.moods = {\n" + ",\n".join(lines) + "\n} end\n")
@@ -227,51 +226,38 @@ def make_moods(out, scene, entities):
     write(out / "scenes/moods.scene.json", {"entities": entities})
 
 
-def make_scenes(out, scene, textures):
-    layout = json.loads((out / "layout.json").read_text())
+def make_scenes(out, name, scene):
     walk(out, scene["walk"])
-    entities = {"way": {"script": {"source": "scripts/way.lua"}}}
-    shown = next(camera for camera in layout["cameras"] if camera["name"] == scene["still"])
-    fov = math.degrees(2 * math.atan(shown["sensor"] / shown["lens"] / 2 * 9 / 16))
-    camera = {"camera": {"fov": round(fov, 2), "near": 0.05, "far": 1500, "exposure": scene.get("exposure", 0)}, "film": {"look": "film"}}
-    if "environment" in scene:
-        image = scene["environment"]["image"]
-        (out / "textures").mkdir(exist_ok=True)
-        shutil.copy(textures / image, out / "textures")
-        entities["sky"] = {"environment": {**scene["environment"], "image": f"textures/{image}", "sun": False}}
-    if "fog" in scene:
-        entities["fog"] = {"transform": {}, "fog": scene["fog"]}
+    entities = {"way": {"script": {"source": "scripts/way.lua"}}, **imported(out, name, scene)}
+    camera = entities.pop("camera")
+    del camera["auto_exposure"]
+    camera["camera"].update(near=0.05, far=1500, exposure=scene["exposure"])
+    camera["film"] = {"look": "film"}
+    entities["fog"] = {"transform": {}, "fog": scene["fog"]}
     for i, (middle, size, spacing) in enumerate(scene["probes"]):
         entities[f"bounced_light_{i}"] = {"transform": {"position": [middle[0], middle[2], -middle[1]]}, "light_probes": {"size": size, "spacing": spacing}}
-    for source in layout["lights"]:
-        entities[f"light_{source['name']}"] = light(source)
-    entities.update(meshes(out, layout, scene))
-    stand = transform(np.array(shown["matrix"]).reshape(3, 4))
-    write(out / "scenes/still.scene.json", {"entities": {"camera": {"transform": stand, **camera}, **entities}})
-    write(out / "scenes/walk.scene.json", {"entities": {"camera": {"transform": stand, **camera, "script": {"source": "scripts/walk.lua"}}, **entities}})
+    write(out / "scenes/still.scene.json", {"entities": {"camera": camera, **entities}})
+    write(out / "scenes/walk.scene.json", {"entities": {"camera": {**camera, "script": {"source": "scripts/walk.lua"}}, **entities}})
     if "times" in scene:
-        make_moods(out, scene, {"camera": {"transform": stand, **camera}, **entities})
-    write(out / "project.json", {"name": scene["title"], "main_scene": "scenes/walk.scene.json", "width": 1920, "height": 1080, "show_statistics": True})
-    print(f"{len(entities)} entities, {sum(m['triangles'] for m in layout['meshes']) / 1e6:.1f} million different triangles, {layout['triangles'] / 1e6:.1f} million with all copies")
+        make_moods(out, name, scene, {"camera": camera, **entities})
+    print(f"{len(entities)} entities")
 
 
 def main():
-    scene, blend, out = SCENES[sys.argv[1]], Path(sys.argv[2]).resolve(), Path(sys.argv[3]).resolve()
-    out.mkdir(parents=True, exist_ok=True)
+    name, blend, out = sys.argv[1], Path(sys.argv[2]).resolve(), Path(sys.argv[3]).resolve()
+    scene = SCENES[name]
     if "scenes" not in sys.argv[4:]:
-        settings = {key: scene[key] for key in ("skip", "materials", "pixels_per_meter", "middle", "reach", "along")}
-        only = sys.argv[5] if sys.argv[4:5] == ["only"] else None
-        settings.update(blockers=scene.get("blockers"), glow=scene.get("glow", {}), only=only)
-        for folder in () if only else ("meshes", "materials", "textures"):
-            shutil.rmtree(out / folder, ignore_errors=True)
-    shutil.rmtree(out / "copies", ignore_errors=True)
-    if "scenes" not in sys.argv[4:]:
-        command = [os.environ.get("BLENDER", "blender"), "-b", "--factory-startup", "--disable-autoexec", blend, "--python-exit-code", "3",
-                   "--python", HERE / "convert.py", "--", out, json.dumps(settings)]
-        with open(out / "convert.log", "w") as log:
-            if subprocess.run(list(map(str, command)), stdout=log, stderr=subprocess.STDOUT).returncode:
-                sys.exit(f"Blender could not convert it, see {out / 'convert.log'}")
-    make_scenes(out, scene, blend.parent / "textures")
+        for folder in ("meshes", "materials", "images", "copies"):
+            shutil.rmtree(out / folder / name, ignore_errors=True)
+        (out / f"scenes/{name}.scene.json").unlink(missing_ok=True)
+        write(out / "scenes/walk.scene.json", {"entities": {}})
+        write(out / "project.json", {"name": scene["title"], "main_scene": "scenes/walk.scene.json", "width": 1920, "height": 1080, "show_statistics": True})
+        command = [os.environ.get("KILN", "kiln"), "import", blend, f"scenes/{name}.scene.json", "--detailed", "--project", out]
+        if "BLENDER" in os.environ:
+            command += ["--blender", os.environ["BLENDER"]]
+        if subprocess.run(list(map(str, command))).returncode:
+            sys.exit("Kiln could not import it")
+    make_scenes(out, name, scene)
 
 
 main()
