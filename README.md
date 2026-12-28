@@ -54,6 +54,12 @@ Windows support is newer and has had a lot less testing than Linux. If something
 | `momentum` | A 70-second showreel, rendered in real time |
 | `divide` | A split-screen comparison of the renderer before and after its biggest update |
 
+If you have a scene in Blender, Kiln can import it:
+
+```
+build/local/kiln import street.blend scenes/street.scene.json --project my_game
+```
+
 To turn a game into something you can send to a friend, export it:
 
 ```
