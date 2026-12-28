@@ -84,8 +84,17 @@ public:
     using Pose = std::shared_ptr<const std::vector<glm::mat4>>;
     void set_pose(Entity entity, Pose pose);
     Pose pose(Entity entity) const;
-    // Weights of blend shapes, from an animation. Those of the mesh component go before them.
-    using ShapeWeights = std::shared_ptr<const NumbersByName>;
+    // Weights of blend shapes, from an animation or an extension.
+    struct AnimatedShapes {
+        std::shared_ptr<const std::vector<std::string>> names;  // sorted
+        std::vector<float> weights;                             // one for each
+        // If not, those of the mesh component go before them.
+        bool is_final = false;
+
+        // Null if there is no such shape.
+        const float* find(const std::string& name) const;
+    };
+    using ShapeWeights = std::shared_ptr<const AnimatedShapes>;
     void set_shapes(Entity entity, ShapeWeights shapes);
     ShapeWeights shapes(Entity entity) const;
 

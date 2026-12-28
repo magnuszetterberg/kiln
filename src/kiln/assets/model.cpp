@@ -132,22 +132,6 @@ std::string shape_name(const char* name, size_t length, size_t index) {
     return length > 0 ? std::string(name, length) : "shape_" + std::to_string(index);
 }
 
-BonePose to_pose(const glm::mat4& matrix) {
-    BonePose pose;
-    pose.position = glm::vec3(matrix[3]);
-    glm::mat3 axes(matrix);
-    for (int i = 0; i < 3; ++i) {
-        pose.scale[i] = glm::length(axes[i]);
-        if (pose.scale[i] > 0.0f) axes[i] /= pose.scale[i];
-    }
-    if (glm::determinant(axes) < 0.0f) {
-        pose.scale.x = -pose.scale.x;
-        axes[0] = -axes[0];
-    }
-    pose.rotation = glm::normalize(glm::quat_cast(axes));
-    return pose;
-}
-
 // Attaches a whole mesh to one bone.
 void bind_to_bone(Geometry& geometry, uint32_t bind) {
     geometry.skin.assign(geometry.vertices.size(), VertexSkin{glm::uvec4(bind, 0, 0, 0)});
@@ -706,6 +690,9 @@ Result<Model> load_gltf(const fs::path& path, bool with_images,
         } else if (!skeleton.bones.empty()) {
             skeleton.binds.push_back({static_cast<uint32_t>(bones.at(node)), glm::inverse(matrix)});
         }
+        const uint32_t object = static_cast<uint32_t>(model.objects.size());
+        const char* const name_in_file = node->name != nullptr ? node->name : node->mesh->name;
+        model.objects.emplace_back(name_in_file != nullptr ? name_in_file : "");
         for (size_t i = 0; i < node->mesh->primitives_count; ++i) {
             const cgltf_primitive& primitive = node->mesh->primitives[i];
             if (primitive.type != cgltf_primitive_type_triangles &&
@@ -719,7 +706,7 @@ Result<Model> load_gltf(const fs::path& path, bool with_images,
                     : no_material;
             if (ready != nullptr) {
                 if (model.parts.size() == ready->size()) return load_gltf(path, with_images);
-                model.parts.push_back({(*ready)[model.parts.size()], material});
+                model.parts.push_back({(*ready)[model.parts.size()], material, object});
                 continue;
             }
             Geometry geometry;
@@ -729,7 +716,8 @@ Result<Model> load_gltf(const fs::path& path, bool with_images,
             if (geometry.indices.empty()) continue;
             transform(geometry, matrix);
             if (skin == nullptr && !skeleton.bones.empty()) bind_to_bone(geometry, first_bind);
-            model.parts.push_back({std::make_shared<Geometry>(std::move(geometry)), material});
+            model.parts.push_back(
+                {std::make_shared<Geometry>(std::move(geometry)), material, object});
         }
     }
     if (skeleton.bones.empty()) return model;
@@ -1008,6 +996,8 @@ Result<Model> load_fbx_or_obj(const fs::path& path, bool with_images) {
             skeleton.binds.push_back({node->typed_id, glm::inverse(to_glm(node->node_to_world))});
         }
         const std::vector<FileShape> shapes = read_shapes(*node->mesh);
+        const uint32_t object = static_cast<uint32_t>(model.objects.size());
+        model.objects.emplace_back(node->name.data, node->name.length);
         for (const ufbx_mesh_part& part : node->mesh->material_parts) {
             if (part.num_triangles == 0) continue;
             Geometry geometry = read_part(*node->mesh, part, first_bind, shapes, matrix);
@@ -1017,7 +1007,8 @@ Result<Model> load_fbx_or_obj(const fs::path& path, bool with_images) {
             const uint32_t material = part.index < node->materials.count
                                           ? node->materials[part.index]->typed_id
                                           : no_material;
-            model.parts.push_back({std::make_shared<Geometry>(std::move(geometry)), material});
+            model.parts.push_back(
+                {std::make_shared<Geometry>(std::move(geometry)), material, object});
         }
     }
     if (can_move) model.skeleton = std::make_shared<Skeleton>(std::move(skeleton));
@@ -1094,6 +1085,7 @@ Result<Model> load_stl(const fs::path& path) {
     if (geometry.indices.empty()) return model;
     model.materials.emplace_back();
     model.parts.push_back({std::make_shared<Geometry>(std::move(geometry))});
+    model.objects.emplace_back();
     return model;
 }
 

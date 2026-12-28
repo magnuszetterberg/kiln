@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "kiln/core/result.h"
+#include "kiln/extension.h"
 #include "kiln/scene/struct_type.h"
 
 namespace kiln {
@@ -22,6 +23,12 @@ struct BonePose {
 
     glm::mat4 matrix() const;
 };
+
+// The closest one to a matrix, which can also lean.
+BonePose to_pose(const glm::mat4& matrix);
+// The same for extensions.
+kiln_transform to_transform(const BonePose& pose);
+BonePose to_pose(const kiln_transform& place);
 
 struct Skeleton {
     struct Bone {
@@ -69,8 +76,12 @@ std::vector<int> bones_of_tracks(const Animation& animation, const Skeleton& ske
 std::vector<BonePose> sample(const Animation& animation, const Skeleton& skeleton,
                              const std::vector<int>& bones, float time);
 
+// Which blend shape each one in the animation is, or -1. The names must be sorted.
+std::vector<int> places_of_shapes(const Animation& animation,
+                                  const std::vector<std::string>& names);
 // The weights at a time. Blend shapes that the animation does not change keep those at rest.
-NumbersByName sample_shapes(const Animation& animation, const NumbersByName& rest, float time);
+std::vector<float> sample_shapes(const Animation& animation, const std::vector<int>& places,
+                                 const std::vector<float>& rest, float time);
 
 // A skeleton written as text, for a mesh that has none.
 struct Rig {

@@ -38,8 +38,11 @@ struct Model {
     struct Part {
         std::shared_ptr<const Geometry> geometry;
         uint32_t material = 0;  // index into materials
+        uint32_t object = 0;    // index into objects
     };
     std::vector<Part> parts;
+    // The names of the objects in the file. Those with several materials have several parts.
+    std::vector<std::string> objects;
     // A landscape instead of parts, or null. It has the first material.
     std::shared_ptr<const Terrain> terrain;
     std::vector<TexturedMaterial> materials;

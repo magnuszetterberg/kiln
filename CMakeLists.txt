@@ -285,7 +285,8 @@ target_link_libraries(kiln_tests PRIVATE kiln doctest Vulkan::Headers kiln_warni
 # Extensions for the tests, which are examples too. They only know extension.h, as real ones do.
 set(KILN_EXTENSION_LANGUAGE_meter c)
 set(KILN_EXTENSION_LANGUAGE_echo cpp)
-foreach(name meter echo)
+set(KILN_EXTENSION_LANGUAGE_sway c)
+foreach(name meter echo sway)
     add_library(extension_${name} MODULE tests/extensions/${name}.${KILN_EXTENSION_LANGUAGE_${name}})
     set_target_properties(extension_${name} PROPERTIES PREFIX "" OUTPUT_NAME ${name}
         C_VISIBILITY_PRESET hidden CXX_VISIBILITY_PRESET hidden
@@ -293,6 +294,7 @@ foreach(name meter echo)
     target_include_directories(extension_${name} PRIVATE include)
     if(NOT MSVC)
         target_compile_options(extension_${name} PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Werror)
+        target_link_libraries(extension_${name} PRIVATE m)
     endif()
     add_dependencies(kiln_tests extension_${name})
 endforeach()

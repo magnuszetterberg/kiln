@@ -25,12 +25,26 @@ struct ExtensionEvents {
     ValueStore values;  // what the events point to
 };
 
+// The bones and blend shapes of the entities in a game. The simulation has them.
+class Poses {
+public:
+    virtual ~Poses() = default;
+
+    // Valid for as long as the game runs. Null if nothing in the mesh of the entity can move.
+    virtual const kiln_model* model(Entity entity) = 0;
+    // Only for an entity with a model, and with space for all that it has, or null.
+    virtual void read(Entity entity, kiln_transform* bones, float* shapes) = 0;
+    virtual void write(Entity entity, const kiln_transform* bones, const float* shapes) = 0;
+};
+
 // The extensions of a game that runs. Each has its own state, which begins at the first tick and
 // ends with this object.
 class RunningExtensions {
 public:
     // Without extensions, it does nothing. The world must outlive this object.
     RunningExtensions(std::shared_ptr<const Extensions> extensions, World& world, uint32_t seed);
+    // Must be called before the first tick.
+    void set_poses(Poses* poses);
     ~RunningExtensions();
 
     RunningExtensions(const RunningExtensions&) = delete;
@@ -67,5 +81,6 @@ private:
 
 // The part of the interface that works while a game runs.
 void add_running_calls(kiln_core& core);
+const kiln_pose& pose_calls();
 
 }  // namespace kiln

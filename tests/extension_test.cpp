@@ -731,3 +731,281 @@ TEST_CASE("text that is not UTF-8 is cleaned") {
     CHECK(kiln::clean_utf8("\xc0\x80") == "\uFFFD\uFFFD");              // longer than needed
     CHECK(kiln::clean_utf8("\xed\xa0\x80z") == "\uFFFD\uFFFD\uFFFDz");  // half of a pair
 }
+
+namespace {
+
+const kiln_pose* poses = nullptr;
+
+void begin_posing(kiln_setup* setup, kiln_get get, const char* name = "test") {
+    begin(setup, get, name);
+    poses = static_cast<const kiln_pose*>(get(setup, KILN_POSE));
+    REQUIRE(poses != nullptr);
+}
+
+// A mast whose upper half is a second bone, and which has a blend shape of each half.
+void write_mast(Game& game) {
+    game.write("mast.rig.json", R"({"bones": {
+        "top": {"parent": "mast", "position": [0, 1, 0], "tail": [0, 2, 0]},
+        "mast": {"position": [0, 0, 0]}}})");
+    // Three vertices at (0, 0, 0), (1, 0, 0), and (0, 1, 0), which the shapes move by as much.
+    game.write("mast.gltf", R"({"asset": {"version": "2.0"}, "nodes": [{"name": "Sail", "mesh": 0}],
+        "buffers": [{"byteLength": 36, "uri":
+            "data:application/octet-stream;base64,AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAA"}],
+        "bufferViews": [{"buffer": 0, "byteLength": 36}],
+        "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3",
+                       "min": [0, 0, 0], "max": [1, 1, 0]}],
+        "meshes": [{"weights": [0, 0.25], "extras": {"targetNames": ["wide", "bent"]},
+            "primitives": [{"attributes": {"POSITION": 0},
+                            "targets": [{"POSITION": 0}, {"POSITION": 0}]}]}]})");
+    game.write("rise.animation.json", R"({"length": 1, "loop": false, "smooth": false,
+        "poses": {"0": {"top": {"position": [0, 0, 0]}}, "1": {"top": {"position": [0, 6, 0]}}},
+        "blend_shapes": {"0": {"wide": 0}, "1": {"wide": 0.6}}})");
+}
+
+kiln_entity entity_named(kiln_context* context, const char* name) {
+    kiln_entity entity{};
+    CHECK(core->find(context, name, &entity) == 1);
+    return entity;
+}
+
+}  // namespace
+
+TEST_CASE("an extension learns what can move in a mesh") {
+    Game game({[](kiln_setup* setup, kiln_get get) {
+        begin_posing(setup, get);
+        core->add_step(setup, KILN_START_OF_TICK, [](void*, kiln_context* context) {
+            kiln_model model{};
+            REQUIRE(poses->model(context, entity_named(context, "mast"), &model) == 1);
+            const uint64_t id = model.id;
+            CHECK(id != 0);
+            REQUIRE(model.bone_count == 2);
+            CHECK(model.bones[0].name == std::string("mast"));
+            CHECK(model.bones[0].parent == -1);
+            CHECK(model.bones[1].name == std::string("top"));
+            CHECK(model.bones[1].parent == 0);
+            CHECK(model.bones[1].rest.position[1] == 1.0f);
+            CHECK(model.bones[1].rest.rotation[3] == 1.0f);
+            REQUIRE(model.shape_count == 2);
+            CHECK(model.shapes[0].name == std::string("bent"));
+            CHECK(model.shapes[0].rest == 0.25f);
+            CHECK(model.shapes[1].name == std::string("wide"));
+            REQUIRE(model.part_count == 1);
+            const kiln_part& part = model.parts[0];
+            CHECK(part.name == std::string("Sail"));
+            CHECK(part.low[0] == 0.0f);
+            CHECK(part.high[1] == 1.0f);
+            CHECK(part.bone == -1);
+            REQUIRE(part.shape_count == 2);
+            CHECK(part.shapes[1] == 1);
+
+            REQUIRE(poses->model(context, entity_named(context, "twin"), &model) == 1);
+            CHECK(model.id == id);
+            REQUIRE(poses->model(context, entity_named(context, "bare"), &model) == 1);
+            CHECK(model.id != id);
+            CHECK(model.bone_count == 0);
+            // Nothing in a cube can move, and what is gone has no mesh.
+            CHECK(poses->model(context, entity_named(context, "cube"), &model) == 0);
+            CHECK(poses->read(context, entity_named(context, "cube"), nullptr, 0, nullptr, 0) == 0);
+            CHECK(poses->model(context, {9999, 1}, &model) == 0);
+        });
+    }});
+    write_mast(game);
+    game.write("a.scene.json", R"({"entities": {
+        "mast": {"mesh": {"source": "mast.gltf", "rig": "mast.rig.json"}},
+        "twin": {"mesh": {"source": "mast.gltf", "rig": "mast.rig.json"}},
+        "bare": {"mesh": {"source": "mast.gltf"}},
+        "cube": {"mesh": {"source": "cube"}}}})");
+    game.simulation->restart(game.open(), "a.scene.json");
+    game.run(2);
+    CHECK(game.errors.empty());
+}
+
+TEST_CASE("extensions change a pose on top of the animation, for one tick") {
+    Game game({[](kiln_setup* setup, kiln_get get) {
+                   begin_posing(setup, get);
+                   core->add_step(setup, KILN_AFTER_ANIMATION, [](void*, kiln_context* context) {
+                       const kiln_entity mast = entity_named(context, "mast");
+                       kiln_time time{};
+                       core->time(context, &time);
+                       kiln_transform bones[2];
+                       float shapes[2];
+                       REQUIRE(poses->read(context, mast, bones, 2, shapes, 2) == 1);
+                       history.push_back(
+                           std::to_string(std::lround(bones[1].position[1] * 100.0f)) + " " +
+                           std::to_string(std::lround(shapes[1] * 100.0f)));
+                       // Only in the ticks 0 to 29.
+                       if (time.tick >= 30) return;
+                       bones[1].position[0] += 3.0f;
+                       shapes[1] += 0.2f;
+                       CHECK(poses->write(context, mast, bones, 2, shapes, 2) == 1);
+                   });
+               },
+               [](kiln_setup* setup, kiln_get get) {
+                   begin_posing(setup, get, "second");
+                   core->add_step(setup, KILN_AFTER_ANIMATION, [](void*, kiln_context* context) {
+                       // Sees what the first one did, and only changes the shapes.
+                       const kiln_entity mast = entity_named(context, "mast");
+                       kiln_transform bones[2];
+                       float shapes[2];
+                       REQUIRE(poses->read(context, mast, bones, 2, shapes, 2) == 1);
+                       if (bones[1].position[0] != 3.0f) return;
+                       shapes[0] = 0.5f;
+                       CHECK(poses->write(context, mast, nullptr, 0, shapes, 2) == 1);
+                   });
+               }});
+    write_mast(game);
+    game.write("a.scene.json", R"({"entities": {
+        "mast": {"mesh": {"source": "mast.gltf", "rig": "mast.rig.json",
+                          "blend_shapes": {"bent": 0.1}},
+                 "animator": {"animation": "rise.animation.json"}},
+        "flag": {"parent": "mast", "bone_attachment": {"bone": "top"}}}})");
+    game.simulation->restart(game.open(), "a.scene.json");
+    const kiln::World& world = game.simulation->world();
+    const auto flag = [&] { return glm::vec3(world.world_matrix(world.find("flag"))[3]); };
+    game.run(30);
+    REQUIRE(game.errors.empty());
+    // Its own changes do not add up from tick to tick: 6 meters and 0.6 in 60 ticks.
+    CHECK(history[0] == "110 1");
+    CHECK(history[29] == "400 30");
+    // What hangs on the bone follows, and the pose for drawing too.
+    CHECK(glm::distance(flag(), glm::vec3(3, 4, 0)) < 0.001f);
+    const auto drawn = world.pose(world.find("mast"));
+    CHECK(glm::distance(glm::vec3((*drawn)[1][3]), glm::vec3(3, 3, 0)) < 0.001f);
+    const auto shapes = world.shapes(world.find("mast"));
+    CHECK(shapes->is_final);
+    CHECK(*shapes->find("wide") == doctest::Approx(0.5f));
+    CHECK(*shapes->find("bent") == doctest::Approx(0.5f));
+    // As soon as it stops, only the animation is left.
+    game.run(1);
+    CHECK(glm::distance(flag(), glm::vec3(0, 4.1f, 0)) < 0.001f);
+    CHECK_FALSE(world.shapes(world.find("mast"))->is_final);
+}
+
+TEST_CASE("extensions can move what has no animator") {
+    Game game({[](kiln_setup* setup, kiln_get get) {
+        begin_posing(setup, get);
+        core->add_step(setup, KILN_AFTER_PHYSICS, [](void*, kiln_context* context) {
+            kiln_time time{};
+            core->time(context, &time);
+            for (const char* name : {"mast", "bare"}) {
+                kiln_model model{};
+                const kiln_entity entity = entity_named(context, name);
+                if (poses->model(context, entity, &model) == 0) continue;
+                std::vector<kiln_transform> bones(model.bone_count);
+                std::vector<float> shapes(model.shape_count);
+                poses->read(context, entity, bones.data(), model.bone_count, shapes.data(),
+                            model.shape_count);
+                // It is at rest again every time, with what the scene says.
+                CHECK(shapes[0] == (model.bone_count > 0 ? 0.75f : 0.25f));
+                if (!bones.empty()) CHECK(bones[1].position[1] == 1.0f);
+                if (time.tick >= 3) continue;
+                if (!bones.empty()) bones[1].position[1] = 5.0f;
+                shapes[0] = 1.0f;
+                poses->write(context, entity, bones.data(), model.bone_count, shapes.data(),
+                             model.shape_count);
+            }
+        });
+    }});
+    write_mast(game);
+    game.write("a.scene.json", R"({"entities": {
+        "mast": {"mesh": {"source": "mast.gltf", "rig": "mast.rig.json",
+                          "blend_shapes": {"bent": 0.75}}},
+        "flag": {"parent": "mast", "bone_attachment": {"bone": "top"}},
+        "bare": {"mesh": {"source": "mast.gltf"}}}})");
+    game.simulation->restart(game.open(), "a.scene.json");
+    kiln::World& world = game.simulation->world();
+    const auto height = [&] { return world.world_matrix(world.find("flag"))[3].y; };
+    game.run(3);
+    REQUIRE(game.errors.empty());
+    CHECK(height() == doctest::Approx(5.0));
+    CHECK(*world.shapes(world.find("bare"))->find("bent") == 1.0f);
+    game.run(1);
+    CHECK(height() == doctest::Approx(1.0));
+    // Another mesh in the middle of the game is another model.
+    world.get<kiln::Mesh>(world.find("mast"))->source = "cube";
+    world.get<kiln::Mesh>(world.find("mast"))->rig = "";
+    game.run(2);
+    CHECK(game.errors.empty());
+}
+
+TEST_CASE("poses that make no sense are refused") {
+    static int wrong = 0;
+    const auto main = [](kiln_setup* setup, kiln_get get) {
+        begin_posing(setup, get);
+        core->add_step(setup, KILN_AFTER_ANIMATION, [](void*, kiln_context* context) {
+            const kiln_entity mast = entity_named(context, "mast");
+            kiln_transform bones[3] = {};
+            float shapes[2] = {};
+            CHECK(poses->read(context, mast, bones, 2, shapes, 2) == 1);
+            if (wrong == 1) bones[1].scale[2] = NAN;
+            if (wrong == 2) std::fill_n(bones[0].rotation, 4, 0.0f);
+            if (wrong == 3) shapes[1] = INFINITY;
+            CHECK(poses->write(context, mast, bones, wrong == 0 ? 3 : 2, shapes, 2) == 0);
+        });
+    };
+    const char* const expected[] = {"has 2 bones, and not 3", "the bone \"top\"",
+                                    "the bone \"mast\"", "the blend shape \"wide\""};
+    for (wrong = 0; wrong < 4; ++wrong) {
+        Game game({main});
+        write_mast(game);
+        game.write("a.scene.json", R"({"entities": {
+            "mast": {"mesh": {"source": "mast.gltf", "rig": "mast.rig.json"}}}})");
+        game.simulation->restart(game.open(), "a.scene.json");
+        game.run(3);
+        CHECK(game.error().find(expected[wrong]) != std::string::npos);
+    }
+}
+
+TEST_CASE("extensions know where entities are in the world") {
+    Game game({[](kiln_setup* setup, kiln_get get) {
+        begin(setup, get);
+        core->add_step(setup, KILN_START_OF_TICK, [](void*, kiln_context* context) {
+            kiln_transform world{};
+            REQUIRE(core->world_transform(context, entity_named(context, "hand"), &world) == 1);
+            CHECK(world.position[0] == doctest::Approx(1.0));
+            CHECK(world.position[2] == doctest::Approx(-4.0));
+            CHECK(world.rotation[1] == doctest::Approx(std::sqrt(0.5)));
+            CHECK(world.rotation[3] == doctest::Approx(std::sqrt(0.5)));
+            CHECK(world.scale[0] == doctest::Approx(2.0));
+            CHECK(core->world_transform(context, {9999, 1}, &world) == 0);
+        });
+    }});
+    game.write("a.scene.json", R"({"entities": {
+        "arm": {"transform": {"position": [1, 0, 0], "rotation": [0, 90, 0], "scale": [2, 2, 2]}},
+        "hand": {"parent": "arm", "transform": {"position": [2, 0, 0]}}}})");
+    game.simulation->restart(game.open(), "a.scene.json");
+    game.run(1);
+    CHECK(game.errors.empty());
+}
+
+TEST_CASE("a library sways a bone and a blend shape") {
+    Project project("sway");
+    Game files({});
+    write_mast(files);
+    for (const char* name : {"mast.gltf", "mast.rig.json"}) {
+        project.write(name, kiln::read_file(files.folder.path / name).value());
+    }
+    const auto run = [&](const std::string& sway) {
+        project.write("main.scene.json", R"({"entities": {
+            "mast": {"mesh": {"source": "mast.gltf", "rig": "mast.rig.json"}, "sway": )" +
+                                             sway +
+                                             R"(},
+            "flag": {"parent": "mast", "bone_attachment": {"bone": "top"}, "transform": {}},
+            "tip": {"parent": "flag", "transform": {"position": [0, 1, 0]}}}})");
+        project.write("a.test.lua", R"(function test_it()
+            local low, high = 0, 0
+            for i = 1, 120 do
+                step(1)
+                local z = world.find("tip").world_position.z
+                low, high = math.min(low, z), math.max(high, z)
+            end
+            expect(math.abs(high - 0.5) < 0.01 and math.abs(low + 0.5) < 0.01, low, high)
+        end)");
+        return project.kiln({"test"});
+    };
+    const Output good = run(R"({"bone": "top", "degrees": 30, "seconds": 2, "shape": "wide"})");
+    CHECK_MESSAGE(good.code == 0, good.out, good.err);
+    const Output bad = run(R"({"bone": "tip"})");
+    CHECK(bad.code != 0);
+    CHECK((bad.out + bad.err).find("no bone") != std::string::npos);
+}

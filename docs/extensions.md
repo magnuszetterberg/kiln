@@ -2,7 +2,7 @@
 
 An extension is a native library that adds something to Kiln: components, Lua functions, events, and code that runs in every tick. It can be written in C, C++, Rust, or anything else that can make a library with C functions. Typical ones connect a game to a network, move faces and bodies, or bring in a library that already exists.
 
-**This is experimental.** The interface may change with every release of Kiln until the first real extensions have shown what is missing. What exists today is the *core*, which every extension needs. [Later groups](#later-groups) lists what comes next.
+**This is experimental.** The interface may change with every release of Kiln until the first real extensions have shown what is missing. What exists today is the *core*, which every extension needs, and [*pose*](#move-bones-and-blend-shapes), for bones and blend shapes. [Later groups](#later-groups) lists what comes next.
 
 * [Use an extension](#use-an-extension) is for people who make games
 * [Write an extension](#write-an-extension) is for people who add something to Kiln
@@ -44,10 +44,11 @@ end
 
 All you need is [include/kiln/extension.h](../include/kiln/extension.h). Nothing is linked: Kiln passes its functions to the extension.
 
-Two small examples are also the tests of the interface:
+Three small examples are also the tests of the interface:
 
 * [meter.c](../tests/extensions/meter.c) tells a script when its entity gets above a height. It shows components, settings, steps, and events
 * [echo.cpp](../tests/extensions/echo.cpp) repeats what it hears from a thread of its own. It shows how anything that waits, such as a network connection, talks to a game
+* [sway.c](../tests/extensions/sway.c) sways a head and a blend shape on top of any animation. It shows how to read and change a pose
 
 ### Build it
 
@@ -97,10 +98,48 @@ Names keep extensions apart. An extension named `face` has the Lua table `face`,
 | Time | `time`: tick, seconds, length of the tick, and the seed |
 | Messages for people | `log`, and `fail` with what is wrong and how to fix it |
 | Lua | `answer` returns the result of a function, `send` calls `on_...` in scripts |
-| Entities | `find`, `name`, `entities_with`, and `read` and `write` for any field of any component, also Kiln's own |
+| Entities | `find`, `name`, `entities_with`, `read` and `write` for any field of any component, also Kiln's own, and `world_transform`, which is where an entity is with everything that its parents do to it |
 | Other threads | `inbox` and `post` |
 
 `read` and `write` use the names from `kiln schema`, and check values as scenes do. They are made for a few values per tick, not for every bone of a crowd.
+
+### Move bones and blend shapes
+
+These functions are in a group of their own, so an extension asks for them too:
+
+```c
+static const kiln_pose* poses;
+
+poses = get(setup, KILN_POSE);
+if (kiln == NULL || poses == NULL) return;
+```
+
+| Function | What it does |
+|---|---|
+| `model` | What can move in the mesh of an entity: the bones with their places at rest, the blend shapes, and the parts, such as the eyes, with their boxes |
+| `read` | The pose as it is now: where each bone is in its parent, and the weight of each blend shape |
+| `write` | Changes the pose. Bones or shapes can be null to leave them as they are |
+
+A step at `KILN_AFTER_ANIMATION` usually calls all three, for each entity with its component:
+
+```c
+kiln_model model;
+if (!poses->model(context, entity, &model)) return;
+/* Make room for model.bone_count and model.shape_count. */
+poses->read(context, entity, bones, model.bone_count, shapes, model.shape_count);
+bones[head].rotation[0] = ...;
+shapes[smile] = 0.6f;
+poses->write(context, entity, bones, model.bone_count, shapes, model.shape_count);
+```
+
+* **Each tick begins again** with what the animation does, or at rest without an animator. So changes do not add up, and nothing has to be undone: stop writing to let go. What is written before the animation of a tick is lost
+* **On top of an animation**, multiply what `read` returns with your own turn. To replace the animation, ignore what `read` returns. `write` does not need `read`
+* **Find bones and shapes by name once**, and keep their numbers for as long as `model.id` stays the same. It changes when the entity gets another mesh
+* **Several extensions** can move the same entity. Each one reads what those before it have written, in the order of `project.json`
+* **The last word:** what an extension writes goes before `blend_shapes` in the mesh component, and `read` already has those in it
+* Bones are relative to their parent, and parents come first in the list. To get the place of a bone in the entity, multiply from the first bone to that one
+* Things with a `bone_attachment` follow, at the end of the place in the tick
+* Written at `KILN_AFTER_ANIMATION`, a pose is there before physics moves. Written at `KILN_AFTER_PHYSICS`, it can follow what physics did
 
 ### The life of a game
 
@@ -161,19 +200,19 @@ What comes from outside, such as a network, cannot be the same every time. Becau
 
 ## Later groups
 
-The core must stay small enough for every extension to need it. The rest comes in groups that an extension asks for by name, such as `get(setup, "pose/1")`. None of these exist yet, and the order depends on the first users: Grim, which animates faces, and Exstatik, which gives bodies muscles and balance.
+The core must stay small enough for every extension to need it. The rest comes in groups that an extension asks for by name, such as `get(setup, KILN_POSE)`. `pose` is the first. These may follow, in the order that extensions need them:
 
 | Group | What for | What Kiln itself still lacks |
 |---|---|---|
 | `world` | Create and remove entities, and read and write many values at once | |
-| `pose` | Read and set all bones of an entity, and its blend shapes | Bones that code can set |
+| `mesh` | Read the vertices of a model, and which bones move them, to fit a body or a jaw to it | |
 | `physics` | Bodies, joints, forces, contacts, rays, and overlaps | Joints with three axes, limits and friction that change, the impulse of lasting contacts, and layers |
 | `sound` | Read the samples that play, and play generated ones | Samples a moment before they are heard, for lips |
 | `follow` | Move an entity smoothly along places with times from outside | |
 | `draw` | Points, lines, meshes, and images that change all the time | |
 | `view` | The picture of a camera | |
 
-For a character that uses both, a tick would be: animation, then Grim moves the head and the neck, then Exstatik turns that pose into the goals of the muscles, then physics, then Grim moves the eyes, the jaw, and the face.
+Several extensions can share a character. With one for the face and one that gives the body muscles, a tick would be: animation, then the first moves the head and the neck, then the second turns that pose into the goals of the muscles, then physics, then the first moves the eyes, the jaw, and the face.
 
 Also open:
 
@@ -189,10 +228,11 @@ A new function must be useful for at least two quite different extensions. Nothi
 |---|---|
 | A C interface | Every language can call it, and it does not depend on the compiler. A C++ interface would not even work between two compilers ([Our Machinery](https://ruby0x1.github.io/machinery_blog_archive/post/creating-cross-language-apis)) |
 | Groups that are found by name | [CLAP](https://github.com/free-audio/clap) does this for audio plugins, in both directions. Godot changed from one struct of functions [to looking them up by name](https://github.com/godotengine/godot-docs/pull/7378/files) |
-| The version is part of the name, and a version never changes | `core/2` can exist next to `core/1`, so old extensions keep working. [Our Machinery](https://ruby0x1.github.io/machinery_blog_archive/post/api-versioning) also gives each interface its own version, and only accepts an exact match while it is unstable. So it is `core.draft/1` for now, and every change makes that number higher |
+| The version is part of the name, and a version never changes | `core/2` can exist next to `core/1`, so old extensions keep working. [Our Machinery](https://ruby0x1.github.io/machinery_blog_archive/post/api-versioning) also gives each interface its own version, and only accepts an exact match while it is unstable. So it is `core.draft/2` for now, and every change makes that number higher |
 | Handles and copies, no pointers into Kiln | Kiln can move its data at any time, and an extension cannot break it by accident |
 | No state in static variables | Restarts, tests, and several games in one program just work |
 | One inbox, emptied at the start of a tick | Data from outside enters [in one place](https://root-11.github.io/intro-book/trunk/35_boundary_is_the_queue.html), so a run can be repeated. CLAP also marks each function with the thread it is for |
+| A pose is read and written as a whole, and is gone after the tick | One call for each character instead of one for each bone, and an extension that stops or fails leaves nothing behind. Godot also [puts back the animation](https://godotengine.org/article/design-of-the-skeleton-modifier-3d/) after its skeleton modifiers |
 | Events wait until the extension is done | Otherwise a script could call the extension again while it is still busy |
 | Panics are caught in the extension | [Unwinding through a C function](https://rust-lang.github.io/rfcs/2945-c-unwind-abi.html) ends the program |
 | Libraries are never unloaded | A thread or a thread-local variable may still need the code. [Loading changed code into a running game](https://ruby0x1.github.io/machinery_blog_archive/post/dll-hot-reloading-in-theory-and-practice) only works if data keeps its layout, and starting again is quick |
@@ -200,6 +240,6 @@ A new function must be useful for at least two quite different extensions. Nothi
 
 ### Where the code is
 
-`scene/extensions.cpp` loads libraries and checks what they describe. `Extensions` belongs to `ProjectSettings`, and never to the program, so that one project does not see the extensions of another. `scene/running_extensions.cpp` has the state of one game, and `Simulation` owns it. Values are converted in `scene/extension_values.cpp`, and for Lua in `sim/scripts.cpp`.
+`scene/extensions.cpp` loads libraries and checks what they describe. `Extensions` belongs to `ProjectSettings`, and never to the program, so that one project does not see the extensions of another. `scene/running_extensions.cpp` has the state of one game, and `Simulation` owns it. Values are converted in `scene/extension_values.cpp`, and for Lua in `sim/scripts.cpp`. `Animations` in `sim` has the poses.
 
-To change the interface: change `extension.h`, make the number in `KILN_CORE` higher, and add a test to `tests/extension_test.cpp`. Once a version has no `draft` in its name, it must not change any more, only get a successor.
+To change the interface: change `extension.h`, make the number of the group higher, such as the one in `KILN_CORE`, and add a test to `tests/extension_test.cpp`. Once a version has no `draft` in its name, it must not change any more, only get a successor.

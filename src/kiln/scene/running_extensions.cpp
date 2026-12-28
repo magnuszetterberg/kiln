@@ -2,10 +2,13 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
+#include <iterator>
 #include <mutex>
 #include <thread>
 #include <utility>
 
+#include "kiln/assets/animation.h"
 #include "kiln/core/text.h"
 
 struct kiln_inbox {
@@ -24,6 +27,7 @@ struct kiln_inbox {
 struct kiln_context {
     const kiln::Extension* extension = nullptr;
     kiln::World* world = nullptr;
+    kiln::Poses* poses = nullptr;
     kiln::ExtensionEvents* events = nullptr;
     std::vector<std::string>* log = nullptr;
     kiln_time time{};
@@ -206,6 +210,82 @@ int32_t context_write(kiln_context* context, kiln_entity entity, const char* com
     return 0;
 }
 
+int32_t context_world_transform(kiln_context* context, kiln_entity entity, kiln_transform* world) {
+    if (!usable(context) || world == nullptr) return 0;
+    if (!context->world->alive(entity_of(entity))) return 0;
+    *world = to_transform(to_pose(context->world->world_matrix(entity_of(entity))));
+    return 1;
+}
+
+int32_t pose_model(kiln_context* context, kiln_entity entity, kiln_model* model) {
+    if (!usable(context) || model == nullptr) return 0;
+    const kiln_model* found = context->poses->model(entity_of(entity));
+    if (found == nullptr) return 0;
+    *model = *found;
+    return 1;
+}
+
+// Whether these are as many bones and shapes as the entity has.
+bool fits(kiln_context& context, kiln_entity entity, bool bones, uint32_t bone_count, bool shapes,
+          uint32_t shape_count) {
+    const kiln_model* model = context.poses->model(entity_of(entity));
+    if (model == nullptr) return false;
+    const auto check = [&](bool given, uint32_t count, uint32_t expected, const char* what) {
+        if (!given || count == expected) return true;
+        add_error(context,
+                  "\"" + context.world->name(entity_of(entity)) + "\" has " +
+                      std::to_string(expected) + " " + what + ", and not " + std::to_string(count),
+                  "ask for the model again in every tick, because an entity can get another mesh");
+        return false;
+    };
+    return check(bones, bone_count, model->bone_count, "bones") &&
+           check(shapes, shape_count, model->shape_count, "blend shapes");
+}
+
+int32_t pose_read(kiln_context* context, kiln_entity entity, kiln_transform* bones,
+                  uint32_t bone_count, float* shapes, uint32_t shape_count) {
+    if (!usable(context)) return 0;
+    if (!fits(*context, entity, bones != nullptr, bone_count, shapes != nullptr, shape_count)) {
+        return 0;
+    }
+    context->poses->read(entity_of(entity), bones, shapes);
+    return 1;
+}
+
+int32_t pose_write(kiln_context* context, kiln_entity entity, const kiln_transform* bones,
+                   uint32_t bone_count, const float* shapes, uint32_t shape_count) {
+    if (!usable(context)) return 0;
+    if (!fits(*context, entity, bones != nullptr, bone_count, shapes != nullptr, shape_count)) {
+        return 0;
+    }
+    const kiln_model& model = *context->poses->model(entity_of(entity));
+    const auto finite = [](const auto& numbers) {
+        return std::all_of(std::begin(numbers), std::end(numbers),
+                           [](float number) { return std::isfinite(number); });
+    };
+    for (uint32_t i = 0; bones != nullptr && i < bone_count; ++i) {
+        const kiln_transform& bone = bones[i];
+        float length = 0.0f;
+        for (const float number : bone.rotation) length += number * number;
+        if (finite(bone.position) && finite(bone.rotation) && finite(bone.scale) &&
+            std::isfinite(length) && length > 0.0f) {
+            continue;
+        }
+        add_error(*context,
+                  "the bone \"" + std::string(model.bones[i].name) + "\" has no valid place",
+                  "all numbers must be finite, and the rotation cannot be 0");
+        return 0;
+    }
+    for (uint32_t i = 0; shapes != nullptr && i < shape_count; ++i) {
+        if (std::isfinite(shapes[i])) continue;
+        add_error(*context, "the weight of the blend shape \"" + std::string(model.shapes[i].name) +
+                                "\" is not a number");
+        return 0;
+    }
+    context->poses->write(entity_of(entity), bones, shapes);
+    return 1;
+}
+
 int32_t inbox_post(kiln_inbox* inbox, uint32_t kind, const void* data, size_t size) {
     if (inbox == nullptr || (data == nullptr && size > 0)) return 0;
     kiln_inbox::Message message{kind, {}};
@@ -256,7 +336,13 @@ void add_running_calls(kiln_core& core) {
     core.entities_with = context_entities_with;
     core.read = context_read;
     core.write = context_write;
+    core.world_transform = context_world_transform;
     core.post = inbox_post;
+}
+
+const kiln_pose& pose_calls() {
+    static const kiln_pose calls = {pose_model, pose_read, pose_write};
+    return calls;
 }
 
 RunningExtensions::RunningExtensions(std::shared_ptr<const Extensions> extensions, World& world,
@@ -271,6 +357,10 @@ RunningExtensions::RunningExtensions(std::shared_ptr<const Extensions> extension
         context.log = &log_;
         context.time.seed = seed;
     }
+}
+
+void RunningExtensions::set_poses(Poses* poses) {
+    for (const auto& context : contexts_) context->poses = poses;
 }
 
 RunningExtensions::~RunningExtensions() {

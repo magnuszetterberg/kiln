@@ -175,6 +175,12 @@ World::Pose World::pose(Entity entity) const {
     return alive(entity) ? slots_[entity.index].pose : nullptr;
 }
 
+const float* World::AnimatedShapes::find(const std::string& name) const {
+    const auto found = std::lower_bound(names->begin(), names->end(), name);
+    if (found == names->end() || *found != name) return nullptr;
+    return &weights[static_cast<size_t>(found - names->begin())];
+}
+
 void World::set_shapes(Entity entity, ShapeWeights shapes) {
     if (alive(entity)) slots_[entity.index].shapes = std::move(shapes);
 }

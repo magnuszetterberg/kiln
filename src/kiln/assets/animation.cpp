@@ -4,6 +4,7 @@
 #include <charconv>
 #include <cmath>
 #include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/type_ptr.hpp>
 #include <map>
 
 #include "kiln/core/json.h"
@@ -119,6 +120,35 @@ glm::mat4 BonePose::matrix() const {
     return glm::scale(glm::translate(glm::mat4(1.0f), position) * glm::mat4_cast(rotation), scale);
 }
 
+BonePose to_pose(const glm::mat4& matrix) {
+    BonePose pose;
+    pose.position = glm::vec3(matrix[3]);
+    glm::mat3 axes(matrix);
+    for (int i = 0; i < 3; ++i) {
+        pose.scale[i] = glm::length(axes[i]);
+        if (pose.scale[i] > 0.0f) axes[i] /= pose.scale[i];
+    }
+    if (glm::determinant(axes) < 0.0f) {
+        pose.scale.x = -pose.scale.x;
+        axes[0] = -axes[0];
+    }
+    pose.rotation = glm::normalize(glm::quat_cast(axes));
+    return pose;
+}
+
+kiln_transform to_transform(const BonePose& pose) {
+    const glm::quat& turn = pose.rotation;
+    return {{pose.position.x, pose.position.y, pose.position.z},
+            {turn.x, turn.y, turn.z, turn.w},
+            {pose.scale.x, pose.scale.y, pose.scale.z}};
+}
+
+BonePose to_pose(const kiln_transform& place) {
+    const auto& [x, y, z, w] = place.rotation;
+    return {glm::make_vec3(place.position), glm::normalize(glm::quat(w, x, y, z)),
+            glm::make_vec3(place.scale)};
+}
+
 int Skeleton::find(const std::string& name) const {
     for (size_t i = 0; i < bones.size(); ++i) {
         if (bones[i].name == name) return static_cast<int>(i);
@@ -162,11 +192,26 @@ std::vector<BonePose> sample(const Animation& animation, const Skeleton& skeleto
     return pose;
 }
 
-NumbersByName sample_shapes(const Animation& animation, const NumbersByName& rest, float time) {
-    NumbersByName weights = rest;
+std::vector<int> places_of_shapes(const Animation& animation,
+                                  const std::vector<std::string>& names) {
+    std::vector<int> places;
     for (const auto& [name, keys] : animation.shapes) {
-        const auto shape = weights.find(name);
-        if (shape != weights.end() && !keys.empty()) shape->second = value_at(keys, time);
+        const auto found = std::lower_bound(names.begin(), names.end(), name);
+        const bool exists = found != names.end() && *found == name;
+        places.push_back(exists ? static_cast<int>(found - names.begin()) : -1);
+    }
+    return places;
+}
+
+std::vector<float> sample_shapes(const Animation& animation, const std::vector<int>& places,
+                                 const std::vector<float>& rest, float time) {
+    std::vector<float> weights = rest;
+    size_t i = 0;
+    for (const auto& [name, keys] : animation.shapes) {
+        const int place = places[i++];
+        if (place >= 0 && !keys.empty()) {
+            weights[static_cast<size_t>(place)] = value_at(keys, time);
+        }
     }
     return weights;
 }

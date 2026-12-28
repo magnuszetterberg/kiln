@@ -63,6 +63,14 @@ typedef struct kiln_entry {
     kiln_value value;
 } kiln_entry;
 
+/* Where something is within something else: scaled first, then turned, and then moved. In meters,
+   with Y up. */
+typedef struct kiln_transform {
+    float position[3];
+    float rotation[4]; /* a quaternion: x, y, z, w */
+    float scale[3];
+} kiln_transform;
+
 /* What an extension consists of. */
 
 typedef struct kiln_setup kiln_setup;     /* only valid inside kiln_extension_main */
@@ -141,7 +149,7 @@ typedef void (*kiln_step)(void* state, kiln_context* context);
 
 /* What every extension needs. */
 
-#define KILN_CORE "core.draft/1"
+#define KILN_CORE "core.draft/2"
 
 typedef struct kiln_core {
     /* Inside kiln_extension_main. Kiln reports what is wrong with any of it. */
@@ -194,6 +202,11 @@ typedef struct kiln_core {
     int32_t (*write)(kiln_context* context, kiln_entity entity, const char* component,
                      const char* field, const kiln_value* value);
 
+    /* Where an entity is in the world, with everything that its parents do to it. Returns 0 if it
+       is gone. */
+    int32_t (*world_transform)(kiln_context* context, kiln_entity entity,
+                               kiln_transform* transform);
+
     /* On every thread. */
 
     /* Hands over a copy of any data, which receive() gets at the start of the next tick. The
@@ -202,9 +215,72 @@ typedef struct kiln_core {
     int32_t (*post)(kiln_inbox* inbox, uint32_t kind, const void* data, size_t size);
 } kiln_core;
 
+/* Bones and blend shapes. */
+
+#define KILN_POSE "pose.draft/1"
+
+typedef struct kiln_bone {
+    const char* name;
+    int32_t parent;      /* comes before its children. -1 if the bone hangs on the entity itself */
+    kiln_transform rest; /* in its parent */
+} kiln_bone;
+
+typedef struct kiln_shape {
+    const char* name;
+    float rest; /* its weight in the mesh file. 0 shows nothing of it, and 1 all of it */
+} kiln_shape;
+
+/* One object of a mesh file, such as the eyes of a character. */
+typedef struct kiln_part {
+    const char* name;
+    /* The box around it at rest, in the space of the entity. */
+    float low[3];
+    float high[3];
+    /* The bone that all of it follows, such as an eye. -1 without one, or if there are several. */
+    int32_t bone;
+    /* The blend shapes that it has, as places in the list of the model. */
+    const uint32_t* shapes;
+    uint32_t shape_count;
+} kiln_part;
+
+/* What can move in the mesh of an entity. */
+typedef struct kiln_model {
+    /* Another number means another model, so whatever was found out about it is no longer true.
+       Entities with the same mesh and rig have the same number. Never 0. */
+    uint64_t id;
+    const kiln_bone* bones;
+    uint32_t bone_count;
+    /* Each name is here once, and moves all parts that have it. */
+    const kiln_shape* shapes;
+    uint32_t shape_count;
+    const kiln_part* parts;
+    uint32_t part_count;
+} kiln_model;
+
 /*
- * Returns a group of functions, such as the kiln_core for KILN_CORE, or null if this Kiln does not
- * have it. The result stays valid, so it can be kept in a static variable.
+ * In every tick, the pose begins with what the animator does. Without an animator, it begins at
+ * rest, and with the blend_shapes of the mesh component. What an extension writes is seen in this
+ * tick only. So write in every tick, at KILN_AFTER_ANIMATION or later, and stop writing to let go.
+ *
+ * If several extensions write to the same entity, each reads what the one before has written.
+ */
+typedef struct kiln_pose {
+    /* Quick enough to call in every tick, apart from the first time, when it reads the mesh file.
+       Returns 0 if the entity is gone, or if nothing in its mesh can move. */
+    int32_t (*model)(kiln_context* context, kiln_entity entity, kiln_model* model);
+    /* The pose as it is now: each bone in its parent, and the weight of each blend shape. The
+       counts must be those of the model. Bones or shapes can be null to leave them out. Returns 0
+       in the same cases as model(). */
+    int32_t (*read)(kiln_context* context, kiln_entity entity, kiln_transform* bones,
+                    uint32_t bone_count, float* shapes, uint32_t shape_count);
+    int32_t (*write)(kiln_context* context, kiln_entity entity, const kiln_transform* bones,
+                     uint32_t bone_count, const float* shapes, uint32_t shape_count);
+} kiln_pose;
+
+/*
+ * Returns a group of functions, such as the kiln_core for KILN_CORE and the kiln_pose for
+ * KILN_POSE, or null if this Kiln does not have it. The result stays valid, so it can be kept in a
+ * static variable.
  */
 typedef const void* (*kiln_get)(kiln_setup* setup, const char* group);
 

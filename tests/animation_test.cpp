@@ -478,6 +478,22 @@ Shaped shaped(const kiln::Geometry& mesh, glm::vec3 at, const std::string& shape
     return {};
 }
 
+// The weights of a model at a time of an animation.
+kiln::NumbersByName shapes_at(const kiln::Model& model, const kiln::Animation& animation,
+                              float time) {
+    std::vector<std::string> names;
+    std::vector<float> rest;
+    for (const auto& [name, weight] : model.shapes()) {
+        names.push_back(name);
+        rest.push_back(weight);
+    }
+    const std::vector<float> weights =
+        kiln::sample_shapes(animation, kiln::places_of_shapes(animation, names), rest, time);
+    kiln::NumbersByName result;
+    for (size_t i = 0; i < names.size(); ++i) result[names[i]] = weights[i];
+    return result;
+}
+
 }  // namespace
 
 TEST_CASE("blend shapes and their weights are read from glTF") {
@@ -557,12 +573,11 @@ TEST_CASE("blend shapes and their weights are read from glTF") {
     REQUIRE(moving.value().animations.size() == 1);
     const kiln::Animation& talk = *moving.value().animations[0];
     CHECK(talk.length == 2.0f);
-    const kiln::NumbersByName rest = moving.value().shapes();
-    CHECK(kiln::sample_shapes(talk, rest, 0.0f) ==
+    CHECK(shapes_at(moving.value(), talk, 0.0f) ==
           kiln::NumbersByName{{"blink", 1.0f}, {"smile", 0.0f}});
-    CHECK(kiln::sample_shapes(talk, rest, 0.5f) ==
+    CHECK(shapes_at(moving.value(), talk, 0.5f) ==
           kiln::NumbersByName{{"blink", 0.75f}, {"smile", 0.5f}});
-    CHECK(kiln::sample_shapes(talk, rest, 2.0f) ==
+    CHECK(shapes_at(moving.value(), talk, 2.0f) ==
           kiln::NumbersByName{{"blink", 0.0f}, {"smile", 0.0f}});
 
     // A game plays them, together with an animation in a file of its own.
@@ -579,7 +594,9 @@ TEST_CASE("blend shapes and their weights are read from glTF") {
     const auto weight = [&](const char* entity, const char* shape) {
         const auto weights = simulation.world().shapes(simulation.world().find(entity));
         REQUIRE(weights != nullptr);
-        return weights->at(shape);
+        const float* const found = weights->find(shape);
+        REQUIRE(found != nullptr);
+        return *found;
     };
     for (int i = 0; i < 30; ++i) simulation.step(errors);
     CHECK(errors.empty());
@@ -686,6 +703,5 @@ Connections:  {
     check_near(smile.normal, {1, 0, 0});
     REQUIRE(model.animations.size() == 1);
     CHECK(model.animations[0]->length == doctest::Approx(2.0));
-    CHECK(kiln::sample_shapes(*model.animations[0], model.shapes(), 1.0f).at("smile") ==
-          doctest::Approx(0.5f));
+    CHECK(shapes_at(model, *model.animations[0], 1.0f).at("smile") == doctest::Approx(0.5f));
 }

@@ -15,7 +15,9 @@ Simulation::State::State(std::unique_ptr<World> new_world, const std::filesystem
       particles(*world),
       audio(root, settings.audio_groups),
       scripts(*world, physics, animations, particles, audio, input, extensions, root, seed),
-      ui(settings.width, settings.height, root) {}
+      ui(settings.width, settings.height, root) {
+    extensions.set_poses(&animations);
+}
 
 Simulation::Simulation(std::unique_ptr<World> world, const std::filesystem::path& root,
                        const ProjectSettings& settings, uint32_t seed, std::string scene)
@@ -78,6 +80,7 @@ void Simulation::step(Errors& errors) {
 
 void Simulation::run_extensions(int32_t place, Errors& errors) {
     state_->extensions.run_steps(place, errors);
+    state_->animations.apply_written();
     state_->scripts.send(state_->extensions.take_events(), errors);
 }
 

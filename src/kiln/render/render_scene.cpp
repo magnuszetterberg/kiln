@@ -51,21 +51,22 @@ private:
     bool has_sides_;
 };
 
-// The weight of each blend shape: at first what a script or the scene says, then the animation, and
-// then the mesh file. Null if all are 0.
+// The weight of each blend shape: at first what an extension, a script, or the scene says, then the
+// animation, and then the mesh file. Null if all are 0.
 RenderScene::Instance::ShapeWeights shape_weights(const BlendShapes& shapes,
                                                   const NumbersByName& chosen,
-                                                  const NumbersByName* animated) {
+                                                  const World::AnimatedShapes* animated) {
     if (shapes.moves.empty()) return nullptr;
     auto weights = std::make_shared<std::vector<float>>(shapes.rest);
+    const bool is_final = animated != nullptr && animated->is_final;
     for (size_t i = 0; i < shapes.names.size(); ++i) {
-        const NumbersByName* const sources[] = {&chosen, animated};
-        for (const NumbersByName* source : sources) {
-            if (source == nullptr) continue;
-            const auto found = source->find(shapes.names[i]);
-            if (found == source->end()) continue;
-            (*weights)[i] = found->second;
-            break;
+        const std::string& name = shapes.names[i];
+        const auto own = chosen.empty() || is_final ? chosen.end() : chosen.find(name);
+        if (own != chosen.end()) {
+            (*weights)[i] = own->second;
+        } else if (const float* const found =
+                       animated != nullptr ? animated->find(name) : nullptr) {
+            (*weights)[i] = *found;
         }
     }
     const bool at_rest =

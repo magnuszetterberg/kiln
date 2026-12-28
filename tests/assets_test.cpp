@@ -1535,9 +1535,17 @@ TEST_CASE("the weights of blend shapes come from the mesh component, the animati
         return found != nullptr ? *found : std::vector<float>();
     };
     CHECK(weights() == std::vector<float>{0.5f, 0.2f, 0.3f});
-    world->set_shapes(face, std::make_shared<kiln::NumbersByName>(
-                                kiln::NumbersByName{{"a", 0.7f}, {"b", 0.8f}, {"other", 1.0f}}));
+    const auto names = std::make_shared<const std::vector<std::string>>(
+        std::vector<std::string>{"a", "b", "other"});
+    const std::vector<float> animated = {0.7f, 0.8f, 1.0f};
+    world->set_shapes(face, std::make_shared<kiln::World::AnimatedShapes>(
+                                kiln::World::AnimatedShapes{names, animated, false}));
     CHECK(weights() == std::vector<float>{0.5f, 0.8f, 0.3f});
+    // An extension has the last word.
+    world->set_shapes(face, std::make_shared<kiln::World::AnimatedShapes>(
+                                kiln::World::AnimatedShapes{names, animated, true}));
+    CHECK(weights() == std::vector<float>{0.7f, 0.8f, 0.3f});
+    world->set_shapes(face, nullptr);
     // At rest, it is drawn like any mesh.
     world->get<kiln::Mesh>(face)->blend_shapes = {{"a", 0.0f}, {"b", 0.0f}, {"c", 0.0f}};
     CHECK(weights().empty());
