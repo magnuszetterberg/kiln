@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <package format="3">
   <name>kiln</name>
-  <version>0.7.0</version>
+  <version>0.7.1</version>
   <description>A 3D game engine and robot simulator that is operated through text files and one command</description>
   <maintainer email="todo@todo.todo">Kiln developers</maintainer>
   <license>MIT</license>
