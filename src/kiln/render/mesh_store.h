@@ -34,6 +34,12 @@ struct MeshRange {
     uint32_t id = 0;                // stays the same as long as the mesh is in use
 };
 
+// All vertices that a bone has a share in, before it moves them.
+struct BoneBounds {
+    uint32_t bind = 0;  // its place in a pose
+    Bounds bounds;
+};
+
 // The meshes on the GPU. If they are large, only the levels that the camera needs are there. The
 // vertices and triangles of a mesh are sorted from the simplest level to the best one, so that the
 // first part of them is always a complete mesh.
@@ -65,6 +71,8 @@ public:
     const std::vector<MeshRange>& ranges() const { return ranges_; }
     // Known before the update.
     const Bounds& bounds(size_t mesh) const { return entries_[shown_[mesh]].bounds; }
+    // Empty if no bones can move it.
+    const std::vector<BoneBounds>& bones(size_t mesh) const { return entries_[shown_[mesh]].bones; }
     uint32_t vertex_count(size_t mesh) const {
         return static_cast<uint32_t>(entries_[shown_[mesh]].mesh->vertices.size());
     }
@@ -112,6 +120,7 @@ private:
         std::shared_ptr<const Geometry> mesh;  // null if it is not used
         std::vector<MeshLevel> levels;         // without places
         Bounds bounds;
+        std::vector<BoneBounds> bones;
         uint32_t id = 0;
         uint32_t best = 0;  // the best level that is there, where 0 is the whole mesh
         bool is_there = false;

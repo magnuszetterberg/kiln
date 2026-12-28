@@ -363,6 +363,26 @@ bool matters_to(const std::vector<RenderScene::ProbeVolume>& volumes,
     });
 }
 
+// Around a mesh that bones or blend shapes move. Bones can carry it far away from where it is at
+// rest, such as a body that falls down stairs. Each vertex is somewhere between the places to which
+// its bones would bring it, so the box around those has it too.
+Bounds deformed_bounds(const RenderScene::Instance& instance, const Bounds& rest,
+                       const std::vector<BoneBounds>& bones) {
+    // Blend shapes move vertices before bones do, and nobody knows how far.
+    const bool has_shapes = instance.pose == nullptr || instance.shapes != nullptr;
+    const float more = has_shapes ? glm::length(rest.high - rest.low) * 0.5f : 0.0f;
+    if (instance.pose == nullptr || bones.empty()) return {rest.low - more, rest.high + more};
+    Bounds all{glm::vec3(INFINITY), glm::vec3(-INFINITY)};
+    for (const auto& [bind, box] : bones) {
+        // A file that has just changed can have more bones than the pose.
+        if (bind >= instance.pose->size()) continue;
+        const Bounds moved =
+            extent_of({box.low - more, box.high + more}, (*instance.pose)[bind], 0.0f).bounds;
+        all = {glm::min(all.low, moved.low), glm::max(all.high, moved.high)};
+    }
+    return all.low.x <= all.high.x ? all : rest;
+}
+
 // A sphere around a box.
 Sphere sphere_of(const Bounds& box) {
     return {(box.low + box.high) * 0.5f, glm::distance(box.low, box.high) * 0.5f};
@@ -1850,12 +1870,9 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         }
         Group& group = groups.back();
         ++group.draw.instanceCount;
-        Bounds bounds = mesh.bounds;
-        if (is_deformed(instance)) {
-            // An arm can reach outside the box that the mesh has at rest.
-            const float more = glm::length(bounds.high - bounds.low) * 0.5f;
-            bounds = {bounds.low - more, bounds.high + more};
-        }
+        const Bounds bounds = is_deformed(instance) ? deformed_bounds(instance, mesh.bounds,
+                                                                      meshes.bones(instance.mesh))
+                                                    : mesh.bounds;
         const Extent extent = extent_of(bounds, instance.world, material.reach);
         const uint32_t index =
             known.add({instance.world, world_before(instance.id, instance.world),

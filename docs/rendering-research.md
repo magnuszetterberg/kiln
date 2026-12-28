@@ -226,6 +226,7 @@ Against pictures that were drawn much larger and then made smaller, SSIM rises b
 * **Considered:** testing on the CPU, or in a compute shader that writes draw commands
 * **Chosen:** the CPU tests the sphere around every instance against the view of the camera and of every shadow map. Each view gets its own list of visible instances, which shares one vertex shader and one buffer with the others. Things smaller than half a pixel, or 1.5 texels of a shadow map, are left out
 * **Why:** the lists are needed on the CPU anyway to group the draws, and 6000 trees with 1000 triangles take 1.1 ms in the G-buffer and 0.7 ms in 4 shadow maps on a GTX 1080
+* **Animated meshes:** each bone has a box around the vertices that follow it. The sphere goes around those boxes after the bones have moved them, so a body that physics carries far away from its entity is still found. Before, the box at rest was made larger by half its diagonal, which was too small for such a body and too large for all others: the brawler now draws 20% fewer triangles
 * **Shadows:** a directional light has no near limit, because something outside the picture and close to the sun can still cast a shadow into it
 * **Limits:** with far more than 10,000 instances that move, a compute shader is the better choice
 

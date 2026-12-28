@@ -49,6 +49,22 @@ const std::vector<uint32_t>& indices_at(const Geometry& mesh, uint32_t level) {
     return level == 0 ? mesh.indices : mesh.levels[level - 1].indices;
 }
 
+std::vector<BoneBounds> bone_bounds(const Geometry& mesh) {
+    std::map<uint32_t, Bounds> boxes;
+    for (size_t i = 0; i < mesh.skin.size(); ++i) {
+        const glm::vec3 position = mesh.vertices[i].position;
+        for (int j = 0; j < 4; ++j) {
+            if (mesh.skin[i].weights[j] <= 0.0f) continue;
+            Bounds& box =
+                boxes.try_emplace(mesh.skin[i].binds[j], Bounds{position, position}).first->second;
+            box = {glm::min(box.low, position), glm::max(box.high, position)};
+        }
+    }
+    std::vector<BoneBounds> bones;
+    for (const auto& [bind, box] : boxes) bones.push_back({bind, box});
+    return bones;
+}
+
 }  // namespace
 
 std::optional<MeshStore::Block> MeshStore::Pool::take(uint64_t count) {
@@ -483,6 +499,7 @@ void MeshStore::set_meshes(const Meshes& meshes) {
             entry.bounds.low = glm::min(entry.bounds.low, vertex.position);
             entry.bounds.high = glm::max(entry.bounds.high, vertex.position);
         }
+        entry.bones = bone_bounds(*entry.mesh);
     });
 }
 

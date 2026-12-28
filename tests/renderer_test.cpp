@@ -1896,6 +1896,20 @@ TEST_CASE_FIXTURE(Fixture, "blend shapes move vertices before bones do") {
     CHECK(motion() == doctest::Approx(0.0).epsilon(0.0001));
 }
 
+TEST_CASE_FIXTURE(Fixture, "bones can carry a mesh far away from its entity") {
+    auto mesh = std::make_shared<kiln::Geometry>(kiln::make_builtin_mesh("cube"));
+    mesh->skin.resize(mesh->vertices.size());
+    for (kiln::VertexSkin& skin : mesh->skin) skin.binds.x = 1;
+    scene.meshes.push_back(mesh);
+    const auto cube = static_cast<uint32_t>(kiln::builtin_meshes().size());
+    const auto at = [](float x) { return glm::translate(glm::mat4(1.0f), {x, 0, 0}); };
+    // The entity is far to the left. Another bone, which moves nothing of it, is even farther away.
+    const auto pose =
+        std::make_shared<const std::vector<glm::mat4>>(std::vector<glm::mat4>{at(900), at(50)});
+    scene.instances = {{at(-50), cube, 0, true, 1, pose}};
+    CHECK(draw("depth").at(kCenter, kCenter, 0) == doctest::Approx(2.5).epsilon(0.001));
+}
+
 TEST_CASE_FIXTURE(Fixture, "blend shapes turn normals") {
     auto mesh = std::make_shared<kiln::Geometry>(kiln::make_builtin_mesh("plane"));
     kiln::BlendShapes& shapes = mesh->shapes;
