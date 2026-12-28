@@ -311,10 +311,10 @@ endforeach()
 
 # The renderer tests take the longest, so they are split. The last part takes all that are left.
 # Parts are small, because CI runs those of two compilers at once on a slow software driver.
-foreach(part RANGE 1 16)
-    math(EXPR first "(${part} - 1) * 8 + 1")
-    math(EXPR last "${part} * 8")
-    if(part EQUAL 16)
+foreach(part RANGE 1 34)
+    math(EXPR first "(${part} - 1) * 4 + 1")
+    math(EXPR last "${part} * 4")
+    if(part EQUAL 34)
         set(last 9999)
     endif()
     add_test(NAME renderer_${part}
