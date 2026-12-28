@@ -12,6 +12,8 @@
 
 namespace kiln {
 
+class Bodies;
+
 struct RayHit {
     Entity entity;
     glm::vec3 point{0.0f};
@@ -88,6 +90,10 @@ public:
     std::optional<VehicleState> vehicle(Entity entity);
     // Nothing if the entity has no working joint.
     std::optional<JointState> joint(Entity entity);
+
+    // Bodies and joints for extensions, which can also add some that are no entities. For
+    // everything above, those belong to the entity that they were added to.
+    Bodies& for_extensions();
 
 private:
     struct Impl;

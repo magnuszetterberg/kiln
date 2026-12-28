@@ -85,7 +85,7 @@ Kiln loads `.glb`, `.gltf`, `.fbx`, `.obj`, and `.stl` files. To make new models
 @windows@| `kiln_player.exe` | Becomes the program of an exported game. Keep it next to `kiln.exe` |
 | `docs/building-games.md` | How everything works |
 | `docs/reference.md` | Every component, command, file format, and script function |
-| `docs/extensions.md`, `include`, `tests/extensions` | How to add native libraries to Kiln, with four examples. Still experimental |
+| `docs/extensions.md`, `include`, `tests/extensions` | How to add native libraries to Kiln, with five examples. Still experimental |
 | `AGENTS.md`, `CLAUDE.md`, `.claude` | Instructions for the agent |
 | `LICENSE` | The license of Kiln |
 | `licenses.txt` | The same, and the licenses of the software inside Kiln |

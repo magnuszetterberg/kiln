@@ -36,6 +36,7 @@ void ValueStore::clear() {
     items_.clear();
     entries_.clear();
     entities_.clear();
+    hits_.clear();
 }
 
 std::string ValueStore::copy(const kiln_value& from, kiln_value& to, int depth) {

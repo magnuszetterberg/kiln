@@ -331,6 +331,189 @@ typedef struct kiln_audio {
     int32_t (*finish)(kiln_context* context, uint64_t sound);
 } kiln_audio;
 
+/* Bodies and joints. */
+
+#define KILN_PHYSICS "physics.draft/1"
+
+/* What a body is. Also what it touches, and what rays find, as a sum of several. */
+enum kiln_kind {
+    KILN_STILL = 1,  /* never moves, such as the ground */
+    KILN_DRIVEN = 2, /* only moves as the game says, such as a lift, and nothing can stop it */
+    KILN_LOOSE = 4,  /* is moved by physics */
+    KILN_SENSOR = 8, /* only notices what is there. Never together with another kind */
+    KILN_OWN = 16    /* only for touches: other bodies that were added to the same entity */
+};
+
+enum kiln_solid_shape {
+    KILN_BOX = 0,     /* with size */
+    KILN_BALL = 1,    /* with radius */
+    KILN_CAPSULE = 2, /* with radius and height, which is all of it, along its Y axis */
+    KILN_HULL = 3     /* the smallest shape without dents around points, which are at least 4 */
+};
+
+typedef struct kiln_solid {
+    int32_t shape; /* kiln_solid_shape */
+    float size[3];
+    float radius;
+    float height;
+    const float* points; /* x, y, z of each */
+    uint32_t point_count;
+} kiln_solid;
+
+/* Where a body is in the world, and how it moves. */
+typedef struct kiln_motion {
+    float position[3];
+    float rotation[4]; /* a quaternion: x, y, z, w */
+    float velocity[3]; /* of its center of mass, in meters per second */
+    float spin[3];     /* in radians per second around each axis of the world */
+} kiln_motion;
+
+/* What pushes a body: once, not over time. A force is this divided by the seconds of the tick. */
+typedef struct kiln_push {
+    float impulse[3]; /* at the center of mass, in newton seconds */
+    float spin[3];    /* in newton meter seconds around each axis of the world */
+} kiln_push;
+
+/* What can change about a body that an extension has added. */
+typedef struct kiln_handling {
+    int32_t absent;   /* takes it out of the world. It keeps its place, and its joints let go */
+    uint32_t touches; /* a sum of kiln_kind. Two bodies only touch if both of them say so */
+    float gravity;    /* 1 is normal */
+    float friction;
+    float bounce;         /* 0 to 1 */
+    float damping;        /* the share of its velocity that it loses in a second */
+    float spin_damping;   /* the same for its spin */
+    int32_t never_sleeps; /* otherwise, it stops being simulated when it has come to rest */
+} kiln_handling;
+
+typedef struct kiln_body {
+    /* Rays and collisions find this entity. When it is gone, the body is gone too. */
+    kiln_entity entity;
+    kiln_solid solid;
+    float mass;           /* in kilograms. With 0, it is KILN_DRIVEN: only write() moves it */
+    const float* center;  /* x, y, z of its center of mass, or null for the middle of the solid */
+    const float* inertia; /* how hard it is to turn around the x, y, and z of the body, in kg m2, or
+                             null for that of the solid */
+    kiln_motion motion;
+    kiln_handling handling;
+} kiln_body;
+
+/* What a joint allows, and how its muscles or motors move it. For each axis of the joint. */
+typedef struct kiln_drive {
+    /* How far b can turn from where the frames are the same, in radians from -pi to pi. X is the
+       twist, and Y and Z swing it to the sides. If low and high are the same, it cannot turn. */
+    float low[3];
+    float high[3];
+    /* It tries to turn b at this speed within a, in radians per second, with at most this strength
+       in newton meters. With a speed of 0, the strength is friction. */
+    float speed[3];
+    float strength[3];
+} kiln_drive;
+
+/* Holds a point of b to a point of a, so that it can only turn there. */
+typedef struct kiln_joint {
+    uint64_t a; /* 0 for the world */
+    uint64_t b;
+    /* The frame of the joint in each body: where it is, and how its axes are turned. */
+    float a_position[3];
+    float a_rotation[4];
+    float b_position[3];
+    float b_rotation[4];
+    int32_t touch; /* whether a and b can touch. Most overlap where they meet, so use 0 */
+    kiln_drive drive;
+} kiln_joint;
+
+/* Two bodies that touched in the last step of physics. All places where they do are one contact. */
+typedef struct kiln_contact {
+    uint64_t body;      /* the other one */
+    kiln_entity entity; /* that it belongs to */
+    float point[3];
+    float normal[3];   /* away from the other */
+    float impulse[3];  /* what the other did to this one in that step, with friction, in newton
+                          seconds. Also when both are at rest: then it carries the weight */
+    float velocity[3]; /* of the other at that point, just before */
+} kiln_contact;
+
+typedef struct kiln_hit {
+    uint64_t body;
+    kiln_entity entity;
+    float point[3];
+    float normal[3]; /* away from the body that was hit */
+    float distance;  /* how far it got. In overlap(), how deep it is inside */
+} kiln_hit;
+
+/* What to look for. Null means everything except for sensors. */
+typedef struct kiln_filter {
+    uint32_t kinds;             /* a sum of kiln_kind */
+    const kiln_entity* ignored; /* with all of their bodies */
+    uint32_t ignored_count;
+} kiln_filter;
+
+typedef struct kiln_body_facts {
+    kiln_entity entity;
+    int32_t kind;    /* kiln_kind */
+    float mass;      /* 0 if nothing can push it */
+    float center[3]; /* its center of mass in the world */
+} kiln_body_facts;
+
+/*
+ * Bodies have numbers, which are never 0 and never used again. There are two sorts:
+ *   - The body of an entity with a collider. Scenes and scripts decide what it is like, so change
+ *     its components for that. Here, it can be found, moved, pushed, and held with joints. A
+ *     kinematic one follows the transform of its entity, so it does not keep a velocity.
+ *   - Bodies that an extension adds to an entity, as many as it likes, such as those of its bones.
+ *     They have no picture. Read where they are after physics, and move something along.
+ *
+ * What is gone does nothing: functions for one thing return 0 then, and those for many skip it.
+ * Numbers that are not finite are mistakes, and fail, as with fail().
+ */
+typedef struct kiln_physics {
+    /* The body of an entity with a collider, or 0. The same for as long as it has one. */
+    uint64_t (*body)(kiln_context* context, kiln_entity entity);
+    /* Returns 0 if the entity is gone, or if there is no room for more bodies. */
+    uint64_t (*add_body)(kiln_context* context, const kiln_body* body);
+    /* Only for bodies that you have added. Joints of a removed body are gone too. */
+    int32_t (*remove_body)(kiln_context* context, uint64_t body);
+    int32_t (*handle)(kiln_context* context, uint64_t body, const kiln_handling* handling);
+
+    int32_t (*facts)(kiln_context* context, uint64_t body, kiln_body_facts* facts);
+    /* These are for many bodies at once, and return how many of them are there. */
+    uint32_t (*read)(kiln_context* context, const uint64_t* bodies, kiln_motion* motions,
+                     uint32_t count);
+    /* Puts bodies somewhere at once, without touching what is in between. Something KILN_DRIVEN
+       that should push others needs a velocity instead, with which it keeps moving. */
+    uint32_t (*write)(kiln_context* context, const uint64_t* bodies, const kiln_motion* motions,
+                      uint32_t count);
+    uint32_t (*push)(kiln_context* context, const uint64_t* bodies, const kiln_push* pushes,
+                     uint32_t count);
+
+    /* Returns its number, or 0 if a body is gone. At least one of them must be KILN_LOOSE. */
+    uint64_t (*add_joint)(kiln_context* context, const kiln_joint* joint);
+    int32_t (*remove_joint)(kiln_context* context, uint64_t joint);
+    /* Quick enough for every joint in every tick. Returns how many of them are there. */
+    uint32_t (*drive)(kiln_context* context, const uint64_t* joints, const kiln_drive* drives,
+                      uint32_t count);
+
+    /* Lets two bodies pass through each other, such as a hand and what it holds, or ends that. */
+    int32_t (*ignore)(kiln_context* context, uint64_t a, uint64_t b, int32_t ignored);
+    /* What a body touched in the last step of physics, hardest first, without sensors. */
+    void (*contacts)(kiln_context* context, uint64_t body, const kiln_contact** contacts,
+                     uint32_t* count);
+
+    /* The first body between two points. Returns 0 if there is none. */
+    int32_t (*ray)(kiln_context* context, const float from[3], const float to[3],
+                   const kiln_filter* filter, kiln_hit* hit);
+    /* The same for a solid that moves from its place by motion, without turning. What it already
+       touches only stops it if it moves further into that. */
+    int32_t (*sweep)(kiln_context* context, const kiln_solid* solid, const float position[3],
+                     const float rotation[4], const float motion[3], const kiln_filter* filter,
+                     kiln_hit* hit);
+    /* All bodies that a solid touches, deepest first. */
+    void (*overlap)(kiln_context* context, const kiln_solid* solid, const float position[3],
+                    const float rotation[4], const kiln_filter* filter, const kiln_hit** hits,
+                    uint32_t* count);
+} kiln_physics;
+
 /*
  * Returns a group of functions, such as the kiln_core for KILN_CORE and the kiln_pose for
  * KILN_POSE, or null if this Kiln does not have it. The result stays valid, so it can be kept in a

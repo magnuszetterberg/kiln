@@ -69,6 +69,7 @@ struct Extension {
     std::vector<Function> functions;
     std::vector<Event> events;
     std::vector<Step> steps;
+    bool uses_physics = false;
 };
 
 // The extensions of one project. Does not run anything of them yet, see RunningExtensions.

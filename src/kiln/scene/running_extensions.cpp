@@ -5,6 +5,7 @@
 #include <cmath>
 #include <iterator>
 #include <mutex>
+#include <span>
 #include <thread>
 #include <utility>
 
@@ -29,6 +30,7 @@ struct kiln_context {
     kiln::World* world = nullptr;
     kiln::Poses* poses = nullptr;
     kiln::Sounds* sounds = nullptr;
+    kiln::Bodies* bodies = nullptr;
     kiln::ExtensionEvents* events = nullptr;
     std::vector<std::string>* log = nullptr;
     kiln_time time{};
@@ -64,6 +66,18 @@ void add_error(kiln_context& context, std::string message, std::string hint = {}
 
 std::string text_of(const char* text) {
     return text != nullptr ? clean_utf8(text) : std::string();
+}
+
+template <typename Numbers>
+bool finite(const Numbers& numbers) {
+    return std::all_of(std::begin(numbers), std::end(numbers),
+                       [](float number) { return std::isfinite(number); });
+}
+// Whether a quaternion can be a rotation. It does not need to be normalized.
+bool is_turn(std::span<const float, 4> rotation) {
+    float length = 0.0f;
+    for (const float number : rotation) length += number * number;
+    return std::isfinite(length) && length > 0.0f;
 }
 
 Entity entity_of(kiln_entity entity) {
@@ -260,18 +274,9 @@ int32_t pose_write(kiln_context* context, kiln_entity entity, const kiln_transfo
         return 0;
     }
     const kiln_model& model = *context->poses->model(entity_of(entity));
-    const auto finite = [](const auto& numbers) {
-        return std::all_of(std::begin(numbers), std::end(numbers),
-                           [](float number) { return std::isfinite(number); });
-    };
     for (uint32_t i = 0; bones != nullptr && i < bone_count; ++i) {
         const kiln_transform& bone = bones[i];
-        float length = 0.0f;
-        for (const float number : bone.rotation) length += number * number;
-        if (finite(bone.position) && finite(bone.rotation) && finite(bone.scale) &&
-            std::isfinite(length) && length > 0.0f) {
-            continue;
-        }
+        if (finite(bone.position) && is_turn(bone.rotation) && finite(bone.scale)) continue;
         add_error(*context,
                   "the bone \"" + std::string(model.bones[i].name) + "\" has no valid place",
                   "all numbers must be finite, and the rotation cannot be 0");
@@ -327,6 +332,255 @@ int32_t audio_feed(kiln_context* context, uint64_t sound, const float* samples, 
 
 int32_t audio_finish(kiln_context* context, uint64_t sound) {
     return usable(context) && context->sounds->finish(sound) ? 1 : 0;
+}
+
+// Reports numbers that would break the simulation for everything else in the game.
+bool accept(kiln_context& context, bool good, const char* what, const char* hint) {
+    if (!good) add_error(context, what, hint);
+    return good;
+}
+constexpr const char* kFinite = "all numbers must be finite, and a rotation cannot be 0";
+
+bool check(kiln_context& context, const kiln_solid& solid) {
+    const auto positive = [](std::initializer_list<float> numbers) {
+        return finite(numbers) &&
+               std::all_of(numbers.begin(), numbers.end(), [](float n) { return n > 0.0f; });
+    };
+    bool good = false;
+    switch (solid.shape) {
+        case KILN_BOX:
+            good = positive({solid.size[0], solid.size[1], solid.size[2]});
+            break;
+        case KILN_BALL:
+            good = positive({solid.radius});
+            break;
+        case KILN_CAPSULE:
+            good = positive({solid.radius, solid.height});
+            break;
+        case KILN_HULL:
+            good = solid.points != nullptr && solid.point_count >= 4 &&
+                   finite(std::span(solid.points, size_t{solid.point_count} * 3));
+            break;
+        default:
+            break;
+    }
+    return accept(context, good, "a solid has no valid shape",
+                  "use a kiln_solid_shape, with a size above 0, or with at least 4 points");
+}
+bool check(kiln_context& context, const kiln_motion& motion) {
+    return accept(context,
+                  finite(motion.position) && is_turn(motion.rotation) && finite(motion.velocity) &&
+                      finite(motion.spin),
+                  "the motion of a body is not valid", kFinite);
+}
+bool check(kiln_context& context, const kiln_handling& handling) {
+    const float numbers[] = {handling.friction, handling.bounce, handling.damping,
+                             handling.spin_damping};
+    return accept(context,
+                  std::isfinite(handling.gravity) && finite(numbers) &&
+                      std::all_of(std::begin(numbers), std::end(numbers),
+                                  [](float number) { return number >= 0.0f; }),
+                  "the handling of a body is not valid",
+                  "friction, bounce, and damping must be 0 or more, and all must be finite");
+}
+bool check(kiln_context& context, const kiln_drive& drive) {
+    return accept(
+        context,
+        finite(drive.low) && finite(drive.high) && finite(drive.speed) && finite(drive.strength),
+        "the drive of a joint is not valid", "all numbers must be finite");
+}
+bool check(kiln_context& context, const kiln_push& push) {
+    return accept(context, finite(push.impulse) && finite(push.spin), "a push is not valid",
+                  "all numbers must be finite");
+}
+
+glm::vec3 vector_of(const float* numbers) {
+    return {numbers[0], numbers[1], numbers[2]};
+}
+glm::quat turn_of(const float* numbers) {
+    return glm::normalize(glm::quat(numbers[3], numbers[0], numbers[1], numbers[2]));
+}
+
+uint64_t physics_body(kiln_context* context, kiln_entity entity) {
+    return usable(context) ? context->bodies->body(entity_of(entity)) : 0;
+}
+
+uint64_t answer_number(kiln_context& context, const Result<uint64_t>& result) {
+    if (result.ok()) return result.value();
+    add_error(context, result.error().message, result.error().hint);
+    return 0;
+}
+
+uint64_t physics_add_body(kiln_context* context, const kiln_body* body) {
+    if (!usable(context) || body == nullptr) return 0;
+    const auto above_zero = [](const float* numbers) {
+        return numbers == nullptr || (numbers[0] > 0.0f && numbers[1] > 0.0f && numbers[2] > 0.0f);
+    };
+    const bool good = std::isfinite(body->mass) && body->mass >= 0.0f &&
+                      (body->center == nullptr || finite(std::span(body->center, 3))) &&
+                      (body->inertia == nullptr || finite(std::span(body->inertia, 3))) &&
+                      above_zero(body->inertia);
+    if (!check(*context, body->solid) || !check(*context, body->motion) ||
+        !check(*context, body->handling) ||
+        !accept(*context, good, "the mass of a body is not valid",
+                "the mass must be 0 or more, inertia above 0, and all must be finite")) {
+        return 0;
+    }
+    return answer_number(*context, context->bodies->add_body(*body));
+}
+
+int32_t physics_remove_body(kiln_context* context, uint64_t body) {
+    return usable(context) && context->bodies->remove_body(body) ? 1 : 0;
+}
+
+int32_t physics_handle(kiln_context* context, uint64_t body, const kiln_handling* handling) {
+    if (!usable(context) || handling == nullptr || !check(*context, *handling)) return 0;
+    return context->bodies->handle(body, *handling) ? 1 : 0;
+}
+
+int32_t physics_facts(kiln_context* context, uint64_t body, kiln_body_facts* facts) {
+    return usable(context) && facts != nullptr && context->bodies->facts(body, *facts) ? 1 : 0;
+}
+
+uint32_t physics_read(kiln_context* context, const uint64_t* bodies, kiln_motion* motions,
+                      uint32_t count) {
+    if (!usable(context) || bodies == nullptr || motions == nullptr) return 0;
+    uint32_t there = 0;
+    for (uint32_t i = 0; i < count; ++i) {
+        if (context->bodies->read(bodies[i], motions[i])) ++there;
+    }
+    return there;
+}
+
+// Does something with each of many bodies or joints, or with none if any of it is not valid.
+template <typename Item, typename Act>
+uint32_t for_many(kiln_context* context, const uint64_t* numbers, const Item* items, uint32_t count,
+                  Act&& act) {
+    if (!usable(context) || numbers == nullptr || items == nullptr) return 0;
+    for (uint32_t i = 0; i < count; ++i) {
+        if (!check(*context, items[i])) return 0;
+    }
+    uint32_t there = 0;
+    for (uint32_t i = 0; i < count; ++i) {
+        if (act(numbers[i], items[i])) ++there;
+    }
+    return there;
+}
+
+uint32_t physics_write(kiln_context* context, const uint64_t* bodies, const kiln_motion* motions,
+                       uint32_t count) {
+    return for_many(context, bodies, motions, count, [&](uint64_t body, const kiln_motion& motion) {
+        return context->bodies->write(body, motion);
+    });
+}
+
+uint32_t physics_push(kiln_context* context, const uint64_t* bodies, const kiln_push* pushes,
+                      uint32_t count) {
+    return for_many(context, bodies, pushes, count, [&](uint64_t body, const kiln_push& push) {
+        return context->bodies->push(body, push);
+    });
+}
+
+uint64_t physics_add_joint(kiln_context* context, const kiln_joint* joint) {
+    if (!usable(context) || joint == nullptr || !check(*context, joint->drive)) return 0;
+    if (!accept(*context,
+                finite(joint->a_position) && is_turn(joint->a_rotation) &&
+                    finite(joint->b_position) && is_turn(joint->b_rotation),
+                "a joint has no valid place", kFinite)) {
+        return 0;
+    }
+    return answer_number(*context, context->bodies->add_joint(*joint));
+}
+
+int32_t physics_remove_joint(kiln_context* context, uint64_t joint) {
+    return usable(context) && context->bodies->remove_joint(joint) ? 1 : 0;
+}
+
+uint32_t physics_drive(kiln_context* context, const uint64_t* joints, const kiln_drive* drives,
+                       uint32_t count) {
+    return for_many(context, joints, drives, count, [&](uint64_t joint, const kiln_drive& drive) {
+        return context->bodies->drive(joint, drive);
+    });
+}
+
+int32_t physics_ignore(kiln_context* context, uint64_t a, uint64_t b, int32_t ignored) {
+    return usable(context) && context->bodies->ignore(a, b, ignored != 0) ? 1 : 0;
+}
+
+void physics_contacts(kiln_context* context, uint64_t body, const kiln_contact** contacts,
+                      uint32_t* count) {
+    if (contacts == nullptr || count == nullptr) return;
+    *contacts = nullptr;
+    *count = 0;
+    if (!usable(context)) return;
+    const std::vector<kiln_contact>& found = context->bodies->contacts(body);
+    *contacts = found.data();
+    *count = static_cast<uint32_t>(found.size());
+}
+
+// Whether a filter can be read.
+bool check(kiln_context& context, const kiln_filter* filter) {
+    return accept(
+        context, filter == nullptr || filter->ignored != nullptr || filter->ignored_count == 0,
+        "a filter ignores entities, but has none", "set ignored, or an ignored_count of 0");
+}
+
+int32_t physics_ray(kiln_context* context, const float from[3], const float to[3],
+                    const kiln_filter* filter, kiln_hit* hit) {
+    if (!usable(context) || from == nullptr || to == nullptr || hit == nullptr) return 0;
+    if (!check(*context, filter) ||
+        !accept(*context, finite(std::span(from, 3)) && finite(std::span(to, 3)),
+                "a ray is not valid", "all numbers must be finite")) {
+        return 0;
+    }
+    return context->bodies->ray(vector_of(from), vector_of(to), filter, *hit) ? 1 : 0;
+}
+
+bool check_place(kiln_context& context, const kiln_solid& solid, const float* position,
+                 const float* rotation, const kiln_filter* filter) {
+    return check(context, solid) && check(context, filter) &&
+           accept(context,
+                  finite(std::span(position, 3)) && is_turn(std::span<const float, 4>(rotation, 4)),
+                  "a solid has no valid place", kFinite);
+}
+
+int32_t physics_sweep(kiln_context* context, const kiln_solid* solid, const float position[3],
+                      const float rotation[4], const float motion[3], const kiln_filter* filter,
+                      kiln_hit* hit) {
+    if (!usable(context) || solid == nullptr || position == nullptr || rotation == nullptr ||
+        motion == nullptr || hit == nullptr ||
+        !check_place(*context, *solid, position, rotation, filter) ||
+        !accept(*context, finite(std::span(motion, 3)), "a sweep is not valid",
+                "all numbers must be finite")) {
+        return 0;
+    }
+    const Result<bool> result = context->bodies->sweep(
+        *solid, vector_of(position), turn_of(rotation), vector_of(motion), filter, *hit);
+    if (result.ok()) return result.value() ? 1 : 0;
+    add_error(*context, result.error().message, result.error().hint);
+    return 0;
+}
+
+void physics_overlap(kiln_context* context, const kiln_solid* solid, const float position[3],
+                     const float rotation[4], const kiln_filter* filter, const kiln_hit** hits,
+                     uint32_t* count) {
+    if (hits == nullptr || count == nullptr) return;
+    *hits = nullptr;
+    *count = 0;
+    if (!usable(context) || solid == nullptr || position == nullptr || rotation == nullptr ||
+        !check_place(*context, *solid, position, rotation, filter)) {
+        return;
+    }
+    Result<std::vector<kiln_hit>> result =
+        context->bodies->overlap(*solid, vector_of(position), turn_of(rotation), filter);
+    if (!result.ok()) {
+        add_error(*context, result.error().message, result.error().hint);
+        return;
+    }
+    std::vector<kiln_hit>& kept = context->values.hits();
+    kept = std::move(result.value());
+    *hits = kept.data();
+    *count = static_cast<uint32_t>(kept.size());
 }
 
 int32_t inbox_post(kiln_inbox* inbox, uint32_t kind, const void* data, size_t size) {
@@ -394,6 +648,15 @@ const kiln_audio& audio_calls() {
     return calls;
 }
 
+const kiln_physics& physics_calls() {
+    static const kiln_physics calls = {
+        physics_body,      physics_add_body,     physics_remove_body, physics_handle,
+        physics_facts,     physics_read,         physics_write,       physics_push,
+        physics_add_joint, physics_remove_joint, physics_drive,       physics_ignore,
+        physics_contacts,  physics_ray,          physics_sweep,       physics_overlap};
+    return calls;
+}
+
 RunningExtensions::RunningExtensions(std::shared_ptr<const Extensions> extensions, World& world,
                                      uint32_t seed)
     : extensions_(std::move(extensions)) {
@@ -408,10 +671,12 @@ RunningExtensions::RunningExtensions(std::shared_ptr<const Extensions> extension
     }
 }
 
-void RunningExtensions::connect(Poses& poses, Sounds& sounds) {
+void RunningExtensions::connect(Poses& poses, Sounds& sounds, Bodies& bodies) {
     for (const auto& context : contexts_) {
         context->poses = &poses;
         context->sounds = &sounds;
+        context->bodies = &bodies;
+        if (context->extension->uses_physics) bodies.watch_contacts();
     }
 }
 

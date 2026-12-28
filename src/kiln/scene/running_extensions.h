@@ -2,6 +2,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <glm/glm.hpp>
+#include <glm/gtc/quaternion.hpp>
 #include <memory>
 #include <string>
 #include <vector>
@@ -58,6 +60,39 @@ public:
                                     uint32_t channels) = 0;
 };
 
+// The bodies and joints of a game. Physics has them. Bodies and joints are known by their numbers.
+// False, 0, and nothing mean that something is gone. All numbers must be finite.
+class Bodies {
+public:
+    virtual ~Bodies() = default;
+
+    // Without this, there are no contacts, which saves time.
+    virtual void watch_contacts() = 0;
+
+    virtual uint64_t body(Entity entity) = 0;
+    virtual Result<uint64_t> add_body(const kiln_body& body) = 0;
+    virtual bool remove_body(uint64_t body) = 0;
+    virtual bool handle(uint64_t body, const kiln_handling& handling) = 0;
+    virtual bool facts(uint64_t body, kiln_body_facts& facts) = 0;
+    virtual bool read(uint64_t body, kiln_motion& motion) = 0;
+    virtual bool write(uint64_t body, const kiln_motion& motion) = 0;
+    virtual bool push(uint64_t body, const kiln_push& push) = 0;
+
+    virtual Result<uint64_t> add_joint(const kiln_joint& joint) = 0;
+    virtual bool remove_joint(uint64_t joint) = 0;
+    virtual bool drive(uint64_t joint, const kiln_drive& drive) = 0;
+
+    virtual bool ignore(uint64_t a, uint64_t b, bool ignored) = 0;
+    // Valid until the next step.
+    virtual const std::vector<kiln_contact>& contacts(uint64_t body) = 0;
+    virtual bool ray(glm::vec3 from, glm::vec3 to, const kiln_filter* filter, kiln_hit& hit) = 0;
+    virtual Result<bool> sweep(const kiln_solid& solid, glm::vec3 position, glm::quat rotation,
+                               glm::vec3 motion, const kiln_filter* filter, kiln_hit& hit) = 0;
+    virtual Result<std::vector<kiln_hit>> overlap(const kiln_solid& solid, glm::vec3 position,
+                                                  glm::quat rotation,
+                                                  const kiln_filter* filter) = 0;
+};
+
 // The extensions of a game that runs. Each has its own state, which begins at the first tick and
 // ends with this object.
 class RunningExtensions {
@@ -65,7 +100,7 @@ public:
     // Without extensions, it does nothing. The world must outlive this object.
     RunningExtensions(std::shared_ptr<const Extensions> extensions, World& world, uint32_t seed);
     // Must be called before the first tick.
-    void connect(Poses& poses, Sounds& sounds);
+    void connect(Poses& poses, Sounds& sounds, Bodies& bodies);
     ~RunningExtensions();
 
     RunningExtensions(const RunningExtensions&) = delete;
@@ -104,5 +139,6 @@ private:
 void add_running_calls(kiln_core& core);
 const kiln_pose& pose_calls();
 const kiln_audio& audio_calls();
+const kiln_physics& physics_calls();
 
 }  // namespace kiln

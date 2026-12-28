@@ -24,7 +24,7 @@ First results from Windows, at commit 1a1ff23: Windows 11, Visual C++ 14.44 (Bui
 | `kiln benchmark` | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
 | Gamepads in the window | builds, but not tried with a real gamepad | unverified on Windows |
 | Depth of field, motion blur, film looks, light shafts, mirrors, cuts, and pictures with bars | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
-| Extensions: components, functions, events, steps, threads, poses, and sounds of native libraries | passes (GCC 13, Clang 18), also with an extension in Rust | unverified |
+| Extensions: components, functions, events, steps, threads, poses, sounds, bodies, and joints of native libraries | passes (GCC 13, Clang 18), also with an extension in Rust | unverified |
 | Slow motion | passes (GCC 13, Clang 18) | passes (MSVC 14.44) |
 | `kiln run --film` | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
 | `scripts/package`: the archive for people who make games | passes on a bare Ubuntu 24.04 (GCC 13; llvmpipe) | unverified on Windows |

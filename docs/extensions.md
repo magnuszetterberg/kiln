@@ -2,7 +2,7 @@
 
 An extension is a native library that adds something to Kiln: components, Lua functions, events, and code that runs in every tick. It can be written in C, C++, Rust, or anything else that can make a library with C functions. Typical ones connect a game to a network, move faces and bodies, or bring in a library that already exists.
 
-**This is experimental.** The interface may change with every release of Kiln until the first real extensions have shown what is missing. What exists today is the *core*, which every extension needs, [*pose*](#move-bones-and-blend-shapes), for bones and blend shapes, and [*audio*](#listen-and-play-sounds), for what is heard. [Later groups](#later-groups) lists what comes next.
+**This is experimental.** The interface may change with every release of Kiln until the first real extensions have shown what is missing. What exists today is the *core*, which every extension needs, [*pose*](#move-bones-and-blend-shapes), for bones and blend shapes, [*audio*](#listen-and-play-sounds), for what is heard, and [*physics*](#bodies-and-joints), for bodies and joints. [Later groups](#later-groups) lists what comes next.
 
 * [Use an extension](#use-an-extension) is for people who make games
 * [Write an extension](#write-an-extension) is for people who add something to Kiln
@@ -44,12 +44,13 @@ end
 
 All you need is [include/kiln/extension.h](../include/kiln/extension.h). Nothing is linked: Kiln passes its functions to the extension.
 
-Four small examples are also the tests of the interface:
+Five small examples are also the tests of the interface:
 
 * [meter.c](../tests/extensions/meter.c) tells a script when its entity gets above a height. It shows components, settings, steps, and events
 * [echo.cpp](../tests/extensions/echo.cpp) repeats what it hears from a thread of its own. It shows how anything that waits, such as a network connection, talks to a game
 * [sway.c](../tests/extensions/sway.c) sways a head and a blend shape on top of any animation. It shows how to read and change a pose
 * [parrot.c](../tests/extensions/parrot.c) repeats what another entity plays, in a higher voice. It shows how to listen, and how to play a sound of its own
+* [dangle.c](../tests/extensions/dangle.c) lets a chain of bones hang and swing, such as a tail. It shows how to add bodies and joints, and how bones follow them
 
 ### Build it
 
@@ -192,6 +193,61 @@ audio->feed(context, self->sound, samples, count);
 
 Sounds always play at full speed, also in slow motion. So use `position` to know where a sound is, and not the time of the game.
 
+### Bodies and joints
+
+The group `KILN_PHYSICS` is for everything that moves by physics:
+
+| Function | What it does |
+|---|---|
+| `body` | The body of an entity with a collider |
+| `add_body`, `remove_body` | Bodies that the extension adds to an entity |
+| `handle` | Changes one of those: what it touches, gravity, friction, damping, and whether it is in the world at all |
+| `facts` | Whose body it is, whether it can move, its mass, and its center of mass |
+| `read`, `write` | Where bodies are, and how they move. For many at once |
+| `push` | Pushes and spins many bodies at once |
+| `add_joint`, `remove_joint` | Holds two bodies together at a point, or one to the world |
+| `drive` | Changes how far joints turn, and how hard they try to. For many at once |
+| `ignore` | Lets two bodies pass through each other |
+| `contacts` | What a body touched, and how hard each of them pushed it |
+| `ray`, `sweep`, `overlap` | What is on a line, in the way of a solid, or inside of it |
+
+To push what the game already has, ask for the body of an entity:
+
+```c
+const uint64_t boat = physics->body(context, entity);
+const kiln_push wind = {{force * (float)time.dt, 0, 0}, {0, 0, 0}};
+physics->push(context, &boat, &wind, 1);
+```
+
+**Bodies of your own** are for things that consist of many parts, such as the limbs of a character or the links of a rope. They belong to one entity, so a game does not notice how many there are: rays, `physics.overlap`, and `on_collision` in scripts find the entity. When it is gone, they are gone too.
+
+```c
+kiln_body body = {0};
+body.entity = entity;
+body.solid.shape = KILN_CAPSULE;
+body.solid.radius = 0.06f;
+body.solid.height = 0.4f;
+body.mass = 3.0f;
+body.motion.rotation[3] = 1.0f;
+body.handling.touches = KILN_STILL | KILN_DRIVEN | KILN_LOOSE;
+body.handling.gravity = 1.0f;
+body.handling.friction = 0.6f;
+arm = physics->add_body(context, &body);
+```
+
+A body has no picture. Read where it is at `KILN_AFTER_PHYSICS`, and move a bone there with `KILN_POSE`. [dangle.c](../tests/extensions/dangle.c) does all of this for a chain of bones.
+
+**Joints** are one kind that can be made into most others. Each of the three axes has two limits. An axis whose limits are the same is locked, so with two locked axes, it is a hinge. Each axis also has a speed and a strength. That is a motor, or a muscle, if the speed is computed from how far it still has to go. With a speed of 0, the strength is friction. Both can change in every tick, without making the joint again.
+
+* **When to do it:** what is changed before physics counts in the same tick. `KILN_AFTER_ANIMATION` is the last chance, and the pose of the animation is there already
+* **Contacts are real**, and not estimated: the sum of what a standing foot gets in one second is the weight on it. Only something so fast that it was stopped on its way is computed from its speed and mass
+* **Contacts are of the last step.** What sleeps has none, so set `never_sleeps` for what should always feel. That keeps what touches it awake too
+* **What touches what:** two bodies must both want it. Those of one entity only touch each other with `KILN_OWN`, and never the collider of that entity. Two bodies with a joint do not touch, unless it says `touch`
+* **To walk along walls**, `sweep` a capsule, move it as far as it got, take the part into the wall out of the rest, and do it again. What it only touches does not stop it
+* **For something that is moved from outside**, such as a tracked hand, use a mass of 0, and `write` it with the speed that brings it to its goal in the next tick. It then pushes others as it should
+* A script or a scene decides what the body of an entity is like. When that changes, its joints hold on to the new one
+* Bodies of extensions do not float in water yet
+
 ### The life of a game
 
 1. `start` is called in the first tick, and returns the state of the extension. Every later call gets it
@@ -251,13 +307,12 @@ What comes from outside, such as a network, cannot be the same every time. Becau
 
 ## Later groups
 
-The core must stay small enough for every extension to need it. The rest comes in groups that an extension asks for by name, such as `get(setup, KILN_POSE)`. `pose` and `audio` are the first. These may follow, in the order that extensions need them:
+The core must stay small enough for every extension to need it. The rest comes in groups that an extension asks for by name, such as `get(setup, KILN_POSE)`. `pose`, `audio`, and `physics` are the first. These may follow, in the order that extensions need them:
 
 | Group | What for | What Kiln itself still lacks |
 |---|---|---|
 | `world` | Create and remove entities, and read and write many values at once | |
 | `mesh` | Read the vertices of a model, and which bones move them, to fit a body or a jaw to it | |
-| `physics` | Bodies, joints, forces, contacts, rays, and overlaps | Joints with three axes, limits and friction that change, the impulse of lasting contacts, and layers |
 | `follow` | Move an entity smoothly along places with times from outside | |
 | `draw` | Points, lines, meshes, and images that change all the time | |
 | `view` | The picture of a camera | |
@@ -281,6 +336,10 @@ A new function must be useful for at least two quite different extensions. Nothi
 | The version is part of the name, and a version never changes | `core/2` can exist next to `core/1`, so old extensions keep working. [Our Machinery](https://ruby0x1.github.io/machinery_blog_archive/post/api-versioning) also gives each interface its own version, and only accepts an exact match while it is unstable. So it is `core.draft/2` for now, and every change makes that number higher |
 | Extensions listen to the game, and not to the speakers | A game must do the same with and without speakers, and in every run. It also makes reading ahead possible |
 | `feed` only works on the thread of the game | Sound from outside then comes through the inbox like everything else, so there is one place to record it |
+| Bodies of an extension belong to an entity, and are none themselves | Scripts, collisions, and rays see one character, and not 15 loose parts. Entities stay what scenes and scripts have made |
+| One joint with three axes, limits, speeds, and strengths | It covers hinges, balls, friction, motors, and muscles, and changing it costs nothing. That is how [Jolt](https://github.com/jrouwe/JoltPhysics) and other engines build them too |
+| Contacts tell the impulse that was really applied | An estimate only fits two bodies that hit each other. It is wrong for what stands, leans, or is stacked |
+| Functions for many bodies at once | A crowd has hundreds of them, and all change in every tick |
 | Handles and copies, no pointers into Kiln | Kiln can move its data at any time, and an extension cannot break it by accident |
 | No state in static variables | Restarts, tests, and several games in one program just work |
 | One inbox, emptied at the start of a tick | Data from outside enters [in one place](https://root-11.github.io/intro-book/trunk/35_boundary_is_the_queue.html), so a run can be repeated. CLAP also marks each function with the thread it is for |
@@ -292,6 +351,6 @@ A new function must be useful for at least two quite different extensions. Nothi
 
 ### Where the code is
 
-`scene/extensions.cpp` loads libraries and checks what they describe. `Extensions` belongs to `ProjectSettings`, and never to the program, so that one project does not see the extensions of another. `scene/running_extensions.cpp` has the state of one game, and `Simulation` owns it. Values are converted in `scene/extension_values.cpp`, and for Lua in `sim/scripts.cpp`. `Animations` in `sim` has the poses.
+`scene/extensions.cpp` loads libraries and checks what they describe. `Extensions` belongs to `ProjectSettings`, and never to the program, so that one project does not see the extensions of another. `scene/running_extensions.cpp` has the state of one game, and `Simulation` owns it. Values are converted in `scene/extension_values.cpp`, and for Lua in `sim/scripts.cpp`. `Animations` in `sim` has the poses. The bodies and joints are in `sim/physics_extensions.cpp`.
 
-To change the interface: change `extension.h`, make the number of the group higher, such as the one in `KILN_CORE`, and add a test to `tests/extension_test.cpp`. Once a version has no `draft` in its name, it must not change any more, only get a successor.
+To change the interface: change `extension.h`, make the number of the group higher, such as the one in `KILN_CORE`, and add a test to `tests/extension_test.cpp`, or to `tests/extension_physics_test.cpp`. Once a version has no `draft` in its name, it must not change any more, only get a successor.

@@ -19,6 +19,7 @@ public:
     kiln_value* items(size_t count);
     kiln_entry* entries(size_t count);
     std::vector<kiln_entity>& entities() { return entities_.emplace_back(); }
+    std::vector<kiln_hit>& hits() { return hits_.emplace_back(); }
 
     // Copies a value with all that is in it. Returns what is wrong with it, or an empty string.
     std::string copy(const kiln_value& from, kiln_value& to, int depth = 0);
@@ -32,6 +33,7 @@ private:
     std::deque<std::vector<kiln_value>> items_;
     std::deque<std::vector<kiln_entry>> entries_;
     std::deque<std::vector<kiln_entity>> entities_;
+    std::deque<std::vector<kiln_hit>> hits_;
 };
 
 // Reads a value that ValueStore::copy has accepted. For component fields, so without entities.

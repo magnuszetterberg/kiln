@@ -209,6 +209,7 @@ add_library(kiln STATIC
     src/kiln/sim/lua_vec3.cpp
     src/kiln/sim/particles.cpp
     src/kiln/sim/physics.cpp
+    src/kiln/sim/physics_extensions.cpp
     src/kiln/sim/scripts.cpp
     src/kiln/sim/simulation.cpp
     src/kiln/sim/waters.cpp
@@ -268,6 +269,7 @@ add_executable(kiln_tests
     tests/cli_test.cpp
     tests/custom_shader_test.cpp
     tests/debug_overlay_test.cpp
+    tests/extension_physics_test.cpp
     tests/extension_test.cpp
     tests/gpu_device_test.cpp
     tests/light_grid_test.cpp
@@ -288,7 +290,8 @@ set(KILN_EXTENSION_LANGUAGE_meter c)
 set(KILN_EXTENSION_LANGUAGE_echo cpp)
 set(KILN_EXTENSION_LANGUAGE_sway c)
 set(KILN_EXTENSION_LANGUAGE_parrot c)
-foreach(name meter echo sway parrot)
+set(KILN_EXTENSION_LANGUAGE_dangle c)
+foreach(name meter echo sway parrot dangle)
     add_library(extension_${name} MODULE tests/extensions/${name}.${KILN_EXTENSION_LANGUAGE_${name}})
     set_target_properties(extension_${name} PROPERTIES PREFIX "" OUTPUT_NAME ${name}
         C_VISIBILITY_PRESET hidden CXX_VISIBILITY_PRESET hidden
@@ -306,7 +309,7 @@ target_compile_definitions(kiln_tests PRIVATE
     KILN_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data"
     KILN_TEST_GAMES="${CMAKE_CURRENT_SOURCE_DIR}/games")
 # One ctest entry per file, so they run in parallel.
-foreach(name animation assets audio benchmark cli debug_overlay extension gpu_device light_grid mesh_store ros scene session showcase simulation texture_store ui)
+foreach(name animation assets audio benchmark cli debug_overlay extension extension_physics gpu_device light_grid mesh_store ros scene session showcase simulation texture_store ui)
     add_test(NAME ${name} COMMAND kiln_tests --source-file=*${name}_test.cpp)
     set_tests_properties(${name} PROPERTIES TIMEOUT 120 FAIL_REGULAR_EXPRESSION "test cases: +0 ")
 endforeach()
