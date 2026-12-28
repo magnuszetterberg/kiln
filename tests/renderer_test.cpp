@@ -3772,6 +3772,49 @@ TEST_CASE_FIXTURE(Fixture, "water shows the ground where bent light comes from")
     CHECK(last.size() <= 3);
 }
 
+TEST_CASE_FIXTURE(Fixture, "things in front of water do not leave their shape in it") {
+    scene.environment = glm::vec3(1.0f);
+    scene.materials.resize(3);
+    scene.materials[0].base_color = glm::vec3(0.05f);
+    scene.materials[1].base_color = glm::vec3(0.9f);
+    scene.materials[2].base_color = glm::vec3(0.0f);
+    kiln::Water water;
+    water.width = water.length = 100.0f;
+    water.wind = 0.0f;
+    water.foam = 0.0f;
+    water.color = glm::vec3(0.0f);
+    water.clarity = 100.0f;
+    scene.waters = {{glm::mat4(1.0f), water}};
+    // Two meters above the water, which is one meter deep. The ground is bright from 13 meters on.
+    // Between 9 and 12 meters, only light that does not bend would come from there.
+    scene.camera.fov = 20.0f;
+    scene.camera_world = glm::rotate(glm::translate(glm::mat4(1.0f), glm::vec3(0, 2, 0)),
+                                     glm::radians(-14.0f), glm::vec3(1, 0, 0));
+    const auto box = [](glm::vec3 center, glm::vec3 size) {
+        return glm::scale(glm::translate(glm::mat4(1.0f), center), size);
+    };
+    scene.instances = {{box({0, -1.5f, 0}, {100, 1, 26}), kCube, 0},
+                       {box({0, -1.5f, -38}, {100, 1, 50}), kCube, 1}};
+    const kiln::FloatImage without = draw("hdr");
+    // In front of the place where the light comes from.
+    SUBCASE("a branch") {
+        scene.instances.push_back({box({0, 1.13f, -3}, {10, 0.06f, 0.06f}), kCube, 2});
+    }
+    SUBCASE("a stem") {
+        scene.instances.push_back({box({0, 0.66f, -3}, {0.06f, 1, 0.06f}), kCube, 2});
+    }
+    const kiln::FloatImage with = draw("hdr");
+    const kiln::FloatImage depth = draw("depth");
+    uint32_t top = 0;
+    while (top < kSize && depth.at(kCenter, top, 0) > 3.5f) ++top;
+    REQUIRE(top > 20);
+    REQUIRE(top < kSize);
+    for (uint32_t y = 0; y + 1 < top; ++y) {
+        CAPTURE(y);
+        CHECK(with.at(kCenter, y, 0) == doctest::Approx(without.at(kCenter, y, 0)).epsilon(0.1));
+    }
+}
+
 namespace {
 
 // A scene with nothing but this sky.

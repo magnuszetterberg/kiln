@@ -95,6 +95,64 @@ vec2 stay_inside(vec2 from, vec2 to) {
     return from + sign(change) * most * part / pow(1.0 + part * part * part * part, vec2(0.25));
 }
 
+// The start of the way is hidden by something in front of the water. Returns how far along the way it
+// ends, or 1 if it does not end before.
+float find_open(vec2 from, vec2 way, float distance_here) {
+    const int kSteps = 8;
+    float hidden = 0.0;
+    float open = 1.0;
+    for (int i = 1; i < kSteps; ++i) {
+        const float along = float(i) / float(kSteps);
+        if (any(greaterThan(abs(from + way * along - 0.5), vec2(0.5)))) return 1.0;
+        if (distance_behind(from + way * along) > distance_here) {
+            open = along;
+            break;
+        }
+        hidden = along;
+    }
+    for (int i = 0; i < 4; ++i) {
+        const float middle = 0.5 * (hidden + open);
+        if (distance_behind(from + way * middle) > distance_here) {
+            open = middle;
+        } else {
+            hidden = middle;
+        }
+    }
+    // One pixel more, or the picture would be mixed with what is in front.
+    return min(open + 1.0 / max(length(way * frame.target_size), 1.0), 1.0);
+}
+
+// What would be seen in a place where something stands in front of the water: a mix of what is around
+// it, nearly all from where it ends first. Without_bend is the way to where light that does not bend
+// comes from. Found is where the colors come from.
+vec3 seen_around(vec2 place, vec2 without_bend, float distance_here, out vec3 found) {
+    const vec2 pixels = without_bend * frame.target_size;
+    const vec2 aside = vec2(-pixels.y, pixels.x) / frame.target_size;
+    const vec2 ways[4] = {without_bend, -without_bend, aside, -aside};
+    vec3 sum = vec3(0.0);
+    float weights = 0.0;
+    found = vec3(0.0);
+    for (int i = 0; i < 4; ++i) {
+        const float edge = find_open(place, ways[i], distance_here);
+        // Bright ground far away would still show in dark water with a lower power. Never quite 0
+        // where it is known that there is something to see.
+        const float weight = pow(max(edge, 1e-3), -3.0) - (i == 0 ? 0.99 : 1.0);
+        if (weight <= 0.0) continue;
+        // As far behind the edge as the place is in front of it. If all looked at the edge itself,
+        // its colors would be stretched into streaks.
+        vec2 uv = place + ways[i] * min(2.0 * edge, 1.0);
+        if (any(greaterThan(abs(uv - 0.5), vec2(0.5))) || distance_behind(uv) <= distance_here) {
+            uv = place + ways[i] * edge;
+        }
+        sum += weight * textureLod(sampler2D(behind, sky_sampler), uv, 0.0).rgb;
+        found += weight * (frame.camera_position.xyz +
+                           toward_pixel(uv * frame.target_size) * distance_behind(uv));
+        weights += weight;
+    }
+    found /= weights;
+    return sum / weights;
+}
+
 void main() {
     const Water water = waters[in_water];
     const vec2 dx = dFdx(in_place);
@@ -161,8 +219,9 @@ void main() {
     const float straight_way = distance(straight, position);
     vec3 through = refract(-view, normal, from_below ? kIndex : 1.0 / kIndex);
     const bool trapped = dot(through, through) < 0.5;
-    vec2 uv = pixel_uv;
+    vec3 seen = vec3(0.0);
     vec3 found = straight;
+    bool is_bent = false;
     if (!trapped) {
         // Down to the same depth. It is a shorter way, because bent light goes down more steeply.
         const float down = from_below ? straight_way
@@ -171,14 +230,20 @@ void main() {
                                 from_below ? 50.0 : water.color_clarity.w * 2.0);
         const vec3 place = on_screen(position + through * reach);
         const vec2 bent = stay_inside(pixel_uv, place.xy);
-        const float there = distance_behind(bent);
-        // Not things that stand in front of the water.
-        if (place.z > 0.0 && there > distance_here) {
-            uv = bent;
-            found = seen_from + toward_pixel(uv * frame.target_size) * there;
+        is_bent = place.z > 0.0;
+        if (is_bent) {
+            const float there = distance_behind(bent);
+            if (there > distance_here) {
+                seen = textureLod(sampler2D(behind, sky_sampler), bent, 0.0).rgb;
+                found = seen_from + toward_pixel(bent * frame.target_size) * there;
+            } else {
+                // Something stands in front of the water there. With light that does not bend, the
+                // water would show its shape once more, because that comes from somewhere else.
+                seen = seen_around(bent, pixel_uv - bent, distance_here, found);
+            }
         }
     }
-    const vec3 seen = textureLod(sampler2D(behind, sky_sampler), uv, 0.0).rgb;
+    if (!is_bent) seen = textureLod(sampler2D(behind, sky_sampler), pixel_uv, 0.0).rgb;
 
     Surface surface = make_surface(vec3(1.0), 0.0, roughness, normal);
     surface.f0 = vec3(0.02);
