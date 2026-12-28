@@ -747,6 +747,57 @@ TEST_CASE_FIXTURE(Fixture, "occlusion has no stripes") {
     CHECK(widest < 0.05f);
 }
 
+// The few samples of a search are far apart then, and each would show the edge once more.
+TEST_CASE_FIXTURE(Fixture, "something close in front of a wall does not leave copies of its edge") {
+    auto large = kiln::Renderer::create(*device, 512, 512, {.antialiasing = true});
+    REQUIRE(large.ok());
+    renderer = std::move(large.value());
+    scene.camera_world[3] = glm::vec4(0, 0, 1, 1);
+    scene.environment = glm::vec3(1.0f);
+    scene.occlusion_radius = 1.0f;
+    const auto box = [](glm::vec3 center, glm::vec3 size) {
+        return glm::scale(glm::translate(glm::mat4(1.0f), center), size);
+    };
+    const glm::mat4 slanted = glm::rotate(glm::mat4(1.0f), glm::radians(35.0f), glm::vec3(0, 0, 1));
+    scene.instances = {{box({0, 0, -0.05f}, {4, 4, 0.1f}), kCube, 0},
+                       {slanted * box({0, -1, 0.15f}, {4, 2, 0.01f}), kCube, 0}};
+    for (int i = 0; i < 40; ++i) renderer->render(scene);
+    kiln::FloatImage image = kiln::to_float(renderer->capture("occlusion").value()).value();
+    // Beside the edge, which goes through the middle, the wall gets brighter so slowly that it is
+    // nearly even around each place.
+    const glm::vec2 away(-std::sin(glm::radians(35.0f)), -std::cos(glm::radians(35.0f)));
+    constexpr uint32_t kReach = 6;
+    double uneven = 0.0;
+    float darkest = 1.0f;
+    int places = 0;
+    for (uint32_t y = 100; y < 400; y += 3) {
+        for (uint32_t x = 100; x < 400; x += 3) {
+            const float from_edge = glm::dot(glm::vec2(x, y) - 256.0f, away);
+            if (from_edge < 15.0f || from_edge > 90.0f) continue;
+            float around = 0.0f;
+            for (uint32_t v = y - kReach; v <= y + kReach; ++v) {
+                for (uint32_t u = x - kReach; u <= x + kReach; ++u) around += image.at(u, v, 0);
+            }
+            around /= (2 * kReach + 1) * (2 * kReach + 1);
+            uneven += std::pow(image.at(x, y, 0) - around, 2);
+            darkest = std::min(darkest, around);
+            ++places;
+        }
+    }
+    uneven = std::sqrt(uneven / places);
+    CAPTURE(darkest);
+    CHECK(darkest < 0.9f);
+    CHECK(uneven < 0.0022);
+
+    // It does not stay dark where something was.
+    scene.instances.pop_back();
+    for (int i = 0; i < 2; ++i) renderer->render(scene);
+    image = kiln::to_float(renderer->capture("occlusion").value()).value();
+    float lowest = 1.0f;
+    for (uint32_t y = 40; y < 472; ++y) lowest = std::min(lowest, image.at(256, y, 0));
+    CHECK(lowest > 0.97f);
+}
+
 // Leaves on the ground are such small things next to each other. Each search takes few samples, and
 // what is between them must not be missed.
 TEST_CASE_FIXTURE(Fixture, "narrow gaps between thin things are dark") {

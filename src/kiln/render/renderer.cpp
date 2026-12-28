@@ -509,6 +509,9 @@ struct Renderer::Impl {
     nvrhi::TextureHandle depth;
     nvrhi::TextureHandle raw_occlusion;
     nvrhi::TextureHandle occlusion;
+    // See occlusion_blur.frag: from this frame, and from the one before.
+    nvrhi::TextureHandle occlusion_history;
+    nvrhi::TextureHandle old_occlusion_history;
     nvrhi::TextureHandle velocity;
     nvrhi::TextureHandle hdr;
     nvrhi::TextureHandle final;
@@ -798,6 +801,8 @@ void Renderer::Impl::make_targets() {
     depth = make_target("depth", nvrhi::Format::D32);
     raw_occlusion = make_target("raw occlusion", nvrhi::Format::RGBA8_UNORM);
     occlusion = make_target("occlusion", nvrhi::Format::RGBA8_UNORM);
+    occlusion_history = make_target("occlusion history", nvrhi::Format::RGBA16_FLOAT);
+    old_occlusion_history = make_target("old occlusion history", nvrhi::Format::RGBA16_FLOAT);
     velocity = make_target("velocity", nvrhi::Format::RG16_FLOAT);
     hdr = make_target("hdr", nvrhi::Format::RGBA16_FLOAT);
     final = make_target("final", nvrhi::Format::SRGBA8_UNORM, screen.x, screen.y);
@@ -969,7 +974,7 @@ void Renderer::Impl::make_passes() {
         {},
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1)},
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1),
-         Item::Texture_SRV(2)},
+         Item::Texture_SRV(2), Item::Texture_SRV(3), Item::Texture_SRV(4)},
         {},
         {},
         {Item::VolatileConstantBuffer(0),
@@ -1066,7 +1071,8 @@ void Renderer::Impl::make_passes() {
         {},
         {},
         nvrhi::FramebufferDesc().addColorAttachment(raw_occlusion),
-        nvrhi::FramebufferDesc().addColorAttachment(occlusion),
+        nvrhi::FramebufferDesc().addColorAttachment(occlusion).addColorAttachment(
+            occlusion_history),
         {},
         {},
         nvrhi::FramebufferDesc().addColorAttachment(hdr),
@@ -1353,7 +1359,8 @@ void Renderer::Impl::bind() {
         {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, surface_normal),
          Item::Texture_SRV(1, depth)},
         {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, surface_normal),
-         Item::Texture_SRV(1, depth), Item::Texture_SRV(2, raw_occlusion)},
+         Item::Texture_SRV(1, depth), Item::Texture_SRV(2, raw_occlusion),
+         Item::Texture_SRV(3, velocity), Item::Texture_SRV(4, old_occlusion_history)},
         {},
         {},
         {Item::ConstantBuffer(0, frame_buffer),
@@ -3156,6 +3163,8 @@ void Renderer::draw(const RenderScene& scene) {
     if (r.frame_number == 0) {
         r.commands->clearTextureFloat(r.no_reflections, nvrhi::AllSubresources, nvrhi::Color(0.0f));
         r.commands->clearTextureFloat(r.occlusion, nvrhi::AllSubresources, nvrhi::Color(1.0f));
+        r.commands->clearTextureFloat(r.old_occlusion_history, nvrhi::AllSubresources,
+                                      nvrhi::Color(0.0f));
         // The bars around the picture stay like this.
         r.commands->clearTextureFloat(r.final, nvrhi::AllSubresources,
                                       nvrhi::Color(0.0f, 0.0f, 0.0f, 1.0f));
@@ -3229,6 +3238,9 @@ void Renderer::draw(const RenderScene& scene) {
             if (r.shows_water() && r.shows_glass) r.picture_copy->run(r.commands, r.hdr);
         } else if (r.options.occlusion || (index != kOcclusion && index != kOcclusionBlur)) {
             r.draw_fullscreen(index);
+            if (index == kOcclusionBlur) {
+                r.commands->copyTexture(r.old_occlusion_history, {}, r.occlusion_history, {});
+            }
         }
         close_pass(index, start);
     }
