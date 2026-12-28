@@ -90,6 +90,9 @@ float light_visibility(ShadowReceiver r, float light_size, vec2 pixel) {
     if (directional) {
         // The sharpest cascade that holds the whole filter. The noise hides the switch.
         uint cascade = 0;
+        // The one with the most space around this point, but not the last, which fades out.
+        uint widest = 0;
+        float space = 0.0;
         for (; cascade < r.view_count; ++cascade) {
             const uint view = r.first_view + cascade;
             texel = shadow_views[view].scale.x;
@@ -98,8 +101,21 @@ float light_visibility(ShadowReceiver r, float light_size, vec2 pixel) {
             const vec2 center = abs(shadow_position(view, r.position).xy * 2.0 - 1.0);
             const float edge = max(center.x, center.y) + max(search, 4.0 * texel) / half_size;
             const bool last = cascade + 1 == r.view_count;
+            const float around = (1.0 - max(center.x, center.y)) * half_size - 2.0 * texel;
+            if (!last && around > space) {
+                space = around;
+                widest = cascade;
+            }
             if (last) fade = clamp((edge - 0.9) * 10.0, 0.0, 1.0);
             if (edge < (last ? 1.0 : 1.0 - 0.1 * noise)) break;
+        }
+        if (space > 0.0 && (cascade == r.view_count || fade > 0.0)) {
+            // The light is so wide that the filter does not fit into any. A sharper shadow is better
+            // than none.
+            cascade = widest;
+            texel = shadow_views[r.first_view + cascade].scale.x;
+            search = min(search, space);
+            fade = 0.0;
         }
         if (cascade == r.view_count) return 1.0;
         r.first_view += cascade;

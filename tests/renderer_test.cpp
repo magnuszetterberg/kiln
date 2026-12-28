@@ -3011,6 +3011,137 @@ glm::mat4 looking(glm::vec3 direction, glm::vec3 from = glm::vec3(0, 2, 0)) {
 
 }  // namespace
 
+// Even steps along the way of the camera would only sometimes find the bright fog next to a lamp.
+TEST_CASE_FIXTURE(Fixture, "fog next to a lamp has no dots") {
+    constexpr uint32_t kWidth = 512;
+    constexpr uint32_t kMiddle = kWidth / 2;
+    // Antialiasing would hide some of them.
+    auto large = kiln::Renderer::create(*device, kWidth, kWidth, {.antialiasing = false});
+    REQUIRE(large.ok());
+    renderer = std::move(large.value());
+    scene.fog.density = 0.05f;
+    scene.fog.shafts = 1.0f;
+    scene.instances = {
+        {glm::scale(glm::translate(glm::mat4(1.0f), glm::vec3(0, 0, -8)), glm::vec3(40, 40, 0.1f)),
+         kCube, 0}};
+    scene.camera_world = glm::mat4(1.0f);
+    kiln::Light lamp;
+    lamp.type = kiln::LightType::kPoint;
+    lamp.intensity = 5.0f;
+    lamp.radius = 0.05f;
+    lamp.range = 20.0f;
+    scene.lights.push_back({lamp, glm::vec3(0, 0, -4), glm::vec3(0, -1, 0)});
+    const kiln::FloatImage image = draw("hdr");
+    // Eight places that are equally far from the lamp are equally bright.
+    float uneven = 0.0f;
+    int rings = 0;
+    for (uint32_t a = 0; a < 3; ++a) {
+        for (uint32_t b = a; b < 3; ++b, ++rings) {
+            float low = 1e9f;
+            float high = 0.0f;
+            for (const auto& [x, y] : {std::pair(a, b), std::pair(b, a)}) {
+                for (const uint32_t column : {kMiddle + x, kMiddle - 1 - x}) {
+                    for (const uint32_t row : {kMiddle + y, kMiddle - 1 - y}) {
+                        low = std::min(low, image.at(column, row, 0));
+                        high = std::max(high, image.at(column, row, 0));
+                    }
+                }
+            }
+            uneven += (high - low) / high;
+        }
+    }
+    CHECK(uneven / static_cast<float>(rings) < 0.2f);
+}
+
+// The soft edge of such a shadow can need more space than there is in any shadow map.
+TEST_CASE_FIXTURE(Fixture, "a very wide sun does not shine through a roof") {
+    const auto box = [](glm::vec3 center, glm::vec3 size) {
+        return glm::scale(glm::translate(glm::mat4(1.0f), center), size);
+    };
+    scene.instances = {{box({0, -0.05f, 0}, {200, 0.1f, 200}), kCube, 0},
+                       {box({0, 12, 0}, {200, 0.1f, 200}), kCube, 0}};
+    kiln::Light sun;
+    sun.type = kiln::LightType::kDirectional;
+    sun.intensity = 10.0f;
+    sun.shadow_distance = 60.0f;
+    for (const float angle : {0.5f, 3.0f, 8.0f}) {
+        CAPTURE(angle);
+        sun.angle = angle;
+        scene.lights = {{sun, glm::vec3(0.0f), glm::normalize(glm::vec3(0.37f, -0.93f, -0.04f))}};
+        for (const float turn : {0.0f, 1.1f, 2.5f}) {
+            CAPTURE(turn);
+            scene.camera_world = looking(
+                glm::normalize(glm::vec3(std::sin(turn), -0.5f, std::cos(turn))), {0, 2, 0});
+            const kiln::FloatImage image = draw("hdr");
+            float brightest = 0.0f;
+            // The lower half shows the floor up to a few meters away.
+            for (uint32_t y = kCenter; y < kSize; ++y) {
+                for (uint32_t x = 0; x < kSize; ++x) {
+                    brightest = std::max(brightest, image.at(x, y, 0));
+                }
+            }
+            CHECK(brightest < 0.02f);
+        }
+    }
+}
+
+// The middle of the light is behind the bump then, but not all of it.
+TEST_CASE_FIXTURE(Fixture, "rough bumps at the edge of a large light are not too bright") {
+    scene.materials[0].base_color = glm::vec3(0.5f);
+    scene.materials[0].roughness = 1.0f;
+    scene.instances = {
+        {glm::scale(glm::translate(glm::mat4(1.0f), glm::vec3(0, -1, 0)), glm::vec3(60, 2, 60)),
+         kCube, 0}};
+    kiln::Light lamp;
+    lamp.type = kiln::LightType::kArea;
+    lamp.intensity = 100.0f;
+    lamp.width = lamp.height = 8.0f;
+    lamp.range = 60.0f;
+    lamp.shadows = false;
+    scene.lights = {{lamp, glm::vec3(0, 6, -2), glm::vec3(0, -1, 0)}};
+    scene.camera_world = looking(glm::normalize(glm::vec3(0, -1, -1)), {0, 2, 0});
+    auto& image = scene.materials[0].textures[kiln::TexturedMaterial::kNormal];
+    const auto seen = [&](float turn, float tilt) {
+        const auto byte = [](float value) {
+            return static_cast<uint8_t>(std::lround(value * 127.0f + 128.0f));
+        };
+        image = one_color({byte(std::cos(turn) * std::sin(tilt)),
+                           byte(std::sin(turn) * std::sin(tilt)), byte(std::cos(tilt)), 255},
+                          kiln::TextureUse::kNormal);
+        return draw("hdr").at(kCenter, kCenter, 0);
+    };
+    const float facing = seen(0.0f, 0.0f);
+    CHECK(facing > 0.1f);
+    // What faces the light gets the most.
+    for (const float turn : {0.0f, 1.5708f, 3.1416f, 4.7124f}) {
+        for (const float tilt : {1.3f, 1.45f, 1.55f}) {
+            CAPTURE(turn);
+            CAPTURE(tilt);
+            CHECK(seen(turn, tilt) < facing);
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "rough ground between high walls reflects little of the sky") {
+    scene.environment = glm::vec3(1.0f);
+    scene.occlusion_radius = 0.0f;
+    // Only reflections, no light that enters a surface.
+    scene.materials[0].base_color = glm::vec3(0.0f);
+    scene.materials[0].roughness = 0.8f;
+    const auto box = [](glm::vec3 center, glm::vec3 size) {
+        return glm::scale(glm::translate(glm::mat4(1.0f), center), size);
+    };
+    scene.instances = {{box({0, -0.5f, 0}, {40, 1, 40}), kCube, 0}};
+    scene.probes = {{glm::vec3(0, 2, 0), glm::vec3(3, 5, 10), 1.0f}};
+    scene.camera_world = looking(glm::normalize(glm::vec3(0, -0.6f, -1)), {0, 1.5f, 2});
+    const float open = draw("hdr").at(kCenter, kCenter, 0);
+    CHECK(open > 0.01f);
+    // About a tenth of the sky is left.
+    scene.instances.push_back({box({-2, 7.5f, 0}, {1, 15, 40}), kCube, 0});
+    scene.instances.push_back({box({2, 7.5f, 0}, {1, 15, 40}), kCube, 0});
+    CHECK(draw("hdr").at(kCenter, kCenter, 0) < 0.2f * open);
+}
+
 TEST_CASE_FIXTURE(Fixture, "the GPU grows the same on a landscape as the CPU") {
     scene.environment = glm::vec3(0.6f);
     auto land = std::make_shared<kiln::Terrain>();

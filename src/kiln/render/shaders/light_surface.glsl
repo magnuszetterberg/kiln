@@ -104,6 +104,10 @@ vec3 area_radiance(Light light, vec3 position) {
 }
 #endif
 
+// From this roughness on, reflections of light probes get wider, up to the other one.
+const float kSharpest = 0.3;
+const float kWidest = 0.8;
+
 struct Lit {
     vec3 diffuse;
     vec3 specular;
@@ -147,10 +151,14 @@ Lit light_surface(Surface surface, vec3 surface_normal, vec3 position, float vis
     const vec3 mirrored = reflection_direction(bent_normal, view, surface.roughness);
     const ProbeLight nearby =
         probe_light(position, surface_normal, surface.normal, view, mirrored);
-    const vec3 reflected = sky_light(sky_reflection, mirrored,
-                                     surface.roughness * (frame.sky.z - 1.0)) *
-                               mix(1.0, nearby.sky, nearby.confidence) +
-                           nearby.reflected * nearby.confidence;
+    // The reflections of light probes are too sharp for rough surfaces, which see as much of their
+    // surroundings as light that enters them does. Between walls, all that is up would be sky.
+    const float wide = nearby.confidence * smoothstep(kSharpest, kWidest, surface.roughness);
+    const vec3 reflected =
+        mix(sky_light(sky_reflection, mirrored, surface.roughness * (frame.sky.z - 1.0)) *
+                    mix(1.0, nearby.sky, nearby.confidence) +
+                nearby.reflected * nearby.confidence,
+            nearby.diffuse, wide);
     const vec3 ambient =
         mix(sky_light(sky_diffuse, surface.normal, 0.0), nearby.diffuse, nearby.confidence);
 #ifdef RICH
@@ -239,7 +247,12 @@ Lit light_surface(Surface surface, vec3 surface_normal, vec3 position, float vis
                     uint(shadow.z));
                 visible = light_visibility(receiver, shadow.x, pixel);
             }
-            const float n_dot_l = clamp(dot(surface.normal, to_light), 1e-4, 1.0);
+            float n_dot_l = clamp(dot(surface.normal, to_light), 1e-4, 1.0);
+#ifdef AREA_LIGHTS
+            // The middle of a large light can be behind a surface that still gets light from the rest,
+            // at about this angle. Rough surfaces divide by it, and would be far too bright.
+            if (area) n_dot_l = max(n_dot_l, sqrt(shares.diffuse));
+#endif
             const vec3 diffuse = (1.0 - specular_share) *
                                  eon_diffuse(surface.diffuse_color, surface.roughness, n_dot_l,
                                              n_dot_v, dot(to_light, view));
