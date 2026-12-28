@@ -224,6 +224,8 @@ const void* get_group(kiln_setup* setup, const char* group) {
     const std::string name = text_of(group);
     if (name == KILN_CORE) return &core;
     if (name == KILN_POSE) return &pose_calls();
+    if (name == KILN_ANIMATION) return &animation_calls();
+    if (name == KILN_MESH) return &mesh_calls();
     if (name == KILN_AUDIO) return &audio_calls();
     if (name == KILN_PHYSICS) {
         setup->extension.uses_physics = true;
@@ -421,8 +423,8 @@ std::shared_ptr<const Extensions> Extensions::create(const std::vector<Source>& 
                             "call describe() in kiln_extension_main", source.file}
                     : Error{"this extension was built for another version of Kiln. It needs " +
                                 groups +
-                                ", and this Kiln has " KILN_CORE ", " KILN_POSE ", " KILN_AUDIO
-                                ", and " KILN_PHYSICS,
+                                ", and this Kiln has " KILN_CORE ", " KILN_POSE ", " KILN_ANIMATION
+                                ", " KILN_MESH ", " KILN_AUDIO ", and " KILN_PHYSICS,
                             "build it again with the extension.h of this Kiln, or use another "
                             "version of the extension",
                             source.file});

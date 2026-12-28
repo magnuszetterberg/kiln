@@ -193,6 +193,33 @@ TEST_CASE("changing an animation fades, and blending mixes two") {
     check_near(both.end(), {-0.38268f, 1.5f + 0.92388f, 0});
 }
 
+TEST_CASE("a part of an animation plays by itself, with its events") {
+    // From a height of 0.5 to one of 1.5 in one second, again and again.
+    Mast mast(R"({"animation": "rise.animation.json", "from": 0.5, "to": 1.5})", R"(
+        function on_animation_event(name) log(time.tick, name) end
+        function on_animation_end(animation) log(time.tick, "end") end)");
+    mast.run(30);
+    check_near(mast.end(), {0, 3, 0});
+    mast.run(60);
+    check_near(mast.end(), {0, 3, 0});
+    CHECK(mast.log().empty());
+    // Another part of the same animation is another animation.
+    mast.animator().from = 0.0f;
+    mast.animator().once = true;
+    mast.animator().fade = 0.0f;
+    mast.run(45);
+    check_near(mast.end(), {0, 2.75f, 0});
+    mast.run(100);
+    check_near(mast.end(), {0, 3.5f, 0});
+    CHECK(mast.log() == "90 again\n179 end\n");
+    // A part without a length stays where it is.
+    mast.animator().from = 1.0f;
+    mast.animator().to = 1.0f;
+    mast.run(5);
+    check_near(mast.end(), {0, 3, 0});
+    CHECK(mast.errors.empty());
+}
+
 TEST_CASE("scripts find bones, and mistakes with animations are explained") {
     Mast mast(R"({"animation": "bend.animation.json"})", R"(
         function update()

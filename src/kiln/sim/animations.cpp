@@ -16,6 +16,13 @@ uint64_t key_of(Entity entity) {
     return uint64_t{entity.index} << 32 | entity.generation;
 }
 
+// Where a part of an animation begins, and how long it is.
+std::pair<float, float> part_of(const Animation& animation, float from, float to) {
+    const float end = to > 0.0f ? std::min(to, animation.length) : animation.length;
+    // A part without any length is a single pose.
+    return {std::min(from, end), std::max(end - from, 1e-3f)};
+}
+
 std::vector<BonePose> mix_poses(const std::vector<BonePose>& a, const std::vector<BonePose>& b,
                                 float amount) {
     std::vector<BonePose> mixed = a;
@@ -110,20 +117,26 @@ void Animations::describe(const Model& model, uint64_t id, Movable& made) {
                   static_cast<uint32_t>(made.part_list.size())};
 }
 
+Result<Model> Animations::read_file(const Mesh& mesh) const {
+    Model model;
+    if (mesh.source.ends_with(kTerrainSuffix)) return model;
+    if (!is_builtin_mesh(mesh.source)) return load_model(root_ / mesh.source, false);
+    model.parts.push_back({std::make_shared<Geometry>(make_builtin_mesh(mesh.source)), 0, 0});
+    model.objects.push_back(mesh.source);
+    return model;
+}
+
 // Null if it cannot be loaded, which is only reported the first time.
 std::shared_ptr<const Animations::Movable> Animations::load(const Mesh& mesh) {
     const auto [entry, added] = models_.try_emplace(name_of(mesh));
     if (!added) return entry->second;
     auto loaded = std::make_shared<Movable>();
-    Model model;
-    if (!is_builtin_mesh(mesh.source) && !mesh.source.ends_with(kTerrainSuffix)) {
-        Result<Model> file = load_model(root_ / mesh.source, false);
-        if (!file.ok()) {
-            problems_.push_back(file.error());
-            return nullptr;
-        }
-        model = std::move(file.value());
+    Result<Model> file = read_file(mesh);
+    if (!file.ok()) {
+        problems_.push_back(file.error());
+        return nullptr;
     }
+    Model model = std::move(file.value());
     if (!mesh.rig.empty()) {
         const size_t before = problems_.size();
         const Rig rig = load_rig(root_ / mesh.rig, problems_);
@@ -221,13 +234,16 @@ const Animations::Clip* Animations::clip(const Mesh& mesh, const std::string& so
 
 void Animations::advance(Entity entity, const Animator& animator, const Mesh& mesh,
                          Playing& playing, float dt, std::vector<Event>& events, Errors& errors) {
-    if (playing.source != animator.animation) {
+    if (playing.source != animator.animation || playing.from != animator.from ||
+        playing.to != animator.to) {
         // A mesh with shapes only has a pose without bones.
         const bool is_new = playing.pose.empty() && playing.shapes.empty();
         playing.before = std::exchange(playing.pose, {});
         playing.shapes_before = std::exchange(playing.shapes, {});
         playing.changed = is_new || animator.fade <= 0.0f ? 1.0f : 0.0f;
         playing.source = animator.animation;
+        playing.from = animator.from;
+        playing.to = animator.to;
         playing.phase = kNotStarted;
         playing.ended = false;
     }
@@ -244,9 +260,9 @@ void Animations::advance(Entity entity, const Animator& animator, const Mesh& me
         const Animation& animation = *first->animation;
         const float blend = second != nullptr ? animator.blend : 0.0f;
         // Both animations go through their steps together, so that feet stay on the ground.
-        const float length = second != nullptr
-                                 ? glm::mix(animation.length, second->animation->length, blend)
-                                 : animation.length;
+        const auto [begin, part] = part_of(animation, playing.from, playing.to);
+        const float length =
+            second != nullptr ? glm::mix(part, second->animation->length, blend) : part;
         const bool loop = animation.loop && !animator.once;
         const float from = playing.phase;
         float to = std::max(from, 0.0f) + dt * animator.speed / length;
@@ -255,7 +271,8 @@ void Animations::advance(Entity entity, const Animator& animator, const Mesh& me
         constexpr float kTolerance = 1e-4f;
         const auto pass = [&](float after, float until) {
             for (const auto& [time, name] : animation.events) {
-                const float at = time / animation.length;
+                const float at = (time - begin) / part;
+                if (at < -kTolerance || at > 1.0f + kTolerance) continue;
                 if (at > after + kTolerance && at <= until + kTolerance) {
                     events.push_back({entity, name, animator.animation});
                 }
@@ -275,9 +292,9 @@ void Animations::advance(Entity entity, const Animator& animator, const Mesh& me
         }
         playing.phase = to;
         playing.pose =
-            sample(animation, *playing.skeleton, first->bones, playing.phase * animation.length);
+            sample(animation, *playing.skeleton, first->bones, begin + playing.phase * part);
         playing.shapes = sample_shapes(animation, first->shapes, playing.shape_rest,
-                                       playing.phase * animation.length);
+                                       begin + playing.phase * part);
         if (blend > 0.0f) {
             playing.pose = mix_poses(playing.pose,
                                      sample(*second->animation, *playing.skeleton, second->bones,
@@ -450,6 +467,108 @@ void Animations::write(Entity entity, const kiln_transform* bones, const float* 
     playing.is_written = true;
 }
 
+Result<kiln_clip> Animations::clip(Entity entity, const std::string& animation) {
+    const Movable& with = *movable(entity);
+    Errors errors;
+    const Clip* const found =
+        clip(*world_.get<Mesh>(entity), animation, *with.skeleton, *with.shape_names, errors);
+    if (!errors.empty()) return errors.front();
+    if (found == nullptr) {
+        return Error{"there is no animation \"" + animation + "\"",
+                     "use a file, \"#Name\", or \"meshes/other.glb#Name\", as in the animator"};
+    }
+    return kiln_clip{found->animation->length, found->animation->loop ? 1 : 0};
+}
+
+bool Animations::playing(Entity entity, kiln_playing& playing) {
+    const Animator* const animator = world_.get<Animator>(entity);
+    if (animator == nullptr || animator->animation.empty() || movable(entity) == nullptr) {
+        return false;
+    }
+    playing = {animator->from, 0};
+    const auto found = playing_.find(key_of(entity));
+    if (found == playing_.end()) return true;
+    // Something else may have been chosen just now.
+    const Playing& now = found->second;
+    if (now.source != animator->animation || now.from != animator->from || now.to != animator->to) {
+        return true;
+    }
+    playing = {time(entity), now.ended ? 1 : 0};
+    return true;
+}
+
+void Animations::read_at(Entity entity, const std::string& animation, double seconds,
+                         kiln_transform* bones, float* shapes) {
+    const Movable& with = *movable(entity);
+    Errors errors;
+    const Clip& found =
+        *clip(*world_.get<Mesh>(entity), animation, *with.skeleton, *with.shape_names, errors);
+    const double length = found.animation->length;
+    double time = std::clamp(seconds, 0.0, length);
+    if (found.animation->loop) time = seconds - std::floor(seconds / length) * length;
+    if (bones != nullptr) {
+        for (const BonePose& bone :
+             sample(*found.animation, *with.skeleton, found.bones, static_cast<float>(time))) {
+            *bones++ = to_transform(bone);
+        }
+    }
+    if (shapes != nullptr) {
+        const std::vector<float> weights = sample_shapes(*found.animation, found.shapes,
+                                                         with.shape_rest, static_cast<float>(time));
+        std::copy(weights.begin(), weights.end(), shapes);
+    }
+}
+
+Result<std::vector<MeshSurface>> Animations::surfaces(Entity entity) {
+    std::vector<MeshSurface> all;
+    const Mesh* const mesh = world_.get<Mesh>(entity);
+    if (mesh == nullptr) return all;
+    Result<Model> file = read_file(*mesh);
+    if (!file.ok()) return file.error();
+    Model model = std::move(file.value());
+    if (!mesh->rig.empty()) {
+        Errors errors;
+        const Rig rig = load_rig(root_ / mesh->rig, errors);
+        if (!errors.empty()) return errors.front();
+        apply_rig(model, rig);
+    }
+    // From a vertex in the file to where it is while the bones are at rest.
+    std::vector<glm::mat4> places;
+    std::vector<glm::mat4> to_rest;
+    if (model.skeleton != nullptr) {
+        for (const Skeleton::Bone& bone : model.skeleton->bones) {
+            const glm::mat4 local = bone.rest.matrix();
+            places.push_back(bone.parent < 0 ? local
+                                             : places[static_cast<size_t>(bone.parent)] * local);
+        }
+        for (const Skeleton::Bind& bind : model.skeleton->binds) {
+            to_rest.push_back(places[bind.bone] * bind.inverse);
+        }
+    }
+    for (const Model::Part& part : model.parts) {
+        const Geometry& geometry = *part.geometry;
+        if (geometry.vertices.empty()) continue;
+        MeshSurface& surface = all.emplace_back();
+        surface.name = model.objects[part.object];
+        surface.corners = geometry.indices;
+        for (size_t i = 0; i < geometry.vertices.size(); ++i) {
+            glm::vec3 point = geometry.vertices[i].position;
+            if (!geometry.skin.empty()) {
+                const VertexSkin& skin = geometry.skin[i];
+                glm::mat4 matrix(0.0f);
+                for (int j = 0; j < 4; ++j) {
+                    matrix += skin.weights[j] * to_rest[skin.binds[j]];
+                    surface.bones.push_back(model.skeleton->binds[skin.binds[j]].bone);
+                    surface.weights.push_back(skin.weights[j]);
+                }
+                point = glm::vec3(matrix * glm::vec4(point, 1.0f));
+            }
+            surface.points.push_back(point);
+        }
+    }
+    return all;
+}
+
 void Animations::apply_written() {
     bool any = false;
     for (auto& [key, playing] : playing_) {
@@ -476,7 +595,9 @@ float Animations::time(Entity entity) const {
     if (playing == playing_.end() || mesh == nullptr) return 0.0f;
     const auto clip = clips_.find(name_of(*mesh) + "|" + playing->second.source);
     if (clip == clips_.end() || clip->second.animation == nullptr) return 0.0f;
-    return std::max(playing->second.phase, 0.0f) * clip->second.animation->length;
+    const auto [begin, part] =
+        part_of(*clip->second.animation, playing->second.from, playing->second.to);
+    return begin + std::max(playing->second.phase, 0.0f) * part;
 }
 
 std::optional<glm::vec3> Animations::bone_position(Entity entity, const std::string& bone) const {

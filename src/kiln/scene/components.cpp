@@ -462,6 +462,12 @@ std::vector<ComponentType> make_component_types() {
                    "running, to go with walking")
             .field(&Animator::blend, "blend", "0 shows only the first animation, 1 only the second",
                    {.min = 0.0f, .max = 1.0f})
+            .field(&Animator::from, "from",
+                   "Second of the first animation at which it begins, to play only a part of it. "
+                   "Changing the part is like changing the animation",
+                   {.min = 0.0f})
+            .field(&Animator::to, "to", "Second at which that part ends. 0 is the end of all of it",
+                   {.min = 0.0f})
             .build()));
     types.push_back(component<Particles>(
         StructBuilder<Particles>("particles",

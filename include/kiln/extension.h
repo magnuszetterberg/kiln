@@ -277,6 +277,66 @@ typedef struct kiln_pose {
                      uint32_t bone_count, const float* shapes, uint32_t shape_count);
 } kiln_pose;
 
+/* Animations. */
+
+#define KILN_ANIMATION "animation.draft/1"
+
+typedef struct kiln_clip {
+    double seconds;
+    int32_t loops;
+} kiln_clip;
+
+/* What the animator of an entity does. */
+typedef struct kiln_playing {
+    double seconds; /* how far into the animation it is */
+    int32_t ended;  /* it has reached its end, and stays there */
+} kiln_playing;
+
+/*
+ * Any moment of any animation, whether the entity plays it or not, and what it plays. To play
+ * something, write to the fields of its animator, which moves on just before KILN_AFTER_ANIMATION.
+ *
+ * Animations have the same names as in the animator: a file, "#Name", or "meshes/other.glb#Name".
+ * One that does not exist is a mistake, and fails, as with fail().
+ */
+typedef struct kiln_animation {
+    /* Returns 0 if the entity is gone, or if nothing in its mesh can move. */
+    int32_t (*clip)(kiln_context* context, kiln_entity entity, const char* animation,
+                    kiln_clip* clip);
+    /* The pose after this many seconds, as kiln_pose reads it. After its end, a loop goes on from
+       the beginning, and anything else stays as it is. Returns 0 in the same cases as clip(). */
+    int32_t (*sample)(kiln_context* context, kiln_entity entity, const char* animation,
+                      double seconds, kiln_transform* bones, uint32_t bone_count, float* shapes,
+                      uint32_t shape_count);
+    /* Returns 0 if the entity has no animator, or one without an animation. */
+    int32_t (*playing)(kiln_context* context, kiln_entity entity, kiln_playing* playing);
+} kiln_animation;
+
+/* The surfaces of meshes. */
+
+#define KILN_MESH "mesh.draft/1"
+
+/* A part of a mesh with one material. */
+typedef struct kiln_surface {
+    const char* name;    /* of the object in the mesh file. Several surfaces can have the same */
+    const float* points; /* x, y, z of each, at rest, in the space of the entity */
+    uint32_t point_count;
+    const uint32_t* corners; /* the 3 points of each triangle, as places in the list of points */
+    uint32_t corner_count;
+    /* The 4 bones that move each point, as places in the list of the kiln_model, and how much.
+       Together, that is 1. Null if no bones move it. */
+    const uint32_t* bones;
+    const float* weights;
+} kiln_surface;
+
+typedef struct kiln_mesh {
+    /* All surfaces of the mesh of an entity, also if nothing in it can move. None if the entity is
+       gone, has no mesh, or has a landscape. This reads the file, so ask once and keep what you
+       make of it, for as long as the id of the kiln_model or the source of the mesh stays. */
+    void (*surfaces)(kiln_context* context, kiln_entity entity, const kiln_surface** surfaces,
+                     uint32_t* count);
+} kiln_mesh;
+
 /* What is heard. */
 
 #define KILN_AUDIO "audio.draft/1"
@@ -384,6 +444,11 @@ typedef struct kiln_handling {
     float damping;        /* the share of its velocity that it loses in a second */
     float spin_damping;   /* the same for its spin */
     int32_t never_sleeps; /* otherwise, it stops being simulated when it has come to rest */
+    /* How often the speeds and the places of bodies are corrected in each tick, up to 255. More
+       makes long chains of joints firmer, and takes longer, also for all that it touches. With 0,
+       it is as many as for other bodies: 10 and 2. */
+    uint32_t speed_rounds;
+    uint32_t place_rounds;
 } kiln_handling;
 
 typedef struct kiln_body {
@@ -447,7 +512,28 @@ typedef struct kiln_filter {
     uint32_t kinds;             /* a sum of kiln_kind */
     const kiln_entity* ignored; /* with all of their bodies */
     uint32_t ignored_count;
+    /* Of what is KILN_LOOSE, these leave out what has less mass than this, in kilograms, and what
+       is faster than this. With 0, neither matters. */
+    float lightest;
+    float fastest;
 } kiln_filter;
+
+/* Something that walks, as an upright capsule. */
+typedef struct kiln_walk {
+    float radius;
+    float height;      /* all of it */
+    float position[3]; /* of its lowest point */
+    float velocity[3];
+    float steepest; /* the slope of the ground that it can still stand on, in radians */
+    float step;     /* how high the steps are that it climbs, and that it follows down */
+} kiln_walk;
+
+typedef struct kiln_walked {
+    float position[3];
+    float velocity[3]; /* what walls and the ground have left of it */
+    int32_t on_floor;
+    uint64_t floor; /* the body that it stands on, or 0 */
+} kiln_walked;
 
 typedef struct kiln_body_facts {
     kiln_entity entity;
@@ -508,6 +594,12 @@ typedef struct kiln_physics {
     int32_t (*sweep)(kiln_context* context, const kiln_solid* solid, const float position[3],
                      const float rotation[4], const float motion[3], const kiln_filter* filter,
                      kiln_hit* hit);
+    /* Moves something for one tick, as a character walks: along walls, up and down slopes and
+       steps, and along with the ground if that moves. It only stops at what is in the filter, and
+       pushes nothing. Gravity is up to you. Returns 0 if the numbers make no sense, which is a
+       mistake. */
+    int32_t (*walk)(kiln_context* context, const kiln_walk* walk, const kiln_filter* filter,
+                    kiln_walked* walked);
     /* All bodies that a solid touches, deepest first. */
     void (*overlap)(kiln_context* context, const kiln_solid* solid, const float position[3],
                     const float rotation[4], const kiln_filter* filter, const kiln_hit** hits,

@@ -380,6 +380,8 @@ Moves the bones of the entity's mesh. Changing the animation fades to the new on
 | `once` | bool | `false` | Stops at the end, even if the animation is a loop |
 | `blend_animation` | string | `""` | Second animation that is mixed in, step by step with the first. For example running, to go with walking |
 | `blend` | number, 0 to 1 | `0` | 0 shows only the first animation, 1 only the second |
+| `from` | number, at least 0 | `0` | Second of the first animation at which it begins, to play only a part of it. Changing the part is like changing the animation |
+| `to` | number, at least 0 | `0` | Second at which that part ends. 0 is the end of all of it |
 
 ### `particles`
 

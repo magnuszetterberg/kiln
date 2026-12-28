@@ -814,6 +814,139 @@ TEST_CASE("poses that make no sense are refused") {
     }
 }
 
+TEST_CASE("extensions look at any moment of any animation") {
+    static const kiln_animation* animations = nullptr;
+    static std::string wanted;
+    const auto main = [](kiln_setup* setup, kiln_get get) {
+        begin_posing(setup, get);
+        animations = static_cast<const kiln_animation*>(get(setup, KILN_ANIMATION));
+        REQUIRE(animations != nullptr);
+        core->add_step(setup, KILN_START_OF_TICK, [](void*, kiln_context* context) {
+            const kiln_entity mast = entity_named(context, "mast");
+            kiln_clip clip{};
+            if (animations->clip(context, mast, wanted.c_str(), &clip) == 0) return;
+            CHECK(clip.seconds == 1.0);
+            CHECK(clip.loops == (wanted == "spin.animation.json" ? 1 : 0));
+            const auto height = [&](double seconds) {
+                kiln_transform bones[2];
+                float shapes[2];
+                CHECK(animations->sample(context, mast, wanted.c_str(), seconds, bones, 2, shapes,
+                                         2) == 1);
+                CHECK(shapes[0] == 0.25f);
+                return bones[1].position[1];
+            };
+            CHECK(height(0.5) == doctest::Approx(4.0));
+            // A loop goes on from the beginning, and the other stays at its end.
+            CHECK(height(1.25) == doctest::Approx(clip.loops ? 2.5 : 7.0));
+            CHECK(height(-0.25) == doctest::Approx(clip.loops ? 5.5 : 1.0));
+            CHECK(animations->clip(context, entity_named(context, "cube"), wanted.c_str(), &clip) ==
+                  0);
+            history.emplace_back("done");
+        });
+    };
+    for (const char* name :
+         {"rise.animation.json", "spin.animation.json", "none.animation.json", "#none", ""}) {
+        CAPTURE(name);
+        wanted = name;
+        Game game({main});
+        write_mast(game);
+        game.write("spin.animation.json", R"({"length": 1, "smooth": false,
+            "poses": {"0": {"top": {"position": [0, 0, 0]}},
+                      "1": {"top": {"position": [0, 6, 0]}}}})");
+        game.write("a.scene.json", R"({"entities": {
+            "mast": {"mesh": {"source": "mast.gltf", "rig": "mast.rig.json"}},
+            "cube": {"mesh": {"source": "cube"}}}})");
+        game.simulation->restart(game.open(), "a.scene.json");
+        game.run(2);
+        const bool there = wanted.starts_with("rise") || wanted.starts_with("spin");
+        CHECK(history.size() == (there ? 2 : 0));
+        CHECK(game.errors.size() == (there ? 0 : 1));
+    }
+}
+
+TEST_CASE("extensions know what an animator plays") {
+    static const kiln_animation* animations = nullptr;
+    Game game({[](kiln_setup* setup, kiln_get get) {
+        begin_posing(setup, get);
+        animations = static_cast<const kiln_animation*>(get(setup, KILN_ANIMATION));
+        core->add_step(setup, KILN_AFTER_SCRIPTS, [](void*, kiln_context* context) {
+            const kiln_entity mast = entity_named(context, "mast");
+            kiln_playing playing{};
+            CHECK(animations->playing(context, entity_named(context, "bare"), &playing) == 0);
+            REQUIRE(animations->playing(context, mast, &playing) == 1);
+            history.push_back(std::to_string(std::lround(playing.seconds * 60.0)) +
+                              (playing.ended ? " ended" : ""));
+            kiln_time time{};
+            core->time(context, &time);
+            if (time.tick != 70) return;
+            // As soon as something else is chosen, the end is not its own any more.
+            const kiln_value from = number(0.5);
+            core->write(context, mast, "animator", "from", &from);
+            REQUIRE(animations->playing(context, mast, &playing) == 1);
+            CHECK(playing.ended == 0);
+            CHECK(playing.seconds == 0.5);
+        });
+    }});
+    write_mast(game);
+    game.write("a.scene.json", R"({"entities": {
+        "mast": {"mesh": {"source": "mast.gltf", "rig": "mast.rig.json"},
+                 "animator": {"animation": "rise.animation.json"}},
+        "bare": {"mesh": {"source": "mast.gltf"}}}})");
+    game.simulation->restart(game.open(), "a.scene.json");
+    game.run(103);
+    CHECK(game.errors.empty());
+    CHECK(history[0] == "0");
+    CHECK(history[30] == "30");
+    CHECK(history[70] == "60 ended");
+    CHECK(history[71] == "31");
+    CHECK(history[102] == "60 ended");
+}
+
+TEST_CASE("extensions read the surfaces of a mesh, and which bones move them") {
+    static const kiln_mesh* meshes = nullptr;
+    Game game({[](kiln_setup* setup, kiln_get get) {
+        begin_posing(setup, get);
+        meshes = static_cast<const kiln_mesh*>(get(setup, KILN_MESH));
+        REQUIRE(meshes != nullptr);
+        core->add_step(setup, KILN_START_OF_TICK, [](void*, kiln_context* context) {
+            const kiln_surface* sails = nullptr;
+            const kiln_surface* cubes = nullptr;
+            uint32_t count = 0;
+            meshes->surfaces(context, entity_named(context, "mast"), &sails, &count);
+            REQUIRE(count == 1);
+            meshes->surfaces(context, entity_named(context, "cube"), &cubes, &count);
+            REQUIRE(count == 1);
+            CHECK(cubes->point_count == 24);
+            CHECK(cubes->corner_count == 36);
+            CHECK(cubes->bones == nullptr);
+            // The first one is still there.
+            CHECK(sails->name == std::string("Sail"));
+            REQUIRE(sails->point_count == 3);
+            CHECK(sails->corner_count == 3);
+            CHECK(sails->points[3] == doctest::Approx(1.0));
+            CHECK(sails->points[7] == doctest::Approx(1.0));
+            // The point at the top is where the upper bone begins, as near to one as to the other.
+            REQUIRE(sails->bones != nullptr);
+            CHECK(sails->bones[0] == 0);
+            CHECK(sails->weights[0] > 0.9f);
+            CHECK(sails->bones[8] + sails->bones[9] == 1);
+            CHECK(sails->weights[8] + sails->weights[9] == doctest::Approx(1.0));
+            meshes->surfaces(context, entity_named(context, "nothing"), &cubes, &count);
+            CHECK(count == 0);
+            CHECK(cubes == nullptr);
+            history.emplace_back("done");
+        });
+    }});
+    write_mast(game);
+    game.write("a.scene.json", R"({"entities": {
+        "mast": {"mesh": {"source": "mast.gltf", "rig": "mast.rig.json"}},
+        "cube": {"mesh": {"source": "cube"}}, "nothing": {"transform": {}}}})");
+    game.simulation->restart(game.open(), "a.scene.json");
+    game.run(1);
+    CHECK(game.errors.empty());
+    CHECK(history.size() == 1);
+}
+
 TEST_CASE("extensions know where entities are in the world") {
     Game game({[](kiln_setup* setup, kiln_get get) {
         begin(setup, get);

@@ -375,6 +375,45 @@ TEST_CASE("a joint limits, drives, and brakes each axis") {
     }
 }
 
+TEST_CASE("more rounds make a chain firmer") {
+    // A heavy weight at the end of light links pulls the joints apart.
+    const auto stretch = [](uint32_t rounds, bool later) {
+        PhysicsGame game(kGround);
+        std::vector<uint64_t> links;
+        game.once([&](kiln_context* context) {
+            for (int i = 0; i < 12; ++i) {
+                const float mass = i == 11 ? 200.0f : 1.0f;
+                kiln_body link =
+                    box(named(context, "owner"), {0, 20.0f - static_cast<float>(i), 0}, mass);
+                link.handling.touches = 0;
+                if (!later) link.handling.speed_rounds = link.handling.place_rounds = rounds;
+                links.push_back(physics->add_body(context, &link));
+                if (later) {
+                    link.handling.speed_rounds = link.handling.place_rounds = rounds;
+                    CHECK(physics->handle(context, links.back(), &link.handling) == 1);
+                }
+                const kiln_joint spec =
+                    joint(i == 0 ? 0 : links[links.size() - 2],
+                          i == 0 ? glm::vec3(0, 20.5f, 0) : glm::vec3(0, -0.5f, 0), links.back(),
+                          {0, 0.5f, 0});
+                CHECK(physics->add_joint(context, &spec) != 0);
+            }
+        });
+        game.run(120);
+        float end = 0.0f;
+        game.once(
+            [&](kiln_context* context) { end = motion_of(context, links.back()).position[1]; });
+        CHECK(game.errors.empty());
+        return 9.0f - end;
+    };
+    const float normal = stretch(0, false);
+    CHECK(normal > 0.05f);
+    CHECK(stretch(60, false) < normal * 0.5f);
+    CHECK(stretch(60, true) < normal * 0.5f);
+    // More than there can be is as many as there can be.
+    CHECK(stretch(100000, false) < normal * 0.5f);
+}
+
 TEST_CASE("joints go with their bodies, and hold on when a body is made again") {
     PhysicsGame game(std::string(kGround) + R"(,
         "beam": {"transform": {"position": [0, 6, 0]}, "collider": {},
@@ -542,7 +581,7 @@ TEST_CASE("rays, sweeps, and overlaps find what they look for") {
 
         const kiln_entity ignored[] = {owner, named(context, "crate")};
         const auto found = [&](uint32_t kinds, uint32_t skipped) {
-            const kiln_filter filter{kinds, ignored, skipped};
+            const kiln_filter filter{kinds, ignored, skipped, 0.0f, 0.0f};
             if (physics->ray(context, from, to, &filter, &hit) == 0) return std::string("nothing");
             return std::string(core->name(context, hit.entity));
         };
@@ -557,7 +596,7 @@ TEST_CASE("rays, sweeps, and overlaps find what they look for") {
         person.radius = 0.3f;
         person.height = 1.8f;
         const float turn[] = {0, 0, 0, 1};
-        const kiln_filter walls{KILN_STILL, nullptr, 0};
+        const kiln_filter walls{KILN_STILL, nullptr, 0, 0.0f, 0.0f};
         // Standing on the ground does not stop it from walking.
         const float stand[] = {0, 0.9f, 0};
         const float walk[] = {10, 0, 0};
@@ -594,6 +633,136 @@ TEST_CASE("rays, sweeps, and overlaps find what they look for") {
         const float drop[] = {0, -9, 0};
         REQUIRE(physics->sweep(context, &pyramid, high, turn, drop, nullptr, &hit) == 1);
         CHECK(hit.distance == doctest::Approx(6.0).epsilon(0.01));
+    });
+    CHECK(game.errors.empty());
+}
+
+TEST_CASE("something walks along walls, up steps and slopes, and with the ground") {
+    PhysicsGame game(std::string(kGround) + R"(,
+        "wall": {"transform": {"position": [3.5, 1, 0]}, "collider": {"size": [1, 2, 8]}},
+        "stair": {"transform": {"position": [0, 0.1, 3.5]}, "collider": {"size": [2, 0.2, 1]}},
+        "stage": {"transform": {"position": [0, 0.2, 6]}, "collider": {"size": [2, 0.4, 4]}},
+        "gentle": {"transform": {"position": [-6, 0, 0], "rotation": [0, 0, -30]},
+                   "collider": {"size": [6, 0.2, 3]}},
+        "steep": {"transform": {"position": [-6, 0, 10], "rotation": [0, 0, -60]},
+                  "collider": {"size": [6, 0.2, 3]}},
+        "lift": {"transform": {"position": [10, 0.5, 10]}, "collider": {"size": [2, 1, 2]},
+                 "rigid_body": {"type": "kinematic"}, "script": {"source": "a.lua"}},
+        "ball": {"transform": {"position": [10, 0.3, 0]}, "rigid_body": {"mass": 2},
+                 "collider": {"shape": "sphere", "radius": 0.3}},
+        "car": {"transform": {"position": [10, 0.5, 3]}, "rigid_body": {"mass": 900},
+                "collider": {}})",
+                     acting<KILN_AFTER_ANIMATION>, R"(function update(dt)
+            if entity.name ~= "lift" then return end
+            entity.transform.position = entity.transform.position + vec3(dt, 0, 0)
+        end)");
+    kiln_walk walk{};
+    kiln_walked walked{};
+    kiln_filter filter{KILN_STILL | KILN_DRIVEN | KILN_LOOSE, nullptr, 0, 200.0f, 0.5f};
+    const auto go = [&](glm::vec3 from, glm::vec3 velocity, int ticks) {
+        walk = {0.3f, 1.8f, {from.x, from.y, from.z}, {}, 0.8f, 0.3f};
+        act = [&](kiln_context* context) {
+            // As something that falls until it stands.
+            walk.velocity[0] = velocity.x;
+            walk.velocity[1] = walked.on_floor ? velocity.y : walk.velocity[1] - 9.81f / 60.0f;
+            walk.velocity[2] = velocity.z;
+            CHECK(physics->walk(context, &walk, &filter, &walked) == 1);
+            std::copy_n(walked.position, 3, walk.position);
+            std::copy_n(walked.velocity, 3, walk.velocity);
+        };
+        walked = {};
+        game.run(ticks);
+        act = nullptr;
+        CHECK(game.errors.empty());
+        return glm::make_vec3(walked.position);
+    };
+    const auto near = [](glm::vec3 a, glm::vec3 b, float by = 0.03f) {
+        CAPTURE(a.x);
+        CAPTURE(a.y);
+        CAPTURE(a.z);
+        CHECK(glm::distance(a, b) < by);
+    };
+    // It falls to the ground, and stands on it.
+    near(go({0, 0.5f, 0}, {}, 60), {0, 0, 0});
+    CHECK(walked.on_floor == 1);
+    CHECK(walked.floor != 0);
+    CHECK(walked.velocity[1] == 0.0f);
+    // At its speed, and along the wall with what is left of it.
+    near(go({0, 0, -3}, {1.5f, 0, 1.5f}, 60), {1.5f, 0, -1.5f}, 0.06f);
+    near(go({2, 0, -3}, {3, 0, 1.5f}, 60), {2.7f, 0, -1.5f}, 0.06f);
+    CHECK(walked.velocity[0] == doctest::Approx(0.0).epsilon(0.01));
+    CHECK(walked.velocity[2] == doctest::Approx(1.5).epsilon(0.02));
+    // Up two steps, and down again.
+    near(go({0, 0, 1}, {0, 0, 2}, 120), {0, 0.4f, 5}, 0.1f);
+    near(go({0, 0.4f, 5}, {0, 0, -2}, 120), {0, 0, 1}, 0.1f);
+    // Up one slope, but not the other.
+    near(go({-5, 0, 0}, {-2, 0, 0}, 90), {-8, 1.3f, 0}, 0.1f);
+    CHECK(walked.on_floor == 1);
+    CHECK(go({-4, 0, 10}, {-2, 0, 0}, 100).y < 0.3f);
+    // Past the ball, but not through the car.
+    near(go({8, 0, 0}, {2, 0, 0}, 120), {12, 0, 0}, 0.06f);
+    near(go({8, 0, 3}, {2, 0, 0}, 120), {9.2f, 0, 3}, 0.06f);
+    // Being pushed out of the car is no speed.
+    const glm::vec3 out = go({9.6f, 0, 3}, {}, 30);
+    CHECK(out.x < 9.25f);
+    CHECK(out.x > 9.1f);
+    CHECK(glm::length(glm::make_vec3(walked.velocity)) == 0.0f);
+    // A car that drives is only in the way of who asks for it.
+    game.once([&](kiln_context* context) {
+        const uint64_t car = physics->body(context, named(context, "car"));
+        kiln_motion motion = motion_of(context, car);
+        motion.velocity[2] = 5.0f;
+        CHECK(physics->write(context, &car, &motion, 1) == 1);
+        const float from[] = {8, 0.5f, 3}, to[] = {12, 0.5f, 3};
+        kiln_hit hit;
+        CHECK(physics->ray(context, from, to, &filter, &hit) == 0);
+        const kiln_filter any{KILN_LOOSE, nullptr, 0, 200.0f, 0.0f};
+        CHECK(physics->ray(context, from, to, &any, &hit) == 1);
+    });
+    // A jump goes up, and is no longer on the ground.
+    act = [&](kiln_context* context) {
+        walk = {0.3f, 1.8f, {0, 0, 0}, {0, 4, 0}, 0.8f, 0.3f};
+        physics->walk(context, &walk, &filter, &walked);
+    };
+    game.run(1);
+    act = nullptr;
+    CHECK(walked.on_floor == 0);
+    CHECK(walked.velocity[1] == doctest::Approx(4.0).epsilon(0.01));
+    // The lift takes it along, which is not its own speed.
+    game.simulation->restart(game.open(), "a.scene.json");
+    near(go({10, 1, 10}, {}, 61), {11, 1, 10}, 0.04f);
+    CHECK(walked.on_floor == 1);
+    CHECK(walked.velocity[0] == doctest::Approx(0.0).epsilon(0.02));
+}
+
+TEST_CASE("walking gives numbers wherever it touches") {
+    std::string stairs(kGround);
+    for (int i = 0; i < 6; ++i) {
+        const std::string height = std::to_string(0.17 * (i + 1));
+        stairs += ", \"step" + std::to_string(i) + "\": {\"transform\": {\"position\": [-6, " +
+                  std::to_string(0.085 * (i + 1)) + ", " + std::to_string(-3 - 0.3 * i) +
+                  "], \"scale\": [3, " + height + ", 0.3]}, \"collider\": {}}";
+    }
+    PhysicsGame game(stairs);
+    const kiln_filter filter{KILN_STILL, nullptr, 0, 0.0f, 0.0f};
+    game.once([&](kiln_context* context) {
+        // Beside the stairs, where it touches them at exactly its radius.
+        for (int i = 0; i <= 400; ++i) {
+            const float z = i == 0 ? -3.9770443f : -2.5f - 0.005f * static_cast<float>(i);
+            const kiln_walk walk{0.3f,
+                                 1.8f,
+                                 {-4.2f, 0.008312635f, z},
+                                 {-1.2255611f, -4.9000006f, 0.011915784f},
+                                 0.7853982f,
+                                 0.1f};
+            kiln_walked walked{};
+            CHECK(physics->walk(context, &walk, &filter, &walked) == 1);
+            CAPTURE(z);
+            REQUIRE(std::isfinite(walked.position[0]));
+            REQUIRE(std::isfinite(walked.velocity[0]));
+            // Its round bottom fits over the lowest step a little.
+            CHECK(walked.position[0] > -4.24f);
+        }
     });
     CHECK(game.errors.empty());
 }

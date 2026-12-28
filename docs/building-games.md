@@ -304,6 +304,7 @@ An animation lists poses by time, in degrees compared to how the mesh was made. 
 ```
 
 * Rotations turn around the joint, along the axes of the mesh. Positive is counter-clockwise when the axis points at you
+* `from` and `to` play only a part of an animation, in seconds. For example, `"from": 0.7, "to": 1.2` skips the long crouch before a jump. A loop repeats that part
 * Assigning `entity.animator.animation` fades to another one, and does nothing if it is already playing. `entity:animate(path)` always starts from the beginning, which suits attacks
 * `on_animation_event(name)` and `on_animation_end(animation)` are called in the entity's script. Use an event for the moment a punch lands
 * `entity:bone_position("hand_r")` tells where a bone is. To put a weapon in a hand, use a child with `"bone_attachment": {"bone": "hand_r"}`, and place the weapon below that child

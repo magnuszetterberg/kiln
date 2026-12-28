@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <glm/gtc/type_ptr.hpp>
 #include <iterator>
+#include <memory>
 #include <mutex>
 #include <span>
 #include <thread>
@@ -22,6 +24,11 @@ struct kiln_inbox {
     std::mutex mutex;
     std::vector<Message> messages;
     size_t bytes = 0;
+};
+
+struct MeshStorage {
+    std::vector<kiln::MeshSurface> surfaces;
+    std::vector<kiln_surface> shown;
 };
 
 // One extension in one game.
@@ -44,6 +51,7 @@ struct kiln_context {
     std::atomic<std::thread::id> thread;
     std::atomic<bool> misused = false;
     kiln::ValueStore values;
+    std::vector<std::unique_ptr<MeshStorage>> meshes;
     kiln::Errors errors;
     kiln_value answer{};
 };
@@ -290,6 +298,66 @@ int32_t pose_write(kiln_context* context, kiln_entity entity, const kiln_transfo
     }
     context->poses->write(entity_of(entity), bones, shapes);
     return 1;
+}
+
+int32_t animation_clip(kiln_context* context, kiln_entity entity, const char* animation,
+                       kiln_clip* clip) {
+    if (!usable(context) || clip == nullptr) return 0;
+    if (context->poses->model(entity_of(entity)) == nullptr) return 0;
+    const Result<kiln_clip> found = context->poses->clip(entity_of(entity), text_of(animation));
+    if (!found.ok()) {
+        context->errors.push_back(found.error());
+        return 0;
+    }
+    *clip = found.value();
+    return 1;
+}
+
+int32_t animation_sample(kiln_context* context, kiln_entity entity, const char* animation,
+                         double seconds, kiln_transform* bones, uint32_t bone_count, float* shapes,
+                         uint32_t shape_count) {
+    kiln_clip clip;
+    if (animation_clip(context, entity, animation, &clip) == 0) return 0;
+    if (!fits(*context, entity, bones != nullptr, bone_count, shapes != nullptr, shape_count)) {
+        return 0;
+    }
+    if (!std::isfinite(seconds)) {
+        add_error(*context, "the time in an animation is not a number");
+        return 0;
+    }
+    context->poses->read_at(entity_of(entity), text_of(animation), seconds, bones, shapes);
+    return 1;
+}
+
+int32_t animation_playing(kiln_context* context, kiln_entity entity, kiln_playing* playing) {
+    if (!usable(context) || playing == nullptr) return 0;
+    return context->poses->playing(entity_of(entity), *playing) ? 1 : 0;
+}
+
+void mesh_surfaces(kiln_context* context, kiln_entity entity, const kiln_surface** surfaces,
+                   uint32_t* count) {
+    if (surfaces == nullptr || count == nullptr) return;
+    *surfaces = nullptr;
+    *count = 0;
+    if (!usable(context)) return;
+    Result<std::vector<MeshSurface>> found = context->poses->surfaces(entity_of(entity));
+    if (!found.ok()) {
+        context->errors.push_back(found.error());
+        return;
+    }
+    // Another mesh may still be in use in the same call.
+    MeshStorage& kept = *context->meshes.emplace_back(std::make_unique<MeshStorage>());
+    kept.surfaces = std::move(found.value());
+    for (const MeshSurface& one : kept.surfaces) {
+        const bool moves = !one.bones.empty();
+        kept.shown.push_back({one.name.c_str(), glm::value_ptr(one.points.front()),
+                              static_cast<uint32_t>(one.points.size()), one.corners.data(),
+                              static_cast<uint32_t>(one.corners.size()),
+                              moves ? one.bones.data() : nullptr,
+                              moves ? one.weights.data() : nullptr});
+    }
+    *surfaces = kept.shown.data();
+    *count = static_cast<uint32_t>(kept.shown.size());
 }
 
 int32_t audio_playing(kiln_context* context, kiln_entity entity, kiln_sound* sound) {
@@ -561,6 +629,23 @@ int32_t physics_sweep(kiln_context* context, const kiln_solid* solid, const floa
     return 0;
 }
 
+int32_t physics_walk(kiln_context* context, const kiln_walk* walk, const kiln_filter* filter,
+                     kiln_walked* walked) {
+    if (!usable(context) || walk == nullptr || walked == nullptr) return 0;
+    const float sizes[] = {walk->radius, walk->height, walk->steepest, walk->step};
+    if (!accept(*context,
+                finite(walk->position) && finite(walk->velocity) && finite(sizes) &&
+                    walk->radius >= 0.05f && walk->height >= 2.0f * walk->radius &&
+                    walk->step >= 0.0f,
+                "a walk is not valid",
+                "all numbers must be finite, the radius at least 0.05, and the height at least "
+                "twice the radius")) {
+        return 0;
+    }
+    *walked = context->bodies->walk(*walk, static_cast<float>(context->time.dt), filter);
+    return 1;
+}
+
 void physics_overlap(kiln_context* context, const kiln_solid* solid, const float position[3],
                      const float rotation[4], const kiln_filter* filter, const kiln_hit** hits,
                      uint32_t* count) {
@@ -642,6 +727,16 @@ const kiln_pose& pose_calls() {
     return calls;
 }
 
+const kiln_animation& animation_calls() {
+    static const kiln_animation calls = {animation_clip, animation_sample, animation_playing};
+    return calls;
+}
+
+const kiln_mesh& mesh_calls() {
+    static const kiln_mesh calls = {mesh_surfaces};
+    return calls;
+}
+
 const kiln_audio& audio_calls() {
     static const kiln_audio calls = {audio_playing, audio_samples, audio_stream, audio_feed,
                                      audio_finish};
@@ -649,11 +744,12 @@ const kiln_audio& audio_calls() {
 }
 
 const kiln_physics& physics_calls() {
-    static const kiln_physics calls = {
-        physics_body,      physics_add_body,     physics_remove_body, physics_handle,
-        physics_facts,     physics_read,         physics_write,       physics_push,
-        physics_add_joint, physics_remove_joint, physics_drive,       physics_ignore,
-        physics_contacts,  physics_ray,          physics_sweep,       physics_overlap};
+    static const kiln_physics calls = {physics_body,         physics_add_body, physics_remove_body,
+                                       physics_handle,       physics_facts,    physics_read,
+                                       physics_write,        physics_push,     physics_add_joint,
+                                       physics_remove_joint, physics_drive,    physics_ignore,
+                                       physics_contacts,     physics_ray,      physics_sweep,
+                                       physics_walk,         physics_overlap};
     return calls;
 }
 
@@ -692,6 +788,7 @@ RunningExtensions::~RunningExtensions() {
 template <typename Call>
 void RunningExtensions::enter(kiln_context& context, Errors& errors, Call&& call) {
     context.values.clear();
+    context.meshes.clear();
     context.answer = {};
     context.thread = std::this_thread::get_id();
     context.active = true;

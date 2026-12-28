@@ -7,12 +7,15 @@
 
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Body/BodyPair.h>
+#include <Jolt/Physics/Character/CharacterVirtual.h>
 #include <Jolt/Physics/Collision/CastResult.h>
 #include <Jolt/Physics/Collision/CollideShape.h>
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 #include <Jolt/Physics/Collision/RayCast.h>
+#include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/Collision/Shape/ConvexHullShape.h>
 #include <Jolt/Physics/Collision/Shape/OffsetCenterOfMassShape.h>
+#include <Jolt/Physics/Collision/Shape/SphereShape.h>
 #include <Jolt/Physics/Collision/ShapeCast.h>
 #include <Jolt/Physics/StateRecorder.h>
 
@@ -28,6 +31,9 @@ namespace kiln {
 using namespace jolt;
 
 namespace {
+
+// What fits into a body of Jolt.
+constexpr uint32_t kMostRounds = 255;
 
 glm::quat quat_of(const float (&q)[4]) {
     return glm::normalize(glm::quat(q[3], q[0], q[1], q[2]));
@@ -100,6 +106,12 @@ public:
     bool ShouldCollideLocked(const JPH::Body& body) const override {
         const uint32_t kinds = filter_ != nullptr ? filter_->kinds : kAllKinds;
         if ((kinds & kind_of(body)) == 0) return false;
+        if (filter_ != nullptr && body.IsDynamic() &&
+            (body.GetMotionProperties()->GetInverseMass() * filter_->lightest > 1.0f ||
+             (filter_->fastest > 0.0f &&
+              body.GetLinearVelocity().LengthSq() > filter_->fastest * filter_->fastest))) {
+            return false;
+        }
         const Entity entity = owners_.entity_of(body.GetUserData());
         if (!world_.alive(entity)) return false;
         for (uint32_t i = 0; filter_ != nullptr && i < filter_->ignored_count; ++i) {
@@ -254,6 +266,8 @@ Result<uint64_t> Physics::Impl::add_body(const kiln_body& body) {
     settings.mLinearDamping = handling.damping;
     settings.mAngularDamping = handling.spin_damping;
     settings.mAllowSleeping = handling.never_sleeps == 0;
+    settings.mNumVelocityStepsOverride = std::min(handling.speed_rounds, kMostRounds);
+    settings.mNumPositionStepsOverride = std::min(handling.place_rounds, kMostRounds);
     settings.mLinearVelocity = jolt_vector(body.motion.velocity);
     settings.mAngularVelocity = jolt_vector(body.motion.spin);
     // Thin walls must stop fast things.
@@ -311,7 +325,10 @@ bool Physics::Impl::handle(uint64_t number, const kiln_handling& handling) {
     if (body == nullptr) return false;
     if (std::memcmp(&found->second.handling, &handling, sizeof(handling)) == 0) return true;
     const JPH::BodyID id = body->GetID();
-    const bool was_absent = std::exchange(found->second.handling, handling).absent != 0;
+    const kiln_handling before = std::exchange(found->second.handling, handling);
+    const bool was_absent = before.absent != 0;
+    const bool other_rounds = before.speed_rounds != handling.speed_rounds ||
+                              before.place_rounds != handling.place_rounds;
     const kiln_kind kind = body->IsDynamic() ? KILN_LOOSE : KILN_DRIVEN;
     recorder.owners[number].touches_own = (handling.touches & KILN_OWN) != 0;
     body->SetFriction(handling.friction);
@@ -321,6 +338,8 @@ bool Physics::Impl::handle(uint64_t number, const kiln_handling& handling) {
     motion.SetGravityFactor(handling.gravity);
     motion.SetLinearDamping(handling.damping);
     motion.SetAngularDamping(handling.spin_damping);
+    motion.SetNumVelocityStepsOverride(std::min(handling.speed_rounds, kMostRounds));
+    motion.SetNumPositionStepsOverride(std::min(handling.place_rounds, kMostRounds));
     bodies().SetObjectLayer(id, layer_of(kind, handling.touches));
     if (handling.absent != 0) {
         leave(id);
@@ -331,7 +350,7 @@ bool Physics::Impl::handle(uint64_t number, const kiln_handling& handling) {
         bodies().InvalidateContactCache(id);
         bodies().ActivateBody(id);
     }
-    if ((handling.absent != 0) != was_absent) {
+    if ((handling.absent != 0) != was_absent || other_rounds) {
         for (auto& [key, joint] : added_joints) {
             if (joint.made.a == number || joint.made.b == number) enable(joint);
         }
@@ -434,6 +453,17 @@ void Physics::Impl::enable(AddedJoint& joint) {
         return body == &JPH::Body::sFixedToWorld || body->IsInBroadPhase();
     };
     joint.constraint->SetEnabled(there(ends[0]) && there(ends[1]));
+    // Bodies only bring their rounds to contacts. A joint needs those of its bodies too.
+    JPH::uint speed_rounds = 0;
+    JPH::uint place_rounds = 0;
+    for (const JPH::Body* body : ends) {
+        if (!body->IsDynamic()) continue;
+        const JPH::MotionProperties& motion = *body->GetMotionProperties();
+        speed_rounds = std::max(speed_rounds, motion.GetNumVelocityStepsOverride());
+        place_rounds = std::max(place_rounds, motion.GetNumPositionStepsOverride());
+    }
+    joint.constraint->SetNumVelocityStepsOverride(speed_rounds);
+    joint.constraint->SetNumPositionStepsOverride(place_rounds);
     // It must not begin with what it did before.
     joint.constraint->ResetWarmStart();
     wake(joint);
@@ -626,6 +656,82 @@ Result<bool> Physics::Impl::sweep(const kiln_solid& solid, glm::vec3 position, g
     store(to_glm(obstacle.normal), hit.normal);
     hit.distance = obstacle.nearest.mFraction * glm::length(motion);
     return true;
+}
+
+kiln_walked Physics::Impl::walk(const kiln_walk& walk, float dt, const kiln_filter* filter) {
+    // Jolt keeps this much space around the shape, which counts as part of it here.
+    constexpr float kPadding = 0.02f;
+    // The number is only for contacts between several of them.
+    JPH::CharacterVirtualSettings settings;
+    settings.mID = JPH::CharacterID(1);
+    const float radius = walk.radius - kPadding;
+    const float half_line = 0.5f * walk.height - walk.radius;
+    JPH::Ref<JPH::Shape> shape;
+    if (half_line > 1e-3f) {
+        shape = new JPH::CapsuleShape(half_line, radius);
+    } else {
+        shape = new JPH::SphereShape(radius);
+    }
+    settings.mShape = shape;
+    // Jolt lifts the shape by its padding.
+    settings.mShapeOffset = JPH::Vec3(0, 0.5f * walk.height - kPadding, 0);
+    settings.mCharacterPadding = kPadding;
+    settings.mMaxSlopeAngle = walk.steepest;
+    settings.mMaxStrength = 0.0f;
+    const JPH::RVec3 start(jolt_vector(walk.position));
+    JPH::Ref<JPH::CharacterVirtual> character =
+        new JPH::CharacterVirtual(&settings, start, JPH::Quat::sIdentity(), &system);
+    const Found wanted(world, recorder, filter);
+    character->RefreshContacts({}, {}, wanted, {}, temporary);
+    const JPH::Vec3 velocity = jolt_vector(walk.velocity);
+    const bool jumps = velocity.GetY() > 1e-3f;
+    const bool stood =
+        !jumps && character->GetGroundState() == JPH::CharacterBase::EGroundState::OnGround;
+    // The ground may move.
+    const JPH::Vec3 carried = stood ? character->GetGroundVelocity() : JPH::Vec3::sZero();
+    JPH::Vec3 wanted_velocity = velocity;
+    if (stood) {
+        // Along a slope, so that it is as fast on the map as on level ground. Beside a wall, Jolt
+        // can give the direction of that instead, which is no slope to follow.
+        const JPH::Vec3 up = character->GetGroundNormal();
+        const bool is_slope = up.GetY() >= std::cos(walk.steepest);
+        wanted_velocity.SetY(
+            is_slope ? -(up.GetX() * velocity.GetX() + up.GetZ() * velocity.GetZ()) / up.GetY()
+                     : 0.0f);
+    }
+    character->SetLinearVelocity(wanted_velocity + carried);
+    JPH::CharacterVirtual::ExtendedUpdateSettings steps;
+    const JPH::Vec3 step(0, jumps ? 0.0f : walk.step, 0);
+    steps.mStickToFloorStepDown = -step;
+    steps.mWalkStairsStepUp = step;
+    if (dt > 0.0f) {
+        character->ExtendedUpdate(dt, JPH::Vec3::sZero(), steps, {}, {}, wanted, {}, temporary);
+    }
+    kiln_walked walked{};
+    const JPH::Vec3 moved(character->GetPosition() - start);
+    store(to_glm(JPH::Vec3(character->GetPosition())), walked.position);
+    JPH::Vec3 left = dt > 0.0f ? moved / dt - carried : velocity;
+    const bool on_floor = character->GetGroundState() == JPH::CharacterBase::EGroundState::OnGround;
+    walked.on_floor = on_floor && !jumps ? 1 : 0;
+    // Walls only take speed away. Being pushed out of something that it was inside of gives none.
+    const JPH::Vec3 asked(velocity.GetX(), 0, velocity.GetZ());
+    const float climbed = left.GetY();
+    left.SetY(0.0f);
+    if (left.Dot(asked) <= 0.0f) {
+        left = JPH::Vec3::sZero();
+    } else if (left.LengthSq() > asked.LengthSq()) {
+        left *= asked.Length() / left.Length();
+    }
+    // Being lifted by a step or lowered by a slope is no speed of its own.
+    const float rise = velocity.GetY();
+    left.SetY(walked.on_floor != 0 ? 0.0f : rise > 0.0f ? std::clamp(climbed, 0.0f, rise) : rise);
+    store(to_glm(left), walked.velocity);
+    if (walked.on_floor != 0) {
+        const JPH::Body* floor =
+            system.GetBodyLockInterfaceNoLock().TryGetBody(character->GetGroundBodyID());
+        if (floor != nullptr) walked.floor = number_of(floor->GetUserData());
+    }
+    return walked;
 }
 
 Result<std::vector<kiln_hit>> Physics::Impl::overlap(const kiln_solid& solid, glm::vec3 position,

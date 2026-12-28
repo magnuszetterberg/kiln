@@ -28,6 +28,15 @@ struct ExtensionEvents {
     ValueStore values;  // what the events point to
 };
 
+// What a kiln_surface points to.
+struct MeshSurface {
+    std::string name;
+    std::vector<glm::vec3> points;
+    std::vector<uint32_t> corners;
+    std::vector<uint32_t> bones;
+    std::vector<float> weights;
+};
+
 // The bones and blend shapes of the entities in a game. The simulation has them.
 class Poses {
 public:
@@ -38,6 +47,18 @@ public:
     // Only for an entity with a model, and with space for all that it has, or null.
     virtual void read(Entity entity, kiln_transform* bones, float* shapes) = 0;
     virtual void write(Entity entity, const kiln_transform* bones, const float* shapes) = 0;
+
+    // Animations by the names that an animator uses. For an entity with a model too.
+    virtual Result<kiln_clip> clip(Entity entity, const std::string& animation) = 0;
+    // Only for an animation that clip() has found.
+    virtual void read_at(Entity entity, const std::string& animation, double seconds,
+                         kiln_transform* bones, float* shapes) = 0;
+
+    // What its animator plays. Returns false without one.
+    virtual bool playing(Entity entity, kiln_playing& playing) = 0;
+
+    // Any mesh.
+    virtual Result<std::vector<MeshSurface>> surfaces(Entity entity) = 0;
 };
 
 // The sounds of a game. Audio has them.
@@ -88,6 +109,7 @@ public:
     virtual bool ray(glm::vec3 from, glm::vec3 to, const kiln_filter* filter, kiln_hit& hit) = 0;
     virtual Result<bool> sweep(const kiln_solid& solid, glm::vec3 position, glm::quat rotation,
                                glm::vec3 motion, const kiln_filter* filter, kiln_hit& hit) = 0;
+    virtual kiln_walked walk(const kiln_walk& walk, float dt, const kiln_filter* filter) = 0;
     virtual Result<std::vector<kiln_hit>> overlap(const kiln_solid& solid, glm::vec3 position,
                                                   glm::quat rotation,
                                                   const kiln_filter* filter) = 0;
@@ -138,6 +160,8 @@ private:
 // The part of the interface that works while a game runs.
 void add_running_calls(kiln_core& core);
 const kiln_pose& pose_calls();
+const kiln_animation& animation_calls();
+const kiln_mesh& mesh_calls();
 const kiln_audio& audio_calls();
 const kiln_physics& physics_calls();
 

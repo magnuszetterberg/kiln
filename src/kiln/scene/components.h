@@ -110,6 +110,8 @@ struct Animator {
     bool once = false;
     std::string blend_animation;
     float blend = 0.0f;
+    float from = 0.0f;
+    float to = 0.0f;
 };
 
 enum class ParticleLook { kSmoke, kSpark, kImage };

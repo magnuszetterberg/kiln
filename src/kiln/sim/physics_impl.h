@@ -304,6 +304,7 @@ struct Physics::Impl final : Bodies {
     bool ray(glm::vec3 from, glm::vec3 to, const kiln_filter* filter, kiln_hit& hit) override;
     Result<bool> sweep(const kiln_solid& solid, glm::vec3 position, glm::quat rotation,
                        glm::vec3 motion, const kiln_filter* filter, kiln_hit& hit) override;
+    kiln_walked walk(const kiln_walk& walk, float dt, const kiln_filter* filter) override;
     Result<std::vector<kiln_hit>> overlap(const kiln_solid& solid, glm::vec3 position,
                                           glm::quat rotation, const kiln_filter* filter) override;
 

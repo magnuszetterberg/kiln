@@ -38,10 +38,15 @@ public:
     const kiln_model* model(Entity entity) override;
     void read(Entity entity, kiln_transform* bones, float* shapes) override;
     void write(Entity entity, const kiln_transform* bones, const float* shapes) override;
+    Result<kiln_clip> clip(Entity entity, const std::string& animation) override;
+    bool playing(Entity entity, kiln_playing& playing) override;
+    void read_at(Entity entity, const std::string& animation, double seconds, kiln_transform* bones,
+                 float* shapes) override;
+    Result<std::vector<MeshSurface>> surfaces(Entity entity) override;
 
     // Starts the entity's animation again from the beginning, even if it is already playing.
     void restart(Entity entity);
-    // Seconds since the animation started, or since it last repeated.
+    // How far into the animation it is, in seconds.
     float time(Entity entity) const;
     // Where a bone is in the world after the last update. Nothing without this bone.
     std::optional<glm::vec3> bone_position(Entity entity, const std::string& bone) const;
@@ -72,6 +77,8 @@ private:
     struct Playing {
         std::string mesh;  // and its rig
         std::string source;
+        float from = 0.0f;  // the part of the animation
+        float to = 0.0f;
         std::shared_ptr<const Skeleton> skeleton;
         float phase = 0.0f;  // from 0 to 1
         bool ended = false;
@@ -95,6 +102,8 @@ private:
     };
 
     static void describe(const Model& model, uint64_t id, Movable& made);
+    // The file of a mesh, without what a rig adds. Empty for a landscape.
+    Result<Model> read_file(const Mesh& mesh) const;
     std::shared_ptr<const Movable> load(const Mesh& mesh);
     std::shared_ptr<const Movable> movable(const Mesh& mesh, Errors& errors);
     // Null if it cannot move.

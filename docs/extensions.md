@@ -2,7 +2,7 @@
 
 An extension is a native library that adds something to Kiln: components, Lua functions, events, and code that runs in every tick. It can be written in C, C++, Rust, or anything else that can make a library with C functions. Typical ones connect a game to a network, move faces and bodies, or bring in a library that already exists.
 
-**This is experimental.** The interface may change with every release of Kiln until the first real extensions have shown what is missing. What exists today is the *core*, which every extension needs, [*pose*](#move-bones-and-blend-shapes), for bones and blend shapes, [*audio*](#listen-and-play-sounds), for what is heard, and [*physics*](#bodies-and-joints), for bodies and joints. [Later groups](#later-groups) lists what comes next.
+**This is experimental.** The interface may change with every release of Kiln until the first real extensions have shown what is missing. What exists today is the *core*, which every extension needs, [*pose*](#move-bones-and-blend-shapes), for bones and blend shapes, [*animation*](#animations-and-meshes), for any moment of an animation, [*mesh*](#animations-and-meshes), for surfaces, [*audio*](#listen-and-play-sounds), for what is heard, and [*physics*](#bodies-and-joints), for bodies and joints. [Later groups](#later-groups) lists what comes next.
 
 * [Use an extension](#use-an-extension) is for people who make games
 * [Write an extension](#write-an-extension) is for people who add something to Kiln
@@ -143,6 +143,29 @@ poses->write(context, entity, bones, model.bone_count, shapes, model.shape_count
 * Things with a `bone_attachment` follow, at the end of the place in the tick
 * Written at `KILN_AFTER_ANIMATION`, a pose is there before physics moves. Written at `KILN_AFTER_PHYSICS`, it can follow what physics did
 
+### Animations and meshes
+
+Two small groups tell more about a character. `KILN_ANIMATION` is about its animations:
+
+| Function | What it does |
+|---|---|
+| `clip` | How long an animation is, and whether it is a loop |
+| `sample` | The pose at any moment of any animation, whether the entity plays it or not |
+| `playing` | How far the animator is, and whether it has come to its end |
+
+This is for whoever needs to know an animation before it plays: how long the steps of a walk are, or what somebody looks like at ease. The names are the same as in the animator, such as `#Walk`.
+
+There is no function to play something, because the animator is a component like any other:
+
+```c
+kiln_value walk = {.type = KILN_TEXT, .count = 5, .as.text = "#Walk"};
+kiln->write(context, entity, "animator", "animation", &walk);
+```
+
+It moves on just before `KILN_AFTER_ANIMATION`, so what is written at `KILN_AFTER_SCRIPTS` is seen in the same tick. With `from` and `to`, it plays only a part, such as the jump without the landing.
+
+`KILN_MESH` has one function, `surfaces`. It gives the points and triangles of a mesh at rest, and which bones move each point. Use it to fit a body to an arm, or to find the lips in a face. It reads the file, so do that once for each model, and not in every tick.
+
 ### Listen and play sounds
 
 The group `KILN_AUDIO` is for sounds:
@@ -210,6 +233,7 @@ The group `KILN_PHYSICS` is for everything that moves by physics:
 | `ignore` | Lets two bodies pass through each other |
 | `contacts` | What a body touched, and how hard each of them pushed it |
 | `ray`, `sweep`, `overlap` | What is on a line, in the way of a solid, or inside of it |
+| `walk` | Moves an upright capsule for one tick, as a character walks |
 
 To push what the game already has, ask for the body of an entity:
 
@@ -243,7 +267,9 @@ A body has no picture. Read where it is at `KILN_AFTER_PHYSICS`, and move a bone
 * **Contacts are real**, and not estimated: the sum of what a standing foot gets in one second is the weight on it. Only something so fast that it was stopped on its way is computed from its speed and mass
 * **Contacts are of the last step.** What sleeps has none, so set `never_sleeps` for what should always feel. That keeps what touches it awake too
 * **What touches what:** two bodies must both want it. Those of one entity only touch each other with `KILN_OWN`, and never the collider of that entity. Two bodies with a joint do not touch, unless it says `touch`
-* **To walk along walls**, `sweep` a capsule, move it as far as it got, take the part into the wall out of the rest, and do it again. What it only touches does not stop it
+* **To move a character**, call `walk` with where it is and the speed that it should have. It slides along walls, climbs steps, stays on slopes, and goes along with a floor that moves. It changes nothing by itself: write the position that you get to the `transform`. Add gravity to the speed yourself, and keep what comes back for the next tick
+* **Walking around some things only:** `lightest` in the filter leaves out loose things with less mass, and `fastest` those that move faster. So a parked car is in the way, but a ball is not, and a car that drives can hit somebody instead of moving them aside
+* **For long chains that must not stretch**, such as a whole body, raise `speed_rounds` and `place_rounds`. That costs time for everything that they touch, so leave them at 0 otherwise
 * **For something that is moved from outside**, such as a tracked hand, use a mass of 0, and `write` it with the speed that brings it to its goal in the next tick. It then pushes others as it should
 * A script or a scene decides what the body of an entity is like. When that changes, its joints hold on to the new one
 * Bodies of extensions do not float in water yet
@@ -307,12 +333,11 @@ What comes from outside, such as a network, cannot be the same every time. Becau
 
 ## Later groups
 
-The core must stay small enough for every extension to need it. The rest comes in groups that an extension asks for by name, such as `get(setup, KILN_POSE)`. `pose`, `audio`, and `physics` are the first. These may follow, in the order that extensions need them:
+The core must stay small enough for every extension to need it. The rest comes in groups that an extension asks for by name, such as `get(setup, KILN_POSE)`. `pose`, `animation`, `mesh`, `audio`, and `physics` are the first. These may follow, in the order that extensions need them:
 
 | Group | What for | What Kiln itself still lacks |
 |---|---|---|
 | `world` | Create and remove entities, and read and write many values at once | |
-| `mesh` | Read the vertices of a model, and which bones move them, to fit a body or a jaw to it | |
 | `follow` | Move an entity smoothly along places with times from outside | |
 | `draw` | Points, lines, meshes, and images that change all the time | |
 | `view` | The picture of a camera | |
@@ -338,6 +363,8 @@ A new function must be useful for at least two quite different extensions. Nothi
 | `feed` only works on the thread of the game | Sound from outside then comes through the inbox like everything else, so there is one place to record it |
 | Bodies of an extension belong to an entity, and are none themselves | Scripts, collisions, and rays see one character, and not 15 loose parts. Entities stay what scenes and scripts have made |
 | One joint with three axes, limits, speeds, and strengths | It covers hinges, balls, friction, motors, and muscles, and changing it costs nothing. That is how [Jolt](https://github.com/jrouwe/JoltPhysics) and other engines build them too |
+| Walking is a function, and not a component | An extension decides where its character goes in each tick, and often changes its mind when it sees how far it got. It is also what every character needs, and hard to get right: steps, corners, and slopes. It uses what [Jolt](https://jrouwe.github.io/JoltPhysics/class_character_virtual.html) has for it |
+| Extensions play animations through the animator | One place decides what is played, and scripts, `kiln inspect`, and scenes see it |
 | Contacts tell the impulse that was really applied | An estimate only fits two bodies that hit each other. It is wrong for what stands, leans, or is stacked |
 | Functions for many bodies at once | A crowd has hundreds of them, and all change in every tick |
 | Handles and copies, no pointers into Kiln | Kiln can move its data at any time, and an extension cannot break it by accident |
@@ -351,6 +378,6 @@ A new function must be useful for at least two quite different extensions. Nothi
 
 ### Where the code is
 
-`scene/extensions.cpp` loads libraries and checks what they describe. `Extensions` belongs to `ProjectSettings`, and never to the program, so that one project does not see the extensions of another. `scene/running_extensions.cpp` has the state of one game, and `Simulation` owns it. Values are converted in `scene/extension_values.cpp`, and for Lua in `sim/scripts.cpp`. `Animations` in `sim` has the poses. The bodies and joints are in `sim/physics_extensions.cpp`.
+`scene/extensions.cpp` loads libraries and checks what they describe. `Extensions` belongs to `ProjectSettings`, and never to the program, so that one project does not see the extensions of another. `scene/running_extensions.cpp` has the state of one game, and `Simulation` owns it. Values are converted in `scene/extension_values.cpp`, and for Lua in `sim/scripts.cpp`. `Animations` in `sim` has the poses, the animations, and the surfaces. The bodies and joints are in `sim/physics_extensions.cpp`.
 
 To change the interface: change `extension.h`, make the number of the group higher, such as the one in `KILN_CORE`, and add a test to `tests/extension_test.cpp`, or to `tests/extension_physics_test.cpp`. Once a version has no `draft` in its name, it must not change any more, only get a successor.
