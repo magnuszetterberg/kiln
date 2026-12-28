@@ -86,9 +86,9 @@ Rewrite files in Kiln's canonical layout.
 
 ### `kiln import`
 
-`kiln import <robot.urdf|scene.blend> <prefab or scene> [--fixed] [--images <pixels>] [--blender <program>]`
+`kiln import <robot.urdf|scene.blend> <prefab or scene> [--fixed] [--detailed] [--images <pixels>] [--blender <program>]`
 
-Turn a file of another program into one for Kiln, and print what is different. A URDF file becomes the prefab of a robot, with its meshes and colors. Links become bodies, and joints get motors as strong as their effort limit. With --fixed, the base does not move. A Blender file becomes a scene, with its meshes, materials, images, lights, and camera. This needs Blender 4.2 or later. Images that Kiln can read are copied, and mixtures of several become new ones of at most --images pixels in width, 2048 by default. Use --blender if the program is not found by itself.
+Turn a file of another program into one for Kiln, and print what is different. A URDF file becomes the prefab of a robot, with its meshes and colors. Links become bodies, and joints get motors as strong as their effort limit. With --fixed, the base does not move. A Blender file becomes a scene, with its meshes, materials, images, lights, and camera. This needs Blender 4.2 or later. Images that Kiln can read are copied, and mixtures of several become new ones of at most --images pixels in width, 2048 by default. With --detailed, it is 4096, and painted surfaces get images of their own, which takes longer. Use --blender if the program is not found by itself.
 
 ### `kiln export`
 

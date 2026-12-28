@@ -368,6 +368,7 @@ For more than a few thousand, `swarm` has up to two million, which only the GPU 
 * Meshes, materials, and images go into folders with the name of the scene, such as `meshes/street`. The import never replaces a scene, so choose a new name to do it again
 * The command prints what looks different. Materials in Blender can depend on anything, such as painted vertices or the angle of view, and here they become images
 * `--images 1024` is quicker, for a first look. `--images 4096` is sharper where a material mixes several images
+* `--detailed` is for the final version. Painted walls, and materials that mix images in several ways, look the same everywhere without it. With it, they get images of their own for all surfaces that have them: sharp near the camera of the scene, and less so farther away. That takes several times as long, and more disk space and graphics memory
 * Things that Blender repeats, such as leaves, become `copies` if they only differ in place, turn, and size
 * An image at one place of a wall, such as a sign, becomes a `decal`
 * Animations and bones are left out. Export characters from Blender as `.glb` instead

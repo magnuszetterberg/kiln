@@ -1,12 +1,13 @@
 # Turns the open .blend file into a scene for Kiln. `kiln import` runs this inside Blender:
 #   blender -b --factory-startup --disable-autoexec <file.blend> --python import.py -- \
-#       <project> <name> <result.json> <largest image made of several>
+#       <project> <name> <result.json> <largest image made of several> <detailed|quick>
 #
 # What makes it fast: a few Blenders share the materials, meshes go from Blender's memory to .glb files
 # through NumPy, images that Kiln can read are copied, and only what is left is baked, on a square
 # in an empty scene. Baking in the scene itself would load all of it for every single image.
 import collections
 import concurrent.futures
+import copy
 import hashlib
 import json
 import math
@@ -24,15 +25,23 @@ import bpy
 import mathutils
 import numpy as np
 
-PROJECT, NAME, RESULT, LARGEST_BAKE = sys.argv[sys.argv.index("--") + 1:][:4]
+PROJECT, NAME, RESULT, LARGEST_BAKE, DETAIL = sys.argv[sys.argv.index("--") + 1:][:5]
+IS_DETAILED = DETAIL == "detailed"
 # Only for helpers: the file for what this one has converted.
-SHARE = sys.argv[sys.argv.index("--") + 5:]
+SHARE = sys.argv[sys.argv.index("--") + 6:]
 LARGEST_BAKE = int(LARGEST_BAKE)
 # From Blender's axes, where Z is up, to those of Kiln, where Y is up.
 AXES = mathutils.Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)))
 READABLE = (".png", ".jpg", ".jpeg", ".tga", ".bmp")
 # With fewer places than this, entities are easier to work with than a file of copies.
 FEWEST_COPIES = 3
+# For painted surfaces that get images of their own: how sharp they are near the camera, which holds
+# up to the distance in meters. Farther away, they need fewer.
+PIXELS_PER_METER = 512
+SHARP_DISTANCE = 8
+FEWEST_PIXELS_PER_METER = 24
+# How much of an image is used after its parts are packed.
+PACKED = 0.75
 
 notes = collections.OrderedDict()
 writers = concurrent.futures.ThreadPoolExecutor(min(8, os.cpu_count() or 1))
@@ -293,7 +302,7 @@ def surface_of(material):
     channels = {"color": Channel((0.8, 0.8, 0.8)), "alpha": Channel(1.0), "roughness": Channel(0.5),
                 "metallic": Channel(0.0), "emission": Channel((0.0, 0.0, 0.0)),
                 "emission_strength": Channel(1.0), "normal": Channel(None), "mixed_normal": None,
-                "casts_shadows": True,
+                "any_normal": None, "casts_shadows": True,
                 "normal_strength": 1.0, "transmission": Channel(0.0), "ior": 1.0, "coat": 0.0,
                 "coat_roughness": 0.03, "sheen": 0.0}
     if not material.use_nodes or not material.node_tree:
@@ -339,12 +348,14 @@ def surface_of(material):
             channel("emission_strength", "Strength")
         if "Normal" in node.inputs:
             output, inside, _ = Graph.source(node.inputs["Normal"], groups)
+            if output is not None:
+                channels["any_normal"] = Channel(None, node.inputs["Normal"], groups)
             if output is not None and output.node.bl_idname == "ShaderNodeNormalMap":
                 normal = output.node
                 channels["normal"] = Channel(None, normal.inputs["Color"], inside)
                 channels["normal_strength"] = number(normal, inside, "Strength", 1.0)
             elif output is not None:
-                channels["mixed_normal"] = Channel(None, node.inputs["Normal"], groups)
+                channels["mixed_normal"] = channels["any_normal"]
 
     def walk(socket, groups):
         """Takes the most important shader. Returns whether there is one that can be seen."""
@@ -518,6 +529,8 @@ class Baker:
         cycles = self.scene.cycles
         cycles.device, cycles.samples, cycles.use_denoising = "CPU", 1, False
         cycles.use_adaptive_sampling = False
+        # Only what the nodes say is needed, and no light.
+        cycles.max_bounces = 0
         mesh = bpy.data.meshes.new("kiln_square")
         mesh.from_pydata([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)], [], [(0, 1, 2, 3)])
         self.square = bpy.data.objects.new("kiln_square", mesh)
@@ -532,8 +545,8 @@ class Baker:
         if self.scene is None:
             self.start()
         if subject:
-            mesh, self.square.matrix_world = subject
-            self.square.data = mesh
+            mesh = self.square.data = subject.mesh
+            self.square.matrix_world = subject.matrix
             for slot in range(len(mesh.materials)):
                 mesh.materials[slot] = material
         else:
@@ -564,7 +577,8 @@ class Baker:
         tree.nodes.active = target
         light = tree.nodes.new("ShaderNodeBsdfDiffuse" if is_normal else "ShaderNodeEmission")
         if is_normal:
-            tree.links.new(outputs[0], light.inputs["Normal"])
+            if outputs:
+                tree.links.new(outputs[0], light.inputs["Normal"])
         elif len(outputs) == 1:
             tree.links.new(outputs[0], light.inputs["Color"])
         else:
@@ -579,7 +593,7 @@ class Baker:
         before = end.inputs["Surface"].links[0].from_socket
         tree.links.new(light.outputs[0], end.inputs["Surface"])
         bpy.ops.object.bake(type="NORMAL" if is_normal else "EMIT", margin=16 if subject else 0,
-                            use_clear=True)
+                            margin_type="EXTEND", use_clear=True)
         tree.links.new(before, end.inputs["Surface"])
         pixels = np.empty(size[0] * size[1] * 4, np.float32)
         image.pixels.foreach_get(pixels)
@@ -589,22 +603,32 @@ class Baker:
         return pixels.reshape(size[1], size[0], 4)[::-1, :, :3]
 
 
+class Subject:
+    """A mesh that a material is baked on, and where it is in the world. With a size, the active UV
+    map of the mesh is made for the image, and not the one that the material uses."""
+
+    def __init__(self, mesh, matrix, size=None, name=""):
+        self.mesh, self.matrix, self.size, self.name = mesh, matrix, size, name
+
+
 class Converted:
     """A material that is written: its file, how its images lie on meshes, whether it blocks light,
-    and the images that are only at one place: their materials with the mapping of each."""
+    and the images that are only at one place: their materials with the mapping of each. If it is
+    baked on all surfaces that have it, the path is empty, and it has those surfaces instead."""
 
-    def __init__(self, path, mapping, casts_shadows=True, signs=()):
+    def __init__(self, path, mapping, casts_shadows=True, signs=(), surfaces=()):
         self.path, self.mapping, self.casts_shadows, self.signs = path, mapping, casts_shadows, signs
+        self.surfaces = list(surfaces)
 
     def to_json(self):
         return [self.path, self.mapping.to_json(), self.casts_shadows,
-                [(path, mapping.to_json()) for path, mapping in self.signs]]
+                [(path, mapping.to_json()) for path, mapping in self.signs], self.surfaces]
 
     @staticmethod
     def from_json(values):
-        path, mapping, casts_shadows, signs = values
+        path, mapping, casts_shadows, signs, surfaces = values
         return Converted(path, Mapping.from_json(mapping), casts_shadows,
-                         [(path, Mapping.from_json(mapping)) for path, mapping in signs])
+                         [(path, Mapping.from_json(mapping)) for path, mapping in signs], surfaces)
 
 
 baker = Baker()
@@ -637,10 +661,18 @@ def convert_material(material, paints, subject):
         return None
     name = names_of_things["materials", material.name_full]
     result = {}
-    channels = [c for c in surface.values() if isinstance(c, Channel)]
+    channels = [c for kind, c in surface.items() if isinstance(c, Channel) and kind != "any_normal"]
     nodes = [node for channel in channels for node, _ in channel.nodes]
     reasons = {OBJECT_NODES[node.bl_idname] for node in nodes if node.bl_idname in OBJECT_NODES}
-    subject = subject if reasons else None
+    subject = subject if reasons or (subject and subject.size) else None
+    has_heights = False
+    if subject and subject.size:
+        # Names of other files have no hyphens.
+        name = f"{name}-{subject.name}"
+        end = material.node_tree.get_output_node("CYCLES") or material.node_tree.get_output_node("ALL")
+        has_heights = end.inputs["Displacement"].is_linked
+        # The shape stays, so heights become bumps.
+        material.displacement_method = "BUMP"
     for reason in () if subject else sorted(reasons):
         note(f"does not change with {reason}, as it does in Blender", material.name)
 
@@ -724,6 +756,9 @@ def convert_material(material, paints, subject):
         return made_images["pack", kinds]
 
     def size_of(channels):
+        if subject and subject.size:
+            # Shine is never as sharp as colors and bumps, and every pixel takes time.
+            return (subject.size // (2 if len(channels) > 1 else 1),) * 2
         # An image for a whole object can have a street on it.
         width, height, largest = 4, 4, LARGEST_BAKE * (2 if subject else 1)
         for channel in channels:
@@ -881,7 +916,12 @@ def convert_material(material, paints, subject):
                           roughness=1, metallic=1)
 
     normal = surface["normal"]
-    if normal.output is not None and surface["normal_strength"] > 0:
+    if subject and subject.size:
+        # Images lie in other directions than before, so bumps have to be turned.
+        if surface["any_normal"] or has_heights:
+            pixels = bake([surface["any_normal"]] if surface["any_normal"] else [], is_normal=True)
+            result["normal_texture"] = save("normal", pixels, False)
+    elif normal.output is not None and surface["normal_strength"] > 0:
         path = source_file(normal)
         kind = plain_data(normal)
         if path is None and kind is not None and kind[1] is None:
@@ -999,6 +1039,11 @@ def image_places(mesh, mapping, loops, vertices, positions, world):
     return places[:, :2]
 
 
+def turned(vectors):
+    """From Blender's axes to those of Kiln."""
+    return np.column_stack((vectors[:, 0], vectors[:, 2], -vectors[:, 1])).astype(np.float32)
+
+
 def read_mesh(mesh, materials, world, is_moved):
     """The parts of a mesh, with their materials. Moves it to its place in the world if asked to."""
     mesh.calc_loop_triangles()
@@ -1027,7 +1072,7 @@ def read_mesh(mesh, materials, world, is_moved):
     slots = np.clip(slots, 0, len(materials) - 1)
     for slot in np.unique(slots):
         converted = materials[slot]
-        if converted is None:
+        if converted is None or converted.surfaces:
             continue
         mapping = converted.mapping
         here = loops.reshape(-1, 3)[slots == slot].ravel()
@@ -1038,7 +1083,6 @@ def read_mesh(mesh, materials, world, is_moved):
         # repeat.
         uvs -= np.floor(uvs.min(axis=0))
         first, index = weld(vertices, shown_normals[here], uvs)
-        turned = lambda v: np.column_stack((v[:, 0], v[:, 2], -v[:, 1])).astype(np.float32)
         parts.append((converted, Part(turned(shown[vertices[first]]),
                                       turned(shown_normals[here[first]]),
                                       np.ascontiguousarray(uvs[first], np.float32),
@@ -1261,20 +1305,333 @@ def nodes_of(tree):
             yield from nodes_of(node.node_tree)
 
 
+def needs_surfaces(material):
+    """Whether a material looks different at every place, so that only images of its own for all
+    that has it can show it: if it is painted, or mixes images that are placed in several ways."""
+    surface = surface_of(material)
+    if surface is None or not surface["casts_shadows"]:
+        return False
+    # Leaves and glass are many and small.
+    if any(surface[name].output for name in ("alpha", "transmission")) or (
+            surface["alpha"].value < 1 or surface["transmission"].value > 0.5):
+        return False
+    kinds = set()
+    for channel in surface.values():
+        for node, groups in channel.nodes if isinstance(channel, Channel) else ():
+            if node.bl_idname in ("ShaderNodeVertexColor", "ShaderNodeBevel") or (
+                    node.bl_idname == "ShaderNodeAttribute" and node.attribute_type == "GEOMETRY"):
+                return True
+            if node.bl_idname == "ShaderNodeNewGeometry" and any(
+                    node.outputs[name].is_linked for name in ("Normal", "True Normal", "Pointiness")):
+                return True
+            if node.bl_idname.startswith("ShaderNodeTex") and "Vector" in node.inputs:
+                kinds.add(mapping_of(node, groups).kind)
+    return len(kinds) > 1
+
+
+class Piece:
+    """The triangles of one object with one material, with all that the material can ask for."""
+
+    def __init__(self, thing, owner, matrix, slot):
+        mesh = thing.data
+        mesh.calc_loop_triangles()
+        count = len(mesh.loop_triangles)
+
+        def read(items, field, width, kind=np.float32):
+            values = np.empty(len(items) * width, kind)
+            items.foreach_get(field, values)
+            return values.reshape(-1, width) if width > 1 else values
+
+        slots = read(mesh.loop_triangles, "material_index", 1, np.int32)
+        last = max(len(thing.material_slots) or len(mesh.materials), 1) - 1
+        chosen = np.clip(slots, 0, last) == slot
+        self.is_mirrored = matrix.determinant() < 0
+        loops = read(mesh.loop_triangles, "loops", 3, np.int32)[chosen]
+        # The front has to stay the front when it is moved to its place.
+        loops = (loops[:, [0, 2, 1]] if self.is_mirrored else loops).ravel()
+        vertices = read(mesh.loops, "vertex_index", 1, np.int32)[loops]
+        if not count:
+            self.places = np.empty((0, 3), np.float32)
+            return
+        self.owner, self.matrix, self.casts_shadows = owner, matrix, thing.original.visible_shadow
+        self.vertices = vertices
+        places = read(mesh.vertices, "co", 3)
+        self.places = places[vertices]
+        low, high = places.min(axis=0), places.max(axis=0)
+        self.box = low, np.maximum(high - low, 1e-6)
+        self.normals = read(mesh.corner_normals, "vector", 3)[loops]
+        self.uvs = {layer.name: read(layer.uv, "vector", 2)[loops] for layer in mesh.uv_layers}
+        self.main_uv = next((l.name for l in mesh.uv_layers if l.active_render), "")
+        self.colors = {}
+        for layer in mesh.color_attributes:
+            if len(layer.data):
+                index = loops if layer.domain == "CORNER" else vertices
+                self.colors[layer.name] = read(layer.data, "color", 4)[index]
+        paints = mesh.color_attributes
+        self.main_color = paints[paints.render_color_index].name if len(self.colors) else ""
+        self.density = 0.0
+
+    def part(self, chosen):
+        """Only some of its triangles."""
+        result = copy.copy(self)
+        corners = (chosen[:, None] * 3 + np.arange(3)).ravel()
+        for name in ("vertices", "places", "normals"):
+            setattr(result, name, getattr(self, name)[corners])
+        result.uvs = {name: values[corners] for name, values in self.uvs.items()}
+        result.colors = {name: values[corners] for name, values in self.colors.items()}
+        return result
+
+    def world_places(self):
+        matrix = np.array(self.matrix)
+        return self.places @ matrix[:3, :3].T + matrix[:3, 3]
+
+    def turn(self):
+        """How it is turned, without its size. Images that are projected from the sides follow it."""
+        return self.matrix.to_quaternion().to_matrix()
+
+
+def share_images(pieces, camera):
+    """Divides pieces over images, so that each has the pixels that it needs for its distance."""
+    room = PACKED * LARGEST_BAKE ** 2
+    ready = []
+    for piece in pieces:
+        if not len(piece.places):
+            continue
+        corners = piece.world_places().reshape(-1, 3, 3)
+        areas = np.linalg.norm(np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0]),
+                               axis=1) / 2
+        middles = corners.mean(axis=1)
+        eye = np.array(camera.matrix_world.translation) if camera else middles.mean(axis=0)
+
+        def density(chosen):
+            away = np.linalg.norm(corners[chosen] - eye, axis=2).min()
+            return max(PIXELS_PER_METER * min(1, SHARP_DISTANCE / max(away, 1e-3)),
+                       FEWEST_PIXELS_PER_METER)
+
+        def add(chosen, depth=0):
+            """Large ones, such as the ground, are cut in the middle until they fit."""
+            wanted = density(chosen)
+            if areas[chosen].sum() * wanted ** 2 > room / 2 and len(chosen) > 1 and depth < 8:
+                axis = np.ptp(middles[chosen], axis=0).argmax()
+                order = chosen[np.argsort(middles[chosen, axis], kind="stable")]
+                half = int(np.searchsorted(np.cumsum(areas[order]), areas[order].sum() / 2))
+                half = min(max(half, 1), len(order) - 1)
+                add(np.sort(order[:half]), depth + 1)
+                add(np.sort(order[half:]), depth + 1)
+                return
+            made = piece.part(chosen)
+            made.density = min(wanted, math.sqrt(room / max(areas[chosen].sum(), 1e-9)))
+            made.pixels = areas[chosen].sum() * made.density ** 2
+            ready.append(made)
+
+        add(np.arange(len(areas)))
+    groups = collections.defaultdict(list)
+    for piece in ready:
+        groups[tuple(round(value, 3) + 0.0 for row in piece.turn() for value in row)].append(piece)
+    images = []
+    for group in groups.values():
+        # Those with the same sharpness together, because an image has one size.
+        used = math.inf
+        for piece in sorted(group, key=lambda piece: -piece.density):
+            if used + piece.pixels > room:
+                images.append([])
+                used = 0
+            images[-1].append(piece)
+            used += piece.pixels
+    return images
+
+
+def joined_subject(pieces, number):
+    """One mesh with all pieces and a place for each triangle in a new image."""
+    turn = pieces[0].turn().to_4x4()
+    inverse = np.array(turn.inverted())[:3, :3]
+    mesh = bpy.data.meshes.new("kiln_surface")
+    places = np.concatenate([piece.world_places() for piece in pieces]) @ inverse.T
+    normals = []
+    for piece in pieces:
+        normal = piece.normals @ np.array(piece.matrix.to_3x3().inverted_safe())
+        normals.append(normal @ inverse.T)
+    normals = np.concatenate(normals)
+    normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-9)
+    # Corners at the same vertex stay together, or unwrapping would make every triangle an island.
+    first, index = 0, []
+    for piece in pieces:
+        index.append(piece.vertices.astype(np.int64) + first)
+        first += int(piece.vertices.max()) + 1
+    _, chosen, index = np.unique(np.concatenate(index), return_index=True, return_inverse=True)
+    count = len(index) // 3
+    mesh.vertices.add(len(chosen))
+    mesh.vertices.foreach_set("co", places[chosen].astype(np.float32).ravel())
+    mesh.loops.add(count * 3)
+    mesh.loops.foreach_set("vertex_index", index.astype(np.int32))
+    mesh.polygons.add(count)
+    mesh.polygons.foreach_set("loop_start", np.arange(0, count * 3, 3, dtype=np.int32))
+    mesh.update(calc_edges=True)
+    mesh.polygons.foreach_set("use_smooth", np.ones(count, bool))
+    mesh.normals_split_custom_set(normals.astype(np.float32))
+
+    def joined(field, main, width):
+        """The layers of all pieces. An empty name stands for the main one of each."""
+        names = {name for piece in pieces for name in getattr(piece, field)}
+        mains = {getattr(piece, main) for piece in pieces}
+        shown = mains.pop() if len(mains) == 1 else "kiln_main"
+        for name in sorted(names | {shown}):
+            values = [getattr(piece, field).get(getattr(piece, main) if name == "kiln_main" else name)
+                      for piece in pieces]
+            values = [np.zeros((len(piece.places), width), np.float32) if value is None else value
+                      for piece, value in zip(pieces, values)]
+            yield name or "kiln_main", name == shown, np.concatenate(values)
+
+    for name, is_main, values in list(joined("uvs", "main_uv", 2)):
+        # Blender has 8 at most, and one is needed for the new image.
+        if len(mesh.uv_layers) < 7 or is_main:
+            layer = mesh.uv_layers.new(name=name)
+            layer.uv.foreach_set("vector", values.ravel())
+            layer.active_render = is_main
+    for name, is_main, values in list(joined("colors", "main_color", 4)):
+        layer = mesh.color_attributes.new(name=name, type="FLOAT_COLOR", domain="CORNER")
+        layer.data.foreach_set("color", values.ravel())
+        if is_main:
+            mesh.color_attributes.render_color_index = len(mesh.color_attributes) - 1
+    # What the material would have asked the objects for. See ask_for_attributes.
+    for name, values in (
+            ("kiln_object", [piece.places for piece in pieces]),
+            ("kiln_generated", [(piece.places - piece.box[0]) / piece.box[1] for piece in pieces]),
+            ("kiln_location", [np.tile(np.float32(piece.matrix.translation), (len(piece.places), 1))
+                               for piece in pieces]),
+            ("kiln_random", [np.full((len(piece.places), 3), zlib.crc32(piece.owner.encode()) / 2**32,
+                                     np.float32) for piece in pieces])):
+        layer = mesh.attributes.new(name=name, type="FLOAT_VECTOR", domain="CORNER")
+        layer.data.foreach_set("vector", np.concatenate(values).astype(np.float32).ravel())
+    mesh.materials.append(None)
+    unwrap(mesh, np.concatenate([np.full(len(piece.places), piece.density) for piece in pieces]))
+    pixels = sum(piece.pixels for piece in pieces)
+    size = LARGEST_BAKE
+    while size > 256 and pixels < PACKED * (size / 2) ** 2:
+        size //= 2
+    return Subject(mesh, turn, size, str(number))
+
+
+def unwrap(mesh, densities):
+    """Adds a UV map in which nothing overlaps, and makes it the active one."""
+    if baker.scene is None:
+        baker.start()
+    layer = mesh.uv_layers.new(name="kiln_baked")
+    mesh.uv_layers.active = layer
+    thing = baker.square
+    thing.data = mesh
+    thing.matrix_world = mathutils.Matrix.Identity(4)
+    bpy.context.view_layer.objects.active = thing
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0, area_weight=0,
+                             correct_aspect=True, scale_to_bounds=False)
+    bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.average_islands_scale()
+    bpy.ops.object.mode_set(mode="OBJECT")
+    uvs = np.empty(len(mesh.loops) * 2, np.float32)
+    mesh.uv_layers["kiln_baked"].uv.foreach_get("vector", uvs)
+    uvs *= np.repeat(densities / densities.max(), 2).astype(np.float32)
+    mesh.uv_layers["kiln_baked"].uv.foreach_set("vector", uvs)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.pack_islands(rotate=True, rotate_method="CARDINAL", scale=True,
+                            margin_method="FRACTION", margin=4 / LARGEST_BAKE, shape_method="AABB")
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def ask_for_attributes(tree):
+    """Makes nodes that ask for something of the object read it from the mesh, because objects are
+    joined. Its groups become its own, because other materials need them as they are."""
+    def replace(output, name, field="Vector"):
+        links = list(output.links)
+        if links:
+            source = tree.nodes.new("ShaderNodeAttribute")
+            source.attribute_name = name
+            for link in links:
+                tree.links.new(source.outputs[field], link.to_socket)
+
+    for node in list(tree.nodes):
+        kind = node.bl_idname
+        if kind == "ShaderNodeGroup" and node.node_tree:
+            node.node_tree = node.node_tree.copy()
+            ask_for_attributes(node.node_tree)
+        elif kind == "ShaderNodeTexCoord":
+            replace(node.outputs["Generated"], "kiln_generated")
+            if node.object is None:
+                replace(node.outputs["Object"], "kiln_object")
+        elif kind == "ShaderNodeObjectInfo":
+            replace(node.outputs["Location"], "kiln_location")
+            replace(node.outputs["Random"], "kiln_random", "Fac")
+        elif (kind.startswith("ShaderNodeTex") and kind != "ShaderNodeTexImage" and
+              "Vector" in node.inputs and not node.inputs["Vector"].is_linked):
+            source = tree.nodes.new("ShaderNodeAttribute")
+            source.attribute_name = "kiln_generated"
+            tree.links.new(source.outputs["Vector"], node.inputs["Vector"])
+
+
+prepared_materials = set()
+
+
+def convert_surfaces(material, pieces, number):
+    """Bakes a material on some of the surfaces that have it, and writes those as meshes."""
+    if material.name_full not in prepared_materials:
+        ask_for_attributes(material.node_tree)
+        prepared_materials.add(material.name_full)
+    subject = joined_subject(pieces, number)
+    converted = convert_material(material, {}, subject)
+    uvs = np.empty(len(subject.mesh.loops) * 2, np.float32)
+    subject.mesh.uv_layers["kiln_baked"].uv.foreach_get("vector", uvs)
+    uvs = uvs.reshape(-1, 2)
+    uvs[:, 1] = 1 - uvs[:, 1]
+    baker.square.data = baker.mesh
+    bpy.data.meshes.remove(subject.mesh)
+    surfaces, first = [], 0
+    stem = os.path.basename(converted.path).split(".")[0]
+    for index, piece in enumerate(pieces):
+        count = len(piece.places)
+        matrix, places, normals = piece.matrix, piece.places, piece.normals
+        if is_skewed(matrix):
+            places = piece.world_places().astype(np.float32)
+            normals = normals @ np.array(matrix.to_3x3().inverted_safe(), np.float32)
+            normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-9)
+            matrix = mathutils.Matrix.Identity(4)
+        own, vertices = uvs[first:first + count], piece.vertices
+        if piece.is_mirrored and not is_skewed(piece.matrix):
+            # Its transform mirrors it again.
+            back = (np.arange(0, count, 3)[:, None] + np.array([0, 2, 1])).ravel()
+            own, vertices, places, normals = own[back], vertices[back], places[back], normals[back]
+        own = np.ascontiguousarray(own)
+        chosen, corners = weld(vertices, normals, own)
+        part = Part(turned(places[chosen]), turned(normals[chosen]),
+                    np.ascontiguousarray(own[chosen]), corners.astype(np.uint32))
+        path, target = project_file("meshes", f"{stem}-{index}.glb")
+        writing.append(writers.submit(write_glb, target, part))
+        surfaces.append((piece.owner, [list(row) for row in matrix], path, converted.path,
+                         piece.casts_shadows, piece.world_places().mean(axis=0).tolist(), count // 3))
+        first += count
+    return Converted("", Mapping(), surfaces=surfaces)
+
+
 def look_at_materials(graph):
-    """The materials that are seen, with what their vertices are painted with, and the mesh of those
-    that only one has."""
+    """The materials that are seen, with what their vertices are painted with, the mesh of those
+    that only one has, and for those that need images of their own, the surfaces for each image."""
     wanted, sums, users = {}, collections.defaultdict(dict), collections.defaultdict(dict)
+    pieces = collections.defaultdict(list)
     for thing, holder, is_copy, matrix in objects_seen(graph):
         if thing.type != "MESH":
             continue
-        for name in materials_of(thing):
+        for slot, name in enumerate(materials_of(thing)):
             if name not in wanted:
+                if IS_DETAILED and name and needs_surfaces(bpy.data.materials[name]):
+                    pieces[name] = []
                 nodes = list(nodes_of(bpy.data.materials[name].node_tree)) if name else []
                 wanted[name] = ({getattr(n, "layer_name", None) or getattr(n, "attribute_name", "")
                                  for n in nodes
                                  if n.bl_idname in ("ShaderNodeVertexColor", "ShaderNodeAttribute")},
                                 any(n.bl_idname in OBJECT_NODES for n in nodes))
+            if name in pieces:
+                pieces[name].append(Piece(thing, holder.name, matrix, slot))
             paints, is_special = wanted[name]
             if not is_special or thing.data.as_pointer() in users[name]:
                 continue
@@ -1282,14 +1639,15 @@ def look_at_materials(graph):
             if len(users[name]) == 1 and not is_copy and covers_image(thing.data):
                 mesh = bpy.data.meshes.new_from_object(thing, preserve_all_data_layers=True,
                                                        depsgraph=graph)
-                users[name][thing.data.as_pointer()] = mesh, matrix
+                users[name][thing.data.as_pointer()] = Subject(mesh, matrix)
             for paint in paints:
                 found = painted(thing.data, paint)
                 if found:
                     color, count = sums[name].get(paint, (0, 0))
                     sums[name][paint] = color + found[0] * found[1], count + found[1]
     return {name: ({paint: total / count for paint, (total, count) in sums[name].items()},
-                   next(iter(users[name].values())) if len(users[name]) == 1 else None)
+                   next(iter(users[name].values())) if len(users[name]) == 1 else None,
+                   share_images(pieces[name], bpy.context.scene.camera) if name in pieces else None)
             for name in wanted}
 
 
@@ -1309,25 +1667,49 @@ def free_memory():
         return 16 << 30
 
 
+def tasks_of(used):
+    """What there is to convert, the slowest first: materials, and images for surfaces."""
+    tasks = []
+    for name, (_, subject, images) in used.items():
+        if name is None:
+            continue
+        cost = pixels_to_bake(bpy.data.materials[name], subject)
+        if images:
+            # Images are read again for each of them.
+            tasks += [(cost + 8 * LARGEST_BAKE ** 2, name, number) for number in range(len(images))]
+        else:
+            tasks.append((cost, name, -1))
+    return sorted(tasks, key=lambda task: (-task[0], *task[1:]))
+
+
 def convert_share(used, folder):
-    """Converts materials that no other Blender has taken yet, the slowest first."""
-    cost = {name: pixels_to_bake(bpy.data.materials[name], used[name][1])
-            for name in used if name is not None}
+    """Does what no other Blender has taken yet."""
     result = {}
-    for index, name in enumerate(sorted(cost, key=lambda name: (-cost[name], name))):
+    for index, (_, name, number) in enumerate(tasks_of(used)):
         try:
             os.close(os.open(os.path.join(folder, f"{index}.taken"), os.O_CREAT | os.O_EXCL))
         except FileExistsError:
             continue
-        result[name] = convert_material(bpy.data.materials[name], *used[name])
+        material, (paints, subject, images) = bpy.data.materials[name], used[name]
+        if number < 0:
+            result[name] = convert_material(material, paints, subject)
+        else:
+            add_converted(result, name, convert_surfaces(material, images[number], number))
     return result
+
+
+def add_converted(result, name, converted):
+    """The surfaces of one material can come from several Blenders."""
+    if converted and converted.surfaces and name in result:
+        result[name].surfaces += converted.surfaces
+    else:
+        result[name] = converted
 
 
 def convert_materials(used):
     """All materials, with the help of more Blenders if there is a lot to do. Baking in a single
     one leaves half of the processor idle, and reading images nearly all of it."""
-    pixels = sum(pixels_to_bake(bpy.data.materials[name], used[name][1])
-                 for name in used if name is not None)
+    pixels = sum(cost for cost, _, _ in tasks_of(used))
     # Each needs the file, and all images of a material.
     count = min(4, (os.cpu_count() or 4) // 4, int(free_memory() / (5 << 30)), int(pixels / 5e7))
     with tempfile.TemporaryDirectory() as folder:
@@ -1337,7 +1719,7 @@ def convert_materials(used):
             helpers.append((path, subprocess.Popen(
                 [bpy.app.binary_path, "-b", "--factory-startup", "--disable-autoexec",
                  bpy.data.filepath, "--python-exit-code", "3", "--python", os.path.abspath(__file__),
-                 "--", PROJECT, NAME, RESULT, str(LARGEST_BAKE), path],
+                 "--", PROJECT, NAME, RESULT, str(LARGEST_BAKE), DETAIL, path],
                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)))
         try:
             converted = convert_share(used, folder)
@@ -1348,7 +1730,7 @@ def convert_materials(used):
                 with open(path) as file:
                     result = json.load(file)
                 for name, found in result["materials"].items():
-                    converted[name] = found and Converted.from_json(found)
+                    add_converted(converted, name, found and Converted.from_json(found))
                 for text, names in result["notes"].items():
                     notes.setdefault(text, set()).update(names)
         finally:
@@ -1392,10 +1774,10 @@ def find_signs(material, thing, matrix, decals):
             "decal": {"material": path, "size": rounded((abs(scale.x), abs(scale.y), depth), 4)}}
 
 
-def bounced_light(scene, places):
+def bounced_light(scene, places, others):
     """A box of light probes where most things are, because Blender always lets light bounce."""
     # Triangles are where the details are, and a backdrop has few.
-    spots, weights = [], []
+    spots, weights = [spot for spot, _ in others], [weight for _, weight in others]
     for part, _, found in places.values():
         middle = mathutils.Vector((part.arrays[0].min(axis=0) + part.arrays[0].max(axis=0)) / 2)
         for _, place in found:
@@ -1488,6 +1870,17 @@ def main():
                 json.dump({"copies": [rounded(row, 4) for row in copies]}, file)
             add(name, transform, {**mesh, "copies": path})
 
+    spots = []
+    for material in converted.values():
+        for owner, rows, path, shown, casts_shadows, middle, triangles in (
+                material.surfaces if material else ()):
+            place = AXES @ mathutils.Matrix(rows) @ AXES.inverted()
+            mesh = {"source": path, "material": shown}
+            if not casts_shadows:
+                mesh["casts_shadows"] = False
+            add(owner, transform_of(place), mesh)
+            spots.append((tuple(AXES @ mathutils.Vector(middle)), math.sqrt(triangles)))
+
     for (_, name, _), decal in decals.items():
         entities[unique_name("entities", f"{name}_decal")] = decal
     if scene.camera:
@@ -1498,13 +1891,12 @@ def main():
         camera = {"fov": round(math.degrees(2 * math.atan(1 / view[1][1])), 3)}
         camera["near"] = round(max(data.clip_start, 0.01), 4)
         camera["far"] = round(max(data.clip_end, 1.0), 2)
+        # Blender's pictures are made for one place, and players look at dark and bright ones.
         entities[unique_name("entities", "camera")] = {
             "transform": transform_of(mathutils.Matrix.LocRotScale(place, turn, None)),
-            "camera": camera}
-        # Blender's pictures are made for one place, and players look at dark and bright ones.
-        entities["camera"]["auto_exposure"] = {}
+            "camera": camera, "auto_exposure": {}}
     entities[unique_name("entities", "world")] = convert_world(scene.world)
-    box = bounced_light(scene, places)
+    box = bounced_light(scene, places, spots)
     if box:
         entities[unique_name("entities", "bounced_light")] = box
 

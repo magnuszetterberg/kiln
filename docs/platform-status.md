@@ -21,7 +21,7 @@ First results from Windows, at commit 1a1ff23: Windows 11, Visual C++ 14.44 (Bui
 | Statistics and free camera in the window (F3, F4) | passes on a virtual X11 display (GCC 13, Clang 18; GTX 1080) | tests pass (MSVC 14.44), but not tried in a window |
 | ROS 2 module: sensors, frames, clock, services, scripts, and the colcon package | passes on ROS 2 Jazzy (GCC 13; llvmpipe) | unverified on Windows, and not planned there |
 | `kiln import`: robots from URDF files | passes (GCC 13, Clang 18) | passes (MSVC 14.44) |
-| `kiln import`: scenes from Blender files | passes (GCC 16; Blender 5.3). `scripts/ci` has no Blender, and only tests the errors | unverified |
+| `kiln import`: scenes from Blender files, also with `--detailed` | passes (GCC 16; Blender 5.3). `scripts/ci` has no Blender, and only tests the errors | unverified |
 | `kiln benchmark` | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
 | Gamepads in the window | builds, but not tried with a real gamepad | unverified on Windows |
 | Depth of field, motion blur, film looks, light shafts, mirrors, cuts, and pictures with bars | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |

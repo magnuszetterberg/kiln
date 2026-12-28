@@ -460,19 +460,20 @@ const std::vector<Command>& commands() {
         {"format", "kiln format <file>...", "Rewrite files in Kiln's canonical layout", 1, SIZE_MAX,
          run_format},
         {"import",
-         "kiln import <robot.urdf|scene.blend> <prefab or scene> [--fixed] [--images <pixels>] "
-         "[--blender <program>]",
+         "kiln import <robot.urdf|scene.blend> <prefab or scene> [--fixed] [--detailed] "
+         "[--images <pixels>] [--blender <program>]",
          "Turn a file of another program into one for Kiln, and print what is different. A URDF "
          "file becomes the prefab of a robot, with its meshes and colors. Links become bodies, and "
          "joints get motors as strong as their effort limit. With --fixed, the base does not move. "
          "A Blender file becomes a scene, with its meshes, materials, images, lights, and camera. "
          "This needs Blender 4.2 or later. Images that Kiln can read are copied, and mixtures of "
-         "several become new ones of at most --images pixels in width, 2048 by default. Use "
-         "--blender if the program is not found by itself",
+         "several become new ones of at most --images pixels in width, 2048 by default. With "
+         "--detailed, it is 4096, and painted surfaces get images of their own, which takes "
+         "longer. Use --blender if the program is not found by itself",
          2,
          2,
          run_import,
-         {"--fixed", "--images", "--blender"}},
+         {"--fixed", "--detailed", "--images", "--blender"}},
         {"export",
          "kiln export <folder> [--player <file>]",
          "Make a folder that can be given to players: a program with the name of the game, and the "
@@ -516,7 +517,8 @@ int run_cli(const std::vector<std::string>& arguments, std::istream& in, std::os
                 context.project = arguments[++i];
             }
         } else if (argument == "--headless" || argument == "--listen" || argument == "--ros" ||
-                   argument == "--ui" || argument == "--sounds" || argument == "--fixed") {
+                   argument == "--ui" || argument == "--sounds" || argument == "--fixed" ||
+                   argument == "--detailed") {
             context.options[argument] = "true";
         } else if (argument.starts_with("--")) {
             // Which options are valid depends on the command, so that is checked below.

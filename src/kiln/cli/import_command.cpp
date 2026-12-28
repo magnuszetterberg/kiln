@@ -51,7 +51,8 @@ Imported import_robot(Context& context, const std::string& name, Errors& errors)
 Imported import_blender_scene(Context& context, const std::string& name, Errors& errors) {
     BlendOptions options;
     options.blender = context.option("--blender");
-    const std::string pixels = context.option("--images", "2048");
+    options.detailed = !context.option("--detailed").empty();
+    const std::string pixels = context.option("--images", options.detailed ? "4096" : "2048");
     const char* const end = pixels.data() + pixels.size();
     const auto parsed = std::from_chars(pixels.data(), end, options.largest_image);
     if (parsed.ec != std::errc() || parsed.ptr != end || options.largest_image < 16 ||

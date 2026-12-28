@@ -1,4 +1,4 @@
-# Makes a small .blend file with one of everything that `kiln import` has to get right:
+# Makes small .blend files with one of everything that `kiln import` has to get right:
 #   blender -b --factory-startup --python scene.py -- <folder>
 import math
 import os
@@ -102,3 +102,32 @@ bpy.context.object.data.energy = 400 * math.pi
 bpy.ops.object.camera_add(location=(0, -10, 2), rotation=(math.radians(90), 0, 0))
 scene.camera = bpy.context.object
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(folder, "room.blend"))
+
+# Two panels with the same material. How red it is was painted on each, and green follows its own
+# coordinates. One is mirrored.
+for thing in list(bpy.data.objects):
+    bpy.data.objects.remove(thing)
+plaster, tree, surface = material("Plaster")
+red = tree.nodes.new("ShaderNodeVertexColor")
+red.layer_name = "Paint"
+place = tree.nodes.new("ShaderNodeTexCoord")
+split = tree.nodes.new("ShaderNodeSeparateXYZ")
+tree.links.new(place.outputs["Object"], split.inputs["Vector"])
+green = tree.nodes.new("ShaderNodeMath")
+green.inputs[1].default_value = 0.5
+tree.links.new(split.outputs["X"], green.inputs[0])
+split = tree.nodes.new("ShaderNodeSeparateColor")
+tree.links.new(red.outputs["Color"], split.inputs[0])
+join = tree.nodes.new("ShaderNodeCombineColor")
+tree.links.new(split.outputs[0], join.inputs[0])
+tree.links.new(green.outputs[0], join.inputs[1])
+tree.links.new(join.outputs[0], surface.inputs["Base Color"])
+for name, x, width, color in (("Left", -2, 2, 1), ("Right", 2, -1, 0.25)):
+    bpy.ops.mesh.primitive_plane_add(size=1, location=(x, 0, 0))
+    panel = bpy.context.object
+    panel.name, panel.scale = name, (width, 1, 1)
+    layer = panel.data.color_attributes.new(name="Paint", type="FLOAT_COLOR", domain="POINT")
+    for corner in layer.data:
+        corner.color = (color, 0, 0, 1)
+    panel.data.materials.append(plaster)
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(folder, "panels.blend"))

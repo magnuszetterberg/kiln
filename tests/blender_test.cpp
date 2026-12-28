@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <sstream>
 
@@ -54,6 +55,16 @@ void check_vector(const kiln::Json& found, std::vector<double> wanted) {
     }
 }
 
+void make_blender_files(const TempFolder& folder) {
+    const auto made = kiln::run_program(
+        test_blender(),
+        {"--background", "--factory-startup", "--python-exit-code", "1", "--python",
+         (fs::path(KILN_TEST_DATA) / "../blender/scene.py").string(), "--", folder.path.string()},
+        folder.path / "output.txt");
+    REQUIRE(made.ok());
+    REQUIRE(made.value() == 0);
+}
+
 }  // namespace
 
 TEST_CASE("import says what is wrong with a Blender file or without Blender") {
@@ -77,13 +88,7 @@ TEST_CASE("import says what is wrong with a Blender file or without Blender") {
 TEST_CASE("import turns a Blender file into a scene" * doctest::skip(test_blender().empty())) {
     const TempFolder folder;
     const fs::path project = new_project(folder);
-    const auto made = kiln::run_program(
-        test_blender(),
-        {"--background", "--factory-startup", "--python-exit-code", "1", "--python",
-         (fs::path(KILN_TEST_DATA) / "../blender/scene.py").string(), "--", folder.path.string()},
-        folder.path / "output.txt");
-    REQUIRE(made.ok());
-    REQUIRE(made.value() == 0);
+    make_blender_files(folder);
     const Import imported = import_file(project, folder.path / "room.blend",
                                         "scenes/room.scene.json", {"--blender", test_blender()});
     CAPTURE(imported.text);
@@ -154,4 +159,52 @@ TEST_CASE("import turns a Blender file into a scene" * doctest::skip(test_blende
     const kiln::Json sign = entities["wall_decal"];
     check_vector(sign["transform"]["position"], {1.5, 2.5, -4});
     check_vector(sign["decal"]["size"], {1, 1, 0.04});
+}
+
+TEST_CASE("detailed import bakes paint on every surface" * doctest::skip(test_blender().empty())) {
+    const TempFolder folder;
+    const fs::path project = new_project(folder);
+    make_blender_files(folder);
+    const Import imported =
+        import_file(project, folder.path / "panels.blend", "scenes/panels.scene.json",
+                    {"--detailed", "--blender", test_blender()});
+    CAPTURE(imported.text);
+    REQUIRE(imported.code == 0);
+    CHECK(imported.text == "wrote scenes/panels.scene.json\n");
+    const auto read = [&](const std::string& path) {
+        return kiln::Json::parse(kiln::read_file(project / path).value());
+    };
+    const kiln::Json entities = read("scenes/panels.scene.json")["entities"];
+    check_vector(entities["left"]["transform"]["scale"], {2, 1, 1});
+
+    for (const auto& [name, red] : {std::pair("left", 1.0f), std::pair("right", 0.25f)}) {
+        CAPTURE(name);
+        const kiln::Json shown = entities[name]["mesh"];
+        const kiln::Json material = read(shown["material"]);
+        const auto image =
+            kiln::load_texture(project / material["base_color_texture"].get<std::string>(),
+                               kiln::TextureUse::kPicture);
+        REQUIRE(image.ok());
+        const auto model = kiln::load_model(project / shown["source"].get<std::string>());
+        REQUIRE(model.ok());
+        const kiln::Geometry& mesh = *model.value().parts.at(0).geometry;
+        REQUIRE(mesh.indices.size() == 6);
+        for (size_t i = 0; i < mesh.indices.size(); i += 3) {
+            const kiln::Vertex& a = mesh.vertices[mesh.indices[i]];
+            const kiln::Vertex& b = mesh.vertices[mesh.indices[i + 1]];
+            const kiln::Vertex& c = mesh.vertices[mesh.indices[i + 2]];
+            CHECK(glm::dot(glm::cross(b.position - a.position, c.position - a.position), a.normal) >
+                  0.0f);
+            const glm::vec2 place = glm::vec2(a.u + b.u + c.u, a.v + b.v + c.v) / 3.0f;
+            const auto x = static_cast<size_t>(place.x * static_cast<float>(image.value()->width));
+            const auto y = static_cast<size_t>(place.y * static_cast<float>(image.value()->height));
+            const uint8_t* pixel = &image.value()->levels[0][4 * (y * image.value()->width + x)];
+            const auto linear = [](uint8_t value) {
+                return std::pow((static_cast<float>(value) / 255.0f + 0.055f) / 1.055f, 2.4f);
+            };
+            CHECK(linear(pixel[0]) == doctest::Approx(red).epsilon(0.02));
+            const float middle = (a.position.x + b.position.x + c.position.x) / 3.0f;
+            CHECK(linear(pixel[1]) == doctest::Approx(middle + 0.5f).epsilon(0.02));
+        }
+    }
 }

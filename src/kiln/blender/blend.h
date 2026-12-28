@@ -18,6 +18,8 @@ struct ImportedBlend {
 struct BlendOptions {
     // How wide an image made of several can be.
     int largest_image = 2048;
+    // Gives painted surfaces images of their own, which takes longer.
+    bool detailed = false;
     // Empty looks for Blender where it usually is.
     std::filesystem::path blender;
 };

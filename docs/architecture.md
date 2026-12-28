@@ -85,6 +85,7 @@ Projects can bring native libraries, see [extensions.md](extensions.md). `load_p
 
 * Nearly all of the time goes into images. Those that Kiln can read are copied, others are converted once, and only what nodes calculate is baked
 * Blender loads the whole scene again for every image that it bakes. That takes seconds, so the script bakes on a square in an empty scene, which takes a tenth of a second. A material that depends on its object, such as one with painted vertices, is baked on that object, but also alone
+* With `--detailed`, painted materials are baked on the surfaces that have them. The script joins those with the same rotation into one mesh, because box projection follows the axes of the object, gives it a new UV map, and keeps what the material asks of each object, such as its own coordinates, as attributes. Large surfaces are cut, so that an image is at most 4096 pixels wide
 * Up to four Blenders share the materials. Each takes the next one that is left, so names of files must not depend on the order
 
 ## Where to add things

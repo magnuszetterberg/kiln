@@ -73,13 +73,13 @@ Result<ImportedBlend> import_blend(const fs::path& file, const fs::path& project
     const fs::path result = work.path / "result.json";
     const fs::path output = work.path / "output.txt";
     const fs::path blender = options.blender.empty() ? find_blender() : options.blender;
-    const auto code =
-        run_program(blender,
-                    {"--background", "--factory-startup", "--disable-autoexec",
-                     fs::absolute(file).string(), "--python-exit-code", "3", "--python",
-                     script.string(), "--", fs::absolute(project).string(), name, result.string(),
-                     std::to_string(options.largest_image)},
-                    output);
+    const auto code = run_program(
+        blender,
+        {"--background", "--factory-startup", "--disable-autoexec", fs::absolute(file).string(),
+         "--python-exit-code", "3", "--python", script.string(), "--",
+         fs::absolute(project).string(), name, result.string(),
+         std::to_string(options.largest_image), options.detailed ? "detailed" : "quick"},
+        output);
     // Some systems only notice a missing program after they started another process for it.
     if (!code.ok() || code.value() == 127) {
         return Error{"cannot start Blender, which reads .blend files",
