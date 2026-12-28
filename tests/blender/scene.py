@@ -101,6 +101,23 @@ bpy.context.object.name = "Lamp"
 bpy.context.object.data.energy = 400 * math.pi
 bpy.ops.object.camera_add(location=(0, -10, 2), rotation=(math.radians(90), 0, 0))
 scene.camera = bpy.context.object
+
+# A sky that is turned.
+clouds = bpy.data.images.new("clouds", 8, 4, float_buffer=True)
+clouds.filepath_raw, clouds.file_format = os.path.join(folder, "clouds.hdr"), "HDR"
+clouds.save()
+world = scene.world = bpy.data.worlds.new("World")
+world.use_nodes = True
+tree = world.node_tree
+sky = tree.nodes.new("ShaderNodeTexEnvironment")
+sky.image = bpy.data.images.load(clouds.filepath_raw)
+mapping = tree.nodes.new("ShaderNodeMapping")
+mapping.inputs["Rotation"].default_value = (0, 0, math.radians(30))
+place = tree.nodes.new("ShaderNodeTexCoord")
+tree.links.new(place.outputs["Generated"], mapping.inputs["Vector"])
+tree.links.new(mapping.outputs["Vector"], sky.inputs["Vector"])
+background = next(n for n in tree.nodes if n.type == "BACKGROUND")
+tree.links.new(sky.outputs["Color"], background.inputs["Color"])
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(folder, "room.blend"))
 
 # Two panels with the same material. How red it is was painted on each, and green follows its own
@@ -130,4 +147,7 @@ for name, x, width, color in (("Left", -2, 2, 1), ("Right", 2, -1, 0.25)):
     for corner in layer.data:
         corner.color = (color, 0, 0, 1)
     panel.data.materials.append(plaster)
+    # Simpler in Blender's window than in its pictures.
+    cuts = panel.modifiers.new("Cuts", "SUBSURF")
+    cuts.subdivision_type, cuts.levels, cuts.render_levels = "SIMPLE", 0, 1
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(folder, "panels.blend"))

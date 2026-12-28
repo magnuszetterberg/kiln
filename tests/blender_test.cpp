@@ -107,6 +107,9 @@ TEST_CASE("import turns a Blender file into a scene" * doctest::skip(test_blende
     check_vector(entities["camera"]["transform"]["position"], {0, 2, 10});
     CHECK(entities["lamp"]["light"]["intensity"].get<double>() == doctest::Approx(100));
 
+    // What was seen when looking along Blender's X is seen along Kiln's X.
+    CHECK(entities["world"]["environment"]["rotation"].get<double>() == doctest::Approx(-120));
+
     // An image that Kiln can read is the same file, and the mesh repeats it.
     const kiln::Json wood = read(crate["mesh"]["material"]);
     CHECK(wood["roughness"].get<double>() == doctest::Approx(0.7));
@@ -188,7 +191,7 @@ TEST_CASE("detailed import bakes paint on every surface" * doctest::skip(test_bl
         const auto model = kiln::load_model(project / shown["source"].get<std::string>());
         REQUIRE(model.ok());
         const kiln::Geometry& mesh = *model.value().parts.at(0).geometry;
-        REQUIRE(mesh.indices.size() == 6);
+        REQUIRE(mesh.indices.size() == 4 * 6);  // cut in four, as in pictures
         for (size_t i = 0; i < mesh.indices.size(); i += 3) {
             const kiln::Vertex& a = mesh.vertices[mesh.indices[i]];
             const kiln::Vertex& b = mesh.vertices[mesh.indices[i + 1]];

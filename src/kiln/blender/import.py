@@ -1240,9 +1240,26 @@ def convert_world(world):
         node.image.save_render(target, scene=settings)
     result["image"] = path
     turn = mapping_from(node.inputs["Vector"], groups, "Generated").matrix.to_euler().z
-    # The middle of the picture is toward +X in Blender, and toward -Z in Kiln.
-    result["rotation"] = round((math.degrees(turn) + 90 + 180) % 360 - 180, 3)
+    # The middle of the picture is toward +X in Blender, and toward -Z in Kiln. Blender turns the
+    # direction that it looks up, and Kiln the picture, which is the other way around.
+    result["rotation"] = round((180 - math.degrees(turn) - 90) % 360 - 180, 3)
     return {"environment": result}
+
+
+def show_as_rendered():
+    """Blender's window can show simpler shapes than its pictures, to be faster."""
+    for thing in bpy.data.objects:
+        for modifier in thing.modifiers:
+            modifier.show_viewport = modifier.show_render
+            if modifier.type in ("SUBSURF", "MULTIRES"):
+                modifier.levels = modifier.render_levels
+    for tree in bpy.data.node_groups:
+        for node in [node for node in tree.nodes if node.bl_idname == "GeometryNodeIsViewport"]:
+            never = tree.nodes.new("FunctionNodeInputBool")
+            never.boolean = False
+            for link in list(node.outputs[0].links):
+                tree.links.new(never.outputs[0], link.to_socket)
+    bpy.context.view_layer.update()
 
 
 def objects_seen(graph):
@@ -1921,6 +1938,8 @@ if __name__ == "__main__":
                        bpy.app.version_string}, file)
         sys.exit(0)
     name_things()
+    if IS_DETAILED:
+        show_as_rendered()
     if SHARE:
         help_with_materials(SHARE[0])
     else:
