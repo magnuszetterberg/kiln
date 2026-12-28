@@ -16,7 +16,8 @@
 
 namespace kiln {
 
-// Moves the bones of entities that have an animator, and what is attached to them.
+// Moves the bones and blend shapes of entities that have an animator, and what is attached to
+// bones.
 class Animations {
 public:
     // Files are relative to the root.
@@ -52,15 +53,25 @@ private:
         float phase = 0.0f;  // from 0 to 1
         bool ended = false;
         std::vector<BonePose> pose;
+        NumbersByName rest;  // the blend shapes of the mesh, with their weights in the file
+        NumbersByName shapes;
         // What the pose was when the animation changed, and how much of the change is done.
         std::vector<BonePose> before;
+        NumbersByName shapes_before;
         float changed = 1.0f;
         std::vector<glm::mat4> bones;  // in the space of the mesh
     };
 
-    std::shared_ptr<const Model> model(const Mesh& mesh, Errors& errors);
+    // A mesh file without its triangles.
+    struct Movable {
+        std::shared_ptr<const Skeleton> skeleton;
+        std::vector<std::shared_ptr<const Animation>> animations;
+        NumbersByName shapes;
+    };
+
+    std::shared_ptr<const Movable> model(const Mesh& mesh, Errors& errors);
     const Clip* clip(const Mesh& mesh, const std::string& source, const Skeleton& skeleton,
-                     Errors& errors);
+                     const NumbersByName& shapes, Errors& errors);
     void advance(Entity entity, const Animator& animator, const Mesh& mesh, Playing& playing,
                  float dt, std::vector<Event>& events, Errors& errors);
     void show(Entity entity, Playing& playing);
@@ -68,8 +79,8 @@ private:
 
     World& world_;
     std::filesystem::path root_;
-    std::map<std::string, std::shared_ptr<const Model>> models_;  // by mesh and rig
-    std::map<std::string, Clip> clips_;                           // by mesh, rig, and source
+    std::map<std::string, std::shared_ptr<const Movable>> models_;  // by mesh and rig
+    std::map<std::string, Clip> clips_;                             // by mesh, rig, and source
     std::map<uint64_t, Playing> playing_;
 };
 

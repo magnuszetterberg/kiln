@@ -445,7 +445,7 @@ TEST_CASE("simpler versions of large meshes are kept on disk") {
     // It does read the file: this one says that there are no levels.
     const std::string whole = kiln::read_file(files()[0]).value();
     kiln::DiskCache::Key key;
-    const uint64_t version = 2;
+    const uint64_t version = 3;
     key.add(&version, sizeof(version));
     key.add(bumps.vertices.data(), bumps.vertices.size() * sizeof(kiln::Vertex));
     key.add(bumps.indices.data(), bumps.indices.size() * sizeof(uint32_t));
@@ -474,6 +474,58 @@ TEST_CASE("simpler versions of large meshes are kept on disk") {
     other.vertices[0].position.y += 0.1f;
     kiln::add_levels(other, cache);
     CHECK(files().size() == 2);
+}
+
+TEST_CASE("blend shapes stay with their vertices in levels and in the cache") {
+    constexpr uint32_t kSide = 100;
+    kiln::Geometry bumps;
+    kiln::BlendShapes& shapes = bumps.shapes;
+    shapes.names = {"left", "right"};
+    shapes.rest = {0.0f, 0.5f};
+    shapes.first = {0};
+    for (uint32_t i = 0; i < kSide * kSide; ++i) {
+        const float x = static_cast<float>(i % kSide) / kSide;
+        const float z = static_cast<float>(i / kSide) / kSide;
+        bumps.vertices.push_back(
+            {{x, 0.02f * std::sin(x * 30.0f) * std::sin(z * 20.0f), z}, x, {0, 1, 0}, z});
+        // Every second vertex moves by its own place.
+        if (i % 2 == 0)
+            shapes.moves.emplace_back(x < 0.5f ? 0 : 1, glm::vec3(x, 0, z), glm::vec3(1));
+        shapes.first.push_back(static_cast<uint32_t>(shapes.moves.size()));
+        if (i % kSide + 1 == kSide || i / kSide + 1 == kSide) continue;
+        for (const uint32_t corner : {i, i + kSide, i + 1, i + 1, i + kSide, i + kSide + 1}) {
+            bumps.indices.push_back(corner);
+        }
+    }
+    const TempFolder folder;
+    const kiln::DiskCache cache(folder.path / "cache", ".kilnmesh");
+    for (const char* from : {"made", "cached"}) {
+        CAPTURE(from);
+        kiln::Geometry mesh = bumps;
+        kiln::add_levels(mesh, cache);
+        REQUIRE(!mesh.levels.empty());
+        CHECK(mesh.vertices[1].position != bumps.vertices[1].position);  // they are sorted
+        CHECK(mesh.shapes.names == shapes.names);
+        CHECK(mesh.shapes.rest == shapes.rest);
+        REQUIRE(mesh.shapes.first.size() == mesh.vertices.size() + 1);
+        CHECK(mesh.shapes.moves.size() == shapes.moves.size());
+        size_t wrong = 0;
+        for (size_t i = 0; i < mesh.vertices.size(); ++i) {
+            const glm::vec3 place = mesh.vertices[i].position;
+            for (uint32_t j = mesh.shapes.first[i]; j < mesh.shapes.first[i + 1]; ++j) {
+                const kiln::ShapeMove& move = mesh.shapes.moves[j];
+                const glm::vec3 expected(place.x, 0, place.z);
+                if (glm::distance(move.position(), expected) > 0.001f) ++wrong;
+                if (move.shape != (place.x < 0.5f ? 0u : 1u)) ++wrong;
+            }
+        }
+        CHECK(wrong == 0);
+    }
+    // Other shapes are another mesh.
+    kiln::Geometry other = bumps;
+    other.shapes.names[0] = "up";
+    kiln::add_levels(other, cache);
+    CHECK(other.shapes.names[0] == "up");
 }
 
 TEST_CASE("the cache knows a file by any way to write its path") {
@@ -858,6 +910,9 @@ TEST_CASE("validation finds wrong files with copies, and copies that would have 
         CHECK_FALSE(errors[0].hint.empty());
     }
     CHECK(validate(R"({"copies": []})", R"("collider": {}, "rigid_body": {}, )").size() == 1);
+    write("a.scene.json", R"({"entities": {"a": {"mesh": {"source": "cube",
+        "copies": "trees.copies.json", "blend_shapes": {"smile": 1}}}}})");
+    CHECK(kiln::validate_project(folder.path).size() == 1);
 }
 
 TEST_CASE("copies are the same however their file is written") {
@@ -1451,4 +1506,45 @@ TEST_CASE("the sun rises in the east, and is red when it is low") {
     CHECK(glm::degrees(std::asin(winter.to_sun.y)) == doctest::Approx(16.6).epsilon(0.02));
     sky.north = 90.0f;
     CHECK(std::abs(kiln::daylight(sky).to_sun.z) < 0.01f);
+}
+
+TEST_CASE("the weights of blend shapes come from the mesh component, the animation, and the file") {
+    const TempFolder folder;
+    REQUIRE_FALSE(kiln::write_file(folder.path / "face.gltf", R"({"asset": {"version": "2.0"},
+        "nodes": [{"mesh": 0}], "buffers": [{"byteLength": 36, "uri":
+            "data:application/octet-stream;base64,AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAA"}],
+        "bufferViews": [{"buffer": 0, "byteLength": 36}],
+        "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3",
+                       "min": [0, 0, 0], "max": [1, 1, 0]}],
+        "meshes": [{"weights": [0.1, 0.2, 0.3], "extras": {"targetNames": ["a", "b", "c"]},
+            "primitives": [{"attributes": {"POSITION": 0},
+                "targets": [{"POSITION": 0}, {"POSITION": 0}, {"POSITION": 0}]}]}]})"));
+    REQUIRE_FALSE(kiln::write_file(folder.path / "a.scene.json", R"({"entities": {
+        "camera": {"camera": {}},
+        "face": {"mesh": {"source": "face.gltf", "blend_shapes": {"a": 0.5}}}}})"));
+    kiln::Errors errors;
+    const auto world = kiln::load_scene(folder.path, folder.path / "a.scene.json", errors);
+    REQUIRE(errors.empty());
+    const kiln::Entity face = world->find("face");
+    kiln::AssetCache assets(folder.path);
+    kiln::Ui ui(100, 100);
+    const auto weights = [&] {
+        const auto scene = kiln::extract_render_scene(*world, assets, ui, glm::vec2(100), errors);
+        REQUIRE(scene.instances.size() == 1);
+        const auto found = scene.instances[0].shapes;
+        return found != nullptr ? *found : std::vector<float>();
+    };
+    CHECK(weights() == std::vector<float>{0.5f, 0.2f, 0.3f});
+    world->set_shapes(face, std::make_shared<kiln::NumbersByName>(
+                                kiln::NumbersByName{{"a", 0.7f}, {"b", 0.8f}, {"other", 1.0f}}));
+    CHECK(weights() == std::vector<float>{0.5f, 0.8f, 0.3f});
+    // At rest, it is drawn like any mesh.
+    world->get<kiln::Mesh>(face)->blend_shapes = {{"a", 0.0f}, {"b", 0.0f}, {"c", 0.0f}};
+    CHECK(weights().empty());
+    CHECK(errors.empty());
+    world->get<kiln::Mesh>(face)->blend_shapes = {{"aa", 1.0f}};
+    CHECK_FALSE(weights().empty());
+    REQUIRE(errors.size() == 1);
+    CHECK(errors[0].message.find("has no blend shape \"aa\"") != std::string::npos);
+    CHECK(errors[0].hint.find("\"a\"") != std::string::npos);
 }

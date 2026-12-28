@@ -46,6 +46,9 @@ struct Model {
     // Null if nothing in the file can move.
     std::shared_ptr<const Skeleton> skeleton;
     std::vector<std::shared_ptr<const Animation>> animations;
+
+    // The blend shapes of all parts, with the weights that they have in the file.
+    NumbersByName shapes() const;
 };
 
 // File name endings that load_model reads.

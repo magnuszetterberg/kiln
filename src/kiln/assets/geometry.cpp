@@ -3,6 +3,7 @@
 #include <array>
 #include <cmath>
 #include <glm/gtc/constants.hpp>
+#include <glm/gtc/packing.hpp>
 
 #include "kiln/assets/tangents.h"
 
@@ -112,6 +113,34 @@ Geometry make_cylinder() {
 }
 
 }  // namespace
+
+ShapeMove::ShapeMove(uint32_t number, glm::vec3 position, glm::vec3 normal)
+    : shape(number),
+      packed{glm::packHalf2x16({position.x, position.y}), glm::packHalf2x16({position.z, normal.x}),
+             glm::packHalf2x16({normal.y, normal.z})} {}
+
+glm::vec3 ShapeMove::position() const {
+    return {glm::unpackHalf2x16(packed[0]), glm::unpackHalf2x16(packed[1]).x};
+}
+
+glm::vec3 ShapeMove::normal() const {
+    return {glm::unpackHalf2x16(packed[1]).y, glm::unpackHalf2x16(packed[2])};
+}
+
+void BlendShapes::take_vertices(const std::vector<uint32_t>& from) {
+    if (names.empty()) return;
+    std::vector<uint32_t> new_first = {0};
+    std::vector<ShapeMove> new_moves;
+    new_first.reserve(from.size() + 1);
+    new_moves.reserve(moves.size());
+    for (const uint32_t vertex : from) {
+        new_moves.insert(new_moves.end(), moves.begin() + first[vertex],
+                         moves.begin() + first[vertex + 1]);
+        new_first.push_back(static_cast<uint32_t>(new_moves.size()));
+    }
+    first = std::move(new_first);
+    moves = std::move(new_moves);
+}
 
 Geometry make_builtin_mesh(const std::string& name) {
     Geometry mesh;

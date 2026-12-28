@@ -153,6 +153,9 @@ int inspect_model(Context& context, const std::string& path) {
         return Json::array({number_to_json(v.x), number_to_json(v.y), number_to_json(v.z)});
     };
     Json result = {{"min", list(low)}, {"max", list(high)}, {"parts", std::move(parts)}};
+    for (const auto& [name, rest] : model.shapes()) {
+        result["blend_shapes"][name] = number_to_json(rest);
+    }
     if (model.skeleton != nullptr) {
         result["bones"] = model.skeleton->names();
         result["animations"] = Json::object();

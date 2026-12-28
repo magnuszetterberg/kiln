@@ -84,6 +84,10 @@ public:
     using Pose = std::shared_ptr<const std::vector<glm::mat4>>;
     void set_pose(Entity entity, Pose pose);
     Pose pose(Entity entity) const;
+    // Weights of blend shapes, from an animation. Those of the mesh component go before them.
+    using ShapeWeights = std::shared_ptr<const NumbersByName>;
+    void set_shapes(Entity entity, ShapeWeights shapes);
+    ShapeWeights shapes(Entity entity) const;
 
     // Seconds since the game started, for things that move by themselves, such as water.
     void set_time(double time) { time_ = time; }
@@ -138,6 +142,7 @@ private:
         std::shared_ptr<const PrefabUse> prefab;
         bool part_of_prefab = false;
         Pose pose;
+        ShapeWeights shapes;
         std::optional<Transform> kept;
     };
 

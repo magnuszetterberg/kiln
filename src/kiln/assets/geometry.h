@@ -29,11 +29,38 @@ static_assert(sizeof(VertexSkin) == 32);
 // Meshes with many triangles can be culled in parts with this many indices.
 constexpr uint32_t kMeshPart = 3 * 1024;
 
+// How one blend shape moves one vertex at full weight. The numbers are packed as half floats, which
+// are exact enough for changes. Matches deform.comp.
+struct ShapeMove {
+    ShapeMove() = default;
+    ShapeMove(uint32_t shape, glm::vec3 position, glm::vec3 normal);
+    glm::vec3 position() const;
+    glm::vec3 normal() const;  // what is added to it
+
+    uint32_t shape = 0;
+    uint32_t packed[3] = {};
+};
+static_assert(sizeof(ShapeMove) == 16);
+
+// Other forms that a mesh can take, such as a smile. Most only move a few vertices, and the others
+// are not stored.
+struct BlendShapes {
+    std::vector<std::string> names;
+    std::vector<float> rest;  // the weight that each has in the file
+    // Those of vertex i are from first[i] to first[i + 1].
+    std::vector<uint32_t> first;
+    std::vector<ShapeMove> moves;
+
+    // The moves for other vertices, where each one is a copy of the given one of these.
+    void take_vertices(const std::vector<uint32_t>& from);
+};
+
 // Triangles are counter-clockwise seen from the front.
 struct Geometry {
     std::vector<Vertex> vertices;
     std::vector<uint32_t> indices;
     std::vector<VertexSkin> skin;  // one for each vertex, or empty
+    BlendShapes shapes;
     // The same mesh with fewer triangles, from many to few. See levels.h.
     struct Level {
         std::vector<uint32_t> indices;

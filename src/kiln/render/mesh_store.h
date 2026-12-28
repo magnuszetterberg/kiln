@@ -20,11 +20,14 @@ namespace kiln {
 
 // What of a mesh is on the GPU: all of it, or only the simpler levels.
 struct MeshRange {
+    static constexpr uint32_t kNone = UINT32_MAX;
+
     uint32_t index_count = 0;  // of the best level that is there
     uint32_t first_index = 0;
     int32_t first_vertex = 0;
     uint32_t vertex_count = 0;
-    int32_t first_skin = -1;  // -1 if it cannot be deformed
+    uint32_t first_skin = kNone;   // kNone if no bones can move it
+    uint32_t first_shape = kNone;  // where its blend shapes begin in shapes(), or kNone
     Bounds bounds;
     std::vector<MeshLevel> levels;  // the simpler ones that are there
     uint32_t missing = 0;           // how many better levels are not there
@@ -80,6 +83,8 @@ public:
     nvrhi::IBuffer* vertices() const { return vertices_.buffer; }
     nvrhi::IBuffer* indices() const { return indices_.buffer; }
     nvrhi::IBuffer* skins() const { return skins_.buffer; }
+    // What deform.comp reads.
+    nvrhi::IBuffer* shapes() const { return shapes_.buffer; }
     // Where the room for vertices that are made in each frame begins.
     uint32_t room_begins() const { return static_cast<uint32_t>(vertices_.size); }
 
@@ -114,7 +119,7 @@ private:
         bool wanted = false;
         uint32_t target = 0;  // the best level that is needed
         float pixel_size = 0.0f;
-        Block vertices, indices, skin;
+        Block vertices, indices, skin, shapes;
         std::vector<std::vector<Bounds>> parts;  // of each level, empty if nobody has asked
     };
     // A better version on its way.
@@ -137,6 +142,9 @@ private:
     void trim();
     std::vector<Block*> blocks_of(Block Entry::*block, Block Arriving::*arriving);
     void make_room();
+    // Makes the buffer larger if it has to be. The first time, only what the scene needs.
+    void reserve(Pool& pool, Block Entry::*block, Block Arriving::*arriving, uint64_t count,
+                 bool again, const Send& send);
     // Puts all blocks next to each other in a new buffer.
     void move_all(Pool& pool, Block Entry::*block, Block Arriving::*arriving, uint64_t size,
                   const Send& send);
@@ -147,11 +155,13 @@ private:
     uint64_t send_some(uint64_t most, const Send& send);
     bool start_next(const Send& send);
     void send_all(const Send& send);
+    // Skins and blend shapes are always there.
+    void send_movements(const std::vector<size_t>& added, const Send& send);
     MeshRange range_of(const Entry& entry) const;
 
     nvrhi::IDevice* device_;
     uint64_t limit_;
-    Pool vertices_, indices_, skins_;
+    Pool vertices_, indices_, skins_, shapes_;
     uint32_t room_ = 0;
     bool room_is_there_ = true;
     bool is_empty_ = false;  // because everything has to be sent again

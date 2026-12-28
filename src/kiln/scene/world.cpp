@@ -70,6 +70,7 @@ Result<Entity> World::create(const std::string& name) {
     slot.prefab = nullptr;
     slot.part_of_prefab = false;
     slot.pose = nullptr;
+    slot.shapes = nullptr;
     slot.kept.reset();
     const Entity entity{index, slot.generation};
     by_name_.emplace(name, entity);
@@ -172,6 +173,14 @@ void World::set_pose(Entity entity, Pose pose) {
 
 World::Pose World::pose(Entity entity) const {
     return alive(entity) ? slots_[entity.index].pose : nullptr;
+}
+
+void World::set_shapes(Entity entity, ShapeWeights shapes) {
+    if (alive(entity)) slots_[entity.index].shapes = std::move(shapes);
+}
+
+World::ShapeWeights World::shapes(Entity entity) const {
+    return alive(entity) ? slots_[entity.index].shapes : nullptr;
 }
 
 void World::set_prefab(Entity entity, PrefabUse use) {

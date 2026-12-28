@@ -551,8 +551,9 @@ void add_piece(Geometry& geometry, Geometry::Level& level, const Piece& piece,
 void add_crowd_levels(Geometry& geometry) {
     geometry.levels.clear();
     geometry.level_vertices.clear();
-    // The levels get vertices of their own, which nothing would move with a skeleton.
-    if (!geometry.skin.empty() || geometry.indices.empty()) return;
+    // The levels get vertices of their own, which no skeleton or blend shape would move.
+    const bool moves = !geometry.skin.empty() || !geometry.shapes.names.empty();
+    if (moves || geometry.indices.empty()) return;
     std::vector<Piece> pieces = find_pieces(geometry);
     if (pieces.size() < kFewestPieces) return;
     const Thinning thinning = thin_out(pieces);

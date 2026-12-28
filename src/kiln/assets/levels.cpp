@@ -142,6 +142,12 @@ public:
     }
     uint32_t count() const { return next_; }
     uint32_t operator[](uint32_t old) const { return numbers_[old]; }
+    // Which old number each new one had.
+    std::vector<uint32_t> old() const {
+        std::vector<uint32_t> old(numbers_.size());
+        for (uint32_t i = 0; i < numbers_.size(); ++i) old[numbers_[i]] = i;
+        return old;
+    }
 
     template <typename T>
     void sort(std::vector<T>& list) const {
@@ -182,6 +188,7 @@ void sort_vertices(Geometry& geometry) {
     for (uint32_t& index : geometry.indices) index = numbers[index];
     numbers.sort(geometry.vertices);
     numbers.sort(geometry.skin);
+    geometry.shapes.take_vertices(numbers.old());
 }
 
 }  // namespace

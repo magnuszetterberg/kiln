@@ -25,7 +25,8 @@ uint64_t size_of(const AssetCache::LoadedModel& loaded) {
     uint64_t size = 0;
     for (const Model::Part& part : loaded.model.parts) {
         size += part.geometry->vertices.size() * sizeof(Vertex) +
-                part.geometry->indices.size() * sizeof(uint32_t);
+                part.geometry->indices.size() * sizeof(uint32_t) +
+                part.geometry->shapes.moves.size() * sizeof(ShapeMove);
     }
     for (const TexturedMaterial& material : loaded.model.materials) {
         for (const auto& texture : material.textures) size += size_of(texture);
@@ -286,7 +287,8 @@ const AssetCache::LoadedModel* AssetCache::model(const std::string& path, const 
         if (!bones) {
             Result<Model> ready = load_ready_model(root, path, geometry_cache());
             if (!ready.ok()) return ready.error();
-            return LoadedModel{std::move(ready.value()), 0};
+            NumbersByName shapes = ready.value().shapes();
+            return LoadedModel{std::move(ready.value()), 0, std::move(shapes)};
         }
         Result<Model> loaded = load_project_model(root, path);
         if (!loaded.ok()) return loaded.error();
@@ -296,7 +298,8 @@ const AssetCache::LoadedModel* AssetCache::model(const std::string& path, const 
             add_levels(geometry, geometry_cache());
             part.geometry = std::make_shared<Geometry>(std::move(geometry));
         }
-        return LoadedModel{std::move(loaded.value()), 0};
+        NumbersByName shapes = loaded.value().shapes();
+        return LoadedModel{std::move(loaded.value()), 0, std::move(shapes)};
     };
     if (renew(path, entry, load, errors)) collect_meshes();
     return entry.value.get();

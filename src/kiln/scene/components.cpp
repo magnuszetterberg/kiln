@@ -158,6 +158,10 @@ std::vector<ComponentType> make_component_types() {
             .field(&Mesh::parameters, "parameters",
                    "Numbers for the shader of the material, instead of those in its file")
             .field(&Mesh::decals, "decals", "Whether decals can be on it")
+            .field(&Mesh::blend_shapes, "blend_shapes",
+                   "How much of each blend shape (shape key, morph target) of the mesh file to "
+                   "show, such as {\"smile\": 0.5}. 0 is none and 1 is all of it. Those that are "
+                   "not here follow the animation, or stay as in the file")
             .build()));
     types.push_back(component<GroundCover>(
         StructBuilder<GroundCover>(

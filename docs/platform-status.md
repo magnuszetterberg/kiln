@@ -15,6 +15,7 @@ First results from Windows, at commit 1a1ff23: Windows 11, Visual C++ 14.44 (Bui
 | Cars, mesh and hull colliders | passes (GCC 13, Clang 18) | passes (MSVC 14.44) |
 | Joints and motors between bodies, and bodies of several shapes | passes (GCC 13, Clang 18) | passes (MSVC 14.44) |
 | Characters: text rigs and animations, glTF and FBX skeletons, blending, and events | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
+| Blend shapes from glTF and FBX, set by scenes, scripts, and animations | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified |
 | `kiln export` and the player | passes (GCC 13, Clang 18) | passes (MSVC 14.44) |
 | `kiln run --listen`, `kiln send`, and loading changed scripts and scenes | passes (GCC 13, Clang 18) | passes (MSVC 14.44) |
 | Statistics and free camera in the window (F3, F4) | passes on a virtual X11 display (GCC 13, Clang 18; GTX 1080) | tests pass (MSVC 14.44), but not tried in a window |

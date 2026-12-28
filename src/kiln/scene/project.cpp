@@ -99,6 +99,11 @@ void check_components(const fs::path& root, const World& world, Entity entity, c
     }
     if (const Mesh* mesh = world.get<Mesh>(entity); mesh != nullptr && !mesh->copies.empty()) {
         check_file(json_of("mesh"), mesh->copies, kCopiesSuffix, "file with copies");
+        if (!mesh->blend_shapes.empty()) {
+            errors.push_back(document.error(json_of("mesh"),
+                                            "a mesh with copies cannot have blend_shapes",
+                                            "remove one of them, or use separate entities"));
+        }
         if (const RigidBody* body = world.get<RigidBody>(entity);
             body != nullptr && body->type != BodyType::kStatic) {
             errors.push_back(document.error(json_of("mesh"), "a mesh with copies cannot move",

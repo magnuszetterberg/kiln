@@ -15,19 +15,26 @@ Vertex& corner(const SMikkTSpaceContext* context, int face, int index) {
 
 }  // namespace
 
-void merge_vertices(Geometry& geometry) {
+void merge_vertices(Geometry& geometry, std::vector<uint32_t>* numbers) {
     geometry.indices.resize(geometry.vertices.size());
     const bool skinned = !geometry.skin.empty();
-    const ufbx_vertex_stream streams[] = {
-        {geometry.vertices.data(), geometry.vertices.size(), sizeof(Vertex)},
-        {geometry.skin.data(), geometry.skin.size(), sizeof(VertexSkin)}};
-    const size_t count = ufbx_generate_indices(streams, skinned ? 2 : 1, geometry.indices.data(),
-                                               geometry.indices.size(), nullptr, nullptr);
+    std::vector<ufbx_vertex_stream> streams = {
+        {geometry.vertices.data(), geometry.vertices.size(), sizeof(Vertex)}};
+    if (skinned) {
+        streams.push_back({geometry.skin.data(), geometry.skin.size(), sizeof(VertexSkin)});
+    }
+    if (numbers != nullptr) {
+        streams.push_back({numbers->data(), numbers->size(), sizeof(uint32_t)});
+    }
+    const size_t count =
+        ufbx_generate_indices(streams.data(), streams.size(), geometry.indices.data(),
+                              geometry.indices.size(), nullptr, nullptr);
     geometry.vertices.resize(count);
     if (skinned) geometry.skin.resize(count);
+    if (numbers != nullptr) numbers->resize(count);
 }
 
-void make_tangents(Geometry& geometry) {
+void make_tangents(Geometry& geometry, std::vector<uint32_t>* numbers) {
     const bool has_uvs =
         std::any_of(geometry.vertices.begin(), geometry.vertices.end(),
                     [](const Vertex& vertex) { return vertex.u != 0.0f || vertex.v != 0.0f; });
@@ -35,10 +42,12 @@ void make_tangents(Geometry& geometry) {
 
     // Tangents belong to triangle corners, so every corner gets its own vertex at first.
     Geometry corners;
+    std::vector<uint32_t> corner_numbers;
     corners.vertices.reserve(geometry.indices.size());
     for (const uint32_t index : geometry.indices) {
         corners.vertices.push_back(geometry.vertices[index]);
         if (!geometry.skin.empty()) corners.skin.push_back(geometry.skin[index]);
+        if (numbers != nullptr) corner_numbers.push_back((*numbers)[index]);
     }
     SMikkTSpaceInterface functions{};
     functions.m_getNumFaces = [](const SMikkTSpaceContext* context) {
@@ -66,8 +75,9 @@ void make_tangents(Geometry& geometry) {
     SMikkTSpaceContext context{&functions, &corners};
     // Only fails when it runs out of memory. The mesh then draws without normal maps.
     if (genTangSpaceDefault(&context) == 0) return;
-    merge_vertices(corners);
+    merge_vertices(corners, numbers != nullptr ? &corner_numbers : nullptr);
     geometry = std::move(corners);
+    if (numbers != nullptr) *numbers = std::move(corner_numbers);
 }
 
 }  // namespace kiln

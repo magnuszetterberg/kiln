@@ -449,3 +449,243 @@ Connections:  {
     check_contains(deformed(model, bend, 2.0f), {-1, 1, 0});
     check_contains(deformed(model, bend, 2.0f), {1, 0, 0});
 }
+
+namespace {
+
+// One vertex of the first part with a blend shape, calculated like deform.comp does.
+struct Shaped {
+    glm::vec3 position;
+    glm::vec3 normal;
+};
+Shaped shaped(const kiln::Geometry& mesh, glm::vec3 at, const std::string& shape, float weight) {
+    const kiln::BlendShapes& shapes = mesh.shapes;
+    REQUIRE(shapes.first.size() == mesh.vertices.size() + 1);
+    const auto name = std::find(shapes.names.begin(), shapes.names.end(), shape);
+    REQUIRE(name != shapes.names.end());
+    for (size_t i = 0; i < mesh.vertices.size(); ++i) {
+        if (glm::distance(mesh.vertices[i].position, at) > 1e-4f) continue;
+        Shaped result{at, mesh.vertices[i].normal};
+        for (uint32_t j = shapes.first[i]; j < shapes.first[i + 1]; ++j) {
+            const kiln::ShapeMove& move = shapes.moves[j];
+            if (move.shape != static_cast<uint32_t>(name - shapes.names.begin())) continue;
+            result.position += weight * move.position();
+            result.normal += weight * move.normal();
+        }
+        result.normal = glm::normalize(result.normal);
+        return result;
+    }
+    FAIL("there is no vertex at this place");
+    return {};
+}
+
+}  // namespace
+
+TEST_CASE("blend shapes and their weights are read from glTF") {
+    // A triangle in centimeters, on a node that turns it by 90 degrees around Z.
+    Bytes bytes;
+    bytes.add<float>({0, 0, 0, 100, 0, 0, 0, 200, 0});  // 0: positions
+    bytes.add<float>({0, 0, 1, 0, 0, 1, 0, 0, 1});      // 36: normals
+    bytes.add<float>({0, 0, 0, 0, 0, 50, 0, 0, 0});     // 72: only the second vertex moves
+    bytes.add<float>({0, 0, 0, 1, 0, -1, 0, 0, 0});     // 108: and its normal turns to X
+    bytes.add<uint16_t>({2, 0});                        // 144: a number of a vertex
+    bytes.add<float>({0, 100, 0});                      // 148: and how that one moves
+    bytes.add<float>({0, 1, 2});                        // 160: times
+    bytes.add<float>({0, 1, 1, 0.5f, 0, 0});            // 172: two weights for each
+    const auto file = [&](const std::string& mesh, const std::string& node,
+                          const std::string& animations) {
+        return R"({"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0]}],
+            "nodes": [{"name": "face", "mesh": 0, "scale": [0.01, 0.01, 0.01],
+                       "rotation": [0, 0, 0.70710678, 0.70710678])" +
+               node + R"(}],)" + animations +
+               R"("buffers": [{"byteLength": 196, "uri": "data:application/octet-stream;base64,)" +
+               bytes.base64() + R"("}],
+            "bufferViews": [{"buffer": 0, "byteLength": 36},
+                            {"buffer": 0, "byteOffset": 36, "byteLength": 36},
+                            {"buffer": 0, "byteOffset": 72, "byteLength": 36},
+                            {"buffer": 0, "byteOffset": 108, "byteLength": 36},
+                            {"buffer": 0, "byteOffset": 144, "byteLength": 2},
+                            {"buffer": 0, "byteOffset": 148, "byteLength": 12},
+                            {"buffer": 0, "byteOffset": 160, "byteLength": 12},
+                            {"buffer": 0, "byteOffset": 172, "byteLength": 24}],
+            "accessors": [
+                {"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3",
+                 "min": [0, 0, 0], "max": [100, 200, 0]},
+                {"bufferView": 1, "componentType": 5126, "count": 3, "type": "VEC3"},
+                {"bufferView": 2, "componentType": 5126, "count": 3, "type": "VEC3",
+                 "min": [0, 0, 0], "max": [0, 0, 50]},
+                {"bufferView": 3, "componentType": 5126, "count": 3, "type": "VEC3"},
+                {"componentType": 5126, "count": 3, "type": "VEC3", "min": [0, 0, 0],
+                 "max": [0, 100, 0], "sparse": {"count": 1,
+                    "indices": {"bufferView": 4, "componentType": 5123},
+                    "values": {"bufferView": 5}}},
+                {"bufferView": 6, "componentType": 5126, "count": 3, "type": "SCALAR",
+                 "min": [0], "max": [2]},
+                {"bufferView": 7, "componentType": 5126, "count": 6, "type": "SCALAR"}],
+            "meshes": [{"primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1},
+                "targets": [{"POSITION": 2, "NORMAL": 3}, {"POSITION": 4}]}])" +
+               mesh + R"(}]})";
+    };
+    const TempFolder folder;
+    const std::string names = R"(, "extras": {"targetNames": ["smile", "blink"]})";
+    write(folder, "a.gltf", file(names + R"(, "weights": [0.25, 0])", "", ""));
+    const auto loaded = kiln::load_model(folder.path / "a.gltf");
+    REQUIRE_MESSAGE(loaded.ok(), loaded.error().message);
+    CHECK(loaded.value().skeleton == nullptr);
+    CHECK(loaded.value().shapes() == kiln::NumbersByName{{"blink", 0.0f}, {"smile", 0.25f}});
+    const kiln::Geometry& mesh = *loaded.value().parts.at(0).geometry;
+    // Only what moves is kept.
+    CHECK(mesh.shapes.moves.size() == 2);
+    // X of the file points up.
+    const Shaped half = shaped(mesh, {0, 1, 0}, "smile", 0.5f);
+    check_near(half.position, {0, 1, 0.25f});
+    check_near(half.normal, glm::normalize(glm::vec3(0, 1, 1)));
+    check_near(shaped(mesh, {0, 1, 0}, "smile", 1.0f).normal, {0, 1, 0});
+    check_near(shaped(mesh, {0, 1, 0}, "blink", 1.0f).position, {0, 1, 0});
+    check_near(shaped(mesh, {-2, 0, 0}, "blink", 1.0f).position, {-3, 0, 0});
+
+    // The weights of a node go before those of its mesh. Without names, shapes have numbers.
+    write(folder, "b.gltf", file(R"(, "weights": [0.25, 0])", R"(, "weights": [0, 0.75])", ""));
+    const auto unnamed = kiln::load_model(folder.path / "b.gltf");
+    REQUIRE(unnamed.ok());
+    CHECK(unnamed.value().shapes() == kiln::NumbersByName{{"shape_0", 0.0f}, {"shape_1", 0.75f}});
+
+    write(folder, "c.gltf", file(names, "", R"("animations": [{"name": "Talk",
+        "channels": [{"sampler": 0, "target": {"node": 0, "path": "weights"}}],
+        "samplers": [{"input": 5, "output": 6}]}],)"));
+    const auto moving = kiln::load_model(folder.path / "c.gltf");
+    REQUIRE_MESSAGE(moving.ok(), moving.error().message);
+    REQUIRE(moving.value().animations.size() == 1);
+    const kiln::Animation& talk = *moving.value().animations[0];
+    CHECK(talk.length == 2.0f);
+    const kiln::NumbersByName rest = moving.value().shapes();
+    CHECK(kiln::sample_shapes(talk, rest, 0.0f) ==
+          kiln::NumbersByName{{"blink", 1.0f}, {"smile", 0.0f}});
+    CHECK(kiln::sample_shapes(talk, rest, 0.5f) ==
+          kiln::NumbersByName{{"blink", 0.75f}, {"smile", 0.5f}});
+    CHECK(kiln::sample_shapes(talk, rest, 2.0f) ==
+          kiln::NumbersByName{{"blink", 0.0f}, {"smile", 0.0f}});
+
+    // A game plays them, together with an animation in a file of its own.
+    write(folder, "wink.animation.json", R"({"length": 1, "smooth": false, "blend_shapes": {
+        "0": {"blink": 0}, "1": {"blink": 1}}})");
+    write(folder, "a.scene.json", R"({"entities": {
+        "talker": {"mesh": {"source": "c.gltf"}, "animator": {"animation": "#Talk", "fade": 0.1}},
+        "still": {"mesh": {"source": "a.gltf"},
+                  "animator": {"animation": "wink.animation.json"}}}})");
+    kiln::Errors errors;
+    auto world = kiln::load_scene(folder.path, folder.path / "a.scene.json", errors);
+    REQUIRE(errors.empty());
+    kiln::Simulation simulation(std::move(world), folder.path, kiln::ProjectSettings{}, 1);
+    const auto weight = [&](const char* entity, const char* shape) {
+        const auto weights = simulation.world().shapes(simulation.world().find(entity));
+        REQUIRE(weights != nullptr);
+        return weights->at(shape);
+    };
+    for (int i = 0; i < 30; ++i) simulation.step(errors);
+    CHECK(errors.empty());
+    CHECK(weight("talker", "smile") == doctest::Approx(0.5f).epsilon(0.001));
+    CHECK(weight("talker", "blink") == doctest::Approx(0.75f).epsilon(0.001));
+    // Needs no skeleton, and leaves other shapes as they are in the file.
+    CHECK(weight("still", "blink") == doctest::Approx(0.5f).epsilon(0.001));
+    CHECK(weight("still", "smile") == 0.25f);
+    // Another animation fades in from there.
+    const kiln::Entity talker = simulation.world().find("talker");
+    simulation.world().get<kiln::Animator>(talker)->animation = "wink.animation.json";
+    simulation.step(errors);
+    CHECK(weight("talker", "smile") > 0.3f);
+    CHECK(weight("talker", "smile") < 0.5f);
+    for (int i = 0; i < 10; ++i) simulation.step(errors);
+    CHECK(weight("talker", "smile") == 0.0f);
+    CHECK(errors.empty());
+    // Names that the mesh lacks are reported once.
+    write(folder, "frown.animation.json", R"({"blend_shapes": {"0": {"frown": 1}}})");
+    simulation.world().get<kiln::Animator>(talker)->animation = "frown.animation.json";
+    for (int i = 0; i < 3; ++i) simulation.step(errors);
+    REQUIRE(errors.size() == 1);
+    CHECK(errors[0].message.find("\"frown\"") != std::string::npos);
+    // The weights must be numbers.
+    write(folder, "bad.animation.json", R"({"blend_shapes": {"0": {"smile": "much"}, "1": 3}})");
+    kiln::Errors problems;
+    kiln::load_animation(folder.path / "bad.animation.json", problems);
+    CHECK(problems.size() == 2);
+}
+
+TEST_CASE("blend shapes are read from FBX") {
+    const TempFolder folder;
+    write(folder, "a.fbx", R"(; FBX 7.4.0 project file
+FBXHeaderExtension:  {
+	FBXHeaderVersion: 1003
+	FBXVersion: 7400
+}
+GlobalSettings:  {
+	Version: 1000
+	Properties70:  {
+		P: "UpAxis", "int", "Integer", "",1
+		P: "UpAxisSign", "int", "Integer", "",1
+		P: "FrontAxis", "int", "Integer", "",2
+		P: "FrontAxisSign", "int", "Integer", "",1
+		P: "CoordAxis", "int", "Integer", "",0
+		P: "CoordAxisSign", "int", "Integer", "",1
+		P: "UnitScaleFactor", "double", "Number", "",1
+	}
+}
+Objects:  {
+	Geometry: 10, "Geometry::", "Mesh" {
+		Vertices: *9 { a: 0,0,0,100,0,0,0,200,0 }
+		PolygonVertexIndex: *3 { a: 0,1,-3 }
+	}
+	Model: 20, "Model::face", "Mesh" { Version: 232 }
+	Geometry: 11, "Geometry::smile", "Shape" {
+		Version: 100
+		Indexes: *1 { a: 1 }
+		Vertices: *3 { a: 0,0,50 }
+		Normals: *3 { a: 1,0,-1 }
+	}
+	Deformer: 30, "Deformer::", "BlendShape" { Version: 100 }
+	Deformer: 31, "SubDeformer::smile", "BlendShapeChannel" {
+		Version: 100
+		DeformPercent: 25
+		FullWeights: *1 { a: 100 }
+		Properties70:  { P: "DeformPercent", "Number", "", "A",25 }
+	}
+	AnimationStack: 40, "AnimStack::Talk", "" {
+		Properties70:  { P: "LocalStop", "KTime", "Time", "",92372316000 }
+	}
+	AnimationLayer: 41, "AnimLayer::Base", "" { }
+	AnimationCurveNode: 42, "AnimCurveNode::DeformPercent", "" {
+		Properties70:  { P: "d|DeformPercent", "Number", "", "A",0 }
+	}
+	AnimationCurve: 43, "AnimCurve::", "" {
+		Default: 0
+		KeyVer: 4008
+		KeyTime: *2 { a: 0,92372316000 }
+		KeyValueFloat: *2 { a: 0,100 }
+		KeyAttrFlags: *1 { a: 4 }
+		KeyAttrDataFloat: *4 { a: 0,0,0,0 }
+		KeyAttrRefCount: *1 { a: 2 }
+	}
+}
+Connections:  {
+	C: "OO",20,0
+	C: "OO",10,20
+	C: "OO",30,10
+	C: "OO",31,30
+	C: "OO",11,31
+	C: "OO",41,40
+	C: "OO",42,41
+	C: "OP",42,31, "DeformPercent"
+	C: "OP",43,42, "d|DeformPercent"
+}
+)");
+    const auto loaded = kiln::load_model(folder.path / "a.fbx");
+    REQUIRE_MESSAGE(loaded.ok(), loaded.error().message);
+    const kiln::Model& model = loaded.value();
+    CHECK(model.shapes() == kiln::NumbersByName{{"smile", 0.25f}});
+    const Shaped smile = shaped(*model.parts.at(0).geometry, {1, 0, 0}, "smile", 1.0f);
+    check_near(smile.position, {1, 0, 0.5f});
+    check_near(smile.normal, {1, 0, 0});
+    REQUIRE(model.animations.size() == 1);
+    CHECK(model.animations[0]->length == doctest::Approx(2.0));
+    CHECK(kiln::sample_shapes(*model.animations[0], model.shapes(), 1.0f).at("smile") ==
+          doctest::Approx(0.5f));
+}

@@ -27,6 +27,16 @@ std::vector<BonePose> mix_poses(const std::vector<BonePose>& a, const std::vecto
     return mixed;
 }
 
+// Both have the same names.
+NumbersByName mix_shapes(const NumbersByName& a, const NumbersByName& b, float amount) {
+    NumbersByName mixed = a;
+    for (auto& [name, weight] : mixed) {
+        const auto other = b.find(name);
+        if (other != b.end()) weight = glm::mix(weight, other->second, amount);
+    }
+    return mixed;
+}
+
 std::string name_of(const Mesh& mesh) {
     return mesh.source + "|" + mesh.rig;
 }
@@ -36,18 +46,18 @@ std::string name_of(const Mesh& mesh) {
 Animations::Animations(World& world, std::filesystem::path root)
     : world_(world), root_(std::move(root)) {}
 
-// Null if the mesh has no skeleton or cannot be loaded.
-std::shared_ptr<const Model> Animations::model(const Mesh& mesh, Errors& errors) {
+// Null if nothing in the mesh can move or it cannot be loaded.
+std::shared_ptr<const Animations::Movable> Animations::model(const Mesh& mesh, Errors& errors) {
     const auto [entry, added] = models_.try_emplace(name_of(mesh));
     if (!added) return entry->second;
-    auto loaded = std::make_shared<Model>();
+    auto loaded = std::make_shared<Movable>();
     if (!is_builtin_mesh(mesh.source)) {
         Result<Model> model = load_model(root_ / mesh.source, false);
         if (!model.ok()) {
             errors.push_back(model.error());
             return nullptr;
         }
-        *loaded = std::move(model.value());
+        *loaded = {model.value().skeleton, model.value().animations, model.value().shapes()};
     }
     if (!mesh.rig.empty()) {
         const size_t before = errors.size();
@@ -56,7 +66,10 @@ std::shared_ptr<const Model> Animations::model(const Mesh& mesh, Errors& errors)
         // Only the renderer needs the weights.
         loaded->skeleton = std::make_shared<Skeleton>(rig.skeleton);
     }
-    loaded->parts.clear();
+    // Shapes alone can be animated too.
+    if (loaded->skeleton == nullptr && !loaded->shapes.empty()) {
+        loaded->skeleton = std::make_shared<Skeleton>();
+    }
     if (loaded->skeleton == nullptr) {
         errors.push_back({"the mesh \"" + mesh.source + "\" has no skeleton to animate",
                           "give the mesh component a rig, or use a mesh file with a skeleton"});
@@ -68,7 +81,8 @@ std::shared_ptr<const Model> Animations::model(const Mesh& mesh, Errors& errors)
 
 // Null if it cannot be played. Problems are only reported the first time.
 const Animations::Clip* Animations::clip(const Mesh& mesh, const std::string& source,
-                                         const Skeleton& skeleton, Errors& errors) {
+                                         const Skeleton& skeleton, const NumbersByName& shapes,
+                                         Errors& errors) {
     if (source.empty()) return nullptr;
     const auto [entry, added] = clips_.try_emplace(name_of(mesh) + "|" + source);
     Clip& clip = entry->second;
@@ -87,7 +101,7 @@ const Animations::Clip* Animations::clip(const Mesh& mesh, const std::string& so
             owner = {};
             owner.source = source.substr(0, hash);
         }
-        const std::shared_ptr<const Model> from = model(owner, errors);
+        const std::shared_ptr<const Movable> from = model(owner, errors);
         if (from == nullptr) return nullptr;
         const std::string name = source.substr(hash + 1);
         std::vector<std::string> names;
@@ -109,24 +123,37 @@ const Animations::Clip* Animations::clip(const Mesh& mesh, const std::string& so
         errors.push_back({"the animation moves the bone \"" + bone + "\", which the mesh lacks",
                           suggest(bone, skeleton.names()), source});
     }
+    for (const auto& [shape, keys] : clip.animation->shapes) {
+        if (shapes.contains(shape) || !clip.animation->relative) continue;
+        std::vector<std::string> names;
+        for (const auto& [name, rest] : shapes) names.push_back(name);
+        errors.push_back(
+            {"the animation has the blend shape \"" + shape + "\", which the mesh lacks",
+             suggest(shape, names), source});
+    }
     return &clip;
 }
 
 void Animations::advance(Entity entity, const Animator& animator, const Mesh& mesh,
                          Playing& playing, float dt, std::vector<Event>& events, Errors& errors) {
     if (playing.source != animator.animation) {
+        // A mesh with shapes only has a pose without bones.
+        const bool is_new = playing.pose.empty() && playing.shapes.empty();
         playing.before = std::exchange(playing.pose, {});
-        playing.changed = playing.before.empty() || animator.fade <= 0.0f ? 1.0f : 0.0f;
+        playing.shapes_before = std::exchange(playing.shapes, {});
+        playing.changed = is_new || animator.fade <= 0.0f ? 1.0f : 0.0f;
         playing.source = animator.animation;
         playing.phase = kNotStarted;
         playing.ended = false;
     }
-    const Clip* first = clip(mesh, animator.animation, *playing.skeleton, errors);
-    const Clip* second = clip(mesh, animator.blend_animation, *playing.skeleton, errors);
+    const Clip* first = clip(mesh, animator.animation, *playing.skeleton, playing.rest, errors);
+    const Clip* second =
+        clip(mesh, animator.blend_animation, *playing.skeleton, playing.rest, errors);
     if (first == nullptr) {
         playing.pose.clear();
         for (const Skeleton::Bone& bone : playing.skeleton->bones)
             playing.pose.push_back(bone.rest);
+        playing.shapes = playing.rest;
     } else {
         const Animation& animation = *first->animation;
         const float blend = second != nullptr ? animator.blend : 0.0f;
@@ -163,19 +190,26 @@ void Animations::advance(Entity entity, const Animator& animator, const Mesh& me
         playing.phase = to;
         playing.pose =
             sample(animation, *playing.skeleton, first->bones, playing.phase * animation.length);
+        playing.shapes = sample_shapes(animation, playing.rest, playing.phase * animation.length);
         if (blend > 0.0f) {
             playing.pose = mix_poses(playing.pose,
                                      sample(*second->animation, *playing.skeleton, second->bones,
                                             playing.phase * second->animation->length),
                                      blend);
+            playing.shapes = mix_shapes(playing.shapes,
+                                        sample_shapes(*second->animation, playing.rest,
+                                                      playing.phase * second->animation->length),
+                                        blend);
         }
     }
     if (playing.changed < 1.0f) {
         playing.changed = std::min(playing.changed + dt / animator.fade, 1.0f);
         const float t = playing.changed;
+        const float amount = t * t * (3.0f - 2.0f * t);
         // The next frame starts from here again, so the pose before the change is kept.
         const std::vector<BonePose> target = playing.pose;
-        playing.pose = mix_poses(playing.before, target, t * t * (3.0f - 2.0f * t));
+        playing.pose = mix_poses(playing.before, target, amount);
+        playing.shapes = mix_shapes(playing.shapes_before, playing.shapes, amount);
     }
 }
 
@@ -192,6 +226,8 @@ void Animations::show(Entity entity, Playing& playing) {
         pose->push_back(playing.bones[bind.bone] * bind.inverse);
     }
     world_.set_pose(entity, std::move(pose));
+    if (playing.shapes.empty()) return;
+    world_.set_shapes(entity, std::make_shared<NumbersByName>(playing.shapes));
 }
 
 void Animations::move_attachments() {
@@ -215,19 +251,24 @@ std::vector<Animations::Event> Animations::update(float dt, Errors& errors) {
         const Entity entity{static_cast<uint32_t>(it->first >> 32),
                             static_cast<uint32_t>(it->first)};
         const bool gone = world_.get<Animator>(entity) == nullptr;
-        if (gone) world_.set_pose(entity, nullptr);
+        if (gone) {
+            world_.set_pose(entity, nullptr);
+            world_.set_shapes(entity, nullptr);
+        }
         it = gone ? playing_.erase(it) : std::next(it);
     }
     for (const Entity entity : world_.with<Animator>()) {
         const Mesh* mesh = world_.get<Mesh>(entity);
         if (mesh == nullptr) continue;
-        const std::shared_ptr<const Model> loaded = model(*mesh, errors);
+        const std::shared_ptr<const Movable> loaded = model(*mesh, errors);
         if (loaded == nullptr) continue;
         Playing& playing = playing_[key_of(entity)];
         if (playing.mesh != name_of(*mesh)) {
             playing = {};
             playing.mesh = name_of(*mesh);
             playing.skeleton = loaded->skeleton;
+            playing.rest = loaded->shapes;
+            world_.set_shapes(entity, nullptr);
         }
         advance(entity, *world_.get<Animator>(entity), *mesh, playing, dt, events, errors);
         show(entity, playing);

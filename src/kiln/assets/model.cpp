@@ -14,6 +14,7 @@
 #include <glm/gtc/type_ptr.hpp>
 #include <locale>
 #include <map>
+#include <numeric>
 #include <optional>
 #include <sstream>
 #include <tuple>
@@ -51,9 +52,11 @@ void transform(Geometry& geometry, const glm::mat4& matrix) {
     }
 }
 
-// Gives every triangle its own vertices, with a normal that points straight out.
-void make_flat_normals(Geometry& geometry) {
+// Gives every triangle its own vertices, with a normal that points straight out. Keeps the numbers
+// of vertices.
+void make_flat_normals(Geometry& geometry, std::vector<uint32_t>& numbers) {
     Geometry flat;
+    std::vector<uint32_t> flat_numbers;
     for (size_t i = 0; i + 2 < geometry.indices.size(); i += 3) {
         Vertex corners[3];
         for (size_t j = 0; j < 3; ++j) corners[j] = geometry.vertices[geometry.indices[i + j]];
@@ -65,11 +68,68 @@ void make_flat_normals(Geometry& geometry) {
             flat.indices.push_back(static_cast<uint32_t>(flat.vertices.size()));
             flat.vertices.push_back(corner);
         }
-        for (size_t j = 0; j < 3 && !geometry.skin.empty(); ++j) {
-            flat.skin.push_back(geometry.skin[geometry.indices[i + j]]);
+        for (size_t j = 0; j < 3; ++j) {
+            const uint32_t index = geometry.indices[i + j];
+            if (!geometry.skin.empty()) flat.skin.push_back(geometry.skin[index]);
+            flat_numbers.push_back(numbers[index]);
         }
     }
     geometry = std::move(flat);
+    numbers = std::move(flat_numbers);
+}
+
+// A blend shape as it is in a file, with a change for every vertex there. Normals can be missing.
+struct FileShape {
+    std::string name;
+    float rest = 0.0f;
+    std::vector<glm::vec3> positions;
+    std::vector<glm::vec3> normals;
+};
+
+// Adds the blend shapes of a mesh that the matrix will move into place. The numbers tell which
+// vertex of the file each vertex was.
+void add_shapes(Geometry& geometry, const std::vector<FileShape>& shapes,
+                const std::vector<uint32_t>& numbers, const glm::mat4& matrix) {
+    if (shapes.empty()) return;
+    const glm::mat3 m(matrix);
+    const float side = glm::determinant(m) < 0.0f ? -1.0f : 1.0f;
+    const glm::mat3 cofactor =
+        side * glm::mat3(glm::cross(m[1], m[2]), glm::cross(m[2], m[0]), glm::cross(m[0], m[1]));
+    glm::vec3 low(INFINITY);
+    glm::vec3 high(-INFINITY);
+    for (const Vertex& vertex : geometry.vertices) {
+        low = glm::min(low, m * vertex.position);
+        high = glm::max(high, m * vertex.position);
+    }
+    // Many files also list the vertices that stay where they are, sometimes with rounding errors.
+    const float least_move = 1e-5f * glm::length(high - low);
+    constexpr float kLeastTurn = 1e-3f;
+    BlendShapes& made = geometry.shapes;
+    for (const FileShape& shape : shapes) {
+        made.names.push_back(shape.name);
+        made.rest.push_back(shape.rest);
+    }
+    made.first.push_back(0);
+    for (size_t i = 0; i < geometry.vertices.size(); ++i) {
+        const uint32_t number = numbers[i];
+        const float length = glm::length(cofactor * geometry.vertices[i].normal);
+        for (size_t j = 0; j < shapes.size(); ++j) {
+            const FileShape& shape = shapes[j];
+            glm::vec3 position(0.0f);
+            glm::vec3 normal(0.0f);
+            if (number < shape.positions.size()) position = m * shape.positions[number];
+            if (number < shape.normals.size() && length > 0.0f) {
+                normal = cofactor * shape.normals[number] / length;
+            }
+            if (glm::length(position) <= least_move && glm::length(normal) <= kLeastTurn) continue;
+            made.moves.emplace_back(static_cast<uint32_t>(j), position, normal);
+        }
+        made.first.push_back(static_cast<uint32_t>(made.moves.size()));
+    }
+}
+
+std::string shape_name(const char* name, size_t length, size_t index) {
+    return length > 0 ? std::string(name, length) : "shape_" + std::to_string(index);
 }
 
 BonePose to_pose(const glm::mat4& matrix) {
@@ -154,9 +214,46 @@ std::string read_skin(const cgltf_primitive& primitive, const cgltf_skin& skin, 
     return {};
 }
 
+std::string name_of_target(const cgltf_mesh& mesh, size_t index) {
+    const char* name = index < mesh.target_names_count ? mesh.target_names[index] : nullptr;
+    return shape_name(name, name != nullptr ? std::strlen(name) : 0, index);
+}
+
 // Returns what is wrong, or nothing.
-std::string read_primitive(const cgltf_primitive& primitive, const cgltf_skin* skin,
-                           uint32_t first_bind, Geometry& geometry) {
+std::string read_shapes(const cgltf_primitive& primitive, const cgltf_node& node,
+                        size_t vertex_count, std::vector<FileShape>& shapes) {
+    const cgltf_mesh& mesh = *node.mesh;
+    const auto read = [&](const cgltf_accessor& accessor, std::vector<glm::vec3>& list) {
+        const std::vector<float> values = read_floats(accessor, 3);
+        if (values.size() != vertex_count * 3) return false;
+        list.resize(vertex_count);
+        std::memcpy(list.data(), values.data(), values.size() * sizeof(float));
+        return true;
+    };
+    for (size_t i = 0; i < primitive.targets_count; ++i) {
+        FileShape& shape = shapes.emplace_back();
+        shape.name = name_of_target(mesh, i);
+        if (i < mesh.weights_count) shape.rest = mesh.weights[i];
+        if (i < node.weights_count) shape.rest = node.weights[i];
+        const cgltf_morph_target& target = primitive.targets[i];
+        for (size_t j = 0; j < target.attributes_count; ++j) {
+            const cgltf_attribute& attribute = target.attributes[j];
+            const bool ok = attribute.type == cgltf_attribute_type_position
+                                ? read(*attribute.data, shape.positions)
+                            : attribute.type == cgltf_attribute_type_normal
+                                ? read(*attribute.data, shape.normals)
+                                : true;
+            if (!ok) return "the blend shape \"" + shape.name + "\" does not fit its mesh";
+        }
+    }
+    return {};
+}
+
+// Reads a part of the mesh of a node, which the matrix will move into place. Returns what is wrong,
+// or nothing.
+std::string read_primitive(const cgltf_primitive& primitive, const cgltf_node& node,
+                           uint32_t first_bind, const glm::mat4& matrix, Geometry& geometry) {
+    const cgltf_skin* skin = node.skin;
     const cgltf_accessor* positions =
         cgltf_find_accessor(&primitive, cgltf_attribute_type_position, 0);
     const cgltf_accessor* normals = cgltf_find_accessor(&primitive, cgltf_attribute_type_normal, 0);
@@ -204,10 +301,19 @@ std::string read_primitive(const cgltf_primitive& primitive, const cgltf_skin* s
             geometry.indices.push_back(order[i + 2 - flip]);
         }
     }
-    if (normal.empty()) make_flat_normals(geometry);
+    std::vector<FileShape> shapes;
+    const std::string problem = read_shapes(primitive, node, count, shapes);
+    if (!problem.empty()) return problem;
+    std::vector<uint32_t> numbers(count);
+    std::iota(numbers.begin(), numbers.end(), 0u);
+    if (normal.empty()) {
+        make_flat_normals(geometry, numbers);
+        for (FileShape& shape : shapes) shape.normals.clear();
+    }
     // Tangents in the file are ignored. Not every tool agrees on which side is up in the image, and
     // the wrong side turns bumps into dents.
-    make_tangents(geometry);
+    make_tangents(geometry, shapes.empty() ? nullptr : &numbers);
+    add_shapes(geometry, shapes, numbers, matrix);
     return {};
 }
 
@@ -324,26 +430,31 @@ BonePose rest_of(const cgltf_node& node) {
     return rest;
 }
 
-// Turns one channel of an animation into keys that are connected by straight lines.
+// Turns one channel of an animation into keys that are connected by straight lines. With several
+// columns, there are as many values for each key, and only one of them is read.
 template <typename T, int N>
-void read_keys(const cgltf_animation_sampler& sampler, Animation::Keys<T>& keys, float& length) {
+void read_keys(const cgltf_animation_sampler& sampler, Animation::Keys<T>& keys, float& length,
+               size_t columns = 1, size_t column = 0) {
     const std::vector<float> times = read_floats(*sampler.input, 1);
     const std::vector<float> values = read_floats(*sampler.output, N);
     const bool cubic = sampler.interpolation == cgltf_interpolation_type_cubic_spline;
     // Curves have the slope before and after each value.
     const size_t stride = cubic ? 3 : 1;
-    if (times.empty() || values.size() < times.size() * stride * N) return;
+    if (times.empty() || values.size() < times.size() * stride * columns * N) return;
     using Numbers = glm::vec<N, float>;
     const auto number = [&](size_t key, size_t part) {
         Numbers result;
         for (int i = 0; i < N; ++i) {
-            result[i] = values[(key * stride + part) * N + static_cast<size_t>(i)];
+            result[i] =
+                values[((key * stride + part) * columns + column) * N + static_cast<size_t>(i)];
         }
         return result;
     };
     const auto add = [&](float time, const Numbers& value) {
         if constexpr (N == 4) {
             keys.emplace_back(time, glm::normalize(glm::quat(value.w, value.x, value.y, value.z)));
+        } else if constexpr (N == 1) {
+            keys.emplace_back(time, value.x);
         } else {
             keys.emplace_back(time, value);
         }
@@ -382,6 +493,19 @@ std::shared_ptr<const Animation> read_animation(const cgltf_animation& source, s
         const cgltf_animation_channel& channel = source.channels[i];
         const auto bone = bones.find(channel.target_node);
         if (bone == bones.end()) continue;
+        if (channel.target_path == cgltf_animation_path_type_weights) {
+            const cgltf_mesh* mesh = channel.target_node->mesh;
+            const size_t count = mesh != nullptr && mesh->primitives_count > 0
+                                     ? mesh->primitives[0].targets_count
+                                     : 0;
+            for (size_t j = 0; j < count; ++j) {
+                // Parts of a face often have the same shapes, and move together.
+                Animation::Keys<float>& keys = animation.shapes[name_of_target(*mesh, j)];
+                if (!keys.empty()) continue;
+                read_keys<float, 1>(*channel.sampler, keys, animation.length, count, j);
+            }
+            continue;
+        }
         Animation::Track& track = tracks[bone->second];
         track.bone = skeleton.bones[static_cast<size_t>(bone->second)].name;
         if (channel.target_path == cgltf_animation_path_type_translation) {
@@ -599,7 +723,8 @@ Result<Model> load_gltf(const fs::path& path, bool with_images,
                 continue;
             }
             Geometry geometry;
-            const std::string problem = read_primitive(primitive, skin, first_bind, geometry);
+            const std::string problem =
+                read_primitive(primitive, *node, first_bind, matrix, geometry);
             if (!problem.empty()) return fail(problem, again);
             if (geometry.indices.empty()) continue;
             transform(geometry, matrix);
@@ -667,12 +792,43 @@ const ufbx_skin_deformer* skin_of(const ufbx_mesh& mesh) {
     return skin->clusters.count > 0 ? skin : nullptr;
 }
 
+std::string name_of(const ufbx_blend_channel& channel) {
+    return shape_name(channel.name.data, channel.name.length, channel.typed_id);
+}
+
+// Shapes between rest and full weight are left out.
+std::vector<FileShape> read_shapes(const ufbx_mesh& mesh) {
+    std::vector<FileShape> shapes;
+    for (const ufbx_blend_deformer* deformer : mesh.blend_deformers) {
+        for (const ufbx_blend_channel* channel : deformer->channels) {
+            if (channel->target_shape == nullptr) continue;
+            const ufbx_blend_shape& source = *channel->target_shape;
+            FileShape& shape = shapes.emplace_back();
+            shape.name = name_of(*channel);
+            shape.rest = static_cast<float>(channel->weight);
+            shape.positions.resize(mesh.num_vertices);
+            const bool has_normals = source.normal_offsets.count == source.num_offsets;
+            if (has_normals) shape.normals.resize(mesh.num_vertices);
+            for (size_t i = 0; i < source.num_offsets; ++i) {
+                const uint32_t vertex = source.offset_vertices[i];
+                if (vertex >= mesh.num_vertices) continue;
+                const float weight = i < source.offset_weights.count
+                                         ? static_cast<float>(source.offset_weights[i])
+                                         : 1.0f;
+                shape.positions[vertex] = weight * to_glm(source.position_offsets[i]);
+                if (has_normals) shape.normals[vertex] = weight * to_glm(source.normal_offsets[i]);
+            }
+        }
+    }
+    return shapes;
+}
+
 std::shared_ptr<const Animation> read_animation(const ufbx_scene& scene,
                                                 const ufbx_anim_stack& source,
                                                 const Skeleton& skeleton) {
     const std::unique_ptr<ufbx_baked_anim, UfbxDeleter> baked(
         ufbx_bake_anim(&scene, source.anim, nullptr, nullptr));
-    if (baked == nullptr || baked->nodes.count == 0) return nullptr;
+    if (baked == nullptr) return nullptr;
     Animation animation;
     animation.name = std::string(source.name.data, source.name.length);
     const auto time_of = [&](double time) {
@@ -691,6 +847,20 @@ std::shared_ptr<const Animation> read_animation(const ufbx_scene& scene,
             track.scales.emplace_back(time_of(key.time), to_glm(key.value));
         }
     }
+    for (const ufbx_blend_channel* channel : scene.blend_channels) {
+        const ufbx_baked_element* element =
+            ufbx_find_baked_element_by_element_id(baked.get(), channel->element_id);
+        if (element == nullptr) continue;
+        for (const ufbx_baked_prop& property : element->props) {
+            if (std::strcmp(property.name.data, UFBX_DeformPercent) != 0) continue;
+            Animation::Keys<float>& keys = animation.shapes[name_of(*channel)];
+            if (!keys.empty()) continue;
+            for (const ufbx_baked_vec3& key : property.keys) {
+                keys.emplace_back(time_of(key.time), static_cast<float>(key.value.x) / 100.0f);
+            }
+        }
+    }
+    if (animation.tracks.empty() && animation.shapes.empty()) return nullptr;
     animation.length = static_cast<float>(baked->playback_duration);
     if (animation.length <= 0.0f) {
         // Not every file says how long its animation is.
@@ -702,14 +872,20 @@ std::shared_ptr<const Animation> read_animation(const ufbx_scene& scene,
                 animation.length = std::max(animation.length, track.positions.back().first);
             }
         }
+        for (const auto& [name, keys] : animation.shapes) {
+            if (!keys.empty()) animation.length = std::max(animation.length, keys.back().first);
+        }
     }
     animation.length = std::max(animation.length, 0.01f);
     return std::make_shared<Animation>(std::move(animation));
 }
 
-Geometry read_part(const ufbx_mesh& mesh, const ufbx_mesh_part& part, uint32_t first_bind) {
+// The matrix will move it into place.
+Geometry read_part(const ufbx_mesh& mesh, const ufbx_mesh_part& part, uint32_t first_bind,
+                   const std::vector<FileShape>& shapes, const glm::mat4& matrix) {
     const ufbx_skin_deformer* skin = skin_of(mesh);
     Geometry geometry;
+    std::vector<uint32_t> numbers;
     std::vector<uint32_t> triangles(mesh.max_face_triangles * 3);
     for (const uint32_t face : part.face_indices) {
         const uint32_t count =
@@ -725,6 +901,7 @@ Geometry read_part(const ufbx_mesh& mesh, const ufbx_mesh_part& part, uint32_t f
                 vertex.v = 1.0f - static_cast<float>(mesh.vertex_uv[corner].y);
             }
             geometry.vertices.push_back(vertex);
+            numbers.push_back(mesh.vertex_indices[corner]);
             if (skin == nullptr) continue;
             VertexSkin weights;
             weights.weights = glm::vec4(0.0f);
@@ -741,8 +918,10 @@ Geometry read_part(const ufbx_mesh& mesh, const ufbx_mesh_part& part, uint32_t f
             add_skin(geometry, weights, first_bind);
         }
     }
-    merge_vertices(geometry);
-    make_tangents(geometry);
+    std::vector<uint32_t>* const kept = shapes.empty() ? nullptr : &numbers;
+    merge_vertices(geometry, kept);
+    make_tangents(geometry, kept);
+    add_shapes(geometry, shapes, numbers, matrix);
     return geometry;
 }
 
@@ -828,9 +1007,10 @@ Result<Model> load_fbx_or_obj(const fs::path& path, bool with_images) {
         } else if (can_move) {
             skeleton.binds.push_back({node->typed_id, glm::inverse(to_glm(node->node_to_world))});
         }
+        const std::vector<FileShape> shapes = read_shapes(*node->mesh);
         for (const ufbx_mesh_part& part : node->mesh->material_parts) {
             if (part.num_triangles == 0) continue;
-            Geometry geometry = read_part(*node->mesh, part, first_bind);
+            Geometry geometry = read_part(*node->mesh, part, first_bind, shapes, matrix);
             if (geometry.vertices.empty()) continue;
             transform(geometry, matrix);
             if (skin == nullptr && can_move) bind_to_bone(geometry, first_bind);
@@ -940,6 +1120,15 @@ const std::vector<std::string>& model_suffixes() {
     static const std::vector<std::string> suffixes = {".glb", ".gltf", ".fbx",
                                                       ".obj", ".stl",  kTerrainSuffix};
     return suffixes;
+}
+
+NumbersByName Model::shapes() const {
+    NumbersByName shapes;
+    for (const Part& part : parts) {
+        const BlendShapes& own = part.geometry->shapes;
+        for (size_t i = 0; i < own.names.size(); ++i) shapes.emplace(own.names[i], own.rest[i]);
+    }
+    return shapes;
 }
 
 bool is_model_file(const fs::path& path) {

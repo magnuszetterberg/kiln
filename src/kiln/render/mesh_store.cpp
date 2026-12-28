@@ -29,6 +29,7 @@ constexpr uint64_t kMoved = 32 * kMegabyte;
 constexpr float kSimpler = 1.25f;
 constexpr uint64_t kVertex = sizeof(Vertex);
 constexpr uint64_t kIndex = sizeof(uint32_t);
+constexpr uint64_t kMoveNumbers = sizeof(ShapeMove) / sizeof(uint32_t);
 
 nvrhi::BufferDesc structured(const char* name, uint64_t stride) {
     nvrhi::BufferDesc desc;
@@ -97,6 +98,8 @@ MeshStore::MeshStore(nvrhi::IDevice* device, uint64_t limit) : device_(device), 
     indices_.desc.keepInitialState = true;
     skins_.stride = sizeof(VertexSkin);
     skins_.desc = structured("skins", sizeof(VertexSkin));
+    shapes_.stride = sizeof(uint32_t);
+    shapes_.desc = structured("blend shapes", sizeof(uint32_t));
 }
 
 uint64_t MeshStore::vertices_of(const Geometry& mesh, uint32_t best) {
@@ -182,7 +185,8 @@ void MeshStore::give_back(Entry& entry) {
     vertices_.give_back(entry.vertices);
     indices_.give_back(entry.indices);
     skins_.give_back(entry.skin);
-    entry.vertices = entry.indices = entry.skin = {};
+    shapes_.give_back(entry.shapes);
+    entry.vertices = entry.indices = entry.skin = entry.shapes = {};
     entry.is_there = false;
 }
 
@@ -406,7 +410,8 @@ MeshRange MeshStore::range_of(const Entry& entry) const {
     range.missing = entry.best;
     range.first_vertex = static_cast<int32_t>(entry.vertices.first);
     range.vertex_count = static_cast<uint32_t>(entry.vertices.count);
-    if (entry.skin.count > 0) range.first_skin = static_cast<int32_t>(entry.skin.first);
+    if (entry.skin.count > 0) range.first_skin = static_cast<uint32_t>(entry.skin.first);
+    if (entry.shapes.count > 0) range.first_shape = static_cast<uint32_t>(entry.shapes.first);
     if (!entry.is_there) return range;
     range.levels.resize(entry.levels.size() - entry.best);
     uint32_t next = static_cast<uint32_t>(entry.indices.first);
@@ -533,6 +538,54 @@ void MeshStore::make_room() {
     replaced_ = changed_ = is_empty_ = true;
 }
 
+void MeshStore::reserve(Pool& pool, Block Entry::*block, Block Arriving::*arriving, uint64_t count,
+                        bool again, const Send& send) {
+    const uint64_t needed = pool.used() + count;
+    if (needed <= pool.size && pool.buffer && !again) return;
+    const uint64_t size = pool.buffer ? needed + needed / 4 : needed;
+    move_all(pool, block, arriving, std::max(size, pool.size), send);
+}
+
+void MeshStore::send_movements(const std::vector<size_t>& added, const Send& send) {
+    const auto shape_size = [](const Geometry& mesh) -> uint64_t {
+        if (mesh.shapes.moves.empty()) return 0;
+        return mesh.shapes.first.size() + mesh.shapes.moves.size() * kMoveNumbers;
+    };
+    uint64_t skins = 0;
+    uint64_t shapes = 0;
+    for (const size_t i : added) {
+        skins += entries_[i].mesh->skin.size();
+        shapes += shape_size(*entries_[i].mesh);
+    }
+    reserve(skins_, &Entry::skin, nullptr, skins, false, send);
+    reserve(shapes_, &Entry::shapes, nullptr, shapes, false, send);
+    const auto write = [&](const Pool& pool, const void* data, uint64_t count, uint64_t first) {
+        send([&](nvrhi::ICommandList* list) {
+            list->writeBuffer(pool.buffer, data, count * pool.stride, first * pool.stride);
+        });
+    };
+    for (const size_t i : added) {
+        Entry& entry = entries_[i];
+        const Geometry& mesh = *entry.mesh;
+        if (!mesh.skin.empty()) {
+            entry.skin = *take(skins_, &Entry::skin, nullptr, mesh.skin.size(), send);
+            write(skins_, mesh.skin.data(), entry.skin.count, entry.skin.first);
+        }
+        const uint64_t size = shape_size(mesh);
+        if (size == 0) continue;
+        entry.shapes = *take(shapes_, &Entry::shapes, nullptr, size, send);
+        // The shader finds the moves of a vertex counted from the first number.
+        const uint64_t before = mesh.shapes.first.size();
+        std::vector<uint32_t> first;
+        first.reserve(before);
+        for (const uint32_t move : mesh.shapes.first) {
+            first.push_back(static_cast<uint32_t>(before + move * kMoveNumbers));
+        }
+        write(shapes_, first.data(), before, entry.shapes.first);
+        write(shapes_, mesh.shapes.moves.data(), size - before, entry.shapes.first + before);
+    }
+}
+
 bool MeshStore::update(const Needs& needs, const Send& send) {
     replaced_ = false;
     const std::vector<size_t> added = std::exchange(added_, {});
@@ -545,14 +598,6 @@ bool MeshStore::update(const Needs& needs, const Send& send) {
     if (streams_ && (changed_ || !room_is_there_)) make_room();
     if (looks) choose_targets(needs);
     if (!added.empty()) trim();
-    // Makes the buffer larger if it has to be. The first time, only what the scene needs.
-    const auto reserve = [&](Pool& pool, Block Entry::*block, Block Arriving::*arriving,
-                             uint64_t count, bool again) {
-        const uint64_t needed = pool.used() + count;
-        if (needed <= pool.size && pool.buffer && !again) return;
-        const uint64_t size = pool.buffer ? needed + needed / 4 : needed;
-        move_all(pool, block, arriving, std::max(size, pool.size), send);
-    };
     if (!streams_) {
         uint64_t vertices = 0, indices = 0;
         for (const Entry& entry : entries_) {
@@ -561,23 +606,11 @@ bool MeshStore::update(const Needs& needs, const Send& send) {
             vertices += vertices_of(*entry.mesh, 0);
             indices += indices_of(*entry.mesh, 0);
         }
-        reserve(vertices_, &Entry::vertices, &Arriving::vertices, vertices, !room_is_there_);
-        reserve(indices_, &Entry::indices, &Arriving::indices, indices, false);
+        reserve(vertices_, &Entry::vertices, &Arriving::vertices, vertices, !room_is_there_, send);
+        reserve(indices_, &Entry::indices, &Arriving::indices, indices, false, send);
         room_is_there_ = true;
     }
-    uint64_t skins = 0;
-    for (const size_t i : added) skins += entries_[i].mesh->skin.size();
-    reserve(skins_, &Entry::skin, nullptr, skins, false);
-    for (const size_t i : added) {
-        Entry& entry = entries_[i];
-        if (entry.mesh->skin.empty()) continue;
-        entry.skin = *take(skins_, &Entry::skin, nullptr, entry.mesh->skin.size(), send);
-        send([&](nvrhi::ICommandList* list) {
-            list->writeBuffer(skins_.buffer, entry.mesh->skin.data(),
-                              entry.mesh->skin.size() * sizeof(VertexSkin),
-                              entry.skin.first * sizeof(VertexSkin));
-        });
-    }
+    send_movements(added, send);
     settled_ = true;
     // What is new must be there at once, because there is nothing to show instead.
     const bool shows_nothing = std::exchange(is_empty_, false) || !added.empty();

@@ -1,5 +1,6 @@
 #include "kiln/assets/geometry_cache.h"
 
+#include <algorithm>
 #include <cstring>
 #include <utility>
 
@@ -9,16 +10,19 @@ namespace kiln {
 namespace {
 
 // Change it when meshes are read or simplified in another way, or when these files change.
-constexpr uint64_t kVersion = 2;
+constexpr uint64_t kVersion = 3;
 
 // Each part starts with this, followed by a LevelHeader for each level, and then by the vertices,
-// the indices, the skin, the vertices of levels, and the indices of each level.
+// the indices, the skin, the vertices of levels, the blend shapes, and the indices of each level.
 struct PartHeader {
     uint64_t vertices = 0;
     uint64_t indices = 0;
     uint64_t skin = 0;
     uint64_t level_vertices = 0;
     uint64_t levels = 0;
+    uint64_t shapes = 0;
+    uint64_t shape_moves = 0;
+    uint64_t shape_names = 0;  // bytes, with a zero behind each name
 };
 struct LevelHeader {
     uint64_t indices = 0;
@@ -53,6 +57,23 @@ private:
     size_t at_ = 0;
 };
 
+bool read_shapes(Reader& reader, const PartHeader& header, BlendShapes& shapes) {
+    if (header.shapes == 0) return true;
+    std::vector<char> names;
+    if (!reader.read(shapes.rest, header.shapes) ||
+        !reader.read(shapes.first, header.vertices + 1) ||
+        !reader.read(shapes.moves, header.shape_moves) || !reader.read(names, header.shape_names)) {
+        return false;
+    }
+    for (auto from = names.begin(); from != names.end();) {
+        const auto end = std::find(from, names.end(), '\0');
+        if (end == names.end()) return false;
+        shapes.names.emplace_back(from, end);
+        from = end + 1;
+    }
+    return shapes.names.size() == header.shapes;
+}
+
 bool read_part(Reader& reader, Geometry& part) {
     PartHeader header;
     if (!reader.read(header)) return false;
@@ -61,7 +82,8 @@ bool read_part(Reader& reader, Geometry& part) {
     bool complete = reader.read(part.vertices, header.vertices) &&
                     reader.read(part.indices, header.indices) &&
                     reader.read(part.skin, header.skin) &&
-                    reader.read(part.level_vertices, header.level_vertices);
+                    reader.read(part.level_vertices, header.level_vertices) &&
+                    read_shapes(reader, header, part.shapes);
     for (const LevelHeader& level : levels) {
         Geometry::Level& made = part.levels.emplace_back();
         made.error = level.error;
@@ -90,8 +112,13 @@ std::string pack_geometry(const GeometryParts& parts) {
     const uint64_t count = parts.size();
     add(&count, sizeof(count));
     for (const auto& part : parts) {
-        const PartHeader header{part->vertices.size(), part->indices.size(), part->skin.size(),
-                                part->level_vertices.size(), part->levels.size()};
+        const BlendShapes& shapes = part->shapes;
+        std::string names;
+        for (const std::string& name : shapes.names) names += name + '\0';
+        const PartHeader header{part->vertices.size(), part->indices.size(),
+                                part->skin.size(),     part->level_vertices.size(),
+                                part->levels.size(),   shapes.names.size(),
+                                shapes.moves.size(),   names.size()};
         add(&header, sizeof(header));
         for (const Geometry::Level& level : part->levels) {
             const LevelHeader about{level.indices.size(), level.vertex_count, level.error};
@@ -101,6 +128,10 @@ std::string pack_geometry(const GeometryParts& parts) {
         add_list(part->indices);
         add_list(part->skin);
         add_list(part->level_vertices);
+        add_list(shapes.rest);
+        add_list(shapes.first);
+        add_list(shapes.moves);
+        add(names.data(), names.size());
         for (const Geometry::Level& level : part->levels) add_list(level.indices);
     }
     return file;
@@ -148,6 +179,12 @@ void add_levels(Geometry& geometry, const DiskCache& cache) {
     key.add(geometry.vertices.data(), geometry.vertices.size() * sizeof(Vertex));
     key.add(geometry.indices.data(), geometry.indices.size() * sizeof(uint32_t));
     key.add(geometry.skin.data(), geometry.skin.size() * sizeof(VertexSkin));
+    if (const BlendShapes& shapes = geometry.shapes; !shapes.names.empty()) {
+        for (const std::string& name : shapes.names) key.add(name.c_str(), name.size() + 1);
+        key.add(shapes.rest.data(), shapes.rest.size() * sizeof(float));
+        key.add(shapes.first.data(), shapes.first.size() * sizeof(uint32_t));
+        key.add(shapes.moves.data(), shapes.moves.size() * sizeof(ShapeMove));
+    }
     if (const std::optional<std::string> file = cache.load(key)) {
         const std::optional<GeometryParts> known = unpack_geometry(*file);
         if (known && known->size() == 1) {

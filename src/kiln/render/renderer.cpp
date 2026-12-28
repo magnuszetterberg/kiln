@@ -81,8 +81,23 @@ struct DeformJob {
     uint32_t source;
     uint32_t target;
     uint32_t count;
-    uint32_t first_skin;
-    uint32_t first_bind;
+    uint32_t first_skin = MeshRange::kNone;
+    uint32_t first_bind = 0;
+    uint32_t first_shape = MeshRange::kNone;
+    uint32_t first_weight = 0;
+};
+// What moves the vertices of an instance. Without anything, they are at rest.
+struct Deformation {
+    World::Pose pose;
+    RenderScene::Instance::ShapeWeights shapes;
+    uint32_t mesh = 0;  // the id of its range
+
+    bool operator==(const Deformation& other) const {
+        const bool same_shapes =
+            shapes == other.shapes ||
+            (shapes != nullptr && other.shapes != nullptr && *shapes == *other.shapes);
+        return mesh == other.mesh && pose == other.pose && same_shapes;
+    }
 };
 struct GpuMaterial {
     glm::vec4 base_color_metallic;
@@ -411,7 +426,14 @@ struct Renderer::Impl {
     bool upload_heights(const RenderScene& scene);
     // Returns true if a buffer was replaced.
     bool upload_meshes(const RenderScene& scene);
-    void run_deform(const std::vector<DeformJob>& jobs, const std::vector<glm::mat4>& binds);
+    void run_deform(const std::vector<DeformJob>& jobs, const std::vector<glm::mat4>& binds,
+                    const std::vector<float>& weights);
+    // A blend shape that has just gone back to rest also counts, to know how the vertices moved.
+    bool is_deformed(const RenderScene::Instance& instance) const {
+        if (instance.pose != nullptr || instance.shapes != nullptr) return true;
+        const auto before = previous_deformations.find(instance.id);
+        return before != previous_deformations.end() && before->second.shapes != nullptr;
+    }
     void make_passes();
     void make_rich();
     void make_glass();
@@ -446,7 +468,7 @@ struct Renderer::Impl {
     void start_over() {
         first_frame = frame_number;
         previous_worlds.clear();
-        previous_poses.clear();
+        previous_deformations.clear();
         meter.forget();
         auto_exposure.reset();
     }
@@ -507,9 +529,10 @@ struct Renderer::Impl {
     };
     std::deque<Uploads> uploads;
     GrowingBuffer poses{structured_buffer("poses", sizeof(glm::mat4)), {}};
+    GrowingBuffer shape_weights{structured_buffer("shape weights", sizeof(float)), {}};
     ComputePass deform;
     // By instance id, to know where the vertices were in the last frame.
-    std::unordered_map<uint64_t, World::Pose> previous_poses;
+    std::unordered_map<uint64_t, Deformation> previous_deformations;  // without those at rest
     // The landscapes on the GPU, and where each starts in the heights.
     std::vector<std::shared_ptr<const Terrain>> uploaded_terrains;
     std::vector<uint32_t> terrain_starts;
@@ -760,7 +783,8 @@ void Renderer::Impl::make_targets() {
     deform = ComputePass(
         rhi, shaders::deform_comp(),
         {LayoutItem::StructuredBuffer_UAV(0), LayoutItem::StructuredBuffer_SRV(0),
-         LayoutItem::StructuredBuffer_SRV(1), LayoutItem::PushConstants(0, sizeof(DeformJob))});
+         LayoutItem::StructuredBuffer_SRV(1), LayoutItem::StructuredBuffer_SRV(2),
+         LayoutItem::StructuredBuffer_SRV(3), LayoutItem::PushConstants(0, sizeof(DeformJob))});
     nvrhi::SamplerDesc sampler;
     sampler.setAllFilters(true);
     sampler.setAllAddressModes(nvrhi::SamplerAddressMode::Clamp);
@@ -875,7 +899,7 @@ bool Renderer::Impl::upload_meshes(const RenderScene& scene) {
     needs.hurry = hurry || !scene.streams;
     needs.allowed_error = scene.draws_all ? 0.0f : options.level_error;
     for (const RenderScene::Instance& instance : scene.instances) {
-        if (instance.pose == nullptr) continue;
+        if (!is_deformed(instance)) continue;
         // For this frame and the last one.
         needs.room += 2 * meshes.vertex_count(instance.mesh);
     }
@@ -888,7 +912,7 @@ bool Renderer::Impl::upload_meshes(const RenderScene& scene) {
             if (instance.mesh < builtin) continue;
             float& size = needs.pixel_sizes[instance.mesh - builtin];
             const TexturedMaterial& material = scene.materials[instance.material];
-            if (instance.pose != nullptr || bends_light(material)) {
+            if (is_deformed(instance) || bends_light(material)) {
                 size = 0.0f;
             } else {
                 const Extent extent =
@@ -1580,13 +1604,17 @@ std::vector<GpuSprite> sort_sprites(const RenderScene& scene, const CullView& vi
 
 // Writes the vertices of animated meshes, before anything draws them.
 void Renderer::Impl::run_deform(const std::vector<DeformJob>& jobs,
-                                const std::vector<glm::mat4>& binds) {
+                                const std::vector<glm::mat4>& binds,
+                                const std::vector<float>& weights) {
     if (jobs.empty()) return;
     poses.upload(rhi, commands, binds);
+    shape_weights.upload(rhi, commands, weights);
     using Item = nvrhi::BindingSetItem;
     const nvrhi::BindingSetHandle bindings = deform.bind(
         {Item::StructuredBuffer_UAV(0, meshes.vertices()),
          Item::StructuredBuffer_SRV(0, meshes.skins()), Item::StructuredBuffer_SRV(1, poses.handle),
+         Item::StructuredBuffer_SRV(2, meshes.shapes()),
+         Item::StructuredBuffer_SRV(3, shape_weights.handle),
          Item::PushConstants(0, sizeof(DeformJob))});
     // Every job writes to its own place, so none has to wait for another.
     commands->setEnableUavBarriersForBuffer(meshes.vertices(), false);
@@ -1647,7 +1675,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         order.emplace_back(
             GroupKey(kind(instance.material, instance.world).index(),
                      material_shaders[instance.material], instance.mesh, instance.casts_shadows,
-                     instance.pose != nullptr ? instance.id : 0),
+                     is_deformed(instance) ? instance.id : 0),
             static_cast<uint32_t>(order.size()));
     }
     std::sort(order.begin(), order.end());
@@ -1744,14 +1772,23 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     std::vector<nvrhi::DrawIndexedIndirectArguments> arguments;
     std::vector<DeformJob> jobs;
     std::vector<glm::mat4> binds;
+    std::vector<float> all_weights;  // of blend shapes
     uint32_t next_vertex = meshes.room_begins();
     // Returns where the deformed vertices will be.
-    const auto add_job = [&](const MeshRange& mesh, const World::Pose& pose) {
+    const auto add_job = [&](const MeshRange& mesh, const Deformation& to) {
         const uint32_t target = next_vertex;
-        jobs.push_back({static_cast<uint32_t>(mesh.first_vertex), target, mesh.vertex_count,
-                        static_cast<uint32_t>(mesh.first_skin),
-                        static_cast<uint32_t>(binds.size())});
-        binds.insert(binds.end(), pose->begin(), pose->end());
+        DeformJob& job = jobs.emplace_back(
+            DeformJob{static_cast<uint32_t>(mesh.first_vertex), target, mesh.vertex_count});
+        if (to.pose != nullptr) {
+            job.first_skin = mesh.first_skin;
+            job.first_bind = static_cast<uint32_t>(binds.size());
+            binds.insert(binds.end(), to.pose->begin(), to.pose->end());
+        }
+        if (to.shapes != nullptr) {
+            job.first_shape = mesh.first_shape;
+            job.first_weight = static_cast<uint32_t>(all_weights.size());
+            all_weights.insert(all_weights.end(), to.shapes->begin(), to.shapes->end());
+        }
         next_vertex += mesh.vertex_count;
         return target;
     };
@@ -1776,32 +1813,38 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         if (i == 0 || order[i - 1].first != order[i].first) {
             nvrhi::DrawIndexedIndirectArguments draw =
                 draw_of(mesh, static_cast<uint32_t>(known.size()), 0);
-            if (instance.pose != nullptr) {
-                const uint32_t target = add_job(mesh, instance.pose);
+            if (is_deformed(instance)) {
+                const Deformation now{instance.pose, instance.shapes, mesh.id};
+                const uint32_t target = add_job(mesh, now);
                 draw.baseVertexLocation = static_cast<int32_t>(target);
-                const auto before = previous_poses.find(instance.id);
-                if (before != previous_poses.end() && before->second != instance.pose) {
-                    to_previous = add_job(mesh, before->second) - target;
+                const auto found = previous_deformations.find(instance.id);
+                Deformation before = now;
+                if (found != previous_deformations.end()) {
+                    // The entity may have got another mesh.
+                    if (found->second.mesh == mesh.id) before = found->second;
+                } else if (instance.pose == nullptr && previous_worlds.contains(instance.id)) {
+                    before = {nullptr, nullptr, mesh.id};
                 }
+                if (before != now) to_previous = add_job(mesh, before) - target;
             }
             Group group{draw,
                         kind(instance.material, instance.world),
                         material_shaders[instance.material],
                         instance.casts_shadows,
-                        instance.pose != nullptr,
+                        is_deformed(instance),
                         mesh.levels};
-            if (instance.pose == nullptr) group.range = instance.mesh;
+            if (!group.animated) group.range = instance.mesh;
             group.mesh = mesh.id;
             group.missing = mesh.missing;
             // Those that are animated do not affect probes.
-            group.shades_probes = instance.casts_shadows && instance.pose == nullptr;
+            group.shades_probes = instance.casts_shadows && !group.animated;
             group.distance = INFINITY;
             groups.push_back(group);
         }
         Group& group = groups.back();
         ++group.draw.instanceCount;
         Bounds bounds = mesh.bounds;
-        if (instance.pose != nullptr) {
+        if (is_deformed(instance)) {
             // An arm can reach outside the box that the mesh has at rest.
             const float more = glm::length(bounds.high - bounds.low) * 0.5f;
             bounds = {bounds.low - more, bounds.high + more};
@@ -1943,17 +1986,20 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         add_patches(ground, ground.terrain->choose_patches(boxes, ProbeField::kAllowedError), true);
     }
     previous_worlds.clear();
-    previous_poses.clear();
+    previous_deformations.clear();
     if (options.antialiasing) {
         for (const RenderScene::Instance& instance : sorted) {
-            if (instance.id != 0) previous_worlds[instance.id] = instance.world;
-            if (instance.pose != nullptr) previous_poses[instance.id] = instance.pose;
+            if (instance.id == 0) continue;
+            previous_worlds[instance.id] = instance.world;
+            if (instance.pose == nullptr && instance.shapes == nullptr) continue;
+            previous_deformations[instance.id] = {instance.pose, instance.shapes,
+                                                  ranges[instance.mesh].id};
         }
         for (const RenderScene::Ground& ground : scene.grounds) {
             if (ground.id != 0) previous_worlds[ground.id] = ground.world;
         }
     }
-    run_deform(jobs, binds);
+    run_deform(jobs, binds, all_weights);
     // Draws with the same pipeline follow each other. Land comes last, because everything else
     // stands on it.
     const auto pipeline_order = [](const Group& group) {
@@ -2265,6 +2311,10 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         if (instance.pose != nullptr) {
             look =
                 hash_bytes(look, instance.pose->data(), instance.pose->size() * sizeof(glm::mat4));
+        }
+        if (instance.shapes != nullptr) {
+            look =
+                hash_bytes(look, instance.shapes->data(), instance.shapes->size() * sizeof(float));
         }
         looks[i] = look;
     }

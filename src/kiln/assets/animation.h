@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -57,6 +58,7 @@ struct Animation {
     // Whether the keys are added to the pose at rest, instead of replacing it.
     bool relative = false;
     std::vector<Track> tracks;
+    std::map<std::string, Keys<float>> shapes;  // weights of blend shapes, by their names
     Keys<std::string> events;
 };
 
@@ -66,6 +68,9 @@ std::vector<int> bones_of_tracks(const Animation& animation, const Skeleton& ske
 // The pose at a time. Bones without a track stay at rest.
 std::vector<BonePose> sample(const Animation& animation, const Skeleton& skeleton,
                              const std::vector<int>& bones, float time);
+
+// The weights at a time. Blend shapes that the animation does not change keep those at rest.
+NumbersByName sample_shapes(const Animation& animation, const NumbersByName& rest, float time);
 
 // A skeleton written as text, for a mesh that has none.
 struct Rig {

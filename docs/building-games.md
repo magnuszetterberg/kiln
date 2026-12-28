@@ -311,6 +311,21 @@ An animation lists poses by time, in degrees compared to how the mesh was made. 
 * Animations inside a mesh file are called `"#Walk"`. `kiln inspect hero.glb` lists them and the bones
 * Look at every pose once: `kiln run --headless --frames 9 --capture pose.png`
 
+### Blend shapes
+
+A mesh file can have other forms of the same mesh, such as a smile or a closed eye. Blender calls them shape keys, and glTF calls them morph targets. `kiln inspect face.glb` lists their names. Sculta cannot make them, so they come from `.glb`, `.gltf`, and `.fbx` files of other tools.
+
+```json
+"face": {"mesh": {"source": "meshes/face.glb", "blend_shapes": {"smile": 0.6}}}
+```
+
+* 0 is nothing of a shape and 1 is all of it. Several add up, and values below 0 or above 1 work too
+* From a script, set all that you want to control at once: `entity.mesh.blend_shapes = {smile = 0.6, jawOpen = 0.2}`
+* Shapes that are not in `blend_shapes` follow the animator, or stay as they are in the file. So a script can move the mouth while an animation blinks
+* An animation can have them next to its poses, or alone: `{"length": 0.3, "loop": false, "blend_shapes": {"0": {"blink": 0}, "0.1": {"blink": 1}, "0.3": {"blink": 0}}}`. Those inside mesh files play too
+* All parts of a mesh that have a shape with this name move together, such as the face, the teeth, and the eyelids
+* Export the normals of the shapes as well, or the light on the mesh does not change with its form
+
 ## Particles
 
 `particles` makes smoke, dust, sparks, rain, and leaves. They start at the entity and fly along its -Z, so turn the entity to aim. `"rotation": [90, 0, 0]` points up.

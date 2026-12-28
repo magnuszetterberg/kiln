@@ -1785,6 +1785,170 @@ TEST_CASE_FIXTURE(Fixture,
     CHECK(moved == doctest::Approx(0.1f / view_width).epsilon(0.01));
 }
 
+TEST_CASE_FIXTURE(Fixture, "blend shapes move vertices before bones do") {
+    // Two shapes move a cube toward the camera and to the right.
+    auto mesh = std::make_shared<kiln::Geometry>(kiln::make_builtin_mesh("cube"));
+    kiln::BlendShapes& shapes = mesh->shapes;
+    shapes.names = {"unused", "near", "right"};
+    shapes.rest = {0.0f, 0.0f, 0.0f};
+    shapes.first = {0};
+    for (size_t i = 0; i < mesh->vertices.size(); ++i) {
+        shapes.moves.emplace_back(0, glm::vec3(100), glm::vec3(1));
+        shapes.moves.emplace_back(1, glm::vec3(0, 0, 1), glm::vec3(0));
+        shapes.moves.emplace_back(2, glm::vec3(1, 0, 0), glm::vec3(0));
+        shapes.first.push_back(static_cast<uint32_t>(shapes.moves.size()));
+    }
+    scene.meshes.push_back(mesh);
+    const auto cube = static_cast<uint32_t>(kiln::builtin_meshes().size());
+    const auto weights = [](float near, float right) {
+        return std::make_shared<const std::vector<float>>(std::vector<float>{0.0f, near, right});
+    };
+    // The same mesh in two forms, next to one at rest.
+    const auto at = [](float x) { return glm::translate(glm::mat4(1.0f), {x, 0, 0}); };
+    scene.instances.push_back({at(-0.8f), cube, 0, true, 1, nullptr, weights(1, 0)});
+    scene.instances.push_back({at(0.8f), cube, 0, true, 2, nullptr, weights(0.5f, 0)});
+    kiln::FloatImage depth = draw("depth");
+    CHECK(depth.at(kCenter - 20, kCenter, 0) == doctest::Approx(1.5).epsilon(0.001));
+    CHECK(depth.at(kCenter + 18, kCenter, 0) == doctest::Approx(2.0).epsilon(0.001));
+    scene.instances[1].shapes = nullptr;
+    CHECK(draw("depth").at(kCenter + 16, kCenter, 0) == doctest::Approx(2.5).epsilon(0.001));
+
+    // Bones that turn the cube by 90 degrees around Y also turn where the shape moves it, so that
+    // right becomes away from the camera.
+    auto skinned = std::make_shared<kiln::Geometry>(*mesh);
+    skinned->skin.resize(skinned->vertices.size());
+    scene.meshes.push_back(skinned);
+    const auto turned = std::make_shared<const std::vector<glm::mat4>>(std::vector<glm::mat4>{
+        glm::rotate(glm::mat4(1.0f), glm::radians(90.0f), glm::vec3(0, 1, 0))});
+    scene.instances = {{glm::mat4(1.0f), cube + 1, 0, true, 3, turned, weights(0, 1)}};
+    CHECK(draw("depth").at(kCenter, kCenter, 0) == doctest::Approx(3.5).epsilon(0.001));
+
+    // The motion that antialiasing needs, when a shape begins, and when it ends.
+    kiln::RendererOptions options;
+    options.antialiasing = true;
+    recreate(options);
+    scene.instances = {{glm::mat4(1.0f), cube, 0, true, 4}};
+    const auto motion = [&] {
+        renderer->render(scene);
+        return kiln::to_float(renderer->capture("velocity").value())
+            .value()
+            .at(kCenter, kCenter, 0);
+    };
+    renderer->render(scene);
+    CHECK(motion() == doctest::Approx(0.0).epsilon(0.0001));
+    const float view_width = 2.0f * std::tan(glm::radians(scene.camera.fov) * 0.5f) * 2.5f;
+    scene.instances[0].shapes = weights(0, 0.1f);
+    CHECK(motion() == doctest::Approx(0.1f / view_width).epsilon(0.01));
+    CHECK(motion() == doctest::Approx(0.0).epsilon(0.0001));
+    scene.instances[0].shapes = nullptr;
+    CHECK(motion() == doctest::Approx(-0.1f / view_width).epsilon(0.01));
+    CHECK(motion() == doctest::Approx(0.0).epsilon(0.0001));
+}
+
+TEST_CASE_FIXTURE(Fixture, "blend shapes turn normals") {
+    auto mesh = std::make_shared<kiln::Geometry>(kiln::make_builtin_mesh("plane"));
+    kiln::BlendShapes& shapes = mesh->shapes;
+    shapes.names = {"tilt"};
+    shapes.rest = {0.0f};
+    shapes.first = {0};
+    for (const kiln::Vertex& vertex : mesh->vertices) {
+        // From up to toward -X, without moving anything.
+        shapes.moves.emplace_back(0, glm::vec3(0), glm::vec3(-1, 0, 0) - vertex.normal);
+        shapes.first.push_back(static_cast<uint32_t>(shapes.moves.size()));
+    }
+    scene.meshes.push_back(mesh);
+    const auto plane = static_cast<uint32_t>(kiln::builtin_meshes().size());
+    // It faces the camera, and a sun shines the way the camera looks.
+    const glm::mat4 facing = glm::rotate(glm::mat4(1.0f), glm::radians(90.0f), glm::vec3(1, 0, 0));
+    scene.instances.push_back({facing, plane, 0, true, 1});
+    kiln::Light sun;
+    sun.type = kiln::LightType::kDirectional;
+    scene.lights.push_back({sun, glm::vec3(0), glm::vec3(0, 0, -1)});
+    const float straight = draw("hdr").at(kCenter, kCenter, 0);
+    REQUIRE(straight > 0.01f);
+    scene.instances[0].shapes = std::make_shared<const std::vector<float>>(1, 0.5f);
+    const float tilted = draw("hdr").at(kCenter, kCenter, 0);
+    CHECK(tilted < 0.85f * straight);
+    CHECK(tilted > 0.5f * straight);
+}
+
+// Like those that bones move: the probes would never rest next to a face that talks.
+TEST_CASE_FIXTURE(Fixture, "meshes that blend shapes move do not take light from probes") {
+    scene.camera_world = glm::translate(glm::mat4(1.0f), glm::vec3(0, 0, 1.5f));
+    scene.probes = {{glm::vec3(0.0f), glm::vec3(4.0f), 1.0f}};
+    scene.materials[0].base_color = glm::vec3(0.8f);
+    scene.materials[0].double_sided = true;
+    auto mesh = std::make_shared<kiln::Geometry>(kiln::make_builtin_mesh("cube"));
+    mesh->shapes.names = {"still"};
+    mesh->shapes.rest = {0.0f};
+    mesh->shapes.first = {0};
+    for (size_t i = 0; i < mesh->vertices.size(); ++i) {
+        mesh->shapes.moves.emplace_back(0, glm::vec3(0), glm::vec3(0));
+        mesh->shapes.first.push_back(static_cast<uint32_t>(i + 1));
+    }
+    scene.meshes.push_back(mesh);
+    kiln::Light sun;
+    sun.intensity = 3.0f;
+    // Only the shadow map of the probes reaches the roof.
+    sun.shadow_distance = 1.0f;
+    scene.lights.push_back({sun, {}, glm::normalize(glm::vec3(0.1f, -1.0f, 0.2f))});
+    const auto box = [](glm::vec3 center, glm::vec3 size) {
+        return glm::scale(glm::translate(glm::mat4(1.0f), center), size);
+    };
+    scene.instances.push_back({box({0, -2, 0}, {4, 0.1f, 4}), kCube, 0});
+    scene.instances.push_back({box({0, 0, -2}, {4, 4, 0.1f}), kCube, 0});
+    const auto ahead = [&] { return draw("hdr").at(kCenter, kCenter, 0); };
+    const float open = ahead();
+    REQUIRE(open > 0.05f);
+    const auto cube = static_cast<uint32_t>(kiln::builtin_meshes().size());
+    scene.instances.push_back({box({0, 3, 0}, {12, 0.1f, 12}), cube, 0, true, 1});
+    CHECK(ahead() < 0.5f * open);
+    scene.instances.back().shapes = std::make_shared<const std::vector<float>>(1, 0.5f);
+    CHECK(ahead() == doctest::Approx(open).epsilon(0.05));
+}
+
+TEST_CASE_FIXTURE(Fixture, "mirrors show large meshes where blend shapes move them") {
+    scene.materials.resize(2);
+    scene.materials[0].base_color = glm::vec3(1.0f);
+    scene.materials[0].metallic = 1.0f;
+    scene.materials[0].roughness = 0.0f;
+    scene.materials[1].emissive = glm::vec3(0.0f, 1.0f, 0.0f);
+    scene.materials[1].double_sided = true;
+    scene.mirrors.push_back({glm::vec3(0.0f), 0.6f, 64});
+    scene.instances.push_back({glm::mat4(1.0f), kSphere, 0});
+    scene.instances[0].mirror = 0;
+    // A wall with enough triangles to be culled in parts. At rest, it is far to the right of what
+    // the ball reflects to the camera.
+    auto wall = std::make_shared<kiln::Geometry>();
+    constexpr uint32_t kCells = 64;
+    static_assert(kCells * kCells * 6 > 2 * kiln::kMeshPart);
+    wall->shapes.names = {"aside"};
+    wall->shapes.rest = {0.0f};
+    wall->shapes.first = {0};
+    for (uint32_t y = 0; y <= kCells; ++y) {
+        for (uint32_t x = 0; x <= kCells; ++x) {
+            const glm::vec2 at = glm::vec2(x, y) / static_cast<float>(kCells) - 0.5f;
+            kiln::Vertex vertex;
+            vertex.position = {12.0f + 10.0f * at.x, 10.0f * at.y, 6.0f};
+            vertex.normal = {0, 0, -1};
+            wall->vertices.push_back(vertex);
+            wall->shapes.moves.emplace_back(0, glm::vec3(-12, 0, 0), glm::vec3(0));
+            wall->shapes.first.push_back(static_cast<uint32_t>(wall->shapes.moves.size()));
+            if (x == kCells || y == kCells) continue;
+            const uint32_t i = y * (kCells + 1) + x;
+            const uint32_t above = i + kCells + 1;
+            wall->indices.insert(wall->indices.end(), {i, above, i + 1, i + 1, above, above + 1});
+        }
+    }
+    scene.meshes.push_back(wall);
+    const auto mesh = static_cast<uint32_t>(kiln::builtin_meshes().size());
+    scene.instances.push_back({glm::mat4(1.0f), mesh, 1, true, 1});
+    const auto green = [&] { return draw("hdr").at(kCenter, kCenter, 1); };
+    CHECK(green() < 0.01f);
+    scene.instances[1].shapes = std::make_shared<const std::vector<float>>(1, 1.0f);
+    CHECK(green() == doctest::Approx(1.0f).epsilon(0.1));
+}
+
 TEST_CASE("culling keeps what a view can see, and drops what it cannot") {
     // Looks along -Z from the origin, 90 degrees wide and high.
     const kiln::CullView view = kiln::camera_cull_view(

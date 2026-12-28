@@ -87,6 +87,7 @@ struct Mesh {
     float max_distance = 0.0f;
     NumbersByName parameters;
     bool decals = true;
+    NumbersByName blend_shapes;
 };
 
 struct GroundCover {

@@ -210,6 +210,14 @@ Against pictures that were drawn much larger and then made smaller, SSIM rises b
 * **Weights for text rigs:** each vertex follows the nearest bones, measured in radii of the bone. Spreading weights as heat over the surface ([Baran and Popović 2007](https://people.csail.mit.edu/ibaran/papers/2007-SIGGRAPH-Pinocchio.pdf)) also works when limbs are close together, but needs clean, closed meshes and a solver
 * **Limits:** at most 4 bones move a vertex. Joints that twist far get thin, as always when matrices are averaged. Animated meshes do not change bounced light
 
+### Blend shapes
+
+* **Order:** they move vertices before the bones do, as [glTF](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html) demands. Normals become one unit long again afterwards
+* **Considered:** one step for each shape that is in use, with changes for all vertices ([Khronos tutorial](https://docs.vulkan.org/tutorial/latest/Advanced_glTF/Morph_Targets_Facial_Animation/01_introduction.html)), or only the vertices that move, sorted by shape or by vertex (Unity has [both](https://docs.unity3d.com/ScriptReference/Mesh.GetBlendShapeBuffer.html)). Turning shapes into many small bones is faster still ([Compressed Skinning for Facial Blendshapes](https://arxiv.org/abs/2406.11597)), but only comes close to the original, and needs a solver that runs beforehand
+* **Chosen:** only what moves, sorted by vertex, in the same compute shader as the bones. Each vertex adds up its own changes, so nothing has to wait for the shape before it, and a shape without weight costs one comparison. A change takes 16 bytes, with half floats: most changes are small, and half floats are most exact near 0
+* **Measured:** a face of 71,000 vertices with 25 shapes keeps 23% of the changes in its file. Three such characters with 20 shapes that change in every frame take 0.6 ms on a GTX 1080 and 3.8 ms on a UHD 770, for this frame and the last one. Four with 4,600 vertices and 175 shapes take 0.05 and 0.2 ms. Their shadows have to be drawn again too, like those of anything that moves
+* **Limits:** without normals in the file, light does not follow the form. Tangents only turn with the normal. Of shapes with steps in between, which only `.fbx` files have, just the last one is used. Simpler levels are chosen for the mesh at rest
+
 ## Culling
 
 * **Considered:** testing on the CPU, or in a compute shader that writes draw commands

@@ -6,6 +6,7 @@
 #include <map>
 
 #include "kiln/assets/waves.h"
+#include "kiln/core/text.h"
 
 namespace kiln {
 
@@ -49,6 +50,29 @@ private:
     PictureSide side_;
     bool has_sides_;
 };
+
+// The weight of each blend shape: at first what a script or the scene says, then the animation, and
+// then the mesh file. Null if all are 0.
+RenderScene::Instance::ShapeWeights shape_weights(const BlendShapes& shapes,
+                                                  const NumbersByName& chosen,
+                                                  const NumbersByName* animated) {
+    if (shapes.moves.empty()) return nullptr;
+    auto weights = std::make_shared<std::vector<float>>(shapes.rest);
+    for (size_t i = 0; i < shapes.names.size(); ++i) {
+        const NumbersByName* const sources[] = {&chosen, animated};
+        for (const NumbersByName* source : sources) {
+            if (source == nullptr) continue;
+            const auto found = source->find(shapes.names[i]);
+            if (found == source->end()) continue;
+            (*weights)[i] = found->second;
+            break;
+        }
+    }
+    const bool at_rest =
+        std::all_of(weights->begin(), weights->end(), [](float weight) { return weight == 0.0f; });
+    if (at_rest) return nullptr;
+    return weights;
+}
 
 // Everything but the UI. The settings of the camera are those of the lens.
 RenderScene extract_side(const World& world, AssetCache& assets, PictureSide side, Entity lens,
@@ -240,10 +264,20 @@ RenderScene extract_side(const World& world, AssetCache& assets, PictureSide sid
             continue;
         }
         const World::Pose pose = world.pose(entity);
+        const World::ShapeWeights animated = world.shapes(entity);
+        for (const auto& [shape, weight] : mesh.blend_shapes) {
+            if (loaded->shapes.contains(shape)) continue;
+            std::vector<std::string> names;
+            for (const auto& [known, rest] : loaded->shapes) names.push_back(known);
+            errors.push_back({"the mesh \"" + mesh.source + "\" of \"" + world.name(entity) +
+                                  "\" has no blend shape \"" + shape + "\"",
+                              suggest(shape, names)});
+        }
         for (const Model::Part& part : loaded->model.parts) {
             add({matrix, index++,
                  mesh.material.empty() ? own_materials->second + part.material : material,
-                 mesh.casts_shadows, id++, part.geometry->skin.empty() ? nullptr : pose});
+                 mesh.casts_shadows, id++, part.geometry->skin.empty() ? nullptr : pose,
+                 shape_weights(part.geometry->shapes, mesh.blend_shapes, animated.get())});
         }
     }
 

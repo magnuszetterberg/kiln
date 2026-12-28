@@ -1,7 +1,7 @@
 #version 460
 
 // Moves the vertices of an animated mesh, and writes them behind those of all meshes, where every
-// pass can draw them like any other.
+// pass can draw them like any other. Blend shapes come first, because bones move the result.
 layout(local_size_x = 64) in;
 
 struct Vertex {
@@ -16,18 +16,46 @@ struct Skin {
 layout(std430, set = 0, binding = 384) buffer Vertices { Vertex vertices[]; };
 layout(std430, set = 0, binding = 0) readonly buffer Skins { Skin skins[]; };
 layout(std430, set = 0, binding = 1) readonly buffer Poses { mat4 poses[]; };
+// For each mesh with shapes: where the moves of each vertex begin, counted from the first number,
+// and then the moves. Matches ShapeMove.
+layout(std430, set = 0, binding = 2) readonly buffer Shapes { uint shapes[]; };
+layout(std430, set = 0, binding = 3) readonly buffer Weights { float weights[]; };
+const uint kNone = 0xFFFFFFFFu;
 layout(push_constant) uniform Job {
     uint source;
     uint target;
     uint count;
-    uint first_skin;
+    uint first_skin;    // kNone without a pose
     uint first_bind;
+    uint first_shape;   // kNone if all weights are 0
+    uint first_weight;
 } job;
 
-void main() {
-    const uint i = (gl_WorkGroupID.y * 32768 + gl_WorkGroupID.x) * 64 + gl_LocalInvocationIndex;
-    if (i >= job.count) return;
-    Vertex vertex = vertices[job.source + i];
+void add_shapes(uint i, inout Vertex vertex) {
+    vec3 move = vec3(0.0);
+    vec3 turn = vec3(0.0);
+    const uint end = shapes[job.first_shape + i + 1];
+    for (uint at = shapes[job.first_shape + i]; at < end; at += 4) {
+        const uint place = job.first_shape + at;
+        const float weight = weights[job.first_weight + shapes[place]];
+        if (weight == 0.0) continue;
+        const vec2 b = unpackHalf2x16(shapes[place + 2]);
+        move += weight * vec3(unpackHalf2x16(shapes[place + 1]), b.x);
+        turn += weight * vec3(b.y, unpackHalf2x16(shapes[place + 3]));
+    }
+    vertex.position_u.xyz += move;
+    // Opposite shapes can leave nothing of a normal.
+    const vec3 normal = vertex.normal_v.xyz + turn;
+    if (dot(normal, normal) < 1e-8) return;
+    vertex.normal_v.xyz = normalize(normal);
+    // The tangent stays on the surface.
+    if (vertex.tangent.w == 0.0) return;
+    const vec3 tangent =
+        vertex.tangent.xyz - vertex.normal_v.xyz * dot(vertex.normal_v.xyz, vertex.tangent.xyz);
+    if (dot(tangent, tangent) > 1e-8) vertex.tangent.xyz = normalize(tangent);
+}
+
+void follow_bones(uint i, inout Vertex vertex) {
     const Skin skin = skins[job.first_skin + i];
     mat4 matrix = mat4(0.0);
     for (int j = 0; j < 4; ++j) {
@@ -40,5 +68,13 @@ void main() {
     const mat3 cofactor = mat3(cross(m[1], m[2]), cross(m[2], m[0]), cross(m[0], m[1]));
     vertex.normal_v.xyz = normalize(cofactor * vertex.normal_v.xyz);
     if (vertex.tangent.w != 0.0) vertex.tangent.xyz = normalize(m * vertex.tangent.xyz);
+}
+
+void main() {
+    const uint i = (gl_WorkGroupID.y * 32768 + gl_WorkGroupID.x) * 64 + gl_LocalInvocationIndex;
+    if (i >= job.count) return;
+    Vertex vertex = vertices[job.source + i];
+    if (job.first_shape != kNone) add_shapes(i, vertex);
+    if (job.first_skin != kNone) follow_bones(i, vertex);
     vertices[job.target + i] = vertex;
 }

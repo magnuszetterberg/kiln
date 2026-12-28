@@ -35,6 +35,9 @@ template <typename T>
 T mix_values(const T& a, const T& b, float amount) {
     return glm::mix(a, b, amount);
 }
+float mix_values(float a, float b, float amount) {
+    return glm::mix(a, b, amount);
+}
 glm::quat mix_values(const glm::quat& a, const glm::quat& b, float amount) {
     return glm::slerp(a, b, amount);
 }
@@ -159,6 +162,15 @@ std::vector<BonePose> sample(const Animation& animation, const Skeleton& skeleto
     return pose;
 }
 
+NumbersByName sample_shapes(const Animation& animation, const NumbersByName& rest, float time) {
+    NumbersByName weights = rest;
+    for (const auto& [name, keys] : animation.shapes) {
+        const auto shape = weights.find(name);
+        if (shape != weights.end() && !keys.empty()) shape->second = value_at(keys, time);
+    }
+    return weights;
+}
+
 const StructType& rig_bone_type() {
     static const StructType type =
         StructBuilder<RigBone>("rig", "One entry of \"bones\" in a .rig.json file, by bone name")
@@ -179,9 +191,12 @@ const StructType& animation_type() {
     static const StructType type =
         StructBuilder<AnimationSettings>(
             "animation",
-            "Movement of bones, stored in a .animation.json file. \"poses\" has, by time in "
+            "Movement of bones and blend shapes, stored in a .animation.json file. \"poses\" has, "
+            "by time in "
             "seconds, the bones that reach a certain rotation at that time: {\"0.2\": {\"arm\": "
-            "[0, 0, 90]}}. \"events\" has names by time, which are passed to on_animation_event")
+            "[0, 0, 90]}}. \"blend_shapes\" has weights by time in the same way: {\"0.2\": "
+            "{\"smile\": 1}}. \"events\" has names by time, which are passed to "
+            "on_animation_event")
             .field(&AnimationSettings::length, "length", "Seconds", {.min = 0.01f})
             .field(&AnimationSettings::loop, "loop",
                    "Whether it starts again at its end. Give the last pose the same values as the "
@@ -287,7 +302,8 @@ Animation load_animation(const std::filesystem::path& path, Errors& errors) {
         return animation;
     }
     AnimationSettings settings;
-    read_struct(animation_type(), &settings, without(root, {"poses", "events"}), document, errors);
+    read_struct(animation_type(), &settings, without(root, {"poses", "blend_shapes", "events"}),
+                document, errors);
     animation.length = settings.length;
     animation.loop = settings.loop;
 
@@ -343,6 +359,24 @@ Animation load_animation(const std::filesystem::path& path, Errors& errors) {
         }
     });
 
+    std::map<std::string, std::map<float, float>> shapes;
+    each_time("blend_shapes", [&](float time, const Json& value) {
+        if (!value.is_object()) {
+            errors.push_back(document.error(value, "blend_shapes need weights by name",
+                                            "write {\"0.2\": {\"smile\": 1}}"));
+            return;
+        }
+        for (const auto& item : value.items()) {
+            if (item.value().is_number()) {
+                shapes[item.key()][time] = item.value().get<float>();
+            } else {
+                errors.push_back(document.error(item.value(),
+                                                "the weight of a blend shape must be a number",
+                                                "0 leaves it out, and 1 shows all of it"));
+            }
+        }
+    });
+
     // The curves become evenly spaced keys, so that playing them is the same as for other files.
     const int steps = std::max(1, static_cast<int>(std::ceil(settings.length * 60.0f)));
     for (const auto& [name, changes] : bones) {
@@ -359,6 +393,19 @@ Animation load_animation(const std::filesystem::path& path, Errors& errors) {
                 track.positions.emplace_back(
                     time, curve_at(changes.second, settings.loop, settings.smooth, time));
             }
+        }
+    }
+    for (const auto& [name, changes] : shapes) {
+        std::vector<float> times;
+        std::vector<float> weights;
+        for (const auto& [time, weight] : changes) {
+            times.push_back(time);
+            weights.push_back(weight);
+        }
+        for (int i = 0; i <= steps; ++i) {
+            const float time = settings.length * static_cast<float>(i) / static_cast<float>(steps);
+            animation.shapes[name].emplace_back(
+                time, curve_at(times, weights, settings.loop, settings.smooth, time));
         }
     }
     return animation;

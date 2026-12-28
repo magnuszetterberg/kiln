@@ -30,6 +30,9 @@ struct RenderScene {
         uint64_t id = 0;
         // Moves the vertices of a mesh with a skin. May be null.
         World::Pose pose = nullptr;
+        // The weight of each blend shape of the mesh. Null if all are 0.
+        using ShapeWeights = std::shared_ptr<const std::vector<float>>;
+        ShapeWeights shapes = nullptr;
         Entity entity = {};
         bool decals = true;  // whether they can be on it
         int mirror = -1;     // index into mirrors of the one that this is a part of

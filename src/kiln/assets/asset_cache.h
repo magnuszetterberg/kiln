@@ -27,6 +27,7 @@ public:
     struct LoadedModel {
         Model model;
         uint32_t first_mesh = 0;  // place of the first part in meshes()
+        NumbersByName shapes;     // see Model::shapes
     };
 
     // For games that run in real time. Asking for the time of every file in every frame takes

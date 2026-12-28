@@ -203,6 +203,7 @@ Draws a mesh at the entity's transform
 | `max_distance` | number, at least 0 | `0` | Hides it farther from the camera than this. 0 always shows it |
 | `parameters` | {name: number} | `{}` | Numbers for the shader of the material, instead of those in its file |
 | `decals` | bool | `true` | Whether decals can be on it |
+| `blend_shapes` | {name: number} | `{}` | How much of each blend shape (shape key, morph target) of the mesh file to show, such as {"smile": 0.5}. 0 is none and 1 is all of it. Those that are not here follow the animation, or stay as in the file |
 
 ### `ground_cover`
 
@@ -825,7 +826,7 @@ One entry of "bones" in a .rig.json file, by bone name
 
 ### `animation`
 
-Movement of bones, stored in a .animation.json file. "poses" has, by time in seconds, the bones that reach a certain rotation at that time: {"0.2": {"arm": [0, 0, 90]}}. "events" has names by time, which are passed to on_animation_event
+Movement of bones and blend shapes, stored in a .animation.json file. "poses" has, by time in seconds, the bones that reach a certain rotation at that time: {"0.2": {"arm": [0, 0, 90]}}. "blend_shapes" has weights by time in the same way: {"0.2": {"smile": 1}}. "events" has names by time, which are passed to on_animation_event
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|

@@ -166,7 +166,7 @@ The core must stay small enough for every extension to need it. The rest comes i
 | Group | What for | What Kiln itself still lacks |
 |---|---|---|
 | `world` | Create and remove entities, and read and write many values at once | |
-| `pose` | Read and set all bones of an entity, and blend shapes | Blend shapes, and bones that code can set |
+| `pose` | Read and set all bones of an entity, and its blend shapes | Bones that code can set |
 | `physics` | Bodies, joints, forces, contacts, rays, and overlaps | Joints with three axes, limits and friction that change, the impulse of lasting contacts, and layers |
 | `sound` | Read the samples that play, and play generated ones | Samples a moment before they are heard, for lips |
 | `follow` | Move an entity smoothly along places with times from outside | |
