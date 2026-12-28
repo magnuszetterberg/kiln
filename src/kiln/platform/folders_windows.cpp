@@ -42,6 +42,10 @@ fs::path user_cache_folder() {
     return folder_from(L"LOCALAPPDATA");
 }
 
+fs::path installed_programs_folder() {
+    return folder_from(L"ProgramFiles");
+}
+
 fs::path runtime_folder() {
     return fs::temp_directory_path();
 }

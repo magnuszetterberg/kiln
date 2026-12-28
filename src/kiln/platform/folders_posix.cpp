@@ -51,6 +51,10 @@ fs::path user_cache_folder() {
 #endif
 }
 
+fs::path installed_programs_folder() {
+    return {};
+}
+
 fs::path runtime_folder() {
     if (const char* folder = std::getenv("XDG_RUNTIME_DIR"); folder != nullptr && *folder != '\0') {
         std::error_code error;

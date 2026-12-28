@@ -460,14 +460,19 @@ const std::vector<Command>& commands() {
         {"format", "kiln format <file>...", "Rewrite files in Kiln's canonical layout", 1, SIZE_MAX,
          run_format},
         {"import",
-         "kiln import <robot.urdf> <file.prefab.json> [--fixed]",
-         "Turn a robot from a URDF file into a prefab, with its meshes and colors. Links become "
-         "bodies, and joints get motors as strong as their effort limit. With --fixed, the base "
-         "does not move. Prints what is different from the URDF file",
+         "kiln import <robot.urdf|scene.blend> <prefab or scene> [--fixed] [--images <pixels>] "
+         "[--blender <program>]",
+         "Turn a file of another program into one for Kiln, and print what is different. A URDF "
+         "file becomes the prefab of a robot, with its meshes and colors. Links become bodies, and "
+         "joints get motors as strong as their effort limit. With --fixed, the base does not move. "
+         "A Blender file becomes a scene, with its meshes, materials, images, lights, and camera. "
+         "This needs Blender 4.2 or later. Images that Kiln can read are copied, and mixtures of "
+         "several become new ones of at most --images pixels in width, 2048 by default. Use "
+         "--blender if the program is not found by itself",
          2,
          2,
          run_import,
-         {"--fixed"}},
+         {"--fixed", "--images", "--blender"}},
         {"export",
          "kiln export <folder> [--player <file>]",
          "Make a folder that can be given to players: a program with the name of the game, and the "

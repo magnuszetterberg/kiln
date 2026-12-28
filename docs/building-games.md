@@ -361,6 +361,19 @@ For more than a few thousand, `swarm` has up to two million, which only the GPU 
 * All of them move and turn along with their entity. For a trail behind something, use `particles`
 * A small `size` is what makes many of them look good: 0.01 to 0.03. Cost grows with `count`, and with how much of the screen they cover. A million takes 0.5 to 4 ms on a GTX 1080. Integrated GPUs need five times as long for a quarter of the pixels, so 200,000 is a good limit there
 
+## Scenes from Blender
+
+`kiln import street.blend scenes/street.scene.json` turns a Blender file into a scene, with its meshes, materials, images, lights, sky, and camera. This needs Blender 4.2 or later. Large scenes take about a minute, and the first start in Kiln takes some time too.
+
+* Meshes, materials, and images go into folders with the name of the scene, such as `meshes/street`. The import never replaces a scene, so choose a new name to do it again
+* The command prints what looks different. Materials in Blender can depend on anything, such as painted vertices or the angle of view, and here they become images
+* `--images 1024` is quicker, for a first look. `--images 4096` is sharper where a material mixes several images
+* Things that Blender repeats, such as leaves, become `copies` if they only differ in place, turn, and size
+* An image at one place of a wall, such as a sign, becomes a `decal`
+* Animations and bones are left out. Export characters from Blender as `.glb` instead
+* Lights in Blender are made for pictures that take minutes. If a scene is slow, look at large `area` lights first: give them a shorter `range`, or turn off their `shadows`
+* Check the license before you use a scene in a game
+
 ## Images
 
 A material can use `.png`, `.jpg`, `.tga`, and `.bmp` files:

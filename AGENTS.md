@@ -14,7 +14,7 @@ A 3D game engine operated by LLM agents through text files and one CLI. The full
 
 On Linux, `format` and `ci` run in the Ubuntu 24.04 container from `tools/ci` (needs Docker), with a software Vulkan driver. `ci` also builds the ROS 2 module and runs `tests/ros` in a second container with ROS 2 Jazzy. On Windows, run from an "x64 Native Tools Command Prompt for VS" with the Vulkan SDK, Ninja and clang-format 18 on the path. CI logs are in `build/logs`.
 
-Test settings: `KILN_TEST_DEVICE=<part of name>` picks the GPU, and `KILN_TEST_VALIDATION=0` allows running without the Vulkan validation layers. The window tests only run with `KILN_TEST_WINDOW=1`, because they open a window. `ctest` sets it where a virtual display (`xvfb-run`) is available.
+Test settings: `KILN_TEST_DEVICE=<part of name>` picks the GPU, and `KILN_TEST_VALIDATION=0` allows running without the Vulkan validation layers. The window tests only run with `KILN_TEST_WINDOW=1`, because they open a window. `ctest` sets it where a virtual display (`xvfb-run`) is available. `KILN_TEST_BLENDER=blender` also tests the import of Blender files; do that after changing `src/kiln/blender`.
 
 `build/local/kiln schema` prints every component, file format, and command. `kiln --help` lists the commands.
 
@@ -32,6 +32,7 @@ Test settings: `KILN_TEST_DEVICE=<part of name>` picks the GPU, and `KILN_TEST_V
 * `src/kiln/sim`: the fixed-tick simulation: Lua scripts, physics, animation, and input
 * `src/kiln/ui`: layout, text, and buttons for game UI
 * `src/kiln/ros`: robots from URDF files, and the optional ROS 2 node, which is only built with `KILN_ENABLE_ROS2`
+* `src/kiln/blender`: turns Blender files into scenes, with a script that runs inside Blender
 * `src/kiln/runtime`: the real-time loop that plays a game in a window, the session behind `kiln send`, the recorder behind `--film`, and the player that exported games use
 * `src/kiln/cli`: the `kiln` command
 * `games`: complete sample games. Their tests are part of `scripts/ci`. `showcase` must use every component and script function: `tests/showcase_test.cpp` fails if a new one is missing there

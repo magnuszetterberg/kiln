@@ -117,7 +117,18 @@ foreach(weight Regular Bold)
     list(APPEND KILN_FONT_HEADERS ${header})
 endforeach()
 
+# The script that runs inside Blender for `kiln import`.
+set(KILN_BLENDER_SCRIPT ${CMAKE_CURRENT_BINARY_DIR}/generated/blender/import.h)
+add_custom_command(
+    OUTPUT ${KILN_BLENDER_SCRIPT}
+    COMMAND ${CMAKE_COMMAND} -DINPUT=${CMAKE_CURRENT_SOURCE_DIR}/src/kiln/blender/import.py
+            -DOUTPUT=${KILN_BLENDER_SCRIPT} -DNAME=k_blender_script
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake
+    DEPENDS src/kiln/blender/import.py cmake/embed.cmake
+    VERBATIM)
+
 add_library(kiln STATIC
+    ${KILN_BLENDER_SCRIPT}
     ${KILN_SHADER_HEADERS}
     ${KILN_FONT_HEADERS}
     src/kiln/assets/air.cpp
@@ -145,6 +156,7 @@ add_library(kiln STATIC
     src/kiln/cli/cli.cpp
     src/kiln/cli/command.cpp
     src/kiln/cli/export_command.cpp
+    src/kiln/blender/blend.cpp
     src/kiln/cli/import_command.cpp
     src/kiln/cli/render_commands.cpp
     src/kiln/core/input_names.cpp
@@ -218,6 +230,7 @@ add_library(kiln STATIC
     src/kiln/ui/ui.cpp
     $<IF:$<BOOL:${WIN32}>,src/kiln/platform/dynamic_library_windows.cpp,src/kiln/platform/dynamic_library_posix.cpp>
     $<IF:$<BOOL:${WIN32}>,src/kiln/platform/folders_windows.cpp,src/kiln/platform/folders_posix.cpp>
+    $<IF:$<BOOL:${WIN32}>,src/kiln/platform/process_windows.cpp,src/kiln/platform/process_posix.cpp>
     $<IF:$<BOOL:${WIN32}>,src/kiln/platform/memory_windows.cpp,src/kiln/platform/memory_posix.cpp>
     $<IF:$<BOOL:${WIN32}>,src/kiln/platform/thread_windows.cpp,src/kiln/platform/thread_posix.cpp>)
 target_include_directories(kiln PUBLIC src include PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
@@ -266,6 +279,7 @@ add_executable(kiln_tests
     tests/assets_test.cpp
     tests/audio_test.cpp
     tests/benchmark_test.cpp
+    tests/blender_test.cpp
     tests/cli_test.cpp
     tests/custom_shader_test.cpp
     tests/debug_overlay_test.cpp
@@ -309,7 +323,7 @@ target_compile_definitions(kiln_tests PRIVATE
     KILN_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data"
     KILN_TEST_GAMES="${CMAKE_CURRENT_SOURCE_DIR}/games")
 # One ctest entry per file, so they run in parallel.
-foreach(name animation assets audio benchmark cli debug_overlay extension extension_physics gpu_device light_grid mesh_store ros scene session showcase simulation texture_store ui)
+foreach(name animation assets audio benchmark blender cli debug_overlay extension extension_physics gpu_device light_grid mesh_store ros scene session showcase simulation texture_store ui)
     add_test(NAME ${name} COMMAND kiln_tests --source-file=*${name}_test.cpp)
     set_tests_properties(${name} PROPERTIES TIMEOUT 120 FAIL_REGULAR_EXPRESSION "test cases: +0 ")
 endforeach()

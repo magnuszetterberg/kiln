@@ -81,6 +81,12 @@ Projects can bring native libraries, see [extensions.md](extensions.md). `load_p
 * `frames.h` has the only conversion between the axes of Kiln and ROS
 * `urdf.cpp` reads robots for `kiln import`. It needs no ROS, and is always built
 
+`src/kiln/blender` turns `.blend` files into scenes for `kiln import`. Only Blender can read them, so `blend.cpp` starts it with `import.py`, which is part of the `kiln` program.
+
+* Nearly all of the time goes into images. Those that Kiln can read are copied, others are converted once, and only what nodes calculate is baked
+* Blender loads the whole scene again for every image that it bakes. That takes seconds, so the script bakes on a square in an empty scene, which takes a tenth of a second. A material that depends on its object, such as one with painted vertices, is baked on that object, but also alone
+* Up to four Blenders share the materials. Each takes the next one that is left, so names of files must not depend on the order
+
 ## Where to add things
 
 | To add | Change |
