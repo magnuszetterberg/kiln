@@ -40,6 +40,10 @@ SkyPainter::SkyPainter(nvrhi::IDevice* device, uint32_t width, uint32_t height) 
     draw_clouds_ =
         ComputePass(device, shaders::clouds_comp(),
                     also(also(with_clouds, Layout::Texture_SRV(21)), Layout::Texture_UAV(1)));
+    blend_clouds_ =
+        ComputePass(device, shaders::cloud_blend_comp(),
+                    {frame, Layout::Texture_SRV(0), Layout::Texture_SRV(1), Layout::Texture_SRV(2),
+                     Layout::Texture_SRV(3), Layout::Sampler(0), result, Layout::Texture_UAV(1)});
     draw_shade_ = ComputePass(device, shaders::cloud_shade_comp(), with_clouds);
     paint_ = ComputePass(device, shaders::sky_paint_comp(),
                          also(with_clouds, Layout::PushConstants(1, sizeof(uint32_t))));
@@ -57,9 +61,15 @@ SkyPainter::SkyPainter(nvrhi::IDevice* device, uint32_t width, uint32_t height) 
     bounce_ =
         make_storage_texture(device, "light bounced by air", kLight, kBounceSize, kBounceSize);
     view_ = make_storage_texture(device, "sky view", kLight, kViewSize.x, kViewSize.y);
-    clouds_ = make_storage_texture(device, "clouds", kLight, (width + 1) / 2, (height + 1) / 2);
-    cloud_distance_ = make_storage_texture(device, "cloud distance", nvrhi::Format::R16_FLOAT,
-                                           (width + 1) / 2, (height + 1) / 2);
+    const auto make_half = [&](const char* name, nvrhi::Format format) {
+        return make_storage_texture(device, name, format, (width + 1) / 2, (height + 1) / 2);
+    };
+    drawn_clouds_ = make_half("drawn clouds", kLight);
+    clouds_ = make_half("clouds", kLight);
+    old_clouds_ = make_half("old clouds", kLight);
+    cloud_distance_ = make_half("cloud distance", nvrhi::Format::R16_FLOAT);
+    cloud_frames_ = make_half("cloud frames", nvrhi::Format::R16_FLOAT);
+    old_cloud_frames_ = make_half("old cloud frames", nvrhi::Format::R16_FLOAT);
     shade_ = make_storage_texture(device, "cloud shade", nvrhi::Format::R16_FLOAT, kShadeSize,
                                   kShadeSize);
     nvrhi::TextureDesc lumps;
@@ -75,7 +85,8 @@ SkyPainter::SkyPainter(nvrhi::IDevice* device, uint32_t width, uint32_t height) 
 
 bool SkyPainter::ready() const {
     return find_through_.ready() && find_bounce_.ready() && find_view_.ready() &&
-           make_lumps_.ready() && draw_clouds_.ready() && draw_shade_.ready() && paint_.ready();
+           make_lumps_.ready() && draw_clouds_.ready() && blend_clouds_.ready() &&
+           draw_shade_.ready() && paint_.ready();
 }
 
 SkyPainter::Constants SkyPainter::constants(const RenderScene& scene) {
@@ -125,10 +136,15 @@ void SkyPainter::bind(nvrhi::IBuffer* frame, nvrhi::ITexture* depth) {
         find_view_.bind({constants, Item::Texture_SRV(26, through_), Item::Texture_SRV(27, bounce_),
                          Item::Sampler(0, sampler_), Item::Texture_UAV(0, view_)});
     lumps_bindings_ = make_lumps_.bind({Item::Texture_UAV(0, lumps_)});
-    std::vector<Item> clouds = with_clouds(clouds_);
+    std::vector<Item> clouds = with_clouds(drawn_clouds_);
     clouds.push_back(Item::Texture_SRV(21, depth));
     clouds.push_back(Item::Texture_UAV(1, cloud_distance_));
     clouds_bindings_ = draw_clouds_.bind(clouds);
+    blend_bindings_ = blend_clouds_.bind(
+        {constants, Item::Texture_SRV(0, drawn_clouds_), Item::Texture_SRV(1, cloud_distance_),
+         Item::Texture_SRV(2, old_clouds_), Item::Texture_SRV(3, old_cloud_frames_),
+         Item::Sampler(0, sampler_), Item::Texture_UAV(0, clouds_),
+         Item::Texture_UAV(1, cloud_frames_)});
     shade_bindings_ = draw_shade_.bind(with_clouds(shade_));
 }
 
@@ -148,6 +164,9 @@ void SkyPainter::run(nvrhi::ICommandList* commands, const Constants& constants, 
     const nvrhi::TextureDesc& size = clouds_->getDesc();
     if (cloudy) {
         draw_clouds_.run(commands, clouds_bindings_, size.width, size.height);
+        blend_clouds_.run(commands, blend_bindings_, size.width, size.height);
+        commands->copyTexture(old_clouds_, {}, clouds_, {});
+        commands->copyTexture(old_cloud_frames_, {}, cloud_frames_, {});
         draw_shade_.run(commands, shade_bindings_, kShadeSize, kShadeSize);
     }
     maps.repaint(

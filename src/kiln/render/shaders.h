@@ -59,6 +59,7 @@ ShaderCode exposure_comp();
 ShaderCode sky_paint_comp();
 ShaderCode cloud_shade_comp();
 ShaderCode clouds_comp();
+ShaderCode cloud_blend_comp();
 ShaderCode cloud_noise_comp();
 ShaderCode air_view_comp();
 ShaderCode air_bounce_comp();

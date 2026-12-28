@@ -47,6 +47,7 @@ private:
     ComputePass find_view_;
     ComputePass make_lumps_;
     ComputePass draw_clouds_;
+    ComputePass blend_clouds_;
     ComputePass draw_shade_;
     ComputePass paint_;
     nvrhi::SamplerHandle sampler_;
@@ -55,7 +56,11 @@ private:
     nvrhi::TextureHandle bounce_;
     nvrhi::TextureHandle view_;
     nvrhi::TextureHandle lumps_;
+    nvrhi::TextureHandle drawn_clouds_;  // of this frame alone
     nvrhi::TextureHandle clouds_;
+    nvrhi::TextureHandle old_clouds_;
+    nvrhi::TextureHandle cloud_frames_;  // how many frames are in them
+    nvrhi::TextureHandle old_cloud_frames_;
     nvrhi::TextureHandle cloud_distance_;
     nvrhi::TextureHandle shade_;
     nvrhi::BindingSetHandle through_bindings_;
@@ -63,6 +68,7 @@ private:
     nvrhi::BindingSetHandle view_bindings_;
     nvrhi::BindingSetHandle lumps_bindings_;
     nvrhi::BindingSetHandle clouds_bindings_;
+    nvrhi::BindingSetHandle blend_bindings_;
     nvrhi::BindingSetHandle shade_bindings_;
     nvrhi::IBuffer* frame_ = nullptr;
     nvrhi::ITexture* canvas_ = nullptr;  // that the bindings below are for

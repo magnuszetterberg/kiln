@@ -39,7 +39,9 @@ float craters(vec2 place) {
 
 // Puts the clouds between the camera and something in front of it.
 vec3 behind_clouds(vec3 light, vec2 pixel) {
-    const vec4 found = textureLod(sampler2D(clouds, sky_sampler), pixel / frame.target_size, 0.0);
+    // They come from several frames, so they are not moved by the jitter of this one.
+    const vec2 uv = (pixel - frame.jitter.xy) / frame.target_size;
+    const vec4 found = textureLod(sampler2D(clouds, sky_sampler), uv, 0.0);
     return light * found.a + found.rgb;
 }
 

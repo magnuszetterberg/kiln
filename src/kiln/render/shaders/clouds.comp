@@ -33,10 +33,12 @@ void main() {
         sky = depth == 0.0;
         least = i == 0 ? depth : min(least, depth);
     }
-    vec4 clouds = vec4(0.0, 0.0, 0.0, 1.0);
+    // More than all of the light means that nobody sees the sky here.
+    vec4 clouds = vec4(0.0, 0.0, 0.0, 2.0);
     float away = 0.0;
     if (sky || (above && !hidden)) {
-        const vec3 toward = toward_pixel(vec2(texel * 2 + 1));
+        // Without the jitter, because cloud_blend.comp adds them up in one place.
+        const vec3 toward = toward_pixel(vec2(texel * 2 + 1) + frame.jitter.xy);
         const float farthest =
             sky ? 1e9
                 : length(toward) * 0.001 /

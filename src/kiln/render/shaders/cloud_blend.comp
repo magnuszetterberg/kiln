@@ -1,0 +1,93 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_samplerless_texture_functions : require
+#include "frame.glsl"
+#include "sharp_texture.glsl"
+
+// Adds up the clouds of several frames, whose steps start in different places. Antialiasing cannot do
+// that for them: they have half the size of the picture, so what is next to a pixel is nearly all
+// from the same step, and it takes what it knew before for a mistake.
+
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform texture2D drawn;  // see clouds.comp
+layout(set = 0, binding = 1) uniform texture2D cloud_distance;
+layout(set = 0, binding = 2) uniform texture2D history;  // the result of the frame before
+layout(set = 0, binding = 3) uniform texture2D history_frames;
+layout(set = 0, binding = 128) uniform sampler smooth_sampler;
+layout(set = 0, binding = 384, rgba16f) writeonly uniform image2D result;
+// How many frames are in it. 0 where something was in front of the sky.
+layout(set = 0, binding = 385, r16f) writeonly uniform image2D result_frames;
+
+const float kMostFrames = 16.0;
+
+// In texels, of the picture before.
+vec3 place_before(vec4 position) {
+    const vec4 clip = frame.previous_view_projection * position;
+    return vec3((clip.xy / clip.w * vec2(0.5, -0.5) + 0.5) * frame.target_size * 0.5, clip.w);
+}
+
+void main() {
+    const ivec2 texel = ivec2(gl_GlobalInvocationID.xy);
+    const ivec2 size = imageSize(result);
+    if (any(greaterThanEqual(texel, size))) return;
+    vec4 clouds = texelFetch(drawn, texel, 0);
+    if (clouds.a > 1.0) {
+        // Pixels beside it can still show a part of it, so it looks like what is next to it.
+        vec4 sum = vec4(0.0);
+        float found = 0.0;
+        for (int i = 0; i < 9; ++i) {
+            const ivec2 near = clamp(texel + ivec2(i % 3, i / 3) - 1, ivec2(0), size - 1);
+            const vec4 other = texelFetch(drawn, near, 0);
+            if (other.a > 1.0) continue;
+            sum += other;
+            found += 1.0;
+        }
+        imageStore(result, texel, found > 0.0 ? sum / found : vec4(0.0, 0.0, 0.0, 1.0));
+        imageStore(result_frames, texel, vec4(0.0));
+        return;
+    }
+    float frames = 1.0;
+    if (frame.jitter.w > 0.0) {
+        vec4 least = clouds;
+        vec4 most = clouds;
+        // In kilometers. Beside a cloud, that of the nearest one.
+        float away = 0.0;
+        int closest = 100;
+        for (int y = -2; y <= 2; ++y) {
+            for (int x = -2; x <= 2; ++x) {
+                const ivec2 near = clamp(texel + ivec2(x, y), ivec2(0), size - 1);
+                const vec4 other = texelFetch(drawn, near, 0);
+                if (other.a > 1.0) continue;
+                least = min(least, other);
+                most = max(most, other);
+                const float distance_there = texelFetch(cloud_distance, near, 0).r;
+                if (distance_there > 0.0 && x * x + y * y < closest) {
+                    closest = x * x + y * y;
+                    away = distance_there;
+                }
+            }
+        }
+        // Where these clouds were in the picture before. Without the jitter, or what stands still
+        // would be moved a little in every frame, and get softer each time.
+        const vec3 toward = normalize(toward_pixel(vec2(texel * 2 + 1) + frame.jitter.xy)) *
+                            (away > 0.0 ? away * 1000.0 : 1e5);
+        const vec3 moved = toward + vec3(frame.cloud_step.x, 0.0, frame.cloud_step.y);
+        const vec3 before = place_before(vec4(frame.camera_position.xyz + moved, 1.0));
+        const vec2 uv = before.xy / vec2(size);
+        if (before.z > 0.0 && all(equal(clamp(uv, 0.0, 1.0), uv))) {
+            // Clouds that rush past change their shape, because not all of a cloud is equally far
+            // away. Turning the camera does not do that, and the usual wind hardly does.
+            const float past = distance(before.xy, place_before(vec4(toward, 0.0)).xy);
+            const float most_frames = max(kMostFrames / (1.0 + 400.0 * past * past), 1.0);
+            const vec4 known = textureGather(sampler2D(history_frames, smooth_sampler), uv, 0);
+            const float old_frames = min(min(known.x, known.y), min(known.z, known.w));
+            if (old_frames > 0.0) {
+                frames = min(old_frames + 1.0, most_frames);
+                const vec4 old = clamp(sharp_texture(history, smooth_sampler, uv), least, most);
+                clouds = mix(old, clouds, 1.0 / frames);
+            }
+        }
+    }
+    imageStore(result, texel, clouds);
+    imageStore(result_frames, texel, vec4(frames));
+}

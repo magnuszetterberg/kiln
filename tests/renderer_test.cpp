@@ -4138,6 +4138,46 @@ TEST_CASE_FIXTURE(Fixture, "antialiasing follows clouds in the wind") {
     CHECK(difference(still("hdr"), moving) < 0.06f);
 }
 
+TEST_CASE_FIXTURE(Fixture, "clouds have no stripes from the steps through them") {
+    auto large = kiln::Renderer::create(*device, 512, 256, {.antialiasing = true});
+    REQUIRE(large.ok());
+    renderer = std::move(large.value());
+    kiln::Atmosphere sky;
+    sky.clouds = 0.5f;
+    sky.wind = 0.0f;
+    show_sky(scene, sky);
+    // The flatter the view, the farther apart the steps are.
+    scene.camera.fov = 15.0f;
+    scene.camera_world = looking({0, 0.2f, -1});
+    const auto next = [&](int frames) {
+        for (int i = 0; i < frames; ++i) renderer->render(scene);
+        return kiln::to_float(renderer->capture("hdr").value()).value();
+    };
+    const kiln::FloatImage seen = next(40);
+    // Nothing moves, so all that is different from the average of many pictures is noise.
+    constexpr int kPictures = 24;
+    std::vector<float> average(size_t{seen.width} * seen.height, 0.0f);
+    for (int i = 0; i < kPictures; ++i) {
+        const kiln::FloatImage picture = next(3);
+        for (uint32_t y = 0; y < seen.height; ++y) {
+            for (uint32_t x = 0; x < seen.width; ++x) {
+                average[size_t{y} * seen.width + x] += picture.at(x, y, 0) / kPictures;
+            }
+        }
+    }
+    double noise = 0.0;
+    double light = 0.0;
+    for (uint32_t y = 0; y < seen.height; ++y) {
+        for (uint32_t x = 0; x < seen.width; ++x) {
+            const float expected = average[size_t{y} * seen.width + x];
+            noise += static_cast<double>(std::abs(seen.at(x, y, 0) - expected));
+            light += static_cast<double>(expected);
+        }
+    }
+    CAPTURE(noise / light);
+    CHECK(noise / light < 0.004);
+}
+
 TEST_CASE_FIXTURE(Fixture, "clouds in a reflection move in every picture") {
     kiln::Atmosphere sky;
     sky.clouds = 0.5f;

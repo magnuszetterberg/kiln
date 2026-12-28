@@ -5,6 +5,7 @@
 #include "shaders/air_view.comp.h"
 #include "shaders/bloom_grow.comp.h"
 #include "shaders/bloom_shrink.comp.h"
+#include "shaders/cloud_blend.comp.h"
 #include "shaders/cloud_noise.comp.h"
 #include "shaders/cloud_shade.comp.h"
 #include "shaders/clouds.comp.h"
@@ -237,6 +238,10 @@ ShaderCode cloud_noise_comp() {
 
 ShaderCode clouds_comp() {
     return {"clouds.comp", k_clouds_comp, sizeof(k_clouds_comp)};
+}
+
+ShaderCode cloud_blend_comp() {
+    return {"cloud_blend.comp", k_cloud_blend_comp, sizeof(k_cloud_blend_comp)};
 }
 
 ShaderCode cloud_shade_comp() {
