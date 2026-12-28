@@ -10,6 +10,7 @@
 
 #include "kiln/audio/audio.h"
 #include "kiln/core/json.h"
+#include "kiln/scene/running_extensions.h"
 #include "kiln/scene/world.h"
 #include "kiln/sim/animations.h"
 #include "kiln/sim/input.h"
@@ -24,7 +25,8 @@ class Scripts {
 public:
     // Everything passed in must outlive this object.
     Scripts(World& world, Physics& physics, Animations& animations, ParticleSystem& particles,
-            Audio& audio, const Input& input, std::filesystem::path root, uint32_t seed);
+            Audio& audio, const Input& input, RunningExtensions& extensions,
+            std::filesystem::path root, uint32_t seed);
     ~Scripts();
 
     Scripts(const Scripts&) = delete;
@@ -45,6 +47,9 @@ public:
 
     // Calls on_animation_event(name), or on_animation_end(animation).
     void animate(const Animations::Event& event, Errors& errors);
+
+    // Calls functions such as on_face_smile(value) for what extensions have sent.
+    void send(const ExtensionEvents& events, Errors& errors);
 
     // The scene that a script asked for since the last call, or an empty string.
     std::string take_scene_request();
@@ -94,7 +99,8 @@ void check_script(const std::filesystem::path& root, const std::string& path, Er
 
 // The functions of a test file whose names start with test_, in alphabetical order.
 std::vector<std::string> find_tests(const std::filesystem::path& root, const std::string& path,
-                                    Errors& errors);
+                                    Errors& errors,
+                                    const std::shared_ptr<const Extensions>& extensions = nullptr);
 
 // Describes every function and value available to scripts.
 Json scripting_schema();

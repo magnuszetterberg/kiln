@@ -1,5 +1,6 @@
 #pragma once
 
+#include <filesystem>
 #include <string>
 
 #include "kiln/core/result.h"
@@ -25,6 +26,13 @@ private:
 
     void* handle_ = nullptr;
 };
+
+// Loads a library file, and finds one of its functions. It stays loaded until the program ends,
+// because nobody can know whether threads and other leftovers of it still need its code.
+Result<void*> load_function(const std::filesystem::path& file, const char* function);
+
+// The name of this platform in .extension.json files.
+const char* extension_platform();
 
 // The file name of the Vulkan loader on this platform.
 const char* vulkan_library_name();

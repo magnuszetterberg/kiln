@@ -80,6 +80,19 @@ TEST_CASE("inspect lists entities and prints components with defaults") {
     CHECK(typo.err.find("did you mean \"box\"?") != std::string::npos);
 }
 
+TEST_CASE("scenes can be inspected and formatted without a project, or with a broken one") {
+    const Project project;
+    for (const char* broken : {R"({"name": "x", "main_scene": "gone.scene.json"})", "{", ""}) {
+        if (*broken == '\0') {
+            fs::remove(project.root / "project.json");
+        } else {
+            REQUIRE_FALSE(kiln::write_file(project.root / "project.json", broken).has_value());
+        }
+        CHECK(project.kiln({"inspect", "scenes/main.scene.json", "box"}).code == 0);
+        CHECK(project.kiln({"format", "scenes/main.scene.json"}).code == 0);
+    }
+}
+
 TEST_CASE("validate reports a missing material as text and as JSON") {
     const Project project;
     fs::remove(project.root / "materials/clay.material.json");
@@ -103,7 +116,7 @@ TEST_CASE("format leaves a broken file untouched") {
 
 TEST_CASE("schema covers every component and documents every field") {
     const kiln::Json schema = kiln::Json::parse(run({"schema", "--json"}).out);
-    for (const std::string& name : kiln::component_names()) {
+    for (const std::string& name : kiln::World().component_names()) {
         REQUIRE(schema["components"].contains(name));
         for (const auto& field : schema["components"][name]["fields"]) {
             CHECK_FALSE(field["doc"].get<std::string>().empty());

@@ -78,6 +78,7 @@ If you have more than one GPU, add `--gpu` and part of its name, such as `--gpu 
 
 * [Making games](docs/building-games.md)
 * [Reference](docs/reference.md) for components, commands, file formats and Lua functions
+* [Extensions](docs/extensions.md) in C, C++ or Rust, which are still experimental
 * [How the engine works](docs/architecture.md)
 * [What's been tested on which platform](docs/platform-status.md)
 

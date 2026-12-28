@@ -11,7 +11,8 @@ namespace {
 
 template <typename T>
 ComponentType component(StructType layout) {
-    return {std::move(layout), typeid(T), [] { return std::make_unique<ComponentStorage<T>>(); }};
+    return {std::move(layout), &component_id<T>,
+            [] { return std::make_unique<ComponentStorage<T>>(); }};
 }
 
 std::vector<ComponentType> make_component_types() {
@@ -926,9 +927,14 @@ glm::mat4 Transform::matrix() const {
     return glm::scale(rotated, scale);
 }
 
-const std::vector<ComponentType>& component_types() {
-    static const std::vector<ComponentType> types = make_component_types();
+const ComponentTypes& builtin_component_types() {
+    static const ComponentTypes types =
+        std::make_shared<const std::vector<ComponentType>>(make_component_types());
     return types;
+}
+
+const std::vector<ComponentType>& component_types() {
+    return *builtin_component_types();
 }
 
 const ComponentType* find_component_type(const std::string& name) {
@@ -936,12 +942,6 @@ const ComponentType* find_component_type(const std::string& name) {
         if (type.layout.name == name) return &type;
     }
     return nullptr;
-}
-
-std::vector<std::string> component_names() {
-    std::vector<std::string> names;
-    for (const ComponentType& type : component_types()) names.push_back(type.layout.name);
-    return names;
 }
 
 const std::vector<std::string>& builtin_meshes() {

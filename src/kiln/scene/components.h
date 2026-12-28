@@ -5,7 +5,6 @@
 #include <glm/gtc/quaternion.hpp>
 #include <memory>
 #include <string>
-#include <typeindex>
 #include <vector>
 
 #include "kiln/scene/component_storage.h"
@@ -496,16 +495,23 @@ struct RosTwist {
     float timeout = 0.5f;
 };
 
+// Its address stands for the type. Not constant, because linkers may merge equal constants.
+template <typename T>
+inline char component_id = 0;
+
 struct ComponentType {
     StructType layout;
-    std::type_index id;
+    const void* id;
     std::function<std::unique_ptr<ComponentStorageBase>()> make_storage;
 };
 
-// Every component type, in the order components are written to scene files.
+using ComponentTypes = std::shared_ptr<const std::vector<ComponentType>>;
+
+// The component types of Kiln itself, in the order components are written to scene files. A World
+// also has those of the extensions that its project uses.
+const ComponentTypes& builtin_component_types();
 const std::vector<ComponentType>& component_types();
 const ComponentType* find_component_type(const std::string& name);
-std::vector<std::string> component_names();
 
 // Mesh sources that are built in rather than loaded from a file.
 const std::vector<std::string>& builtin_meshes();

@@ -737,6 +737,7 @@ Project settings, stored in project.json
 | `show_statistics` | bool | `false` | Always show the time that pictures take on the GPU and the CPU, the memory in use, and how long the game froze, in the window and in films |
 | `audio_groups` | {name: number}, 0 to 10 | `{}` | Volume of each group of sounds, for example {"music": 0.5, "effects": 1} |
 | `actions` | {name: \[string]} | `{}` | Names for things the player can do, each with the keys, buttons, and axes that do it. A - in front turns the value around, for example {"jump": ["space", "pad1_a"], "steer": ["pad1_left_x", "d", "-a"]} |
+| `extensions` | {path: {setting: value}} | `{}` | Native libraries that add to Kiln: paths of .extension.json files, each with its settings, for example {"extensions/face/face.extension.json": {}}. Their code runs whenever the project is loaded, also by kiln validate, so only use those you trust |
 
 ### `scene`
 
@@ -792,6 +793,15 @@ Surface appearance, stored in a .material.json file
 | `shader` | string | `""` | Path of a .glsl file of your own that changes the surface, or moves its vertices |
 | `parameters` | {name: number} | `{}` | Numbers for the shader, by the names of its uniforms, for example {"speed": 2} |
 | `reach` | number, at least 0 | `0` | How many meters the shader moves vertices at most. Without it, things can vanish at the edge of the picture |
+
+### `extension`
+
+Where the libraries of an extension are, stored in a .extension.json file. Paths start in the folder of this file
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `linux_x64` | string | `""` | Library for Linux, such as libface.so |
+| `windows_x64` | string | `""` | Library for Windows, such as face.dll |
 
 ### `terrain`
 

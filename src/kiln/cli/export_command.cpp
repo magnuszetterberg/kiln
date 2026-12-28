@@ -38,7 +38,7 @@ int run_export(Context& context) {
         check_script(context.project, path, errors);
     }
     if (!errors.empty()) return report(context, errors);
-    const std::string name = load_project(context.project, errors).name;
+    const ProjectSettings settings = load_project(context.project, errors);
 
     const fs::path target = context.arguments[0];
     std::error_code problem;
@@ -60,7 +60,20 @@ int run_export(Context& context) {
                         player.generic_string()}});
     }
 
-    const fs::path program = target / (file_name_of(name) + player.extension().string());
+    // The player decides for which system this is.
+    const std::string platform = player.extension() == ".exe" ? "windows_x64" : "linux_x64";
+    std::vector<std::string> libraries;
+    for (const auto& [path, values] : settings.extensions) {
+        const Result<std::string> library = extension_library(context.project, path, platform);
+        if (library.ok()) {
+            libraries.push_back(library.value());
+        } else {
+            errors.push_back(library.error());
+        }
+    }
+    if (!errors.empty()) return report(context, errors);
+
+    const fs::path program = target / (file_name_of(settings.name) + player.extension().string());
     uintmax_t bytes = 0;
     size_t count = 0;
     const auto copy = [&](const fs::path& from, const fs::path& to) {
@@ -81,6 +94,9 @@ int run_export(Context& context) {
         if (errors.empty() && belongs_to_game(path)) {
             copy(context.project / path, target / kGameFolder / path);
         }
+    }
+    for (const std::string& path : libraries) {
+        if (errors.empty()) copy(context.project / path, target / kGameFolder / path);
     }
     if (!errors.empty()) return report(context, errors);
     const uintmax_t megabytes = (bytes + 500'000) / 1'000'000;

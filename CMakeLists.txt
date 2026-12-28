@@ -196,7 +196,10 @@ add_library(kiln STATIC
     src/kiln/runtime/debug_overlay.cpp
     src/kiln/runtime/window_loop.cpp
     src/kiln/scene/components.cpp
+    src/kiln/scene/extension_values.cpp
+    src/kiln/scene/extensions.cpp
     src/kiln/scene/project.cpp
+    src/kiln/scene/running_extensions.cpp
     src/kiln/scene/struct_type.cpp
     src/kiln/scene/world.cpp
     src/kiln/sim/animations.cpp
@@ -215,7 +218,7 @@ add_library(kiln STATIC
     $<IF:$<BOOL:${WIN32}>,src/kiln/platform/folders_windows.cpp,src/kiln/platform/folders_posix.cpp>
     $<IF:$<BOOL:${WIN32}>,src/kiln/platform/memory_windows.cpp,src/kiln/platform/memory_posix.cpp>
     $<IF:$<BOOL:${WIN32}>,src/kiln/platform/thread_windows.cpp,src/kiln/platform/thread_posix.cpp>)
-target_include_directories(kiln PUBLIC src PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
+target_include_directories(kiln PUBLIC src include PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_compile_definitions(kiln PUBLIC GLM_FORCE_DEPTH_ZERO_TO_ONE)
 target_link_libraries(kiln PUBLIC nvrhi glm::glm json Vulkan::Headers PRIVATE nvrhi_vk bc7enc stb cgltf mikktspace miniaudio_impl ufbx glslang meshoptimizer Jolt lua glfw kiln_warnings ${CMAKE_DL_LIBS})
 if(WIN32)
@@ -264,6 +267,7 @@ add_executable(kiln_tests
     tests/cli_test.cpp
     tests/custom_shader_test.cpp
     tests/debug_overlay_test.cpp
+    tests/extension_test.cpp
     tests/gpu_device_test.cpp
     tests/light_grid_test.cpp
     tests/mesh_store_test.cpp
@@ -277,11 +281,28 @@ add_executable(kiln_tests
     tests/ui_test.cpp
     tests/window_test.cpp)
 target_link_libraries(kiln_tests PRIVATE kiln doctest Vulkan::Headers kiln_warnings)
+
+# Extensions for the tests, which are examples too. They only know extension.h, as real ones do.
+set(KILN_EXTENSION_LANGUAGE_meter c)
+set(KILN_EXTENSION_LANGUAGE_echo cpp)
+foreach(name meter echo)
+    add_library(extension_${name} MODULE tests/extensions/${name}.${KILN_EXTENSION_LANGUAGE_${name}})
+    set_target_properties(extension_${name} PROPERTIES PREFIX "" OUTPUT_NAME ${name}
+        C_VISIBILITY_PRESET hidden CXX_VISIBILITY_PRESET hidden
+        LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/extensions)
+    target_include_directories(extension_${name} PRIVATE include)
+    if(NOT MSVC)
+        target_compile_options(extension_${name} PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Werror)
+    endif()
+    add_dependencies(kiln_tests extension_${name})
+endforeach()
+
 target_compile_definitions(kiln_tests PRIVATE
+    KILN_TEST_EXTENSIONS="${CMAKE_CURRENT_BINARY_DIR}/extensions"
     KILN_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data"
     KILN_TEST_GAMES="${CMAKE_CURRENT_SOURCE_DIR}/games")
 # One ctest entry per file, so they run in parallel.
-foreach(name animation assets audio benchmark cli debug_overlay gpu_device light_grid mesh_store ros scene session showcase simulation texture_store ui)
+foreach(name animation assets audio benchmark cli debug_overlay extension gpu_device light_grid mesh_store ros scene session showcase simulation texture_store ui)
     add_test(NAME ${name} COMMAND kiln_tests --source-file=*${name}_test.cpp)
     set_tests_properties(${name} PROPERTIES TIMEOUT 120 FAIL_REGULAR_EXPRESSION "test cases: +0 ")
 endforeach()

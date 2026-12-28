@@ -73,7 +73,8 @@ LoadedScene load(const Context& context, size_t scene_argument, Errors& errors) 
     if (!errors.empty()) return loaded;
     loaded.scene = context.arguments.size() > scene_argument ? context.arguments[scene_argument]
                                                              : loaded.settings.main_scene;
-    loaded.world = load_scene(context.project, context.project / loaded.scene, errors);
+    loaded.world = load_scene(context.project, context.project / loaded.scene, errors,
+                              loaded.settings.component_types());
     return loaded;
 }
 
@@ -332,11 +333,13 @@ int run_send(Context& context) {
 
 int run_tests(Context& context) {
     Errors errors = validate_project(context.project);
+    Errors known;
+    const auto extensions = load_project(context.project, known).loaded_extensions;
     const std::string filter = context.arguments.empty() ? "" : context.arguments[0];
     std::vector<std::pair<std::string, std::string>> tests;
     std::vector<std::string> names;
     for (const std::string& path : files_with_suffix(context.project, ".test.lua")) {
-        for (const std::string& name : find_tests(context.project, path, errors)) {
+        for (const std::string& name : find_tests(context.project, path, errors, extensions)) {
             names.push_back(name);
             if (name.find(filter) != std::string::npos) tests.emplace_back(path, name);
         }

@@ -329,9 +329,9 @@ void read_components(World& world, Entity entity, const Json& json, const JsonDo
                      Errors& errors) {
     for (const auto& item : json.items()) {
         if (item.key() == "parent" || item.key() == "prefab") continue;
-        const ComponentType* type = find_component_type(item.key());
+        const ComponentType* type = world.find_component_type(item.key());
         if (type == nullptr) {
-            std::vector<std::string> names = component_names();
+            std::vector<std::string> names = world.component_names();
             names.emplace_back("parent");
             names.emplace_back("prefab");
             errors.push_back(document.error(item.value(),
@@ -477,6 +477,11 @@ const StructType& project_type() {
                    "Names for things the player can do, each with the keys, buttons, and axes that "
                    "do it. A - in front turns the value around, for example {\"jump\": [\"space\", "
                    "\"pad1_a\"], \"steer\": [\"pad1_left_x\", \"d\", \"-a\"]}")
+            .field(&ProjectSettings::extensions, "extensions",
+                   "Native libraries that add to Kiln: paths of .extension.json files, each with "
+                   "its settings, for example {\"extensions/face/face.extension.json\": {}}. Their "
+                   "code runs whenever the project is loaded, also by kiln validate, so only use "
+                   "those you trust")
             .build();
     return type;
 }
@@ -571,6 +576,11 @@ const StructType& material_type() {
     return type;
 }
 
+ComponentTypes ProjectSettings::component_types() const {
+    return loaded_extensions != nullptr ? loaded_extensions->component_types()
+                                        : builtin_component_types();
+}
+
 ProjectSettings load_project(const fs::path& root, Errors& errors) {
     if (!fs::is_regular_file(root / kProjectFile)) {
         errors.push_back({"this folder is not a Kiln project",
@@ -578,7 +588,16 @@ ProjectSettings load_project(const fs::path& root, Errors& errors) {
                           (root / kProjectFile).generic_string()});
         return {};
     }
-    const auto settings = load_struct<ProjectSettings>(root / kProjectFile, project_type(), errors);
+    ProjectSettings settings;
+    const Result<JsonDocument> document = load_json(root / kProjectFile);
+    if (!document.ok()) {
+        errors.push_back(document.error());
+        return settings;
+    }
+    read_struct(project_type(), &settings, document.value().root, document.value(), errors);
+    if (!settings.extensions.empty()) {
+        settings.loaded_extensions = Extensions::load(root, document.value(), errors);
+    }
     if (!settings.main_scene.empty() && !fs::is_regular_file(root / settings.main_scene)) {
         errors.push_back({"main_scene \"" + settings.main_scene + "\" does not exist",
                           suggest(settings.main_scene, files_with_suffix(root, kSceneSuffix)),
@@ -741,8 +760,9 @@ Entity SceneLoader::spawn(World& world, const std::string& name, const std::stri
     return add_prefab(world, name, prefab, source.root, source, 0, errors);
 }
 
-std::unique_ptr<World> load_scene(const fs::path& root, const fs::path& path, Errors& errors) {
-    auto world = std::make_unique<World>();
+std::unique_ptr<World> load_scene(const fs::path& root, const fs::path& path, Errors& errors,
+                                  ComponentTypes types) {
+    auto world = std::make_unique<World>(std::move(types));
     SceneLoader(root).load(*world, path, errors);
     return world;
 }
@@ -750,7 +770,7 @@ std::unique_ptr<World> load_scene(const fs::path& root, const fs::path& path, Er
 Json entity_to_json(const World& world, Entity entity) {
     Json json = Json::object();
     if (world.alive(world.parent(entity))) json["parent"] = world.name(world.parent(entity));
-    for (const ComponentType& type : component_types()) {
+    for (const ComponentType& type : *world.component_types()) {
         if (const void* data = world.get(type, entity)) {
             json[type.layout.name] = write_struct(type.layout, data);
         }
@@ -770,7 +790,7 @@ Json scene_to_json(const World& world) {
         Json json = Json::object();
         if (world.alive(world.parent(entity))) json["parent"] = world.name(world.parent(entity));
         json["prefab"] = prefab->path;
-        for (const ComponentType& type : component_types()) {
+        for (const ComponentType& type : *world.component_types()) {
             if (!prefab->changes.contains(type.layout.name)) continue;
             const void* data = world.get(type, entity);
             Json& fields = json[type.layout.name] = Json::object();
@@ -860,11 +880,11 @@ Errors validate_project(const fs::path& root) {
     std::vector<std::string> groups;
     for (const auto& [name, volume] : settings.audio_groups) groups.push_back(name);
     for (const std::string& path : files_with_suffix(root, kPrefabSuffix)) {
-        World world;
+        World world(settings.component_types());
         SceneLoader(root).spawn(world, "prefab", path, Json::object(), errors);
     }
     for (const std::string& path : files_with_suffix(root, kSceneSuffix)) {
-        const auto world = load_scene(root, root / path, errors);
+        const auto world = load_scene(root, root / path, errors, settings.component_types());
         for (const Entity entity : world->with<AudioSource>()) {
             const std::string& group = world->get<AudioSource>(entity)->group;
             if (group.empty() || settings.audio_groups.contains(group)) continue;

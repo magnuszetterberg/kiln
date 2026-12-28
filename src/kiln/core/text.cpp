@@ -102,6 +102,39 @@ std::string to_string(const Error& error) {
     return text;
 }
 
+std::string clean_utf8(std::string_view text) {
+    std::string clean;
+    clean.reserve(text.size());
+    for (size_t i = 0; i < text.size();) {
+        const auto byte = [&](size_t offset) -> uint32_t {
+            return i + offset < text.size() ? static_cast<unsigned char>(text[i + offset]) : 0;
+        };
+        const uint32_t first = byte(0);
+        const size_t length = first < 0x80           ? 1
+                              : (first >> 5) == 0x06 ? 2
+                              : (first >> 4) == 0x0E ? 3
+                              : (first >> 3) == 0x1E ? 4
+                                                     : 0;
+        uint32_t character = length <= 1 ? first : first & (0x7Fu >> length);
+        bool valid = length > 0;
+        for (size_t k = 1; k < length; ++k) {
+            valid = valid && (byte(k) >> 6) == 0x02;
+            character = character << 6 | (byte(k) & 0x3F);
+        }
+        // Longer than needed, half of a UTF-16 pair, or beyond the last character.
+        constexpr uint32_t kSmallest[] = {0, 0, 0x80, 0x800, 0x10000};
+        valid = valid && character >= kSmallest[length] && character <= 0x10FFFF &&
+                (character < 0xD800 || character > 0xDFFF);
+        if (valid) {
+            clean += text.substr(i, length);
+        } else {
+            append_utf8(clean, 0xFFFD);
+        }
+        i += valid ? length : 1;
+    }
+    return clean;
+}
+
 void append_utf8(std::string& text, char32_t character) {
     const auto add = [&](char32_t byte) { text += static_cast<char>(byte); };
     if (character < 0x80) {

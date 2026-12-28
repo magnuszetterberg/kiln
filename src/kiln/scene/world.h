@@ -7,7 +7,6 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <typeindex>
 #include <unordered_map>
 #include <vector>
 
@@ -48,7 +47,13 @@ struct SpriteBatch {
 // type is added or removed.
 class World {
 public:
-    World();
+    // Without component types, it has those of Kiln itself.
+    explicit World(ComponentTypes types = nullptr);
+
+    const ComponentTypes& component_types() const { return types_; }
+    // Null if there is no such component.
+    const ComponentType* find_component_type(const std::string& name) const;
+    std::vector<std::string> component_names() const;
 
     // Names are unique within a world.
     Result<Entity> create(const std::string& name);
@@ -117,13 +122,10 @@ public:
         return alive(entity) ? static_cast<T*>(storage<T>().get(entity.index)) : nullptr;
     }
     // Entities that have this component.
+    std::vector<Entity> with(const ComponentType& type) const;
     template <typename T>
     std::vector<Entity> with() const {
-        std::vector<Entity> found;
-        for (uint32_t index : storage<T>().owners()) {
-            found.push_back({index, slots_[index].generation});
-        }
-        return found;
+        return handles(storage<T>().owners());
     }
 
 private:
@@ -141,9 +143,12 @@ private:
 
     template <typename T>
     ComponentStorage<T>& storage() const {
-        return static_cast<ComponentStorage<T>&>(*storages_.at(typeid(T)));
+        return static_cast<ComponentStorage<T>&>(*storages_.at(&component_id<T>));
     }
 
+    std::vector<Entity> handles(const std::vector<uint32_t>& indices) const;
+
+    ComponentTypes types_;
     std::vector<Slot> slots_;
     std::vector<SpriteBatch> sprites_;
     double time_ = 0.0;
@@ -152,7 +157,7 @@ private:
     std::vector<uint32_t> free_;
     uint64_t next_order_ = 0;
     std::map<std::string, Entity> by_name_;
-    std::unordered_map<std::type_index, std::unique_ptr<ComponentStorageBase>> storages_;
+    std::unordered_map<const void*, std::unique_ptr<ComponentStorageBase>> storages_;
 };
 
 // Whether the entity has a collider of its own, or moves the ones below it.

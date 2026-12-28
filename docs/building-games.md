@@ -29,6 +29,7 @@ Run `kiln schema` once at the start. It prints every component, file format, com
 | `*.glsl` | A shader of your own |
 | `*.lua` | Behavior |
 | `*.test.lua` | Tests |
+| `*.extension.json` | Where the libraries of an extension are |
 
 Paths inside files are relative to the project folder. Leave out fields that have their default value. `kiln format <file>` rewrites a file in the standard layout.
 
@@ -690,12 +691,23 @@ Without `--ros` these do nothing. If a script's entity can be destroyed, check `
 * The command says what it had to change or leave out, such as `.dae` meshes. The inertia comes from the shapes and the mass, not from the file
 * Sensors are not in URDF files. Add `ros_lidar`, `ros_camera`, and `ros_imu` to the prefab
 
+## Extensions
+
+Native libraries can add components, script functions, and events to a game, for example for a network connection. This is experimental. Copy the folder of an extension into the project, and list it in `project.json`:
+
+```json
+"extensions": {"extensions/meter/meter.extension.json": {"scale": 3.28}}
+```
+
+In the project folder, `kiln schema` then also shows what the extension has. Extensions are programs that can do anything on your computer, and they already run when a project is loaded, so only use those you trust. [extensions.md](extensions.md) says more, also how to write one.
+
 ## Give the game to players
 
 `kiln export ../mygame-linux` makes a folder with a program named after the game, and only the files that it needs. Players start the program. They need nothing else but a graphics driver with Vulkan 1.3.
 
 * The program has none of the commands of `kiln`. Values from `saved.set` go to the user's own data folder
 * It runs on the platform where Kiln was built, and on newer versions of it. With the Kiln package for Linux, that is Ubuntu 24.04. If you built Kiln yourself, add `--player build/linux-gcc/kiln_player`, which `scripts/ci` builds there
+* Extensions need a library for the system of the players
 * For Windows, export on Windows, or name a `kiln_player.exe` that was built there
 * Add the licenses of fonts, sounds, and images as `.txt` files to the project. They are copied too, and Kiln's own are in `licenses.txt`
 

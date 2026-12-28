@@ -21,10 +21,33 @@ glm::mat4 between(const Transform& from, const Transform& to, float share) {
 
 }  // namespace
 
-World::World() {
-    for (const ComponentType& type : component_types()) {
-        storages_.emplace(type.id, type.make_storage());
+World::World(ComponentTypes types)
+    : types_(types != nullptr ? std::move(types) : builtin_component_types()) {
+    for (const ComponentType& type : *types_) storages_.emplace(type.id, type.make_storage());
+}
+
+const ComponentType* World::find_component_type(const std::string& name) const {
+    for (const ComponentType& type : *types_) {
+        if (type.layout.name == name) return &type;
     }
+    return nullptr;
+}
+
+std::vector<std::string> World::component_names() const {
+    std::vector<std::string> names;
+    for (const ComponentType& type : *types_) names.push_back(type.layout.name);
+    return names;
+}
+
+std::vector<Entity> World::with(const ComponentType& type) const {
+    return handles(storages_.at(type.id)->owners());
+}
+
+std::vector<Entity> World::handles(const std::vector<uint32_t>& indices) const {
+    std::vector<Entity> found;
+    found.reserve(indices.size());
+    for (const uint32_t index : indices) found.push_back({index, slots_[index].generation});
+    return found;
 }
 
 Result<Entity> World::create(const std::string& name) {

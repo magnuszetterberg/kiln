@@ -1,0 +1,227 @@
+/*
+ * The interface between Kiln and extensions: native libraries that add components, Lua functions,
+ * and events to a game. docs/extensions.md explains it.
+ *
+ * EXPERIMENTAL: this may still change with every release of Kiln. Kiln notices when an extension
+ * was built for another version of it, and says so.
+ *
+ * This file is all that an extension needs. It is plain C, so that any language can use it.
+ *
+ * Rules for everything below:
+ *   - What an extension gets from Kiln is only valid until the function it was called with returns.
+ *     Kiln copies what it gets from an extension, so that can be freed right after the call.
+ *   - Everything that needs a kiln_context works on the thread of the game, during a call from
+ * Kiln. Other threads use post().
+ *   - Exceptions and panics must not leave the extension. Catch them, and call fail().
+ *   - Texts are UTF-8 and end with a zero, except for the text in a kiln_value, which has a size.
+ */
+#ifndef KILN_EXTENSION_H
+#define KILN_EXTENSION_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Values: what goes between Kiln, Lua, and extensions. */
+
+/* Refers to an entity. Stays safe to use after the entity is destroyed. */
+typedef struct kiln_entity {
+    uint32_t index;
+    uint32_t generation;
+} kiln_entity;
+
+enum kiln_value_type {
+    KILN_NOTHING = 0, /* nil in Lua */
+    KILN_TRUTH = 1,   /* truth: 0 or 1 */
+    KILN_NUMBER = 2,  /* number */
+    KILN_TEXT = 3,    /* text, with count bytes. Can be any data, also with zeros */
+    KILN_VECTOR = 4,  /* vector: a vec3 in Lua */
+    KILN_ENTITY = 5,  /* entity */
+    KILN_LIST = 6,    /* items, with count values */
+    KILN_TABLE = 7    /* entries, with count names and values */
+};
+
+typedef struct kiln_value {
+    int32_t type; /* kiln_value_type */
+    uint32_t count;
+    union {
+        int32_t truth;
+        double number;
+        const char* text;
+        float vector[3];
+        kiln_entity entity;
+        const struct kiln_value* items;
+        const struct kiln_entry* entries;
+    } as;
+} kiln_value;
+
+typedef struct kiln_entry {
+    const char* name;
+    kiln_value value;
+} kiln_entry;
+
+/* What an extension consists of. */
+
+typedef struct kiln_setup kiln_setup;     /* only valid inside kiln_extension_main */
+typedef struct kiln_context kiln_context; /* only valid inside the functions that get one */
+typedef struct kiln_inbox kiln_inbox;     /* valid on every thread, until stop() returns */
+
+/*
+ * State is what start() returned. All of them are called on the thread of the game, never two at
+ * the same time. Each may be null.
+ */
+typedef struct kiln_description {
+    const char* name;    /* small letters, digits, and _. The table of its functions in Lua */
+    const char* version; /* for people, such as "1.2.0" */
+    const char* doc;     /* what it is for, in one sentence */
+
+    /* A game begins, at tick 0. Also after a restart, so keep everything in the state, and nothing
+       in static variables: a program can run several games. */
+    void* (*start)(kiln_context* context);
+    /* The game has ended, or starts again. Threads must have ended when this returns. Always called
+       after start(), even if that failed. */
+    void (*stop)(void* state);
+    /* A scene was loaded, also the first one. All entities from before are gone. */
+    void (*scene)(void* state, kiln_context* context);
+    /* Something that was passed to post(), in the same order, at the start of the next tick. */
+    void (*receive)(void* state, kiln_context* context, uint32_t kind, const void* data,
+                    size_t size);
+} kiln_description;
+
+enum kiln_field_type {
+    KILN_FIELD_TRUTH = 0,  /* true or false */
+    KILN_FIELD_NUMBER = 1, /* a number with about 7 digits */
+    KILN_FIELD_WHOLE = 2,  /* a whole number */
+    KILN_FIELD_VECTOR = 3, /* [x, y, z] */
+    KILN_FIELD_TEXT = 4,   /* a text */
+    KILN_FIELD_CHOICE = 5  /* one of the options */
+};
+
+typedef struct kiln_field {
+    const char* name;
+    int32_t type; /* kiln_field_type */
+    const char* doc;
+    kiln_value initial; /* KILN_NOTHING for false, 0, [0, 0, 0], "", or the first option */
+    double min;         /* no limits if min and max are both 0 */
+    double max;
+    const char* const* options;
+    uint32_t option_count;
+} kiln_field;
+
+/* Kiln stores the components, loads and saves them with scenes, and checks them. */
+typedef struct kiln_component {
+    const char* name; /* the name of the extension, or that with _ and more behind it */
+    const char* doc;
+    const kiln_field* fields;
+    uint32_t field_count;
+} kiln_component;
+
+/* When a step runs. The order within a tick is the order here. */
+enum kiln_place {
+    KILN_START_OF_TICK = 0,   /* after everything from post() was received */
+    KILN_AFTER_SCRIPTS = 1,   /* after update() of all scripts */
+    KILN_AFTER_ANIMATION = 2, /* bones have moved, physics has not */
+    KILN_AFTER_PHYSICS = 3
+};
+
+typedef struct kiln_time {
+    uint64_t tick;
+    double seconds; /* since the game began. Less than the ticks took if it ran in slow motion */
+    double dt;      /* of this tick. 0 while the game stands still */
+    uint32_t seed;  /* for random numbers. The same seed must give the same game */
+} kiln_time;
+
+/* A Lua function. Returns its result with answer(), and mistakes with fail(). */
+typedef void (*kiln_function)(void* state, kiln_context* context, const kiln_value* arguments,
+                              uint32_t count);
+typedef void (*kiln_step)(void* state, kiln_context* context);
+
+/* What every extension needs. */
+
+#define KILN_CORE "core.draft/1"
+
+typedef struct kiln_core {
+    /* Inside kiln_extension_main. Kiln reports what is wrong with any of it. */
+
+    void (*describe)(kiln_setup* setup, const kiln_description* description);
+    void (*add_component)(kiln_setup* setup, const kiln_component* component);
+    /* A value that games can set next to the extension in project.json. */
+    void (*add_setting)(kiln_setup* setup, const kiln_field* field);
+    /* In Lua, name is in a table with the name of the extension. Usage shows how to call it, such
+       as "face.speak(entity, text)". */
+    void (*add_function)(kiln_setup* setup, const char* name, const char* usage, const char* doc,
+                         kiln_function function);
+    /* Scripts get it with a function named on_ and this name, which begins like the name of a
+       component. Usage shows what it gets, such as "{socket, text}". */
+    void (*add_event)(kiln_setup* setup, const char* name, const char* usage, const char* doc);
+    /* Steps of several extensions at one place run in the order of project.json. */
+    void (*add_step)(kiln_setup* setup, int32_t place, kiln_step step);
+
+    /* Inside the functions that get a context. */
+
+    void (*time)(kiln_context* context, kiln_time* time);
+    /* Returns 0 if there is no such setting. */
+    int32_t (*setting)(kiln_context* context, const char* name, kiln_value* value);
+    /* For post(). Get it in start(), and give it to your threads. */
+    kiln_inbox* (*inbox)(kiln_context* context);
+    /* For whoever makes the game. */
+    void (*log)(kiln_context* context, const char* text);
+    /* Reports what went wrong, and how to fix it. In a Lua function, the script gets the error.
+       Everywhere else, it stops the game, and the extension is not called again. */
+    void (*fail)(kiln_context* context, const char* message, const char* hint);
+    /* Sets the result of a Lua function. */
+    void (*answer)(kiln_context* context, const kiln_value* value);
+    /* Calls on_<event>(value) in the script of this entity, or in all scripts if entity is null.
+       Not at once, but when all extensions are done with this place in the tick. */
+    void (*send)(kiln_context* context, const kiln_entity* entity, const char* event,
+                 const kiln_value* value);
+
+    /* Returns 0 if there is no entity with this name. */
+    int32_t (*find)(kiln_context* context, const char* name, kiln_entity* entity);
+    /* Null if the entity is gone. */
+    const char* (*name)(kiln_context* context, kiln_entity entity);
+    /* All entities that have a component, which can be one of Kiln's too. */
+    void (*entities_with)(kiln_context* context, const char* component,
+                          const kiln_entity** entities, uint32_t* count);
+    /* Any field of any component, by the names in `kiln schema`. Returns 0 if the entity is gone or
+       has no such component. A name that does not exist and a value that does not fit are mistakes
+       and fail, as with fail(). */
+    int32_t (*read)(kiln_context* context, kiln_entity entity, const char* component,
+                    const char* field, kiln_value* value);
+    int32_t (*write)(kiln_context* context, kiln_entity entity, const char* component,
+                     const char* field, const kiln_value* value);
+
+    /* On every thread. */
+
+    /* Hands over a copy of any data, which receive() gets at the start of the next tick. The
+       meaning of kind is up to you. Returns 0 if more than 64 MB are waiting, because the game
+       stands still. */
+    int32_t (*post)(kiln_inbox* inbox, uint32_t kind, const void* data, size_t size);
+} kiln_core;
+
+/*
+ * Returns a group of functions, such as the kiln_core for KILN_CORE, or null if this Kiln does not
+ * have it. The result stays valid, so it can be kept in a static variable.
+ */
+typedef const void* (*kiln_get)(kiln_setup* setup, const char* group);
+
+#if defined(_WIN32)
+#define KILN_EXPORT __declspec(dllexport)
+#else
+#define KILN_EXPORT __attribute__((visibility("default")))
+#endif
+
+/*
+ * The one function that an extension must have. It says what the extension consists of, and does
+ * nothing else, because Kiln also calls it to check a project. That can be more than once.
+ */
+KILN_EXPORT void kiln_extension_main(kiln_setup* setup, kiln_get get);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

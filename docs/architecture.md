@@ -18,13 +18,15 @@ All three link the static library `kiln`. Code in a folder may use the folders a
 
 `Simulation::step` advances a game by one fixed tick, in this order:
 
-1. Actions from the project settings find out whether they are down
+1. Actions from the project settings find out whether they are down. Extensions get what their threads have sent
 2. New scripts run `start`, then all scripts run `update`, in the order of their entities
 3. The UI reacts to the mouse, keys, and gamepads, and calls `on_click`, `on_change`, `on_submit`, and `on_select`
 4. Animations move bones, and call `on_animation_event` and `on_animation_end`
 5. Physics moves bodies, and calls `on_collision`
 6. Particles and sounds follow
 7. Input changes are forgotten, and a requested scene is loaded
+
+Extensions can run code at the start, and after steps 3, 4, and 5. What they send to scripts is delivered right after that.
 
 Nothing here reads a clock or an unseeded random number, so the same input gives the same game. This is what tests and replays depend on.
 
@@ -62,6 +64,10 @@ The window loop runs ticks at the fixed rate and draws as often as the display w
 
 [rendering-research.md](rendering-research.md) says why each technique was chosen, and what it costs.
 
+## Extensions
+
+Projects can bring native libraries, see [extensions.md](extensions.md). `load_project` loads them, and `ProjectSettings::component_types` has their components after Kiln's own. A `World` knows the component types it was made with, so use `World::component_types` and `World::find_component_type` wherever there is a world. The free functions of the same name only know Kiln's own.
+
 ## ROS 2
 
 `src/kiln/ros` is optional. `node.cpp` and `messages.cpp` are only built with `KILN_ENABLE_ROS2`; otherwise `node_missing.cpp` takes their place, so the rest of the code needs no `#if`.
@@ -82,6 +88,7 @@ The window loop runs ticks at the fixed rate and draws as often as the display w
 | A Lua function | `sim/scripts.cpp`, in the list next to the others. Its text is the documentation |
 | A command | `cli/cli.cpp`, and `runtime/session.cpp` if a running game should have it too |
 | A shader | `render/shaders`, the list in `CMakeLists.txt`, and `render/shaders.h` |
+| Something for extensions | `include/kiln/extension.h`, `scene/running_extensions.cpp`, and [extensions.md](extensions.md) |
 | A file format | A `StructType`, `kiln validate`, `kiln format`, and `kiln schema` in `cli/cli.cpp`, and `kiln export` |
 
 Then run `scripts/reference.py`, which updates [reference.md](reference.md).

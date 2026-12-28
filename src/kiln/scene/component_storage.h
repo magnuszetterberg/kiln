@@ -14,6 +14,7 @@ public:
     virtual void* add(uint32_t entity) = 0;
     virtual void* get(uint32_t entity) = 0;
     virtual void remove(uint32_t entity) = 0;
+    virtual const std::vector<uint32_t>& owners() const = 0;
 };
 
 template <typename T>
@@ -44,7 +45,7 @@ public:
         slots_[entity] = kEmpty;
     }
 
-    const std::vector<uint32_t>& owners() const { return owners_; }
+    const std::vector<uint32_t>& owners() const override { return owners_; }
 
 private:
     static constexpr uint32_t kEmpty = std::numeric_limits<uint32_t>::max();

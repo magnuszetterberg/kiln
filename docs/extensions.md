@@ -1,0 +1,205 @@
+# Extensions
+
+An extension is a native library that adds something to Kiln: components, Lua functions, events, and code that runs in every tick. It can be written in C, C++, Rust, or anything else that can make a library with C functions. Typical ones connect a game to a network, move faces and bodies, or bring in a library that already exists.
+
+**This is experimental.** The interface may change with every release of Kiln until the first real extensions have shown what is missing. What exists today is the *core*, which every extension needs. [Later groups](#later-groups) lists what comes next.
+
+* [Use an extension](#use-an-extension) is for people who make games
+* [Write an extension](#write-an-extension) is for people who add something to Kiln
+* [Why it is like this](#why-it-is-like-this) is for people who change the interface
+
+## Use an extension
+
+Copy the folder of the extension into the project, and list its `.extension.json` file in `project.json`, with its settings:
+
+```json
+{
+    "name": "My game",
+    "main_scene": "main.scene.json",
+    "extensions": {
+        "extensions/meter/meter.extension.json": {"scale": 3.28}
+    }
+}
+```
+
+From then on, its components work in scenes and prefabs, its functions are in a Lua table with its name, and its events call functions in scripts:
+
+```json
+"balloon": {"transform": {}, "meter": {"goal": 20}, "script": {"source": "balloon.lua"}}
+```
+
+```lua
+function on_meter_reached(height)
+    log("up there", height, meter.count())
+end
+```
+
+* `kiln schema` in the project folder also lists the settings, components, functions, and events of its extensions, under `extensions`
+* `kiln validate` checks them like everything else. `kiln test`, `kiln run`, and `kiln send` work as usual
+* `kiln export` packs the library for the system of the player. An extension that only has a library for Linux cannot go into a game for Windows
+* **Only use extensions you trust.** They are programs, not scripts: they can do everything on your computer that you can. Their code already runs when a project is loaded, also by `kiln validate`. A mistake in one can crash the game, which Kiln cannot prevent
+* Changed libraries are loaded when Kiln starts again, not while it runs
+
+## Write an extension
+
+All you need is [include/kiln/extension.h](../include/kiln/extension.h). Nothing is linked: Kiln passes its functions to the extension.
+
+Two small examples are also the tests of the interface:
+
+* [meter.c](../tests/extensions/meter.c) tells a script when its entity gets above a height. It shows components, settings, steps, and events
+* [echo.cpp](../tests/extensions/echo.cpp) repeats what it hears from a thread of its own. It shows how anything that waits, such as a network connection, talks to a game
+
+### Build it
+
+```
+cc -shared -fPIC -Iinclude meter.c -o meter.so
+cl /LD /Iinclude meter.c
+```
+
+Then write where the libraries are into `meter.extension.json`. The paths start in the folder of that file, so the folder can be copied into any project:
+
+```json
+{"linux_x64": "meter.so", "windows_x64": "meter.dll"}
+```
+
+Link other libraries into yours, because `kiln export` only copies this one file. Keep the source code and build folders out of the project of the game.
+
+### Say what it consists of
+
+Kiln calls the one function that every extension has:
+
+```c
+#include <kiln/extension.h>
+
+static const kiln_core* kiln;
+
+void kiln_extension_main(kiln_setup* setup, kiln_get get) {
+    kiln = get(setup, KILN_CORE);
+    if (kiln == NULL) return; /* Kiln says that the versions do not fit. */
+    kiln->describe(setup, &description);
+    kiln->add_component(setup, &component);
+    kiln->add_function(setup, "count", "meter.count() -> number", "How many goals have been reached", count);
+    kiln->add_event(setup, "meter_reached", "height", "The entity has just reached its goal");
+    kiln->add_step(setup, KILN_AFTER_PHYSICS, measure);
+}
+```
+
+It only describes, and starts nothing, because Kiln also calls it to check a project. Everything needs a `doc`, since that is what people and agents find in `kiln schema`.
+
+Names keep extensions apart. An extension named `face` has the Lua table `face`, and its components and events are named `face`, or `face_` and more. A name that scripts already use, such as `world`, is refused.
+
+### What the core has
+
+| Part | What it does |
+|---|---|
+| Description | `describe`, `add_component`, `add_setting`, `add_function`, `add_event`, `add_step` |
+| Life | `start`, `scene`, `receive`, and `stop`, which are part of the description |
+| Time | `time`: tick, seconds, length of the tick, and the seed |
+| Messages for people | `log`, and `fail` with what is wrong and how to fix it |
+| Lua | `answer` returns the result of a function, `send` calls `on_...` in scripts |
+| Entities | `find`, `name`, `entities_with`, and `read` and `write` for any field of any component, also Kiln's own |
+| Other threads | `inbox` and `post` |
+
+`read` and `write` use the names from `kiln schema`, and check values as scenes do. They are made for a few values per tick, not for every bone of a crowd.
+
+### The life of a game
+
+1. `start` is called in the first tick, and returns the state of the extension. Every later call gets it
+2. `scene` is called after every scene has been loaded, also the first one. All entities from before are gone, but connections and other state stay
+3. `stop` is called when the game ends or starts again. After a restart, `start` begins with a new state at tick 0
+
+Keep everything in the state, and nothing in static variables, except for the pointer that `get` returned. One program can run many games: `kiln test` starts a new one for each test.
+
+### The order of a tick
+
+| Place | What has happened |
+|---|---|
+| | `receive` gets everything that threads have posted since the last tick |
+| `KILN_START_OF_TICK` | |
+| `KILN_AFTER_SCRIPTS` | `update` of all scripts, and clicks on the UI |
+| `KILN_AFTER_ANIMATION` | Bones have moved |
+| `KILN_AFTER_PHYSICS` | Bodies have moved, and scripts know about collisions |
+
+If several extensions have a step at the same place, they run in the order of `project.json`.
+
+Events reach scripts after the last extension is done with a place, but not at the start of a tick, when new scripts have not started yet. Those wait until `KILN_AFTER_SCRIPTS`. So Kiln never calls an extension while that is still busy with another call. In Rust, a `&mut` to the state is safe for this reason.
+
+### Threads
+
+Everything that has a `kiln_context` belongs to the thread of the game, and works only until the function that got it returns. Kiln notices most mistakes with this, does nothing, and says so.
+
+Other threads have one function, `post`. It copies any bytes into the inbox of the extension, and never waits for the game:
+
+```
+thread:  data arrives  →  post(inbox, kind, data, size)
+game:    next tick     →  receive(state, context, kind, data, size)  →  send(...) to scripts
+```
+
+An inbox can hold 64 MB. `post` returns 0 if it is full, which only happens if the game stands still for a long time. All threads must have ended when `stop` returns.
+
+### Mistakes
+
+* `fail` in a Lua function gives the script an error, with its file and line
+* `fail` anywhere else stops the game, like an error in a script. The extension is not called again, except for `stop`
+* Misspelled names and values that do not fit do the same as `fail`. An entity that is gone, or that does not have the component, is no mistake: `read` and `write` return 0
+
+Exceptions and panics must not leave the extension. In C++, catch them in every function that Kiln calls. In Rust, use `catch_unwind`, and keep the default `panic = "unwind"`:
+
+```rust
+extern "C" fn step(state: *mut c_void, context: *mut kiln_context) {
+    if let Err(panic) = catch_unwind(AssertUnwindSafe(|| run(state, context))) {
+        fail(context, &message_of(panic));
+    }
+}
+```
+
+### The same input must give the same game
+
+Tests of games depend on this. Take the time and the seed from `time`, and never from a clock. Work on threads is fine if the step waits for its result.
+
+What comes from outside, such as a network, cannot be the same every time. Because it only enters through the inbox, always at the start of a tick, a later version of Kiln can record it and play it again.
+
+## Later groups
+
+The core must stay small enough for every extension to need it. The rest comes in groups that an extension asks for by name, such as `get(setup, "pose/1")`. None of these exist yet, and the order depends on the first users: Grim, which animates faces, and Exstatik, which gives bodies muscles and balance.
+
+| Group | What for | What Kiln itself still lacks |
+|---|---|---|
+| `world` | Create and remove entities, and read and write many values at once | |
+| `pose` | Read and set all bones of an entity, and blend shapes | Blend shapes, and bones that code can set |
+| `physics` | Bodies, joints, forces, contacts, rays, and overlaps | Joints with three axes, limits and friction that change, the impulse of lasting contacts, and layers |
+| `sound` | Read the samples that play, and play generated ones | Samples a moment before they are heard, for lips |
+| `follow` | Move an entity smoothly along places with times from outside | |
+| `draw` | Points, lines, meshes, and images that change all the time | |
+| `view` | The picture of a camera | |
+
+For a character that uses both, a tick would be: animation, then Grim moves the head and the neck, then Exstatik turns that pose into the goals of the muscles, then physics, then Grim moves the eyes, the jaw, and the face.
+
+Also open:
+
+* **Games that cannot wait.** An extension with a live connection should be able to say that the game must not be paused or slowed down
+* **Recording** everything that comes through inboxes
+* **A Rust crate** around extension.h, so that extensions in Rust need no `unsafe`
+
+A new function must be useful for at least two quite different extensions. Nothing in the interface is about faces, robots, or networks. Extensions add to Kiln, but do not replace its renderer or physics.
+
+## Why it is like this
+
+| Decision | Reason |
+|---|---|
+| A C interface | Every language can call it, and it does not depend on the compiler. A C++ interface would not even work between two compilers ([Our Machinery](https://ruby0x1.github.io/machinery_blog_archive/post/creating-cross-language-apis)) |
+| Groups that are found by name | [CLAP](https://github.com/free-audio/clap) does this for audio plugins, in both directions. Godot changed from one struct of functions [to looking them up by name](https://github.com/godotengine/godot-docs/pull/7378/files) |
+| The version is part of the name, and a version never changes | `core/2` can exist next to `core/1`, so old extensions keep working. [Our Machinery](https://ruby0x1.github.io/machinery_blog_archive/post/api-versioning) also gives each interface its own version, and only accepts an exact match while it is unstable. So it is `core.draft/1` for now, and every change makes that number higher |
+| Handles and copies, no pointers into Kiln | Kiln can move its data at any time, and an extension cannot break it by accident |
+| No state in static variables | Restarts, tests, and several games in one program just work |
+| One inbox, emptied at the start of a tick | Data from outside enters [in one place](https://root-11.github.io/intro-book/trunk/35_boundary_is_the_queue.html), so a run can be repeated. CLAP also marks each function with the thread it is for |
+| Events wait until the extension is done | Otherwise a script could call the extension again while it is still busy |
+| Panics are caught in the extension | [Unwinding through a C function](https://rust-lang.github.io/rfcs/2945-c-unwind-abi.html) ends the program |
+| Libraries are never unloaded | A thread or a thread-local variable may still need the code. [Loading changed code into a running game](https://ruby0x1.github.io/machinery_blog_archive/post/dll-hot-reloading-in-theory-and-practice) only works if data keeps its layout, and starting again is quick |
+| Not compatible with GDExtension | That is an interface to Godot's own classes. Kiln would have to imitate Godot |
+
+### Where the code is
+
+`scene/extensions.cpp` loads libraries and checks what they describe. `Extensions` belongs to `ProjectSettings`, and never to the program, so that one project does not see the extensions of another. `scene/running_extensions.cpp` has the state of one game, and `Simulation` owns it. Values are converted in `scene/extension_values.cpp`, and for Lua in `sim/scripts.cpp`.
+
+To change the interface: change `extension.h`, make the number in `KILN_CORE` higher, and add a test to `tests/extension_test.cpp`. Once a version has no `draft` in its name, it must not change any more, only get a successor.

@@ -32,6 +32,8 @@ struct Host {
     ParticleSystem* particles = nullptr;
     Audio* audio = nullptr;
     const Input* input = nullptr;
+    const Extensions* extensions = nullptr;
+    RunningExtensions* running_extensions = nullptr;  // null without a game
     std::filesystem::path root;
     std::optional<SceneLoader> loader;
     std::string next_scene;
@@ -150,7 +152,8 @@ Json to_json(lua_State* lua, int index, int depth = 0) {
             if (lua_isinteger(lua, index)) return lua_tointeger(lua, index);
             return lua_tonumber(lua, index);
         case LUA_TSTRING:
-            return lua_tostring(lua, index);
+            // It could be data from a network, and JSON cannot have that.
+            return clean_utf8(lua_tostring(lua, index));
         case LUA_TTABLE:
             break;
         default:
@@ -190,10 +193,11 @@ void set_field(lua_State* lua, const ComponentType& type, void* component, const
 }
 
 const ComponentType& check_component(lua_State* lua, const std::string& name) {
-    const ComponentType* type = find_component_type(name);
+    const World& world = *host(lua).world;
+    const ComponentType* type = world.find_component_type(name);
     if (type == nullptr) {
-        fail(lua,
-             "there is no component \"" + name + "\" (" + suggest(name, component_names()) + ")");
+        fail(lua, "there is no component \"" + name + "\" (" +
+                      suggest(name, world.component_names()) + ")");
     }
     return *type;
 }
@@ -206,6 +210,134 @@ void add_component(lua_State* lua, Entity entity, const std::string& name, const
     void* component = host(lua).world->add(type, entity);
     for (const auto& item : fields.items())
         set_field(lua, type, component, item.key(), item.value());
+}
+
+// Values for extensions. Unlike JSON, they can hold entities and any data.
+
+kiln_value to_value(lua_State* lua, int index, ValueStore& store, int depth = 0) {
+    index = lua_absindex(lua, index);
+    if (depth > kMaxDepth) fail(lua, "this table is nested too deeply");
+    kiln_value value{};
+    if (const glm::vec3* vector = to_vec3(lua, index)) {
+        value.type = KILN_VECTOR;
+        for (int i = 0; i < 3; ++i) value.as.vector[i] = (*vector)[i];
+        return value;
+    }
+    if (const void* userdata = luaL_testudata(lua, index, kEntityType)) {
+        const Entity entity = *static_cast<const Entity*>(userdata);
+        value.type = KILN_ENTITY;
+        value.as.entity = {entity.index, entity.generation};
+        return value;
+    }
+    switch (lua_type(lua, index)) {
+        case LUA_TNONE:
+        case LUA_TNIL:
+            return value;
+        case LUA_TBOOLEAN:
+            value.type = KILN_TRUTH;
+            value.as.truth = lua_toboolean(lua, index);
+            return value;
+        case LUA_TNUMBER:
+            value.type = KILN_NUMBER;
+            value.as.number = lua_tonumber(lua, index);
+            return value;
+        case LUA_TSTRING: {
+            size_t size = 0;
+            const char* text = lua_tolstring(lua, index, &size);
+            return store.text({text, size});
+        }
+        case LUA_TTABLE:
+            break;
+        default:
+            fail(lua,
+                 std::string("cannot pass a ") + luaL_typename(lua, index) + " to an extension");
+    }
+    if (const lua_Unsigned length = lua_rawlen(lua, index); length > 0) {
+        kiln_value* items = store.items(length);
+        for (lua_Unsigned i = 0; i < length; ++i) {
+            lua_rawgeti(lua, index, static_cast<lua_Integer>(i) + 1);
+            items[i] = to_value(lua, -1, store, depth + 1);
+            lua_pop(lua, 1);
+        }
+        value.type = KILN_LIST;
+        value.count = static_cast<uint32_t>(length);
+        value.as.items = items;
+        return value;
+    }
+    // Sorted, because the order in Lua could be another one in the next run.
+    std::map<std::string, kiln_value> sorted;
+    for (lua_pushnil(lua); lua_next(lua, index) != 0; lua_pop(lua, 1)) {
+        if (lua_type(lua, -2) != LUA_TSTRING) fail(lua, "table keys must be strings here");
+        sorted[lua_tostring(lua, -2)] = to_value(lua, -1, store, depth + 1);
+    }
+    kiln_entry* entries = store.entries(sorted.size());
+    value.type = KILN_TABLE;
+    value.count = static_cast<uint32_t>(sorted.size());
+    value.as.entries = entries;
+    for (const auto& [key, item] : sorted) *entries++ = {store.text(key).as.text, item};
+    return value;
+}
+
+void push_value(lua_State* lua, const kiln_value& value) {
+    luaL_checkstack(lua, 4, "a value of an extension is nested too deeply");
+    switch (value.type) {
+        case KILN_TRUTH:
+            lua_pushboolean(lua, value.as.truth != 0 ? 1 : 0);
+            break;
+        case KILN_NUMBER:
+            // Whole numbers look and work like those that scripts write themselves.
+            if (constexpr double kExactIntegers = 9007199254740992.0;
+                std::abs(value.as.number) <= kExactIntegers &&
+                std::trunc(value.as.number) == value.as.number) {
+                lua_pushinteger(lua, static_cast<lua_Integer>(value.as.number));
+            } else {
+                lua_pushnumber(lua, value.as.number);
+            }
+            break;
+        case KILN_TEXT:
+            lua_pushlstring(lua, value.as.text, value.count);
+            break;
+        case KILN_VECTOR:
+            push_vec3(lua, {value.as.vector[0], value.as.vector[1], value.as.vector[2]});
+            break;
+        case KILN_ENTITY:
+            push_entity(lua, {value.as.entity.index, value.as.entity.generation});
+            break;
+        case KILN_LIST:
+            lua_createtable(lua, static_cast<int>(value.count), 0);
+            for (uint32_t i = 0; i < value.count; ++i) {
+                push_value(lua, value.as.items[i]);
+                lua_rawseti(lua, -2, static_cast<lua_Integer>(i) + 1);
+            }
+            break;
+        case KILN_TABLE:
+            lua_createtable(lua, 0, static_cast<int>(value.count));
+            for (uint32_t i = 0; i < value.count; ++i) {
+                push_value(lua, value.as.entries[i].value);
+                lua_setfield(lua, -2, value.as.entries[i].name);
+            }
+            break;
+        default:
+            lua_pushnil(lua);
+    }
+}
+
+// The function of an extension that its upvalues stand for.
+int call_extension(lua_State* lua) {
+    const auto extension = static_cast<size_t>(lua_tointeger(lua, lua_upvalueindex(1)));
+    const auto function = static_cast<size_t>(lua_tointeger(lua, lua_upvalueindex(2)));
+    RunningExtensions* running = host(lua).running_extensions;
+    if (running == nullptr) fail(lua, "extensions only work in a game");
+    ValueStore store;
+    std::vector<kiln_value> arguments;
+    for (int i = 1; i <= lua_gettop(lua); ++i) arguments.push_back(to_value(lua, i, store));
+    const Result<kiln_value> answer = running->call(extension, function, arguments);
+    if (!answer.ok()) {
+        const Error& error = answer.error();
+        fail(lua, error.message + (error.hint.empty() ? "" : " (" + error.hint + ")"));
+    }
+    push_value(lua, answer.value());
+    return 1;
 }
 
 // Entity methods.
@@ -496,9 +628,9 @@ int entity_index(lua_State* lua) {
             return 1;
         }
     }
-    const ComponentType* type = find_component_type(key);
+    const ComponentType* type = world.find_component_type(key);
     if (type == nullptr) {
-        const std::vector<std::string> components = component_names();
+        const std::vector<std::string> components = world.component_names();
         names.insert(names.end(), components.begin(), components.end());
         fail(lua, "entities have no \"" + key + "\" (" + suggest(key, names) + ")");
     }
@@ -1006,7 +1138,7 @@ int write_log(lua_State* lua) {
         line += (i > 1 ? " " : "") + std::string(text, size);
         lua_pop(lua, 1);
     }
-    host(lua).log.push_back(std::move(line));
+    host(lua).log.push_back(clean_utf8(line));
     return 0;
 }
 
@@ -1143,6 +1275,19 @@ int open_libraries(lua_State* lua) {
     register_library(lua, "audio", kAudioFunctions);
     register_library(lua, "ros", kRosFunctions);
     register_library(lua, "saved", kSavedFunctions);
+    if (const Extensions* extensions = host(lua).extensions) {
+        for (size_t i = 0; i < extensions->all().size(); ++i) {
+            const Extension& extension = extensions->all()[i];
+            lua_newtable(lua);
+            for (size_t k = 0; k < extension.functions.size(); ++k) {
+                lua_pushinteger(lua, static_cast<lua_Integer>(i));
+                lua_pushinteger(lua, static_cast<lua_Integer>(k));
+                lua_pushcclosure(lua, call_extension, 2);
+                lua_setfield(lua, -2, extension.functions[k].name.c_str());
+            }
+            lua_setglobal(lua, extension.name.c_str());
+        }
+    }
     lua_pushcfunction(lua, write_log);
     lua_setglobal(lua, "log");
     lua_newtable(lua);
@@ -1298,7 +1443,8 @@ void Scripts::Impl::stop_removed() {
 }
 
 Scripts::Scripts(World& world, Physics& physics, Animations& animations, ParticleSystem& particles,
-                 Audio& audio, const Input& input, std::filesystem::path root, uint32_t seed)
+                 Audio& audio, const Input& input, RunningExtensions& extensions,
+                 std::filesystem::path root, uint32_t seed)
     : impl_(std::make_unique<Impl>()) {
     impl_->host.world = &world;
     impl_->host.physics = &physics;
@@ -1306,6 +1452,8 @@ Scripts::Scripts(World& world, Physics& physics, Animations& animations, Particl
     impl_->host.particles = &particles;
     impl_->host.audio = &audio;
     impl_->host.input = &input;
+    impl_->host.extensions = extensions.extensions();
+    impl_->host.running_extensions = &extensions;
     impl_->host.root = root;
     impl_->host.loader.emplace(root);
     impl_->root = std::move(root);
@@ -1377,6 +1525,23 @@ void Scripts::collide(const Contact& contact, Errors& errors) {
         push_vec3(impl_->lua, contact.point);
         lua_pushnumber(impl_->lua, static_cast<lua_Number>(contact.speed));
         impl_->call(self, "on_collision", 3, errors);
+    }
+}
+
+void Scripts::send(const ExtensionEvents& events, Errors& errors) {
+    if (events.events.empty()) return;
+    const std::vector<Entity> entities = impl_->host.world->entities();
+    const auto call = [&](Entity entity, const ExtensionEvent& event) {
+        if (!impl_->host.environments.contains(pack(entity))) return;
+        push_value(impl_->lua, event.value);
+        impl_->call(entity, event.function.c_str(), 1, errors);
+    };
+    for (const ExtensionEvent& event : events.events) {
+        if (!event.everyone) {
+            call(event.entity, event);
+            continue;
+        }
+        for (const Entity entity : entities) call(entity, event);
     }
 }
 
@@ -1543,12 +1708,14 @@ void check_script(const std::filesystem::path& root, const std::string& path, Er
 }
 
 std::vector<std::string> find_tests(const std::filesystem::path& root, const std::string& path,
-                                    Errors& errors) {
+                                    Errors& errors,
+                                    const std::shared_ptr<const Extensions>& extensions) {
     std::vector<std::string> names;
     lua_State* lua = lua_newstate(allocate, nullptr, 1);
     if (lua == nullptr) throw std::bad_alloc();
     // The file only defines functions, so it runs here without a game.
     Host none;
+    none.extensions = extensions.get();
     *static_cast<Host**>(lua_getextraspace(lua)) = &none;
     lua_pushcfunction(lua, open_libraries);
     if (lua_pcall(lua, 0, 0, 0) == LUA_OK && load_chunk(lua, root, path, errors)) {

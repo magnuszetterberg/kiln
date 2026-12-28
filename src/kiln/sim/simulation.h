@@ -9,6 +9,7 @@
 #include "kiln/audio/audio.h"
 #include "kiln/core/result.h"
 #include "kiln/scene/project.h"
+#include "kiln/scene/running_extensions.h"
 #include "kiln/scene/world.h"
 #include "kiln/sim/animations.h"
 #include "kiln/sim/input.h"
@@ -27,8 +28,8 @@ public:
                const ProjectSettings& settings, uint32_t seed, std::string scene = "");
 
     // Advances by one fixed tick: scripts, then clicks, then animations and their events, then
-    // physics and collisions, then particles and audio. A scene that a script asked for is loaded
-    // at the end.
+    // physics and collisions, then particles and audio. Extensions have places in between. A scene
+    // that a script asked for is loaded at the end.
     void step(Errors& errors);
 
     // Begins again at tick 0 with another world, as if the game had just been started.
@@ -55,6 +56,8 @@ private:
 
         std::unique_ptr<World> world;
         std::string scene;
+        // Before everything that calls it, so that it ends after them.
+        RunningExtensions extensions;
         Input input;
         Physics physics;
         Animations animations;
@@ -67,6 +70,7 @@ private:
         std::vector<Animations::Event> first_events;  // of a scene that was just loaded
     };
 
+    void run_extensions(int32_t place, Errors& errors);
     void change_scene(const std::string& path, Errors& errors);
 
     std::filesystem::path root_;

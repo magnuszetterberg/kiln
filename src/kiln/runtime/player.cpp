@@ -70,7 +70,7 @@ int run_player(const std::vector<std::string>& arguments, const fs::path& game,
     };
     const ProjectSettings settings = load_project(game, errors);
     if (!errors.empty()) return finish();
-    auto world = load_scene(game, game / settings.main_scene, errors);
+    auto world = load_scene(game, game / settings.main_scene, errors, settings.component_types());
     if (!errors.empty()) return finish();
 
     Simulation simulation(std::move(world), game, settings, 1);

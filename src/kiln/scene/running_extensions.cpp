@@ -1,0 +1,369 @@
+#include "kiln/scene/running_extensions.h"
+
+#include <algorithm>
+#include <atomic>
+#include <mutex>
+#include <thread>
+#include <utility>
+
+#include "kiln/core/text.h"
+
+struct kiln_inbox {
+    struct Message {
+        uint32_t kind = 0;
+        std::string data;
+    };
+    static constexpr size_t kMaxBytes = size_t{64} << 20;
+
+    std::mutex mutex;
+    std::vector<Message> messages;
+    size_t bytes = 0;
+};
+
+// One extension in one game.
+struct kiln_context {
+    const kiln::Extension* extension = nullptr;
+    kiln::World* world = nullptr;
+    kiln::ExtensionEvents* events = nullptr;
+    std::vector<std::string>* log = nullptr;
+    kiln_time time{};
+    void* state = nullptr;
+    bool failed = false;
+
+    kiln_inbox inbox;
+
+    // Only during a call.
+    std::atomic<bool> active = false;
+    std::atomic<std::thread::id> thread;
+    std::atomic<bool> misused = false;
+    kiln::ValueStore values;
+    kiln::Errors errors;
+    kiln_value answer{};
+};
+
+namespace kiln {
+namespace {
+
+// Using a context at another time or on another thread could break the game in ways that nobody can
+// explain later, so it does nothing, and is reported.
+bool usable(kiln_context* context) {
+    if (context == nullptr) return false;
+    if (context->active && context->thread == std::this_thread::get_id()) return true;
+    context->misused = true;
+    return false;
+}
+
+void add_error(kiln_context& context, std::string message, std::string hint = {}) {
+    context.errors.push_back({std::move(message), std::move(hint)});
+}
+
+std::string text_of(const char* text) {
+    return text != nullptr ? clean_utf8(text) : std::string();
+}
+
+Entity entity_of(kiln_entity entity) {
+    return {entity.index, entity.generation};
+}
+kiln_entity handle_of(Entity entity) {
+    return {entity.index, entity.generation};
+}
+
+void context_time(kiln_context* context, kiln_time* time) {
+    if (usable(context) && time != nullptr) *time = context->time;
+}
+
+int32_t context_setting(kiln_context* context, const char* name, kiln_value* value) {
+    if (!usable(context) || value == nullptr) return 0;
+    const StructType& settings = context->extension->settings;
+    const Field* field = settings.find(text_of(name));
+    if (field == nullptr) {
+        add_error(*context, "there is no setting \"" + text_of(name) + "\"",
+                  suggest(text_of(name), settings.field_names()));
+        return 0;
+    }
+    *value = context->values.from_json(field->write(&context->extension->setting_values),
+                                       field->type == ValueTraits<glm::vec3>::kName);
+    return 1;
+}
+
+kiln_inbox* context_inbox(kiln_context* context) {
+    return usable(context) ? &context->inbox : nullptr;
+}
+
+void context_log(kiln_context* context, const char* text) {
+    if (usable(context)) context->log->push_back(context->extension->name + ": " + text_of(text));
+}
+
+void context_fail(kiln_context* context, const char* message, const char* hint) {
+    if (!usable(context)) return;
+    const std::string text = text_of(message);
+    add_error(*context, text.empty() ? "it failed without a message" : text, text_of(hint));
+}
+
+void context_answer(kiln_context* context, const kiln_value* value) {
+    if (!usable(context) || value == nullptr) return;
+    const std::string problem = context->values.copy(*value, context->answer);
+    if (!problem.empty()) add_error(*context, "the answer " + problem, "change the extension");
+}
+
+void context_send(kiln_context* context, const kiln_entity* entity, const char* event,
+                  const kiln_value* value) {
+    if (!usable(context)) return;
+    const std::string name = text_of(event);
+    std::vector<std::string> names;
+    for (const Extension::Event& known : context->extension->events) names.push_back(known.name);
+    if (std::find(names.begin(), names.end(), name) == names.end()) {
+        add_error(*context, "there is no event \"" + name + "\"", suggest(name, names));
+        return;
+    }
+    ExtensionEvent sent{"on_" + name, entity == nullptr, {}, {}};
+    if (entity != nullptr) sent.entity = entity_of(*entity);
+    if (value != nullptr) {
+        const std::string problem = context->events->values.copy(*value, sent.value);
+        if (!problem.empty()) {
+            add_error(*context, "the event " + name + " " + problem, "change the extension");
+            return;
+        }
+    }
+    context->events->events.push_back(std::move(sent));
+}
+
+int32_t context_find(kiln_context* context, const char* name, kiln_entity* entity) {
+    if (!usable(context) || entity == nullptr) return 0;
+    const Entity found = context->world->find(text_of(name));
+    *entity = handle_of(found);
+    return context->world->alive(found) ? 1 : 0;
+}
+
+const char* context_name(kiln_context* context, kiln_entity entity) {
+    if (!usable(context) || !context->world->alive(entity_of(entity))) return nullptr;
+    return context->values.text(context->world->name(entity_of(entity))).as.text;
+}
+
+const ComponentType* find_type(kiln_context& context, const char* component) {
+    const std::string name = text_of(component);
+    const ComponentType* type = context.world->find_component_type(name);
+    if (type == nullptr) {
+        add_error(context, "there is no component \"" + name + "\"",
+                  suggest(name, context.world->component_names()));
+    }
+    return type;
+}
+
+const Field* find_field(kiln_context& context, const ComponentType& type, const char* field) {
+    const std::string name = text_of(field);
+    const Field* found = type.layout.find(name);
+    if (found == nullptr) {
+        add_error(context, type.layout.name + " has no field \"" + name + "\"",
+                  suggest(name, type.layout.field_names()));
+    }
+    return found;
+}
+
+void context_entities_with(kiln_context* context, const char* component,
+                           const kiln_entity** entities, uint32_t* count) {
+    if (entities == nullptr || count == nullptr) return;
+    *entities = nullptr;
+    *count = 0;
+    if (!usable(context)) return;
+    const ComponentType* type = find_type(*context, component);
+    if (type == nullptr) return;
+    std::vector<kiln_entity>& list = context->values.entities();
+    for (const Entity entity : context->world->with(*type)) list.push_back(handle_of(entity));
+    *entities = list.data();
+    *count = static_cast<uint32_t>(list.size());
+}
+
+int32_t context_read(kiln_context* context, kiln_entity entity, const char* component,
+                     const char* name, kiln_value* value) {
+    if (!usable(context) || value == nullptr) return 0;
+    *value = {};
+    const ComponentType* type = find_type(*context, component);
+    const Field* field = type != nullptr ? find_field(*context, *type, name) : nullptr;
+    if (field == nullptr) return 0;
+    const void* data = context->world->get(*type, entity_of(entity));
+    if (data == nullptr) return 0;
+    *value =
+        context->values.from_json(field->write(data), field->type == ValueTraits<glm::vec3>::kName);
+    return 1;
+}
+
+int32_t context_write(kiln_context* context, kiln_entity entity, const char* component,
+                      const char* name, const kiln_value* value) {
+    if (!usable(context) || value == nullptr) return 0;
+    const ComponentType* type = find_type(*context, component);
+    const Field* field = type != nullptr ? find_field(*context, *type, name) : nullptr;
+    if (field == nullptr) return 0;
+    void* data = context->world->get(*type, entity_of(entity));
+    if (data == nullptr) return 0;
+    kiln_value copy{};
+    Json json;
+    std::string problem = context->values.copy(*value, copy);
+    if (problem.empty()) problem = value_to_json(copy, json);
+    if (problem.empty()) problem = field->read(data, json);
+    if (problem.empty()) return 1;
+    add_error(*context, type->layout.name + "." + field->name + " " + problem, field->doc);
+    return 0;
+}
+
+int32_t inbox_post(kiln_inbox* inbox, uint32_t kind, const void* data, size_t size) {
+    if (inbox == nullptr || (data == nullptr && size > 0)) return 0;
+    kiln_inbox::Message message{kind, {}};
+    if (size > kiln_inbox::kMaxBytes) return 0;
+    if (size > 0) message.data.assign(static_cast<const char*>(data), size);
+    // Empty messages need memory too.
+    const size_t bytes = size + sizeof(message);
+    const std::lock_guard lock(inbox->mutex);
+    if (inbox->bytes + bytes > kiln_inbox::kMaxBytes) return 0;
+    inbox->bytes += bytes;
+    inbox->messages.push_back(std::move(message));
+    return 1;
+}
+
+std::vector<kiln_inbox::Message> take_messages(kiln_inbox& inbox) {
+    const std::lock_guard lock(inbox.mutex);
+    inbox.bytes = 0;
+    return std::exchange(inbox.messages, {});
+}
+
+// Reports what a call outside of a Lua function did wrong. It would go wrong again every tick, so
+// the extension is not called any more.
+void stop_after(kiln_context& context, Errors problems, Errors& errors) {
+    for (Error& problem : problems) {
+        context.failed = true;
+        problem.message =
+            "in the extension \"" + context.extension->name + "\", " + problem.message;
+        errors.push_back(std::move(problem));
+    }
+}
+
+constexpr const char* kMisuse =
+    "a kiln_context was used on another thread, or outside of a call from Kiln";
+constexpr const char* kMisuseHint = "use post() there, and receive() to do the work";
+
+}  // namespace
+
+void add_running_calls(kiln_core& core) {
+    core.time = context_time;
+    core.setting = context_setting;
+    core.inbox = context_inbox;
+    core.log = context_log;
+    core.fail = context_fail;
+    core.answer = context_answer;
+    core.send = context_send;
+    core.find = context_find;
+    core.name = context_name;
+    core.entities_with = context_entities_with;
+    core.read = context_read;
+    core.write = context_write;
+    core.post = inbox_post;
+}
+
+RunningExtensions::RunningExtensions(std::shared_ptr<const Extensions> extensions, World& world,
+                                     uint32_t seed)
+    : extensions_(std::move(extensions)) {
+    if (extensions_ == nullptr) return;
+    for (const Extension& extension : extensions_->all()) {
+        kiln_context& context = *contexts_.emplace_back(std::make_unique<kiln_context>());
+        context.extension = &extension;
+        context.world = &world;
+        context.events = &events_;
+        context.log = &log_;
+        context.time.seed = seed;
+    }
+}
+
+RunningExtensions::~RunningExtensions() {
+    if (!started_) return;
+    for (auto context = contexts_.rbegin(); context != contexts_.rend(); ++context) {
+        const kiln_description& calls = (*context)->extension->calls;
+        if (calls.stop != nullptr) calls.stop((*context)->state);
+    }
+}
+
+// Lets an extension use its context during one call, and collects its errors.
+template <typename Call>
+void RunningExtensions::enter(kiln_context& context, Errors& errors, Call&& call) {
+    context.values.clear();
+    context.answer = {};
+    context.thread = std::this_thread::get_id();
+    context.active = true;
+    call();
+    context.active = false;
+    if (context.misused.exchange(false)) add_error(context, kMisuse, kMisuseHint);
+    for (Error& error : std::exchange(context.errors, {})) errors.push_back(std::move(error));
+}
+
+void RunningExtensions::run_steps(int32_t place, Errors& errors) {
+    for (const auto& context : contexts_) {
+        for (const Extension::Step& step : context->extension->steps) {
+            if (step.place != place || context->failed) continue;
+            Errors problems;
+            enter(*context, problems, [&] { step.run(context->state, context.get()); });
+            stop_after(*context, std::move(problems), errors);
+        }
+    }
+}
+
+void RunningExtensions::begin_tick(uint64_t tick, double seconds, double dt, Errors& errors) {
+    const bool first = !std::exchange(started_, true);
+    const bool new_scene = std::exchange(new_scene_, false);
+    for (const auto& context : contexts_) {
+        context->time.tick = tick;
+        context->time.seconds = seconds;
+        context->time.dt = dt;
+    }
+    const auto run = [&](kiln_context& context, auto&& call) {
+        if (context.failed) return;
+        Errors problems;
+        enter(context, problems, call);
+        stop_after(context, std::move(problems), errors);
+    };
+    for (const auto& context : contexts_) {
+        const kiln_description& calls = context->extension->calls;
+        if (first && calls.start != nullptr) {
+            run(*context, [&] { context->state = calls.start(context.get()); });
+        }
+    }
+    for (const auto& context : contexts_) {
+        const kiln_description& calls = context->extension->calls;
+        if (new_scene && calls.scene != nullptr) {
+            run(*context, [&] { calls.scene(context->state, context.get()); });
+        }
+        for (const kiln_inbox::Message& message : take_messages(context->inbox)) {
+            if (calls.receive == nullptr) continue;
+            run(*context, [&] {
+                calls.receive(context->state, context.get(), message.kind, message.data.data(),
+                              message.data.size());
+            });
+        }
+    }
+    run_steps(KILN_START_OF_TICK, errors);
+}
+
+Result<kiln_value> RunningExtensions::call(size_t extension, size_t function,
+                                           const std::vector<kiln_value>& given) {
+    kiln_context& context = *contexts_[extension];
+    const Extension::Function& found = context.extension->functions[function];
+    if (!started_) return Error{found.name + " only works once the game has started"};
+    if (context.failed) {
+        return Error{"the extension \"" + context.extension->name +
+                     "\" has stopped after an error"};
+    }
+    Errors errors;
+    enter(context, errors, [&] {
+        found.run(context.state, &context, given.data(), static_cast<uint32_t>(given.size()));
+    });
+    if (!errors.empty()) return errors.front();
+    return context.answer;
+}
+
+ExtensionEvents RunningExtensions::take_events() {
+    return std::exchange(events_, {});
+}
+
+std::vector<std::string> RunningExtensions::take_log() {
+    return std::exchange(log_, {});
+}
+
+}  // namespace kiln

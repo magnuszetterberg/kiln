@@ -19,7 +19,7 @@ int run_import(Context& context) {
                       {{"this file already exists", "choose another name, or delete it", target}});
     }
     Errors errors;
-    load_project(context.project, errors);
+    const ProjectSettings settings = load_project(context.project, errors);
     if (!errors.empty()) return report(context, errors);
     const std::string name = fs::path(target).stem().stem().generic_string();
     const Result<ImportedRobot> imported =
@@ -48,7 +48,8 @@ int run_import(Context& context) {
     write(target, robot.prefab);
     if (!errors.empty()) return report(context, errors);
     // Finds mistakes that only show in the project, and writes the usual layout.
-    const auto world = load_scene(context.project, context.project / target, errors);
+    const auto world =
+        load_scene(context.project, context.project / target, errors, settings.component_types());
     if (!errors.empty()) return report(context, errors);
     write(target, scene_to_json(*world));
     if (!errors.empty()) return report(context, errors);

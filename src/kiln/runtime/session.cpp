@@ -270,7 +270,7 @@ Json Session::list(const Arguments&, const std::string&, Errors&) {
     Json result = Json::object();
     for (const Entity entity : world.entities()) {
         Json names = Json::array();
-        for (const ComponentType& type : component_types()) {
+        for (const ComponentType& type : *world.component_types()) {
             if (world.get(type, entity) != nullptr) names.push_back(type.layout.name);
         }
         result[world.name(entity)] = std::move(names);
@@ -283,7 +283,7 @@ Json Session::show(const Arguments& arguments, const std::string&, Errors& error
     const Entity entity = find(arguments[0], errors);
     if (!errors.empty()) return {};
     Json result = Json::object();
-    for (const ComponentType& type : component_types()) {
+    for (const ComponentType& type : *world.component_types()) {
         const void* component = world.get(type, entity);
         if (component == nullptr) continue;
         if (arguments.size() == 1) {
@@ -378,7 +378,7 @@ Json Session::resume(const Arguments&, const std::string&, Errors&) {
 
 Json Session::reset(const Arguments& arguments, const std::string&, Errors& errors) {
     const std::string scene = arguments.empty() ? first_scene_ : arguments[0];
-    auto world = load_scene(root_, root_ / scene, errors);
+    auto world = load_scene(root_, root_ / scene, errors, simulation_.world().component_types());
     if (!errors.empty()) return {};
     simulation_.restart(std::move(world), scene);
     live_ = std::make_unique<LiveReload>(root_, simulation_);

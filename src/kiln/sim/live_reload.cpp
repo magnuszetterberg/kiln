@@ -25,14 +25,15 @@ LiveReload::Files LiveReload::files(std::string_view suffix) const {
 
 LiveReload::Descriptions LiveReload::describe_scene(Errors& errors) const {
     Descriptions found;
-    const auto world = load_scene(root_, root_ / scene_, errors);
+    const auto world =
+        load_scene(root_, root_ / scene_, errors, simulation_.world().component_types());
     if (!errors.empty()) return found;
     for (const Entity entity : world->entities()) {
         Description& description = found[world->name(entity)];
         description.components = Json::object();
         const Entity parent = world->parent(entity);
         if (world->alive(parent)) description.parent = world->name(parent);
-        for (const ComponentType& type : component_types()) {
+        for (const ComponentType& type : *world->component_types()) {
             const void* component = world->get(type, entity);
             if (component == nullptr) continue;
             description.components[type.layout.name] = write_struct(type.layout, component);
@@ -45,10 +46,11 @@ void LiveReload::change(Entity entity, const Json& before, const Json& after,
                         const std::string& name, Errors& errors) {
     World& world = simulation_.world();
     for (const auto& item : before.items()) {
-        if (!after.contains(item.key())) world.remove(*find_component_type(item.key()), entity);
+        if (!after.contains(item.key()))
+            world.remove(*world.find_component_type(item.key()), entity);
     }
     for (const auto& item : after.items()) {
-        const ComponentType& type = *find_component_type(item.key());
+        const ComponentType& type = *world.find_component_type(item.key());
         const Json old = before.value(item.key(), Json());
         if (old == item.value()) continue;
         void* component = world.get(type, entity);

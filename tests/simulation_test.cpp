@@ -71,6 +71,19 @@ TEST_CASE("a script moves its entity") {
     CHECK(game.position("a").x == doctest::Approx(10.0));
 }
 
+TEST_CASE("text that is not UTF-8 cannot get into components or the log") {
+    Game game(kOneScript, {{"a.lua", R"(
+        function start()
+            entity:add("text", {value = "a\xff"})
+            log("b\xff")
+        end)"}});
+    game.run(1);
+    CHECK(game.errors.empty());
+    CHECK(game.log() == "b\uFFFD\n");
+    const kiln::World& world = game.simulation->world();
+    CHECK(kiln::scene_to_json(world).dump().find("a\uFFFD") != std::string::npos);
+}
+
 TEST_CASE("each entity has its own script variables, and shared is shared") {
     Game game(R"({"entities": {
         "a": {"script": {"source": "a.lua"}}, "b": {"script": {"source": "a.lua"}}}})",

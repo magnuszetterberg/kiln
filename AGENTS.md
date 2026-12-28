@@ -22,12 +22,13 @@ Test settings: `KILN_TEST_DEVICE=<part of name>` picks the GPU, and `KILN_TEST_V
 
 ## Layout
 
+* `include/kiln/extension.h`: the C interface for extensions. `docs/extensions.md` says how to change it
 * `src/kiln/core`: types used everywhere
 * `src/kiln/assets`: mesh, animation, image, and sound files, and the cache that reloads changed files
 * `src/kiln/audio`: the sounds of a game, which follow its ticks, and the mixer that makes them heard
 * `src/kiln/platform`: the only place for platform-specific code, one file per platform
 * `src/kiln/render`: Vulkan and NVRHI
-* `src/kiln/scene`: entities, components, and the project, scene, and material formats. Each format and component is described once in a `StructType`, which drives parsing, saving, validation, and `kiln schema`
+* `src/kiln/scene`: entities, components, the project, scene, and material formats, and extensions. Each format and component is described once in a `StructType`, which drives parsing, saving, validation, and `kiln schema`
 * `src/kiln/sim`: the fixed-tick simulation: Lua scripts, physics, animation, and input
 * `src/kiln/ui`: layout, text, and buttons for game UI
 * `src/kiln/ros`: robots from URDF files, and the optional ROS 2 node, which is only built with `KILN_ENABLE_ROS2`
@@ -36,7 +37,7 @@ Test settings: `KILN_TEST_DEVICE=<part of name>` picks the GPU, and `KILN_TEST_V
 * `games`: complete sample games. Their tests are part of `scripts/ci`. `showcase` must use every component and script function: `tests/showcase_test.cpp` fails if a new one is missing there
 * `.claude/skills`: the steps for building a game, and for changing the engine
 * `docs/building-games.md`: how to make a game. Read it before working in `games`, and keep its list of missing features current
-* `tests`: unit tests, one file per source module. `tests/ros` starts a game and talks to it as other ROS 2 nodes do
+* `tests`: unit tests, one file per source module. `tests/ros` starts a game and talks to it as other ROS 2 nodes do. `tests/extensions` has extensions that are examples too
 * `tools/package`: the README and the agent instructions that people get with `scripts/package`, where lines can be for one system only, and the bare Ubuntu that tries the result
 * `third_party`: pinned snapshots; never edit them
 

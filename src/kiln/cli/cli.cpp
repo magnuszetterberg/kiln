@@ -189,6 +189,17 @@ int inspect_clip(Context& context, const std::string& path) {
     return 0;
 }
 
+// The component types for the scenes of this project. A scene can also be looked at without a
+// project, or while project.json has mistakes, unless that lists extensions.
+ComponentTypes component_types_of(const Context& context, Errors& errors) {
+    if (!fs::is_regular_file(context.project / kProjectFile)) return nullptr;
+    Errors problems;
+    const ProjectSettings settings = load_project(context.project, problems);
+    if (settings.extensions.empty()) return nullptr;
+    errors.insert(errors.end(), problems.begin(), problems.end());
+    return settings.component_types();
+}
+
 int run_inspect(Context& context) {
     if (!context.arguments.empty() && is_model_file(context.arguments[0])) {
         return inspect_model(context, context.arguments[0]);
@@ -207,7 +218,9 @@ int run_inspect(Context& context) {
         scene = load_project(context.project, errors).main_scene;
     }
     if (!errors.empty()) return report(context, errors);
-    const auto world = load_scene(context.project, context.project / scene, errors);
+    const ComponentTypes types = component_types_of(context, errors);
+    if (!errors.empty()) return report(context, errors);
+    const auto world = load_scene(context.project, context.project / scene, errors, types);
     if (!errors.empty()) return report(context, errors);
 
     if (arguments.empty()) {
@@ -238,10 +251,10 @@ int run_inspect(Context& context) {
         print(context, entity_to_json(*world, entity));
         return 0;
     }
-    const ComponentType* type = find_component_type(arguments[1]);
+    const ComponentType* type = world->find_component_type(arguments[1]);
     if (type == nullptr) {
         return report(context, {{"there is no component \"" + arguments[1] + "\"",
-                                 suggest(arguments[1], component_names())}});
+                                 suggest(arguments[1], world->component_names())}});
     }
     const void* data = world->get(*type, entity);
     if (data == nullptr) {
@@ -264,7 +277,8 @@ int run_format(Context& context) {
         Errors problems;
         // A prefab file has the same layout as a scene.
         if (argument.ends_with(kSceneSuffix) || argument.ends_with(kPrefabSuffix)) {
-            content = scene_to_json(*load_scene(context.project, path, problems));
+            const ComponentTypes types = component_types_of(context, problems);
+            content = scene_to_json(*load_scene(context.project, path, problems, types));
         } else if (argument.ends_with(kMaterialSuffix)) {
             const Material material = load_material(path, problems);
             content = write_struct(material_type(), &material);
@@ -322,19 +336,31 @@ int run_schema(Context& context) {
             {"doc",
              "One [x, y, z, turn, size] for each copy, in the space of the entity. Turn is in "
              "degrees around Y. Turn and size may be left out"}}}}}};
-    print(context, {{"components", std::move(components)},
-                    {"formats",
-                     {{"project", struct_schema(project_type())},
-                      {"scene", scene},
-                      {"prefab", prefab},
-                      {"copies", copies},
-                      {"material", struct_schema(material_type())},
-                      {"terrain", struct_schema(terrain_type())},
-                      {"rig_bone", struct_schema(rig_bone_type())},
-                      {"animation", struct_schema(animation_type())},
-                      {"animation_bone", struct_schema(bone_change_type())}}},
-                    {"scripting", scripting_schema()},
-                    {"commands", std::move(command_list)}});
+    Json result = {{"components", std::move(components)},
+                   {"formats",
+                    {{"project", struct_schema(project_type())},
+                     {"scene", scene},
+                     {"prefab", prefab},
+                     {"copies", copies},
+                     {"material", struct_schema(material_type())},
+                     {"extension", struct_schema(extension_file_type())},
+                     {"terrain", struct_schema(terrain_type())},
+                     {"rig_bone", struct_schema(rig_bone_type())},
+                     {"animation", struct_schema(animation_type())},
+                     {"animation_bone", struct_schema(bone_change_type())}}},
+                   {"scripting", scripting_schema()},
+                   {"commands", std::move(command_list)}};
+    // Only in a project that has some, so that the reference stays about Kiln itself.
+    Errors errors;
+    if (fs::is_regular_file(context.project / kProjectFile)) {
+        const ProjectSettings settings = load_project(context.project, errors);
+        if (settings.loaded_extensions != nullptr) {
+            result["extensions"] = settings.loaded_extensions->schema();
+        }
+    }
+    print(context, result);
+    // The rest is still useful to whoever repairs the project.
+    for (const Error& error : errors) context.err << to_string(error) << "\n";
     return 0;
 }
 

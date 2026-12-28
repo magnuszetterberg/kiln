@@ -820,7 +820,8 @@ private:
 
     bool restart(std::string& problem) {
         Errors errors;
-        std::unique_ptr<World> world = load_scene(root_, root_ / first_scene_, errors);
+        std::unique_ptr<World> world =
+            load_scene(root_, root_ / first_scene_, errors, simulation_.world().component_types());
         if (!errors.empty()) {
             problem = to_string(errors.front());
             return false;

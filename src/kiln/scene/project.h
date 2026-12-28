@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "kiln/core/json.h"
+#include "kiln/scene/extensions.h"
 #include "kiln/scene/struct_type.h"
 #include "kiln/scene/world.h"
 
@@ -35,6 +36,12 @@ struct ProjectSettings {
     bool show_statistics = false;
     NumbersByName audio_groups;
     NamesByName actions;
+    ExtensionList extensions;
+
+    // What load_project has found there. Null without extensions.
+    std::shared_ptr<const Extensions> loaded_extensions;
+    // For the worlds of this project.
+    ComponentTypes component_types() const;
 };
 
 // The part of a screen that shows the game. The rest of it is black.
@@ -85,7 +92,7 @@ const StructType& project_type();
 const StructType& material_type();
 
 // Each loader reports every problem it finds, not only the first. Paths inside files are relative
-// to the project root.
+// to the project root. Loading a project also loads its extensions.
 ProjectSettings load_project(const std::filesystem::path& root, Errors& errors);
 Material load_material(const std::filesystem::path& path, Errors& errors);
 // Fills worlds from scene and prefab files. Prefab files are only read once.
@@ -112,8 +119,10 @@ private:
     std::map<std::string, std::shared_ptr<const Prefab>> prefabs_;
 };
 
+// Projects with extensions need ProjectSettings::component_types().
 std::unique_ptr<World> load_scene(const std::filesystem::path& root,
-                                  const std::filesystem::path& path, Errors& errors);
+                                  const std::filesystem::path& path, Errors& errors,
+                                  ComponentTypes types = nullptr);
 
 // Files below the root whose names end like this, as sorted paths relative to it. Skips hidden
 // folders.
