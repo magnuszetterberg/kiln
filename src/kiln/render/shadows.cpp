@@ -50,6 +50,10 @@ void add_box(const RenderScene::LightSource& source, const Bounds& box, const Bo
         low = glm::min(low, point);
         high = glm::max(high, point);
     }
+    // On another planet, positions are so coarse that a small box can lose its whole width.
+    const glm::vec2 coarse = glm::max(glm::abs(low), glm::abs(high)) * 1e-6f;
+    low -= coarse;
+    high += coarse;
     const glm::vec2 size = high - low;
     const glm::mat4 projection =
         glm::orthoRH_ZO(low.x, high.x, low.y, high.y, far_plane, near_plane);
@@ -172,6 +176,30 @@ bool is_out_of_this_world(const RenderScene::LightSource& source, glm::vec3 eye)
 
 }  // namespace
 
+ProbeMaps share_probe_maps(const std::vector<RenderScene::ProbeVolume>& volumes) {
+    const auto width = [](const Bounds& box) {
+        const glm::vec3 size = box.high - box.low;
+        return std::max({size.x, size.y, size.z});
+    };
+    ProbeMaps maps;
+    for (const RenderScene::ProbeVolume& volume : volumes) {
+        // Probes see a little further than the space between them.
+        const glm::vec3 reach = volume.size * 0.75f + volume.spacing * 2.0f;
+        const Bounds own{volume.center - reach, volume.center + reach};
+        uint32_t map = 0;
+        for (; map < maps.boxes.size(); ++map) {
+            Bounds& box = maps.boxes[map];
+            const Bounds both{glm::min(box.low, own.low), glm::max(box.high, own.high)};
+            if (width(both) > 2.0f * std::max(width(box), width(own))) continue;
+            box = both;
+            break;
+        }
+        if (map == maps.boxes.size()) maps.boxes.push_back(own);
+        maps.of_volume.push_back(map);
+    }
+    return maps;
+}
+
 ShadowPlan plan_shadows(const RenderScene& scene, float aspect, const Bounds& casters,
                         int resolution, float detail, bool probes) {
     const float texels = static_cast<float>(resolution);
@@ -190,26 +218,27 @@ ShadowPlan plan_shadows(const RenderScene& scene, float aspect, const Bounds& ca
     std::stable_sort(order.begin(), order.end(),
                      [&](size_t a, size_t b) { return distance[a] < distance[b]; });
 
+    const ProbeMaps maps =
+        share_probe_maps(probes ? scene.probes : std::vector<RenderScene::ProbeVolume>());
     for (const size_t index : order) {
         const RenderScene::LightSource& source = scene.lights[index];
         const Light& light = source.light;
         const int count = views_needed(light);
-        const bool for_probes =
-            probes && light.type == LightType::kDirectional && !scene.probes.empty();
-        const int total = count + (for_probes ? 1 : 0);
+        const int for_probes =
+            light.type == LightType::kDirectional ? static_cast<int>(maps.boxes.size()) : 0;
+        const int total = count + for_probes;
         const int first = static_cast<int>(plan.views.size());
         if (!light.shadows || light.intensity <= 0.0f || first + total > kMaxShadowViews) continue;
         if (light.type == LightType::kDirectional) {
             add_cascades(scene, source, aspect, casters, texels, plan.views);
-            if (for_probes) {
-                // Probes see a little further than the space between them.
-                Bounds around{glm::vec3(INFINITY), glm::vec3(-INFINITY)};
-                for (const RenderScene::ProbeVolume& volume : scene.probes) {
-                    const glm::vec3 reach = volume.size * 0.75f + volume.spacing * 2.0f;
-                    around.low = glm::min(around.low, volume.center - reach);
-                    around.high = glm::max(around.high, volume.center + reach);
-                }
-                add_box(source, around, casters, texels, plan.views);
+            for (const Bounds& box : maps.boxes) {
+                // The sun is so wide that nothing has a shadow from farther away than this. Without
+                // a limit, depth would be too coarse in a world with more than one planet.
+                const glm::vec3 far(256.0f * glm::length(box.high - box.low));
+                const Bounds near{glm::max(casters.low, box.low - far),
+                                  glm::min(casters.high, box.high + far)};
+                const bool any = glm::all(glm::lessThanEqual(near.low, near.high));
+                add_box(source, box, any ? near : box, texels, plan.views);
             }
         } else {
             if (is_out_of_this_world(source, eye)) continue;
@@ -232,7 +261,7 @@ ShadowPlan plan_shadows(const RenderScene& scene, float aspect, const Bounds& ca
             plan.sizes.resize(plan.views.size(), size);
         }
         plan.sizes.resize(plan.views.size(), static_cast<uint32_t>(resolution));
-        plan.lights[index] = {first, count, for_probes ? first + count : first};
+        plan.lights[index] = {first, count, for_probes > 0 ? first + count : first, for_probes};
     }
     make_fit(plan, static_cast<uint32_t>(resolution));
     return plan;

@@ -66,6 +66,10 @@ public:
         return static_cast<uint32_t>(entries_[shown_[mesh]].mesh->vertices.size());
     }
     const MeshRange& patch() const { return patch_; }
+    const MeshRange& block() const { return block_; }  // of a patch
+    // Boxes around every kMeshPart indices of a level, which is counted from the best one that is
+    // there. Found out when they are first needed. They stay until the meshes change.
+    std::span<const Bounds> parts(size_t mesh, size_t level);
     // How many times the allowed error the levels can have, because there is no room for better
     // ones. At least 1. Whatever is drawn with this error or more is there, apart from what has
     // just come near.
@@ -111,6 +115,7 @@ private:
         uint32_t target = 0;  // the best level that is needed
         float pixel_size = 0.0f;
         Block vertices, indices, skin;
+        std::vector<std::vector<Bounds>> parts;  // of each level, empty if nobody has asked
     };
     // A better version on its way.
     struct Arriving {
@@ -157,6 +162,7 @@ private:
     std::vector<size_t> added_;  // entries that are new since the last update
     std::vector<MeshRange> ranges_;
     MeshRange patch_;
+    MeshRange block_;
     std::optional<Arriving> arriving_;
     uint32_t next_id_ = 1;
     float scale_ = 1.0f;  // of the error that levels are chosen for, so that all have room

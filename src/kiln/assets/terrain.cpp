@@ -86,32 +86,50 @@ Measured measure(const Terrain& terrain, uint32_t patch_x, uint32_t patch_z) {
     return result;
 }
 
-// Adds the triangles of a patch that only uses the points between every so many.
-void add_patch(std::vector<uint32_t>& indices, uint32_t skip) {
+// Adds the triangles of a patch or a block with this many squares along each side, that only uses
+// the points between every so many.
+void add_patch(std::vector<uint32_t>& indices, uint32_t squares, uint32_t skip) {
     constexpr uint32_t kRow = kPatchSquares + 1;
     const auto add_square = [&](uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
         indices.insert(indices.end(), {a, c, d, a, d, b});
     };
-    for (uint32_t z = 0; z < kPatchSquares; z += skip) {
-        for (uint32_t x = 0; x < kPatchSquares; x += skip) {
+    for (uint32_t z = 0; z < squares; z += skip) {
+        for (uint32_t x = 0; x < squares; x += skip) {
             const uint32_t corner = z * kRow + x;
             add_square(corner, corner + skip, corner + skip * kRow, corner + skip * kRow + skip);
         }
     }
     // A strip that hangs down from every edge hides gaps next to patches with fewer points.
-    const auto add_edge = [&](uint32_t edge, auto point, bool flip) {
-        const uint32_t lower = kRow * kRow + edge * kRow;
-        for (uint32_t i = 0; i < kPatchSquares; i += skip) {
+    const auto add_edge = [&](auto point, bool flip) {
+        constexpr uint32_t kLower = kRow * kRow;
+        for (uint32_t i = 0; i < squares; i += skip) {
             uint32_t from = i;
             uint32_t to = i + skip;
             if (flip) std::swap(from, to);
-            add_square(point(from), point(to), lower + from, lower + to);
+            add_square(point(from), point(to), kLower + point(from), kLower + point(to));
         }
     };
-    add_edge(0, [](uint32_t i) { return kPatchSquares * kRow + i; }, false);
-    add_edge(1, [](uint32_t i) { return i; }, true);
-    add_edge(2, [](uint32_t i) { return i * kRow; }, false);
-    add_edge(3, [](uint32_t i) { return i * kRow + kPatchSquares; }, true);
+    add_edge([&](uint32_t i) { return squares * kRow + i; }, false);
+    add_edge([](uint32_t i) { return i; }, true);
+    add_edge([](uint32_t i) { return i * kRow; }, false);
+    add_edge([&](uint32_t i) { return i * kRow + squares; }, true);
+}
+
+Geometry make_triangles(uint32_t squares) {
+    constexpr size_t kVertices = size_t{2} * (kPatchSquares + 1) * (kPatchSquares + 1);
+    // The GPU keeps the last few vertices, so triangles that share some should be close together.
+    const auto in_good_order = [](std::vector<uint32_t>& indices) {
+        meshopt_optimizeVertexCache(indices.data(), indices.data(), indices.size(), kVertices);
+    };
+    Geometry patch;
+    add_patch(patch.indices, squares, 1);
+    in_good_order(patch.indices);
+    for (uint32_t i = 0; i < Terrain::kSimplerPatches; ++i) {
+        Geometry::Level& level = patch.levels.emplace_back();
+        add_patch(level.indices, squares, 2u << i);
+        in_good_order(level.indices);
+    }
+    return patch;
 }
 
 }  // namespace
@@ -161,7 +179,19 @@ Terrain::Box Terrain::box(const Place& place) const {
     return {{low.x, found.low - drop, low.z}, {high.x, found.high, high.z}};
 }
 
-std::vector<Terrain::Place> Terrain::choose_patches(const Box& eye, float allowed) const {
+Terrain::Box Terrain::block_box(const Place& place, uint32_t x, uint32_t z) const {
+    const uint32_t width = (kPatchSquares / kBlocks) << place.size;
+    const uint32_t last = points - 1;
+    const uint32_t left = (place.x * kBlocks + x) * width;
+    const uint32_t top = (place.z * kBlocks + z) * width;
+    const glm::vec3 low = position(std::min(left, last), std::min(top, last));
+    const glm::vec3 high = position(std::min(left + width, last), std::min(top + width, last));
+    const Box whole = box(place);
+    return {{low.x, whole.low.y, low.z}, {high.x, whole.high.y, high.z}};
+}
+
+std::vector<Terrain::Place> Terrain::choose_patches(std::span<const Box> eyes,
+                                                    float allowed) const {
     std::vector<Place> chosen;
     std::vector<Place> open;
     for (uint32_t z = 0; z < across(kPatchSizes - 1); ++z) {
@@ -173,9 +203,13 @@ std::vector<Terrain::Place> Terrain::choose_patches(const Box& eye, float allowe
         const Place place = open.back();
         open.pop_back();
         const Box ground = box(place);
-        const glm::vec3 gap =
-            glm::max(glm::max(ground.low - eye.high, eye.low - ground.high), glm::vec3(0.0f));
-        if (place.size == 0 || patch(place).errors[0] <= allowed * glm::length(gap)) {
+        float nearest = std::numeric_limits<float>::infinity();
+        for (const Box& eye : eyes) {
+            const glm::vec3 gap =
+                glm::max(glm::max(ground.low - eye.high, eye.low - ground.high), glm::vec3(0.0f));
+            nearest = std::min(nearest, glm::length(gap));
+        }
+        if (place.size == 0 || patch(place).errors[0] <= allowed * nearest) {
             chosen.push_back(place);
             continue;
         }
@@ -252,20 +286,11 @@ Result<Terrain> load_terrain(const std::filesystem::path& root, const std::files
 }
 
 Geometry make_patch_triangles() {
-    constexpr size_t kVertices = size_t{kPatchSquares + 1} * (kPatchSquares + 1 + 4);
-    // The GPU keeps the last few vertices, so triangles that share some should be close together.
-    const auto in_good_order = [](std::vector<uint32_t>& indices) {
-        meshopt_optimizeVertexCache(indices.data(), indices.data(), indices.size(), kVertices);
-    };
-    Geometry patch;
-    add_patch(patch.indices, 1);
-    in_good_order(patch.indices);
-    for (uint32_t i = 0; i < Terrain::kSimplerPatches; ++i) {
-        Geometry::Level& level = patch.levels.emplace_back();
-        add_patch(level.indices, 2u << i);
-        in_good_order(level.indices);
-    }
-    return patch;
+    return make_triangles(kPatchSquares);
+}
+
+Geometry make_block_triangles() {
+    return make_triangles(kPatchSquares / Terrain::kBlocks);
 }
 
 }  // namespace kiln

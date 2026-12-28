@@ -445,7 +445,7 @@ TEST_CASE("simpler versions of large meshes are kept on disk") {
     // It does read the file: this one says that there are no levels.
     const std::string whole = kiln::read_file(files()[0]).value();
     kiln::DiskCache::Key key;
-    const uint64_t version = 1;
+    const uint64_t version = 2;
     key.add(&version, sizeof(version));
     key.add(bumps.vertices.data(), bumps.vertices.size() * sizeof(kiln::Vertex));
     key.add(bumps.indices.data(), bumps.indices.size() * sizeof(uint32_t));
@@ -1177,9 +1177,13 @@ TEST_CASE("the patches of a landscape cover it once, with fewer points far away"
     CHECK(terrain.patch({0, 0, 0}).errors[3] == doctest::Approx(0.1f * 8.0f * 2.0f));
     CHECK(terrain.patch({1, 0, 0}).errors[2] == doctest::Approx(0.1f * 8.0f * 2.0f));
 
+    const auto choose = [](const kiln::Terrain& land, glm::vec3 eye) {
+        const kiln::Terrain::Box box{eye, eye};
+        return land.choose_patches({&box, 1}, 0.001f);
+    };
     const auto covered = [&](glm::vec3 eye) {
         std::vector<int> times(size_t{kPoints - 1} * (kPoints - 1), 0);
-        for (const kiln::Terrain::Place& place : terrain.choose_patches({eye, eye}, 0.001f)) {
+        for (const kiln::Terrain::Place& place : choose(terrain, eye)) {
             const uint32_t width = kiln::Terrain::kPatchSquares << place.size;
             for (uint32_t z = place.z * width; z < std::min((place.z + 1) * width, 99u); ++z) {
                 for (uint32_t x = place.x * width; x < std::min((place.x + 1) * width, 99u); ++x) {
@@ -1189,10 +1193,10 @@ TEST_CASE("the patches of a landscape cover it once, with fewer points far away"
         }
         return std::all_of(times.begin(), times.end(), [](int count) { return count == 1; });
     };
-    CHECK(terrain.choose_patches({glm::vec3(0.0f), glm::vec3(0.0f)}, 0.001f).size() == 4);
+    CHECK(choose(terrain, glm::vec3(0.0f)).size() == 4);
     CHECK(covered(glm::vec3(0.0f)));
     const glm::vec3 far(5000.0f, 0.0f, 0.0f);
-    CHECK(terrain.choose_patches({far, far}, 0.001f).size() == 1);
+    CHECK(choose(terrain, far).size() == 1);
     CHECK(covered(far));
 
     // A sharp ridge between the points of the larger patches needs all points, a plain does not.
@@ -1205,7 +1209,7 @@ TEST_CASE("the patches of a landscape cover it once, with fewer points far away"
     CHECK(ridge.patch({0, 3, 0}).errors[1] == doctest::Approx(100.0f));
     CHECK(ridge.patch({3, 0, 0}).errors[0] == doctest::Approx(100.0f));
     CHECK(ridge.patch({3, 0, 1}).errors[4] == doctest::Approx(0.1f * 128.0f));
-    for (const kiln::Terrain::Place& place : ridge.choose_patches({far, far}, 0.001f)) {
+    for (const kiln::Terrain::Place& place : choose(ridge, far)) {
         CHECK((place.size == 0 || place.z > 0));
     }
 
@@ -1223,26 +1227,38 @@ TEST_CASE("the triangles of patches face up, and strips hang from all of their e
     CHECK(patch.levels[0].indices.size() == (32 * 32 + 4 * 32) * 6);
     // As the vertex shader places them.
     const auto place = [&](uint32_t number) {
-        if (number < kRow * kRow) return glm::vec3(number % kRow, 0, number / kRow);
-        const uint32_t along = number % kRow;
-        const glm::vec3 lower[] = {
-            {along, -1, 64}, {along, -1, 0}, {0, -1, along}, {64, -1, along}};
-        return lower[number / kRow - kRow];
+        const uint32_t point = number % (kRow * kRow);
+        return glm::vec3(point % kRow, number < kRow * kRow ? 0 : -1, point / kRow);
     };
-    std::vector<const std::vector<uint32_t>*> versions = {&patch.indices};
-    for (const kiln::Geometry::Level& level : patch.levels) versions.push_back(&level.indices);
-    for (const std::vector<uint32_t>* indices : versions) {
-        float up = 0.0f;
-        for (size_t i = 0; i < indices->size(); i += 3) {
-            const glm::vec3 a = place((*indices)[i]);
-            const glm::vec3 b = place((*indices)[i + 1]);
-            const glm::vec3 c = place((*indices)[i + 2]);
-            const glm::vec3 facing = glm::cross(b - a, c - a);
-            up += 0.5f * facing.y;
-            if (facing.y == 0.0f) CHECK(glm::dot(facing, (a + b + c) / 3.0f - 32.0f) > 0.0f);
+    const auto check = [&](const kiln::Geometry& mesh, uint32_t first, glm::vec3 corner,
+                           float width) {
+        std::vector<const std::vector<uint32_t>*> versions = {&mesh.indices};
+        for (const kiln::Geometry::Level& level : mesh.levels) versions.push_back(&level.indices);
+        for (const std::vector<uint32_t>* indices : versions) {
+            float up = 0.0f;
+            for (size_t i = 0; i < indices->size(); i += 3) {
+                const glm::vec3 a = place((*indices)[i] + first);
+                const glm::vec3 b = place((*indices)[i + 1] + first);
+                const glm::vec3 c = place((*indices)[i + 2] + first);
+                for (const glm::vec3 point : {a, b, c}) {
+                    const glm::vec3 inside = point - corner;
+                    CHECK(std::min(inside.x, inside.z) >= 0.0f);
+                    CHECK(std::max(inside.x, inside.z) <= width);
+                }
+                const glm::vec3 facing = glm::cross(b - a, c - a);
+                up += 0.5f * facing.y;
+                if (facing.y == 0.0f) {
+                    CHECK(glm::dot(facing, (a + b + c) / 3.0f - corner - 0.5f * width) > 0.0f);
+                }
+            }
+            CHECK(up == doctest::Approx(width * width));
         }
-        CHECK(up == doctest::Approx(64.0f * 64.0f));
-    }
+    };
+    check(patch, 0, glm::vec3(0.0f), 64.0f);
+    const kiln::Geometry block = kiln::make_block_triangles();
+    REQUIRE(block.levels.size() == kiln::Terrain::kSimplerPatches);
+    check(block, 0, glm::vec3(0.0f), 16.0f);
+    check(block, kiln::first_of_block(3, 1), glm::vec3(48.0f, 0.0f, 16.0f), 16.0f);
 }
 
 TEST_CASE("validation checks the layers of materials") {
@@ -1288,6 +1304,38 @@ TEST_CASE("simpler versions of a mesh keep its shape") {
             CHECK(std::abs(glm::length(middle) - 0.5f) < 1.5f * level.error + 1e-3f);
         }
     }
+    // Long bands around the mesh would be in every picture that is taken from its middle.
+    kiln::Geometry ball;
+    constexpr uint32_t kAcross = 200;
+    for (uint32_t i = 0; i <= kAcross * (kAcross + 1); ++i) {
+        const float turn = static_cast<float>(i % kAcross) / kAcross * 6.2832f;
+        const float tilt = static_cast<float>(i / kAcross) / kAcross * 3.1416f;
+        kiln::Vertex vertex{};
+        vertex.position = vertex.normal = {std::sin(tilt) * std::cos(turn), std::cos(tilt),
+                                           std::sin(tilt) * std::sin(turn)};
+        ball.vertices.push_back(vertex);
+        if (i >= kAcross * kAcross) continue;
+        const uint32_t right = i % kAcross + 1 == kAcross ? i + 1 - kAcross : i + 1;
+        ball.indices.insert(ball.indices.end(),
+                            {i, right, i + kAcross, right, right + kAcross, i + kAcross});
+    }
+    kiln::add_levels(ball);
+    REQUIRE(!ball.levels.empty());
+    const std::vector<uint32_t>& simpler = ball.levels[0].indices;
+    REQUIRE(simpler.size() > 10 * kiln::kMeshPart);
+    float sizes = 0.0f;
+    float parts = 0.0f;
+    for (size_t first = 0; first < simpler.size(); first += kiln::kMeshPart, ++parts) {
+        glm::vec3 low(2.0f);
+        glm::vec3 high(-2.0f);
+        for (size_t i = first; i < std::min(first + kiln::kMeshPart, simpler.size()); ++i) {
+            low = glm::min(low, ball.vertices[simpler[i]].position);
+            high = glm::max(high, ball.vertices[simpler[i]].position);
+        }
+        sizes += glm::distance(low, high);
+    }
+    CHECK(sizes / parts < 1.2f);
+
     kiln::Geometry cube = kiln::make_builtin_mesh("cube");
     kiln::add_levels(cube);
     CHECK(cube.levels.empty());

@@ -11,6 +11,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <numeric>
 #include <optional>
+#include <random>
 #include <string>
 
 #include "kiln/assets/levels.h"
@@ -454,6 +455,55 @@ TEST_CASE("shadow cascades stay in place while the camera walks a few steps") {
         const glm::vec3 left = kiln::shadow_cull_view(view, glm::vec3(-0.01f), glm::vec3(0)).eye;
         const glm::vec3 right = kiln::shadow_cull_view(view, glm::vec3(0.01f), glm::vec3(0)).eye;
         CHECK(std::memcmp(&left, &right, sizeof(left)) == 0);
+    }
+}
+
+TEST_CASE("light probes that are far apart have their own shadow maps of the sun") {
+    kiln::RenderScene scene;
+    kiln::Light sun;
+    sun.type = kiln::LightType::kDirectional;
+    scene.lights.push_back({sun, glm::vec3(0.0f), glm::normalize(glm::vec3(0.3f, -1, 0.2f))});
+    scene.probes = {{glm::vec3(0.0f), glm::vec3(20, 5, 20), 1.0f},
+                    {glm::vec3(5000, 0, 0), glm::vec3(20, 5, 20), 1.0f},
+                    {glm::vec3(3, 0, 3), glm::vec3(4), 0.5f}};
+    const kiln::ProbeMaps maps = kiln::share_probe_maps(scene.probes);
+    REQUIRE(maps.boxes.size() == 2);
+    CHECK(maps.of_volume == std::vector<uint32_t>{0, 1, 0});
+    // Another planet does not make them any coarser.
+    const kiln::Bounds casters{glm::vec3(-1e8f), glm::vec3(1e8f)};
+    const auto plan = kiln::plan_shadows(scene, 1.5f, casters, 2048, 1000.0f);
+    REQUIRE(plan.lights[0].probe_count == 2);
+    for (int i = 0; i < 2; ++i) {
+        const kiln::ShadowView& view = plan.views[static_cast<size_t>(plan.lights[0].probes + i)];
+        CHECK(view.scale.x < 0.05f);
+        CHECK(view.scale.y < 100'000.0f);
+        const glm::vec3 middle(view.view_projection *
+                               glm::vec4(scene.probes[static_cast<size_t>(i)].center, 1.0f));
+        CHECK(glm::length(glm::vec2(middle)) < 0.2f);
+    }
+}
+
+TEST_CASE("light probes on another planet have a shadow map that shows only what is there") {
+    kiln::RenderScene scene;
+    kiln::Light sun;
+    sun.type = kiln::LightType::kDirectional;
+    scene.lights.push_back({sun, glm::vec3(0.0f), glm::normalize(glm::vec3(0.3f, -1, 0.2f))});
+    const kiln::Bounds casters{glm::vec3(-4e8f), glm::vec3(4e8f)};
+    for (const float size : {1.0f, 6.0f, 10.4f, 25.0f}) {
+        for (const glm::vec3 center :
+             {glm::vec3(3.844e8f, 0, 0), glm::vec3(0, 3.844e8f, 0), glm::vec3(0, 0, 3.844e8f)}) {
+            scene.probes = {{center, glm::vec3(size), 1.0f}};
+            const auto plan = kiln::plan_shadows(scene, 1.5f, casters, 2048, 1000.0f);
+            REQUIRE(plan.lights[0].probe_count == 1);
+            const glm::mat4& map =
+                plan.views[static_cast<size_t>(plan.lights[0].probes)].view_projection;
+            for (int column = 0; column < 4; ++column) {
+                CHECK_FALSE(glm::any(glm::isnan(map[column])));
+                CHECK_FALSE(glm::any(glm::isinf(map[column])));
+            }
+            const glm::vec2 here(map * glm::vec4(0, 0, 0, 1));
+            CHECK(std::max(std::abs(here.x), std::abs(here.y)) > 1.0f);
+        }
     }
 }
 
@@ -1168,6 +1218,34 @@ TEST_CASE_FIXTURE(Fixture, "double-sided surfaces are visible and lit from behin
     }
 }
 
+TEST_CASE("a box is on every side of a cube where some of it can be seen") {
+    std::mt19937 random(7);
+    std::uniform_real_distribution<float> place(-3.0f, 3.0f);
+    std::uniform_real_distribution<float> size(0.0f, 2.0f);
+    for (int i = 0; i < 200; ++i) {
+        const glm::vec3 low(place(random), place(random), place(random));
+        const glm::vec3 high = low + glm::vec3(size(random), size(random), size(random));
+        uint32_t seen = 0;
+        constexpr int kSteps = 12;
+        for (int k = 0; k < (kSteps + 1) * (kSteps + 1) * (kSteps + 1); ++k) {
+            const glm::vec3 share = glm::vec3(k % (kSteps + 1), k / (kSteps + 1) % (kSteps + 1),
+                                              k / (kSteps + 1) / (kSteps + 1)) /
+                                    static_cast<float>(kSteps);
+            const glm::vec3 point = glm::mix(low, high, share);
+            const glm::vec3 far = glm::abs(point);
+            for (int axis = 0; axis < 3; ++axis) {
+                if (far[axis] < std::max({far.x, far.y, far.z})) continue;
+                seen |= (point[axis] > 0.0f ? 1u : 2u) << (axis * 2);
+            }
+        }
+        // It may be a little more, because these points are not all of the box.
+        CHECK((seen & ~kiln::faces_that_see({low, high})) == 0);
+    }
+    CHECK(kiln::faces_that_see({glm::vec3(2, -1, -1), glm::vec3(3, 1, 1)}) == 1u);
+    CHECK(kiln::faces_that_see({glm::vec3(-9, -3, -9), glm::vec3(-1, -2, 9)}) == 0b111010u);
+    CHECK(kiln::faces_that_see({glm::vec3(-1), glm::vec3(1)}) == 0b111111u);
+}
+
 TEST_CASE("the grid of light probes covers its box, and never has too many") {
     const auto small = kiln::ProbeField::make_grid({glm::vec3(1, 2, 3), glm::vec3(4, 2, 0), 1.0f});
     CHECK(small.counts == glm::uvec3(5, 3, 2));
@@ -1321,6 +1399,52 @@ TEST_CASE_FIXTURE(Fixture, "bounced light arrives soon while things move") {
     const float settled = still("hdr").at(kCenter, kCenter, 0);
     CHECK(settled > 0.01f);
     CHECK(now == doctest::Approx(settled).epsilon(0.1));
+}
+
+// A room in a ship, or a game that puts its origin somewhere else.
+TEST_CASE_FIXTURE(Fixture,
+                  "light probes keep their light when everything around them moves along") {
+    scene.camera_world = glm::translate(glm::mat4(1.0f), glm::vec3(0, 0, 1.5f));
+    scene.probes = {{glm::vec3(0.0f), glm::vec3(10, 4, 10), 1.0f}};
+    scene.materials[0].base_color = glm::vec3(0.8f);
+    const auto box = [&](glm::vec3 center, glm::vec3 size) {
+        const glm::mat4 world = glm::scale(glm::translate(glm::mat4(1.0f), center), size);
+        scene.instances.push_back({world, kCube, 0});
+    };
+    box({0, 0, -2.1f}, {4, 4, 0.2f});
+    box({0, -2.1f, 0}, {10, 0.2f, 10});
+    box({3, -1.0f, 0}, {0.4f, 2.0f, 0.4f});
+    kiln::Light light;
+    light.type = kiln::LightType::kSpot;
+    light.intensity = 40.0f;
+    scene.lights.push_back({light, glm::vec3(0, 1, -0.5f), glm::vec3(0, -1, 0.3f)});
+    const auto now = [&] {
+        return kiln::to_float(renderer->capture("hdr").value()).value().at(kCenter, kCenter, 0);
+    };
+    int frames = 0;
+    for (; frames < 1000 && (frames < 10 || !renderer->settled()); ++frames) {
+        renderer->render(scene);
+    }
+    const float before = now();
+    CHECK(before > 0.01f);
+    // Not all bounces are needed: 605 probes with 60 each would take more than 500 frames.
+    CHECK(frames < 350);
+    CHECK(before == doctest::Approx(still("hdr").at(kCenter, kCenter, 0)).epsilon(0.02));
+
+    const auto move = [&](glm::vec3 by, bool with_probes) {
+        for (auto& instance : scene.instances) instance.world[3] += glm::vec4(by, 0.0f);
+        scene.camera_world[3] += glm::vec4(by, 0.0f);
+        scene.lights[0].position += by;
+        if (with_probes) scene.probes[0].center += by;
+    };
+    move({5000.0f, -300.0f, 70.3f}, true);
+    renderer->render(scene);
+    CHECK(now() == doctest::Approx(before).epsilon(0.03));
+
+    // What does not come along is seen again.
+    scene.instances.back().world[3].x -= 2.0f;
+    renderer->render(scene);
+    CHECK_FALSE(renderer->settled());
 }
 
 // Sunlight that enters a room through a gap must light it, even when nothing on screen shows the

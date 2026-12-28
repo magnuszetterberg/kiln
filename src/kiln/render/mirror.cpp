@@ -101,7 +101,8 @@ void LiveMirror::plan(const std::vector<SurroundingDraws::Surface>& surfaces,
     // Two thirds of a pixel.
     const float error = 1.3f / static_cast<float>(size_);
     SurroundingDraws pictures(surfaces, instances, shown, {kSmallest, error, 0.0f});
-    pictures.add(place_->position, 0);
+    const glm::vec3 place = place_->position;
+    pictures.add(place, pictures.seen_from({place, place}), 0);
     pictures.write(draws, visible);
     draw_count_ = static_cast<uint32_t>(draws.size()) - first_draw_;
 }

@@ -58,6 +58,7 @@ struct FrameConstants {
     glm::vec4 sky;
     std::array<glm::vec4, ProbeField::kMaxGrids> probe_origin;
     std::array<glm::uvec4, ProbeField::kMaxGrids> probe_counts;
+    glm::uvec4 probe_maps;
     glm::mat4 previous_view_projection;
     glm::vec4 jitter;
     glm::vec4 depth_to_distance;
@@ -515,6 +516,19 @@ struct Renderer::Impl {
     nvrhi::BufferHandle heights;
     InstanceList known;  // as in the buffer of instances
     CopyStore copies;
+    // The copies in the shadow maps that only probes use, by light and number of the map. Looking
+    // for them takes long, and the map is drawn again whenever something moves.
+    struct CopiesInMap {
+        uint64_t scene_version = 0;
+        glm::mat4 view_projection{0.0f};
+        struct Field {
+            bool is_known = false;
+            std::vector<CopyStore::Part> parts;
+            std::vector<CopyStore::Shown> copies;
+        };
+        std::vector<Field> fields;
+    };
+    std::map<std::pair<size_t, int>, CopiesInMap> copies_in_maps;
     // The copies that light probes see, which only change with the scene.
     struct NearProbes {
         uint64_t scene_version = 0;
@@ -1526,7 +1540,11 @@ FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
     const float rotation = glm::radians(scene.sky_rotation);
     frame.sky = {std::cos(rotation), std::sin(rotation), sky_maps.reflection_levels(), 0.0f};
     uint32_t first_probe = 0;
+    static_assert(ProbeField::kMaxGrids <= 4);
+    const ProbeMaps maps =
+        share_probe_maps(options.probes ? scene.probes : decltype(scene.probes)());
     for (size_t i = 0; i < probes->grids().size(); ++i) {
+        frame.probe_maps[static_cast<int>(i)] = maps.of_volume[probes->volumes()[i]];
         const ProbeField::Grid& grid = probes->grids()[i];
         frame.probe_origin[i] = glm::vec4(grid.origin, grid.spacing);
         frame.probe_counts[i] = glm::uvec4(grid.counts, first_probe);
@@ -1583,6 +1601,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     replaced = upload_heights(scene) || replaced;
     const std::vector<MeshRange>& ranges = meshes.ranges();
     const MeshRange& patch = meshes.patch();
+    const MeshRange& block = meshes.block();
     const auto kind = [&](uint32_t material, const glm::mat4& world) {
         return draw_kind(scene.materials[material], world);
     };
@@ -1687,9 +1706,13 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         const RenderScene::CopiedMesh* copies = nullptr;
         const RenderScene::Ground* ground = nullptr;
         bool only_probes = false;
-        int first_mirror = -1;  // that all of it is a part of, for copies and landscapes
-        float distance = 0.0f;  // from the camera to the nearest one
+        bool shades_probes = false;  // has a shadow in the maps that only probes use
+        int first_mirror = -1;       // that all of it is a part of, for copies and landscapes
+        float distance = 0.0f;       // from the camera to the nearest one
         Bounds around{glm::vec3(INFINITY), glm::vec3(-INFINITY)};  // all of them, but not copies
+        std::optional<Bounds> box = std::nullopt;    // fits better, for land that only probes see
+        std::optional<size_t> range = std::nullopt;  // of a mesh that keeps its shape
+        float reach = 0.0f;                          // how far materials move its vertices
         uint32_t mesh = 0;     // the number of its range, which stays the same
         uint32_t missing = 0;  // better levels that are not on the GPU yet
         uint64_t look = 0;     // of copies: what they all have in common in a shadow map
@@ -1767,8 +1790,11 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                         instance.casts_shadows,
                         instance.pose != nullptr,
                         mesh.levels};
+            if (instance.pose == nullptr) group.range = instance.mesh;
             group.mesh = mesh.id;
             group.missing = mesh.missing;
+            // Those that are animated do not affect probes.
+            group.shades_probes = instance.casts_shadows && instance.pose == nullptr;
             group.distance = INFINITY;
             groups.push_back(group);
         }
@@ -1787,6 +1813,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                       extent.sphere, extent.scale);
         // Glass that bends light enlarges every dent.
         levels.push_back(bends_light(material) ? uint8_t{0} : level_of(mesh.levels, index));
+        group.reach = std::max(group.reach, material.reach);
         group.distance = std::min(group.distance, glm::distance(extent.sphere.center, eye_place));
         group.around.low = glm::min(group.around.low, extent.sphere.center - extent.sphere.radius);
         group.around.high =
@@ -1794,23 +1821,28 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         if (instance.casts_shadows) add_caster(extent.bounds);
     }
 
+    const auto probe_volumes = options.probes ? scene.probes : decltype(scene.probes)();
     for (size_t i = 0; i < scene.copies.size(); ++i) {
         const RenderScene::CopiedMesh& entry = scene.copies[i];
         Bounds bounds;
         float nearest = 0.0f;
-        if (!copies.bounds(i, bounds, nearest)) continue;
+        // What the camera is too far away from can still be next to light probes.
+        const bool is_near = copies.bounds(i, bounds, nearest);
+        if (!is_near && probe_volumes.empty()) continue;
         Group group{draw_of(ranges[entry.mesh], 0, 0),
                     kind(entry.material, entry.world),
                     material_shaders[entry.material],
-                    entry.casts_shadows,
+                    entry.casts_shadows && is_near,
                     false,
                     levels_of(entry.mesh, entry.material)};
+        group.only_probes = !is_near;
+        group.shades_probes = entry.casts_shadows;
         group.field = i;
         group.mesh = ranges[entry.mesh].id;
         group.copies = &entry;
         group.first_mirror = entry.mirror;
         group.distance = nearest;
-        if (entry.casts_shadows) add_caster(bounds);
+        if (group.casts_shadows) add_caster(bounds);
         groups.push_back(group);
     }
 
@@ -1827,8 +1859,10 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
             terrain_starts[static_cast<size_t>(found - uploaded_terrains.begin())];
         const glm::mat4 before = world_before(ground.id, ground.world);
         const float reach = scene.materials[ground.material].reach;
-        for (const Terrain::Place& place : places) {
-            const Terrain::Box box = terrain.box(place);
+        // A patch, or one of its blocks, whose triangles start at this number. Its errors are
+        // divided by share.
+        const auto add = [&](const Terrain::Place& place, const Terrain::Box& box,
+                             const MeshRange& mesh, uint32_t first, float share) {
             const Extent extent = extent_of({box.low, box.high}, ground.world, reach);
             const uint32_t index =
                 known.add({ground.world, before,
@@ -1837,41 +1871,66 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                           extent.sphere, extent.scale);
             auto& own = patch_levels.emplace_back();
             for (size_t i = 0; i < own.size(); ++i) {
-                own[i] = patch.levels[i];
-                own[i].error = terrain.patch(place).errors[i + 1] / kGroundError;
+                own[i] = mesh.levels[i];
+                own[i].error = terrain.patch(place).errors[i + 1] / share;
             }
             levels.push_back(level_of(own, index));
-            Group group{draw_of(patch, index, 1),
+            Group group{draw_of(mesh, index, 1),
                         kind(ground.material, ground.world),
                         material_shaders[ground.material],
                         ground.casts_shadows && !only_probes,
                         false,
                         own};
+            group.draw.baseVertexLocation = static_cast<int32_t>(first);
             group.ground = &ground;
             group.only_probes = only_probes;
+            group.shades_probes = ground.casts_shadows && only_probes;
             group.first_mirror = ground.mirror;
             group.distance = glm::distance(extent.sphere.center, eye_place);
             group.around = {extent.sphere.center - extent.sphere.radius,
                             extent.sphere.center + extent.sphere.radius};
+            if (only_probes) group.box = extent.bounds;
             groups.push_back(group);
             if (group.casts_shadows) add_caster(extent.bounds);
+        };
+        for (const Terrain::Place& place : places) {
+            const Terrain::Box whole = terrain.box(place);
+            // Probes stand still in the middle of the land, so what is around them would need all
+            // points of a patch that can be kilometers wide.
+            const Bounds around = extent_of({whole.low, whole.high}, ground.world, reach).bounds;
+            if (!only_probes ||
+                !ProbeField::needs_blocks(probe_volumes, around,
+                                          terrain.patch(place).errors[2] / kGroundError)) {
+                add(place, whole, patch, 0, kGroundError);
+                continue;
+            }
+            for (uint32_t z = 0; z < Terrain::kBlocks; ++z) {
+                for (uint32_t x = 0; x < Terrain::kBlocks; ++x) {
+                    const Terrain::Box part = terrain.block_box(place, x, z);
+                    if (part.low.x == part.high.x || part.low.z == part.high.z) continue;
+                    // The worst point can be right in front of a probe.
+                    add(place, part, block, first_of_block(x, z), 1.0f);
+                }
+            }
         }
     };
     for (const RenderScene::Ground& ground : scene.grounds) {
         const glm::vec3 from(glm::inverse(ground.world) * scene.camera_world[3]);
+        const Terrain::Box eye{from, from};
         add_patches(ground,
                     ground.terrain->choose_patches(
-                        {from, from}, kGroundError * allowed_error / pixels_at_one_meter),
+                        {&eye, 1}, kGroundError * allowed_error / pixels_at_one_meter),
                     false);
     }
-    const auto probe_volumes = options.probes ? scene.probes : decltype(scene.probes)();
     // Light probes do not follow the camera, and would take new pictures if the land around them
     // did.
     for (const RenderScene::Ground& ground : scene.grounds) {
         if (probe_volumes.empty()) break;
-        Terrain::Box around{glm::vec3(INFINITY), glm::vec3(-INFINITY)};
+        std::vector<Terrain::Box> boxes;
         const glm::mat4 to_ground = glm::inverse(ground.world);
         for (const RenderScene::ProbeVolume& volume : probe_volumes) {
+            Terrain::Box& around =
+                boxes.emplace_back(Terrain::Box{glm::vec3(INFINITY), glm::vec3(-INFINITY)});
             for (int i = 0; i < 8; ++i) {
                 const glm::vec3 side((i & 1) != 0 ? 0.5f : -0.5f, (i & 2) != 0 ? 0.5f : -0.5f,
                                      (i & 4) != 0 ? 0.5f : -0.5f);
@@ -1881,8 +1940,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                 around.high = glm::max(around.high, place);
             }
         }
-        add_patches(ground, ground.terrain->choose_patches(around, ProbeField::kAllowedError),
-                    true);
+        add_patches(ground, ground.terrain->choose_patches(boxes, ProbeField::kAllowedError), true);
     }
     previous_worlds.clear();
     previous_poses.clear();
@@ -1950,6 +2008,22 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         }
         return draw;
     };
+    // Adds draws for what is in by_level, and returns how many.
+    const auto add_levels_of = [&](const Group& group) {
+        uint32_t added = 0;
+        for (size_t level = 0; level <= group.levels.size(); ++level) {
+            if (by_level[level].empty()) continue;
+            nvrhi::DrawIndexedIndirectArguments draw = draw_level(group, level);
+            draw.startInstanceLocation = static_cast<uint32_t>(visible_entries.size() / 2);
+            draw.instanceCount = static_cast<uint32_t>(by_level[level].size());
+            for (const CopyStore::Entry entry : by_level[level]) {
+                visible_entries.insert(visible_entries.end(), {entry.index, entry.field});
+            }
+            arguments.push_back(draw);
+            ++added;
+        }
+        return added;
+    };
     const auto add_visible = [&](const Group& group, const CullView& view,
                                  const CopyStore::Test* reaches, ShadowAtlas::Look* look) {
         if (by_level.size() <= group.levels.size()) by_level.resize(group.levels.size() + 1);
@@ -1989,19 +2063,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                 }
             }
         }
-        uint32_t added = 0;
-        for (size_t level = 0; level <= group.levels.size(); ++level) {
-            if (by_level[level].empty()) continue;
-            nvrhi::DrawIndexedIndirectArguments draw = draw_level(group, level);
-            draw.startInstanceLocation = static_cast<uint32_t>(visible_entries.size() / 2);
-            draw.instanceCount = static_cast<uint32_t>(by_level[level].size());
-            for (const CopyStore::Entry entry : by_level[level]) {
-                visible_entries.insert(visible_entries.end(), {entry.index, entry.field});
-            }
-            arguments.push_back(draw);
-            ++added;
-        }
-        return added;
+        return add_levels_of(group);
     };
 
     const float aspect = static_cast<float>(width) / static_cast<float>(height);
@@ -2220,6 +2282,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                                       sizeof(instance.world));
         }
     }
+    const ProbeMaps probe_maps = share_probe_maps(probe_volumes);
     ShadowPlan shadows;
     shadows.lights.resize(scene.lights.size());
     if (casters.low.x <= casters.high.x) {
@@ -2290,7 +2353,95 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                                            sizeof(ground->world));
             }
         }
-        const int end = std::max(views.first + views.count, views.probes + 1);
+        // The light around probes must not depend on where the camera is, and they would never
+        // rest. So their maps have the land that they see, and the same detail from anywhere.
+        ShadowAtlas::Nearby around_probes{0, copies.scene_version()};
+        for (const Group& group : groups) {
+            if (views.probe_count == 0) break;
+            if (!group.shades_probes || group.field) continue;
+            const uint32_t first = group.draw.startInstanceLocation;
+            for (uint32_t i = first; i < first + group.draw.instanceCount; ++i) {
+                around_probes.things = mix_hash(around_probes.things, looks[i]);
+                around_probes.all = mix_hash(around_probes.all, group.missing);
+            }
+        }
+        around_probes.all = mix_hash(around_probes.all, around_probes.things);
+        const int first_for_probes = views.first + views.count;
+        for (int number = 0; number < views.probe_count; ++number) {
+            const size_t view = static_cast<size_t>(first_for_probes + number);
+            if (shadow_atlas->same_nearby(view, around_probes.all)) continue;
+            CullView seen = shadow_cull_view(shadows.views[view], eye_place, source.position);
+            const float texel = shadows.views[view].scale.x;
+            const Bounds& box = probe_maps.boxes[static_cast<size_t>(number)];
+            const auto to_box = [&](glm::vec3 place) {
+                return glm::distance(place, glm::clamp(place, box.low, box.high));
+            };
+            CopiesInMap& in_map = copies_in_maps[{light, number}];
+            if (in_map.scene_version != copies.scene_version() ||
+                in_map.view_projection != shadows.views[view].view_projection ||
+                in_map.fields.size() != copies.field_count()) {
+                in_map = {copies.scene_version(), shadows.views[view].view_projection, {}};
+                in_map.fields.resize(copies.field_count());
+            }
+            const size_t first_draw = arguments.size();
+            const size_t first_visible = visible_entries.size();
+            ShadowDraw draw{static_cast<uint32_t>(view), {}};
+            ShadowAtlas::Look contents{copies.scene_version(), 0};
+            for (const bool solid : {true, false}) {
+                for (const Group& group : groups) {
+                    if (!group.shades_probes || (group.kind.layer == kSolid) != solid) continue;
+                    if (by_level.size() <= group.levels.size()) {
+                        by_level.resize(group.levels.size() + 1);
+                    }
+                    for (std::vector<CopyStore::Entry>& list : by_level) list.clear();
+                    if (group.field) {
+                        CopiesInMap::Field& found = in_map.fields[*group.field];
+                        const bool is_new = !std::exchange(found.is_known, true);
+                        if (is_new) {
+                            found.parts = copies.find_all(
+                                *group.field, [&](const Sphere& sphere, float largest) {
+                                    return can_see_any(seen, sphere, largest);
+                                });
+                        }
+                        if (copies.hold(commands, found.parts) || is_new) {
+                            found.copies.clear();
+                            for (const CopyStore::Part& part : found.parts) {
+                                copies.for_each(part, to_box, [&](const CopyStore::Shown& copy) {
+                                    if (can_see(seen, copy.sphere)) found.copies.push_back(copy);
+                                });
+                            }
+                        }
+                        for (const CopyStore::Shown& copy : found.copies) {
+                            const size_t level = level_for(group.levels, texel / copy.scale);
+                            by_level[level].push_back(copy.entry);
+                            contents.detail = mix_hash(contents.detail, copy.id);
+                        }
+                    } else {
+                        const uint32_t first = group.draw.startInstanceLocation;
+                        for (uint32_t i = first; i < first + group.draw.instanceCount; ++i) {
+                            if (!can_see(seen, known.spheres()[i])) continue;
+                            const size_t level = level_for(group.levels, texel / known.scales()[i]);
+                            by_level[level].push_back({i, 0});
+                            contents.things = mix_hash(contents.things, looks[i]);
+                            contents.detail = mix_hash(contents.detail, group.missing + level);
+                        }
+                    }
+                    const uint32_t first = static_cast<uint32_t>(arguments.size());
+                    const uint32_t added = add_levels_of(group);
+                    add_batch(draw.batches, group, solid ? 0 : 1, first, added);
+                    if (added > 0) contents.things = mix_hash(contents.things, group.look);
+                }
+            }
+            const ShadowAtlas::Change change =
+                shadow_atlas->look_at(view, around_probes, contents, false);
+            if (change == ShadowAtlas::Change::kNone) {
+                arguments.resize(first_draw);
+                visible_entries.resize(first_visible);
+            } else {
+                shadow_draws.push_back(std::move(draw));
+            }
+        }
+        const int end = first_for_probes;
         // Wherever the camera goes, lamps that are out of sight, or on another planet, do not have
         // to look for copies again. Their light still reaches the probes.
         if (!shows_light_of(source)) {
@@ -2390,18 +2541,34 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     std::vector<ProbeField::Thing> things;
     std::vector<bool> shown(known.size(), true);  // to probes and mirrors
     const auto fill = [&](SurroundingDraws::Copies& near, const std::vector<CopyStore::Part>& parts,
-                          const CopyStore::Distance& distance) {
+                          const CopyStore::Distance& distance, const CopyStore::Test& test) {
         near = {};
         for (const CopyStore::Part& part : parts) {
             const uint32_t first = static_cast<uint32_t>(near.all.size());
-            copies.for_each(part, distance,
-                            [&](const CopyStore::Shown& copy) { near.all.push_back(copy); });
+            copies.for_each(part, distance, [&](const CopyStore::Shown& copy) {
+                if (!test(copy.sphere, copy.sphere.radius)) return;
+                near.all.push_back(copy);
+            });
             const uint32_t count = static_cast<uint32_t>(near.all.size()) - first;
             if (count > 0) near.groups.push_back({first, count, part.sphere, part.largest});
         }
     };
+    const auto surface_of = [&](const Group& group) {
+        SurroundingDraws::Surface surface{group.draw, group.levels};
+        if (group.box) surface.box = &*group.box;
+        if (group.range) {
+            surface.parts = [this, mesh = *group.range](size_t level) {
+                return meshes.parts(mesh, level);
+            };
+            surface.reach = group.reach;
+        }
+        return surface;
+    };
     if (!probe_volumes.empty()) {
         const std::vector<Bounds> probe_reach = ProbeField::reach_of(probe_volumes);
+        const CopyStore::Test seen_by_probes = [&](const Sphere& sphere, float largest) {
+            return ProbeField::sees(probe_reach, sphere, largest);
+        };
         // The light in a room must not change with the place of the camera, so distances are those
         // to the probes.
         const CopyStore::Distance to_probes = [&](glm::vec3 place) {
@@ -2425,11 +2592,8 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                 // Too small to matter for light that comes from everywhere.
                 if (group.copies->places->cover() != nullptr) continue;
                 NearProbes::Field& near = near_probes->fields[*group.field];
-                near.parts =
-                    copies.find_all(*group.field, [&](const Sphere& sphere, float largest) {
-                        return ProbeField::sees(probe_reach, sphere, largest);
-                    });
-                fill(near.copies, near.parts, to_probes);
+                near.parts = copies.find_all(*group.field, seen_by_probes);
+                fill(near.copies, near.parts, to_probes, seen_by_probes);
                 for (const CopyStore::Shown& copy : near.copies.all) {
                     all->push_back(
                         {copies.world(copy), group.mesh, group.copies->material, copy.sphere});
@@ -2438,7 +2602,9 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
             near_probes->things = std::move(all);
         }
         for (NearProbes::Field& near : near_probes->fields) {
-            if (copies.hold(commands, near.parts)) fill(near.copies, near.parts, to_probes);
+            if (copies.hold(commands, near.parts)) {
+                fill(near.copies, near.parts, to_probes, seen_by_probes);
+            }
         }
         for (const Group& group : groups) {
             if (group.animated || group.kind.layer == kSeeThrough) continue;
@@ -2461,7 +2627,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                                           : instance.material.y ^ instance.material.w << 1;
                 things.push_back({instance.world, mesh, instance.material.x, known.spheres()[i]});
             }
-            captured.push_back({group.draw, group.levels});
+            captured.push_back(surface_of(group));
         }
         append_bytes(shapes, lasting_materials);
         for (const RenderScene::LightSource& source : scene.lights) {
@@ -2480,7 +2646,10 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         append_bytes(light_state, scene.sky_rotation);
         append_bytes(light_state, scene.sky.get());
     }
-    if (probe_volumes.empty()) near_probes.reset();
+    if (probe_volumes.empty()) {
+        near_probes.reset();
+        copies_in_maps.clear();
+    }
     replaced = probes->update(
                    commands, probe_volumes, std::move(shapes), std::move(things),
                    near_probes ? near_probes->things : std::make_shared<const ProbeField::Things>(),
@@ -2503,16 +2672,18 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
             if (group.field) {
                 const RenderScene::MirrorPlace& place =
                     scene.mirrors[static_cast<size_t>(shown_mirror)];
-                std::vector<CopyStore::Part> found =
-                    copies.find_all(*group.field, [&](const Sphere& sphere, float largest) {
-                        return LiveMirror::sees(place, sphere, largest);
-                    });
+                const CopyStore::Test seen = [&](const Sphere& sphere, float largest) {
+                    return LiveMirror::sees(place, sphere, largest);
+                };
+                std::vector<CopyStore::Part> found = copies.find_all(*group.field, seen);
                 copies.hold(commands, found);
-                fill(near_mirror.emplace_back(), found,
-                     [&](glm::vec3 copy) { return glm::distance(copy, eye_place); });
+                fill(
+                    near_mirror.emplace_back(), found,
+                    [&](glm::vec3 copy) { return glm::distance(copy, eye_place); }, seen);
                 near = &near_mirror.back();
             }
-            around.push_back({group.draw, group.levels, near});
+            around.push_back(surface_of(group));
+            around.back().copies = near;
         }
         // Meshes with the same look can be a part of different mirrors.
         for (size_t i = 0; i < sorted.size(); ++i) {

@@ -1,6 +1,7 @@
 #include "kiln/render/probes.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstring>
@@ -63,6 +64,11 @@ constexpr uint8_t kMostMoves = 3;
 constexpr uint32_t kFresh = 0x80000000u;
 // Frames until the GPU is done for certain.
 constexpr uint64_t kReadDelay = 3;
+// Light that changes by less than this share in an update has arrived. It is stored in steps of up
+// to 0.001.
+constexpr float kCalm = 0.002f;
+// If more than this many things move past a grid at once, it is faster not to look at each.
+constexpr size_t kManyChanges = 512;
 
 struct CaptureConstants {
     glm::vec2 target_size;
@@ -145,11 +151,25 @@ ProbeField::ProbeField(nvrhi::IDevice* device, nvrhi::IBindingLayout* material_i
         device, shaders::probe_blend_comp(),
         {Item::VolatileConstantBuffer(0), Item::PushConstants(1, sizeof(BlendConstants)),
          Item::Texture_SRV(0), Item::Texture_SRV(1), Item::Texture_SRV(22),
-         Item::StructuredBuffer_SRV(23), Item::Texture_UAV(0)});
+         Item::StructuredBuffer_SRV(23), Item::Texture_UAV(0), Item::StructuredBuffer_UAV(1)});
     move_ = ComputePass(device, shaders::probe_move_comp(),
                         {Item::VolatileConstantBuffer(0), Item::PushConstants(1, sizeof(uint32_t)),
                          Item::Texture_SRV(0), Item::Texture_SRV(22),
                          Item::StructuredBuffer_SRV(23), Item::StructuredBuffer_UAV(0)});
+    nvrhi::BufferDesc change;
+    change.debugName = "probe change";
+    change.byteSize = sizeof(float);
+    change.structStride = sizeof(float);
+    change.canHaveUAVs = true;
+    change.initialState = nvrhi::ResourceStates::UnorderedAccess;
+    change.keepInitialState = true;
+    change_ = create_buffer(device, change);
+    change.canHaveUAVs = false;
+    change.cpuAccess = nvrhi::CpuAccessMode::Read;
+    change.debugName = "probe change for the CPU";
+    change.initialState = nvrhi::ResourceStates::CopyDest;
+    static_assert(std::tuple_size_v<decltype(changes_)> > kReadDelay);
+    for (Change& one : changes_) one.buffer = create_buffer(device, change);
 }
 
 bool ProbeField::ready() const {
@@ -233,14 +253,33 @@ bool ProbeField::update(nvrhi::ICommandList* commands,
                         const std::vector<RenderScene::ProbeVolume>& volumes, std::string shapes,
                         Things things, std::shared_ptr<const Things> copies, std::string light,
                         bool hurry) {
-    std::vector<Grid> wanted;
+    std::vector<std::pair<Grid, size_t>> sorted;
     for (size_t i = 0; i < std::min(volumes.size(), kMaxGrids); ++i) {
-        wanted.push_back(make_grid(volumes[i]));
+        sorted.emplace_back(make_grid(volumes[i]), i);
     }
-    std::stable_sort(wanted.begin(), wanted.end(),
-                     [](const Grid& a, const Grid& b) { return a.spacing < b.spacing; });
-    const bool replaced = !irradiance_ || wanted != grids_;
-    if (replaced) {
+    std::stable_sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b) {
+        return a.first.spacing < b.first.spacing;
+    });
+    std::vector<Grid> wanted;
+    volumes_.clear();
+    for (const auto& [grid, volume] : sorted) {
+        wanted.push_back(grid);
+        volumes_.push_back(volume);
+    }
+    const bool replaced =
+        !irradiance_ || !std::equal(wanted.begin(), wanted.end(), grids_.begin(), grids_.end(),
+                                    [](const Grid& a, const Grid& b) {
+                                        return a.spacing == b.spacing && a.counts == b.counts;
+                                    });
+    // A grid can move with all that is around it: a room in a ship, or everything, when a game
+    // puts its origin somewhere else. Then the probes keep what they know.
+    std::vector<glm::vec3> moves(wanted.size(), glm::vec3(0.0f));
+    bool moved = false;
+    if (!replaced) {
+        for (size_t i = 0; i < wanted.size(); ++i) moves[i] = wanted[i].origin - grids_[i].origin;
+        moved = wanted != grids_;
+        grids_ = std::move(wanted);
+    } else {
         grids_ = std::move(wanted);
         total_ = 0;
         for (const Grid& grid : grids_) total_ += grid.total();
@@ -256,22 +295,25 @@ bool ProbeField::update(nvrhi::ICommandList* commands,
     }
     // Something that is not in a hurry must not change what others get.
     const bool other_copies = copies != copies_ && *copies != *copies_;
-    const bool changed = other_copies || things != things_;
+    const bool changed = moved || other_copies || things != things_;
     if (replaced || shapes != shapes_ || (hurry && (missed_changes_ || changed))) {
         mark_all_stale();
     } else if (changed) {
         missed_changes_ = true;
-        find_changes(things_, things);
-        if (other_copies) find_changes(*copies_, *copies);
+        find_changes(things_, things, moves);
+        if (moved || other_copies) find_changes(*copies_, *copies, moves);
     }
     things_ = std::move(things);
     copies_ = std::move(copies);
     if (stale_count_ > 0 || light != light_) {
         updates_left_ = total_ * (hurry ? kBounces : kSlowBounces);
+        updates_began_ = frame_;
+        calm_ = 0;
     }
     shapes_ = std::move(shapes);
     light_ = std::move(light);
     read_moves();
+    read_change();
     return replaced;
 }
 
@@ -288,34 +330,29 @@ void ProbeField::mark_all_stale() {
     missed_changes_ = false;
 }
 
-void ProbeField::find_changes(const Things& old, const Things& things) {
-    struct Change {
-        Sphere before;
-        Sphere now;
-        float amount;  // in meters
-    };
+ProbeField::Things ProbeField::near(const Things& all, const Bounds& around, glm::vec3 move) {
+    Things found;
+    for (const Thing& thing : all) {
+        const glm::vec3 center = thing.sphere.center + move;
+        const float away = glm::distance(center, glm::clamp(center, around.low, around.high));
+        // Most things are too far away for all probes.
+        if (away * kSmallestMover > thing.sphere.radius) continue;
+        found.push_back(thing);
+        found.back().sphere.center = center;
+        found.back().world[3] += glm::vec4(move, 0.0f);
+    }
+    return found;
+}
+
+void ProbeField::find_changes(const Things& old, const Things& things,
+                              const std::vector<glm::vec3>& moves) {
     constexpr float kEverything = std::numeric_limits<float>::infinity();
-    std::vector<Change> changes;
     // Things keep their order, unless some were added or removed.
-    if (things.size() == old.size()) {
-        for (size_t i = 0; i < things.size(); ++i) {
-            const Thing& before = old[i];
-            const Thing& now = things[i];
-            if (before == now) continue;
-            float amount = kEverything;
-            if (before.mesh == now.mesh && before.material == now.material) {
-                float turned = 0.0f;
-                for (int axis = 0; axis < 3; ++axis) {
-                    const glm::vec3 side(now.world[axis]);
-                    turned = std::max(turned, glm::distance(glm::vec3(before.world[axis]), side) /
-                                                  std::max(glm::length(side), 1e-6f));
-                }
-                amount = glm::distance(before.sphere.center, now.sphere.center) +
-                         turned * now.sphere.radius;
-            }
-            changes.push_back({before.sphere, now.sphere, amount});
-        }
-    } else {
+    const bool same_things = things.size() == old.size();
+    const bool any_moved = std::any_of(moves.begin(), moves.end(),
+                                       [](glm::vec3 move) { return move != glm::vec3(0.0f); });
+    std::vector<Thing> different;
+    if (!same_things && !any_moved) {
         const auto less = [](const Thing& a, const Thing& b) {
             return std::memcmp(&a, &b, offsetof(Thing, sphere)) < 0;
         };
@@ -323,18 +360,101 @@ void ProbeField::find_changes(const Things& old, const Things& things) {
         std::vector<Thing> now = things;
         std::sort(before.begin(), before.end(), less);
         std::sort(now.begin(), now.end(), less);
-        std::vector<Thing> different;
         std::set_symmetric_difference(before.begin(), before.end(), now.begin(), now.end(),
                                       std::back_inserter(different), less);
-        for (const Thing& thing : different) {
-            changes.push_back({thing.sphere, thing.sphere, kEverything});
-        }
     }
-    for (const auto& [before, now, amount] : changes) {
-        const float radius = std::max(before.radius, now.radius);
-        const float reach = radius / kSmallestMover;
-        uint32_t first = 0;
-        for (const Grid& grid : grids_) {
+    struct Moved {
+        Sphere before;  // from where the grid is now
+        Sphere now;
+        float amount;  // in meters
+    };
+    std::vector<Moved> changes;
+    uint32_t first = 0;
+    for (size_t i = 0; i < grids_.size(); first += grids_[i].total(), ++i) {
+        const Grid& grid = grids_[i];
+        const glm::vec3 move = moves[i];
+        const bool moved = move != glm::vec3(0.0f);
+        const Bounds around = reach_of(grid);
+        changes.clear();
+        // How far something has moved, seen from the grid.
+        const auto amount_of = [&](const Thing& before, const Thing& now) {
+            if (before.mesh != now.mesh || before.material != now.material) return kEverything;
+            float turned = 0.0f;
+            for (int axis = 0; axis < 3; ++axis) {
+                const glm::vec3 side(now.world[axis]);
+                turned = std::max(turned, glm::distance(glm::vec3(before.world[axis]), side) /
+                                              std::max(glm::length(side), 1e-6f));
+            }
+            const float amount =
+                glm::distance(before.sphere.center, now.sphere.center) + turned * now.sphere.radius;
+            if (!moved) return amount;
+            // Far from the origin, places are rounded.
+            const glm::vec3 largest =
+                glm::max(glm::max(glm::abs(before.sphere.center), glm::abs(now.sphere.center)),
+                         glm::abs(move));
+            const float step =
+                std::numeric_limits<float>::epsilon() * std::max({largest.x, largest.y, largest.z});
+            return amount <= 4.0f * step ? 0.0f : amount;
+        };
+        if (any_moved) {
+            // Rounding also decides whether some of what is far away is there at all.
+            const Things before = near(old, around, move);
+            const Things now = near(things, around, glm::vec3(0.0f));
+            const auto same = [&](size_t a, size_t b) {
+                return a < before.size() && b < now.size() && amount_of(before[a], now[b]) == 0.0f;
+            };
+            constexpr size_t kAhead = 64;
+            size_t a = 0;
+            size_t b = 0;
+            while ((a < before.size() || b < now.size()) && changes.size() <= kManyChanges) {
+                size_t skipped = 0;
+                while (skipped < kAhead && !same(a + skipped, b) && !same(a, b + skipped)) {
+                    ++skipped;
+                }
+                if (skipped == kAhead) {
+                    // It has moved on its own, or it is another one.
+                    if (a < before.size() && b < now.size()) {
+                        changes.push_back(
+                            {before[a].sphere, now[b].sphere, amount_of(before[a], now[b])});
+                    } else {
+                        const Sphere& sphere = a < before.size() ? before[a].sphere : now[b].sphere;
+                        changes.push_back({sphere, sphere, kEverything});
+                    }
+                    ++a;
+                    ++b;
+                    continue;
+                }
+                const bool removed = same(a + skipped, b);
+                const Things& from = removed ? before : now;
+                size_t& at = removed ? a : b;
+                for (size_t k = 0; k < skipped; ++k, ++at) {
+                    changes.push_back({from[at].sphere, from[at].sphere, kEverything});
+                }
+                ++a;
+                ++b;
+            }
+        } else if (same_things) {
+            for (size_t k = 0; k < things.size(); ++k) {
+                if (old[k] == things[k]) continue;
+                changes.push_back({old[k].sphere, things[k].sphere, amount_of(old[k], things[k])});
+            }
+        } else {
+            for (const Thing& thing : different) {
+                changes.push_back({thing.sphere, thing.sphere, kEverything});
+            }
+        }
+        const auto mark = [&](uint32_t probe) {
+            mark_stale(probe);
+            // It may have to move again, but not each time.
+            states_[probe].tries = std::min<uint8_t>(states_[probe].tries, kMostMoves - 1);
+        };
+        if (any_moved && changes.size() > kManyChanges) {
+            for (uint32_t probe = first; probe < first + grid.total(); ++probe) mark(probe);
+            continue;
+        }
+        for (const auto& [before, now, amount] : changes) {
+            const float radius = std::max(before.radius, now.radius);
+            const float reach = radius / kSmallestMover;
             const glm::vec3 last = glm::vec3(grid.counts - 1u);
             const glm::vec3 low =
                 (glm::min(before.center, now.center) - reach - grid.origin) / grid.spacing;
@@ -354,22 +474,36 @@ void ProbeField::find_changes(const Things& old, const Things& things) {
                                                     glm::distance(now.center, place));
                         if (away > reach) continue;
                         state.drift += amount / std::max(away - radius, 0.1f * grid.spacing);
-                        if (state.drift <= kFarEnough) continue;
-                        mark_stale(probe);
-                        // It may have to move again, but not each time.
-                        state.tries = std::min<uint8_t>(state.tries, kMostMoves - 1);
+                        if (state.drift > kFarEnough) mark(probe);
                     }
                 }
             }
-            first += grid.total();
         }
     }
+}
+
+void ProbeField::read_change() {
+    for (Change& change : changes_) {
+        if (change.probes == 0 || change.frame + kReadDelay > frame_) continue;
+        const uint32_t probes = std::exchange(change.probes, 0);
+        // Something else has changed since.
+        if (change.frame < updates_began_) continue;
+        const void* const mapped = device_->mapBuffer(change.buffer, nvrhi::CpuAccessMode::Read);
+        if (mapped == nullptr) continue;
+        float largest = 0.0f;
+        std::memcpy(&largest, mapped, sizeof(largest));
+        device_->unmapBuffer(change.buffer);
+        calm_ = largest < kCalm ? calm_ + probes : 0;
+    }
+    // Once all have had their turn, more bounces would not change anything.
+    if (calm_ >= total_) updates_left_ = 0;
 }
 
 void ProbeField::read_moves() {
     while (!moves_.empty() && moves_.front().frame + kReadDelay <= frame_) {
         const Move move = std::move(moves_.front());
         moves_.pop_front();
+        move_buffers_.push_back(move.buffer);
         const void* const mapped = device_->mapBuffer(move.buffer, nvrhi::CpuAccessMode::Read);
         if (mapped == nullptr) continue;
         const glm::vec4* const places = static_cast<const glm::vec4*>(mapped);
@@ -466,11 +600,31 @@ void ProbeField::lend_light(std::vector<glm::vec4>& places) const {
 std::vector<Bounds> ProbeField::reach_of(const std::vector<RenderScene::ProbeVolume>& volumes) {
     std::vector<Bounds> reach;
     for (const RenderScene::ProbeVolume& volume : volumes) {
-        // Probes can move to the next one, but not farther.
-        const glm::vec3 half_size = volume.size * 0.5f + 2.0f * make_grid(volume).spacing;
-        reach.push_back({volume.center - half_size, volume.center + half_size});
+        reach.push_back(reach_of(make_grid(volume)));
     }
     return reach;
+}
+
+Bounds ProbeField::reach_of(const Grid& grid) {
+    // Probes can move to the next one, but not farther.
+    return {grid.origin - grid.spacing, grid.origin + glm::vec3(grid.counts) * grid.spacing};
+}
+
+size_t ProbeField::grid_of(uint32_t probe) const {
+    size_t i = 0;
+    for (; probe >= grids_[i].total(); ++i) probe -= grids_[i].total();
+    return i;
+}
+
+bool ProbeField::needs_blocks(const std::vector<RenderScene::ProbeVolume>& volumes,
+                              const Bounds& land, float error) {
+    return std::any_of(volumes.begin(), volumes.end(), [&](const auto& volume) {
+        const glm::vec3 half_size = volume.size * 0.5f;
+        const glm::vec3 gap = glm::max(
+            glm::max(land.low - (volume.center + half_size), volume.center - half_size - land.high),
+            glm::vec3(0.0f));
+        return error > std::max(kAllowedError * glm::length(gap), kCloseError);
+    });
 }
 
 bool ProbeField::sees(const std::vector<Bounds>& reach, const Sphere& sphere, float largest) {
@@ -491,12 +645,8 @@ void ProbeField::plan(const std::vector<Surface>& surfaces, const InstanceList& 
     first_draw_ = static_cast<uint32_t>(draws.size());
     SurroundingDraws pictures(surfaces, instances, shown, {kSmallest, kAllowedError, kCloseError});
     uint64_t cost = 0;
-    uint64_t checks = 0;
-    for (const Surface& surface : surfaces) {
-        checks += (surface.copies == nullptr ? surface.draw.instanceCount
-                                             : surface.copies->groups.size()) *
-                  kVerticesPerCheck;
-    }
+    // What the probes of each grid can see, found out when the first of them needs it.
+    std::vector<std::optional<std::vector<SurroundingDraws::Seen>>> around(grids_.size());
     const auto add = [&](uint32_t probe) {
         State& state = states_[probe];
         if (state.captured == frame_) return;
@@ -510,7 +660,10 @@ void ProbeField::plan(const std::vector<Surface>& surfaces, const InstanceList& 
         state.drift = 0.0f;
         state.captured = frame_;
         state.waiting = false;
-        cost += pictures.add(position(probe) + glm::vec3(state.place), probe * 6) + checks;
+        const size_t grid = grid_of(probe);
+        if (!around[grid]) around[grid] = pictures.seen_from(reach_of(grids_[grid]));
+        cost += pictures.add(position(probe) + glm::vec3(state.place), *around[grid], probe * 6) +
+                around[grid]->size() * kVerticesPerCheck;
         planned_.push_back(probe);
     };
     // Those that moved first, because what is known about them is wrong.
@@ -550,6 +703,7 @@ float ProbeField::urgency(uint64_t last, uint32_t probe, glm::vec3 eye) const {
 
 void ProbeField::choose_lights(glm::vec3 eye) {
     to_light_.clear();
+    turns_ = 0;
     if (updates_left_ == 0) return;
     const auto add = [&](uint32_t probe) {
         State& state = states_[probe];
@@ -580,6 +734,7 @@ void ProbeField::choose_lights(glm::vec3 eye) {
     // Until all pictures are up to date, light only follows along.
     if (stale_count_ == 0 && again_.empty() && moves_.empty() && planned_.empty()) {
         updates_left_ -= count;
+        turns_ = count;
     }
 }
 
@@ -627,7 +782,7 @@ void ProbeField::bind(const Resources& r) {
             {Item::ConstantBuffer(0, r.frame), Item::PushConstants(1, sizeof(BlendConstants)),
              Item::Texture_SRV(0, radiance_), Item::Texture_SRV(1, seen_distance_),
              Item::Texture_SRV(22, places_), Item::StructuredBuffer_SRV(23, list_),
-             Item::Texture_UAV(0, results[kind])});
+             Item::Texture_UAV(0, results[kind]), Item::StructuredBuffer_UAV(1, change_)});
     }
     move_bindings_ = move_.bind(
         {Item::ConstantBuffer(0, r.frame), Item::PushConstants(1, sizeof(uint32_t)),
@@ -671,20 +826,37 @@ void ProbeField::render(nvrhi::ICommandList* commands, nvrhi::IDescriptorTable* 
         Move move;
         move.probes = std::move(planned_);
         move.frame = frame_;
-        nvrhi::BufferDesc desc;
-        desc.debugName = "probe moves";
-        desc.byteSize = captures * sizeof(glm::vec4);
-        desc.cpuAccess = nvrhi::CpuAccessMode::Read;
-        desc.initialState = nvrhi::ResourceStates::CopyDest;
-        desc.keepInitialState = true;
-        move.buffer = create_buffer(device_, desc);
-        commands->copyBuffer(move.buffer, 0, new_places_, 0, desc.byteSize);
+        const uint64_t size = captures * sizeof(glm::vec4);
+        const auto fits =
+            std::find_if(move_buffers_.begin(), move_buffers_.end(),
+                         [&](const auto& buffer) { return buffer->getDesc().byteSize >= size; });
+        if (fits != move_buffers_.end()) {
+            move.buffer = *fits;
+            move_buffers_.erase(fits);
+        } else {
+            // The others are too small, and would only pile up.
+            move_buffers_.clear();
+            nvrhi::BufferDesc desc;
+            desc.debugName = "probe moves";
+            desc.byteSize = std::max(std::bit_ceil(size), uint64_t{1024});
+            desc.cpuAccess = nvrhi::CpuAccessMode::Read;
+            desc.initialState = nvrhi::ResourceStates::CopyDest;
+            desc.keepInitialState = true;
+            move.buffer = create_buffer(device_, desc);
+        }
+        commands->copyBuffer(move.buffer, 0, new_places_, 0, size);
         moves_.push_back(std::move(move));
     }
     const uint32_t lights = static_cast<uint32_t>(to_light_.size());
     if (lights == 0) return;
     relight_.run(commands, relight_bindings_, kFaceSize * 6, kFaceSize, lights, captures);
+    // Still pictures get the same number of bounces each time.
+    Change& change = changes_[frame_ % changes_.size()];
+    change.frame = frame_;
+    change.probes = hurry_ ? 0 : turns_;
+    if (change.probes > 0) commands->clearBufferUInt(change_, 0);
     blend(commands, kIrradiance, captures, lights, kKeep);
+    if (change.probes > 0) commands->copyBuffer(change.buffer, 0, change_, 0, sizeof(float));
     blend(commands, kReflection, captures, lights, kKeep);
 }
 

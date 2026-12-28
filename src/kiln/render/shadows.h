@@ -31,8 +31,10 @@ struct ShadowPlan {
     struct LightViews {
         int first = 0;
         int count = 0;  // 0 if the light casts no shadows
-        // Directional lights: one more view for what the light probes see. Others: same as first.
+        // Directional lights: more views for what the light probes see, right after the others.
+        // Others: same as first.
         int probes = 0;
+        int probe_count = 0;
     };
     std::vector<ShadowView> views;
     std::vector<uint32_t> sizes;     // width of each map in pixels
@@ -45,6 +47,14 @@ constexpr int kMaxShadowViews = 1024;
 constexpr uint32_t kShadowSizes = 5;
 // All maps together take at most as much memory as this many of the largest ones.
 constexpr uint32_t kMaxShadowLayers = 16;
+
+// What light probes see of directional lights. Volumes that are close to each other share a map.
+// One map around rooms that are far apart would not show anything of either of them.
+struct ProbeMaps {
+    std::vector<Bounds> boxes;        // what each map covers
+    std::vector<uint32_t> of_volume;  // which map each volume uses
+};
+ProbeMaps share_probe_maps(const std::vector<RenderScene::ProbeVolume>& volumes);
 
 // Decides which shadow maps to draw. If there are too many, the lights closest to the camera win.
 // Resolution is the width of the largest shadow maps in pixels. Lights that are far away or do not

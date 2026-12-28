@@ -45,18 +45,12 @@ vec3 ground_position(uint start, uvec2 point) {
                 (share.y - 0.5) * size.z);
 }
 
-// All patches share the same triangles. See make_patch_triangles.
+// All patches share the same triangles, and so do all blocks. See make_patch_triangles.
 Vertex ground_vertex(uint start, uint patch_place, uint number) {
     const uint row = kPatchSquares + 1;
-    uvec2 place = uvec2(number % row, number / row);
-    const uint edge = number < row * row ? 4 : (number - row * row) / row;
-    if (edge < 4) {
-        const uint along = (number - row * row) % row;
-        if (edge == 0) place = uvec2(along, kPatchSquares);
-        if (edge == 1) place = uvec2(along, 0);
-        if (edge == 2) place = uvec2(0, along);
-        if (edge == 3) place = uvec2(kPatchSquares, along);
-    }
+    const bool hangs = number >= row * row;
+    if (hangs) number -= row * row;
+    const uvec2 place = uvec2(number % row, number / row);
     const uint last = heights[start] - 1;
     const uint skip = 1u << (patch_place >> 16);
     const uvec2 corner = uvec2(patch_place & 0xFF, patch_place >> 8 & 0xFF);
@@ -69,7 +63,7 @@ Vertex ground_vertex(uint start, uint patch_place, uint number) {
     const vec3 along_z = ground_position(start, uvec2(point.x, after.y)) -
                          ground_position(start, uvec2(point.x, before.y));
     const vec3 normal = normalize(cross(along_z, along_x));
-    if (edge < 4) {
+    if (hangs) {
         position.y -= 2.0 * float(skip) * uintBitsToFloat(heights[start + 1]) / float(last);
     }
     const vec2 uv = vec2(point) / float(last);

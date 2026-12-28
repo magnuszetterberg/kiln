@@ -48,6 +48,8 @@ bool can_see_any(const CullView& view, const Sphere& all, float largest);
 // cube_project in cube.glsl. Offset is from the point to the sphere. Spheres whose radius is less
 // than this share of the distance are left out.
 uint32_t faces_that_see(glm::vec3 offset, float radius, float smallest);
+// The same for a box, with the point at 0.
+uint32_t faces_that_see(const Bounds& box);
 
 // A simpler version of a mesh.
 struct MeshLevel {

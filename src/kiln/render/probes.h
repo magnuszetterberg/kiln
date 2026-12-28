@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -88,8 +89,13 @@ public:
     // Whether a probe can see something. It cannot if that is too small and far away. The sphere
     // can also be around a group, and then largest is the radius of a single one.
     static bool sees(const std::vector<Bounds>& reach, const Sphere& sphere, float largest);
+    // Whether land in a box is so close to a volume that its probes would see that it is wrong by
+    // this much, in meters.
+    static bool needs_blocks(const std::vector<RenderScene::ProbeVolume>& volumes,
+                             const Bounds& land, float error);
     // Where the probes of each volume can be.
     static std::vector<Bounds> reach_of(const std::vector<RenderScene::ProbeVolume>& volumes);
+    static Bounds reach_of(const Grid& grid);
     void bind(const Resources& resources);
     // Does what was planned. The buffer has the draws that plan() has added to.
     void render(nvrhi::ICommandList* commands, nvrhi::IDescriptorTable* material_images,
@@ -97,6 +103,8 @@ public:
 
     // From the finest to the coarsest. Their probes are numbered one after the other.
     const std::vector<Grid>& grids() const { return grids_; }
+    // Which volume each of them is for.
+    const std::vector<size_t>& volumes() const { return volumes_; }
     // Whether more frames would not change anything, as long as the scene stays the same.
     bool settled() const {
         return stale_count_ == 0 && again_.empty() && moves_.empty() && updates_left_ == 0;
@@ -112,12 +120,14 @@ private:
     void make_textures(nvrhi::ICommandList* commands);
     void blend(nvrhi::ICommandList* commands, uint32_t kind, uint32_t first, uint32_t count,
                float keep);
+    size_t grid_of(uint32_t probe) const;
     glm::vec3 position(uint32_t probe) const;
     // How much earlier than others a probe gets its first pictures.
     float head_start(uint32_t probe, glm::vec3 eye) const;
 
     nvrhi::IDevice* device_;
     std::vector<Grid> grids_;
+    std::vector<size_t> volumes_;
     uint32_t total_ = 0;
     std::string shapes_;
     Things things_;
@@ -160,7 +170,11 @@ private:
         uint64_t frame = 0;
     };
     void read_moves();
-    void find_changes(const Things& old, const Things& things);
+    void read_change();
+    // Leaves only what the probes of a grid can see, from where the grid is after it moved.
+    static Things near(const Things& all, const Bounds& around, glm::vec3 move);
+    // Moves are how far each grid has moved. What moved along with a grid has not changed for it.
+    void find_changes(const Things& old, const Things& things, const std::vector<glm::vec3>& moves);
     void mark_all_stale();
     void mark_stale(uint32_t probe);
     // How soon a probe needs work that it got last in this frame.
@@ -191,6 +205,8 @@ private:
     bool places_changed_ = false;
     std::vector<uint32_t> again_;  // probes that need pictures from their new place
     std::deque<Move> moves_;
+    // Those that are not in use. New ones would take longer than all else that probes do.
+    std::vector<nvrhi::BufferHandle> move_buffers_;
     uint64_t frame_ = 0;
     std::vector<uint32_t> planned_;  // captures in this frame
     std::vector<uint32_t> to_light_;
@@ -199,6 +215,18 @@ private:
     uint32_t draw_count_ = 0;
     uint32_t next_update_ = 0;   // probe
     uint32_t updates_left_ = 0;  // probes whose light is out of date, counting every bounce
+
+    // How much light still changes, on its way from the GPU.
+    struct Change {
+        nvrhi::BufferHandle buffer;
+        uint64_t frame = 0;
+        uint32_t probes = 0;  // how many got light in their turn, or 0 if it does not count
+    };
+    std::array<Change, 4> changes_;
+    nvrhi::BufferHandle change_;
+    uint64_t updates_began_ = 0;  // frame
+    uint32_t turns_ = 0;          // probes that got light in their turn in this frame
+    uint32_t calm_ = 0;           // how many in a row hardly changed
 };
 
 }  // namespace kiln

@@ -12,6 +12,7 @@ layout(set = 0, binding = 256, std140) uniform Frame {
     vec4 probe_origin[4];   // of each grid: position of its first light probe, and the distance
                             // between them. From the finest to the coarsest
     uvec4 probe_counts[4];  // in each direction, and the number of the first one
+    uvec4 probe_maps;       // which shadow map of a directional light each grid uses
     mat4 previous_view_projection;  // without jitter
     vec4 jitter;  // how far the picture is moved in pixels, number of the frame, and whether there
                   // was one before it

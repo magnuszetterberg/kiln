@@ -172,7 +172,7 @@ void MeshStore::choose_targets(const Needs& needs) {
         }
         // Better than before only if there is clearly enough room, or it would change all the time.
         const auto fits = [&](uint64_t size, const Pool& pool) {
-            return with_spare(size) + (scale_ < before ? size / 16 : 0) <= pool.size;
+            return with_spare(size) + (scale_ < before ? size / 6 : 0) <= pool.size;
         };
         if (fits(vertices, vertices_) && fits(indices, indices_)) return;
     }
@@ -421,6 +421,28 @@ MeshRange MeshStore::range_of(const Entry& entry) const {
     return range;
 }
 
+std::span<const Bounds> MeshStore::parts(size_t mesh, size_t level) {
+    Entry& entry = entries_[shown_[mesh]];
+    entry.parts.resize(entry.levels.size() + 1);
+    level += entry.best;
+    std::vector<Bounds>& parts = entry.parts[level];
+    if (!parts.empty()) return parts;
+    const Geometry& geometry = *entry.mesh;
+    const std::vector<uint32_t>& indices = indices_at(geometry, static_cast<uint32_t>(level));
+    const size_t own = geometry.vertices.size();
+    for (size_t first = 0; first < indices.size(); first += kMeshPart) {
+        Bounds& box = parts.emplace_back(Bounds{glm::vec3(INFINITY), glm::vec3(-INFINITY)});
+        for (size_t i = first; i < std::min(first + kMeshPart, indices.size()); ++i) {
+            const uint32_t index = indices[i];
+            const glm::vec3 place = index < own ? geometry.vertices[index].position
+                                                : geometry.level_vertices[index - own].position;
+            box.low = glm::min(box.low, place);
+            box.high = glm::max(box.high, place);
+        }
+    }
+    return parts;
+}
+
 void MeshStore::set_meshes(const Meshes& meshes) {
     const size_t builtin = builtin_meshes().size();
     if (entries_.empty()) {
@@ -430,6 +452,7 @@ void MeshStore::set_meshes(const Meshes& meshes) {
             shown_.push_back(add(std::make_shared<Geometry>(std::move(mesh))));
         }
         add(std::make_shared<Geometry>(make_patch_triangles()));
+        add(std::make_shared<Geometry>(make_block_triangles()));
         for (size_t i = 0; i < entries_.size(); ++i) {
             entries_[i].stays = true;
             added_.push_back(i);
@@ -571,8 +594,9 @@ bool MeshStore::update(const Needs& needs, const Send& send) {
         ranges_.clear();
         for (const size_t i : shown_) ranges_.push_back(range_of(entries_[i]));
         patch_ = range_of(entries_[builtin_meshes().size()]);
-        // The shader makes its vertices.
-        patch_.first_vertex = 0;
+        block_ = range_of(entries_[builtin_meshes().size() + 1]);
+        // The shader makes their vertices.
+        patch_.first_vertex = block_.first_vertex = 0;
     }
     return replaced_;
 }

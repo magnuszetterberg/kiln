@@ -44,6 +44,7 @@ First results from Windows, at commit 1a1ff23: Windows 11, Visual C++ 14.44 (Bui
 | Transparency: cutout, fade, and glass | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
 | Several boxes of light probes, moved out of walls | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified |
 | Bounced light from light probes | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
+| Light probes that keep their light when their surroundings move along, and that rest | passes (GCC 13, Clang 18; RTX 4070 Laptop, llvmpipe) | unverified |
 | Light from the nearest probes until all are ready | passes (GCC 13, Clang 18; GTX 1080, llvmpipe) | unverified |
 | Antialiasing and upscaling over several frames | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
 | Even slow movement with antialiasing at full size | passes (GTX 1080, UHD 770, llvmpipe) | unverified |

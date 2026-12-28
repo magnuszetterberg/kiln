@@ -18,9 +18,9 @@ layout(set = 0, binding = 384, rgba16f) writeonly uniform image2D radiance;
 layout(push_constant) uniform Range { uint first; } range;  // in the list
 
 // One look at the shadow map. Probes average so many points that soft edges would not show.
-float quick_visibility(Light light, vec3 position, vec3 normal, vec3 to_light) {
+float quick_visibility(Light light, uint map, vec3 position, vec3 normal, vec3 to_light) {
     if (light.shadow.z == 0.0) return 1.0;
-    uint view = uint(light.shadow.w);
+    uint view = uint(light.shadow.w) + map;
     float texel = 1.0;
     if (uint(light.direction_type.w) != kDirectional) {
         const vec3 offset = position - light.position_range.xyz;
@@ -56,13 +56,14 @@ void main() {
     const vec3 normal = decode_direction(texelFetch(seen_normal, texel, 0).rg);
     const ProbeLight bounced = probe_light(position, normal, normal, -direction, normal);
     vec3 light = mix(sky_light(sky_diffuse, normal, 0.0), bounced.diffuse, bounced.confidence);
+    const uint map = frame.probe_maps[probe_grid(probe)];
     for (uint i = 0; i < frame.light_count; ++i) {
         vec3 to_light;
         const vec3 incoming = incoming_light(lights[i], position, to_light);
         const float facing = dot(normal, to_light);
         if (facing <= 0.0 || incoming == vec3(0.0)) continue;
         light += incoming * facing / kPi *
-                 quick_visibility(lights[i], position, normal, to_light);
+                 quick_visibility(lights[i], map, position, normal, to_light);
     }
     const vec3 result = texelFetch(seen_emissive, texel, 0).rgb +
                         texelFetch(seen_color, texel, 0).rgb * light;

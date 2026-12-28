@@ -12,6 +12,8 @@ layout(local_size_x = 8, local_size_y = 8) in;
 layout(set = 0, binding = 0) uniform texture2D radiance;
 layout(set = 0, binding = 1) uniform texture2D seen_distance;
 layout(set = 0, binding = 384, rgba16f) uniform image2D result;
+// The largest share by which light has changed, as the bits of a float.
+layout(set = 0, binding = 385, std430) buffer Change { uint largest_change; };
 layout(push_constant) uniform Settings {
     uint first;  // in the list
     uint kind;
@@ -69,7 +71,18 @@ void main() {
     vec4 value = sum / weights;
     const ivec2 target = probe_tile(probe, ivec2(tile)) + place;
     if (settings.keep > 0.0 && (entry & kFresh) == 0) {
-        value = mix(value, imageLoad(result, target), settings.keep);
+        const vec4 old = imageLoad(result, target);
+        value = mix(value, old, settings.keep);
+        if (settings.kind == kIrradiance) {
+            const vec3 change = abs(value.rgb - old.rgb);
+            const vec3 bright = max(value.rgb, old.rgb);
+            // Half floats have larger and larger steps below this.
+            const float share = max(change.r, max(change.g, change.b)) /
+                                max(max(bright.r, max(bright.g, bright.b)), 1e-4);
+            atomicMax(largest_change, floatBitsToUint(share));
+        }
+    } else if (settings.kind == kIrradiance) {
+        atomicMax(largest_change, floatBitsToUint(1.0));
     }
     imageStore(result, target, value);
 }

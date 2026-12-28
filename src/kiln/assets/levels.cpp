@@ -3,6 +3,7 @@
 #include <meshoptimizer.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <utility>
 
@@ -26,6 +27,59 @@ size_t cost(const Geometry& geometry, float size) {
         total += count;
     }
     return total;
+}
+
+// Moves triangles that are close to each other into the same part. Otherwise, parts can be long
+// bands all around the mesh. In a part, triangles keep their order, which is good for the GPU.
+void sort_into_parts(std::vector<uint32_t>& indices, const Geometry& geometry) {
+    constexpr size_t kTriangles = kMeshPart / 3;
+    const size_t count = indices.size() / 3;
+    if (count <= kTriangles) return;
+    std::vector<glm::vec3> middles(count);
+    std::vector<uint32_t> order(count);
+    for (size_t i = 0; i < count; ++i) {
+        order[i] = static_cast<uint32_t>(i);
+        for (size_t k = 0; k < 3; ++k) {
+            const size_t index = indices[i * 3 + k];
+            const size_t own = geometry.vertices.size();
+            const Vertex& vertex =
+                index < own ? geometry.vertices[index] : geometry.level_vertices[index - own];
+            middles[i] += vertex.position / 3.0f;
+        }
+    }
+    // Halves the longest side again and again, but only between parts.
+    std::vector<std::pair<size_t, size_t>> open = {{0, count}};
+    while (!open.empty()) {
+        const auto [first, end] = open.back();
+        open.pop_back();
+        const auto begin = order.begin();
+        const auto at = [&](size_t i) { return begin + static_cast<ptrdiff_t>(i); };
+        if (end - first <= kTriangles) {
+            std::sort(at(first), at(end));
+            continue;
+        }
+        glm::vec3 low(INFINITY);
+        glm::vec3 high(-INFINITY);
+        for (size_t i = first; i < end; ++i) {
+            low = glm::min(low, middles[order[i]]);
+            high = glm::max(high, middles[order[i]]);
+        }
+        const glm::vec3 size = high - low;
+        const int axis = size.x >= std::max(size.y, size.z) ? 0 : (size.y >= size.z ? 1 : 2);
+        const size_t parts = (end - first + kTriangles - 1) / kTriangles;
+        const size_t middle = first + parts / 2 * kTriangles;
+        std::nth_element(at(first), at(middle), at(end), [&](uint32_t a, uint32_t b) {
+            return std::pair(middles[a][axis], a) < std::pair(middles[b][axis], b);
+        });
+        open.emplace_back(first, middle);
+        open.emplace_back(middle, end);
+    }
+    std::vector<uint32_t> sorted;
+    sorted.reserve(indices.size());
+    for (const uint32_t i : order) {
+        sorted.insert(sorted.end(), {indices[i * 3], indices[i * 3 + 1], indices[i * 3 + 2]});
+    }
+    indices = std::move(sorted);
 }
 
 void add_simpler_shapes(Geometry& geometry) {
@@ -142,6 +196,7 @@ void add_levels(Geometry& geometry) {
     const float size = meshopt_simplifyScale(&geometry.vertices[0].position.x,
                                              geometry.vertices.size(), sizeof(Vertex));
     if (cost(crowd, size) < cost(geometry, size)) geometry = std::move(crowd);
+    for (Geometry::Level& level : geometry.levels) sort_into_parts(level.indices, geometry);
     if (!geometry.levels.empty()) sort_vertices(geometry);
 }
 

@@ -26,6 +26,9 @@ struct VertexSkin {
 };
 static_assert(sizeof(VertexSkin) == 32);
 
+// Meshes with many triangles can be culled in parts with this many indices.
+constexpr uint32_t kMeshPart = 3 * 1024;
+
 // Triangles are counter-clockwise seen from the front.
 struct Geometry {
     std::vector<Vertex> vertices;

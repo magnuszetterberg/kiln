@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <glm/glm.hpp>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -32,6 +33,9 @@ struct Terrain {
     static constexpr uint32_t kPatchSizes = 4;
     // Versions of a patch that leave out points: every second one, and so on.
     static constexpr uint32_t kSimplerPatches = 4;
+    // A patch can also be drawn as this many blocks along each side, which have the same versions.
+    // Then only those that are close need many points.
+    static constexpr uint32_t kBlocks = 4;
 
     struct Patch {
         float low = 0.0f;
@@ -63,9 +67,11 @@ struct Terrain {
     const Patch& patch(const Place& place) const;
     // Includes the strips that hang down from the edges.
     Box box(const Place& place) const;
+    // The same for a block of a patch. Behind the edge of the landscape, it has no width.
+    Box block_box(const Place& place, uint32_t x, uint32_t z) const;
     // Covers the landscape once. Patches can be wrong by as much as is allowed for every meter
-    // between them and somebody in a box.
-    std::vector<Place> choose_patches(const Box& eye, float allowed) const;
+    // between them and somebody in one of the boxes.
+    std::vector<Place> choose_patches(std::span<const Box> eyes, float allowed) const;
 };
 
 // Finds out about all patches. Call when the heights are known.
@@ -75,8 +81,14 @@ void measure_patches(Terrain& terrain);
 Result<Terrain> load_terrain(const std::filesystem::path& root, const std::filesystem::path& path);
 
 // The triangles that all patches share, and those of the simpler versions. It has no vertices, as
-// the vertex shader turns their numbers into places: first the grid row by row, then the lower ends
-// of the strips at the +Z, -Z, -X, and +X edge.
+// the vertex shader turns their numbers into places: first the grid row by row, then the same grid
+// again for the lower ends of the strips at the edges.
 Geometry make_patch_triangles();
+// The same for the block at the -X -Z corner. For another one, add this to the numbers.
+Geometry make_block_triangles();
+constexpr uint32_t first_of_block(uint32_t x, uint32_t z) {
+    constexpr uint32_t kSquares = Terrain::kPatchSquares / Terrain::kBlocks;
+    return kSquares * (z * (Terrain::kPatchSquares + 1) + x);
+}
 
 }  // namespace kiln

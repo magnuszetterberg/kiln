@@ -97,6 +97,18 @@ uint32_t faces_that_see(glm::vec3 offset, float radius, float smallest) {
     return faces;
 }
 
+uint32_t faces_that_see(const Bounds& box) {
+    // How far even the nearest part of the box is to the side.
+    const glm::vec3 aside = glm::max(glm::max(box.low, -box.high), glm::vec3(0.0f));
+    uint32_t faces = 0;
+    for (int axis = 0; axis < 3; ++axis) {
+        const float least = std::max(aside[(axis + 1) % 3], aside[(axis + 2) % 3]);
+        if (box.high[axis] >= least) faces |= 1u << (axis * 2);
+        if (-box.low[axis] >= least) faces |= 2u << (axis * 2);
+    }
+    return faces;
+}
+
 size_t level_for(std::span<const MeshLevel> levels, float allowed) {
     size_t level = 0;
     while (level < levels.size() && levels[level].error < allowed) ++level;

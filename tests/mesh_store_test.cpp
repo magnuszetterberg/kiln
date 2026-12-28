@@ -224,7 +224,15 @@ TEST_CASE_FIXTURE(Fixture, "with little memory, all meshes are there, but simple
 
 // Otherwise shadows ask for levels that come and go, and are drawn again each time.
 TEST_CASE_FIXTURE(Fixture, "with little memory, it is known which levels are always there") {
-    kiln::MeshStore store(device->rhi(), all / 3);
+    uint64_t less = 0;
+    SUBCASE("a third") {}
+    SUBCASE("a little less") {
+        less = 32'000;
+    }
+    SUBCASE("less") {
+        less = 64'000;
+    }
+    kiln::MeshStore store(device->rhi(), all / 3 - less);
     std::vector<float> sizes;
     uint32_t better = 0;
     std::vector<float> scales;
