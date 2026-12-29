@@ -2,6 +2,8 @@
 
 One flight without a cut, to find out where Kiln gets slow: through a hangar full of detailed models, over a forest and a lake, up through the clouds, along the hull of the space station, to the moon, and into a base there. Earth, the moon, and the way between them have their real sizes.
 
+There is a [video of the whole flight](https://www.youtube.com/watch?v=k_bL6VUNnC0).
+
 The land is real: satellite pictures and heights around a place in Dalarna, Sweden, in five squares inside each other. They are from 8 to 3000 kilometers wide, on top of a globe. 1.2 million trees and 3.4 million tufts of grass stand as far as one can see. Do not make any of this lighter to get better numbers. It is meant to show what the engine cannot do yet.
 
 ```
