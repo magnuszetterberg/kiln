@@ -1,0 +1,6 @@
+{
+  "entities": {
+    "town": {"prefab": "prefabs/town.prefab.json"},
+    "sky": {"atmosphere": {"time": 17.5, "clouds": 0.6, "shadow_distance": 80}}
+  }
+}

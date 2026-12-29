@@ -1,0 +1,7 @@
+{
+  "entities": {
+    "town": {"prefab": "prefabs/town.prefab.json"},
+    "sky": {"environment": {"color": [0.2, 0.25, 0.4], "intensity": 0.05}},
+    "lamps": {"prefab": "prefabs/lamps.prefab.json"}
+  }
+}

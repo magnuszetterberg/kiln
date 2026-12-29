@@ -1,0 +1,78 @@
+{
+  "entities": {
+    "town": {"transform": {}},
+    "ground": {
+      "parent": "town",
+      "transform": {"position": [0, -0.25, -20], "scale": [90, 0.5, 90]},
+      "mesh": {"source": "cube", "material": "materials/ground.material.json"}
+    },
+    "blocks": {
+      "parent": "town",
+      "mesh": {
+        "source": "cube",
+        "material": "materials/block.material.json",
+        "copies": "prefabs/blocks.copies.json"
+      }
+    },
+    "pillar_1": {
+      "parent": "town",
+      "transform": {"position": [-3, 3.5, 8], "scale": [0.7, 7, 0.7]},
+      "mesh": {"source": "cylinder", "material": "materials/pillar.material.json"}
+    },
+    "pillar_2": {
+      "parent": "town",
+      "transform": {"position": [3, 3.5, 8], "scale": [0.7, 7, 0.7]},
+      "mesh": {"source": "cylinder", "material": "materials/pillar.material.json"}
+    },
+    "pillar_3": {
+      "parent": "town",
+      "transform": {"position": [-3, 3.5, 1], "scale": [0.7, 7, 0.7]},
+      "mesh": {"source": "cylinder", "material": "materials/pillar.material.json"}
+    },
+    "pillar_4": {
+      "parent": "town",
+      "transform": {"position": [3, 3.5, 1], "scale": [0.7, 7, 0.7]},
+      "mesh": {"source": "cylinder", "material": "materials/pillar.material.json"}
+    },
+    "pillar_5": {
+      "parent": "town",
+      "transform": {"position": [-3, 3.5, -6], "scale": [0.7, 7, 0.7]},
+      "mesh": {"source": "cylinder", "material": "materials/pillar.material.json"}
+    },
+    "pillar_6": {
+      "parent": "town",
+      "transform": {"position": [3, 3.5, -6], "scale": [0.7, 7, 0.7]},
+      "mesh": {"source": "cylinder", "material": "materials/pillar.material.json"}
+    },
+    "pillar_7": {
+      "parent": "town",
+      "transform": {"position": [-3, 3.5, -13], "scale": [0.7, 7, 0.7]},
+      "mesh": {"source": "cylinder", "material": "materials/pillar.material.json"}
+    },
+    "pillar_8": {
+      "parent": "town",
+      "transform": {"position": [3, 3.5, -13], "scale": [0.7, 7, 0.7]},
+      "mesh": {"source": "cylinder", "material": "materials/pillar.material.json"}
+    },
+    "beam_1": {
+      "parent": "town",
+      "transform": {"position": [0, 7.3, 1], "scale": [7.4, 0.6, 1]},
+      "mesh": {"source": "cube", "material": "materials/pillar.material.json"}
+    },
+    "beam_2": {
+      "parent": "town",
+      "transform": {"position": [0, 7.3, -13], "scale": [7.4, 0.6, 1]},
+      "mesh": {"source": "cube", "material": "materials/pillar.material.json"}
+    },
+    "ball": {
+      "parent": "town",
+      "transform": {"position": [0, 1.2, 4], "scale": [1.6, 1.6, 1.6]},
+      "mesh": {"source": "sphere", "material": "materials/chrome.material.json"}
+    },
+    "camera": {
+      "parent": "town",
+      "transform": {"position": [0.6, 1.7, 15], "rotation": [4, 3, 0]},
+      "camera": {"fov": 60}
+    }
+  }
+}
