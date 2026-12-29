@@ -1,0 +1,17 @@
+# The brick fireplace of the living room, with its hearth and mantel shelf
+# Written by tools/make_meshes.py. Change that program, not this file.
+units("m")
+_mass = union([box(1.6,0.185,1.1695,at=(2.45,4.5325,0.5852)),box(1.26,0.55,1.38,at=(2.45,4.875,0.45))])
+_inside = extrude2d([(2.02,-0.1),(2.88,-0.1),(2.88,0.66),(2.72,0.745),(2.45,0.775),(2.18,0.745),(2.02,0.66)],4.4,5.02,plane="xz")
+_flue = box(0.5,0.26,0.9,at=(2.45,4.85,0.95))
+_brick = _mass | cut([_inside, _flue])
+_m0 = _brick | mat("brick",color=(0.45,0.2,0.14),roughness=0.8)
+_m1 = [
+    box(1.76,0.2145,0.043,at=(2.45,4.4923,1.1935)),
+    box(1.66,0.0295,0.0365,at=(2.45,4.4247,1.1532))
+] | mat("dark_wood",color=(0.22,0.12,0.07),roughness=0.8)
+_m2 = [
+    box(1.7,0.4195,0.0275,at=(2.45,4.2297,0.0182)),
+    box(0.849,0.57,0.032,at=(2.45,4.73,-0.004))
+] | mat("slab",color=(0.5,0.49,0.46),roughness=0.8)
+fireplace = union([_m0, _m1, _m2]) | smooth(35) | unwrap(margin=0.002)

@@ -35,6 +35,7 @@ void run_in_window(Simulation& simulation, const ProjectSettings& settings,
     const auto window = Window::create(settings.name, static_cast<uint32_t>(settings.width),
                                        static_cast<uint32_t>(settings.height));
     if (!window.ok()) return errors.push_back(window.error());
+    window.value()->set_capture_mouse(settings.capture_mouse);
     GpuDeviceOptions device_options;
     device_options.device_name = options.gpu;
     device_options.window_extensions = Window::vulkan_extensions();

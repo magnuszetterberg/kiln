@@ -1,0 +1,14 @@
+# The panes that are left in the window 'corridor'
+# Written by tools/make_meshes.py. Change that program, not this file.
+units("m")
+_m0 = [
+    box(0.003,0.2414,0.2724,at=(0.096,4.0313,3.8858)),
+    box(0.003,0.2414,0.2724,at=(0.096,4.0313,4.1542)),
+    box(0.003,0.2414,0.2724,at=(0.096,4.2687,3.8858)),
+    box(0.003,0.2414,0.2724,at=(0.096,4.2687,4.1542)),
+    box(0.003,0.2414,0.2624,at=(0.064,4.0313,4.4808)),
+    box(0.003,0.2414,0.2624,at=(0.064,4.0313,4.7392)),
+    box(0.003,0.2414,0.2624,at=(0.064,4.2687,4.4808)),
+    box(0.003,0.2414,0.2624,at=(0.064,4.2687,4.7392))
+] | mat("glass",color=(0.6,0.7,0.68),roughness=0.8)
+glass_corridor = _m0 | smooth(35) | unwrap(margin=0.002)

@@ -1,0 +1,14 @@
+{
+  "base_color": [
+    1,
+    1,
+    1
+  ],
+  "roughness": 1,
+  "metallic": 1,
+  "base_color_texture": "images/rug_living_color.png",
+  "normal_texture": "images/rug_living_normal.jpg",
+  "metallic_roughness_texture": "images/rug_living_rough.jpg",
+  "transparency": "cutout",
+  "double_sided": true
+}

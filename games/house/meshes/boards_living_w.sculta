@@ -1,0 +1,12 @@
+# Planks that somebody nailed over the window 'living_w' from the inside
+# Written by tools/make_meshes.py. Change that program, not this file.
+units("m")
+_m0 = [
+    box(0.021,1.0198,0.1684,at=(0.233,2.3934,0.8146),rot=(-1.9565,0,0)),
+    box(0.021,1.0831,0.1706,at=(0.257,2.4055,1.0633),rot=(2.0866,0,0)),
+    box(0.021,1.157,0.1646,at=(0.233,2.4279,1.3142),rot=(0.3799,0,0)),
+    box(0.021,1.0638,0.1692,at=(0.257,2.3746,1.5638),rot=(2.7233,0,0)),
+    box(0.021,1.1951,0.1435,at=(0.233,2.3916,1.8094),rot=(2.9187,0,0)),
+    box(0.021,1.0474,0.1686,at=(0.257,2.3791,2.0635),rot=(3.2744,0,0))
+] | mat("pine",color=(0.55,0.4,0.25),roughness=0.8)
+boards_living_w = _m0 | smooth(35) | unwrap(margin=0.002)

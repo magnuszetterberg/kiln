@@ -1,0 +1,17 @@
+# An old armchair with sagging cushions
+# Written by tools/make_meshes.py. Change that program, not this file.
+units("m")
+_m0 = [
+    box(0.72,0.7,0.17)|bevel(all,0.03,segs=3)|move(0,-0.01,0.225),
+    box(0.524,0.585,0.128)|bevel(all,0.05,segs=3)|rot(3,0,0)|move(0,-0.0925,0.376),
+    box(0.15,0.74,0.47)|bevel(all,0.055,segs=3)|move(-0.345,-0.01,0.365),
+    box(0.15,0.74,0.47)|bevel(all,0.055,segs=3)|move(0.345,-0.01,0.365),
+    box(0.72,0.2,0.66)|bevel(all,0.07,segs=3)|rot(-10,0,0)|move(0,0.31,0.65)
+] | mat("cloth",color=(0.52,0.47,0.38),roughness=0.8)
+_m1 = [
+    box(0.044,0.044,0.1285,at=(-0.33,-0.31,0.0648)),
+    box(0.044,0.044,0.1285,at=(-0.33,0.29,0.0648)),
+    box(0.044,0.044,0.1285,at=(0.33,-0.31,0.0648)),
+    box(0.044,0.044,0.1285,at=(0.33,0.29,0.0648))
+] | mat("dark_wood",color=(0.22,0.12,0.07),roughness=0.8)
+armchair = union([_m0, _m1]) | smooth(50) | unwrap(margin=0.002)

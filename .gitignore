@@ -2,3 +2,6 @@
 /.cache/
 __pycache__/
 /games/*/save.json
+# Its tools make these, see its README
+/games/house/images/
+/games/house/captures/

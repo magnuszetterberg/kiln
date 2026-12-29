@@ -1,6 +1,6 @@
 # How to build a game with Kiln
 
-This guide is for an LLM agent. A Kiln game is a folder of text files, and `kiln` is the only tool you need. `games` has complete examples: `showcase` uses every component and script function once, so search it to see how one is used. `blocks` is small. `drone` flies through a real place, `rally` has a car, a landscape, and a co-driver, `brawler` has animated characters and two players on one screen, `momentum` is a film that plays in the engine, with cuts, lenses, and slow motion, and `divide` is one that compares two versions of each scene. `depot` is a robot simulation for ROS 2, with an arm, a rover, and a drone. The Kiln package has all but the two films, which are too large, and the depot, which needs ROS 2.
+This guide is for an LLM agent. A Kiln game is a folder of text files, and `kiln` is the only tool you need. `games` has complete examples: `showcase` uses every component and script function once, so search it to see how one is used. `blocks` is small. `drone` flies through a real place, `rally` has a car, a landscape, and a co-driver, `brawler` has animated characters and two players on one screen, `momentum` is a film that plays in the engine, with cuts, lenses, and slow motion, and `divide` is one that compares two versions of each scene. `house` is a furnished house at night, whose meshes, images, and scenes are all written by programs. `depot` is a robot simulation for ROS 2, with an arm, a rover, and a drone. The Kiln package has all but the two films and the house, which are too large, and the depot, which needs ROS 2.
 
 ## Start
 
@@ -665,6 +665,7 @@ Elements that hold a value need no `button`. They are selected in the same way, 
 | `"text_input": {"placeholder": "Your name"}` with `"text": {}` | Clicks it or presses enter, then types. Enter calls `on_submit(element)` | `.text.value` |
 
 * `"scroll": {}` on a box with a `height` cuts off children that do not fit. The mouse wheel moves them, and selecting one with the keys brings it into view
+* For a game where the mouse looks around, set `"capture_mouse": true` in `project.json`. A click in the window then hides the mouse and holds on to it, and `input.mouse()` goes on without limits, so use how far it moved since the last tick. Escape or another window lets go. Menus cannot be clicked in such a game, but keys and gamepads reach them
 * To click on things in the world, use `physics.raycast(input.mouse_ray())`, after checking with `input.mouse()` that the mouse is not over a menu
 * `on_select(element)` is called when the mouse, keys, or a gamepad reach an element, for example to play a sound
 * While `input.typing()` is true, letters belong to a text input, so do not steer with them

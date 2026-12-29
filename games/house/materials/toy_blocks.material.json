@@ -1,0 +1,12 @@
+{
+  "base_color": [
+    1,
+    1,
+    1
+  ],
+  "roughness": 1,
+  "metallic": 1,
+  "base_color_texture": "images/toy_blocks_color.jpg",
+  "normal_texture": "images/toy_blocks_normal.jpg",
+  "metallic_roughness_texture": "images/toy_blocks_rough.jpg"
+}

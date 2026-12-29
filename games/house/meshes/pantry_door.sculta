@@ -1,0 +1,17 @@
+# A door of the pantry, with its hinge at the origin
+# Written by tools/make_meshes.py. Change that program, not this file.
+units("m")
+_m0 = [
+    box(0.068,0.02,1.99,at=(0.036,0,1.08)),
+    box(0.068,0.02,1.99,at=(0.556,0,1.08)),
+    box(0.4508,0.02,0.09,at=(0.296,0,0.13)),
+    box(0.4508,0.02,0.07,at=(0.296,0,1.035)),
+    box(0.4508,0.02,0.08,at=(0.296,0,2.035)),
+    box(0.4508,0.008,0.8238,at=(0.296,0,0.5875)),
+    box(0.4508,0.008,0.9238,at=(0.296,0,1.5325))
+] | mat("cupboard",color=(0.56,0.62,0.54),roughness=0.8)
+_m1 = [
+    sphere(0.013,segs=12)|move(0.556,-0.0235,1.12),
+    sphere(0.013,segs=12)|move(0.556,0.0235,1.12)
+] | mat("brass",color=(0.55,0.42,0.18),roughness=0.8)
+pantry_door = union([_m0, _m1]) | smooth(35) | unwrap(margin=0.002)

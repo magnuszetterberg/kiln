@@ -75,6 +75,7 @@ So far, macOS has only been tested on one M1.
 | `blocks` | Falling blocks to fill rows with. The simplest sample, so a good one to read first |
 | `showcase` | A walk-through museum of the engine's features |
 | `depot` | A robot warehouse for ROS 2: an arm, a rover with lidars and a depth camera, and a drone. Its [README](games/depot/README.md) shows how to connect your own nodes |
+| `house` | An abandoned house at night to walk through with a flashlight. The location of a horror game, without the game so far. Needs about 4 GB of free graphics memory, and its [README](games/house/README.md) says how to make its images first |
 | `momentum` | A 70-second showreel, rendered in real time |
 | `divide` | A split-screen comparison of the renderer before and after its biggest update |
 

@@ -475,6 +475,10 @@ const StructType& project_type() {
             .field(&ProjectSettings::show_statistics, "show_statistics",
                    "Always show the time that pictures take on the GPU and the CPU, the memory in "
                    "use, and how long the game froze, in the window and in films")
+            .field(&ProjectSettings::capture_mouse, "capture_mouse",
+                   "For games where the mouse looks around: a click in the window hides the mouse "
+                   "and holds on to it, so that input.mouse() has no limits. Escape lets go. Until "
+                   "the click, the mouse does nothing in the game")
             .field(&ProjectSettings::audio_groups, "audio_groups",
                    "Volume of each group of sounds, for example {\"music\": 0.5, \"effects\": 1}",
                    {.min = 0.0f, .max = 10.0f})

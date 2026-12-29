@@ -1,0 +1,12 @@
+# A board with hooks for coats. Its back is on y = 0
+# Written by tools/make_meshes.py. Change that program, not this file.
+units("m")
+_m0 = [
+    box(0.9,0.0215,0.11,at=(0,-0.0112,0.055))
+] | mat("dark_wood",color=(0.22,0.12,0.07),roughness=0.8)
+_m1 = [
+    tube([(-0.33,-0.0225,0.075),(-0.33,-0.05,0.07),(-0.33,-0.075,0.09),(-0.33,-0.08,0.115)],r=0.005),
+    tube([(-0.11,-0.0225,0.075),(-0.11,-0.05,0.07),(-0.11,-0.075,0.09),(-0.11,-0.08,0.115)],r=0.005),
+    tube([(0.33,-0.0225,0.075),(0.33,-0.05,0.07),(0.33,-0.075,0.09),(0.33,-0.08,0.115)],r=0.005)
+] | mat("iron",color=(0.08,0.08,0.08),roughness=0.8)
+coat_rack = union([_m0, _m1]) | smooth(35) | unwrap(margin=0.002)

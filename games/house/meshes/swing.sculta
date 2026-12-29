@@ -1,0 +1,11 @@
+# A swing: a board on two ropes. The origin is where the ropes hold on
+# Written by tools/make_meshes.py. Change that program, not this file.
+units("m")
+_m0 = [
+    tube([(-0.24,0,0.10),(-0.24,0.004,-1.2),(-0.24,0,-2.48)],r=0.011),
+    tube([(0.24,0,0.10),(0.24,0.004,-1.2),(0.24,0,-2.38)],r=0.011)
+] | mat("rope",color=(0.42,0.35,0.24),roughness=0.8)
+_m1 = [
+    box(0.62,0.2,0.035,at=(0,0,-2.3825),rot=(0,-11.5,0))
+] | mat("pine",color=(0.55,0.4,0.25),roughness=0.8)
+swing = union([_m0, _m1]) | smooth(60) | unwrap(margin=0.002)

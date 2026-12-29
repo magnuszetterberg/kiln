@@ -1,0 +1,7 @@
+# The plaster on the walls of the room 'bath'
+# Written by tools/make_meshes.py. Change that program, not this file.
+units("m")
+_ring = extrude2d([(2.88,4.68),(4.72,4.68),(4.72,8.42),(2.58,8.42),(2.58,5.18),(2.88,5.18)],2.84,5.46,holes=[[(2.9,4.7),(4.7,4.7),(4.7,8.4),(2.6,8.4),(2.6,5.2),(2.9,5.2)]])
+_walls = _ring | cut([box(0.9,0.16,2.105,at=(3.925,4.65,3.8825)),box(0.65,0.26,1,at=(3.75,8.5,4.535))])
+_m0 = _walls | mat("wall",color=(0.62,0.6,0.5),roughness=0.8)
+lining_bath = _m0 | smooth(35) | unwrap(margin=0.002)

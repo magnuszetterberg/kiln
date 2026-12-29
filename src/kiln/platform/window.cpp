@@ -166,6 +166,15 @@ struct Window::Impl {
         glfwSetWindowMonitor(window, monitor, 0, 0, mode->width, mode->height, mode->refreshRate);
     }
 
+    void hold_mouse(bool hold) {
+        if (hold == held) return;
+        held = hold;
+        glfwSetInputMode(window, GLFW_CURSOR, hold ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
+        // The system may put the cursor somewhere else now, which is not a movement.
+        glfwGetCursorPos(window, &cursor.x, &cursor.y);
+        cursor_moved = glfwGetTime();
+    }
+
     std::optional<DynamicLibrary> vulkan;  // GLFW calls into it until it ends
     GLFWwindow* window = nullptr;
     std::vector<Change> changes;
@@ -178,6 +187,9 @@ struct Window::Impl {
     int height = 0;
     glm::dvec2 cursor{0.0};
     double cursor_moved = 0.0;  // time in seconds
+    bool capture = false;       // on a click
+    bool held = false;
+    glm::dvec2 mouse{0.0};  // for the game, if it captures the mouse
 };
 
 Window::Window(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
@@ -219,10 +231,23 @@ Result<std::unique_ptr<Window>> Window::create(const std::string& title, uint32_
             }
             return;
         }
+        if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS) {
+            static_cast<Impl*>(glfwGetWindowUserPointer(window))->hold_mouse(false);
+        }
         Impl::record(window, key_map(), key, action);
     });
     glfwSetMouseButtonCallback(impl->window, [](GLFWwindow* window, int button, int action, int) {
+        Impl& self = *static_cast<Impl*>(glfwGetWindowUserPointer(window));
+        if (self.capture && !self.held) {
+            // This click is for the window, not for the game.
+            if (action == GLFW_PRESS) self.hold_mouse(true);
+            return;
+        }
         Impl::record(window, button_map(), button, action);
+    });
+    glfwSetWindowFocusCallback(impl->window, [](GLFWwindow* window, int focused) {
+        if (focused == GLFW_TRUE) return;
+        static_cast<Impl*>(glfwGetWindowUserPointer(window))->hold_mouse(false);
     });
     glfwSetCharCallback(impl->window, [](GLFWwindow* window, unsigned int character) {
         append_utf8(static_cast<Impl*>(glfwGetWindowUserPointer(window))->typed, character);
@@ -244,9 +269,17 @@ void Window::poll(Input& input) {
     // A cursor that lies still is in the way.
     constexpr double kHideAfter = 2.0;
     if (glm::dvec2(x, y) != impl_->cursor) impl_->cursor_moved = glfwGetTime();
+    if (impl_->held) impl_->mouse += glm::dvec2(x, y) - impl_->cursor;
     impl_->cursor = {x, y};
-    const bool hide = glfwGetTime() - impl_->cursor_moved > kHideAfter;
-    glfwSetInputMode(impl_->window, GLFW_CURSOR, hide ? GLFW_CURSOR_HIDDEN : GLFW_CURSOR_NORMAL);
+    if (!impl_->held) {
+        const bool hide = glfwGetTime() - impl_->cursor_moved > kHideAfter;
+        glfwSetInputMode(impl_->window, GLFW_CURSOR,
+                         hide ? GLFW_CURSOR_HIDDEN : GLFW_CURSOR_NORMAL);
+    }
+    if (impl_->capture) {
+        x = impl_->mouse.x;
+        y = impl_->mouse.y;
+    }
     if (window_width > 0 && window_height > 0) {
         // The cursor is in window units, which differ from pixels on high-density displays.
         const Size pixels = size();
@@ -272,6 +305,12 @@ bool Window::should_close() const {
 
 void Window::resize(uint32_t width, uint32_t height) {
     glfwSetWindowSize(impl_->window, static_cast<int>(width), static_cast<int>(height));
+}
+
+void Window::set_capture_mouse(bool capture) {
+    if (capture && !impl_->capture) impl_->mouse = impl_->cursor;
+    impl_->capture = capture;
+    if (!capture) impl_->hold_mouse(false);
 }
 
 Window::Size Window::size() const {

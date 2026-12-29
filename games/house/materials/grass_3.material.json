@@ -1,0 +1,19 @@
+{
+  "base_color": [
+    1,
+    1,
+    1
+  ],
+  "roughness": 1,
+  "metallic": 1,
+  "base_color_texture": "images/grass_3_color.jpg",
+  "normal_texture": "images/grass_3_normal.jpg",
+  "metallic_roughness_texture": "images/grass_3_rough.jpg",
+  "double_sided": true,
+  "shader": "shaders/wind.glsl",
+  "parameters": {
+    "strength": 0.16,
+    "speed": 1.0
+  },
+  "reach": 0.3
+}

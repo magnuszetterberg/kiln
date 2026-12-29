@@ -1,0 +1,4987 @@
+{
+ "entities": {
+  "sky": {
+   "atmosphere": {
+    "time": 0,
+    "latitude": 50,
+    "day": 81,
+    "north": 225,
+    "moonlight": 2.2,
+    "stars": 1.6,
+    "haze": 2,
+    "clouds": 0.36,
+    "cloud_density": 0.5,
+    "wind": 14,
+    "wind_direction": 60
+   }
+  },
+  "mist": {
+   "transform": {
+    "position": [
+     0,
+     -0.6,
+     0
+    ]
+   },
+   "fog": {
+    "color": [
+     0.75,
+     0.85,
+     1.0
+    ],
+    "density": 0.013,
+    "height": 1.0,
+    "falloff": 0.06,
+    "shafts": 0.5
+   }
+  },
+  "moon": {
+   "transform": {
+    "rotation": [
+     -40,
+     225,
+     0
+    ]
+   },
+   "light": {
+    "type": "directional",
+    "color": [
+     0.6,
+     0.76,
+     1.0
+    ],
+    "intensity": 3.2,
+    "angle": 0.5,
+    "shadow_distance": 45
+   }
+  },
+  "dust": {
+   "swarm": {
+    "look": "solid",
+    "count": 9000,
+    "fill": true,
+    "around_camera": true,
+    "box": [
+     9,
+     5,
+     9
+    ],
+    "speed": 0.012,
+    "turbulence": 0.25,
+    "turbulence_size": 0.8,
+    "turbulence_speed": 0.12,
+    "size": 0.0022,
+    "color": [
+     0.9,
+     0.85,
+     0.75
+    ]
+   }
+  },
+  "bounce_ground": {
+   "transform": {
+    "position": [
+     4.5,
+     1.25,
+     -4.3
+    ]
+   },
+   "light_probes": {
+    "size": [
+     9.4,
+     3.0,
+     9.0
+    ],
+    "spacing": 0.6
+   }
+  },
+  "bounce_upper": {
+   "transform": {
+    "position": [
+     4.5,
+     4.15,
+     -4.3
+    ]
+   },
+   "light_probes": {
+    "size": [
+     9.4,
+     3.0,
+     9.0
+    ],
+    "spacing": 0.6
+   }
+  },
+  "bounce_attic": {
+   "transform": {
+    "position": [
+     4.5,
+     7.6,
+     -4.3
+    ]
+   },
+   "light_probes": {
+    "size": [
+     9.4,
+     4.2,
+     9.0
+    ],
+    "spacing": 0.8
+   }
+  },
+  "lining_living": {
+   "mesh": {
+    "source": "meshes/lining_living.glb",
+    "material": "materials/lining_living.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "ceiling_living": {
+   "mesh": {
+    "source": "meshes/ceiling_living.glb",
+    "material": "materials/ceiling_living.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "lining_dining": {
+   "mesh": {
+    "source": "meshes/lining_dining.glb",
+    "material": "materials/lining_dining.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "ceiling_dining": {
+   "mesh": {
+    "source": "meshes/ceiling_dining.glb",
+    "material": "materials/ceiling_dining.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "lining_kitchen": {
+   "mesh": {
+    "source": "meshes/lining_kitchen.glb",
+    "material": "materials/lining_kitchen.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "ceiling_kitchen": {
+   "mesh": {
+    "source": "meshes/ceiling_kitchen.glb",
+    "material": "materials/ceiling_kitchen.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "lining_hall": {
+   "mesh": {
+    "source": "meshes/lining_hall.glb",
+    "material": "materials/lining_hall.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "ceiling_hall": {
+   "mesh": {
+    "source": "meshes/ceiling_hall.glb",
+    "material": "materials/ceiling_hall.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "lining_main": {
+   "mesh": {
+    "source": "meshes/lining_main.glb",
+    "material": "materials/lining_main.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "ceiling_main": {
+   "mesh": {
+    "source": "meshes/ceiling_main.glb",
+    "material": "materials/ceiling_main.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "lining_landing": {
+   "mesh": {
+    "source": "meshes/lining_landing.glb",
+    "material": "materials/lining_landing.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "ceiling_landing": {
+   "mesh": {
+    "source": "meshes/ceiling_landing.glb",
+    "material": "materials/ceiling_landing.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "lining_small": {
+   "mesh": {
+    "source": "meshes/lining_small.glb",
+    "material": "materials/lining_small.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "ceiling_small": {
+   "mesh": {
+    "source": "meshes/ceiling_small.glb",
+    "material": "materials/ceiling_small.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "lining_bath": {
+   "mesh": {
+    "source": "meshes/lining_bath.glb",
+    "material": "materials/lining_bath.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "ceiling_bath": {
+   "mesh": {
+    "source": "meshes/ceiling_bath.glb",
+    "material": "materials/ceiling_bath.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "lining_child": {
+   "mesh": {
+    "source": "meshes/lining_child.glb",
+    "material": "materials/lining_child.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "ceiling_child": {
+   "mesh": {
+    "source": "meshes/ceiling_child.glb",
+    "material": "materials/ceiling_child.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "lining_shaft": {
+   "mesh": {
+    "source": "meshes/lining_shaft.glb",
+    "material": "materials/lining_shaft.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "lining_toilet": {
+   "mesh": {
+    "source": "meshes/lining_toilet.glb",
+    "material": "materials/lining_toilet.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "lath_dining": {
+   "mesh": {
+    "source": "meshes/lath_dining.glb",
+    "material": "materials/lath_dining.material.json"
+   }
+  },
+  "lath_kitchen": {
+   "mesh": {
+    "source": "meshes/lath_kitchen.glb",
+    "material": "materials/lath_kitchen.material.json"
+   }
+  },
+  "lath_hall": {
+   "mesh": {
+    "source": "meshes/lath_hall.glb",
+    "material": "materials/lath_hall.material.json"
+   }
+  },
+  "lath_landing": {
+   "mesh": {
+    "source": "meshes/lath_landing.glb",
+    "material": "materials/lath_landing.material.json"
+   }
+  },
+  "lath_small": {
+   "mesh": {
+    "source": "meshes/lath_small.glb",
+    "material": "materials/lath_small.material.json"
+   }
+  },
+  "lath_child": {
+   "mesh": {
+    "source": "meshes/lath_child.glb",
+    "material": "materials/lath_child.material.json"
+   }
+  },
+  "floor_living": {
+   "mesh": {
+    "source": "meshes/floor_living.glb",
+    "material": "materials/floor_living.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "floor_dining": {
+   "mesh": {
+    "source": "meshes/floor_dining.glb",
+    "material": "materials/floor_dining.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "floor_kitchen": {
+   "mesh": {
+    "source": "meshes/floor_kitchen.glb",
+    "material": "materials/floor_kitchen.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "floor_hall": {
+   "mesh": {
+    "source": "meshes/floor_hall.glb",
+    "material": "materials/floor_hall.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "floor_toilet": {
+   "mesh": {
+    "source": "meshes/floor_toilet.glb",
+    "material": "materials/floor_toilet.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "floor_main": {
+   "mesh": {
+    "source": "meshes/floor_main.glb",
+    "material": "materials/floor_main.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "floor_landing": {
+   "mesh": {
+    "source": "meshes/floor_landing.glb",
+    "material": "materials/floor_landing.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "floor_small": {
+   "mesh": {
+    "source": "meshes/floor_small.glb",
+    "material": "materials/floor_small.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "floor_bath": {
+   "mesh": {
+    "source": "meshes/floor_bath.glb",
+    "material": "materials/floor_bath.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "floor_child": {
+   "mesh": {
+    "source": "meshes/floor_child.glb",
+    "material": "materials/floor_child.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "floor_attic": {
+   "mesh": {
+    "source": "meshes/floor_attic.glb",
+    "material": "materials/floor_attic.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "frame": {
+   "mesh": {
+    "source": "meshes/frame.glb",
+    "material": "materials/frame.material.json"
+   }
+  },
+  "roof_frame": {
+   "mesh": {
+    "source": "meshes/roof_frame.glb",
+    "material": "materials/roof_frame.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "roof_boards": {
+   "mesh": {
+    "source": "meshes/roof_boards.glb",
+    "material": "materials/roof_boards.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "roof_shingles_south": {
+   "mesh": {
+    "source": "meshes/roof_shingles_south.glb",
+    "material": "materials/roof_shingles_south.material.json"
+   }
+  },
+  "roof_shingles_north": {
+   "mesh": {
+    "source": "meshes/roof_shingles_north.glb",
+    "material": "materials/roof_shingles_north.material.json"
+   }
+  },
+  "roof_trim": {
+   "mesh": {
+    "source": "meshes/roof_trim.glb",
+    "material": "materials/roof_trim.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "siding_front": {
+   "mesh": {
+    "source": "meshes/siding_front.glb",
+    "material": "materials/siding_front.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "siding_back": {
+   "mesh": {
+    "source": "meshes/siding_back.glb",
+    "material": "materials/siding_back.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "siding_west": {
+   "mesh": {
+    "source": "meshes/siding_west.glb",
+    "material": "materials/siding_west.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "siding_east": {
+   "mesh": {
+    "source": "meshes/siding_east.glb",
+    "material": "materials/siding_east.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "corners": {
+   "mesh": {
+    "source": "meshes/corners.glb",
+    "material": "materials/corners.material.json"
+   }
+  },
+  "foundation": {
+   "mesh": {
+    "source": "meshes/foundation.glb",
+    "material": "materials/foundation.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "porch_deck": {
+   "mesh": {
+    "source": "meshes/porch_deck.glb",
+    "material": "materials/porch_deck.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "porch_rail": {
+   "mesh": {
+    "source": "meshes/porch_rail.glb",
+    "material": "materials/porch_rail.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "porch_roof": {
+   "mesh": {
+    "source": "meshes/porch_roof.glb",
+    "material": "materials/porch_roof.material.json"
+   }
+  },
+  "patio": {
+   "mesh": {
+    "source": "meshes/patio.glb",
+    "material": "materials/patio.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "chimney": {
+   "mesh": {
+    "source": "meshes/chimney.glb",
+    "material": "materials/chimney.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "doorframe_front": {
+   "mesh": {
+    "source": "meshes/doorframe_front.glb",
+    "material": "materials/doorframe_front.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "doorframe_back": {
+   "mesh": {
+    "source": "meshes/doorframe_back.glb",
+    "material": "materials/doorframe_back.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "doorframe_living": {
+   "mesh": {
+    "source": "meshes/doorframe_living.glb",
+    "material": "materials/doorframe_living.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "doorframe_dining": {
+   "mesh": {
+    "source": "meshes/doorframe_dining.glb",
+    "material": "materials/doorframe_dining.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "doorframe_kitchen": {
+   "mesh": {
+    "source": "meshes/doorframe_kitchen.glb",
+    "material": "materials/doorframe_kitchen.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "doorframe_pass": {
+   "mesh": {
+    "source": "meshes/doorframe_pass.glb",
+    "material": "materials/doorframe_pass.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "doorframe_toilet": {
+   "mesh": {
+    "source": "meshes/doorframe_toilet.glb",
+    "material": "materials/doorframe_toilet.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "doorframe_main": {
+   "mesh": {
+    "source": "meshes/doorframe_main.glb",
+    "material": "materials/doorframe_main.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "doorframe_small": {
+   "mesh": {
+    "source": "meshes/doorframe_small.glb",
+    "material": "materials/doorframe_small.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "doorframe_bath": {
+   "mesh": {
+    "source": "meshes/doorframe_bath.glb",
+    "material": "materials/doorframe_bath.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "doorframe_child": {
+   "mesh": {
+    "source": "meshes/doorframe_child.glb",
+    "material": "materials/doorframe_child.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "doorframe_attic": {
+   "mesh": {
+    "source": "meshes/doorframe_attic.glb",
+    "material": "materials/doorframe_attic.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "window_living_a": {
+   "mesh": {
+    "source": "meshes/window_living_a.glb",
+    "material": "materials/window_living_a.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "glass_living_a": {
+   "mesh": {
+    "source": "meshes/glass_living_a.glb",
+    "material": "materials/glass_living_a.material.json",
+    "casts_shadows": false
+   }
+  },
+  "window_living_b": {
+   "mesh": {
+    "source": "meshes/window_living_b.glb",
+    "material": "materials/window_living_b.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "glass_living_b": {
+   "mesh": {
+    "source": "meshes/glass_living_b.glb",
+    "material": "materials/glass_living_b.material.json",
+    "casts_shadows": false
+   }
+  },
+  "window_living_w": {
+   "mesh": {
+    "source": "meshes/window_living_w.glb",
+    "material": "materials/window_living_w.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "glass_living_w": {
+   "mesh": {
+    "source": "meshes/glass_living_w.glb",
+    "material": "materials/glass_living_w.material.json",
+    "casts_shadows": false
+   }
+  },
+  "boards_living_w": {
+   "mesh": {
+    "source": "meshes/boards_living_w.glb",
+    "material": "materials/boards_living_w.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "window_dining_w": {
+   "mesh": {
+    "source": "meshes/window_dining_w.glb",
+    "material": "materials/window_dining_w.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "glass_dining_w": {
+   "mesh": {
+    "source": "meshes/glass_dining_w.glb",
+    "material": "materials/glass_dining_w.material.json",
+    "casts_shadows": false
+   }
+  },
+  "window_dining_n": {
+   "mesh": {
+    "source": "meshes/window_dining_n.glb",
+    "material": "materials/window_dining_n.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "glass_dining_n": {
+   "mesh": {
+    "source": "meshes/glass_dining_n.glb",
+    "material": "materials/glass_dining_n.material.json",
+    "casts_shadows": false
+   }
+  },
+  "boards_dining_n": {
+   "mesh": {
+    "source": "meshes/boards_dining_n.glb",
+    "material": "materials/boards_dining_n.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "window_kitchen_n": {
+   "mesh": {
+    "source": "meshes/window_kitchen_n.glb",
+    "material": "materials/window_kitchen_n.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "glass_kitchen_n": {
+   "mesh": {
+    "source": "meshes/glass_kitchen_n.glb",
+    "material": "materials/glass_kitchen_n.material.json",
+    "casts_shadows": false
+   }
+  },
+  "window_kitchen_e": {
+   "mesh": {
+    "source": "meshes/window_kitchen_e.glb",
+    "material": "materials/window_kitchen_e.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "glass_kitchen_e": {
+   "mesh": {
+    "source": "meshes/glass_kitchen_e.glb",
+    "material": "materials/glass_kitchen_e.material.json",
+    "casts_shadows": false
+   }
+  },
+  "window_hall": {
+   "mesh": {
+    "source": "meshes/window_hall.glb",
+    "material": "materials/window_hall.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "glass_hall": {
+   "mesh": {
+    "source": "meshes/glass_hall.glb",
+    "material": "materials/glass_hall.material.json",
+    "casts_shadows": false
+   }
+  },
+  "window_toilet": {
+   "mesh": {
+    "source": "meshes/window_toilet.glb",
+    "material": "materials/window_toilet.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "glass_toilet": {
+   "mesh": {
+    "source": "meshes/glass_toilet.glb",
+    "material": "materials/glass_toilet.material.json",
+    "casts_shadows": false
+   }
+  },
+  "window_main_a": {
+   "mesh": {
+    "source": "meshes/window_main_a.glb",
+    "material": "materials/window_main_a.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "glass_main_a": {
+   "mesh": {
+    "source": "meshes/glass_main_a.glb",
+    "material": "materials/glass_main_a.material.json",
+    "casts_shadows": false
+   }
+  },
+  "window_main_b": {
+   "mesh": {
+    "source": "meshes/window_main_b.glb",
+    "material": "materials/window_main_b.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "glass_main_b": {
+   "mesh": {
+    "source": "meshes/glass_main_b.glb",
+    "material": "materials/glass_main_b.material.json",
+    "casts_shadows": false
+   }
+  },
+  "window_main_w": {
+   "mesh": {
+    "source": "meshes/window_main_w.glb",
+    "material": "materials/window_main_w.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "glass_main_w": {
+   "mesh": {
+    "source": "meshes/glass_main_w.glb",
+    "material": "materials/glass_main_w.material.json",
+    "casts_shadows": false
+   }
+  },
+  "window_landing": {
+   "mesh": {
+    "source": "meshes/window_landing.glb",
+    "material": "materials/window_landing.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "glass_landing": {
+   "mesh": {
+    "source": "meshes/glass_landing.glb",
+    "material": "materials/glass_landing.material.json",
+    "casts_shadows": false
+   }
+  },
+  "window_corridor": {
+   "mesh": {
+    "source": "meshes/window_corridor.glb",
+    "material": "materials/window_corridor.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "glass_corridor": {
+   "mesh": {
+    "source": "meshes/glass_corridor.glb",
+    "material": "materials/glass_corridor.material.json",
+    "casts_shadows": false
+   }
+  },
+  "window_small_w": {
+   "mesh": {
+    "source": "meshes/window_small_w.glb",
+    "material": "materials/window_small_w.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "glass_small_w": {
+   "mesh": {
+    "source": "meshes/glass_small_w.glb",
+    "material": "materials/glass_small_w.material.json",
+    "casts_shadows": false
+   }
+  },
+  "boards_small_w": {
+   "mesh": {
+    "source": "meshes/boards_small_w.glb",
+    "material": "materials/boards_small_w.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "window_small_n": {
+   "mesh": {
+    "source": "meshes/window_small_n.glb",
+    "material": "materials/window_small_n.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "glass_small_n": {
+   "mesh": {
+    "source": "meshes/glass_small_n.glb",
+    "material": "materials/glass_small_n.material.json",
+    "casts_shadows": false
+   }
+  },
+  "window_bath": {
+   "mesh": {
+    "source": "meshes/window_bath.glb",
+    "material": "materials/window_bath.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "glass_bath": {
+   "mesh": {
+    "source": "meshes/glass_bath.glb",
+    "material": "materials/glass_bath.material.json",
+    "casts_shadows": false
+   }
+  },
+  "window_child_n": {
+   "mesh": {
+    "source": "meshes/window_child_n.glb",
+    "material": "materials/window_child_n.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "glass_child_n": {
+   "mesh": {
+    "source": "meshes/glass_child_n.glb",
+    "material": "materials/glass_child_n.material.json",
+    "casts_shadows": false
+   }
+  },
+  "window_child_e": {
+   "mesh": {
+    "source": "meshes/window_child_e.glb",
+    "material": "materials/window_child_e.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "glass_child_e": {
+   "mesh": {
+    "source": "meshes/glass_child_e.glb",
+    "material": "materials/glass_child_e.material.json",
+    "casts_shadows": false
+   }
+  },
+  "window_attic": {
+   "mesh": {
+    "source": "meshes/window_attic.glb",
+    "material": "materials/window_attic.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "glass_attic": {
+   "mesh": {
+    "source": "meshes/glass_attic.glb",
+    "material": "materials/glass_attic.material.json",
+    "casts_shadows": false
+   }
+  },
+  "trim_living": {
+   "mesh": {
+    "source": "meshes/trim_living.glb",
+    "material": "materials/trim_living.material.json"
+   }
+  },
+  "trim_dining": {
+   "mesh": {
+    "source": "meshes/trim_dining.glb",
+    "material": "materials/trim_dining.material.json"
+   }
+  },
+  "trim_kitchen": {
+   "mesh": {
+    "source": "meshes/trim_kitchen.glb",
+    "material": "materials/trim_kitchen.material.json"
+   }
+  },
+  "trim_hall": {
+   "mesh": {
+    "source": "meshes/trim_hall.glb",
+    "material": "materials/trim_hall.material.json"
+   }
+  },
+  "trim_main": {
+   "mesh": {
+    "source": "meshes/trim_main.glb",
+    "material": "materials/trim_main.material.json"
+   }
+  },
+  "trim_landing": {
+   "mesh": {
+    "source": "meshes/trim_landing.glb",
+    "material": "materials/trim_landing.material.json"
+   }
+  },
+  "trim_small": {
+   "mesh": {
+    "source": "meshes/trim_small.glb",
+    "material": "materials/trim_small.material.json"
+   }
+  },
+  "trim_bath": {
+   "mesh": {
+    "source": "meshes/trim_bath.glb",
+    "material": "materials/trim_bath.material.json"
+   }
+  },
+  "trim_child": {
+   "mesh": {
+    "source": "meshes/trim_child.glb",
+    "material": "materials/trim_child.material.json"
+   }
+  },
+  "stair_main": {
+   "mesh": {
+    "source": "meshes/stair_main.glb",
+    "material": "materials/stair_main.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "stair_rail": {
+   "mesh": {
+    "source": "meshes/stair_rail.glb",
+    "material": "materials/stair_rail.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "spandrel": {
+   "mesh": {
+    "source": "meshes/spandrel.glb",
+    "material": "materials/spandrel.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "stair_attic": {
+   "mesh": {
+    "source": "meshes/stair_attic.glb",
+    "material": "materials/stair_attic.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "fireplace": {
+   "mesh": {
+    "source": "meshes/fireplace.glb",
+    "material": "materials/fireplace.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "grate": {
+   "mesh": {
+    "source": "meshes/grate.glb",
+    "material": "materials/grate.material.json"
+   }
+  },
+  "rubble_child": {
+   "mesh": {
+    "source": "meshes/rubble_child.glb",
+    "material": "materials/rubble_child.material.json"
+   }
+  },
+  "rubble_kitchen": {
+   "mesh": {
+    "source": "meshes/rubble_kitchen.glb",
+    "material": "materials/rubble_kitchen.material.json"
+   }
+  },
+  "counter": {
+   "mesh": {
+    "source": "meshes/counter.glb",
+    "material": "materials/counter.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "sink": {
+   "mesh": {
+    "source": "meshes/sink.glb",
+    "material": "materials/sink.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "pantry": {
+   "mesh": {
+    "source": "meshes/pantry.glb",
+    "material": "materials/pantry.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "jars": {
+   "mesh": {
+    "source": "meshes/jars.glb",
+    "material": "materials/jars.material.json"
+   }
+  },
+  "curl_living": {
+   "mesh": {
+    "source": "meshes/curl_living.glb",
+    "material": "materials/curl_living.material.json"
+   }
+  },
+  "curl_dining": {
+   "mesh": {
+    "source": "meshes/curl_dining.glb",
+    "material": "materials/curl_dining.material.json"
+   }
+  },
+  "curl_kitchen": {
+   "mesh": {
+    "source": "meshes/curl_kitchen.glb",
+    "material": "materials/curl_kitchen.material.json"
+   }
+  },
+  "curl_hall": {
+   "mesh": {
+    "source": "meshes/curl_hall.glb",
+    "material": "materials/curl_hall.material.json"
+   }
+  },
+  "curl_main": {
+   "mesh": {
+    "source": "meshes/curl_main.glb",
+    "material": "materials/curl_main.material.json"
+   }
+  },
+  "curl_landing": {
+   "mesh": {
+    "source": "meshes/curl_landing.glb",
+    "material": "materials/curl_landing.material.json"
+   }
+  },
+  "curl_small": {
+   "mesh": {
+    "source": "meshes/curl_small.glb",
+    "material": "materials/curl_small.material.json"
+   }
+  },
+  "curl_child": {
+   "mesh": {
+    "source": "meshes/curl_child.glb",
+    "material": "materials/curl_child.material.json"
+   }
+  },
+  "door_front": {
+   "transform": {
+    "position": [
+     5.601,
+     0.004,
+     -0.18
+    ],
+    "rotation": [
+     0,
+     78,
+     -0.4
+    ]
+   },
+   "mesh": {
+    "source": "meshes/door_front.glb",
+    "material": "materials/door_front.material.json"
+   },
+   "collider": {
+    "shape": "hull"
+   },
+   "rigid_body": {
+    "type": "kinematic"
+   }
+  },
+  "door_back": {
+   "transform": {
+    "position": [
+     5.101,
+     0.004,
+     -8.42
+    ],
+    "rotation": [
+     0,
+     -96,
+     -1.3
+    ]
+   },
+   "mesh": {
+    "source": "meshes/door_back.glb",
+    "material": "materials/door_back.material.json"
+   },
+   "collider": {
+    "shape": "hull"
+   },
+   "rigid_body": {
+    "type": "kinematic"
+   }
+  },
+  "door_living": {
+   "transform": {
+    "position": [
+     4.72,
+     0.004,
+     -2.551
+    ],
+    "rotation": [
+     0,
+     190,
+     -0.6
+    ]
+   },
+   "mesh": {
+    "source": "meshes/door_living.glb",
+    "material": "materials/door_living.material.json"
+   },
+   "collider": {
+    "shape": "hull"
+   },
+   "rigid_body": {
+    "type": "kinematic"
+   }
+  },
+  "door_dining": {
+   "transform": {
+    "position": [
+     4.399,
+     0.004,
+     -4.68
+    ],
+    "rotation": [
+     0,
+     96,
+     -0.5
+    ]
+   },
+   "mesh": {
+    "source": "meshes/door_dining.glb",
+    "material": "materials/door_dining.material.json"
+   },
+   "collider": {
+    "shape": "hull"
+   },
+   "rigid_body": {
+    "type": "kinematic"
+   }
+  },
+  "door_kitchen": {
+   "transform": {
+    "position": [
+     6.299,
+     0.004,
+     -4.68
+    ],
+    "rotation": [
+     0,
+     87,
+     -1.6
+    ]
+   },
+   "mesh": {
+    "source": "meshes/door_kitchen.glb",
+    "material": "materials/door_kitchen.material.json"
+   },
+   "collider": {
+    "shape": "hull"
+   },
+   "rigid_body": {
+    "type": "kinematic"
+   }
+  },
+  "door_pass": {
+   "transform": {
+    "position": [
+     4.72,
+     0.004,
+     -7.449
+    ],
+    "rotation": [
+     0,
+     -178,
+     -0.7
+    ]
+   },
+   "mesh": {
+    "source": "meshes/door_pass.glb",
+    "material": "materials/door_pass.material.json"
+   },
+   "collider": {
+    "shape": "hull"
+   },
+   "rigid_body": {
+    "type": "kinematic"
+   }
+  },
+  "door_toilet": {
+   "transform": {
+    "position": [
+     7.82,
+     0.004,
+     -4.499
+    ],
+    "rotation": [
+     0,
+     -177,
+     -0.8
+    ]
+   },
+   "mesh": {
+    "source": "meshes/door_toilet.glb",
+    "material": "materials/door_toilet.material.json"
+   },
+   "collider": {
+    "shape": "hull"
+   },
+   "rigid_body": {
+    "type": "kinematic"
+   }
+  },
+  "door_main": {
+   "transform": {
+    "position": [
+     4.349,
+     2.864,
+     -3.62
+    ],
+    "rotation": [
+     0,
+     266,
+     -0.5
+    ]
+   },
+   "mesh": {
+    "source": "meshes/door_main.glb",
+    "material": "materials/door_main.material.json"
+   },
+   "collider": {
+    "shape": "hull"
+   },
+   "rigid_body": {
+    "type": "kinematic"
+   }
+  },
+  "door_small": {
+   "transform": {
+    "position": [
+     0.621,
+     2.864,
+     -4.68
+    ],
+    "rotation": [
+     0,
+     95,
+     -0.6
+    ]
+   },
+   "mesh": {
+    "source": "meshes/door_small.glb",
+    "material": "materials/door_small.material.json"
+   },
+   "collider": {
+    "shape": "hull"
+   },
+   "rigid_body": {
+    "type": "kinematic"
+   }
+  },
+  "door_bath": {
+   "transform": {
+    "position": [
+     4.349,
+     2.864,
+     -4.68
+    ],
+    "rotation": [
+     0,
+     92,
+     -1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/door_bath.glb",
+    "material": "materials/door_bath.material.json"
+   },
+   "collider": {
+    "shape": "hull"
+   },
+   "rigid_body": {
+    "type": "kinematic"
+   }
+  },
+  "door_child": {
+   "transform": {
+    "position": [
+     6.201,
+     2.864,
+     -4.68
+    ],
+    "rotation": [
+     0,
+     97,
+     -2.4
+    ]
+   },
+   "mesh": {
+    "source": "meshes/door_child.glb",
+    "material": "materials/door_child.material.json"
+   },
+   "collider": {
+    "shape": "hull"
+   },
+   "rigid_body": {
+    "type": "kinematic"
+   }
+  },
+  "door_attic": {
+   "transform": {
+    "position": [
+     4.861,
+     2.864,
+     -1.12
+    ],
+    "rotation": [
+     0,
+     -85,
+     -0.9
+    ]
+   },
+   "mesh": {
+    "source": "meshes/door_attic.glb",
+    "material": "materials/door_attic.material.json"
+   },
+   "collider": {
+    "shape": "hull"
+   },
+   "rigid_body": {
+    "type": "kinematic"
+   }
+  },
+  "armchair": {
+   "transform": {
+    "position": [
+     1.15,
+     0.0,
+     -2.95
+    ],
+    "rotation": [
+     0,
+     -128,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/armchair.glb",
+    "material": "materials/armchair.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "side_table_living": {
+   "transform": {
+    "position": [
+     0.62,
+     0.0,
+     -3.75
+    ],
+    "rotation": [
+     0,
+     0.0,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/side_table.glb",
+    "material": "materials/side_table.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "chair_living": {
+   "transform": {
+    "position": [
+     3.75,
+     0.035,
+     -1.45
+    ],
+    "rotation": [
+     -88,
+     70,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/chair.glb",
+    "material": "materials/chair.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "picture_living": {
+   "transform": {
+    "position": [
+     1.18,
+     0.004,
+     -4.525
+    ],
+    "rotation": [
+     -9,
+     0,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/picture.glb",
+    "material": "materials/picture.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "table_dining": {
+   "transform": {
+    "position": [
+     2.3,
+     0.0,
+     -6.85
+    ],
+    "rotation": [
+     0,
+     7,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/table.glb",
+    "material": "materials/table.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "chair_dining_1": {
+   "transform": {
+    "position": [
+     1.75,
+     0.0,
+     -6.02
+    ],
+    "rotation": [
+     0,
+     172,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/chair.glb",
+    "material": "materials/chair.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "chair_dining_2": {
+   "transform": {
+    "position": [
+     2.75,
+     0.0,
+     -7.75
+    ],
+    "rotation": [
+     0,
+     -14,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/chair.glb",
+    "material": "materials/chair.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "chair_dining_3": {
+   "transform": {
+    "position": [
+     0.85,
+     0.0,
+     -5.35
+    ],
+    "rotation": [
+     0,
+     118,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/chair.glb",
+    "material": "materials/chair.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "stove": {
+   "transform": {
+    "position": [
+     8.44,
+     0.0,
+     -5.36
+    ],
+    "rotation": [
+     0,
+     -90,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/stove.glb",
+    "material": "materials/stove.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "pantry_door": {
+   "transform": {
+    "position": [
+     5.236,
+     0.004,
+     -6.218
+    ],
+    "rotation": [
+     0,
+     -50,
+     -1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/pantry_door.glb",
+    "material": "materials/pantry_door.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "coat_rack": {
+   "transform": {
+    "position": [
+     7.05,
+     1.62,
+     -4.598
+    ],
+    "rotation": [
+     0,
+     0,
+     2.5
+    ]
+   },
+   "mesh": {
+    "source": "meshes/coat_rack.glb",
+    "material": "materials/coat_rack.material.json"
+   }
+  },
+  "lavatory_toilet": {
+   "transform": {
+    "position": [
+     8.34,
+     0.0,
+     -2.302
+    ],
+    "rotation": [
+     0,
+     180,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/lavatory.glb",
+    "material": "materials/lavatory.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "bed_main": {
+   "transform": {
+    "position": [
+     1.25,
+     2.86,
+     -1.36
+    ],
+    "rotation": [
+     0,
+     180,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/bed_double.glb",
+    "material": "materials/bed_double.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "mattress_main": {
+   "transform": {
+    "position": [
+     1.3,
+     3.235,
+     -1.42
+    ],
+    "rotation": [
+     1.0,
+     176,
+     0.6
+    ]
+   },
+   "mesh": {
+    "source": "meshes/mattress.glb",
+    "material": "materials/mattress.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "wardrobe": {
+   "transform": {
+    "position": [
+     2.6,
+     2.86,
+     -3.3
+    ],
+    "rotation": [
+     0,
+     0.0,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/wardrobe.glb",
+    "material": "materials/wardrobe.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "wardrobe_door": {
+   "transform": {
+    "position": [
+     2.052,
+     2.86,
+     -3.028
+    ],
+    "rotation": [
+     0,
+     -104,
+     -1.2
+    ]
+   },
+   "mesh": {
+    "source": "meshes/wardrobe_door.glb",
+    "material": "materials/wardrobe_door.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "bed_child": {
+   "transform": {
+    "position": [
+     5.3,
+     2.86,
+     -7.4
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/bed_child.glb",
+    "material": "materials/bed_child.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "toy_blocks": {
+   "transform": {
+    "position": [
+     6.55,
+     2.86,
+     -5.75
+    ],
+    "rotation": [
+     0,
+     0.0,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/toy_blocks.glb",
+    "material": "materials/toy_blocks.material.json"
+   }
+  },
+  "bed_small": {
+   "transform": {
+    "position": [
+     0.72,
+     2.86,
+     -7.32
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/bed_iron.glb",
+    "material": "materials/bed_iron.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "chair_small": {
+   "transform": {
+    "position": [
+     2.12,
+     2.86,
+     -6.3
+    ],
+    "rotation": [
+     0,
+     -75,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/chair.glb",
+    "material": "materials/chair.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "bathtub": {
+   "transform": {
+    "position": [
+     3.05,
+     2.86,
+     -7.45
+    ],
+    "rotation": [
+     0,
+     90,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/bathtub.glb",
+    "material": "materials/bathtub.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "basin": {
+   "transform": {
+    "position": [
+     4.698,
+     2.86,
+     -6.25
+    ],
+    "rotation": [
+     0,
+     -90,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/basin.glb",
+    "material": "materials/basin.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "bath_cabinet": {
+   "transform": {
+    "position": [
+     4.698,
+     4.16,
+     -6.25
+    ],
+    "rotation": [
+     1.5,
+     -90,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/bath_cabinet.glb",
+    "material": "materials/bath_cabinet.material.json"
+   }
+  },
+  "lavatory_bath": {
+   "transform": {
+    "position": [
+     4.698,
+     2.86,
+     -7.45
+    ],
+    "rotation": [
+     0,
+     -90,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/lavatory.glb",
+    "material": "materials/lavatory.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "trunk": {
+   "transform": {
+    "position": [
+     1.35,
+     5.7,
+     -5.95
+    ],
+    "rotation": [
+     0,
+     22,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/trunk.glb",
+    "material": "materials/trunk.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "crate_1": {
+   "transform": {
+    "position": [
+     7.55,
+     5.7,
+     -3.15
+    ],
+    "rotation": [
+     0,
+     -12,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/crate.glb",
+    "material": "materials/crate.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "crate_2": {
+   "transform": {
+    "position": [
+     7.62,
+     5.7,
+     -3.72
+    ],
+    "rotation": [
+     0,
+     30,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/crate.glb",
+    "material": "materials/crate.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "chair_attic": {
+   "transform": {
+    "position": [
+     3.05,
+     5.7,
+     -2.55
+    ],
+    "rotation": [
+     0,
+     155,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/chair.glb",
+    "material": "materials/chair.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "lamp_living": {
+   "transform": {
+    "position": [
+     2.45,
+     2.5995,
+     -2.4
+    ],
+    "rotation": [
+     0,
+     240,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/lamp.glb",
+    "material": "materials/lamp.material.json"
+   }
+  },
+  "lamp_dining": {
+   "transform": {
+    "position": [
+     2.35,
+     2.5995,
+     -6.75
+    ],
+    "rotation": [
+     0,
+     240,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/lamp.glb",
+    "material": "materials/lamp.material.json"
+   }
+  },
+  "lamp_kitchen": {
+   "transform": {
+    "position": [
+     6.55,
+     2.5995,
+     -6.45
+    ],
+    "rotation": [
+     0,
+     280,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/lamp.glb",
+    "material": "materials/lamp.material.json"
+   }
+  },
+  "lamp_hall": {
+   "transform": {
+    "position": [
+     6.25,
+     2.5995,
+     -2.3
+    ],
+    "rotation": [
+     0,
+     160,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/lamp.glb",
+    "material": "materials/lamp.material.json"
+   }
+  },
+  "lamp_main": {
+   "transform": {
+    "position": [
+     2.45,
+     5.4595,
+     -1.9
+    ],
+    "rotation": [
+     0,
+     160,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/lamp.glb",
+    "material": "materials/lamp.material.json"
+   }
+  },
+  "lamp_small": {
+   "transform": {
+    "position": [
+     1.35,
+     5.4595,
+     -6.65
+    ],
+    "rotation": [
+     0,
+     200,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/lamp.glb",
+    "material": "materials/lamp.material.json"
+   }
+  },
+  "lamp_bath": {
+   "transform": {
+    "position": [
+     3.72,
+     5.4595,
+     -6.3
+    ],
+    "rotation": [
+     0,
+     160,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/lamp.glb",
+    "material": "materials/lamp.material.json"
+   }
+  },
+  "lamp_child": {
+   "transform": {
+    "position": [
+     6.05,
+     5.4595,
+     -6.05
+    ],
+    "rotation": [
+     0,
+     200,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/lamp.glb",
+    "material": "materials/lamp.material.json"
+   }
+  },
+  "lamp_landing": {
+   "transform": {
+    "position": [
+     6.75,
+     5.4595,
+     -2.6
+    ],
+    "rotation": [
+     0,
+     280,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/lamp.glb",
+    "material": "materials/lamp.material.json"
+   }
+  },
+  "curtain_living_a_rod": {
+   "transform": {
+    "position": [
+     1.3,
+     2.34,
+     -0.2
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/curtain_rod.glb",
+    "material": "materials/curtain_rod.material.json"
+   }
+  },
+  "curtain_living_a_a": {
+   "transform": {
+    "position": [
+     1.3,
+     2.34,
+     -0.2
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/curtain_a.glb",
+    "material": "materials/curtain_a.material.json"
+   }
+  },
+  "curtain_living_a_b": {
+   "transform": {
+    "position": [
+     1.3,
+     2.34,
+     -0.2
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/curtain_b.glb",
+    "material": "materials/curtain_b.material.json"
+   }
+  },
+  "curtain_living_b_rod": {
+   "transform": {
+    "position": [
+     3.45,
+     2.34,
+     -0.2
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/curtain_rod.glb",
+    "material": "materials/curtain_rod.material.json"
+   }
+  },
+  "curtain_living_b_c": {
+   "transform": {
+    "position": [
+     3.45,
+     2.34,
+     -0.2
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/curtain_c.glb",
+    "material": "materials/curtain_c.material.json"
+   }
+  },
+  "curtain_dining_w_rod": {
+   "transform": {
+    "position": [
+     0.2,
+     2.34,
+     -6.9
+    ],
+    "rotation": [
+     0,
+     -90,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/curtain_rod.glb",
+    "material": "materials/curtain_rod.material.json"
+   }
+  },
+  "curtain_dining_w_a": {
+   "transform": {
+    "position": [
+     0.2,
+     2.34,
+     -6.9
+    ],
+    "rotation": [
+     0,
+     -90,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/curtain_a.glb",
+    "material": "materials/curtain_a.material.json"
+   }
+  },
+  "curtain_dining_w_b": {
+   "transform": {
+    "position": [
+     0.2,
+     2.34,
+     -6.9
+    ],
+    "rotation": [
+     0,
+     -90,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/curtain_b.glb",
+    "material": "materials/curtain_b.material.json"
+   }
+  },
+  "curtain_main_a_rod": {
+   "transform": {
+    "position": [
+     1.3,
+     5.15,
+     -0.2
+    ],
+    "rotation": [
+     0,
+     0,
+     7
+    ]
+   },
+   "mesh": {
+    "source": "meshes/curtain_rod.glb",
+    "material": "materials/curtain_rod.material.json"
+   }
+  },
+  "curtain_main_a_a": {
+   "transform": {
+    "position": [
+     1.3,
+     5.15,
+     -0.2
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/curtain_a.glb",
+    "material": "materials/curtain_a.material.json"
+   }
+  },
+  "curtain_main_b_rod": {
+   "transform": {
+    "position": [
+     3.45,
+     5.15,
+     -0.2
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/curtain_rod.glb",
+    "material": "materials/curtain_rod.material.json"
+   }
+  },
+  "curtain_main_b_a": {
+   "transform": {
+    "position": [
+     3.45,
+     5.15,
+     -0.2
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/curtain_a.glb",
+    "material": "materials/curtain_a.material.json"
+   }
+  },
+  "curtain_main_b_b": {
+   "transform": {
+    "position": [
+     3.45,
+     5.15,
+     -0.2
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/curtain_b.glb",
+    "material": "materials/curtain_b.material.json"
+   }
+  },
+  "curtain_main_w_rod": {
+   "transform": {
+    "position": [
+     0.2,
+     5.15,
+     -1.9
+    ],
+    "rotation": [
+     0,
+     -90,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/curtain_rod.glb",
+    "material": "materials/curtain_rod.material.json"
+   }
+  },
+  "curtain_main_w_c": {
+   "transform": {
+    "position": [
+     0.2,
+     5.15,
+     -1.9
+    ],
+    "rotation": [
+     0,
+     -90,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/curtain_c.glb",
+    "material": "materials/curtain_c.material.json"
+   }
+  },
+  "curtain_landing_rod": {
+   "transform": {
+    "position": [
+     6.8,
+     5.15,
+     -0.2
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/curtain_rod.glb",
+    "material": "materials/curtain_rod.material.json"
+   }
+  },
+  "curtain_landing_b": {
+   "transform": {
+    "position": [
+     6.8,
+     5.15,
+     -0.2
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/curtain_b.glb",
+    "material": "materials/curtain_b.material.json"
+   }
+  },
+  "curtain_small_n_rod": {
+   "transform": {
+    "position": [
+     1.3,
+     5.15,
+     -8.4
+    ],
+    "rotation": [
+     0,
+     180,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/curtain_rod.glb",
+    "material": "materials/curtain_rod.material.json"
+   }
+  },
+  "curtain_small_n_a": {
+   "transform": {
+    "position": [
+     1.3,
+     5.15,
+     -8.4
+    ],
+    "rotation": [
+     0,
+     180,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/curtain_a.glb",
+    "material": "materials/curtain_a.material.json"
+   }
+  },
+  "curtain_small_n_b": {
+   "transform": {
+    "position": [
+     1.3,
+     5.15,
+     -8.4
+    ],
+    "rotation": [
+     0,
+     180,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/curtain_b.glb",
+    "material": "materials/curtain_b.material.json"
+   }
+  },
+  "curtain_child_n_rod": {
+   "transform": {
+    "position": [
+     6.3,
+     5.15,
+     -8.4
+    ],
+    "rotation": [
+     0,
+     180,
+     -5
+    ]
+   },
+   "mesh": {
+    "source": "meshes/curtain_rod.glb",
+    "material": "materials/curtain_rod.material.json"
+   }
+  },
+  "curtain_child_n_b": {
+   "transform": {
+    "position": [
+     6.3,
+     5.15,
+     -8.4
+    ],
+    "rotation": [
+     0,
+     180,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/curtain_b.glb",
+    "material": "materials/curtain_b.material.json"
+   }
+  },
+  "curtain_child_e_rod": {
+   "transform": {
+    "position": [
+     8.8,
+     5.15,
+     -6.5
+    ],
+    "rotation": [
+     0,
+     90,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/curtain_rod.glb",
+    "material": "materials/curtain_rod.material.json"
+   }
+  },
+  "curtain_child_e_a": {
+   "transform": {
+    "position": [
+     8.8,
+     5.15,
+     -6.5
+    ],
+    "rotation": [
+     0,
+     90,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/curtain_a.glb",
+    "material": "materials/curtain_a.material.json"
+   }
+  },
+  "cobweb_living_sw": {
+   "transform": {
+    "position": [
+     0.2,
+     2.57,
+     -0.2
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ],
+    "scale": [
+     1.45,
+     1.45,
+     1.45
+    ]
+   },
+   "mesh": {
+    "source": "meshes/cobweb.glb",
+    "material": "materials/cobweb.material.json",
+    "casts_shadows": false
+   }
+  },
+  "cobweb_living_ne": {
+   "transform": {
+    "position": [
+     4.7,
+     2.57,
+     -4.6
+    ],
+    "rotation": [
+     0,
+     180,
+     0
+    ],
+    "scale": [
+     1.16,
+     1.16,
+     1.16
+    ]
+   },
+   "mesh": {
+    "source": "meshes/cobweb.glb",
+    "material": "materials/cobweb.material.json",
+    "casts_shadows": false
+   }
+  },
+  "cobweb_dining_nw": {
+   "transform": {
+    "position": [
+     0.2,
+     2.57,
+     -8.4
+    ],
+    "rotation": [
+     0,
+     -90,
+     0
+    ],
+    "scale": [
+     1.595,
+     1.595,
+     1.595
+    ]
+   },
+   "mesh": {
+    "source": "meshes/cobweb.glb",
+    "material": "materials/cobweb.material.json",
+    "casts_shadows": false
+   }
+  },
+  "cobweb_dining_se": {
+   "transform": {
+    "position": [
+     4.7,
+     2.57,
+     -4.7
+    ],
+    "rotation": [
+     0,
+     90,
+     0
+    ],
+    "scale": [
+     1.0875,
+     1.0875,
+     1.0875
+    ]
+   },
+   "mesh": {
+    "source": "meshes/cobweb.glb",
+    "material": "materials/cobweb.material.json",
+    "casts_shadows": false
+   }
+  },
+  "cobweb_kitchen_se": {
+   "transform": {
+    "position": [
+     8.8,
+     2.57,
+     -4.7
+    ],
+    "rotation": [
+     0,
+     90,
+     0
+    ],
+    "scale": [
+     1.305,
+     1.305,
+     1.305
+    ]
+   },
+   "mesh": {
+    "source": "meshes/cobweb.glb",
+    "material": "materials/cobweb.material.json",
+    "casts_shadows": false
+   }
+  },
+  "cobweb_hall_sw": {
+   "transform": {
+    "position": [
+     4.8,
+     2.57,
+     -0.2
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ],
+    "scale": [
+     1.305,
+     1.305,
+     1.305
+    ]
+   },
+   "mesh": {
+    "source": "meshes/cobweb.glb",
+    "material": "materials/cobweb.material.json",
+    "casts_shadows": false
+   }
+  },
+  "cobweb_hall_nw": {
+   "transform": {
+    "position": [
+     4.8,
+     2.57,
+     -4.6
+    ],
+    "rotation": [
+     0,
+     -90,
+     0
+    ],
+    "scale": [
+     1.015,
+     1.015,
+     1.015
+    ]
+   },
+   "mesh": {
+    "source": "meshes/cobweb.glb",
+    "material": "materials/cobweb.material.json",
+    "casts_shadows": false
+   }
+  },
+  "cobweb_main_se": {
+   "transform": {
+    "position": [
+     4.7,
+     5.43,
+     -0.2
+    ],
+    "rotation": [
+     0,
+     90,
+     0
+    ],
+    "scale": [
+     1.6674999999999998,
+     1.6674999999999998,
+     1.6674999999999998
+    ]
+   },
+   "mesh": {
+    "source": "meshes/cobweb.glb",
+    "material": "materials/cobweb.material.json",
+    "casts_shadows": false
+   }
+  },
+  "cobweb_main_nw": {
+   "transform": {
+    "position": [
+     0.2,
+     5.43,
+     -3.6
+    ],
+    "rotation": [
+     0,
+     -90,
+     0
+    ],
+    "scale": [
+     1.16,
+     1.16,
+     1.16
+    ]
+   },
+   "mesh": {
+    "source": "meshes/cobweb.glb",
+    "material": "materials/cobweb.material.json",
+    "casts_shadows": false
+   }
+  },
+  "cobweb_small_ne": {
+   "transform": {
+    "position": [
+     2.5,
+     5.43,
+     -8.4
+    ],
+    "rotation": [
+     0,
+     180,
+     0
+    ],
+    "scale": [
+     1.45,
+     1.45,
+     1.45
+    ]
+   },
+   "mesh": {
+    "source": "meshes/cobweb.glb",
+    "material": "materials/cobweb.material.json",
+    "casts_shadows": false
+   }
+  },
+  "cobweb_bath_nw": {
+   "transform": {
+    "position": [
+     2.6,
+     5.43,
+     -8.4
+    ],
+    "rotation": [
+     0,
+     -90,
+     0
+    ],
+    "scale": [
+     1.015,
+     1.015,
+     1.015
+    ]
+   },
+   "mesh": {
+    "source": "meshes/cobweb.glb",
+    "material": "materials/cobweb.material.json",
+    "casts_shadows": false
+   }
+  },
+  "cobweb_child_sw": {
+   "transform": {
+    "position": [
+     4.8,
+     5.43,
+     -4.7
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ],
+    "scale": [
+     1.3775,
+     1.3775,
+     1.3775
+    ]
+   },
+   "mesh": {
+    "source": "meshes/cobweb.glb",
+    "material": "materials/cobweb.material.json",
+    "casts_shadows": false
+   }
+  },
+  "cobweb_landing_nw": {
+   "transform": {
+    "position": [
+     0.2,
+     5.43,
+     -4.6
+    ],
+    "rotation": [
+     0,
+     -90,
+     0
+    ],
+    "scale": [
+     1.2325,
+     1.2325,
+     1.2325
+    ]
+   },
+   "mesh": {
+    "source": "meshes/cobweb.glb",
+    "material": "materials/cobweb.material.json",
+    "casts_shadows": false
+   }
+  },
+  "cobweb_landing_se": {
+   "transform": {
+    "position": [
+     8.8,
+     5.43,
+     -0.2
+    ],
+    "rotation": [
+     0,
+     90,
+     0
+    ],
+    "scale": [
+     1.45,
+     1.45,
+     1.45
+    ]
+   },
+   "mesh": {
+    "source": "meshes/cobweb.glb",
+    "material": "materials/cobweb.material.json",
+    "casts_shadows": false
+   }
+  },
+  "rug_living": {
+   "transform": {
+    "position": [
+     2.15,
+     0.0015,
+     -2.1
+    ],
+    "rotation": [
+     0,
+     4,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/rug_living.glb",
+    "material": "materials/rug_living.material.json"
+   }
+  },
+  "rug_hall": {
+   "transform": {
+    "position": [
+     6.32,
+     0.0015,
+     -2.55
+    ],
+    "rotation": [
+     0,
+     91,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/rug_runner.glb",
+    "material": "materials/rug_runner.material.json"
+   }
+  },
+  "rug_main": {
+   "transform": {
+    "position": [
+     2.95,
+     2.8615,
+     -1.45
+    ],
+    "rotation": [
+     0,
+     -8,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/rug_main.glb",
+    "material": "materials/rug_main.material.json"
+   }
+  },
+  "picture_farm": {
+   "transform": {
+    "position": [
+     2.42,
+     1.42,
+     -4.598
+    ],
+    "rotation": [
+     0,
+     0,
+     -2.5
+    ]
+   },
+   "mesh": {
+    "source": "meshes/picture_field.glb",
+    "material": "materials/picture_field.material.json"
+   }
+  },
+  "picture_wedding": {
+   "transform": {
+    "position": [
+     4.55,
+     4.24,
+     -4.598
+    ],
+    "rotation": [
+     0,
+     0,
+     1.5
+    ]
+   },
+   "mesh": {
+    "source": "meshes/picture_pair.glb",
+    "material": "materials/picture_pair.material.json"
+   }
+  },
+  "picture_girl": {
+   "transform": {
+    "position": [
+     1.35,
+     1.45,
+     -8.398
+    ],
+    "rotation": [
+     0,
+     0,
+     -4
+    ]
+   },
+   "mesh": {
+    "source": "meshes/picture_small.glb",
+    "material": "materials/picture_small.material.json"
+   }
+  },
+  "drawings": {
+   "transform": {
+    "position": [
+     4.802,
+     4.04,
+     -5.36
+    ],
+    "rotation": [
+     0,
+     90,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/drawings.glb",
+    "material": "materials/drawings.material.json"
+   }
+  },
+  "clock": {
+   "transform": {
+    "position": [
+     2.12,
+     1.2165,
+     -4.5
+    ],
+    "rotation": [
+     0,
+     5,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/clock.glb",
+    "material": "materials/clock.material.json"
+   }
+  },
+  "candle_mantel": {
+   "transform": {
+    "position": [
+     2.92,
+     1.2165,
+     -4.49
+    ],
+    "rotation": [
+     0,
+     0.0,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/candle.glb",
+    "material": "materials/candle.material.json"
+   }
+  },
+  "candle_table": {
+   "transform": {
+    "position": [
+     2.33,
+     0.7535,
+     -6.86
+    ],
+    "rotation": [
+     0,
+     0.0,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/candle.glb",
+    "material": "materials/candle.material.json"
+   }
+  },
+  "dishes": {
+   "transform": {
+    "position": [
+     2.3,
+     0.7535,
+     -6.85
+    ],
+    "rotation": [
+     0,
+     7,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/dishes.glb",
+    "material": "materials/dishes.material.json"
+   }
+  },
+  "bottle_table": {
+   "transform": {
+    "position": [
+     2.62,
+     0.7535,
+     -6.98
+    ],
+    "rotation": [
+     0,
+     40,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/glass_bottle.glb",
+    "material": "materials/glass_bottle.material.json"
+   }
+  },
+  "plant": {
+   "transform": {
+    "position": [
+     0.6,
+     0.6015,
+     -3.76
+    ],
+    "rotation": [
+     0,
+     30,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/plant.glb",
+    "material": "materials/plant.material.json"
+   }
+  },
+  "books_living": {
+   "transform": {
+    "position": [
+     1.85,
+     0.0015,
+     -3.35
+    ],
+    "rotation": [
+     0,
+     25,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/books.glb",
+    "material": "materials/books.material.json"
+   }
+  },
+  "papers_living": {
+   "transform": {
+    "position": [
+     3.2,
+     0.0015,
+     -3.55
+    ],
+    "rotation": [
+     0,
+     70,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/papers.glb",
+    "material": "materials/papers.material.json"
+   }
+  },
+  "leaves_living": {
+   "transform": {
+    "position": [
+     2.75,
+     0.0055,
+     -3.75
+    ],
+    "rotation": [
+     0,
+     10,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/leaves.glb",
+    "material": "materials/leaves.material.json"
+   }
+  },
+  "leaves_hall": {
+   "transform": {
+    "position": [
+     6.45,
+     0.0015,
+     -0.8
+    ],
+    "rotation": [
+     0,
+     80,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/leaves.glb",
+    "material": "materials/leaves.material.json"
+   }
+  },
+  "leaves_hall_2": {
+   "transform": {
+    "position": [
+     5.25,
+     0.0015,
+     -1.55
+    ],
+    "rotation": [
+     0,
+     190,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/leaves.glb",
+    "material": "materials/leaves.material.json"
+   }
+  },
+  "papers_dining": {
+   "transform": {
+    "position": [
+     3.9,
+     0.0015,
+     -7.75
+    ],
+    "rotation": [
+     0,
+     200,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/papers.glb",
+    "material": "materials/papers.material.json"
+   }
+  },
+  "leaves_dining": {
+   "transform": {
+    "position": [
+     0.85,
+     0.0015,
+     -7.35
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/leaves.glb",
+    "material": "materials/leaves.material.json"
+   }
+  },
+  "shards_dining": {
+   "transform": {
+    "position": [
+     0.55,
+     0.0015,
+     -6.85
+    ],
+    "rotation": [
+     0,
+     90,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/glass_shards.glb",
+    "material": "materials/glass_shards.material.json"
+   }
+  },
+  "coat": {
+   "transform": {
+    "position": [
+     6.94,
+     1.7165,
+     -4.53
+    ],
+    "rotation": [
+     0,
+     3,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/coat.glb",
+    "material": "materials/coat.material.json"
+   }
+  },
+  "kettle": {
+   "transform": {
+    "position": [
+     8.27,
+     0.8085,
+     -5.52
+    ],
+    "rotation": [
+     0,
+     140,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/kettle.glb",
+    "material": "materials/kettle.material.json"
+   }
+  },
+  "pan": {
+   "transform": {
+    "position": [
+     8.63,
+     0.8085,
+     -5.19
+    ],
+    "rotation": [
+     0,
+     200,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/pan.glb",
+    "material": "materials/pan.material.json"
+   }
+  },
+  "leaves_kitchen": {
+   "transform": {
+    "position": [
+     5.6,
+     0.0015,
+     -7.85
+    ],
+    "rotation": [
+     0,
+     60,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/leaves.glb",
+    "material": "materials/leaves.material.json"
+   }
+  },
+  "shards_kitchen": {
+   "transform": {
+    "position": [
+     7.65,
+     0.8815,
+     -8.18
+    ],
+    "rotation": [
+     0,
+     10,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/glass_shards.glb",
+    "material": "materials/glass_shards.material.json"
+   }
+  },
+  "shards_kitchen_2": {
+   "transform": {
+    "position": [
+     7.55,
+     0.0015,
+     -7.62
+    ],
+    "rotation": [
+     0,
+     120,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/glass_shards.glb",
+    "material": "materials/glass_shards.material.json"
+   }
+  },
+  "bottle_kitchen": {
+   "transform": {
+    "position": [
+     8.55,
+     0.8815,
+     -7.35
+    ],
+    "rotation": [
+     0,
+     0.0,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/glass_bottle.glb",
+    "material": "materials/glass_bottle.material.json"
+   }
+  },
+  "papers_kitchen": {
+   "transform": {
+    "position": [
+     6.05,
+     0.0015,
+     -5.35
+    ],
+    "rotation": [
+     0,
+     130,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/papers.glb",
+    "material": "materials/papers.material.json"
+   }
+  },
+  "pillow": {
+   "transform": {
+    "position": [
+     1.02,
+     3.3665,
+     -0.68
+    ],
+    "rotation": [
+     0,
+     6,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/pillow.glb",
+    "material": "materials/pillow.material.json"
+   }
+  },
+  "pillow_2": {
+   "transform": {
+    "position": [
+     1.66,
+     3.3615,
+     -0.74
+    ],
+    "rotation": [
+     0,
+     -24,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/pillow.glb",
+    "material": "materials/pillow.material.json"
+   }
+  },
+  "blanket": {
+   "transform": {
+    "position": [
+     1.28,
+     3.3235,
+     -1.4
+    ],
+    "rotation": [
+     0,
+     -2,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/blanket.glb",
+    "material": "materials/blanket.material.json"
+   }
+  },
+  "papers_main": {
+   "transform": {
+    "position": [
+     3.65,
+     2.8615,
+     -2.7
+    ],
+    "rotation": [
+     0,
+     20,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/papers.glb",
+    "material": "materials/papers.material.json"
+   }
+  },
+  "teddy": {
+   "transform": {
+    "position": [
+     6.8,
+     2.8615,
+     -6.35
+    ],
+    "rotation": [
+     0,
+     -24,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/teddy.glb",
+    "material": "materials/teddy.material.json"
+   }
+  },
+  "leaves_child": {
+   "transform": {
+    "position": [
+     7.95,
+     2.8615,
+     -7.05
+    ],
+    "rotation": [
+     0,
+     33,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/leaves.glb",
+    "material": "materials/leaves.material.json"
+   }
+  },
+  "leaves_child_2": {
+   "transform": {
+    "position": [
+     6.45,
+     2.8615,
+     -7.9
+    ],
+    "rotation": [
+     0,
+     100,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/leaves.glb",
+    "material": "materials/leaves.material.json"
+   }
+  },
+  "shards_child": {
+   "transform": {
+    "position": [
+     8.45,
+     2.8615,
+     -6.45
+    ],
+    "rotation": [
+     0,
+     80,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/glass_shards.glb",
+    "material": "materials/glass_shards.material.json"
+   }
+  },
+  "papers_child": {
+   "transform": {
+    "position": [
+     5.9,
+     2.8615,
+     -5.35
+    ],
+    "rotation": [
+     0,
+     250,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/papers.glb",
+    "material": "materials/papers.material.json"
+   }
+  },
+  "papers_small": {
+   "transform": {
+    "position": [
+     1.35,
+     2.8615,
+     -6.8
+    ],
+    "rotation": [
+     0,
+     300,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/papers.glb",
+    "material": "materials/papers.material.json"
+   }
+  },
+  "shards_small": {
+   "transform": {
+    "position": [
+     0.52,
+     2.8615,
+     -6.75
+    ],
+    "rotation": [
+     0,
+     85,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/glass_shards.glb",
+    "material": "materials/glass_shards.material.json"
+   }
+  },
+  "leaves_bath": {
+   "transform": {
+    "position": [
+     3.85,
+     2.8615,
+     -8.02
+    ],
+    "rotation": [
+     0,
+     15,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/leaves.glb",
+    "material": "materials/leaves.material.json"
+   }
+  },
+  "leaves_landing": {
+   "transform": {
+    "position": [
+     6.75,
+     2.8615,
+     -0.62
+    ],
+    "rotation": [
+     0,
+     95,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/leaves.glb",
+    "material": "materials/leaves.material.json"
+   }
+  },
+  "books_attic": {
+   "transform": {
+    "position": [
+     2.15,
+     5.7015,
+     -5.65
+    ],
+    "rotation": [
+     0,
+     200,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/books.glb",
+    "material": "materials/books.material.json"
+   }
+  },
+  "papers_attic": {
+   "transform": {
+    "position": [
+     2.05,
+     5.7015,
+     -6.35
+    ],
+    "rotation": [
+     0,
+     40,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/papers.glb",
+    "material": "materials/papers.material.json"
+   }
+  },
+  "leaves_attic": {
+   "transform": {
+    "position": [
+     7.35,
+     5.7015,
+     -6.7
+    ],
+    "rotation": [
+     0,
+     20,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/leaves.glb",
+    "material": "materials/leaves.material.json"
+   }
+  },
+  "candle_attic": {
+   "transform": {
+    "position": [
+     1.2,
+     6.1515,
+     -5.92
+    ],
+    "rotation": [
+     0,
+     0.0,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/candle.glb",
+    "material": "materials/candle.material.json"
+   }
+  },
+  "puddle_kitchen": {
+   "transform": {
+    "position": [
+     7.35,
+     0,
+     -7.1
+    ],
+    "rotation": [
+     -90,
+     0,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/puddle.material.json",
+    "size": [
+     1.9,
+     1.5,
+     0.1
+    ],
+    "angle": 40
+   }
+  },
+  "puddle_child": {
+   "transform": {
+    "position": [
+     7.45,
+     2.86,
+     -6.9
+    ],
+    "rotation": [
+     -90,
+     35,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/puddle.material.json",
+    "size": [
+     2.1,
+     1.6,
+     0.1
+    ],
+    "angle": 40
+   }
+  },
+  "puddle_attic": {
+   "transform": {
+    "position": [
+     7.35,
+     5.7,
+     -6.35
+    ],
+    "rotation": [
+     -90,
+     80,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/puddle.material.json",
+    "size": [
+     1.5,
+     1.2,
+     0.1
+    ],
+    "angle": 40
+   }
+  },
+  "puddle_patio": {
+   "transform": {
+    "position": [
+     6.9,
+     -0.54,
+     -10.2
+    ],
+    "rotation": [
+     -90,
+     10,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/puddle.material.json",
+    "size": [
+     1.9,
+     1.6,
+     0.1
+    ],
+    "angle": 40
+   }
+  },
+  "puddle_dining": {
+   "transform": {
+    "position": [
+     0.95,
+     0,
+     -7.0
+    ],
+    "rotation": [
+     -90,
+     130,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/puddle.material.json",
+    "size": [
+     0.9,
+     1.0,
+     0.1
+    ],
+    "angle": 40
+   }
+  },
+  "ground": {
+   "transform": {
+    "position": [
+     4.5,
+     -2.6,
+     -4.3
+    ]
+   },
+   "mesh": {
+    "source": "meshes/land.terrain.json",
+    "material": "materials/land.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "grass_1": {
+   "parent": "ground",
+   "ground_cover": {
+    "source": "meshes/grass_1.glb",
+    "material": "materials/grass_1.material.json",
+    "density": 7.0,
+    "distance": 42,
+    "min_size": 0.7,
+    "max_size": 1.25,
+    "layer": 1,
+    "seed": 0
+   }
+  },
+  "grass_2": {
+   "parent": "ground",
+   "ground_cover": {
+    "source": "meshes/grass_2.glb",
+    "material": "materials/grass_2.material.json",
+    "density": 15.0,
+    "distance": 22,
+    "min_size": 0.7,
+    "max_size": 1.4,
+    "layer": 1,
+    "seed": 1
+   }
+  },
+  "grass_3": {
+   "parent": "ground",
+   "ground_cover": {
+    "source": "meshes/grass_3.glb",
+    "material": "materials/grass_3.material.json",
+    "density": 1.6,
+    "distance": 60,
+    "min_size": 0.7,
+    "max_size": 1.25,
+    "layer": 1,
+    "seed": 2
+   }
+  },
+  "weeds": {
+   "parent": "ground",
+   "ground_cover": {
+    "source": "meshes/weed.glb",
+    "material": "materials/weed.material.json",
+    "density": 0.22,
+    "distance": 50,
+    "min_size": 0.7,
+    "max_size": 1.3,
+    "layer": 1,
+    "seed": 9
+   }
+  },
+  "tree_old": {
+   "transform": {
+    "position": [
+     -4.6,
+     -0.5863,
+     5.2
+    ],
+    "rotation": [
+     0,
+     0.0,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/tree_old.glb",
+    "material": "materials/tree_old.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "swing": {
+   "transform": {
+    "position": [
+     -2.4528,
+     2.3149,
+     6.5827
+    ],
+    "rotation": [
+     0,
+     -7,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/swing.glb",
+    "material": "materials/swing.material.json"
+   },
+   "script": {
+    "source": "scripts/sway.lua"
+   }
+  },
+  "tree_back_1": {
+   "transform": {
+    "position": [
+     -5.0,
+     -0.5952,
+     -13.6
+    ],
+    "rotation": [
+     0,
+     60,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/tree_2.glb",
+    "material": "materials/tree_2.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "tree_back_2": {
+   "transform": {
+    "position": [
+     1.6,
+     -0.6115,
+     -15.2
+    ],
+    "rotation": [
+     0,
+     200,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/tree_3.glb",
+    "material": "materials/tree_3.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "tree_side": {
+   "transform": {
+    "position": [
+     17.0,
+     -0.5557,
+     -2.5
+    ],
+    "rotation": [
+     0,
+     20,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/tree_1.glb",
+    "material": "materials/tree_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "wood_1_all": {
+   "mesh": {
+    "source": "meshes/wood_1.glb",
+    "material": "materials/wood_1.material.json",
+    "copies": "meshes/wood_1.copies.json",
+    "casts_shadows": false
+   }
+  },
+  "wood_2_all": {
+   "mesh": {
+    "source": "meshes/wood_2.glb",
+    "material": "materials/wood_2.material.json",
+    "copies": "meshes/wood_2.copies.json",
+    "casts_shadows": false
+   }
+  },
+  "wood_3_all": {
+   "mesh": {
+    "source": "meshes/wood_3.glb",
+    "material": "materials/wood_3.material.json",
+    "copies": "meshes/wood_3.copies.json",
+    "casts_shadows": false
+   }
+  },
+  "bush_1_all": {
+   "mesh": {
+    "source": "meshes/bush_1.glb",
+    "material": "materials/bush_1.material.json",
+    "copies": "meshes/bush_1.copies.json",
+    "casts_shadows": true
+   }
+  },
+  "bush_2_all": {
+   "mesh": {
+    "source": "meshes/bush_2.glb",
+    "material": "materials/bush_2.material.json",
+    "copies": "meshes/bush_2.copies.json",
+    "casts_shadows": true
+   }
+  },
+  "fence_2": {
+   "transform": {
+    "position": [
+     -6.55,
+     -0.5323,
+     12.0
+    ],
+    "rotation": [
+     2.139013632357978,
+     -0.2987326639549007,
+     -0.32528010134563784
+    ]
+   },
+   "mesh": {
+    "source": "meshes/fence_1.glb",
+    "material": "materials/fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "fence_3": {
+   "transform": {
+    "position": [
+     -4.1,
+     -0.4762,
+     12.0
+    ],
+    "rotation": [
+     2.930696426041746,
+     0.45592601369024516,
+     1.1423399523014524
+    ]
+   },
+   "mesh": {
+    "source": "meshes/fence_2.glb",
+    "material": "materials/fence_2.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "fence_4": {
+   "transform": {
+    "position": [
+     -1.65,
+     -0.5005,
+     12.0
+    ],
+    "rotation": [
+     -1.5446721205918619,
+     1.983929376425265,
+     0.7847200074886874
+    ]
+   },
+   "mesh": {
+    "source": "meshes/fence_1.glb",
+    "material": "materials/fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "fence_6": {
+   "transform": {
+    "position": [
+     3.25,
+     -0.5277,
+     12.0
+    ],
+    "rotation": [
+     -10.996192758213045,
+     0.30072260657433886,
+     2.9077564095461885
+    ]
+   },
+   "mesh": {
+    "source": "meshes/fence_3.glb",
+    "material": "materials/fence_3.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "fence_7": {
+   "transform": {
+    "position": [
+     6.67,
+     -0.5224,
+     12.0
+    ],
+    "rotation": [
+     5.732344855074808,
+     -0.11205796301690671,
+     -0.8087834603313835
+    ]
+   },
+   "mesh": {
+    "source": "meshes/fence_1.glb",
+    "material": "materials/fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "fence_8": {
+   "transform": {
+    "position": [
+     9.12,
+     -0.565,
+     12.0
+    ],
+    "rotation": [
+     2.1873272296369155,
+     1.8438105085394836,
+     -0.4181264732942673
+    ]
+   },
+   "mesh": {
+    "source": "meshes/fence_2.glb",
+    "material": "materials/fence_2.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "fence_9": {
+   "transform": {
+    "position": [
+     11.57,
+     -0.5405,
+     12.0
+    ],
+    "rotation": [
+     20.708839010283988,
+     0.6965265834168113,
+     0.2830734685591379
+    ]
+   },
+   "mesh": {
+    "source": "meshes/fence_1.glb",
+    "material": "materials/fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "fence_10": {
+   "transform": {
+    "position": [
+     14.02,
+     -0.5819,
+     12.0
+    ],
+    "rotation": [
+     0.8704922844991351,
+     -0.22241706037904732,
+     0.7684931204414164
+    ]
+   },
+   "mesh": {
+    "source": "meshes/fence_1.glb",
+    "material": "materials/fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "fence_11": {
+   "transform": {
+    "position": [
+     16.47,
+     -0.5848,
+     12.0
+    ],
+    "rotation": [
+     -4.144003901841484,
+     1.718232507005968,
+     0.2757378971477382
+    ]
+   },
+   "mesh": {
+    "source": "meshes/fence_1.glb",
+    "material": "materials/fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "fence_12": {
+   "transform": {
+    "position": [
+     -9.0,
+     -0.5101,
+     12.0
+    ],
+    "rotation": [
+     -4.491551198116053,
+     91.23995419876292,
+     -0.23115055458001887
+    ]
+   },
+   "mesh": {
+    "source": "meshes/fence_1.glb",
+    "material": "materials/fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "fence_13": {
+   "transform": {
+    "position": [
+     -9.0,
+     -0.5604,
+     9.55
+    ],
+    "rotation": [
+     -3.887239849456525,
+     88.56964518173135,
+     -1.2703806965288538
+    ]
+   },
+   "mesh": {
+    "source": "meshes/fence_1.glb",
+    "material": "materials/fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "fence_14": {
+   "transform": {
+    "position": [
+     -9.0,
+     -0.5575,
+     7.1
+    ],
+    "rotation": [
+     25.885391356961687,
+     89.5235511633535,
+     -1.3875193039598717
+    ]
+   },
+   "mesh": {
+    "source": "meshes/fence_1.glb",
+    "material": "materials/fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "fence_16": {
+   "transform": {
+    "position": [
+     -9.0,
+     -0.5915,
+     2.2
+    ],
+    "rotation": [
+     0.6934279122553939,
+     89.17047205585959,
+     0.7384054763661534
+    ]
+   },
+   "mesh": {
+    "source": "meshes/fence_1.glb",
+    "material": "materials/fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "fence_17": {
+   "transform": {
+    "position": [
+     -9.0,
+     -0.5686,
+     -0.25
+    ],
+    "rotation": [
+     32.93699069592611,
+     93.61022907666433,
+     -2.1265981630082647
+    ]
+   },
+   "mesh": {
+    "source": "meshes/fence_1.glb",
+    "material": "materials/fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "fence_18": {
+   "transform": {
+    "position": [
+     -9.0,
+     -0.627,
+     -2.7
+    ],
+    "rotation": [
+     -4.4763696188257995,
+     89.30781450314562,
+     -0.06104242012718055
+    ]
+   },
+   "mesh": {
+    "source": "meshes/fence_1.glb",
+    "material": "materials/fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "fence_19": {
+   "transform": {
+    "position": [
+     -9.0,
+     -0.5894,
+     -5.15
+    ],
+    "rotation": [
+     -2.7588049435362216,
+     88.95000582130884,
+     1.6444009954238967
+    ]
+   },
+   "mesh": {
+    "source": "meshes/fence_1.glb",
+    "material": "materials/fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "fence_20": {
+   "transform": {
+    "position": [
+     -9.0,
+     -0.6118,
+     -7.6
+    ],
+    "rotation": [
+     1.0374744506311113,
+     89.67435088131623,
+     0.6592378273201915
+    ]
+   },
+   "mesh": {
+    "source": "meshes/fence_1.glb",
+    "material": "materials/fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "fence_21": {
+   "transform": {
+    "position": [
+     -9.0,
+     -0.5883,
+     -10.05
+    ],
+    "rotation": [
+     -17.64873209903001,
+     89.89717180084301,
+     2.6003053236576483
+    ]
+   },
+   "mesh": {
+    "source": "meshes/fence_1.glb",
+    "material": "materials/fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "fence_22": {
+   "transform": {
+    "position": [
+     -9.0,
+     -0.5751,
+     -12.5
+    ],
+    "rotation": [
+     3.6366751334723326,
+     89.72000064796876,
+     0.18962849037363644
+    ]
+   },
+   "mesh": {
+    "source": "meshes/fence_1.glb",
+    "material": "materials/fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "fence_23": {
+   "transform": {
+    "position": [
+     -9.0,
+     -0.6015,
+     -14.95
+    ],
+    "rotation": [
+     25.10035755793839,
+     90.94946299017431,
+     -0.1692170460130136
+    ]
+   },
+   "mesh": {
+    "source": "meshes/fence_3.glb",
+    "material": "materials/fence_3.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "fence_25": {
+   "transform": {
+    "position": [
+     19.5,
+     -0.635,
+     9.55
+    ],
+    "rotation": [
+     -23.632695914296125,
+     92.42992123623928,
+     -0.857163441315284
+    ]
+   },
+   "mesh": {
+    "source": "meshes/fence_1.glb",
+    "material": "materials/fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "fence_26": {
+   "transform": {
+    "position": [
+     19.5,
+     -0.6015,
+     7.1
+    ],
+    "rotation": [
+     1.0326363276471715,
+     89.89221805501873,
+     -0.6157892409068726
+    ]
+   },
+   "mesh": {
+    "source": "meshes/fence_2.glb",
+    "material": "materials/fence_2.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "fence_27": {
+   "transform": {
+    "position": [
+     19.5,
+     -0.5785,
+     4.65
+    ],
+    "rotation": [
+     -1.420322931198453,
+     88.64971699170837,
+     -2.745045226836364
+    ]
+   },
+   "mesh": {
+    "source": "meshes/fence_2.glb",
+    "material": "materials/fence_2.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "fence_28": {
+   "transform": {
+    "position": [
+     19.5,
+     -0.5752,
+     2.2
+    ],
+    "rotation": [
+     5.897842349241925,
+     88.47529921562483,
+     -0.5848925307194855
+    ]
+   },
+   "mesh": {
+    "source": "meshes/fence_1.glb",
+    "material": "materials/fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "fence_29": {
+   "transform": {
+    "position": [
+     19.5,
+     -0.5617,
+     -0.25
+    ],
+    "rotation": [
+     3.71274876390037,
+     90.28993147135864,
+     -0.2275386619994462
+    ]
+   },
+   "mesh": {
+    "source": "meshes/fence_1.glb",
+    "material": "materials/fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "fence_30": {
+   "transform": {
+    "position": [
+     19.5,
+     -0.571,
+     -2.7
+    ],
+    "rotation": [
+     -3.438455349766564,
+     89.27187721501066,
+     -1.526619686757183
+    ]
+   },
+   "mesh": {
+    "source": "meshes/fence_2.glb",
+    "material": "materials/fence_2.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "fence_31": {
+   "transform": {
+    "position": [
+     19.5,
+     -0.5469,
+     -5.15
+    ],
+    "rotation": [
+     -27.291925001411776,
+     90.73806493626789,
+     -0.16188768612735552
+    ]
+   },
+   "mesh": {
+    "source": "meshes/fence_1.glb",
+    "material": "materials/fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "fence_32": {
+   "transform": {
+    "position": [
+     19.5,
+     -0.5345,
+     -7.6
+    ],
+    "rotation": [
+     -2.197421872129311,
+     91.25537752700924,
+     0.15635325567806763
+    ]
+   },
+   "mesh": {
+    "source": "meshes/fence_2.glb",
+    "material": "materials/fence_2.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "fence_33": {
+   "transform": {
+    "position": [
+     19.5,
+     -0.5117,
+     -10.05
+    ],
+    "rotation": [
+     -5.564316198826083,
+     90.17113395686667,
+     -0.6446602493480129
+    ]
+   },
+   "mesh": {
+    "source": "meshes/fence_2.glb",
+    "material": "materials/fence_2.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "fence_34": {
+   "transform": {
+    "position": [
+     19.5,
+     -0.5032,
+     -12.5
+    ],
+    "rotation": [
+     -2.9529050772733343,
+     93.20327560175876,
+     1.2745353512178426
+    ]
+   },
+   "mesh": {
+    "source": "meshes/fence_1.glb",
+    "material": "materials/fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "fence_35": {
+   "transform": {
+    "position": [
+     19.5,
+     -0.5144,
+     -14.95
+    ],
+    "rotation": [
+     4.039981497220128,
+     89.23952097917851,
+     1.1866767021949454
+    ]
+   },
+   "mesh": {
+    "source": "meshes/fence_1.glb",
+    "material": "materials/fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "gate": {
+   "transform": {
+    "position": [
+     5.45,
+     -0.512,
+     12.0
+    ],
+    "rotation": [
+     3,
+     62,
+     -4
+    ]
+   },
+   "mesh": {
+    "source": "meshes/gate.glb",
+    "material": "materials/gate.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   }
+  },
+  "player": {
+   "transform": {
+    "position": [
+     6.05,
+     0.5,
+     3.4
+    ]
+   },
+   "collider": {
+    "shape": "capsule",
+    "radius": 0.22,
+    "height": 1.3,
+    "friction": 0
+   },
+   "rigid_body": {
+    "mass": 70,
+    "lock_rotation": true,
+    "gravity": 0
+   },
+   "script": {
+    "source": "scripts/player.lua"
+   }
+  },
+  "camera": {
+   "parent": "player",
+   "transform": {
+    "position": [
+     0,
+     0.5,
+     0
+    ]
+   },
+   "camera": {
+    "fov": 68,
+    "near": 0.03,
+    "far": 600,
+    "bloom": 0.09,
+    "exposure": 0.7
+   },
+   "auto_exposure": {
+    "strength": 0.55,
+    "min": -2.5,
+    "max": 1.4,
+    "to_dark": 3,
+    "to_bright": 0.6
+   },
+   "film": {
+    "look": "film",
+    "contrast": 1.06,
+    "saturation": 0.92,
+    "shadows": [
+     0.92,
+     0.99,
+     1.1
+    ],
+    "highlights": [
+     1.03,
+     1.0,
+     0.95
+    ],
+    "vignette": 0.32,
+    "grain": 0.022,
+    "fringe": 0.12
+   }
+  },
+  "flashlight": {
+   "parent": "camera",
+   "transform": {
+    "position": [
+     0.16,
+     -0.17,
+     -0.05
+    ]
+   }
+  },
+  "flashlight_spot": {
+   "parent": "flashlight",
+   "light": {
+    "type": "spot",
+    "color": [
+     1.0,
+     0.93,
+     0.82
+    ],
+    "range": 22,
+    "intensity": 18,
+    "inner_angle": 2,
+    "outer_angle": 17,
+    "radius": 0.02
+   }
+  },
+  "flashlight_cone": {
+   "parent": "flashlight",
+   "light": {
+    "type": "spot",
+    "color": [
+     1.0,
+     0.93,
+     0.82
+    ],
+    "range": 22,
+    "intensity": 12,
+    "inner_angle": 10,
+    "outer_angle": 40,
+    "radius": 0.03
+   }
+  },
+  "flashlight_spill": {
+   "parent": "flashlight",
+   "light": {
+    "type": "spot",
+    "color": [
+     1.0,
+     0.93,
+     0.82
+    ],
+    "range": 22,
+    "intensity": 1.0,
+    "inner_angle": 20,
+    "outer_angle": 80,
+    "radius": 0.05
+   }
+  }
+ }
+}

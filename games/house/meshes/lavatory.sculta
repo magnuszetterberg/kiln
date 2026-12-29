@@ -1,0 +1,18 @@
+# A toilet with its cistern. Its back is on y = 0
+# Written by tools/make_meshes.py. Change that program, not this file.
+units("m")
+_bowl = loft([(0.0005,ellipse2d(0.115,0.17,at=(0,0.03),segs=32)),(0.05,ellipse2d(0.105,0.155,at=(0,0.03),segs=32)),(0.16,ellipse2d(0.095,0.14,at=(0,0.02),segs=32)),(0.27,ellipse2d(0.13,0.19,at=(0,0),segs=32)),(0.36,ellipse2d(0.18,0.235,at=(0,0),segs=32)),(0.395,ellipse2d(0.186,0.242,at=(0,0),segs=32)),(0.402,ellipse2d(0.18,0.236,at=(0,0),segs=32))])|cut(loft([(0.2,ellipse2d(0.045,0.06,at=(0,0.02),segs=32)),(0.28,ellipse2d(0.09,0.13,at=(0,0),segs=32)),(0.37,ellipse2d(0.14,0.195,at=(0,0),segs=32)),(0.41,ellipse2d(0.145,0.2,at=(0,0),segs=32))]))|move(0,-0.45,0)
+_m0 = _bowl | mat("porcelain",color=(0.88,0.87,0.84),roughness=0.8)
+_m1 = [
+    box(0.43,0.187,0.34)|bevel(all,0.02,segs=3)|move(0,-0.1015,0.63),
+    box(0.46,0.208,0.034)|bevel(all,0.01,segs=3)|move(0,-0.106,0.818),
+    box(0.2,0.198,0.259,at=(0,-0.107,0.3295))
+] | mat("porcelain",color=(0.88,0.87,0.84),roughness=0.8)
+_m2 = [
+    extrude2d(ellipse2d(0.190,0.246,segs=36),0.4035,0.421,holes=[ellipse2d(0.115,0.165,segs=36)])|move(0,-0.452,0)
+] | mat("dark_wood",color=(0.22,0.12,0.07),roughness=0.8)
+_m3 = [
+    tube([(-0.2155,-0.15,0.74),(-0.235,-0.15,0.74),(-0.24,-0.19,0.735)],r=0.006),
+    tube([(0.17,-0.05,0.0005),(0.17,-0.05,0.4595)],r=0.008)
+] | mat("chrome",color=(0.6,0.6,0.6),roughness=0.8)
+lavatory = union([_m0, _m1, _m2, _m3]) | smooth(45) | unwrap(margin=0.002)

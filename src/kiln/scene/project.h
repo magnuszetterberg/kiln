@@ -34,6 +34,7 @@ struct ProjectSettings {
     bool ambient_occlusion = true;
     bool bounced_light = true;
     bool show_statistics = false;
+    bool capture_mouse = false;
     NumbersByName audio_groups;
     NamesByName actions;
     ExtensionList extensions;

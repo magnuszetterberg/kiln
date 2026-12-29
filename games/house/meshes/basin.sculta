@@ -1,0 +1,18 @@
+# A washbasin on a pedestal. Its back is on y = 0
+# Written by tools/make_meshes.py. Change that program, not this file.
+units("m")
+_bowl = loft([(0.66,rect2d(0.2,0.18,r=0.08,segs=8)),(0.72,rect2d(0.4,0.32,r=0.12,segs=8)),(0.79,rect2d(0.53,0.42,r=0.1,segs=8)),(0.815,rect2d(0.55,0.44,r=0.09,segs=8)),(0.822,rect2d(0.54,0.43,r=0.09,segs=8))])|cut(loft([(0.7,ellipse2d(0.08,0.06,at=(0,-0.02),segs=32)),(0.73,ellipse2d(0.17,0.115,at=(0,-0.02),segs=32)),(0.78,ellipse2d(0.205,0.14,at=(0,-0.02),segs=32)),(0.83,ellipse2d(0.215,0.148,at=(0,-0.02),segs=32))]))|move(0,-0.224,0)
+_m0 = _bowl | mat("porcelain",color=(0.88,0.87,0.84),roughness=0.8)
+_m1 = [
+    loft([(0.0005,ellipse2d(0.125,0.105,at=(0,0),segs=32)),(0.04,ellipse2d(0.115,0.095,at=(0,0),segs=32)),(0.1,ellipse2d(0.075,0.07,at=(0,0),segs=32)),(0.5,ellipse2d(0.07,0.065,at=(0,0),segs=32)),(0.659,ellipse2d(0.095,0.085,at=(0,0),segs=32))])|move(0,-0.224,0),
+    box(0.53,0.021,0.077,at=(0,-0.0115,0.8615))
+] | mat("porcelain",color=(0.88,0.87,0.84),roughness=0.8)
+_m2 = [
+    cyl(0.013,0.05,segs=14)|move(-0.17,-0.052,0.8485),
+    box(0.05,0.011,0.010)|rot(0,0,-34)|move(-0.17,-0.052,0.8791),
+    tube([(-0.0935,-0.055,0.8225),(-0.0935,-0.055,0.875),(-0.0935,-0.085,0.892),(-0.0935,-0.125,0.880)],r=0.008),
+    cyl(0.013,0.05,segs=14)|move(0.17,-0.052,0.8485),
+    box(0.05,0.011,0.010)|rot(0,0,34)|move(0.17,-0.052,0.8791),
+    tube([(0.0935,-0.055,0.8225),(0.0935,-0.055,0.875),(0.0935,-0.085,0.892),(0.0935,-0.125,0.880)],r=0.008)
+] | mat("chrome",color=(0.6,0.6,0.6),roughness=0.8)
+basin = union([_m0, _m1, _m2]) | smooth(45) | unwrap(margin=0.002)
