@@ -346,16 +346,19 @@ endforeach()
 find_program(KILN_XVFB xvfb-run)
 if(KILN_XVFB)
     # Two servers that look for a free number at the same time can choose the same one, so other
-    # build folders start looking elsewhere, and the tests of this one take turns.
+    # build folders start looking elsewhere, and the tests of this one take turns. Each test has a
+    # number of its own, because the server of the test before it may still be closing.
     string(RANDOM LENGTH 4 ALPHABET 123456789 display)
-    set(KILN_XVFB ${KILN_XVFB} -a -n ${display})
-    add_test(NAME window COMMAND ${KILN_XVFB} $<TARGET_FILE:kiln_tests> --source-file=*window_test.cpp)
-    add_test(NAME window_game COMMAND ${KILN_XVFB} $<TARGET_FILE:kiln_cli> run --frames 30
+    math(EXPR display_game "${display} + 100")
+    math(EXPR display_ros "${display} + 200")
+    add_test(NAME window COMMAND ${KILN_XVFB} -a -n ${display}
+        $<TARGET_FILE:kiln_tests> --source-file=*window_test.cpp)
+    add_test(NAME window_game COMMAND ${KILN_XVFB} -a -n ${display_game} $<TARGET_FILE:kiln_cli> run --frames 30
         --project ${CMAKE_CURRENT_SOURCE_DIR}/games/blocks)
     set_tests_properties(window window_game PROPERTIES TIMEOUT 120 RESOURCE_LOCK display
         ENVIRONMENT "KILN_TEST_WINDOW=1;WAYLAND_DISPLAY=;XDG_SESSION_TYPE=x11")
     if(KILN_ENABLE_ROS2)
-        add_test(NAME ros_window COMMAND ${KILN_XVFB} $<TARGET_FILE:kiln_cli> run --ros --frames 30
+        add_test(NAME ros_window COMMAND ${KILN_XVFB} -a -n ${display_ros} $<TARGET_FILE:kiln_cli> run --ros --frames 30
             --project ${CMAKE_CURRENT_SOURCE_DIR}/tests/ros/game)
         set_tests_properties(ros_window PROPERTIES TIMEOUT 120 RESOURCE_LOCK display
             ENVIRONMENT "WAYLAND_DISPLAY=;XDG_SESSION_TYPE=x11;ROS_DOMAIN_ID=72;ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST")
