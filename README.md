@@ -2,7 +2,7 @@
 
 Kiln is a 3D game engine built for AI coding agents. You describe the game you want, and an agent like Claude Code builds it. Scenes, materials and scripts are plain text files, and everything runs through a single command-line tool called `kiln`. There's no editor.
 
-It's written in C++20 and renders with Vulkan. Physics is handled by Jolt, and games are scripted in Lua. It runs on Linux and Windows.
+It's written in C++20 and renders with Vulkan. Physics is handled by Jolt, and games are scripted in Lua. It runs on Linux, Windows and macOS.
 
 | | |
 |---|---|
@@ -13,7 +13,7 @@ To see it in motion, watch [a flight from a hangar to the Moon in one unbroken t
 
 **This is an early version.** File formats, commands and Lua functions can still change between releases. Linux with an NVIDIA or Intel GPU is the best tested. Windows has had much less testing, and we have no results from AMD cards yet, so [tell us how it goes](CONTRIBUTING.md) if you have one.
 
-If you just want to make games, download the prebuilt package from the Releases page instead of building from source. It's available for Windows and Linux.
+If you just want to make games, download the prebuilt package from the Releases page instead of building from source. It's available for Windows and Linux. For macOS, `scripts/package` makes one.
 
 ## Building on Linux
 
@@ -51,6 +51,20 @@ The regular Developer Command Prompt won't work, because it targets 32-bit.
 
 Windows support is newer and has had a lot less testing than Linux. If something breaks, please open an issue.
 
+## Building on macOS
+
+You'll need a Mac with an Apple processor, macOS 14 or newer, Xcode or its command line tools (`xcode-select --install`), and [Homebrew](https://brew.sh). macOS has no Vulkan of its own, so Kiln uses [MoltenVK](https://github.com/KhronosGroup/MoltenVK), which translates it to Metal.
+
+```
+brew install cmake ninja glslang vulkan-loader vulkan-validationlayers molten-vk
+scripts/build
+build/local/kiln run --project games/rally
+```
+
+`scripts/package` makes a disk image (`.dmg`) in `build/package` with everything needed to make games. The programs in it are not signed with an Apple developer account, so macOS blocks them on other Macs until the user allows them.
+
+So far, macOS has only been tested on one M1.
+
 ## Sample games
 
 | Folder | Description |
@@ -75,11 +89,11 @@ To turn a game into something you can send to a friend, export it:
 build/local/kiln export build/games/rally --project games/rally
 ```
 
-You get a folder with an executable and everything the game needs. Exports only run on the platform you built them on.
+You get a folder with an executable and everything the game needs. On macOS, that's an app. Exports only run on the platform you built them on.
 
 ## Performance
 
-You'll need a GPU that supports Vulkan 1.3. When you start a game with `kiln run`, press F3 to see frame timings. F11 toggles fullscreen.
+You'll need a GPU that supports Vulkan 1.3. When you start a game with `kiln run`, press F3 to see frame timings. F11 toggles fullscreen, and so does Control+Command+F on a Mac.
 
 To benchmark a game:
 

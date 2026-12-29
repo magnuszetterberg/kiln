@@ -1,11 +1,16 @@
 #include <algorithm>
+#include <array>
+#include <fstream>
 #include <ostream>
+#include <string_view>
 
 #include "kiln/assets/clip.h"
 #include "kiln/assets/model.h"
 #include "kiln/cli/command.h"
 #include "kiln/core/text.h"
+#include "kiln/platform/dynamic_library.h"
 #include "kiln/platform/folders.h"
+#include "kiln/platform/process.h"
 #include "kiln/runtime/player.h"
 #include "kiln/scene/project.h"
 #include "kiln/sim/scripts.h"
@@ -28,6 +33,95 @@ bool belongs_to_game(const std::string& path) {
                                               ".txt"};
     return std::any_of(endings.begin(), endings.end(),
                        [&](const std::string& ending) { return path.ends_with(ending); });
+}
+
+constexpr const char* kMac = "macos";
+
+// The system that a player is for, as in .extension.json files.
+std::string platform_of(const fs::path& player) {
+    if (player.extension() == ".exe") return "windows_x64";
+    std::array<char, 4> start{};
+    std::ifstream(player, std::ios::binary).read(start.data(), start.size());
+    // Of programs for macOS, for one processor and for several.
+    const std::string_view magic(start.data(), start.size());
+    const bool mac = magic == "\xcf\xfa\xed\xfe" || magic == "\xca\xfe\xba\xbe";
+    return mac ? kMac : "linux_x64";
+}
+
+// Where the files of an exported game go. macOS wants them in the folders of an app.
+struct Layout {
+    fs::path program;
+    fs::path resources;
+    fs::path app;  // empty on other systems
+};
+
+Layout layout_of(const fs::path& target, const std::string& name, const fs::path& player,
+                 const std::string& platform) {
+    if (platform != kMac) return {target / (name + player.extension().string()), target, {}};
+    const fs::path app = target / (name + ".app");
+    return {app / "Contents/MacOS" / name, app / "Contents/Resources", app};
+}
+
+std::string escape_xml(const std::string& text) {
+    std::string escaped;
+    for (const char letter : text) {
+        if (letter == '&') {
+            escaped += "&amp;";
+        } else if (letter == '<') {
+            escaped += "&lt;";
+        } else {
+            escaped += letter;
+        }
+    }
+    return escaped;
+}
+
+// Tells macOS what kind of app this is.
+std::string app_description(const std::string& title, const std::string& name) {
+    const std::pair<const char*, std::string> values[] = {
+        {"CFBundleExecutable", name},
+        {"CFBundleIdentifier", "kiln.game." + name},
+        {"CFBundleInfoDictionaryVersion", "6.0"},
+        {"CFBundleName", escape_xml(title)},
+        {"CFBundlePackageType", "APPL"},
+        {"CFBundleShortVersionString", "1.0"},
+        {"CFBundleVersion", "1"},
+        {"LSApplicationCategoryType", "public.app-category.games"},
+        {"LSMinimumSystemVersion", "14.0"},
+        {"NSPrincipalClass", "NSApplication"}};
+    std::string text = R"(<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+)";
+    for (const auto& [key, value] : values) {
+        text += std::string("\t<key>") + key + "</key>\n\t<string>" + value + "</string>\n";
+    }
+    return text + "\t<key>NSHighResolutionCapable</key>\n\t<true/>\n</dict>\n</plist>\n";
+}
+
+// MoltenVK is next to the player in packages. Whoever builds Kiln has it from Homebrew.
+fs::path find_molten_vk(const fs::path& player) {
+    for (const fs::path& folder :
+         {player.parent_path(), fs::path("/opt/homebrew/lib"), fs::path("/usr/local/lib")}) {
+        if (fs::is_regular_file(folder / kMoltenVk)) return folder / kMoltenVk;
+    }
+    return {};
+}
+
+// Macs with Apple's processors only start signed programs, and this one just got new files. This
+// signature names nobody, so macOS still warns players who download the game.
+std::optional<Error> sign_app(const fs::path& app) {
+    const fs::path log = app.parent_path() / "codesign.log";
+    const Result<int> code =
+        run_program("/usr/bin/codesign", {"--force", "--deep", "--sign", "-", app.string()}, log);
+    const Result<std::string> reason = read_file(log);
+    std::error_code ignored;
+    fs::remove(log, ignored);
+    if (!code.ok()) return code.error();
+    if (code.value() == 0) return std::nullopt;
+    return Error{"cannot sign this app: " + (reason.ok() ? reason.value() : "unknown reason"),
+                 "check that the player was built for macOS", app.generic_string()};
 }
 
 }  // namespace
@@ -61,7 +155,7 @@ int run_export(Context& context) {
     }
 
     // The player decides for which system this is.
-    const std::string platform = player.extension() == ".exe" ? "windows_x64" : "linux_x64";
+    const std::string platform = platform_of(player);
     std::vector<std::string> libraries;
     for (const auto& [path, values] : settings.extensions) {
         const Result<std::string> library = extension_library(context.project, path, platform);
@@ -71,9 +165,15 @@ int run_export(Context& context) {
             errors.push_back(library.error());
         }
     }
+    const fs::path molten_vk = platform == kMac ? find_molten_vk(player) : fs::path();
+    if (platform == kMac && molten_vk.empty()) {
+        errors.push_back({std::string("cannot find ") + kMoltenVk,
+                          "copy it next to the player, or run `brew install molten-vk`"});
+    }
     if (!errors.empty()) return report(context, errors);
 
-    const fs::path program = target / (file_name_of(settings.name) + player.extension().string());
+    const std::string name = file_name_of(settings.name);
+    const Layout layout = layout_of(target, name, player, platform);
     uintmax_t bytes = 0;
     size_t count = 0;
     const auto copy = [&](const fs::path& from, const fs::path& to) {
@@ -87,26 +187,39 @@ int run_export(Context& context) {
         bytes += fs::file_size(to, problem);
         ++count;
     };
-    copy(player, program);
+    copy(player, layout.program);
+    if (!molten_vk.empty()) copy(molten_vk, layout.app / "Contents/Frameworks" / kMoltenVk);
     const fs::path licenses = player.parent_path() / "licenses.txt";
-    if (fs::exists(licenses)) copy(licenses, target / "licenses.txt");
+    if (fs::exists(licenses)) copy(licenses, layout.resources / "licenses.txt");
     for (const std::string& path : files_with_suffix(context.project, "")) {
         if (errors.empty() && belongs_to_game(path)) {
-            copy(context.project / path, target / kGameFolder / path);
+            copy(context.project / path, layout.resources / kGameFolder / path);
         }
     }
     for (const std::string& path : libraries) {
-        if (errors.empty()) copy(context.project / path, target / kGameFolder / path);
+        if (errors.empty()) copy(context.project / path, layout.resources / kGameFolder / path);
+    }
+    if (errors.empty() && !layout.app.empty()) {
+        if (auto error = write_file(layout.app / "Contents/Info.plist",
+                                    app_description(settings.name, name))) {
+            errors.push_back(*error);
+        }
+        ++count;
+        // Only macOS has the program for this. Without it, the signature of the player stays.
+        if (errors.empty() && std::string_view(extension_platform()) == kMac) {
+            if (auto error = sign_app(layout.app)) errors.push_back(*error);
+        }
     }
     if (!errors.empty()) return report(context, errors);
+    const fs::path result = layout.app.empty() ? layout.program : layout.app;
     const uintmax_t megabytes = (bytes + 500'000) / 1'000'000;
     if (context.json) {
         print(context, {{"ok", true},
-                        {"program", program.generic_string()},
+                        {"program", result.generic_string()},
                         {"files", count},
                         {"megabytes", megabytes}});
     } else {
-        context.out << "wrote " << program.generic_string() << " and " << count - 1
+        context.out << "wrote " << result.generic_string() << " and " << count - 1
                     << " other files, " << megabytes << " MB\n";
     }
     return 0;

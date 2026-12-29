@@ -34,6 +34,10 @@ fs::path program_folder() {
     return fs::path(name).parent_path();
 }
 
+fs::path resources_folder() {
+    return program_folder();
+}
+
 fs::path user_data_folder() {
     return folder_from(L"APPDATA");
 }

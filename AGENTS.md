@@ -9,12 +9,12 @@ A 3D game engine operated by LLM agents through text files and one CLI. The full
 | `scripts/build` | Configure and build into `build/local` |
 | `scripts/test` | Build, then run all tests on this machine's GPU |
 | `scripts/format` | Format all sources |
-| `scripts/package` | Make an archive in `build/package` for people who want to make games, and try it. On Linux, this needs Docker, for a bare Ubuntu 24.04. On Windows, it makes the archive for Windows |
+| `scripts/package` | Make an archive in `build/package` for people who want to make games, and try it. On Linux, this needs Docker, for a bare Ubuntu 24.04. On Windows, it makes the archive for Windows, and on macOS a disk image |
 | `scripts/ci` | Format check, plus build and test with every compiler for this platform. Must pass before every commit |
 
-On Linux, `format` and `ci` run in the Ubuntu 24.04 container from `tools/ci` (needs Docker), with a software Vulkan driver. `ci` also builds the ROS 2 module and runs `tests/ros` in a second container with ROS 2 Jazzy. On Windows, run from an "x64 Native Tools Command Prompt for VS" with the Vulkan SDK, Ninja and clang-format 18 on the path. CI logs are in `build/logs`.
+On Linux, `format` and `ci` run in the Ubuntu 24.04 container from `tools/ci` (needs Docker), with a software Vulkan driver. `ci` also builds the ROS 2 module and runs `tests/ros` in a second container with ROS 2 Jazzy. On Windows, run from an "x64 Native Tools Command Prompt for VS" with the Vulkan SDK, Ninja and clang-format 18 on the path. On macOS, install what `README.md` lists, and clang-format 18 with `pipx install clang-format==18.1.8`. CI logs are in `build/logs`.
 
-Test settings: `KILN_TEST_DEVICE=<part of name>` picks the GPU, and `KILN_TEST_VALIDATION=0` allows running without the Vulkan validation layers. The window tests only run with `KILN_TEST_WINDOW=1`, because they open a window. `ctest` sets it where a virtual display (`xvfb-run`) is available. `KILN_TEST_BLENDER=blender` also tests the import of Blender files; do that after changing `src/kiln/blender`.
+Test settings: `KILN_TEST_DEVICE=<part of name>` picks the GPU, and `KILN_TEST_VALIDATION=0` allows running without the Vulkan validation layers. The window tests only run with `KILN_TEST_WINDOW=1`, because they open a window. `ctest` sets it where a virtual display (`xvfb-run`) is available. On macOS, `kiln_tests` only finds the validation layers of Homebrew with `DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib`, which the scripts set. `KILN_TEST_BLENDER=blender` also tests the import of Blender files; do that after changing `src/kiln/blender`.
 
 `build/local/kiln schema` prints every component, file format, and command. `kiln --help` lists the commands.
 

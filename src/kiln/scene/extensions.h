@@ -31,6 +31,7 @@ struct ValueTraits<ExtensionList> {
 struct ExtensionFile {
     std::string linux_x64;
     std::string windows_x64;
+    std::string macos;
 };
 const StructType& extension_file_type();
 

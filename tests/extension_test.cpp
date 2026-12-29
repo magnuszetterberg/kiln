@@ -92,14 +92,17 @@ TEST_CASE("mistakes with extensions are found with their place") {
           std::string::npos);
 
     project.use("{}");
-    project.write(project.manifest, R"({"linux_x64": "x.so", "windows_x64": "x.dll"})");
+    project.write(project.manifest,
+                  R"({"linux_x64": "x.so", "windows_x64": "x.dll", "macos": "x.so"})");
     CHECK(project.kiln({"validate"}).err.find("does not exist") != std::string::npos);
     project.write(project.manifest,
-                  R"({"linux_x64": "../../../x.so", "windows_x64": "../../../x.dll"})");
+                  R"({"linux_x64": "../../../x.so", "windows_x64": "../../../x.dll",
+                      "macos": "../../../x.so"})");
     CHECK(project.kiln({"validate"}).err.find("is outside of the project") != std::string::npos);
     project.write(project.manifest, "{}");
     CHECK(project.kiln({"validate"}).err.find("no library for") != std::string::npos);
-    project.write(project.manifest, R"({"linux_x64": "x.so", "windows_x64": "x.dll"})");
+    project.write(project.manifest,
+                  R"({"linux_x64": "x.so", "windows_x64": "x.dll", "macos": "x.so"})");
     for (const char* name : {"x.so", "x.dll"}) {
         project.write("extensions/meter/" + std::string(name), "not a library");
     }
@@ -122,9 +125,10 @@ TEST_CASE("exported games have the library for their platform, and no other") {
     project.write("extensions/meter/other.so", "library");
     project.write("extensions/meter/other.dll", "library");
     const std::string own = Project::windows() ? "meter.dll" : "meter.so";
-    project.write(project.manifest,
-                  Project::windows() ? R"({"windows_x64": "meter.dll", "linux_x64": "other.so"})"
-                                     : R"({"linux_x64": "meter.so", "windows_x64": "other.dll"})");
+    kiln::Json manifest = {
+        {"linux_x64", "other.so"}, {"windows_x64", "other.dll"}, {"macos", "other.so"}};
+    manifest[kiln::extension_platform()] = own;
+    project.write(project.manifest, manifest.dump());
     TempFolder target;
     const auto exported = [&](const std::string& player) {
         REQUIRE_FALSE(kiln::write_file(target.path / player, "a player").has_value());
@@ -141,9 +145,9 @@ TEST_CASE("exported games have the library for their platform, and no other") {
         return libraries;
     };
     CHECK(exported("linux_player") ==
-          std::set<std::string>{Project::windows() ? "other.so" : "meter.so"});
+          std::set<std::string>{manifest["linux_x64"].get<std::string>()});
     CHECK(exported("player.exe") ==
-          std::set<std::string>{Project::windows() ? "meter.dll" : "other.dll"});
+          std::set<std::string>{manifest["windows_x64"].get<std::string>()});
 
     project.write(project.manifest,
                   "{\"" + std::string(kiln::extension_platform()) + "\": \"" + own + "\"}");

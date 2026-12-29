@@ -3,6 +3,7 @@
 #include <utility>
 
 #include "kiln/platform/dynamic_library.h"
+#include "kiln/platform/folders.h"
 
 namespace kiln {
 
@@ -55,11 +56,23 @@ const char* extension_platform() {
 #endif
 }
 
-const char* vulkan_library_name() {
+Result<DynamicLibrary> open_vulkan() {
 #if defined(__APPLE__)
-    return "libvulkan.1.dylib";
+    // macOS has no Vulkan of its own. Packages and exported games bring MoltenVK along. Developers
+    // have the loader, which also knows the validation layers, but Homebrew's folder is not one
+    // that the system looks in.
+    const std::filesystem::path folder = program_folder();
+    for (const std::string& name :
+         {(folder / kMoltenVk).string(), (folder.parent_path() / "Frameworks" / kMoltenVk).string(),
+          std::string("libvulkan.1.dylib"), std::string("/opt/homebrew/lib/libvulkan.1.dylib"),
+          std::string("/usr/local/lib/libvulkan.1.dylib")}) {
+        Result<DynamicLibrary> library = DynamicLibrary::open(name);
+        if (library.ok()) return library;
+    }
+    return Error{"cannot find Vulkan",
+                 "run `brew install vulkan-loader molten-vk`, or install the Vulkan SDK"};
 #else
-    return "libvulkan.so.1";
+    return DynamicLibrary::open("libvulkan.so.1");
 #endif
 }
 

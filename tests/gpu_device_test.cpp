@@ -117,7 +117,7 @@ TEST_CASE("NVRHI usage errors are reported" * doctest::skip(!validation_enabled(
 
 TEST_CASE("Vulkan usage errors are reported" * doctest::skip(!validation_enabled())) {
     auto device = make_device();
-    auto library = kiln::DynamicLibrary::open(kiln::vulkan_library_name());
+    auto library = kiln::open_vulkan();
     REQUIRE(library.ok());
     const auto get_proc = reinterpret_cast<PFN_vkGetInstanceProcAddr>(
         library.value().symbol("vkGetInstanceProcAddr"));

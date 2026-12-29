@@ -41,7 +41,7 @@ Paths inside files are relative to the project folder. Leave out fields that hav
 4. `kiln run --headless --frames 120 --input keys.txt --inspect player` plays the game with scripted keys and prints an entity afterwards
 5. `kiln capture shot.png`, or `--capture shot.png` on `run`, when you need to look. Use a small `--size`, or `--crop 100,40,300,200` for a part of the picture, as x, y, width, and height
 
-`kiln run` without `--headless` opens the game in a window for a person to play. F11 fills the screen. The window shows things between their places in the last two ticks, so motion is smooth on every display. Something that moves more than 6 meters in a tick jumps there.
+`kiln run` without `--headless` opens the game in a window for a person to play. F11 fills the screen, or Control+Command+F on macOS. The window shows things between their places in the last two ticks, so motion is smooth on every display. Something that moves more than 6 meters in a tick jumps there.
 
 For the person who watches, F3 shows how long the parts of a frame take, and F4 flies around with a free camera while the game goes on: W, A, S, D, Q, and E to move, shift for faster, the wheel to change the speed, and drag with the mouse to look. The game gets no keys meanwhile, so do not use F3 and F4 in a game. Exported games do not have this.
 
@@ -391,7 +391,7 @@ A material can use `.png`, `.jpg`, `.tga`, and `.bmp` files:
 * Green in a normal map points up. If bumps look like dents, flip its green channel
 * The built-in meshes have UVs. In Sculta, add `| unwrap()` to a part that uses images
 * Images inside `.glb` files load by themselves
-* Kiln compresses images from 128 by 128 pixels up when it first loads them, so keep them as `.png` or `.jpg` files. That can make the first start slower than later ones. The results are in `~/.cache/kiln` on Linux, and in `%LOCALAPPDATA%\kiln` on Windows. You can delete them at any time. Above 4 GB, Kiln removes those that no game has used for the longest time, but never what the running game uses
+* Kiln compresses images from 128 by 128 pixels up when it first loads them, so keep them as `.png` or `.jpg` files. That can make the first start slower than later ones. The results are in `~/.cache/kiln` on Linux, in `~/Library/Caches/kiln` on macOS, and in `%LOCALAPPDATA%\kiln` on Windows. You can delete them at any time. Above 4 GB, Kiln removes those that no game has used for the longest time, but never what the running game uses
 * The same goes for meshes with more than 5000 triangles, and the simpler versions that Kiln makes of them. They take up to 16 GB
 * Meshes may need more memory than the graphics card has. If all of them take more than 512 MB, Kiln only loads as much detail of each as the camera can see. That works best with many separate meshes: one that covers the whole scene is always near. Meshes with `copies` are always loaded whole
 
@@ -738,6 +738,7 @@ In the project folder, `kiln schema` then also shows what the extension has. Ext
 * The program has none of the commands of `kiln`. Values from `saved.set` go to the user's own data folder
 * It runs on the platform where Kiln was built, and on newer versions of it. With the Kiln package for Linux, that is Ubuntu 24.04. If you built Kiln yourself, add `--player build/linux-gcc/kiln_player`, which `scripts/ci` builds there
 * Extensions need a library for the system of the players
+* On macOS, the program is an app, with the files of the game and MoltenVK inside. It runs on macOS 14 and newer, on Macs with the kind of processor that Kiln was built on. It has no signature of an Apple developer, so players have to allow it in System Settings, under "Privacy & Security"
 * For Windows, export on Windows, or name a `kiln_player.exe` that was built there
 * Add the licenses of fonts, sounds, and images as `.txt` files to the project. They are copied too, and Kiln's own are in `licenses.txt`
 

@@ -27,6 +27,17 @@ function(kiln_write_licenses output)
     string(FIND "${content}" "*/" end)
     string(SUBSTRING "${content}" 0 ${end} content)
     add_license("mikktspace" "${content}")
+    # Exported games for macOS contain it. Homebrew's copy is the one that they get.
+    if(APPLE)
+        find_file(KILN_MOLTENVK_LICENSE LICENSE NO_DEFAULT_PATH
+            PATHS /opt/homebrew/opt/molten-vk /usr/local/opt/molten-vk)
+        if(KILN_MOLTENVK_LICENSE)
+            file(READ ${KILN_MOLTENVK_LICENSE} content)
+            add_license("MoltenVK" "${content}")
+        else()
+            message(WARNING "The license of MoltenVK is missing, so do not pass on exported games. Run `brew install molten-vk`")
+        endif()
+    endif()
     # A few lines of tonemap.frag.
     add_license("AgX fit" "MIT License\n\nCopyright (c) 2024 Missing Deadlines (Benjamin Wrensch)\n
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n

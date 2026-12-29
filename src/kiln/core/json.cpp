@@ -154,7 +154,7 @@ Json number_to_json(float value) {
     std::array<char, 32> digits{};
     const auto written = std::to_chars(digits.data(), digits.data() + digits.size(), value);
     double exact = 0.0;
-    std::from_chars(digits.data(), written.ptr, exact);
+    decimal_from_chars(digits.data(), written.ptr, exact);
     return exact;
 }
 

@@ -4,6 +4,14 @@ A feature is done when `scripts/ci` passes on both platforms.
 
 First results from Windows, at commit 1a1ff23: Windows 11, Visual C++ 14.44 (Build Tools 2022), and an Intel Arc 140V. All 24 tests pass, and so does the window test. This was without the Vulkan validation layers, and with warnings allowed because of one that has been corrected since. Still to do there: a run with the validation layers, `scripts/ci`, sound through speakers, gamepads, and the sample games other than Blocks in a window.
 
+macOS is a secondary target. Results from macOS 26.6 on an Apple M1, with Apple Clang 21, MoltenVK 1.4.2, and the validation layers:
+
+* All tests pass, also those of all sample games, and the window test
+* `scripts/package` makes a disk image, and what is in it can make, test, capture, and export a game. The exported app runs, also when it is opened like in Finder
+* At 1280 x 720, the GPU needs 10 ms for a frame of Blocks, 37 ms for Rally, and 33 ms for Brawler
+* One message of the validation layers is ignored, see `MessageLog` in `gpu_device.cpp`: MoltenVK says that the list of all images is too long, but it works up to its last place
+* Unverified: sound through speakers, gamepads, keys and mouse, macOS 14 and 15, Macs with Intel processors, and downloads on other Macs. The ROS 2 module is not planned there
+
 | Feature | Linux | Windows |
 |---|---|---|
 | Headless Vulkan device and color readback | passes (GCC 13, Clang 18) | passes (MSVC 14.44; Arc 140V) |

@@ -34,7 +34,7 @@ Result<void*> load_function(const std::filesystem::path& file, const char* funct
 // The name of this platform in .extension.json files.
 const char* extension_platform();
 
-// The file name of the Vulkan loader on this platform.
-const char* vulkan_library_name();
+// Loads the library that all Vulkan functions come from.
+Result<DynamicLibrary> open_vulkan();
 
 }  // namespace kiln

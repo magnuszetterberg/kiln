@@ -25,6 +25,16 @@ fs::path program_folder() {
     return error ? fs::current_path() : program.parent_path();
 }
 
+fs::path resources_folder() {
+    const fs::path folder = program_folder();
+#ifdef __APPLE__
+    std::error_code error;
+    const fs::path resources = folder.parent_path() / "Resources";
+    if (folder.filename() == "MacOS" && fs::is_directory(resources, error)) return resources;
+#endif
+    return folder;
+}
+
 fs::path user_data_folder() {
     if (const char* data = std::getenv("XDG_DATA_HOME"); data != nullptr && *data != '\0') {
         return data;

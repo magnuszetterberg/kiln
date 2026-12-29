@@ -341,6 +341,7 @@ const StructType& extension_file_type() {
             .field(&ExtensionFile::linux_x64, "linux_x64", "Library for Linux, such as libface.so")
             .field(&ExtensionFile::windows_x64, "windows_x64",
                    "Library for Windows, such as face.dll")
+            .field(&ExtensionFile::macos, "macos", "Library for macOS, such as libface.dylib")
             .build();
     return type;
 }

@@ -56,13 +56,14 @@ Five small examples are also the tests of the interface:
 
 ```
 cc -shared -fPIC -Iinclude meter.c -o meter.so
+cc -shared -Iinclude meter.c -o meter.dylib
 cl /LD /Iinclude meter.c
 ```
 
 Then write where the libraries are into `meter.extension.json`. The paths start in the folder of that file, so the folder can be copied into any project:
 
 ```json
-{"linux_x64": "meter.so", "windows_x64": "meter.dll"}
+{"linux_x64": "meter.so", "windows_x64": "meter.dll", "macos": "meter.dylib"}
 ```
 
 Link other libraries into yours, because `kiln export` only copies this one file. Keep the source code and build folders out of the project of the game.

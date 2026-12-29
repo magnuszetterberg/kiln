@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Developer commands for Kiln: build, test, format, ci, package. Same behavior on Windows and Linux."""
+"""Developer commands for Kiln: build, test, format, ci, package. Same behavior on every platform."""
 
 import argparse
 import os
+import platform
 import re
 import shlex
 import shutil
@@ -20,9 +21,10 @@ BUILD = ROOT / "build"
 IMAGE = "kiln-ci:local"
 ROS_IMAGE = "kiln-ros2:local"
 PACKAGE_IMAGE = "kiln-package:local"
-PACKAGE_BUILDS = {"linux": "linux-gcc", "windows": "windows-msvc"}
+PACKAGE_BUILDS = {"linux": "linux-gcc", "windows": "windows-msvc", "macos": "macos-clang"}
 # Momentum is left out, because it is larger than all others together.
 PACKAGED_GAMES = ("blocks", "brawler", "drone", "rally", "showcase")
+MOLTEN_VK = "libMoltenVK.dylib"
 IN_CONTAINER = os.environ.get("KILN_CONTAINER") == "1"
 
 
@@ -124,6 +126,8 @@ def ci_ros():
 def compilers():
     if sys.platform == "win32":
         return {"windows-msvc": ("cl", "cl")}
+    if sys.platform == "darwin":
+        return {"macos-clang": ("clang", "clang++")}
     return {"linux-gcc": ("gcc", "g++"), "linux-clang": ("clang", "clang++")}
 
 
@@ -161,28 +165,29 @@ def ci_benchmark():
 
 
 def package_text(file, system, version):
-    """Reads a text for the package. Lines that start with @linux@ or @windows@ are only for that system."""
+    """Reads a text for the package. Lines that start with @linux@, @windows@, or @macos@ are only for that system."""
     lines = (ROOT / "tools" / "package" / file).read_text(encoding="utf-8").splitlines(keepends=True)
     mine = f"@{system}@"
     kept = [line.removeprefix(mine) for line in lines
-            if line.startswith(mine) or not line.startswith(("@linux@", "@windows@"))]
+            if line.startswith(mine) or not line.startswith(("@linux@", "@windows@", "@macos@"))]
     return "".join(kept).replace("@VERSION@", version)
 
 
 def package():
     """Makes an archive with everything that somebody needs to make games, and tries it out."""
-    windows = sys.platform == "win32"
-    if not windows and sys.platform != "linux":
-        print("package: only works on Linux and Windows", file=sys.stderr)
+    systems = {"linux": "linux", "win32": "windows", "darwin": "macos"}
+    if sys.platform not in systems:
+        print("package: only works on Linux, Windows, and macOS", file=sys.stderr)
         return 1
+    system = systems[sys.platform]
+    windows, suffix = system == "windows", ".exe" if system == "windows" else ""
     # On Linux, it is built on the oldest system that it has to run on.
-    if build_package() if windows else in_container(["build-package"]):
+    if in_container(["build-package"]) if system == "linux" else build_package():
         return 1
-    system, suffix = ("windows", ".exe") if windows else ("linux", "")
     programs = [f"kiln{suffix}", f"kiln_player{suffix}"]
     project = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
     version = re.search(r"project\(kiln VERSION ([\d.]+)", project)[1]
-    name = f"kiln-{version}-{system}-x64"
+    name = f"kiln-{version}-{system}-{'arm64' if platform.machine() == 'arm64' else 'x64'}"
     folder = BUILD / "package"
     target = folder / name
     shutil.rmtree(target, ignore_errors=True)
@@ -190,7 +195,9 @@ def package():
     for file in (*programs, "licenses.txt"):
         shutil.copy2(BUILD / PACKAGE_BUILDS[system] / file, target / file)
     # Without debug information, it has a tenth of the size. Visual C++ keeps that in another file.
-    if not windows and run(["strip", target / "kiln"]):
+    if not windows and run(["strip", *(target / program for program in programs)]):
+        return 1
+    if system == "macos" and add_molten_vk(target, programs):
         return 1
     for file in ("README.md", "AGENTS.md", "CLAUDE.md"):
         (target / file).write_bytes(package_text(file, system, version).encode())
@@ -214,17 +221,42 @@ def package():
                   file=sys.stderr)
             return 1
     log = new_log("package")
-    archive = pack(target, windows)
-    code = try_on_windows(archive, log) if windows else try_on_linux(archive, log)
+    archive = pack(target, system)
+    tries = {"linux": try_on_linux, "windows": try_on_windows, "macos": try_on_macos}
+    code = tries[system](archive, log)
     if report("package", code, log):
         return code
     print(f"{archive.relative_to(ROOT)}, {archive.stat().st_size / 1e6:.0f} MB")
     return 0
 
 
-def pack(target, windows):
+def add_molten_vk(target, programs):
+    """macOS has no Vulkan, so the package brings MoltenVK along. Changed programs need a new signature."""
+    prefix = subprocess.run(["brew", "--prefix", "molten-vk"], capture_output=True, text=True).stdout.strip()
+    library = Path(prefix) / "lib" / MOLTEN_VK
+    if not prefix or not library.is_file():
+        print("package: MoltenVK is missing; run `brew install molten-vk`", file=sys.stderr)
+        return 1
+    shutil.copy(library, target / MOLTEN_VK)
+    (target / MOLTEN_VK).chmod(0o755)
+    if "= MoltenVK =" not in (target / "licenses.txt").read_text(encoding="utf-8"):
+        print("package: the license of MoltenVK is missing; delete build/macos-clang and try again", file=sys.stderr)
+        return 1
+    return run(["codesign", "--force", "--sign", "-", *(target / file for file in (*programs, MOLTEN_VK))])
+
+
+def pack(target, system):
     """Makes the kind of archive that each system can open without other programs."""
-    if windows:
+    if system == "macos":
+        archive = target.with_name(f"{target.name}.dmg")
+        with tempfile.TemporaryDirectory(prefix="kiln-") as folder:
+            # The image shows one folder, which can be dragged to where it can stay.
+            shutil.copytree(target, Path(folder) / target.name)
+            if run(["hdiutil", "create", "-quiet", "-ov", "-format", "UDZO", "-volname", "Kiln",
+                    "-srcfolder", folder, archive]):
+                sys.exit("package: cannot make the disk image")
+        return archive
+    if system == "windows":
         archive = target.with_name(f"{target.name}.zip")
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as out:
             for path in sorted(filter(Path.is_file, target.rglob("*"))):
@@ -267,6 +299,31 @@ def try_on_linux(archive, log):
                 PACKAGE_IMAGE, "sh", "-ec", "\n".join(script)], log)
 
 
+def try_on_macos(archive, log):
+    """Uses the package in a new folder, without the programs and libraries of a developer."""
+    with tempfile.TemporaryDirectory(prefix="kiln-") as folder, open(log, "a", encoding="utf-8") as out:
+        mount = Path(folder) / "mount"
+        unpacked = Path(folder) / archive.stem
+
+        def step(command, cwd=folder, env=None):
+            print(*command, file=out, flush=True)
+            return subprocess.run(command, cwd=cwd, env=env, stdout=out, stderr=subprocess.STDOUT).returncode
+
+        if step(["hdiutil", "attach", "-quiet", "-nobrowse", "-readonly", "-mountpoint", mount, archive]):
+            return 1
+        try:
+            shutil.copytree(mount / archive.stem, unpacked)
+        finally:
+            step(["hdiutil", "detach", "-quiet", mount])
+        environment = {"PATH": f"{unpacked}:/usr/bin:/bin", "HOME": folder, "TMPDIR": folder}
+        for arguments in PACKAGE_TRIAL:
+            if code := step([unpacked / "kiln", *arguments], unpacked, environment):
+                return code
+        app = Path(folder) / "orbit" / "orbit.app"
+        return (step(["codesign", "--verify", "--deep", "--strict", app])
+                or step([app / "Contents/MacOS/orbit", "--headless", "--frames", "10"], folder, environment))
+
+
 def try_on_windows(archive, log):
     """Uses the package in a new folder, without the programs of a developer on the path."""
     with tempfile.TemporaryDirectory(prefix="kiln-") as folder, open(log, "a", encoding="utf-8") as out:
@@ -288,7 +345,7 @@ def try_on_windows(archive, log):
 
 
 def build_package():
-    name = PACKAGE_BUILDS["windows" if sys.platform == "win32" else "linux"]
+    name = next(iter(compilers()))
     log = new_log("package-build")
     return report("build", build(name, compilers()[name], None, log), log)
 
@@ -306,6 +363,9 @@ def main():
     parser.add_argument("command", metavar="{build,test,format,ci,package}",
                         choices=["build", "test", "format", "ci", "package", *PARTS])
     command = parser.parse_args().command
+    if sys.platform == "darwin":
+        # Homebrew does not tell the Vulkan loader where the library of the validation layers is.
+        os.environ.setdefault("DYLD_FALLBACK_LIBRARY_PATH", "/opt/homebrew/lib:/usr/local/lib:/usr/lib")
     if sys.platform == "linux" and not IN_CONTAINER and command == "format":
         return in_container([command])
     if command == "ci":

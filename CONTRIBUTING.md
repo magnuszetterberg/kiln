@@ -21,7 +21,7 @@ Before you open a pull request:
 
 1. For anything big, open an issue first, so we can agree on the approach
 2. Add a test for what you changed
-3. Run `scripts/ci`. Nothing runs automatically on GitHub, so say in the pull request that it passed, and on which system. On Linux it needs Docker
+3. Run `scripts/ci`. Nothing runs automatically on GitHub, so say in the pull request that it passed, and on which system. On Linux it needs Docker, and on macOS clang-format 18 (`pipx install clang-format==18.1.8`)
 4. Update the docs that your change affects
 
 Using an AI agent is fine. Read what it wrote before you send it.

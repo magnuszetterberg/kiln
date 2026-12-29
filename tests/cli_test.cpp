@@ -9,6 +9,9 @@
 #include "kiln/audio/mixer.h"
 #include "kiln/core/json.h"
 #include "kiln/core/text.h"
+#include "kiln/platform/dynamic_library.h"
+#include "kiln/platform/folders.h"
+#include "kiln/platform/process.h"
 #include "kiln/runtime/capturer.h"
 #include "kiln/runtime/film_recorder.h"
 #include "kiln/runtime/player.h"
@@ -373,6 +376,39 @@ TEST_CASE("export copies the program and only what the game needs") {
         CHECK(project.kiln({"export", other.string(), "--player", player.string()}).code == 1);
         CHECK_FALSE(fs::exists(other));
     }
+}
+
+TEST_CASE("export makes an app for macOS") {
+    const Project project;
+    REQUIRE_FALSE(kiln::write_file(project.root / "project.json",
+                                   R"({"name": "You & <Me>", "main_scene": "main.scene.json"})"));
+    REQUIRE_FALSE(kiln::write_file(project.root / "main.scene.json", R"({"entities": {}})"));
+    const bool on_mac = std::string(kiln::extension_platform()) == "macos";
+    // macOS signs the app, which only works with a real program.
+    fs::path player = kiln::program_folder() / "kiln_player";
+    if (!on_mac) {
+        player = project.folder.path / "mac_player";
+        REQUIRE_FALSE(kiln::write_file(player, "\xcf\xfa\xed\xfe and more"));
+        REQUIRE_FALSE(kiln::write_file(project.folder.path / kiln::kMoltenVk, "a library"));
+    }
+    const fs::path target = project.folder.path / "out";
+    const Output output = project.kiln({"export", target.string(), "--player", player.string()});
+    CHECK_MESSAGE(output.code == 0, output.err);
+    const fs::path app = target / "you-me.app/Contents";
+    CHECK(fs::exists(app / "MacOS/you-me"));
+    CHECK(fs::exists(app / "Frameworks" / kiln::kMoltenVk));
+    CHECK(fs::exists(app / "Resources/game/main.scene.json"));
+    CHECK(kiln::read_file(app / "Info.plist").value().find("You &amp; &lt;Me>") !=
+          std::string::npos);
+    CHECK(fs::exists(app / "_CodeSignature") == on_mac);
+    // Nothing else is next to the app.
+    CHECK(std::distance(fs::directory_iterator(target), fs::directory_iterator()) == 1);
+    if (!on_mac) return;
+    const fs::path log = project.folder.path / "log.txt";
+    const auto played =
+        kiln::run_program(app / "MacOS/you-me", {"--headless", "--frames", "3"}, log);
+    REQUIRE(played.ok());
+    CHECK_MESSAGE(played.value() == 0, kiln::read_file(log).value());
 }
 
 TEST_CASE("bad usage fails with help") {

@@ -47,7 +47,6 @@ using Vulkan12 = VkPhysicalDeviceVulkan12Features;
 constexpr Feature<Vulkan12> kFeatures12[] = {
     {&Vulkan12::timelineSemaphore, "timelineSemaphore"},
     {&Vulkan12::bufferDeviceAddress, "bufferDeviceAddress"},
-    {&Vulkan12::drawIndirectCount, "drawIndirectCount"},
     {&Vulkan12::descriptorIndexing, "descriptorIndexing"},
     {&Vulkan12::runtimeDescriptorArray, "runtimeDescriptorArray"},
     {&Vulkan12::descriptorBindingPartiallyBound, "descriptorBindingPartiallyBound"},
@@ -138,6 +137,13 @@ public:
         std::lock_guard lock(mutex_);
         messages_.emplace_back(text);
     }
+    // MoltenVK compares all layouts with a limit that is not for arrays that can change while they
+    // are used, for which it allows a million images. The one of TextureStore works in full.
+    void set_molten_vk() { molten_vk_ = true; }
+    bool is_wrong(const char* text) const {
+        return molten_vk_ && std::string_view(text).find("vkGetDescriptorSetLayoutSupport") !=
+                                 std::string_view::npos;
+    }
     std::vector<std::string> copy() const {
         std::lock_guard lock(mutex_);
         return messages_;
@@ -146,13 +152,15 @@ public:
 private:
     mutable std::mutex mutex_;
     std::vector<std::string> messages_;
+    bool molten_vk_ = false;
 };
 
 VKAPI_ATTR VkBool32 VKAPI_CALL on_vulkan_message(VkDebugUtilsMessageSeverityFlagBitsEXT,
                                                  VkDebugUtilsMessageTypeFlagsEXT,
                                                  const VkDebugUtilsMessengerCallbackDataEXT* data,
                                                  void* user) {
-    static_cast<MessageLog*>(user)->add(data->pMessage);
+    auto* log = static_cast<MessageLog*>(user);
+    if (!log->is_wrong(data->pMessage)) log->add(data->pMessage);
     return VK_FALSE;
 }
 
@@ -197,6 +205,7 @@ struct GpuDevice::Impl {
     std::optional<Error> create_instance(const GpuDeviceOptions& options);
     std::optional<Error> pick_physical_device(const std::string& wanted);
     std::optional<Error> create_device(const GpuDeviceOptions& options);
+    bool has_instance_extension(const char* name) const;
     bool has_extension(const char* name) const;
 
     // Declared first so it is destroyed last: everything below calls into it.
@@ -273,6 +282,11 @@ std::optional<Error> GpuDevice::Impl::create_instance(const GpuDeviceOptions& op
     if (validation) extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
     VkInstanceCreateInfo create{};
     create.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+    // Without this, the loader hides drivers that translate to another interface, as on macOS.
+    if (has_instance_extension(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME)) {
+        extensions.push_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
+        create.flags = VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
+    }
     create.pApplicationInfo = &app;
     if (validation) {
         create.pNext = &debug;
@@ -317,7 +331,17 @@ std::optional<Error> GpuDevice::Impl::pick_physical_device(const std::string& wa
         info.name = name;
         info.software = properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU;
     }
-    if (physical != VK_NULL_HANDLE) return std::nullopt;
+    if (physical != VK_NULL_HANDLE) {
+        VkPhysicalDeviceVulkan12Properties driver{};
+        driver.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_PROPERTIES;
+        VkPhysicalDeviceProperties2 properties{};
+        properties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
+        properties.pNext = &driver;
+        proc<PFN_vkGetPhysicalDeviceProperties2>("vkGetPhysicalDeviceProperties2")(physical,
+                                                                                   &properties);
+        if (driver.driverID == VK_DRIVER_ID_MOLTENVK) log.set_molten_vk();
+        return std::nullopt;
+    }
     if (devices.empty()) {
         return Error{"no Vulkan device found",
                      "install a GPU driver, or Mesa's software driver (mesa-vulkan-drivers)"};
@@ -325,6 +349,19 @@ std::optional<Error> GpuDevice::Impl::pick_physical_device(const std::string& wa
     return Error{wanted.empty() ? "no device supports Vulkan 1.3"
                                 : "no Vulkan 1.3 device matches \"" + wanted + "\"",
                  "available devices: " + names};
+}
+
+bool GpuDevice::Impl::has_instance_extension(const char* name) const {
+    const auto enumerate =
+        proc<PFN_vkEnumerateInstanceExtensionProperties>("vkEnumerateInstanceExtensionProperties");
+    uint32_t count = 0;
+    enumerate(nullptr, &count, nullptr);
+    std::vector<VkExtensionProperties> extensions(count);
+    enumerate(nullptr, &count, extensions.data());
+    for (const VkExtensionProperties& extension : extensions) {
+        if (std::string_view(extension.extensionName) == name) return true;
+    }
+    return false;
 }
 
 bool GpuDevice::Impl::has_extension(const char* name) const {
@@ -428,7 +465,7 @@ GpuDevice::GpuDevice(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
 GpuDevice::~GpuDevice() = default;
 
 Result<std::unique_ptr<GpuDevice>> GpuDevice::create(const GpuDeviceOptions& options) {
-    Result<DynamicLibrary> library = DynamicLibrary::open(vulkan_library_name());
+    Result<DynamicLibrary> library = open_vulkan();
     if (!library.ok()) return library.error();
     auto impl = std::make_unique<Impl>(std::move(library.value()));
     if (auto error = impl->create_instance(options)) return *error;

@@ -805,6 +805,7 @@ Where the libraries of an extension are, stored in a .extension.json file. Paths
 |---|---|---|---|
 | `linux_x64` | string | `""` | Library for Linux, such as libface.so |
 | `windows_x64` | string | `""` | Library for Windows, such as face.dll |
+| `macos` | string | `""` | Library for macOS, such as libface.dylib |
 
 ### `terrain`
 

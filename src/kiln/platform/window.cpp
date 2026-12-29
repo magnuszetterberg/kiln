@@ -7,9 +7,11 @@
 #include <glm/glm.hpp>
 #include <iterator>
 #include <map>
+#include <optional>
 #include <utility>
 
 #include "kiln/core/text.h"
+#include "kiln/platform/dynamic_library.h"
 
 namespace kiln {
 namespace {
@@ -164,6 +166,7 @@ struct Window::Impl {
         glfwSetWindowMonitor(window, monitor, 0, 0, mode->width, mode->height, mode->refreshRate);
     }
 
+    std::optional<DynamicLibrary> vulkan;  // GLFW calls into it until it ends
     GLFWwindow* window = nullptr;
     std::vector<Change> changes;
     std::string typed;
@@ -186,12 +189,21 @@ Window::~Window() {
 
 Result<std::unique_ptr<Window>> Window::create(const std::string& title, uint32_t width,
                                                uint32_t height) {
+    auto impl = std::make_unique<Impl>();
+    // GLFW does not know all the places where Kiln looks.
+    if (Result<DynamicLibrary> vulkan = open_vulkan(); vulkan.ok()) {
+        impl->vulkan = std::move(vulkan.value());
+    }
+    glfwInitVulkanLoader(impl->vulkan ? reinterpret_cast<PFN_vkGetInstanceProcAddr>(
+                                            impl->vulkan->symbol("vkGetInstanceProcAddr"))
+                                      : nullptr);
+    // Otherwise, GLFW changes the current folder when it runs inside of an app.
+    glfwInitHint(GLFW_COCOA_CHDIR_RESOURCES, GLFW_FALSE);
     if (glfwInit() != GLFW_TRUE) {
         return Error{"cannot open a window: " + glfw_reason(),
                      "on a machine without a display, use --headless"};
     }
     glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
-    auto impl = std::make_unique<Impl>();
     impl->window = glfwCreateWindow(static_cast<int>(width), static_cast<int>(height),
                                     title.c_str(), nullptr, nullptr);
     if (impl->window == nullptr) {

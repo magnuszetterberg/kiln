@@ -21,6 +21,25 @@ kiln::Error single_error(const std::string& text) {
 
 }  // namespace
 
+TEST_CASE("decimals are read in the same way on every platform") {
+    const auto read = [](const std::string& text, float& value) {
+        const auto result = kiln::decimal_from_chars(text.data(), text.data() + text.size(), value);
+        return result.ec == std::errc() ? result.ptr - text.data() : std::ptrdiff_t{-1};
+    };
+    float value = 7.0f;
+    CHECK(read("-1.25e2,3", value) == 7);
+    CHECK(value == -125.0f);
+    CHECK(read("0.1]", value) == 3);
+    CHECK(value == 0.1f);
+    CHECK(read("1e-40", value) == 5);
+    CHECK(value > 0.0f);
+    value = 7.0f;
+    for (const char* wrong : {"", " 1", "+1", "x", "-", "1e99", "1e-99"}) {
+        CHECK_MESSAGE(read(wrong, value) == -1, wrong);
+        CHECK(value == 7.0f);
+    }
+}
+
 TEST_CASE("a scene survives saving and loading, with defaults omitted") {
     const std::string text = R"({
   "entities": {

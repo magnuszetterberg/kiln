@@ -5,7 +5,7 @@ For agents that work on Kiln itself. To make a game, read [building-games.md](bu
 ## Programs
 
 * `kiln`: every command of an agent
-* `kiln_player`: plays the game next to it, and nothing else. `kiln export` copies it
+* `kiln_player`: plays the game next to it, and nothing else. `kiln export` copies it. In an app for macOS, the game is in `Contents/Resources`
 * `kiln_tests`: the unit and rendering tests
 
 All three link the static library `kiln`. Code in a folder may use the folders above it in this list, but not those below:

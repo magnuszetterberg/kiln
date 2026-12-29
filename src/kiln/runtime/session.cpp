@@ -4,6 +4,7 @@
 #include <charconv>
 #include <cstdio>
 #include <sstream>
+#include <type_traits>
 #include <utility>
 
 #include "kiln/core/text.h"
@@ -21,7 +22,12 @@ constexpr size_t kMaxLog = 200;
 template <typename Number>
 bool parse(const std::string& text, Number& value) {
     const char* end = text.data() + text.size();
-    const auto result = std::from_chars(text.data(), end, value);
+    std::from_chars_result result{};
+    if constexpr (std::is_floating_point_v<Number>) {
+        result = decimal_from_chars(text.data(), end, value);
+    } else {
+        result = std::from_chars(text.data(), end, value);
+    }
     return result.ec == std::errc() && result.ptr == end;
 }
 

@@ -51,8 +51,8 @@ const char* extension_platform() {
     return "windows_x64";
 }
 
-const char* vulkan_library_name() {
-    return "vulkan-1.dll";
+Result<DynamicLibrary> open_vulkan() {
+    return DynamicLibrary::open("vulkan-1.dll");
 }
 
 }  // namespace kiln

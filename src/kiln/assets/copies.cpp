@@ -93,7 +93,7 @@ std::optional<std::vector<Copy>> read_plain(std::string_view text) {
             if (*digits == '0' && digits + 1 < end && digits[1] >= '0' && digits[1] <= '9') {
                 return std::nullopt;
             }
-            const auto [next, problem] = std::from_chars(at, end, values[count++]);
+            const auto [next, problem] = decimal_from_chars(at, end, values[count++]);
             if (problem != std::errc() || next[-1] == '.') return std::nullopt;
             at = next;
         } while (take(","));

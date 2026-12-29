@@ -1,9 +1,15 @@
 #include "kiln/core/text.h"
 
 #include <algorithm>
+#include <cerrno>
+#include <cmath>
+#include <cstdlib>
 #include <fstream>
 #include <iterator>
 #include <numeric>
+#ifdef __APPLE__
+#include <xlocale.h>
+#endif
 
 namespace kiln {
 namespace {
@@ -153,5 +159,51 @@ void append_utf8(std::string& text, char32_t character) {
         add(0x80 | (character & 0x3F));
     }
 }
+
+#ifdef __APPLE__
+namespace {
+
+template <typename Number>
+std::from_chars_result read_decimal(const char* first, const char* last, Number& value,
+                                    Number (*read)(const char*, char**, locale_t)) {
+    // The function below also takes spaces, a plus, and other notations, and needs an end.
+    const auto belongs = [](char letter) {
+        return (letter >= '0' && letter <= '9') || letter == '.' || letter == '-' ||
+               letter == '+' || letter == 'e' || letter == 'E';
+    };
+    const std::string number(first, std::find_if_not(first, last, belongs));
+    if (number.starts_with('+')) return {first, std::errc::invalid_argument};
+    char* stop = nullptr;
+    errno = 0;
+    // No locale means the one of C, where decimals always start with a point.
+    const Number result = read(number.c_str(), &stop, nullptr);
+    if (stop == number.c_str()) return {first, std::errc::invalid_argument};
+    const char* const next = first + (stop - number.c_str());
+    // Very small numbers are also reported, but only those that become 0 are lost.
+    if (errno == ERANGE && (result == Number{0} || std::isinf(result))) {
+        return {next, std::errc::result_out_of_range};
+    }
+    value = result;
+    return {next, std::errc()};
+}
+
+}  // namespace
+
+std::from_chars_result decimal_from_chars(const char* first, const char* last, float& value) {
+    return read_decimal(first, last, value, strtof_l);
+}
+
+std::from_chars_result decimal_from_chars(const char* first, const char* last, double& value) {
+    return read_decimal(first, last, value, strtod_l);
+}
+#else
+std::from_chars_result decimal_from_chars(const char* first, const char* last, float& value) {
+    return std::from_chars(first, last, value);
+}
+
+std::from_chars_result decimal_from_chars(const char* first, const char* last, double& value) {
+    return std::from_chars(first, last, value);
+}
+#endif
 
 }  // namespace kiln

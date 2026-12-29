@@ -103,7 +103,7 @@ glm::vec3 curve_at(const Changes& changes, bool loop, bool smooth, float time) {
 
 bool read_time(const std::string& text, float length, float& time) {
     const char* end = text.data() + text.size();
-    const auto [stop, problem] = std::from_chars(text.data(), end, time);
+    const auto [stop, problem] = decimal_from_chars(text.data(), end, time);
     return problem == std::errc() && stop == end && time >= 0.0f && time <= length + 1e-4f;
 }
 
