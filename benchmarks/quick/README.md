@@ -28,7 +28,7 @@ All of them show the same street of boxes and pillars, from a camera that stays 
 
 There is one file in `baselines` for each GPU, named after it. On a GPU without one, the first run writes it. Commit it, so that later changes are compared with it.
 
-If a change has to cost time, run `scripts/performance --update`, commit the new numbers with the change, and say in the commit what got slower and why. The diff of the file then shows the cost.
+If a change has to cost time, or saves some, run `scripts/performance --update`, commit the new numbers with the change, and say in the commit what got slower and why. Only the scenes whose time changed get new numbers, so the diff of the file shows the cost. To measure everything again, after a new driver for example, delete the file.
 
 Numbers also move with the driver, and with other programs that use the GPU. Close games and video players first. `KILN_TEST_DEVICE=<part of name>` picks the GPU, as for the tests.
 

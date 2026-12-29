@@ -44,6 +44,25 @@ float density_at(vec3 position) {
 // Where step number share * kSteps ends, as a share of the way. Closer together near the camera.
 float step_end(float share) { return share * mix(share, 1.0, 0.35); }
 
+// The integral of exp(-clamp(x, -20.0, 50.0)), as in density_at.
+float thinning(float x) {
+    if (x < -20.0) return exp(20.0) * (x + 19.0);
+    if (x > 50.0) return exp(-50.0) * (x - 51.0);
+    return -exp(-x);
+}
+
+// How much fog a ray from the camera has passed after some meters, without the clouds of dust, which
+// even out over a distance. An array with what every step below found would include them, but
+// reading it at places that are only known while the shader runs costs more than this formula.
+float fog_before(vec3 direction, float way) {
+    const float start = (frame.camera_position.y - frame.fog_shape.x) * frame.fog_shape.y;
+    const float change = direction.y * frame.fog_shape.y * way;
+    if (abs(change) < 0.01) {
+        return frame.fog_color_density.w * exp(-clamp(start + 0.5 * change, -20.0, 50.0)) * way;
+    }
+    return frame.fog_color_density.w * (thinning(start + change) - thinning(start)) / change * way;
+}
+
 float haze_at(vec3 position) {
     const vec3 drift = vec3(0.25, 0.08, 0.15) * frame.fog_shape.z;
     return density_at(position) * (0.45 + 1.1 * haze(position * 0.9 + drift));
@@ -75,8 +94,7 @@ void main() {
     const float noise = gradient_noise(vec2(pixel));
 
     vec3 sum = vec3(0.0);
-    float blocked[kSteps + 1];  // by the fog up to the end of each step
-    blocked[0] = 0.0;
+    float blocked = 0.0;  // by the fog so far
     float before = 0.0;
     for (int i = 0; i < kSteps; ++i) {
         const float next = end * step_end((float(i) + 1.0) / float(kSteps));
@@ -84,13 +102,13 @@ void main() {
         const vec3 position = eye + direction * (before + length_ * noise);
         before = next;
         const float density = haze_at(position);
-        blocked[i + 1] = blocked[i] + density * length_;
+        const float here = blocked + density * length_ * noise;
+        blocked += density * length_;
         for (uint k = 0; k < frame.light_count; ++k) {
             const Light light = lights[k];
             // Without shadows there are no beams, only brighter fog.
             if (light.shadow.z == 0.0 || uint(light.direction_type.w) != kDirectional) continue;
-            sum += scattered(light, position, direction, density) * length_ *
-                   exp(-blocked[i] - density * length_ * noise);
+            sum += scattered(light, position, direction, density) * length_ * exp(-here);
         }
     }
     for (uint k = 0; k < frame.light_count; ++k) {
@@ -115,11 +133,10 @@ void main() {
             const float way = closest + along;
             const vec3 position = eye + direction * way;
             const float length_ = angle * (gap * gap + along * along) / gap;
-            // Finds the step again that this place is in.
-            const float at = (sqrt(0.1225 + 2.6 * clamp(way / end, 0.0, 1.0)) - 0.35) / 1.3 * float(kSteps);
-            const int number = min(int(at), kSteps - 1);
-            const float here = mix(blocked[number], blocked[number + 1], at - float(number));
-            sum += scattered(light, position, direction, haze_at(position)) * length_ * exp(-here);
+            // Most of these places are outside of the cone of a spot light, or in a shadow.
+            const vec3 light_there = scattered(light, position, direction, 1.0);
+            if (light_there == vec3(0.0)) continue;
+            sum += light_there * haze_at(position) * length_ * exp(-fog_before(direction, way));
         }
     }
     sum *= frame.fog_color_density.rgb * frame.fog_shape.w;

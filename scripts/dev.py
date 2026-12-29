@@ -90,13 +90,13 @@ def measure(scene):
     return result["device"], times
 
 
-def changes(times, before):
+def changes(times, before, least=1.0):
     """The parts of a scene that got slower, and those that got faster."""
     slower, faster = [], []
     for name in before | times:
         # A pass that is missing on one side took next to nothing there.
         old, new = before.get(name, 0.0), times.get(name, 0.0)
-        if abs(new - old) <= max(PERFORMANCE_MS, old * PERFORMANCE_SHARE):
+        if abs(new - old) <= least * max(PERFORMANCE_MS, old * PERFORMANCE_SHARE):
             continue
         share = f" ({(new / old - 1) * 100:+.0f}%)" if old else ""
         (slower if new > old else faster).append(f"{name} {old:.2f} -> {new:.2f} ms{share}")
@@ -109,15 +109,15 @@ def performance(update):
     device, first = measure(scenes[0])
     name = re.sub(r"[^a-z0-9]+", "-", device.lower()).strip("-")
     file = QUICK / "baselines" / f"{name}.json"
-    known = {} if update or not file.exists() else json.loads(file.read_text(encoding="utf-8"))["scenes"]
+    known = json.loads(file.read_text(encoding="utf-8"))["scenes"] if file.exists() else {}
     print(f"{device}, 1920x1080, GPU time of a frame in ms")
-    results, failed, added = {}, False, False
+    results, failed, changed = {}, False, False
     for scene in scenes:
         times = first if scene == scenes[0] else measure(scene)[1]
         before = known.get(scene)
         if before is None:
             results[scene] = times
-            added = True
+            changed = True
             print(f"  {scene:14}{times['frame']:8.2f}  new")
             continue
         # Another program may have used the GPU, so only what stays slow counts.
@@ -127,14 +127,18 @@ def performance(update):
             again = measure(scene)[1]
             times = {part: min(time, again.get(part, time)) for part, time in times.items()}
         slower, faster = changes(times, before)
-        results[scene] = before
-        failed = failed or bool(slower)
-        print(f"  {scene:14}{times['frame']:8.2f}  was {before['frame']:.2f}")
+        # The numbers of the other scenes stay, so that the file only changes where the time did.
+        # Half as much is enough for that, or a pass could get slower in several small steps.
+        moved = update and any(changes(times, before, least=0.5))
+        results[scene] = times if moved else before
+        changed = changed or moved
+        failed = failed or bool(slower) and not update
+        print(f"  {scene:14}{times['frame']:8.2f}  was {before['frame']:.2f}" + ("  updated" if moved else ""))
         for line in slower:
             print(f"      SLOWER  {line}")
         for line in faster:
             print(f"      faster  {line}")
-    if added or not file.exists():
+    if changed:
         lines = ",\n".join(f"    {json.dumps(scene)}: {json.dumps(times)}" for scene, times in results.items())
         file.parent.mkdir(exist_ok=True)
         file.write_text(f'{{\n  "device": {json.dumps(device)},\n  "scenes": {{\n{lines}\n  }}\n}}\n',
