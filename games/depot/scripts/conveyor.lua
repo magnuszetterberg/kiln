@@ -1,4 +1,4 @@
--- Brings crates to the arm, and stands still while one waits at the end.
+-- Brings crates to the arm, and stands still while one waits at the end, or while another node moves the arm.
 
 local SPEED = 0.35 -- meters per second
 local FIRST, LAST = -4.7, -1.95 -- where a crate appears, and where it waits, along the conveyor
@@ -16,7 +16,7 @@ function start()
     while world.find(entity.name .. "/roller_" .. #rollers + 1) do rollers[#rollers + 1] = entity:child("roller_" .. #rollers + 1) end
 end
 
--- Whether the rollers carry it: the arm lifts crates off, and they never come back.
+-- Whether the rollers carry it, and not the arm.
 local function on_rollers(crate)
     local at = entity:to_local(crate.world_position)
     return math.abs(at.x) < 0.3 and at.z < LAST + 0.1 and math.abs(at.y - TOP - 0.15) < 0.08 and crate.joint == nil
@@ -33,7 +33,9 @@ function update(dt)
             if z >= LAST - 0.01 then ahead = crate end
         end
     end
-    running = ahead == nil
+    -- A node that lifts the crate at the end may put it back, so its place stays free.
+    local arm = world.find("arm")
+    running = ahead == nil and not (arm and arm:call("by_hand"))
     shared.waiting = ahead
     for _, crate in pairs(shared.crates) do
         if on_rollers(crate) then

@@ -65,7 +65,7 @@ Then copy `ros/depot.rviz` and the example nodes to the other computer, and run 
 | `/drone/odom`, `/drone/imu` | `nav_msgs/Odometry`, `sensor_msgs/Imu` | |
 | `/drone/camera/image_raw`, `/drone/camera/camera_info` | `sensor_msgs/Image`, `CameraInfo` | Looks ahead and down |
 | `/gate/joint_states`, `/gate/joint_command` | `sensor_msgs/JointState` | `gate_slide`, in meters |
-| `/conveyor/running` | `std_msgs/Bool` | False while a crate waits at the end |
+| `/conveyor/running` | `std_msgs/Bool` | False while a crate waits at the end, or while another node moves the arm |
 | `/depot/delivered` | `std_msgs/Int32` | Crates in the bin |
 | `/clock`, `/tf`, `/tf_static` | | The frames are named after the entities, such as `rover/velodyne`, below `world` |
 
@@ -100,7 +100,7 @@ Everything else was made for this demo, with [Sculta](https://github.com/wrong-n
 
 | Path | Contents |
 |---|---|
-| `scripts/conveyor.lua` | Moves the crates, stops while one waits, and makes new ones |
+| `scripts/conveyor.lua` | Moves the crates, stops while one waits or another node has the arm, and makes new ones |
 | `scripts/arm.lua` | Works out the joint angles for a place, and picks and places |
 | `scripts/rover.lua` | Drives the round, waits for the gate, and tips the bed |
 | `scripts/gate.lua`, `drone.lua`, `depot.lua` | The gate, the drone, and the count, the text, and the views |

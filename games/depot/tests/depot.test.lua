@@ -32,6 +32,24 @@ function test_the_conveyor_stops_while_a_crate_waits_at_its_end()
     expect(count >= 2 and count <= 3, "there are " .. count .. " crates")
 end
 
+function test_the_conveyor_keeps_the_end_free_while_another_node_moves_the_arm()
+    step(1)
+    world.find("rover"):destroy()
+    expect(wait_for(function() return shared.waiting end, 12), "no crate reached the end")
+    local first, arm = shared.waiting, world.find("arm")
+    local place = first.world_position
+    -- What a node does that lifts the crate away and holds it: the next crate must not take its place.
+    for i = 1, 600 do
+        arm:call("another_node_moves")
+        first.transform.position = place + vec3(0, 0.8, 0)
+        first:set_velocity(vec3(0, 0, 0))
+        step(1)
+    end
+    for _, crate in pairs(shared.crates) do
+        expect(crate == first or (crate.world_position - place):length() > 0.6, "another crate took its place")
+    end
+end
+
 function test_the_arm_reaches_the_place_that_it_aims_for()
     step(1)
     local arm = world.find("arm")
