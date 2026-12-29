@@ -3053,6 +3053,31 @@ TEST_CASE_FIXTURE(Fixture, "fog next to a lamp has no dots") {
     CHECK(uneven / static_cast<float>(rings) < 0.2f);
 }
 
+// The places that are looked at for a lamp are not reached by steps from the camera, so the fog on
+// the way to them is worked out.
+TEST_CASE_FIXTURE(Fixture, "fog between the camera and a lamp dims its glow") {
+    scene.fog.density = 0.05f;
+    scene.fog.shafts = 1.0f;
+    // A black floor, with a lamp 2 meters above it, seen from 28 meters above the lamp.
+    scene.materials[0].base_color = glm::vec3(0.0f);
+    scene.instances = {{glm::scale(glm::mat4(1.0f), glm::vec3(40, 0.1f, 40)), kCube, 0}};
+    scene.camera_world = looking(glm::vec3(0, -1, 0), glm::vec3(0, 30, 0));
+    kiln::Light lamp;
+    lamp.type = kiln::LightType::kPoint;
+    lamp.intensity = 5.0f;
+    lamp.radius = 0.05f;
+    lamp.range = 3.0f;
+    scene.lights.push_back({lamp, glm::vec3(0, 2, 0), glm::vec3(0, -1, 0)});
+    const float even = draw("hdr").at(kCenter, kCenter, 0);
+    // As thick at the lamp, but thinner above it, which takes away exp(-0.1) on the way, not
+    // exp(-1.4). The fog right above the lamp glows less too, by about a quarter.
+    scene.fog.height = 2.0f;
+    scene.fog.falloff = 0.5f;
+    const float thin_above = draw("hdr").at(kCenter, kCenter, 0);
+    CHECK(even / thin_above > std::exp(-1.3f));
+    CHECK(even / thin_above < std::exp(-1.3f) / 0.65f);
+}
+
 // The soft edge of such a shadow can need more space than there is in any shadow map.
 TEST_CASE_FIXTURE(Fixture, "a very wide sun does not shine through a roof") {
     const auto box = [](glm::vec3 center, glm::vec3 size) {

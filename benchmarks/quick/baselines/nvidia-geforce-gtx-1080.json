@@ -3,13 +3,13 @@
   "scenes": {
     "area_lights": {"frame": 9.452, "gbuffer": 0.277, "occlusion": 1.234, "occlusion blur": 0.912, "reflections": 1.611, "lighting": 4.437, "antialiasing": 0.574, "bloom": 0.207, "tonemap": 0.162},
     "clouds": {"frame": 7.727, "gbuffer": 0.277, "sky": 1.303, "occlusion": 1.236, "occlusion blur": 0.912, "reflections": 1.617, "lighting": 1.397, "antialiasing": 0.581, "bloom": 0.207, "tonemap": 0.162},
-    "lamp_shafts": {"frame": 11.645, "gbuffer": 0.28, "occlusion": 1.25, "occlusion blur": 0.922, "reflections": 1.626, "light shafts": 4.065, "lighting": 2.471, "antialiasing": 0.583, "bloom": 0.208, "tonemap": 0.165},
+    "lamp_shafts": {"frame": 11.099, "gbuffer": 0.284, "occlusion": 1.27, "occlusion blur": 0.934, "reflections": 1.653, "light shafts": 3.423, "lighting": 2.502, "antialiasing": 0.59, "bloom": 0.21, "tonemap": 0.166},
     "many_lamps": {"frame": 5.924, "gbuffer": 0.28, "occlusion": 1.248, "occlusion blur": 0.92, "reflections": 1.631, "lighting": 0.86, "antialiasing": 0.579, "bloom": 0.208, "tonemap": 0.164},
     "mirror": {"frame": 6.673, "gbuffer": 0.28, "mirror": 0.394, "occlusion": 1.249, "occlusion blur": 0.92, "reflections": 1.62, "lighting": 1.224, "antialiasing": 0.578, "bloom": 0.209, "tonemap": 0.163},
     "moving_shadows": {"frame": 7.797, "gbuffer": 0.281, "shadows": 0.376, "occlusion": 1.262, "occlusion blur": 0.928, "reflections": 1.7, "lighting": 2.264, "antialiasing": 0.579, "bloom": 0.209, "tonemap": 0.164},
     "probes": {"frame": 7.962, "gbuffer": 0.28, "probes": 1.063, "occlusion": 1.248, "occlusion blur": 0.921, "reflections": 1.634, "lighting": 1.829, "antialiasing": 0.579, "bloom": 0.209, "tonemap": 0.163},
     "sun": {"frame": 6.257, "gbuffer": 0.28, "occlusion": 1.25, "occlusion blur": 0.921, "reflections": 1.62, "lighting": 1.209, "antialiasing": 0.577, "bloom": 0.208, "tonemap": 0.163},
-    "sun_shafts": {"frame": 8.395, "gbuffer": 0.28, "occlusion": 1.251, "occlusion blur": 0.922, "reflections": 1.638, "light shafts": 1.906, "lighting": 1.4, "antialiasing": 0.584, "bloom": 0.209, "tonemap": 0.165},
+    "sun_shafts": {"frame": 8.309, "gbuffer": 0.283, "occlusion": 1.27, "occlusion blur": 0.934, "reflections": 1.645, "light shafts": 1.759, "lighting": 1.418, "antialiasing": 0.589, "bloom": 0.21, "tonemap": 0.166},
     "swarm": {"frame": 10.176, "gbuffer": 1.733, "occlusion": 2.14, "occlusion blur": 1.333, "reflections": 2.15, "lighting": 1.82, "antialiasing": 0.58, "bloom": 0.208, "tonemap": 0.164},
     "water": {"frame": 12.377, "gbuffer": 0.28, "occlusion": 1.25, "occlusion blur": 0.921, "reflections": 1.637, "lighting": 1.209, "picture copy": 0.221, "water": 5.865, "antialiasing": 0.579, "bloom": 0.208, "tonemap": 0.164}
   }
