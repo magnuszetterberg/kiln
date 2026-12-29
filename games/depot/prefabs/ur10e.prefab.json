@@ -1,0 +1,174 @@
+{
+  "entities": {
+    "world": {"transform": {}, "rigid_body": {"type": "static"}, "ros_joint_states": {}},
+    "base_link": {"parent": "world", "transform": {}},
+    "base": {
+      "parent": "base_link",
+      "transform": {"rotation": [180, -1e-05, 180]}
+    },
+    "base_link_inertia": {
+      "parent": "base_link",
+      "transform": {"rotation": [180, -1e-05, 180]}
+    },
+    "base_link_inertia_visual": {
+      "parent": "base_link_inertia",
+      "transform": {"rotation": [-90, -90, 0]},
+      "mesh": {"source": "meshes/ur10e/base.glb"}
+    },
+    "base_link_inertia_collision": {
+      "parent": "base_link_inertia",
+      "transform": {"rotation": [-90, -90, 0]},
+      "collider": {"shape": "hull", "source": "meshes/ur10e/base.stl", "part": true}
+    },
+    "shoulder_link": {
+      "parent": "base_link_inertia",
+      "transform": {"position": [0, 0.1807, 0]},
+      "rigid_body": {"mass": 7.369, "center_of_mass": [0.01233, -0.00204, -0.021]},
+      "joint": {
+        "min": -360,
+        "max": 360,
+        "motor": "position",
+        "strength": 330,
+        "speed": 120,
+        "name": "shoulder_pan_joint"
+      }
+    },
+    "shoulder_link_visual": {
+      "parent": "shoulder_link",
+      "transform": {"rotation": [-90, -90, 0]},
+      "mesh": {"source": "meshes/ur10e/shoulder.glb"}
+    },
+    "shoulder_link_collision": {
+      "parent": "shoulder_link",
+      "transform": {"rotation": [-90, -90, 0]},
+      "collider": {"shape": "hull", "source": "meshes/ur10e/shoulder.stl", "part": true}
+    },
+    "upper_arm_link": {
+      "parent": "shoulder_link",
+      "transform": {"rotation": [0, 0, -90]},
+      "rigid_body": {"mass": 13.051, "center_of_mass": [1e-05, -0.01813, -0.03875]},
+      "joint": {
+        "min": -360,
+        "max": 360,
+        "motor": "position",
+        "strength": 330,
+        "speed": 120,
+        "name": "shoulder_lift_joint"
+      }
+    },
+    "upper_arm_link_visual": {
+      "parent": "upper_arm_link",
+      "transform": {"position": [0, 0.1762, 0]},
+      "mesh": {"source": "meshes/ur10e/upperarm.glb"}
+    },
+    "upper_arm_link_collision": {
+      "parent": "upper_arm_link",
+      "transform": {"position": [0, 0.1762, 0]},
+      "collider": {"shape": "hull", "source": "meshes/ur10e/upperarm.stl", "part": true}
+    },
+    "forearm_link": {
+      "parent": "upper_arm_link",
+      "transform": {"position": [0, 0, 0.6127]},
+      "rigid_body": {"mass": 3.989, "center_of_mass": [0, 0.02143, 0.04449]},
+      "joint": {
+        "min": -180,
+        "max": 180,
+        "motor": "position",
+        "strength": 150,
+        "speed": 180,
+        "name": "elbow_joint"
+      }
+    },
+    "forearm_link_visual": {
+      "parent": "forearm_link",
+      "transform": {"position": [0, 0.0393, 0]},
+      "mesh": {"source": "meshes/ur10e/forearm.glb"}
+    },
+    "forearm_link_collision": {
+      "parent": "forearm_link",
+      "transform": {"position": [0, 0.0393, 0]},
+      "collider": {"shape": "hull", "source": "meshes/ur10e/forearm.stl", "part": true}
+    },
+    "wrist_1_link": {
+      "parent": "forearm_link",
+      "transform": {"position": [0, 0.17415, 0.57155]},
+      "rigid_body": {"mass": 2.1, "center_of_mass": [0.01216, 0.01971, 0]},
+      "joint": {
+        "min": -360,
+        "max": 360,
+        "motor": "position",
+        "strength": 54,
+        "speed": 180,
+        "name": "wrist_1_joint"
+      }
+    },
+    "wrist_1_link_visual": {
+      "parent": "wrist_1_link",
+      "transform": {"position": [0, -0.135, 0], "rotation": [0, 90, 0]},
+      "mesh": {"source": "meshes/ur10e/wrist1.glb"}
+    },
+    "wrist_1_link_collision": {
+      "parent": "wrist_1_link",
+      "transform": {"position": [0, -0.135, 0], "rotation": [0, 90, 0]},
+      "collider": {"shape": "hull", "source": "meshes/ur10e/wrist1.stl", "part": true}
+    },
+    "wrist_2_link": {
+      "parent": "wrist_1_link",
+      "transform": {"position": [0.11985, 0, 0], "rotation": [0, 0, -90]},
+      "rigid_body": {"mass": 1.98, "center_of_mass": [-0.01081, -0.00023, 0]},
+      "joint": {
+        "min": -360,
+        "max": 360,
+        "motor": "position",
+        "strength": 54,
+        "speed": 180,
+        "name": "wrist_2_joint"
+      }
+    },
+    "wrist_2_link_visual": {
+      "parent": "wrist_2_link",
+      "transform": {"position": [0, -0.12, 0], "rotation": [-90, 90, 0]},
+      "mesh": {"source": "meshes/ur10e/wrist2.glb"}
+    },
+    "wrist_2_link_collision": {
+      "parent": "wrist_2_link",
+      "transform": {"position": [0, -0.12, 0], "rotation": [-90, 90, 0]},
+      "collider": {"shape": "hull", "source": "meshes/ur10e/wrist2.stl", "part": true}
+    },
+    "wrist_3_link": {
+      "parent": "wrist_2_link",
+      "transform": {"position": [-0.11655, 0, 0], "rotation": [1e-05, -1e-05, 90]},
+      "rigid_body": {"mass": 0.615},
+      "joint": {
+        "min": -360,
+        "max": 360,
+        "motor": "position",
+        "strength": 54,
+        "speed": 180,
+        "name": "wrist_3_joint"
+      }
+    },
+    "wrist_3_link_visual": {
+      "parent": "wrist_3_link",
+      "transform": {"position": [0.0005, -0.1168, 0], "rotation": [0, 90, 0]},
+      "mesh": {"source": "meshes/ur10e/wrist3.glb"}
+    },
+    "wrist_3_link_collision": {
+      "parent": "wrist_3_link",
+      "transform": {"position": [0.0005, -0.1168, 0], "rotation": [0, 90, 0]},
+      "collider": {"shape": "hull", "source": "meshes/ur10e/wrist3.stl", "part": true}
+    },
+    "flange": {
+      "parent": "wrist_3_link",
+      "transform": {"rotation": [90, -90, 0]}
+    },
+    "tool0": {
+      "parent": "flange",
+      "transform": {"rotation": [-90, 0, -90]}
+    },
+    "ft_frame": {
+      "parent": "wrist_3_link",
+      "transform": {"rotation": [0, 0, 180]}
+    }
+  }
+}

@@ -623,6 +623,42 @@ TEST_CASE("joints hold, turn, slide, and stop at their limits") {
           "weight true true\nlater true true\nfree true nil nil\ncut true nil\n");
 }
 
+TEST_CASE("motors in a row hold still") {
+    // An arm of six links that turn around other axes in turn, like those of industrial robots.
+    std::string scene = R"({"entities": {
+        "base": {"transform": {"position": [0, 1, 0]}, "collider": {"size": [0.2, 0.2, 0.2]},
+                 "script": {"source": "arm.lua"}})";
+    const char* axes[] = {"[0, 1, 0]", "[0, 0, 1]", "[0, 0, 1]",
+                          "[0, 0, 1]", "[0, 1, 0]", "[0, 0, 1]"};
+    const char* masses[] = {"7", "13", "4", "2", "2", "0.6"};
+    const char* strengths[] = {"330", "330", "150", "54", "54", "54"};
+    for (int i = 0; i < 6; ++i) {
+        const std::string name = "link_" + std::to_string(i + 1);
+        const std::string parent = i == 0 ? "base" : "link_" + std::to_string(i);
+        scene +=
+            ",\n\"" + name + R"(": {"parent": ")" + parent +
+            R"(", "transform": {"position": [0.4, 0, 0]}, "collider": {"size": [0.4, 0.1, 0.1]},
+                 "rigid_body": {"mass": )" +
+            masses[i] + R"(}, "joint": {"anchor": [-0.2, 0, 0], "axis": )" + axes[i] +
+            R"(, "motor": "position", "speed": 120, "strength": )" + strengths[i] + "}}";
+    }
+    scene += "}}";
+    Game game(scene, {{"arm.lua", R"(
+        local targets = {30, 60, -90, 45, 20, -30}
+        local worst = 0
+        function update()
+            for i, target in ipairs(targets) do
+                local link = world.find("link_" .. i)
+                link.joint.target = target
+                if time.tick > 400 then worst = math.max(worst, math.abs(link:joint_state().position - target)) end
+            end
+            if time.tick == 600 then log(worst < 1) end
+        end)"}});
+    game.run(601);
+    for (const kiln::Error& error : game.errors) CHECK(error.message == "");
+    CHECK(game.log() == "true\n");
+}
+
 // A car on a large floor. The script says what the driver does.
 std::string car_scene(const std::string& more_setup = "") {
     const auto wheel = [](const std::string& x, const std::string& z, bool front) {

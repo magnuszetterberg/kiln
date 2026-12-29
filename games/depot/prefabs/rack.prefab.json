@@ -1,0 +1,367 @@
+{
+ "entities": {
+  "rack": {
+   "transform": {}
+  },
+  "post_0_0": {
+   "transform": {
+    "position": [
+     -1.2,
+     1.0,
+     -0.25
+    ],
+    "scale": [
+     0.06,
+     2.0,
+     0.06
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/rack.material.json"
+   },
+   "collider": {},
+   "parent": "rack"
+  },
+  "post_0_1": {
+   "transform": {
+    "position": [
+     -1.2,
+     1.0,
+     0.25
+    ],
+    "scale": [
+     0.06,
+     2.0,
+     0.06
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/rack.material.json"
+   },
+   "collider": {},
+   "parent": "rack"
+  },
+  "post_1_0": {
+   "transform": {
+    "position": [
+     0,
+     1.0,
+     -0.25
+    ],
+    "scale": [
+     0.06,
+     2.0,
+     0.06
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/rack.material.json"
+   },
+   "collider": {},
+   "parent": "rack"
+  },
+  "post_1_1": {
+   "transform": {
+    "position": [
+     0,
+     1.0,
+     0.25
+    ],
+    "scale": [
+     0.06,
+     2.0,
+     0.06
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/rack.material.json"
+   },
+   "collider": {},
+   "parent": "rack"
+  },
+  "post_2_0": {
+   "transform": {
+    "position": [
+     1.2,
+     1.0,
+     -0.25
+    ],
+    "scale": [
+     0.06,
+     2.0,
+     0.06
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/rack.material.json"
+   },
+   "collider": {},
+   "parent": "rack"
+  },
+  "post_2_1": {
+   "transform": {
+    "position": [
+     1.2,
+     1.0,
+     0.25
+    ],
+    "scale": [
+     0.06,
+     2.0,
+     0.06
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/rack.material.json"
+   },
+   "collider": {},
+   "parent": "rack"
+  },
+  "board_0": {
+   "transform": {
+    "position": [
+     0,
+     0.12,
+     0
+    ],
+    "scale": [
+     2.46,
+     0.04,
+     0.56
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/steel.material.json"
+   },
+   "collider": {},
+   "parent": "rack"
+  },
+  "board_1": {
+   "transform": {
+    "position": [
+     0,
+     0.8,
+     0
+    ],
+    "scale": [
+     2.46,
+     0.04,
+     0.56
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/steel.material.json"
+   },
+   "collider": {},
+   "parent": "rack"
+  },
+  "board_2": {
+   "transform": {
+    "position": [
+     0,
+     1.5,
+     0
+    ],
+    "scale": [
+     2.46,
+     0.04,
+     0.56
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/steel.material.json"
+   },
+   "collider": {},
+   "parent": "rack"
+  },
+  "crate_0": {
+   "transform": {
+    "position": [
+     -0.85,
+     0.29000000000000004,
+     -0.02
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/crate.material.json"
+   },
+   "collider": {},
+   "parent": "rack"
+  },
+  "crate_1": {
+   "transform": {
+    "position": [
+     -0.4,
+     0.29000000000000004,
+     0.0
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/crate.material.json"
+   },
+   "collider": {},
+   "parent": "rack"
+  },
+  "crate_2": {
+   "transform": {
+    "position": [
+     0.5,
+     0.29000000000000004,
+     0.02
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/crate.material.json"
+   },
+   "collider": {},
+   "parent": "rack"
+  },
+  "crate_3": {
+   "transform": {
+    "position": [
+     0.9,
+     0.29000000000000004,
+     -0.02
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/crate.material.json"
+   },
+   "collider": {},
+   "parent": "rack"
+  },
+  "crate_4": {
+   "transform": {
+    "position": [
+     -0.8,
+     0.97,
+     0.0
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/crate.material.json"
+   },
+   "collider": {},
+   "parent": "rack"
+  },
+  "crate_5": {
+   "transform": {
+    "position": [
+     0.2,
+     0.97,
+     0.02
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/crate.material.json"
+   },
+   "collider": {},
+   "parent": "rack"
+  },
+  "crate_6": {
+   "transform": {
+    "position": [
+     0.75,
+     0.97,
+     -0.02
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/crate.material.json"
+   },
+   "collider": {},
+   "parent": "rack"
+  },
+  "crate_7": {
+   "transform": {
+    "position": [
+     -0.3,
+     1.67,
+     0.0
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/crate.material.json"
+   },
+   "collider": {},
+   "parent": "rack"
+  },
+  "crate_8": {
+   "transform": {
+    "position": [
+     0.6,
+     1.67,
+     0.02
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/crate.material.json"
+   },
+   "collider": {},
+   "parent": "rack"
+  }
+ }
+}

@@ -1,0 +1,6 @@
+# A wheel of the rover. It turns around X, and the marks on its rim show that it does.
+units("m")
+tire = cyl(0.14, 0.08, segs=40, axis=x) | bevel("all", 0.02, segs=3) | mat("rubber", color=(0.02, 0.02, 0.02), roughness=0.9)
+rim = cyl(0.085, 0.09, segs=32, axis=x) | mat("rim", color=(0.86, 0.87, 0.88), roughness=0.4)
+hub = cyl(0.03, 0.10, segs=16, axis=x) | mat("accent", color=(0.95, 0.38, 0.04), roughness=0.4)
+bolts = cyl(0.009, 0.096, segs=8, axis=x) | move(0, 0.058, 0) | radial(5, axis=x) | mat("steel", color=(0.3, 0.31, 0.33), metallic=1, roughness=0.35)

@@ -74,6 +74,7 @@ So far, macOS has only been tested on one M1.
 | `brawler` | Side-scrolling beat 'em up with two-player couch co-op |
 | `blocks` | Falling blocks to fill rows with. The simplest sample, so a good one to read first |
 | `showcase` | A walk-through museum of the engine's features |
+| `depot` | A robot warehouse for ROS 2: an arm, a rover with lidars and a depth camera, and a drone. Its [README](games/depot/README.md) shows how to connect your own nodes |
 | `momentum` | A 70-second showreel, rendered in real time |
 | `divide` | A split-screen comparison of the renderer before and after its biggest update |
 

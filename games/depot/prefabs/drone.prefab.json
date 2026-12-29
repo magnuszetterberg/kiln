@@ -1,0 +1,125 @@
+{
+ "entities": {
+  "drone": {
+   "transform": {},
+   "collider": {
+    "size": [
+     0.5,
+     0.12,
+     0.5
+    ]
+   },
+   "rigid_body": {
+    "mass": 2,
+    "gravity": 0,
+    "angular_damping": 0.9,
+    "damping": 0.5
+   },
+   "script": {
+    "source": "scripts/drone.lua"
+   },
+   "ros_twist": {
+    "topic": "drone/cmd_vel"
+   },
+   "ros_odometry": {
+    "topic": "drone/odom"
+   },
+   "ros_imu": {
+    "topic": "drone/imu",
+    "reliable": true
+   }
+  },
+  "frame": {
+   "mesh": {
+    "source": "meshes/drone.glb"
+   },
+   "transform": {
+    "position": [
+     0,
+     0,
+     0
+    ]
+   },
+   "parent": "drone"
+  },
+  "rotor_1": {
+   "mesh": {
+    "source": "meshes/rotor.glb"
+   },
+   "transform": {
+    "position": [
+     -0.2,
+     0.04,
+     -0.2
+    ]
+   },
+   "parent": "frame"
+  },
+  "rotor_2": {
+   "mesh": {
+    "source": "meshes/rotor.glb"
+   },
+   "transform": {
+    "position": [
+     0.2,
+     0.04,
+     -0.2
+    ]
+   },
+   "parent": "frame"
+  },
+  "rotor_3": {
+   "mesh": {
+    "source": "meshes/rotor.glb"
+   },
+   "transform": {
+    "position": [
+     -0.2,
+     0.04,
+     0.2
+    ]
+   },
+   "parent": "frame"
+  },
+  "rotor_4": {
+   "mesh": {
+    "source": "meshes/rotor.glb"
+   },
+   "transform": {
+    "position": [
+     0.2,
+     0.04,
+     0.2
+    ]
+   },
+   "parent": "frame"
+  },
+  "camera_link": {
+   "parent": "drone",
+   "transform": {
+    "position": [
+     0,
+     -0.048,
+     -0.14
+    ],
+    "rotation": [
+     -55,
+     0,
+     0
+    ]
+   },
+   "camera": {
+    "fov": 70,
+    "near": 0.05,
+    "far": 60
+   },
+   "ros_camera": {
+    "topic": "drone/camera",
+    "width": 640,
+    "height": 480,
+    "rate": 15,
+    "reliable": true
+   }
+  }
+ }
+}

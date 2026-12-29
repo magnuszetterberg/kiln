@@ -133,10 +133,12 @@ function test_mouse_drags_a_crate()
     end
     expect(crate.world_position.x > before.x + 0.5, "it moved by " .. crate.world_position.x - before.x)
     expect(crate.world_position.y > before.y + 0.1, "it was not lifted")
+    -- It may land on the stack again, so compare with where the mouse held it.
+    local held = crate.world_position
     release("mouse_left")
     step(180)
     expect(not crate.light)
-    expect(crate.world_position.y < before.y, "it did not fall")
+    expect(crate.world_position.y < held.y - 0.1, "it did not fall")
 
     click("museum/stack")
     step(5)

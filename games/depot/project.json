@@ -1,0 +1,6 @@
+{
+ "name": "Depot",
+ "main_scene": "scenes/main.scene.json",
+ "width": 1280,
+ "height": 720
+}

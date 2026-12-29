@@ -1,0 +1,14 @@
+# A small quadcopter for looking around indoors, with guards around its propellers. It flies along +Y.
+units("m")
+def corners(x, y, z) = [(x, y, z), (-x, y, z), (x, -y, z), (-x, -y, z)]
+body = box(0.13, 0.24, 0.06) | bevel("all", 0.025, segs=3) | mat("shell", color=(0.9, 0.9, 0.9), roughness=0.35)
+top = box(0.09, 0.14, 0.02, at=(0, -0.01, 0.035)) | bevel("all", 0.008, segs=2) | mat("dark", color=(0.04, 0.04, 0.045), roughness=0.5)
+arms = [box(0.56, 0.03, 0.016, rot=(0, 0, 45)), box(0.56, 0.03, 0.016, rot=(0, 0, -45))] | mat("dark", color=(0.04, 0.04, 0.045), roughness=0.5)
+motors = cyl(0.022, 0.035, segs=20, at=corners(0.2, 0.2, 0.012)) | mat("accent", color=(0.95, 0.38, 0.04), roughness=0.4)
+guards = torus(0.14, 0.006, segs=40, rings=8) | move(0.2, 0.2, 0.03) | mirror(x) | mirror(y) | mat("dark", color=(0.04, 0.04, 0.045), roughness=0.5)
+legs = cyl(0.006, 0.07, segs=8, at=corners(0.09, 0.1, -0.045)) | mat("dark", color=(0.04, 0.04, 0.045), roughness=0.5)
+feet = [cyl(0.008, 0.24, segs=8, axis=y, at=(0.09, 0, -0.08)), cyl(0.008, 0.24, segs=8, axis=y, at=(-0.09, 0, -0.08))] | mat("dark", color=(0.04, 0.04, 0.045), roughness=0.5)
+eye = sphere(0.03, segs=20, at=(0, 0.12, -0.03)) | mat("dark", color=(0.04, 0.04, 0.045), roughness=0.3)
+lens = cyl(0.013, 0.02, segs=16, axis=y) | rot(-55, 0, 0) | move(0, 0.132, -0.048) | mat("glass", color=(0.01, 0.01, 0.03), roughness=0.05)
+light_front = box(0.06, 0.008, 0.01, at=(0, 0.118, 0.012)) | mat("green", color=(0.05, 1, 0.2), emissive=(0.06, 1, 0.16), emissive_strength=6)
+light_back = box(0.06, 0.008, 0.01, at=(0, -0.118, 0.012)) | mat("red", color=(1, 0.05, 0.02), emissive=(1, 0.04, 0.02), emissive_strength=6)
