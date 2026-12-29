@@ -445,7 +445,7 @@ TEST_CASE("simpler versions of large meshes are kept on disk") {
     // It does read the file: this one says that there are no levels.
     const std::string whole = kiln::read_file(files()[0]).value();
     kiln::DiskCache::Key key;
-    const uint64_t version = 3;
+    const uint64_t version = 4;
     key.add(&version, sizeof(version));
     key.add(bumps.vertices.data(), bumps.vertices.size() * sizeof(kiln::Vertex));
     key.add(bumps.indices.data(), bumps.indices.size() * sizeof(uint32_t));
@@ -1411,7 +1411,9 @@ TEST_CASE("simpler versions of a mesh keep its shape") {
     }
     kiln::add_levels(needles);
     REQUIRE(!needles.levels.empty());
-    CHECK(needles.levels[0].indices.size() < 600 * 3 / 2);
+    // Thin ones are left out later than others, so that those that stay do not get wide.
+    CHECK(needles.levels[0].indices.size() < 600 * 3 * 2 / 3);
+    CHECK(needles.levels.back().indices.size() < 600 * 3 / 2);
 }
 
 TEST_CASE("simpler versions of a tuft of grass have fewer, wider blades") {
@@ -1439,12 +1441,12 @@ TEST_CASE("simpler versions of a tuft of grass have fewer, wider blades") {
             if (i % 2 == 1) tuft.indices.insert(tuft.indices.end(), {a - 1, a - 2, a});
         }
     }
+    const auto place = [&](uint32_t index) {
+        return index < tuft.vertices.size()
+                   ? tuft.vertices[index].position
+                   : tuft.level_vertices[index - tuft.vertices.size()].position;
+    };
     const auto area = [&](const std::vector<uint32_t>& indices) {
-        const auto place = [&](uint32_t index) {
-            return index < tuft.vertices.size()
-                       ? tuft.vertices[index].position
-                       : tuft.level_vertices[index - tuft.vertices.size()].position;
-        };
         float total = 0.0f;
         for (size_t i = 0; i < indices.size(); i += 3) {
             const glm::vec3 a = place(indices[i]);
@@ -1468,6 +1470,19 @@ TEST_CASE("simpler versions of a tuft of grass have fewer, wider blades") {
         CHECK(area(level.indices) == doctest::Approx(whole).epsilon(0.15));
     }
     CHECK(left <= 100 * 3);
+    // No blade is much wider than the error of its level, or it would show by itself from far away.
+    for (const kiln::Geometry::Level& level : tuft.levels) {
+        float widest = 0.0f;
+        for (size_t i = 0; i < level.indices.size(); i += 3) {
+            const glm::vec3 a = place(level.indices[i]);
+            const glm::vec3 b = place(level.indices[i + 1]);
+            const glm::vec3 c = place(level.indices[i + 2]);
+            const float longest =
+                std::max({glm::distance(a, b), glm::distance(b, c), glm::distance(c, a)});
+            widest = std::max(widest, glm::length(glm::cross(b - a, c - a)) / longest);
+        }
+        CHECK_MESSAGE(widest < kWidth + 0.5f * level.error, level.error);
+    }
     // As tall as before, so that wind moves it in the same way.
     for (const kiln::Vertex& vertex : tuft.level_vertices) {
         CHECK(vertex.position.y > -0.03f);
