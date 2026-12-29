@@ -22,7 +22,7 @@ ROS_IMAGE = "kiln-ros2:local"
 PACKAGE_IMAGE = "kiln-package:local"
 PACKAGE_BUILDS = {"linux": "linux-gcc", "windows": "windows-msvc"}
 # Momentum is left out, because it is larger than all others together.
-PACKAGED_GAMES = ("brawler", "drone", "rally", "showcase", "blocks")
+PACKAGED_GAMES = ("blocks", "brawler", "drone", "rally", "showcase")
 IN_CONTAINER = os.environ.get("KILN_CONTAINER") == "1"
 
 

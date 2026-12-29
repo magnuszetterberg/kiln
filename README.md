@@ -4,6 +4,13 @@ Kiln is a 3D game engine built for AI coding agents. You describe the game you w
 
 It's written in C++20 and renders with Vulkan. Physics is handled by Jolt, and games are scripted in Lua. It runs on Linux and Windows.
 
+| | |
+|---|---|
+| ![A fighter on a rainy street at night](docs/images/brawler.jpg) | ![A drone flying toward the Golden Gate Bridge](docs/images/drone.jpg) |
+| ![A rally car at the start of a forest stage](docs/images/rally.jpg) | ![Balls of different materials on shelves](docs/images/showcase.jpg) |
+
+**This is an early version.** File formats, commands and Lua functions can still change between releases. Linux with an NVIDIA or Intel GPU is the best tested. Windows has had much less testing, and we have no results from AMD cards yet, so [tell us how it goes](CONTRIBUTING.md) if you have one.
+
 If you just want to make games, download the prebuilt package from the Releases page instead of building from source. It's available for Windows and Linux.
 
 ## Building on Linux
@@ -49,7 +56,7 @@ Windows support is newer and has had a lot less testing than Linux. If something
 | `rally` | Rally driving on gravel, with a co-driver reading pace notes |
 | `drone` | FPV-style drone racing around the Golden Gate Bridge |
 | `brawler` | Side-scrolling beat 'em up with two-player couch co-op |
-| `blocks` | Blocks. The simplest sample, so a good one to read first |
+| `blocks` | Falling blocks to fill rows with. The simplest sample, so a good one to read first |
 | `showcase` | A walk-through museum of the engine's features |
 | `momentum` | A 70-second showreel, rendered in real time |
 | `divide` | A split-screen comparison of the renderer before and after its biggest update |
@@ -88,7 +95,7 @@ If you have more than one GPU, add `--gpu` and part of its name, such as `--gpu 
 * [How the engine works](docs/architecture.md)
 * [What's been tested on which platform](docs/platform-status.md)
 
-Want to work on the engine itself? Start with [AGENTS.md](AGENTS.md). It covers the code style and what to do before you commit. `scripts/test` runs the tests.
+Want to help? Start with [CONTRIBUTING.md](CONTRIBUTING.md). [AGENTS.md](AGENTS.md) covers the code style and what to do before you commit. `scripts/test` runs the tests.
 
 ## License
 

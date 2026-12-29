@@ -54,7 +54,7 @@ Test settings: `KILN_TEST_DEVICE=<part of name>` picks the GPU, and `KILN_TEST_V
 
 ## Creating meshes
 
-Always use [Sculta](https://github.com/wrong-nebula/sculta) 0.5.1, never Blender or another modeling tool, and never write mesh files by hand. Export `.glb`, and keep the Sculta script next to it. Sculta is GPL-licensed, so it stays an external tool: do not vendor, link, or ship it.
+Always use [Sculta](https://github.com/wrong-nebula/sculta) 0.5.1, never Blender or another modeling tool, and never write mesh files by hand. Export `.glb`, and keep the Sculta script next to it. Sculta 0.5.1 is GPL-licensed (later versions are MIT), so it stays an external tool: do not vendor, link, or ship it.
 
 ## Before every commit
 

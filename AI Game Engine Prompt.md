@@ -34,7 +34,7 @@ A single CLI, `kiln`, is the entire toolchain. It covers:
 * Keep the Sculta script in the project next to the exported `.glb`, so the mesh can be changed and rebuilt from text
 * Import the `.glb` through the normal asset pipeline
 * Pin the Sculta version, as it changes quickly between releases
-* Sculta is GPL-licensed: use it only as an external tool, and never vendor it, link it into the engine, or ship it with an exported game
+* Sculta 0.5.1 is GPL-licensed: use it only as an external tool, and never vendor it, link it into the engine, or ship it with an exported game
 
 ### Efficient for agents
 
@@ -78,7 +78,7 @@ Any game or scene must be able to run with no window and no display server, whil
 * The engine is named Kiln; use `kiln` for the CLI, the C++ namespace, and file and target names
 * Testing is of the utmost importance: lots of unit tests (any simple framework), all run automatically
 * Maintain a test scene that exercises every engine feature: all components and the entire scripting API
-* Build a small complete sample game (e.g. Blocks) using only the CLI and text files, as proof the workflow works end to end; keep it in the repo and run it headless in CI
+* Build a small complete sample game (e.g. falling blocks) using only the CLI and text files, as proof the workflow works end to end; keep it in the repo and run it headless in CI
 * Create AGENTS.md and relevant skills containing concrete development guidelines, for both developing the engine and building games with it
 * Code style: pick one consistent modern C++ style, document it in AGENTS.md, and enforce it with a checked-in `.clang-format` that is checked in CI
 * Commit to the local git repository in the working directory; push to the private GitHub remote only when asked
@@ -109,7 +109,7 @@ Any game or scene must be able to run with no window and no display server, whil
 * No editor application and no UI for the engine itself; UI inside games is fully supported (see Game UI). The runtime may show an optional debug overlay (frame stats, free-fly camera) for a human watching the game
 * Simple ECS for authoring scenes with entities and components
 * Game export: a distributable executable for Windows and Linux that runs the game with the authoring and control interfaces stripped
-* An agent must be able to build a complete game with no human intervention: asked for a game like Blocks, you should have every tool needed to author, run, verify, and export it
+* An agent must be able to build a complete game with no human intervention: asked for a game like `blocks`, you should have every tool needed to author, run, verify, and export it
 
 ## 3D renderer
 

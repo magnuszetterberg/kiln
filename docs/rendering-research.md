@@ -405,8 +405,8 @@ Each frame has 16.6 ms on the CPU and on the GPU for 60 frames per second. `kiln
 
 | Hardware | Setting | Showcase, lights | Rally | Drone | Brawler | Blocks |
 |---|---|---|---|---|---|---|
-| GeForce GTX 1080 | 1920x1080 | 15.6 | 11.4 | 6.1 | 12.0 | 2.9 |
-| UHD Graphics 770 | 1280x720 | 77.6 | 51.4 | 33.6 | 49.0 | 10.5 |
+| GeForce GTX 1080 | 1920x1080 | 15.6 | 11.4 | 6.1 | 12.0 | 3.4 |
+| UHD Graphics 770 | 1280x720 | 77.6 | 51.4 | 33.6 | 49.0 | 12.2 |
 
 The film `momentum` took 12.6 on the GTX 1080 at 1920x1080, with a picture of 1920x804 between its bars. Now it also has waves, clouds, rain, decals, glass that bends light, and 52 lamps with shadows, and takes 13.5 at a `render_scale` of 0.85, or 17.1 without it.
 
