@@ -551,6 +551,24 @@ void Physics::Impl::sync_joints() {
         it = joints.erase(it);
     }
     for (const Entity entity : world.with<Joint>()) sync_joint(entity, *world.get<Joint>(entity));
+
+    // Jolt solves each step in a few rounds, which is enough for one motor. Motors in a row, as
+    // in a robot arm, pass their work on from link to link, and shake each other with too few.
+    // The most rounds of all joints between bodies that touch or hold each other count.
+    constexpr JPH::uint kRoundsPerMotor = 10;
+    constexpr JPH::uint kMostMotors = 12;
+    for (const auto& [key, record] : joints) {
+        if (record.constraint == nullptr) continue;
+        JPH::uint motors = 0;
+        JPH::uint links = 0;
+        for (auto at = joints.find(key); at != joints.end() && at->second.constraint != nullptr;
+             at = joints.find(at->second.other_key)) {
+            if (at->second.made.motor != MotorType::kNone) ++motors;
+            // Bodies may hold each other in a circle.
+            if (motors == kMostMotors || ++links == 64) break;
+        }
+        record.constraint->SetNumVelocityStepsOverride(motors > 1 ? motors * kRoundsPerMotor : 0);
+    }
 }
 
 // Makes a joint again if it or one of its bodies has changed, and passes on what its motor does.

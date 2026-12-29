@@ -1,0 +1,372 @@
+{
+ "entities": {
+  "rover": {
+   "transform": {},
+   "rigid_body": {
+    "mass": 60,
+    "center_of_mass": [
+     0,
+     0.12,
+     0
+    ],
+    "angular_damping": 0.5
+   },
+   "script": {
+    "source": "scripts/rover.lua"
+   },
+   "ros_twist": {
+    "topic": "rover/cmd_vel"
+   },
+   "ros_odometry": {
+    "topic": "rover/odom"
+   },
+   "ros_imu": {
+    "topic": "rover/imu",
+    "reliable": true
+   },
+   "ros_joint_states": {
+    "topic": "rover/joint_states",
+    "command_topic": "rover/joint_command"
+   }
+  },
+  "chassis": {
+   "transform": {
+    "position": [
+     0,
+     0.19,
+     0
+    ],
+    "scale": [
+     0.7,
+     0.38,
+     1.0
+    ]
+   },
+   "collider": {
+    "part": true,
+    "friction": 0
+   },
+   "parent": "rover"
+  },
+  "chassis_shape": {
+   "mesh": {
+    "source": "meshes/rover.glb"
+   },
+   "parent": "rover"
+  },
+  "bed": {
+   "parent": "rover",
+   "transform": {
+    "position": [
+     0,
+     0.42,
+     0.12
+    ]
+   },
+   "collider": {
+    "size": [
+     0.62,
+     0.04,
+     0.66
+    ],
+    "friction": 0.9
+   },
+   "rigid_body": {
+    "mass": 8
+   },
+   "joint": {
+    "type": "hinge",
+    "anchor": [
+     0.31,
+     -0.02,
+     0
+    ],
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "min": -45,
+    "max": 0,
+    "motor": "position",
+    "strength": 600,
+    "speed": 35,
+    "name": "bed_tilt"
+   }
+  },
+  "bed_shape": {
+   "mesh": {
+    "source": "meshes/bed.glb"
+   },
+   "parent": "bed"
+  },
+  "rim_front": {
+   "transform": {
+    "position": [
+     0,
+     0.055,
+     -0.32
+    ],
+    "scale": [
+     0.62,
+     0.07,
+     0.02
+    ]
+   },
+   "collider": {
+    "part": true,
+    "friction": 0.9
+   },
+   "parent": "bed"
+  },
+  "rim_back": {
+   "transform": {
+    "position": [
+     0,
+     0.055,
+     0.32
+    ],
+    "scale": [
+     0.62,
+     0.07,
+     0.02
+    ]
+   },
+   "collider": {
+    "part": true,
+    "friction": 0.9
+   },
+   "parent": "bed"
+  },
+  "rim_left": {
+   "transform": {
+    "position": [
+     -0.3,
+     0.055,
+     0
+    ],
+    "scale": [
+     0.02,
+     0.07,
+     0.66
+    ]
+   },
+   "collider": {
+    "part": true,
+    "friction": 0.9
+   },
+   "parent": "bed"
+  },
+  "velodyne": {
+   "parent": "rover",
+   "transform": {
+    "position": [
+     0,
+     0.94,
+     0.47
+    ]
+   },
+   "mesh": {
+    "source": "meshes/sensors/vlp16.glb"
+   },
+   "ros_lidar": {
+    "topic": "rover/velodyne_points",
+    "samples": 900,
+    "rings": 16,
+    "rate": 10,
+    "min_elevation": -15,
+    "max_elevation": 15,
+    "min_range": 0.4,
+    "max_range": 100,
+    "reliable": true
+   }
+  },
+  "base_scan": {
+   "parent": "rover",
+   "transform": {
+    "position": [
+     0,
+     0.2,
+     -0.565
+    ]
+   },
+   "mesh": {
+    "source": "meshes/sensors/lds.glb",
+    "material": "materials/plastic.material.json"
+   },
+   "ros_lidar": {
+    "topic": "rover/scan",
+    "samples": 270,
+    "min_angle": -135,
+    "max_angle": 135,
+    "rate": 10,
+    "min_range": 0.16,
+    "max_range": 8,
+    "reliable": true
+   }
+  },
+  "head_pan": {
+   "parent": "rover",
+   "transform": {
+    "position": [
+     0,
+     0.43,
+     -0.42
+    ]
+   },
+   "collider": {
+    "size": [
+     0.1,
+     0.08,
+     0.1
+    ]
+   },
+   "rigid_body": {
+    "mass": 6
+   },
+   "joint": {
+    "type": "hinge",
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "min": -150,
+    "max": 150,
+    "motor": "position",
+    "strength": 80,
+    "speed": 90,
+    "name": "head_pan"
+   }
+  },
+  "head_pan_shape": {
+   "mesh": {
+    "source": "meshes/pan.glb"
+   },
+   "parent": "head_pan"
+  },
+  "head_tilt": {
+   "parent": "head_pan",
+   "transform": {
+    "position": [
+     0,
+     0.08,
+     0
+    ]
+   },
+   "collider": {
+    "size": [
+     0.124,
+     0.029,
+     0.026
+    ]
+   },
+   "rigid_body": {
+    "mass": 1.5
+   },
+   "joint": {
+    "type": "hinge",
+    "axis": [
+     1,
+     0,
+     0
+    ],
+    "min": -45,
+    "max": 45,
+    "motor": "position",
+    "strength": 20,
+    "speed": 90,
+    "name": "head_tilt"
+   }
+  },
+  "head_tilt_shape": {
+   "mesh": {
+    "source": "meshes/sensors/d455.glb",
+    "material": "materials/aluminium.material.json"
+   },
+   "transform": {
+    "position": [
+     0,
+     0,
+     -0.008
+    ]
+   },
+   "parent": "head_tilt"
+  },
+  "camera_link": {
+   "parent": "head_tilt",
+   "transform": {
+    "position": [
+     0.0115,
+     0,
+     -0.013
+    ]
+   },
+   "camera": {
+    "fov": 58,
+    "near": 0.05,
+    "far": 60
+   },
+   "ros_camera": {
+    "topic": "rover/camera",
+    "width": 640,
+    "height": 480,
+    "rate": 15,
+    "depth": true,
+    "reliable": true
+   }
+  },
+  "wheel_1": {
+   "mesh": {
+    "source": "meshes/wheel.glb"
+   },
+   "transform": {
+    "position": [
+     -0.39,
+     0.14,
+     -0.3
+    ]
+   },
+   "parent": "rover"
+  },
+  "wheel_2": {
+   "mesh": {
+    "source": "meshes/wheel.glb"
+   },
+   "transform": {
+    "position": [
+     0.39,
+     0.14,
+     -0.3
+    ]
+   },
+   "parent": "rover"
+  },
+  "wheel_3": {
+   "mesh": {
+    "source": "meshes/wheel.glb"
+   },
+   "transform": {
+    "position": [
+     -0.39,
+     0.14,
+     0.3
+    ]
+   },
+   "parent": "rover"
+  },
+  "wheel_4": {
+   "mesh": {
+    "source": "meshes/wheel.glb"
+   },
+   "transform": {
+    "position": [
+     0.39,
+     0.14,
+     0.3
+    ]
+   },
+   "parent": "rover"
+  }
+ }
+}

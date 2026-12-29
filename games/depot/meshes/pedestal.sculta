@@ -1,0 +1,6 @@
+# What the arm stands on: 0.6 m high, bolted to the floor.
+units("m")
+foot = box(0.50, 0.50, 0.02, z0=0) | bevel("vertical", 0.03, segs=2) | mat("steel", color=(0.5, 0.52, 0.55), metallic=1, roughness=0.4)
+column = box(0.26, 0.26, 0.56, z0=0.02) | bevel("vertical", 0.03, segs=3) | mat("paint", color=(0.2, 0.22, 0.25), roughness=0.5)
+top = box(0.36, 0.36, 0.02, z0=0.58) | bevel("vertical", 0.03, segs=2) | mat("steel", color=(0.5, 0.52, 0.55), metallic=1, roughness=0.4)
+bolts = cyl(0.012, 0.012, segs=6, at=[(0.2, 0.2, 0.026), (-0.2, 0.2, 0.026), (0.2, -0.2, 0.026), (-0.2, -0.2, 0.026)]) | mat("steel", color=(0.5, 0.52, 0.55), metallic=1, roughness=0.4)

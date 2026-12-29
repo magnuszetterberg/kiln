@@ -1,0 +1,5 @@
+# The suction cup at the end of the arm, 6 cm long along +Z from the tool flange.
+units("m")
+adapter = cyl(0.038, 0.012, segs=28, z0=0) | mat("steel", color=(0.5, 0.52, 0.55), metallic=1, roughness=0.35)
+valve = cyl(0.022, 0.022, segs=20, z0=0.012) | mat("blue", color=(0.05, 0.25, 0.7), roughness=0.4)
+bellows = revolve([(0.0, 0.034), (0.03, 0.034), (0.02, 0.040), (0.032, 0.046), (0.022, 0.052), (0.04, 0.060), (0.0, 0.060)], segs=28) | mat("rubber", color=(0.02, 0.02, 0.02), roughness=0.8)

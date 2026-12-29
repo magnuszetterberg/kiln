@@ -1,0 +1,5 @@
+# The part of the rover's head that turns left and right: a motor housing with a fork for the camera.
+units("m")
+base = cyl(0.05, 0.05, segs=24, z0=-0.04) | bevel("top_rim", 0.008, segs=2) | mat("deck", color=(0.05, 0.05, 0.055), roughness=0.5)
+fork = [box(0.012, 0.04, 0.085, at=(0.078, 0, 0.05)), box(0.012, 0.04, 0.085, at=(-0.078, 0, 0.05))] | bevel("vertical", 0.004) | mat("deck", color=(0.05, 0.05, 0.055), roughness=0.5)
+bridge = box(0.168, 0.04, 0.012, at=(0, 0, 0.012)) | mat("deck", color=(0.05, 0.05, 0.055), roughness=0.5)

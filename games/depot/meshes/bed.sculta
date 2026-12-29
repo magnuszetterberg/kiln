@@ -1,0 +1,7 @@
+# The bed of the rover, which tips crates out over its right side (+X). Its floor is 4 cm thick around z = 0.
+units("m")
+floor = box(0.62, 0.66, 0.04) | mat("tray", color=(0.55, 0.57, 0.6), metallic=1, roughness=0.4)
+rims = [box(0.62, 0.02, 0.07, at=(0, 0.32, 0.055)), box(0.62, 0.02, 0.07, at=(0, -0.32, 0.055)), box(0.02, 0.66, 0.07, at=(-0.30, 0, 0.055))] | mat("tray", color=(0.55, 0.57, 0.6), metallic=1, roughness=0.4)
+mat_ = box(0.56, 0.60, 0.006, at=(0.01, 0, 0.023)) | mat("grip", color=(0.03, 0.03, 0.03), roughness=0.95)
+barrel = cyl(0.014, 0.50, segs=12, axis=y, at=(0.31, 0, -0.02)) | mat("steel", color=(0.3, 0.31, 0.33), metallic=1, roughness=0.35)
+edge = box(0.012, 0.66, 0.008, at=(0.304, 0, 0.022)) | mat("accent", color=(0.95, 0.38, 0.04), roughness=0.4)

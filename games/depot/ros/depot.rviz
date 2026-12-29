@@ -1,0 +1,161 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+    Property Tree Widget:
+      Expanded:
+        - /Global Options1
+      Splitter Ratio: 0.5
+    Tree Height: 420
+  - Class: rviz_common/Views
+    Name: Views
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Floor
+      Enabled: true
+      Cell Size: 1
+      Plane Cell Count: 20
+      Color: 90; 90; 95
+      Reference Frame: world
+    - Class: rviz_default_plugins/PointCloud2
+      Name: Velodyne VLP-16
+      Enabled: true
+      Topic:
+        Value: /rover/velodyne_points
+        Depth: 5
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+      Style: Points
+      Size (Pixels): 2
+      Color Transformer: AxisColor
+      Axis: Z
+      Autocompute Value Bounds:
+        Value: false
+        Min Value: 0
+        Max Value: 3
+      Use Fixed Frame: true
+      Decay Time: 0
+    - Class: rviz_default_plugins/LaserScan
+      Name: LDS scan
+      Enabled: true
+      Topic:
+        Value: /rover/scan
+        Depth: 5
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+      Style: Spheres
+      Size (m): 0.05
+      Color Transformer: FlatColor
+      Color: 255; 60; 40
+    - Class: rviz_default_plugins/Odometry
+      Name: Rover
+      Enabled: true
+      Topic:
+        Value: /rover/odom
+        Depth: 5
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+      Keep: 60
+      Position Tolerance: 0.2
+      Angle Tolerance: 0.2
+      Covariance:
+        Value: false
+      Shape:
+        Value: Arrow
+        Color: 40; 120; 255
+        Shaft Length: 0.5
+        Shaft Radius: 0.04
+        Head Length: 0.2
+        Head Radius: 0.1
+    - Class: rviz_default_plugins/Odometry
+      Name: Drone
+      Enabled: true
+      Topic:
+        Value: /drone/odom
+        Depth: 5
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+      Keep: 60
+      Position Tolerance: 0.2
+      Angle Tolerance: 0.2
+      Covariance:
+        Value: false
+      Shape:
+        Value: Arrow
+        Color: 255; 150; 20
+        Shaft Length: 0.4
+        Shaft Radius: 0.03
+        Head Length: 0.15
+        Head Radius: 0.08
+    - Class: rviz_default_plugins/TF
+      Name: Frames
+      Enabled: false
+      Show Names: true
+      Show Axes: true
+      Show Arrows: false
+      Marker Scale: 0.4
+    - Class: rviz_default_plugins/Image
+      Name: Rover camera
+      Enabled: true
+      Topic:
+        Value: /rover/camera/image_raw
+        Depth: 2
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+    - Class: rviz_default_plugins/Image
+      Name: Rover depth
+      Enabled: true
+      Normalize Range: false
+      Min Value: 0
+      Max Value: 8
+      Topic:
+        Value: /rover/camera/depth/image_raw
+        Depth: 2
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+    - Class: rviz_default_plugins/Image
+      Name: Drone camera
+      Enabled: true
+      Topic:
+        Value: /drone/camera/image_raw
+        Depth: 2
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+  Enabled: true
+  Global Options:
+    Background Color: 30; 32; 36
+    Fixed Frame: world
+    Frame Rate: 30
+  Name: root
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Measure
+  Value: true
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Name: Current View
+      Distance: 17
+      Focal Point:
+        X: 0.5
+        Y: -1
+        Z: 0
+      Pitch: 0.75
+      Yaw: 2.6
+      Target Frame: world
+    Saved: ~
+Window Geometry:
+  Displays:
+    collapsed: false
+  Views:
+    collapsed: true
+  Width: 1500
+  Height: 950

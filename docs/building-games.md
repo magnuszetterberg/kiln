@@ -1,6 +1,6 @@
 # How to build a game with Kiln
 
-This guide is for an LLM agent. A Kiln game is a folder of text files, and `kiln` is the only tool you need. `games` has complete examples: `showcase` uses every component and script function once, so search it to see how one is used. `blocks` is small. `drone` flies through a real place, `rally` has a car, a landscape, and a co-driver, `brawler` has animated characters and two players on one screen, `momentum` is a film that plays in the engine, with cuts, lenses, and slow motion, and `divide` is one that compares two versions of each scene. The Kiln package has all but the two films, which are too large.
+This guide is for an LLM agent. A Kiln game is a folder of text files, and `kiln` is the only tool you need. `games` has complete examples: `showcase` uses every component and script function once, so search it to see how one is used. `blocks` is small. `drone` flies through a real place, `rally` has a car, a landscape, and a co-driver, `brawler` has animated characters and two players on one screen, `momentum` is a film that plays in the engine, with cuts, lenses, and slow motion, and `divide` is one that compares two versions of each scene. `depot` is a robot simulation for ROS 2, with an arm, a rover, and a drone. The Kiln package has all but the two films, which are too large, and the depot, which needs ROS 2.
 
 ## Start
 
@@ -189,6 +189,7 @@ A `joint` holds a dynamic body to its nearest parent with a body, to the entity 
 * `entity:joint_state()` tells where a hinge or slide is, and how fast it moves
 * Joined bodies pass through each other, unless `collide` is true. Bodies that are not joined directly do bump into each other, so leave some room
 * Joints hold best if neighbors are not much heavier than each other, up to about ten times
+* Motors in a row, as in a robot arm with six joints, hold still. Kiln takes more time for them, so do not chain motors that need none
 * A rope is not drawn. Stretch a thin cube between its ends in a script, as `games/showcase/scripts/crane.lua` does
 
 ## Meshes
@@ -691,6 +692,8 @@ With `--headless`, the game runs in real time without a window until it is stopp
 * `/tf` and `/tf_static` have a frame for every entity, with its name, below its parent. The top is `world`
 * `ros_camera`, `ros_lidar`, `ros_imu`, `ros_odometry`, and `ros_joint_states` send measurements. Pictures and rays are only made while somebody listens
 * `ros_twist` moves a body, and `ros_joint_states` also takes targets for motors
+* Until the first message, `ros_twist` leaves its body alone. Afterwards it sets the speed in every tick before the scripts run, so a script on the same body has the last word. That is how a robot can drive by itself until another node takes over
+* Sensors send as fast as they can, and drop what does not get through. RViz and other tools that ask for every message get nothing from those: set `reliable` on the sensor for them. Large pictures also arrive more regularly that way
 * Two robots from one prefab need topics of their own: give `ros_lidar` and the others another `topic` where you place each robot
 * A camera with `ros_camera` is never the one that the player looks through, as long as there is another
 
@@ -710,7 +713,9 @@ function update(dt)
 end
 ```
 
-Without `--ros` these do nothing. If a script's entity can be destroyed, check `entity.alive` in the functions that wait for messages. `tests/ros/game` is a small robot with all of this.
+Without `--ros` these do nothing. If a script's entity can be destroyed, check `entity.alive` in the functions that wait for messages. `tests/ros/game` is a small robot with all of this, and `games/depot` is a whole warehouse, with example nodes and a setup for RViz.
+
+In this repository on Linux, `scripts/ros <command>` runs a command in a container with ROS 2 Jazzy and RViz, for example `scripts/ros kiln run --ros --project games/depot`, and `scripts/ros rviz2` in another terminal.
 
 ### Robots from URDF files
 
@@ -720,6 +725,8 @@ Without `--ros` these do nothing. If a script's entity can be destroyed, check `
 * The motors hold their place at first. Move them with `joint.target` from a script, or with messages to `joint_command`, which use the names of the joints in the URDF file
 * The command says what it had to change or leave out, such as `.dae` meshes. The inertia comes from the shapes and the mass, not from the file
 * Sensors are not in URDF files. Add `ros_lidar`, `ros_camera`, and `ros_imu` to the prefab
+* Meshes are read with the axes of ROS, where Z is up. Write a `.glb` file for a URDF file that way, not with Y up as glTF asks for
+* Kiln does not read `.dae` meshes. `assimp export part.dae part.glb -fglb2` converts them. `games/depot/tools/models.sh` does all of this for a UR10e
 
 ## Extensions
 

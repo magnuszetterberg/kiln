@@ -39,6 +39,7 @@ macOS is a secondary target. Results from macOS 26.6 on an Apple M1, with Apple 
 | `kiln run --film` | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
 | `scripts/package`: the archive for people who make games | passes on a bare Ubuntu 24.04 (GCC 13; llvmpipe) | passes (MSVC 14.44; Arc 140V) |
 | Sample games: showcase, rally, drone, brawler, momentum, and divide | passes (GCC 13, Clang 18; GTX 1080, UHD 770) | tests pass (MSVC 14.44), but not tried in a window |
+| Sample game for ROS 2: the depot, with its example nodes and RViz through `scripts/ros` | passes on ROS 2 Jazzy (GCC 13; GTX 1080, llvmpipe), also between two containers. Not tried between two computers | not planned on Windows |
 | Sample game: Blocks | passes (GCC 13, Clang 18) | tests pass (MSVC 14.44; Arc 140V), but not tried in a window |
 | Game window with keyboard and mouse buttons | passes on a virtual X11 display (GCC 13, Clang 18; llvmpipe) | opens and draws (MSVC 14.44; Arc 140V), but keys and mouse are not tried |
 | Game UI: layout, text, fonts, images, buttons, and selecting them with keys or a gamepad | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |

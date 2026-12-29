@@ -1,0 +1,25 @@
+{
+ "entities": {
+  "crate": {
+   "transform": {
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/crate.material.json"
+   },
+   "collider": {
+    "friction": 0.9
+   },
+   "rigid_body": {
+    "mass": 2,
+    "damping": 0.3,
+    "angular_damping": 0.6
+   }
+  }
+ }
+}

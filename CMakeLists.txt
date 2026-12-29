@@ -371,7 +371,7 @@ if(KILN_XVFB)
 endif()
 
 # The sample games are tested through the same command that agents use.
-foreach(game showcase blocks drone rally brawler momentum divide)
+foreach(game showcase blocks drone rally brawler momentum divide depot)
     add_test(NAME game_${game}
         COMMAND kiln_cli test --project ${CMAKE_CURRENT_SOURCE_DIR}/games/${game})
     set_tests_properties(game_${game} PROPERTIES TIMEOUT 120)
@@ -385,6 +385,9 @@ if(KILN_ENABLE_ROS2)
         add_test(NAME ros_launch COMMAND ${KILN_LAUNCH_TEST} ${CMAKE_CURRENT_SOURCE_DIR}/tests/ros/kiln_launch_test.py)
         set_tests_properties(ros_launch PROPERTIES TIMEOUT 300
             ENVIRONMENT "KILN_PROGRAM=$<TARGET_FILE:kiln_cli>;ROS_DOMAIN_ID=71;ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST")
+        add_test(NAME ros_depot COMMAND ${KILN_LAUNCH_TEST} ${CMAKE_CURRENT_SOURCE_DIR}/tests/ros/depot_launch_test.py)
+        set_tests_properties(ros_depot PROPERTIES TIMEOUT 300
+            ENVIRONMENT "KILN_PROGRAM=$<TARGET_FILE:kiln_cli>;ROS_DOMAIN_ID=73;ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST")
     endif()
     install(TARGETS kiln_cli kiln_player DESTINATION lib/${PROJECT_NAME})
     ament_package()

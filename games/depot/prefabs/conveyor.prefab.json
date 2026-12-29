@@ -1,0 +1,1243 @@
+{
+ "entities": {
+  "conveyor": {
+   "transform": {},
+   "script": {
+    "source": "scripts/conveyor.lua"
+   }
+  },
+  "bed": {
+   "transform": {
+    "position": [
+     0,
+     0.31999999999999995,
+     -3.375
+    ],
+    "scale": [
+     0.5,
+     0.6399999999999999,
+     3.25
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/steel.material.json"
+   },
+   "collider": {},
+   "parent": "conveyor"
+  },
+  "rail_left": {
+   "transform": {
+    "position": [
+     -0.29,
+     0.6799999999999999,
+     -3.375
+    ],
+    "scale": [
+     0.05,
+     0.16,
+     3.25
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/yellow.material.json"
+   },
+   "collider": {},
+   "parent": "conveyor"
+  },
+  "rail_right": {
+   "transform": {
+    "position": [
+     0.29,
+     0.6799999999999999,
+     -3.375
+    ],
+    "scale": [
+     0.05,
+     0.16,
+     3.25
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/yellow.material.json"
+   },
+   "collider": {},
+   "parent": "conveyor"
+  },
+  "stop": {
+   "transform": {
+    "position": [
+     0,
+     0.72,
+     -1.73
+    ],
+    "scale": [
+     0.63,
+     0.1,
+     0.04
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/yellow.material.json"
+   },
+   "collider": {},
+   "parent": "conveyor"
+  },
+  "surface": {
+   "transform": {
+    "position": [
+     0,
+     0.69,
+     -3.375
+    ],
+    "scale": [
+     0.5,
+     0.02,
+     3.25
+    ]
+   },
+   "collider": {
+    "friction": 0.3
+   },
+   "parent": "conveyor"
+  },
+  "roller_1": {
+   "transform": {
+    "position": [
+     0,
+     0.6649999999999999,
+     -4.93
+    ],
+    "scale": [
+     0.07,
+     0.52,
+     0.07
+    ],
+    "rotation": [
+     0,
+     0,
+     90
+    ]
+   },
+   "mesh": {
+    "source": "cylinder",
+    "material": "materials/aluminium.material.json"
+   },
+   "parent": "conveyor"
+  },
+  "mark_1": {
+   "transform": {
+    "position": [
+     0.2,
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     0.06,
+     1.04
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "parent": "roller_1"
+  },
+  "roller_2": {
+   "transform": {
+    "position": [
+     0,
+     0.6649999999999999,
+     -4.79875
+    ],
+    "scale": [
+     0.07,
+     0.52,
+     0.07
+    ],
+    "rotation": [
+     0,
+     0,
+     90
+    ]
+   },
+   "mesh": {
+    "source": "cylinder",
+    "material": "materials/aluminium.material.json"
+   },
+   "parent": "conveyor"
+  },
+  "mark_2": {
+   "transform": {
+    "position": [
+     0.2,
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     0.06,
+     1.04
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "parent": "roller_2"
+  },
+  "roller_3": {
+   "transform": {
+    "position": [
+     0,
+     0.6649999999999999,
+     -4.6674999999999995
+    ],
+    "scale": [
+     0.07,
+     0.52,
+     0.07
+    ],
+    "rotation": [
+     0,
+     0,
+     90
+    ]
+   },
+   "mesh": {
+    "source": "cylinder",
+    "material": "materials/aluminium.material.json"
+   },
+   "parent": "conveyor"
+  },
+  "mark_3": {
+   "transform": {
+    "position": [
+     0.2,
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     0.06,
+     1.04
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "parent": "roller_3"
+  },
+  "roller_4": {
+   "transform": {
+    "position": [
+     0,
+     0.6649999999999999,
+     -4.53625
+    ],
+    "scale": [
+     0.07,
+     0.52,
+     0.07
+    ],
+    "rotation": [
+     0,
+     0,
+     90
+    ]
+   },
+   "mesh": {
+    "source": "cylinder",
+    "material": "materials/aluminium.material.json"
+   },
+   "parent": "conveyor"
+  },
+  "mark_4": {
+   "transform": {
+    "position": [
+     0.2,
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     0.06,
+     1.04
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "parent": "roller_4"
+  },
+  "roller_5": {
+   "transform": {
+    "position": [
+     0,
+     0.6649999999999999,
+     -4.404999999999999
+    ],
+    "scale": [
+     0.07,
+     0.52,
+     0.07
+    ],
+    "rotation": [
+     0,
+     0,
+     90
+    ]
+   },
+   "mesh": {
+    "source": "cylinder",
+    "material": "materials/aluminium.material.json"
+   },
+   "parent": "conveyor"
+  },
+  "mark_5": {
+   "transform": {
+    "position": [
+     0.2,
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     0.06,
+     1.04
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "parent": "roller_5"
+  },
+  "roller_6": {
+   "transform": {
+    "position": [
+     0,
+     0.6649999999999999,
+     -4.27375
+    ],
+    "scale": [
+     0.07,
+     0.52,
+     0.07
+    ],
+    "rotation": [
+     0,
+     0,
+     90
+    ]
+   },
+   "mesh": {
+    "source": "cylinder",
+    "material": "materials/aluminium.material.json"
+   },
+   "parent": "conveyor"
+  },
+  "mark_6": {
+   "transform": {
+    "position": [
+     0.2,
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     0.06,
+     1.04
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "parent": "roller_6"
+  },
+  "roller_7": {
+   "transform": {
+    "position": [
+     0,
+     0.6649999999999999,
+     -4.1425
+    ],
+    "scale": [
+     0.07,
+     0.52,
+     0.07
+    ],
+    "rotation": [
+     0,
+     0,
+     90
+    ]
+   },
+   "mesh": {
+    "source": "cylinder",
+    "material": "materials/aluminium.material.json"
+   },
+   "parent": "conveyor"
+  },
+  "mark_7": {
+   "transform": {
+    "position": [
+     0.2,
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     0.06,
+     1.04
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "parent": "roller_7"
+  },
+  "roller_8": {
+   "transform": {
+    "position": [
+     0,
+     0.6649999999999999,
+     -4.0112499999999995
+    ],
+    "scale": [
+     0.07,
+     0.52,
+     0.07
+    ],
+    "rotation": [
+     0,
+     0,
+     90
+    ]
+   },
+   "mesh": {
+    "source": "cylinder",
+    "material": "materials/aluminium.material.json"
+   },
+   "parent": "conveyor"
+  },
+  "mark_8": {
+   "transform": {
+    "position": [
+     0.2,
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     0.06,
+     1.04
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "parent": "roller_8"
+  },
+  "roller_9": {
+   "transform": {
+    "position": [
+     0,
+     0.6649999999999999,
+     -3.88
+    ],
+    "scale": [
+     0.07,
+     0.52,
+     0.07
+    ],
+    "rotation": [
+     0,
+     0,
+     90
+    ]
+   },
+   "mesh": {
+    "source": "cylinder",
+    "material": "materials/aluminium.material.json"
+   },
+   "parent": "conveyor"
+  },
+  "mark_9": {
+   "transform": {
+    "position": [
+     0.2,
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     0.06,
+     1.04
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "parent": "roller_9"
+  },
+  "roller_10": {
+   "transform": {
+    "position": [
+     0,
+     0.6649999999999999,
+     -3.74875
+    ],
+    "scale": [
+     0.07,
+     0.52,
+     0.07
+    ],
+    "rotation": [
+     0,
+     0,
+     90
+    ]
+   },
+   "mesh": {
+    "source": "cylinder",
+    "material": "materials/aluminium.material.json"
+   },
+   "parent": "conveyor"
+  },
+  "mark_10": {
+   "transform": {
+    "position": [
+     0.2,
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     0.06,
+     1.04
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "parent": "roller_10"
+  },
+  "roller_11": {
+   "transform": {
+    "position": [
+     0,
+     0.6649999999999999,
+     -3.6174999999999997
+    ],
+    "scale": [
+     0.07,
+     0.52,
+     0.07
+    ],
+    "rotation": [
+     0,
+     0,
+     90
+    ]
+   },
+   "mesh": {
+    "source": "cylinder",
+    "material": "materials/aluminium.material.json"
+   },
+   "parent": "conveyor"
+  },
+  "mark_11": {
+   "transform": {
+    "position": [
+     0.2,
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     0.06,
+     1.04
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "parent": "roller_11"
+  },
+  "roller_12": {
+   "transform": {
+    "position": [
+     0,
+     0.6649999999999999,
+     -3.48625
+    ],
+    "scale": [
+     0.07,
+     0.52,
+     0.07
+    ],
+    "rotation": [
+     0,
+     0,
+     90
+    ]
+   },
+   "mesh": {
+    "source": "cylinder",
+    "material": "materials/aluminium.material.json"
+   },
+   "parent": "conveyor"
+  },
+  "mark_12": {
+   "transform": {
+    "position": [
+     0.2,
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     0.06,
+     1.04
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "parent": "roller_12"
+  },
+  "roller_13": {
+   "transform": {
+    "position": [
+     0,
+     0.6649999999999999,
+     -3.3549999999999995
+    ],
+    "scale": [
+     0.07,
+     0.52,
+     0.07
+    ],
+    "rotation": [
+     0,
+     0,
+     90
+    ]
+   },
+   "mesh": {
+    "source": "cylinder",
+    "material": "materials/aluminium.material.json"
+   },
+   "parent": "conveyor"
+  },
+  "mark_13": {
+   "transform": {
+    "position": [
+     0.2,
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     0.06,
+     1.04
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "parent": "roller_13"
+  },
+  "roller_14": {
+   "transform": {
+    "position": [
+     0,
+     0.6649999999999999,
+     -3.22375
+    ],
+    "scale": [
+     0.07,
+     0.52,
+     0.07
+    ],
+    "rotation": [
+     0,
+     0,
+     90
+    ]
+   },
+   "mesh": {
+    "source": "cylinder",
+    "material": "materials/aluminium.material.json"
+   },
+   "parent": "conveyor"
+  },
+  "mark_14": {
+   "transform": {
+    "position": [
+     0.2,
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     0.06,
+     1.04
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "parent": "roller_14"
+  },
+  "roller_15": {
+   "transform": {
+    "position": [
+     0,
+     0.6649999999999999,
+     -3.0924999999999994
+    ],
+    "scale": [
+     0.07,
+     0.52,
+     0.07
+    ],
+    "rotation": [
+     0,
+     0,
+     90
+    ]
+   },
+   "mesh": {
+    "source": "cylinder",
+    "material": "materials/aluminium.material.json"
+   },
+   "parent": "conveyor"
+  },
+  "mark_15": {
+   "transform": {
+    "position": [
+     0.2,
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     0.06,
+     1.04
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "parent": "roller_15"
+  },
+  "roller_16": {
+   "transform": {
+    "position": [
+     0,
+     0.6649999999999999,
+     -2.9612499999999997
+    ],
+    "scale": [
+     0.07,
+     0.52,
+     0.07
+    ],
+    "rotation": [
+     0,
+     0,
+     90
+    ]
+   },
+   "mesh": {
+    "source": "cylinder",
+    "material": "materials/aluminium.material.json"
+   },
+   "parent": "conveyor"
+  },
+  "mark_16": {
+   "transform": {
+    "position": [
+     0.2,
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     0.06,
+     1.04
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "parent": "roller_16"
+  },
+  "roller_17": {
+   "transform": {
+    "position": [
+     0,
+     0.6649999999999999,
+     -2.8299999999999996
+    ],
+    "scale": [
+     0.07,
+     0.52,
+     0.07
+    ],
+    "rotation": [
+     0,
+     0,
+     90
+    ]
+   },
+   "mesh": {
+    "source": "cylinder",
+    "material": "materials/aluminium.material.json"
+   },
+   "parent": "conveyor"
+  },
+  "mark_17": {
+   "transform": {
+    "position": [
+     0.2,
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     0.06,
+     1.04
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "parent": "roller_17"
+  },
+  "roller_18": {
+   "transform": {
+    "position": [
+     0,
+     0.6649999999999999,
+     -2.69875
+    ],
+    "scale": [
+     0.07,
+     0.52,
+     0.07
+    ],
+    "rotation": [
+     0,
+     0,
+     90
+    ]
+   },
+   "mesh": {
+    "source": "cylinder",
+    "material": "materials/aluminium.material.json"
+   },
+   "parent": "conveyor"
+  },
+  "mark_18": {
+   "transform": {
+    "position": [
+     0.2,
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     0.06,
+     1.04
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "parent": "roller_18"
+  },
+  "roller_19": {
+   "transform": {
+    "position": [
+     0,
+     0.6649999999999999,
+     -2.5675
+    ],
+    "scale": [
+     0.07,
+     0.52,
+     0.07
+    ],
+    "rotation": [
+     0,
+     0,
+     90
+    ]
+   },
+   "mesh": {
+    "source": "cylinder",
+    "material": "materials/aluminium.material.json"
+   },
+   "parent": "conveyor"
+  },
+  "mark_19": {
+   "transform": {
+    "position": [
+     0.2,
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     0.06,
+     1.04
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "parent": "roller_19"
+  },
+  "roller_20": {
+   "transform": {
+    "position": [
+     0,
+     0.6649999999999999,
+     -2.43625
+    ],
+    "scale": [
+     0.07,
+     0.52,
+     0.07
+    ],
+    "rotation": [
+     0,
+     0,
+     90
+    ]
+   },
+   "mesh": {
+    "source": "cylinder",
+    "material": "materials/aluminium.material.json"
+   },
+   "parent": "conveyor"
+  },
+  "mark_20": {
+   "transform": {
+    "position": [
+     0.2,
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     0.06,
+     1.04
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "parent": "roller_20"
+  },
+  "roller_21": {
+   "transform": {
+    "position": [
+     0,
+     0.6649999999999999,
+     -2.3049999999999997
+    ],
+    "scale": [
+     0.07,
+     0.52,
+     0.07
+    ],
+    "rotation": [
+     0,
+     0,
+     90
+    ]
+   },
+   "mesh": {
+    "source": "cylinder",
+    "material": "materials/aluminium.material.json"
+   },
+   "parent": "conveyor"
+  },
+  "mark_21": {
+   "transform": {
+    "position": [
+     0.2,
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     0.06,
+     1.04
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "parent": "roller_21"
+  },
+  "roller_22": {
+   "transform": {
+    "position": [
+     0,
+     0.6649999999999999,
+     -2.17375
+    ],
+    "scale": [
+     0.07,
+     0.52,
+     0.07
+    ],
+    "rotation": [
+     0,
+     0,
+     90
+    ]
+   },
+   "mesh": {
+    "source": "cylinder",
+    "material": "materials/aluminium.material.json"
+   },
+   "parent": "conveyor"
+  },
+  "mark_22": {
+   "transform": {
+    "position": [
+     0.2,
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     0.06,
+     1.04
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "parent": "roller_22"
+  },
+  "roller_23": {
+   "transform": {
+    "position": [
+     0,
+     0.6649999999999999,
+     -2.0425
+    ],
+    "scale": [
+     0.07,
+     0.52,
+     0.07
+    ],
+    "rotation": [
+     0,
+     0,
+     90
+    ]
+   },
+   "mesh": {
+    "source": "cylinder",
+    "material": "materials/aluminium.material.json"
+   },
+   "parent": "conveyor"
+  },
+  "mark_23": {
+   "transform": {
+    "position": [
+     0.2,
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     0.06,
+     1.04
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "parent": "roller_23"
+  },
+  "roller_24": {
+   "transform": {
+    "position": [
+     0,
+     0.6649999999999999,
+     -1.9112499999999994
+    ],
+    "scale": [
+     0.07,
+     0.52,
+     0.07
+    ],
+    "rotation": [
+     0,
+     0,
+     90
+    ]
+   },
+   "mesh": {
+    "source": "cylinder",
+    "material": "materials/aluminium.material.json"
+   },
+   "parent": "conveyor"
+  },
+  "mark_24": {
+   "transform": {
+    "position": [
+     0.2,
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     0.06,
+     1.04
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "parent": "roller_24"
+  },
+  "roller_25": {
+   "transform": {
+    "position": [
+     0,
+     0.6649999999999999,
+     -1.7799999999999998
+    ],
+    "scale": [
+     0.07,
+     0.52,
+     0.07
+    ],
+    "rotation": [
+     0,
+     0,
+     90
+    ]
+   },
+   "mesh": {
+    "source": "cylinder",
+    "material": "materials/aluminium.material.json"
+   },
+   "parent": "conveyor"
+  },
+  "mark_25": {
+   "transform": {
+    "position": [
+     0.2,
+     0,
+     0
+    ],
+    "scale": [
+     0.9,
+     0.06,
+     1.04
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "parent": "roller_25"
+  },
+  "house_top": {
+   "transform": {
+    "position": [
+     0,
+     1.3199999999999998,
+     -4.6
+    ],
+    "scale": [
+     0.9,
+     0.06,
+     0.8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "collider": {},
+   "parent": "conveyor"
+  },
+  "house_left": {
+   "transform": {
+    "position": [
+     -0.42,
+     1.0,
+     -4.6
+    ],
+    "scale": [
+     0.06,
+     0.6,
+     0.8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "collider": {},
+   "parent": "conveyor"
+  },
+  "house_right": {
+   "transform": {
+    "position": [
+     0.42,
+     1.0,
+     -4.6
+    ],
+    "scale": [
+     0.06,
+     0.6,
+     0.8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/dark.material.json"
+   },
+   "collider": {},
+   "parent": "conveyor"
+  }
+ }
+}

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Developer commands for Kiln: build, test, format, ci, package, performance. Same behavior on every platform."""
+"""Developer commands for Kiln: build, test, format, ci, package, performance, ros. Same behavior on every platform."""
 
 import argparse
 import json
@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / "build"
 IMAGE = "kiln-ci:local"
 ROS_IMAGE = "kiln-ros2:local"
+ROS_DESKTOP_IMAGE = "kiln-ros2-desktop:local"
 PACKAGE_IMAGE = "kiln-package:local"
 PACKAGE_BUILDS = {"linux": "linux-gcc", "windows": "windows-msvc", "macos": "macos-clang"}
 # Momentum is left out, because it is larger than all others together.
@@ -207,6 +208,59 @@ def ci_ros():
     code = build("linux-ros2", None, jobs, log, ["-DKILN_ENABLE_ROS2=ON"]) or test(
         "linux-ros2", log, ["-R", "^ros", "--no-tests=error"])
     return report("linux-ros2", code, log, time.monotonic() - start)
+
+
+def build_ros():
+    """Inside the container: Kiln with the ROS 2 module, as `scripts/ros` starts it."""
+    log = new_log("ros-build")
+    code = build("linux-ros2", None, None, log, ["-DKILN_ENABLE_ROS2=ON"])
+    return report("ros-build", code, log) if code else 0
+
+
+def ros(command):
+    """Runs a command in the ROS 2 container, with the screen, the GPU, and the network of this computer."""
+    if sys.platform != "linux":
+        print("ros: this needs Linux with Docker. Elsewhere, build Kiln with -DKILN_ENABLE_ROS2=ON in a shell with ROS 2 Jazzy",
+              file=sys.stderr)
+        return 1
+    if not command:
+        print("ros: name a command, such as `scripts/ros kiln run --ros --project games/depot`", file=sys.stderr)
+        return 1
+    if in_container(["build-ros"], ROS_IMAGE, "tools/ci/ros2.Dockerfile"):
+        return 1
+    if run(["docker", "build", "-q", "-t", ROS_DESKTOP_IMAGE, "-f", "tools/ci/ros2-desktop.Dockerfile",
+            "tools/ci"], os.devnull):
+        print("ros: cannot build the image; run `docker build -f tools/ci/ros2-desktop.Dockerfile tools/ci` to see why",
+              file=sys.stderr)
+        return 1
+    options = ["--rm", "-i", "--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp", "-e", "KILN_CONTAINER=1",
+               "-v", f"{ROOT}:/kiln",
+               # Nodes on other computers only find this one on its own network.
+               "--network", "host", "--ipc", "host"]
+    if sys.stdin.isatty():
+        options.append("-t")
+    for name in ("ROS_DOMAIN_ID", "ROS_AUTOMATIC_DISCOVERY_RANGE", "ROS_STATIC_PEERS", "RMW_IMPLEMENTATION",
+                 "KILN_TEST_DEVICE"):
+        if name in os.environ:
+            options += ["-e", name]
+    if os.environ.get("DISPLAY"):
+        options += ["-e", "DISPLAY", "-e", "XDG_SESSION_TYPE=x11", "-v", "/tmp/.X11-unix:/tmp/.X11-unix"]
+        authority = os.environ.get("XAUTHORITY")
+        if authority and os.path.isfile(authority):
+            options += ["-e", "XAUTHORITY=/tmp/.Xauthority", "-v", f"{authority}:/tmp/.Xauthority:ro"]
+    # The image only has a software Vulkan driver, which the other containers want. Use the GPU if Docker can.
+    runtimes = subprocess.run(["docker", "info", "--format", "{{json .Runtimes}}"], capture_output=True,
+                              text=True).stdout
+    software = "export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json; "
+    if "nvidia" in runtimes:
+        options += ["--gpus", "all", "-e", "NVIDIA_DRIVER_CAPABILITIES=all"]
+        software = "unset VK_DRIVER_FILES; "
+    elif os.path.isdir("/dev/dri"):
+        options += ["--device", "/dev/dri"]
+        software = "unset VK_DRIVER_FILES; "
+    inside = software + "source /opt/ros/jazzy/setup.bash; PATH=/kiln/build/linux-ros2:$PATH; exec \"$@\""
+    return subprocess.run(["docker", "run", *options, ROS_DESKTOP_IMAGE, "bash", "-c", inside, "ros", *command],
+                          cwd=ROOT).returncode
 
 
 def compilers():
@@ -441,13 +495,18 @@ PARTS = {
     "ci-checks": ci_checks,
     "ci-ros": ci_ros,
     "ci-benchmark": ci_benchmark,
+    "build-ros": build_ros,
 }
 
 
 def main():
+    # What follows `ros` belongs to the command in the container, also if it looks like an option of this script.
+    if sys.argv[1:2] == ["ros"]:
+        return ros(sys.argv[2:])
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", metavar="{build,test,format,ci,package,performance}",
-                        choices=["build", "test", "format", "ci", "package", "performance", *PARTS])
+    parser.add_argument("command", metavar="{build,test,format,ci,package,performance,ros}",
+                        choices=["build", "test", "format", "ci", "package", "performance", "ros", *PARTS],
+                        help="ros is followed by a command for the ROS 2 container")
     parser.add_argument("--update", action="store_true",
                         help="performance: keep the new numbers for this GPU instead of comparing")
     arguments = parser.parse_args()
