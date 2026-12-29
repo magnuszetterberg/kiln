@@ -197,12 +197,25 @@ std::from_chars_result decimal_from_chars(const char* first, const char* last, d
     return read_decimal(first, last, value, strtod_l);
 }
 #else
+namespace {
+
+// Visual C++ also changes the value when a number is too large or too small, so it gets a copy.
+template <typename Number>
+std::from_chars_result read_decimal(const char* first, const char* last, Number& value) {
+    Number number = value;
+    const std::from_chars_result result = std::from_chars(first, last, number);
+    if (result.ec == std::errc()) value = number;
+    return result;
+}
+
+}  // namespace
+
 std::from_chars_result decimal_from_chars(const char* first, const char* last, float& value) {
-    return std::from_chars(first, last, value);
+    return read_decimal(first, last, value);
 }
 
 std::from_chars_result decimal_from_chars(const char* first, const char* last, double& value) {
-    return std::from_chars(first, last, value);
+    return read_decimal(first, last, value);
 }
 #endif
 
