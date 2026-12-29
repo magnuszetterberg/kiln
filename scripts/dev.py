@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Developer commands for Kiln: build, test, format, ci, package. Same behavior on every platform."""
+"""Developer commands for Kiln: build, test, format, ci, package, performance. Same behavior on every platform."""
 
 import argparse
+import json
 import os
 import platform
 import re
@@ -25,6 +26,11 @@ PACKAGE_BUILDS = {"linux": "linux-gcc", "windows": "windows-msvc", "macos": "mac
 # Momentum is left out, because it is larger than all others together.
 PACKAGED_GAMES = ("blocks", "brawler", "drone", "rally", "showcase")
 MOLTEN_VK = "libMoltenVK.dylib"
+QUICK = ROOT / "benchmarks" / "quick"
+# A pass counts as slower or faster if it changed by more than this share, and by more than this many
+# milliseconds. Less than that is what two runs of the same program differ by.
+PERFORMANCE_SHARE = 0.1
+PERFORMANCE_MS = 0.1
 IN_CONTAINER = os.environ.get("KILN_CONTAINER") == "1"
 
 
@@ -62,6 +68,82 @@ def benchmark(name, log):
         if code == 0:
             break
     return code
+
+
+def measure(scene):
+    """The GPU time of a frame of a scene and of its render passes, as medians in milliseconds."""
+    program = BUILD / "local" / ("kiln.exe" if os.name == "nt" else "kiln")
+    command = [program, "benchmark", f"scenes/{scene}.scene.json", "--project", QUICK,
+               "--frames", "120", "--size", "1920x1080"]
+    if device := os.environ.get("KILN_TEST_DEVICE"):
+        command += ["--gpu", device]
+    done = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+    try:
+        result = json.loads(done.stdout)
+    except ValueError:
+        sys.exit(f"performance: cannot measure {scene}\n{done.stderr.strip()}")
+    times = {"frame": result["gpu"]["median"]}
+    for name, time in result["passes"].items():
+        # Passes that do nothing in a scene only add noise.
+        if time["gpu"]["median"] >= 0.05:
+            times[name] = time["gpu"]["median"]
+    return result["device"], times
+
+
+def changes(times, before):
+    """The parts of a scene that got slower, and those that got faster."""
+    slower, faster = [], []
+    for name in before | times:
+        # A pass that is missing on one side took next to nothing there.
+        old, new = before.get(name, 0.0), times.get(name, 0.0)
+        if abs(new - old) <= max(PERFORMANCE_MS, old * PERFORMANCE_SHARE):
+            continue
+        share = f" ({(new / old - 1) * 100:+.0f}%)" if old else ""
+        (slower if new > old else faster).append(f"{name} {old:.2f} -> {new:.2f} ms{share}")
+    return slower, faster
+
+
+def performance(update):
+    """Measures small scenes on this machine's GPU, and compares them with the numbers kept for it."""
+    scenes = sorted(file.name.removesuffix(".scene.json") for file in (QUICK / "scenes").glob("*.scene.json"))
+    device, first = measure(scenes[0])
+    name = re.sub(r"[^a-z0-9]+", "-", device.lower()).strip("-")
+    file = QUICK / "baselines" / f"{name}.json"
+    known = {} if update or not file.exists() else json.loads(file.read_text(encoding="utf-8"))["scenes"]
+    print(f"{device}, 1920x1080, GPU time of a frame in ms")
+    results, failed, added = {}, False, False
+    for scene in scenes:
+        times = first if scene == scenes[0] else measure(scene)[1]
+        before = known.get(scene)
+        if before is None:
+            results[scene] = times
+            added = True
+            print(f"  {scene:14}{times['frame']:8.2f}  new")
+            continue
+        # Another program may have used the GPU, so only what stays slow counts.
+        for _ in range(2):
+            if not changes(times, before)[0]:
+                break
+            again = measure(scene)[1]
+            times = {part: min(time, again.get(part, time)) for part, time in times.items()}
+        slower, faster = changes(times, before)
+        results[scene] = before
+        failed = failed or bool(slower)
+        print(f"  {scene:14}{times['frame']:8.2f}  was {before['frame']:.2f}")
+        for line in slower:
+            print(f"      SLOWER  {line}")
+        for line in faster:
+            print(f"      faster  {line}")
+    if added or not file.exists():
+        lines = ",\n".join(f"    {json.dumps(scene)}: {json.dumps(times)}" for scene, times in results.items())
+        file.parent.mkdir(exist_ok=True)
+        file.write_text(f'{{\n  "device": {json.dumps(device)},\n  "scenes": {{\n{lines}\n  }}\n}}\n',
+                        encoding="utf-8")
+        print(f"wrote {file.relative_to(ROOT)}")
+    if failed:
+        print("performance: something got slower. Make it faster, or run `scripts/performance --update` "
+              "if it has to cost this much, and say why in the commit", file=sys.stderr)
+    return int(failed)
 
 
 def sources():
@@ -360,9 +442,12 @@ PARTS = {
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", metavar="{build,test,format,ci,package}",
-                        choices=["build", "test", "format", "ci", "package", *PARTS])
-    command = parser.parse_args().command
+    parser.add_argument("command", metavar="{build,test,format,ci,package,performance}",
+                        choices=["build", "test", "format", "ci", "package", "performance", *PARTS])
+    parser.add_argument("--update", action="store_true",
+                        help="performance: keep the new numbers for this GPU instead of comparing")
+    arguments = parser.parse_args()
+    command = arguments.command
     if sys.platform == "darwin":
         # Homebrew does not tell the Vulkan loader where the library of the validation layers is.
         os.environ.setdefault("DYLD_FALLBACK_LIBRARY_PATH", "/opt/homebrew/lib:/usr/local/lib:/usr/lib")
@@ -376,6 +461,8 @@ def main():
         return PARTS[command]()
     if command == "format":
         return format_(check=False)
+    if command == "performance":
+        return build("local") or performance(arguments.update)
     return build("local") or (test("local") if command == "test" else 0)
 
 

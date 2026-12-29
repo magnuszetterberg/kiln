@@ -11,6 +11,7 @@ A 3D game engine operated by LLM agents through text files and one CLI. The full
 | `scripts/format` | Format all sources |
 | `scripts/package` | Make an archive in `build/package` for people who want to make games, and try it. On Linux, this needs Docker, for a bare Ubuntu 24.04. On Windows, it makes the archive for Windows, and on macOS a disk image |
 | `scripts/ci` | Format check, plus build and test with every compiler for this platform. Must pass before every commit |
+| `scripts/performance` | Build, then measure the small scenes in `benchmarks/quick` on this machine's GPU, and fail if a render pass got slower than the numbers kept for that GPU. Takes a minute. Run it after changing `src/kiln/render` |
 
 On Linux, `format` and `ci` run in the Ubuntu 24.04 container from `tools/ci` (needs Docker), with a software Vulkan driver. `ci` also builds the ROS 2 module and runs `tests/ros` in a second container with ROS 2 Jazzy. On Windows, run from an "x64 Native Tools Command Prompt for VS" with the Vulkan SDK, Ninja and clang-format 18 on the path. On macOS, install what `README.md` lists, and clang-format 18 with `pipx install clang-format==18.1.8`. CI logs are in `build/logs`.
 
@@ -59,5 +60,5 @@ Always use [Sculta](https://github.com/wrong-nebula/sculta) 0.5.1, never Blender
 ## Before every commit
 
 1. Review the diff for correctness, style, and leftovers
-2. Run `scripts/ci`
+2. Run `scripts/ci`, and `scripts/performance` if the change touches rendering
 3. Update the docs the change affects, including `docs/platform-status.md`

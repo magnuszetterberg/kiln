@@ -1,0 +1,13 @@
+{
+  "entities": {
+    "town": {"prefab": "prefabs/town.prefab.json"},
+    "sky": {"environment": {"color": [0.2, 0.25, 0.4], "intensity": 0.05}},
+    "fog": {"fog": {"color": [1, 0.95, 0.9], "density": 0.03, "shafts": 1}},
+    "spot_1": {"transform": {"position": [-3, 6.5, 11], "rotation": [-70, -30, 0]}, "light": {"type": "spot", "color": [1, 0.7, 0.4], "intensity": 900, "range": 14, "inner_angle": 14, "outer_angle": 26}},
+    "spot_2": {"transform": {"position": [3, 6.5, 11], "rotation": [-70, 30, 0]}, "light": {"type": "spot", "color": [0.5, 0.7, 1], "intensity": 900, "range": 14, "inner_angle": 14, "outer_angle": 26}},
+    "spot_3": {"transform": {"position": [-2, 6.8, 1], "rotation": [-80, 0, 0]}, "light": {"type": "spot", "color": [1, 0.9, 0.8], "intensity": 900, "range": 12, "inner_angle": 16, "outer_angle": 30}},
+    "spot_4": {"transform": {"position": [2, 6.8, -6], "rotation": [-80, 0, 0]}, "light": {"type": "spot", "color": [1, 0.5, 0.5], "intensity": 900, "range": 12, "inner_angle": 16, "outer_angle": 30}},
+    "bulb_1": {"transform": {"position": [0, 3, 7]}, "light": {"type": "point", "color": [1, 0.8, 0.6], "intensity": 120, "range": 9}},
+    "bulb_2": {"transform": {"position": [0, 4, -10]}, "light": {"type": "point", "color": [0.6, 1, 0.8], "intensity": 160, "range": 11}}
+  }
+}
