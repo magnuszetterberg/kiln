@@ -31,7 +31,8 @@ Result<int> run_program(const std::filesystem::path& program,
     std::wstring line;
     add_word(line, program.wstring());
     for (const std::string& argument : arguments) {
-        add_word(line, std::filesystem::u8path(argument).wstring());
+        const std::u8string text(argument.begin(), argument.end());
+        add_word(line, std::filesystem::path(text).wstring());
     }
     SECURITY_ATTRIBUTES inherited = {sizeof(inherited), nullptr, TRUE};
     const HANDLE file = CreateFileW(output.c_str(), GENERIC_WRITE, FILE_SHARE_READ, &inherited,
