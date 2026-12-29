@@ -30,6 +30,12 @@ constexpr float kWorthIt = 0.65f;
 // Pieces that have more of the surface than this many usual ones are always kept, like a trunk.
 constexpr float kLargePiece = 4.0f;
 
+// How much of what a piece gains in width counts as its error. For most pieces it is how far an
+// edge moves. A long piece that is much thinner than a pixel only tints what is behind it, and
+// wider it is seen by itself: a tuft with two wide blades in place of 28 thin ones shows as specks.
+constexpr float kGrowthCounts = 0.5f;
+constexpr float kThinGrowthCounts = 4.0f;
+
 // What is left of a piece is at least this thick, as a share of its width.
 constexpr float kThickness = 0.015f;
 // Pieces with more triangles do not get checked for that, as it takes too long.
@@ -395,6 +401,10 @@ struct Thinning {
     std::vector<float> area;      // of those
 };
 
+float growth_counts(const Piece& piece) {
+    return piece.is_long ? kThinGrowthCounts : kGrowthCounts;
+}
+
 Thinning thin_out(const std::vector<Piece>& pieces) {
     std::vector<float> areas;
     for (const Piece& piece : pieces) areas.push_back(piece.area);
@@ -436,7 +446,7 @@ Thinning thin_out(const std::vector<Piece>& pieces) {
                 // A thin piece changes little of the picture, wherever it goes.
                 worst = std::max(worst, std::min(gaps[i], std::sqrt(gaps[i] * piece.width)));
             } else {
-                worst = std::max(worst, 0.5f * piece.width * (wider - 1.0f));
+                worst = std::max(worst, growth_counts(piece) * piece.width * (wider - 1.0f));
             }
         }
         result.errors.push_back(worst);
@@ -580,9 +590,14 @@ void add_crowd_levels(Geometry& geometry) {
             const Piece& piece = pieces[thinning.order[i]];
             const float left = area_of(piece.vertices, simpler[i]);
             const float lost = left > 0.0f ? piece.area / left : 1.0f;
-            const float most = 1.0f + 2.0f * error / std::max(piece.width, 1e-9f);
-            add_piece(geometry, level, piece, simpler[i],
-                      all / thinning.area[count - 1] * std::clamp(lost, 1.0f, most));
+            // Wider for the pieces that are gone, and for what this one lost, as far as the error
+            // allows. A long piece must not gain more than that in all.
+            const float thinner = all / thinning.area[count - 1];
+            const float most = 1.0f + error / (growth_counts(piece) * std::max(piece.width, 1e-9f));
+            const float wider =
+                piece.is_long ? std::max(thinner, std::min(thinner * std::max(lost, 1.0f), most))
+                              : thinner * std::clamp(lost, 1.0f, most);
+            add_piece(geometry, level, piece, simpler[i], wider);
         }
         last = total;
         geometry.levels.push_back(std::move(level));
