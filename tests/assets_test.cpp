@@ -27,6 +27,7 @@
 #include "kiln/assets/texture_cache.h"
 #include "kiln/assets/texture_compression.h"
 #include "kiln/core/text.h"
+#include "kiln/platform/file_time.h"
 #include "kiln/render/image_io.h"
 #include "kiln/render/render_scene.h"
 #include "kiln/render/scene_queries.h"
@@ -154,6 +155,22 @@ TEST_CASE("damaged and unknown mesh files give errors") {
         ["KHR_draco_mesh_compression"]})")
               .find("KHR_draco") != std::string::npos);
     CHECK_FALSE(kiln::load_model(folder.path / "missing.glb").ok());
+}
+
+TEST_CASE("two quick changes of a file have different times") {
+    const TempFolder folder;
+    const fs::path file = folder.path / "a.txt";
+    REQUIRE_FALSE(kiln::write_file(file, "a"));
+    std::error_code error;
+    const auto first = kiln::file_time(file, error);
+    REQUIRE(!error);
+    CHECK(std::chrono::abs(first - fs::file_time_type::clock::now()) < std::chrono::minutes(1));
+    kiln::set_file_time(file, first + std::chrono::milliseconds(20), error);
+    REQUIRE(!error);
+    const auto moved = kiln::file_time(file, error) - first;
+    CHECK(std::chrono::abs(moved - std::chrono::milliseconds(20)) < std::chrono::milliseconds(1));
+    kiln::file_time(folder.path / "missing.txt", error);
+    CHECK(error);
 }
 
 TEST_CASE("the asset cache reloads changed files and survives broken ones") {

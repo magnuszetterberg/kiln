@@ -10,6 +10,7 @@
 
 #include "kiln/core/hash.h"
 #include "kiln/core/text.h"
+#include "kiln/platform/file_time.h"
 #include "kiln/platform/folders.h"
 
 namespace kiln {
@@ -59,7 +60,7 @@ std::optional<std::string> DiskCache::load(const Key& key) const {
     if (sum != sum_of(contents)) return std::nullopt;
     // Shows remove_oldest that it is still used.
     std::error_code ignored;
-    fs::last_write_time(path(key), fs::file_time_type::clock::now(), ignored);
+    set_file_time(path(key), fs::file_time_type::clock::now(), ignored);
     return contents;
 }
 
@@ -95,7 +96,7 @@ void DiskCache::remove_oldest() const {
         if (entry->path().extension() != suffix_) continue;
         std::error_code unknown;
         const uint64_t size = entry->file_size(unknown);
-        const fs::file_time_type time = entry->last_write_time(unknown);
+        const fs::file_time_type time = file_time(entry->path(), unknown);
         // Another game may have removed it.
         if (unknown) continue;
         files.push_back({time, size, entry->path()});

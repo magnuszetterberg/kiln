@@ -38,6 +38,17 @@ function(kiln_write_licenses output)
             message(WARNING "The license of MoltenVK is missing, so do not pass on exported games. Run `brew install molten-vk`")
         endif()
     endif()
+    # Its C library and threads are part of programs that it builds.
+    if(MINGW)
+        find_file(KILN_MINGW_LICENSE NAMES copyright COPYING.MinGW-w64-runtime.txt NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH
+            PATHS /usr/share/doc/mingw-w64-common /usr/share/licenses/mingw-w64-crt)
+        if(KILN_MINGW_LICENSE)
+            file(READ ${KILN_MINGW_LICENSE} content)
+            add_license("MinGW-w64" "${content}")
+        else()
+            message(WARNING "The license of MinGW-w64 is missing, so do not pass on these programs")
+        endif()
+    endif()
     # A few lines of tonemap.frag.
     add_license("AgX fit" "MIT License\n\nCopyright (c) 2024 Missing Deadlines (Benjamin Wrensch)\n
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n

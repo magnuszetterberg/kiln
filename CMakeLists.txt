@@ -37,6 +37,11 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     endif()
 endif()
 
+# Nobody has the libraries of MinGW, so programs and extensions bring what they need along.
+if(MINGW)
+    add_link_options(-static)
+endif()
+
 option(KILN_ENABLE_ROS2 "Build the ROS 2 module. Needs a sourced ROS 2 installation" OFF)
 
 add_subdirectory(third_party)
@@ -181,6 +186,7 @@ add_library(kiln STATIC
     src/kiln/render/texture_store.cpp
     src/kiln/render/hidden_culling.cpp
     src/kiln/render/image_io.cpp
+    src/kiln/platform/file_time.cpp
     src/kiln/platform/local_socket.cpp
     src/kiln/platform/window.cpp
     src/kiln/render/mesh_store.cpp
@@ -272,6 +278,10 @@ target_link_libraries(kiln_player PRIVATE kiln kiln_warnings)
 if(NOT MSVC AND NOT APPLE)
     target_link_options(kiln_player PRIVATE -static-libstdc++ -static-libgcc -s)
 endif()
+if(MINGW)
+    # For scripts/package, which has no tool on Linux that could take the debug information out later.
+    target_link_options(kiln_cli PRIVATE -s)
+endif()
 add_dependencies(kiln_cli kiln_player)
 if(MSVC)
     # A program says where its debug information is, which would name the folders of whoever built it.
@@ -348,10 +358,10 @@ endforeach()
 
 # The renderer tests take the longest, so they are split. The last part takes all that are left.
 # Parts are small, because CI runs those of two compilers at once on a slow software driver.
-foreach(part RANGE 1 34)
+foreach(part RANGE 1 39)
     math(EXPR first "(${part} - 1) * 4 + 1")
     math(EXPR last "${part} * 4")
-    if(part EQUAL 34)
+    if(part EQUAL 39)
         set(last 9999)
     endif()
     add_test(NAME renderer_${part}
@@ -362,7 +372,14 @@ endforeach()
 
 # Window tests need a display. On Linux they use a virtual one.
 find_program(KILN_XVFB xvfb-run)
-if(KILN_XVFB)
+if(CMAKE_CROSSCOMPILING_EMULATOR)
+    # All programs in Wine share the display of the first one, so scripts/ci starts ctest in one.
+    add_test(NAME window COMMAND kiln_tests --source-file=*window_test.cpp)
+    add_test(NAME window_game COMMAND kiln_cli run --frames 30
+        --project ${CMAKE_CURRENT_SOURCE_DIR}/games/blocks)
+    set_tests_properties(window window_game PROPERTIES TIMEOUT 120 RESOURCE_LOCK display
+        ENVIRONMENT "KILN_TEST_WINDOW=1;WAYLAND_DISPLAY=")
+elseif(KILN_XVFB)
     # Two servers that look for a free number at the same time can choose the same one, so other
     # build folders start looking elsewhere, and the tests of this one take turns. Each test has a
     # number of its own, because the server of the test before it may still be closing.
