@@ -1,0 +1,69 @@
+#version 460
+
+// Draws a tile of foam once, at the start. Bubbles gather in lines between holes, which get wider
+// while the foam gets old. Each texel has how much foam there must be before it is covered: thick
+// lines are first. All values are equally common, so the share that is covered is easy to know.
+
+const float kMiddle = 0.728;
+const float kWidth = 0.164;
+
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 384, r8) writeonly uniform image2D lace;
+
+vec2 random(ivec2 cell, int cells, uint seed) {
+    const uvec2 on_tile = uvec2((cell % cells + cells) % cells);
+    uint x = on_tile.x * 0x9e3779b1u ^ on_tile.y * 0x85ebca77u ^ seed * 0xc2b2ae3du;
+    x = (x ^ x >> 15) * 0x2c1b3c6du;
+    x = (x ^ x >> 12) * 0x297a2d39u;
+    x ^= x >> 15;
+    return vec2(x & 0xffffu, x >> 16) / 65535.0;
+}
+
+float smooth_noise(vec2 uv, int cells, uint seed) {
+    const vec2 place = uv * float(cells);
+    const ivec2 cell = ivec2(floor(place));
+    const vec2 at = smoothstep(0.0, 1.0, fract(place));
+    return mix(mix(random(cell, cells, seed).x, random(cell + ivec2(1, 0), cells, seed).x, at.x),
+               mix(random(cell + ivec2(0, 1), cells, seed).x,
+                   random(cell + ivec2(1, 1), cells, seed).x, at.x), at.y);
+}
+
+// 1 on the lines between holes, and 0 in the middle of them.
+float lines(vec2 uv, int cells, uint seed) {
+    const vec2 place = uv * float(cells);
+    const ivec2 cell = ivec2(floor(place));
+    float nearest = 9.0;
+    float second = 9.0;
+    for (int z = -1; z <= 1; ++z) {
+        for (int x = -1; x <= 1; ++x) {
+            const ivec2 other = cell + ivec2(x, z);
+            const float away = distance(place, vec2(other) + random(other, cells, seed));
+            second = min(second, max(away, nearest));
+            nearest = min(nearest, away);
+        }
+    }
+    return exp(-3.5 * (second - nearest));
+}
+
+float foam_at(vec2 uv) {
+    // Currents pull the lines around.
+    uv += 0.045 * (vec2(smooth_noise(uv, 5, 1), smooth_noise(uv, 5, 2)) - 0.5);
+    uv += 0.018 * (vec2(smooth_noise(uv, 17, 3), smooth_noise(uv, 17, 4)) - 0.5);
+    const float patches = 0.6 * smooth_noise(uv, 4, 5) + 0.4 * smooth_noise(uv, 11, 6);
+    const float bubbles = smooth_noise(uv, 151, 10);
+    const float found = 0.42 * lines(uv, 9, 7) + 0.3 * lines(uv, 23, 8) + 0.16 * lines(uv, 61, 9) +
+                        0.45 * patches + 0.12 * bubbles;
+    // The middle and width of its normal distribution, as measured.
+    return 1.0 / (1.0 + exp(-1.7 * (found - kMiddle) / kWidth));
+}
+
+void main() {
+    const ivec2 place = ivec2(gl_GlobalInvocationID.xy);
+    const ivec2 size = imageSize(lace);
+    if (any(greaterThanEqual(place, size))) return;
+    float sum = 0.0;
+    for (int i = 0; i < 16; ++i) {
+        sum += foam_at((vec2(place) + (vec2(i % 4, i / 4) + 0.5) / 4.0) / vec2(size));
+    }
+    imageStore(lace, place, vec4(sum / 16.0));
+}

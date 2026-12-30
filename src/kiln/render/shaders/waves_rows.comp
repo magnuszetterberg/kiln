@@ -1,0 +1,90 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#define WAVE_TILES
+#include "waves_fourier.glsl"
+
+// The first step of adding up waves: along X, for all waves that repeat equally often along Z.
+
+layout(local_size_x = 64) in;
+
+struct Cell {
+    float along;  // height times cosine and sine of the start
+    float across;
+    uint turns;
+};
+layout(set = 0, binding = 0, std430) readonly buffer Cells { Cell cells[]; };
+
+vec2 wave_at(Cell cell, uint time) {
+    // Whole turns drop out of the number, so this is as exact after days as at the start.
+    const float angle = -kPi * float(int(cell.turns * time)) / 2147483648.0;
+    return times(vec2(cell.along, cell.across), vec2(cos(angle), sin(angle)));
+}
+
+void main() {
+    const uint cell_z = gl_WorkGroupID.x;
+    const uint layer = gl_WorkGroupID.y;
+    const uint first = layer * kWaveCells;
+    // Only the largest waves leave foam behind. The second step does not read the others.
+    if (job.foam == 1 && !leaves_foam(tiles[layer])) return;
+    const float size_turn = 0.65 * float(layer % kWaveSizes);
+    const vec2 turn = vec2(cos(size_turn), sin(size_turn));
+    const float per_repeat = 2.0 * kPi / tiles[layer].width;
+    for (uint i = 0; i < 4; ++i) {
+        const uint place = gl_LocalInvocationIndex * 4 + i;
+        const uint number = reversed(place);
+        // The second half stands for waves in the other direction.
+        const int x = int(number) - (number >= kSize / 2 ? int(kSize) : 0);
+        const int z = int(cell_z) - kMostRepeats;
+        if (abs(x) > kMostRepeats || (x == 0 && z == 0)) {
+            line[0][place] = vec4(0.0);
+            line[1][place] = vec4(0.0);
+            continue;
+        }
+        const Cell here = cells[first + cell_z * kCellsInRow + uint(x + kMostRepeats)];
+        const Cell other = cells[first + (kCellsInRow - 1 - cell_z) * kCellsInRow +
+                                 uint(kMostRepeats - x)];
+        const vec2 repeats = vec2(x, z);
+        const float per_meter = length(repeats) * per_repeat;
+        const vec2 along = vec2(turn.x * repeats.x - turn.y * repeats.y,
+                                turn.y * repeats.x + turn.x * repeats.y) / length(repeats);
+        // The middle of the first texel is not at the edge of the tile.
+        const float middle = kPi * float(x) / float(kSize);
+        const vec2 shift = vec2(cos(middle), sin(middle));
+        if (job.foam == 1) {
+            // How much the surface is pushed together at eight moments. As below, two of them share
+            // a complex number.
+            for (uint pair = 0; pair < 4; ++pair) {
+                const uint time = job.now - 2 * pair * job.between;
+                const vec2 sooner = wave_at(here, time) + wave_at(other, time) * vec2(1, -1);
+                const vec2 later = wave_at(here, time - job.between) +
+                                   wave_at(other, time - job.between) * vec2(1, -1);
+                const vec2 both =
+                    times(0.5 * per_meter * (sooner + vec2(-later.y, later.x)), shift);
+                if (pair % 2 == 0) {
+                    line[pair / 2][place].xy = both;
+                } else {
+                    line[pair / 2][place].zw = both;
+                }
+            }
+            continue;
+        }
+        // Together with its opposite, a wave adds only real numbers. So two results fit into one
+        // complex number: the second one times i.
+        const vec2 wave = times(
+            0.5 * (wave_at(here, job.now) + wave_at(other, job.now) * vec2(1, -1)), shift);
+        const vec2 ahead = vec2(-wave.y, wave.x);
+        // Sideways along X, and height. Sideways along Z, and how much it curves.
+        line[0][place] = vec4(ahead * (along.x + 1.0),
+                              ahead * (along.y + per_meter * per_meter));
+        // Slopes, and how much sideways motion stretches the surface, both along X and Z.
+        line[1][place] = vec4(per_meter * (ahead * along.x - wave * along.y),
+                              -per_meter * (wave * along.x * along.x + ahead * along.y * along.y));
+    }
+    transform(gl_LocalInvocationIndex);
+    for (uint i = 0; i < 4; ++i) {
+        const uint x = gl_LocalInvocationIndex * 4 + i;
+        const uint place = row_place(layer, cell_z, x);
+        rows[place] = line[0][x];
+        rows[place + 1] = line[1][x];
+    }
+}

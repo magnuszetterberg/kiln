@@ -177,6 +177,8 @@ void main() {
     float lost = 0.0;
     // Gusts of wind make ripples stronger in some places. This also hides that they repeat.
     const float gusts = mix(0.45, 1.45, 0.6 * lumps(in_place * 0.09) + 0.4 * lumps(in_place * 0.31));
+    const float lifted =
+        smoothstep(-0.3, 1.5, in_height / max(waters[in_water].half_size.z, 1e-3));
     float broken = 0.0;
     for (uint size = 0; size < kWaveSizes; ++size) {
         const float layer = float(in_water * kWaveSizes + size);
@@ -198,10 +200,16 @@ void main() {
         if (size < 2) {
             const float part =
                 textureGrad(sampler2DArray(wave_foam, wave_sampler),
-                            vec3(uv, float(in_water * 2 + size)), uv_dx, uv_dy).r;
-            broken = 1.0 - (1.0 - broken) * (1.0 - part);
+                            vec3(uv, layer), uv_dx, uv_dy).r;
+            // Smaller waves break where larger ones lift them.
+            broken = max(broken, part * (size == 0 ? 1.0 : lifted));
         }
     }
+    // The tops of waves break where all sizes together push the surface together. Behind them, foam
+    // stays for a while.
+    const float limit = waters[in_water].breaking.x;
+    const float push = -(stretch.x + stretch.y) * waters[in_water].breaking.y;
+    broken = max(0.75 * broken, lifted * smoothstep(limit - 0.3, limit + 0.7, push));
     slope /= max(1.0 + waters[in_water].half_size.w * wave_freedom(waters[in_water], in_place) * stretch, vec2(0.3));
     vec3 normal = mat3(waters[in_water].place) * normalize(vec3(-slope.x, 1.0, -slope.y));
 
@@ -282,11 +290,14 @@ void main() {
         const vec3 left = exp(-way * water_extinction(waters[in_water]));
         const float deep = max(position.y - found.y, 0.0);
         const vec3 lit_floor = seen * mix(1.0, caustics(waters[in_water], in_water, found, deep), 0.7);
-        // Light also shines through the tops of waves toward the camera.
+        // Light also shines through the tops of waves toward the camera, most where their back faces
+        // the sun. It has lost less on the way than light from below.
         vec3 inside = lit.diffuse;
-        const float crest = clamp(in_height / (3.0 * waters[in_water].half_size.z + 0.02), 0.0, 1.0);
-        const float toward_sun = clamp(dot(-view, waters[in_water].sun.xyz), 0.0, 1.0);
-        inside += waters[in_water].light.rgb * 2.0 * crest * pow(toward_sun, 4.0);
+        const float crest = clamp(in_height / (2.5 * waters[in_water].half_size.z + 0.02), 0.0, 1.0);
+        const vec3 sun = waters[in_water].sun.xyz;
+        const float toward_sun = clamp(dot(-view, sun) * 0.6 + 0.4, 0.0, 1.0);
+        const float back = clamp(0.35 - 1.5 * dot(normal.xz, sun.xz), 0.0, 1.0);
+        inside += waters[in_water].light.rgb * 3.0 * crest * crest * back * toward_sun * toward_sun;
         // Nothing is reflected where the water ends at the shore.
         const float edge = smoothstep(0.0, 0.03, straight_way);
         result = mix(seen, lit_floor * left * (1.0 - lit.reflectance) +
@@ -295,13 +306,26 @@ void main() {
         const float shallow = position.y - straight.y;
         const float shore = clamp(1.0 - shallow / (0.12 + 2.5 * waters[in_water].half_size.z), 0.0, 1.0) *
                             clamp(5.0 * waters[in_water].half_size.z, 0.0, 1.0);
-        const float bubbles = 0.6 * lumps(in_place * 2.3) + 0.25 * lumps(in_place * 7.1) +
-                              0.15 * lumps(in_place * 23.0);
-        const float wanted = clamp(max(broken, shore * 0.8) * waters[in_water].past_place.w, 0.0, 1.0);
-        // Far away, only the average is visible.
-        const float covered = mix(smoothstep(1.0 - wanted, 1.35 - wanted, bubbles), wanted * 0.6,
-                                  smoothstep(0.1, 0.6, wide));
-        result = mix(result, 0.8 * lit.diffuse, covered * edge * 0.9);
+        const float patches = 0.65 + 0.7 * lumps(in_place * 0.7);
+        const float wanted = clamp(max(broken * patches, shore * shore * 0.7) * waters[in_water].past_place.w, 0.0, 1.0);
+        float covered = 0.0;
+        if (wanted > 0.0) {
+            // Holes that are too small to see far away give way to larger ones.
+            const float scale = log2(max(wide / 0.03, 1.0)) * 0.5;
+            const float near_size = 6.0 * exp2(2.0 * floor(scale));
+            const float lace =
+                mix(textureGrad(sampler2D(foam_lace, wave_sampler), in_place / near_size, dx / near_size, dy / near_size).r,
+                    textureGrad(sampler2D(foam_lace, wave_sampler), in_place / (4.0 * near_size),
+                                dx / (4.0 * near_size), dy / (4.0 * near_size)).r, fract(scale));
+            // Very far away, only the average is visible.
+            covered = mix(smoothstep(1.0 - wanted, 1.3 - wanted, lace), wanted * 0.7,
+                          smoothstep(0.5, 4.0, wide));
+            // Small bubbles under the surface make water bright around the foam.
+            const float under = wanted * wanted * (1.0 - covered);
+            const vec3 hue = color / max(max(color.r, color.g), max(color.b, 1e-3));
+            result = mix(result, lit.diffuse * (0.16 + 0.29 * hue), under * edge * 0.5);
+        }
+        result = mix(result, 0.85 * lit.diffuse, covered * edge * 0.95);
     }
     const vec4 fog = fog_toward(position);
     // What is seen through the water already has its fog.

@@ -1,45 +1,35 @@
 #version 460
 #extension GL_GOOGLE_include_directive : require
-#include "waves.glsl"
 
-// Finds where waves break: where the surface is pushed together. The foam stays behind for a while,
-// so this also looks at the past. Nothing is kept from the frame before, because a picture must not
-// depend on it.
+// The second step of finding where waves break: where the surface is pushed together. The foam
+// stays behind for a while, so this also looks at the past. Nothing is kept from the frame before,
+// because a picture must not depend on it.
 
-layout(local_size_x = 8, local_size_y = 8) in;
-layout(set = 0, binding = 384, r16f) writeonly uniform image2DArray foam;
+#define WAVE_TILES
+#include "waves_fourier.glsl"
 
-// In each water, for its two largest sizes: how much waves push together before they break.
-layout(set = 0, binding = 1, std430) readonly buffer Limits { vec4 limits[]; };
-
-const int kPast = 4;
-const float kSecondsBetween = 0.45;
+layout(local_size_x = 64) in;
+layout(set = 0, binding = 385, r16f) writeonly uniform image2DArray foam;
 
 void main() {
-    const ivec3 place = ivec3(gl_GlobalInvocationID);
-    const int size = imageSize(foam).x;
-    if (place.x >= size || place.y >= size) return;
-    const uint water = uint(place.z) / 2;
-    const uint wave_size = uint(place.z) % 2;
-    const vec4 limit = limits[water];
-    const float usual = wave_size == 0 ? limit.x : limit.y;
-    float found = 0.0;
-    if (usual > 0.0 && limit.z < 5.0) {
-        const uint first = job.first_wave + (water * kWaveSizes + wave_size) * kWavesPerSize;
-        for (int ago = 0; ago < kPast; ++ago) {
-            vec3 pushed = vec3(0.0);
-            for (uint i = 0; i < kWavesPerSize; ++i) {
-                const Wave wave = waves[first + i];
-                if (length(vec2(wave.count)) > 0.45 * float(size)) continue;
-                const float push = wave.height * wave.per_meter *
-                                   wave_at(wave, place.xy, size, float(ago) * kSecondsBetween).x;
-                pushed += push * vec3(wave.direction * wave.direction,
-                                      wave.direction.x * wave.direction.y);
-            }
-            const float amount = (pushed.x + pushed.y) / usual;
-            const float age = 1.0 - float(ago) / float(kPast);
-            found = max(found, age * smoothstep(limit.z, limit.z + 0.7, amount));
-        }
+    const uint x = gl_WorkGroupID.x;
+    const uint layer = gl_WorkGroupID.y;
+    const Tile tile = tiles[layer];
+    const bool leaves = leaves_foam(tile);
+    if (leaves) {
+        read_rows(gl_LocalInvocationIndex, layer, x);
+        transform(gl_LocalInvocationIndex);
     }
-    imageStore(foam, place, vec4(found));
+    for (uint i = 0; i < 4; ++i) {
+        const uint z = gl_LocalInvocationIndex * 4 + i;
+        float found = 0.0;
+        if (leaves) {
+            for (uint moment = 0; moment < 8; ++moment) {
+                const float push = line[moment / 4][z][moment % 4] / tile.usual_push;
+                const float left = exp(-0.25 * float(moment));
+                found = max(found, left * smoothstep(tile.limit, tile.limit + 0.7, push));
+            }
+        }
+        imageStore(foam, ivec3(x, z, layer), vec4(found));
+    }
 }

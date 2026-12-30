@@ -1,0 +1,21 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "waves_fourier.glsl"
+
+// The second step of adding up waves: along Z.
+
+layout(local_size_x = 64) in;
+layout(set = 0, binding = 385, rgba16f) writeonly uniform image2DArray offsets;
+layout(set = 0, binding = 386, rgba16f) writeonly uniform image2DArray slopes;
+
+void main() {
+    const uint x = gl_WorkGroupID.x;
+    const uint layer = gl_WorkGroupID.y;
+    read_rows(gl_LocalInvocationIndex, layer, x);
+    transform(gl_LocalInvocationIndex);
+    for (uint i = 0; i < 4; ++i) {
+        const uint z = gl_LocalInvocationIndex * 4 + i;
+        imageStore(offsets, ivec3(x, z, layer), line[0][z]);
+        imageStore(slopes, ivec3(x, z, layer), line[1][z]);
+    }
+}

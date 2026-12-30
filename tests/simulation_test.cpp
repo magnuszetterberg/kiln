@@ -1013,8 +1013,15 @@ TEST_CASE("wind makes waves as high as on a real sea") {
     CHECK(4.0f * sea.typical_height < 2.8f);
     // Slopes from photos of the glitter of the sun: 0.003 + 0.00512 * wind.
     float slopes = 0.0f;
-    for (const kiln::Wave& wave : sea.waves) {
-        slopes += 0.5f * wave.height * wave.height * wave.per_meter * wave.per_meter;
+    const kiln::WaveCell* cell = sea.cells.data();
+    for (const float tile : sea.tiles) {
+        for (int z = -kiln::kMostRepeats; z <= kiln::kMostRepeats; ++z) {
+            for (int x = -kiln::kMostRepeats; x <= kiln::kMostRepeats; ++x, ++cell) {
+                const float steepness = glm::length(cell->height) * glm::two_pi<float>() *
+                                        glm::length(glm::vec2(x, z)) / tile;
+                slopes += 0.5f * steepness * steepness;
+            }
+        }
     }
     CHECK(slopes == doctest::Approx(0.054).epsilon(0.3));
     water.fetch = 100.0f;
@@ -1028,6 +1035,37 @@ TEST_CASE("wind makes waves as high as on a real sea") {
           doctest::Approx((height(3.01f, 4) - height(2.99f, 4)) / 0.02f).epsilon(0.05));
     CHECK(-normal.z / normal.y ==
           doctest::Approx((height(3, 4.01f) - height(3, 3.99f)) / 0.02f).epsilon(0.05));
+}
+
+TEST_CASE("scripts and boats know the waves that matter") {
+    for (const auto& [wind, fetch] : {std::pair{20.0f, 3e5f}, {17.0f, 4e4f}, {6.0f, 200.0f}}) {
+        CAPTURE(wind);
+        kiln::Water water;
+        water.wind = wind;
+        water.fetch = fetch;
+        const kiln::WaveSet set = kiln::make_waves(water);
+        size_t count = 0;
+        double all = 0.0;
+        for (const kiln::WaveCell& cell : set.cells) {
+            if (cell.height != glm::vec2(0.0f)) ++count;
+            all += static_cast<double>(glm::dot(cell.height, cell.height));
+        }
+        CHECK(count > 5000);
+        double known = 0.0;
+        for (const kiln::Wave& wave : set.large) {
+            known += static_cast<double>(wave.height) * static_cast<double>(wave.height);
+        }
+        CHECK(set.large.size() < 150);
+        // Heights are square roots of this, so the rest moves the surface by a tenth of the usual.
+        CHECK(known > 0.98 * all);
+        // They start again without a jump.
+        const auto height = [&](double time) {
+            return kiln::waves_at(water, set, {3, 4}, time).height;
+        };
+        CHECK(height(kiln::kWavePeriod + 1.5) == doctest::Approx(height(1.5)).epsilon(1e-4));
+        CHECK(std::abs(height(kiln::kWavePeriod + 1e-4) - height(kiln::kWavePeriod - 1e-4)) <
+              0.01f * set.typical_height);
+    }
 }
 
 TEST_CASE("light things float, and scripts know how high the water is") {

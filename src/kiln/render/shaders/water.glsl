@@ -12,6 +12,8 @@ struct Water {
     vec4 past_place;      // how the middle moved since the last picture. w: foam
     vec4 light;           // from lamps that reach everything, onto the surface
     vec4 sun;             // toward the brightest of them
+    vec4 breaking;        // how many times the usual amount waves push together to break, 1 divided by
+                          // that amount, and the share of the sea where they do
     vec4 variance[kVarianceLevels];  // of the slopes of waves that a level of the images has lost,
                                      // for each size
 };
@@ -21,6 +23,7 @@ layout(set = 0, binding = 32) uniform texture2DArray wave_offsets;
 layout(set = 0, binding = 33) uniform texture2DArray wave_slopes;
 layout(set = 0, binding = 34) uniform texture2DArray wave_foam;
 layout(set = 0, binding = 35) uniform texture2DArray past_offsets;
+layout(set = 0, binding = 36) uniform texture2D foam_lace;
 layout(set = 0, binding = 131) uniform sampler wave_sampler;
 
 // The coordinates of a place on the tile of a size.

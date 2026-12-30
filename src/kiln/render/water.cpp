@@ -10,20 +10,21 @@ namespace {
 constexpr uint32_t kMaxWaters = 4;  // the ones after that are not drawn
 constexpr uint32_t kImageSize = 256;
 constexpr uint32_t kImageLevels = 9;
-constexpr uint32_t kFoamSize = 128;
-constexpr uint32_t kFoamLevels = 8;
+constexpr uint32_t kLaceSize = 512;
+constexpr uint32_t kLaceLevels = 10;
+// Foam stays behind waves of this many sizes. Smaller ones only have it on their tops.
+constexpr uint32_t kFoamTrails = 2;
+constexpr double kFoamSeconds = 0.4;  // between the moments at which foam is looked for
 // The grid. Must match water.vert.
 constexpr uint32_t kParts = 16;
 constexpr uint32_t kPartLines = 33;
 
-// Must match the structs in waves.glsl and water.glsl.
-struct GpuWave {
-    glm::ivec2 count;
-    glm::vec2 direction;
-    float height;
-    float per_meter;
-    float per_second;
-    float now;
+// Must match the structs in waves_rows.comp and water.glsl.
+struct GpuTile {
+    float width;
+    float usual_push;
+    float limit;
+    float unused;
 };
 struct GpuWater {
     glm::mat4 place;
@@ -34,12 +35,14 @@ struct GpuWater {
     glm::vec4 past_place;
     glm::vec4 light;
     glm::vec4 sun;
+    glm::vec4 breaking;
     std::array<glm::vec4, kImageLevels> variance;
 };
 struct WaveJob {
-    uint32_t first_wave;
-    uint32_t waters;
-    glm::uvec2 unused;
+    uint32_t now;
+    uint32_t between;
+    uint32_t foam;
+    uint32_t unused;
 };
 struct InsideJob {
     uint32_t water;
@@ -74,16 +77,27 @@ nvrhi::TextureHandle make_wave_images(nvrhi::IDevice* device, const char* name,
     return create_texture(device, desc);
 }
 
-// What is left of a wave in an image where it repeats this often per texel. Must match waves.comp.
-float share_left(float repeats) {
-    const float t = std::clamp((repeats - 0.2f) / 0.3f, 0.0f, 1.0f);
-    return 1.0f - t * t * (3.0f - 2.0f * t);
+// What is left of a wave in a level of an image where it repeats this often along a side. Each
+// texel has the average of those of the first level that it covers.
+float share_left(int repeats, uint32_t level) {
+    const float texel = glm::pi<float>() * static_cast<float>(repeats) / kImageSize;
+    const float covered = static_cast<float>(1u << level);
+    return repeats == 0 ? 1.0f : std::sin(texel * covered) / (std::sin(texel) * covered);
 }
 
-// How many times the usual amount waves must push together to break, so that foam covers as much of
-// the sea as wind of this speed does (Monahan and O'Muircheartaigh 1980).
-float breaking_limit(float wind, float foam) {
-    const float covered = std::clamp(3.84e-6f * std::pow(wind, 3.41f) * foam, 1e-9f, 0.4f);
+// A time as a share of the time after which waves repeat. Going past the end starts again.
+uint32_t wave_time(double time) {
+    const double part = time / kWavePeriod - std::floor(time / kWavePeriod);
+    return static_cast<uint32_t>(static_cast<uint64_t>(part * 4294967296.0));
+}
+
+// The share of the sea that has foam with wind of this speed (Monahan and O'Muircheartaigh 1980).
+float foam_cover(const Water& water) {
+    return std::clamp(3.84e-6f * std::pow(water.wind, 3.41f) * water.foam, 1e-9f, 0.4f);
+}
+
+// How many times the usual amount waves must push together to break, so that this much does.
+float breaking_limit(float covered) {
     // Where the tail of a normal distribution has this size (Hastings 1955).
     const float t = std::sqrt(-2.0f * std::log(covered));
     return t - (2.30753f + 0.27061f * t) / (1.0f + 0.99229f * t + 0.04481f * t * t);
@@ -118,14 +132,23 @@ WaterPass::WaterPass(nvrhi::IDevice* device, nvrhi::ITexture* picture, nvrhi::IT
       shadow_tiles_(device, depth->getDesc().width, depth->getDesc().height,
                     ShadowTiles::Surface::kWater) {
     using Item = nvrhi::BindingLayoutItem;
-    add_waves_ =
-        ComputePass(device, shaders::waves_comp(),
-                    {Item::PushConstants(0, sizeof(WaveJob)), Item::StructuredBuffer_SRV(0),
-                     Item::Texture_UAV(0), Item::Texture_UAV(1)});
+    add_rows_ = ComputePass(device, shaders::waves_rows_comp(),
+                            {Item::PushConstants(0, sizeof(WaveJob)), Item::StructuredBuffer_SRV(0),
+                             Item::StructuredBuffer_SRV(1), Item::StructuredBuffer_UAV(0)});
+    add_columns_ =
+        ComputePass(device, shaders::waves_columns_comp(),
+                    {Item::PushConstants(0, sizeof(WaveJob)), Item::StructuredBuffer_UAV(0),
+                     Item::Texture_UAV(1), Item::Texture_UAV(2)});
     find_foam_ =
         ComputePass(device, shaders::waves_foam_comp(),
-                    {Item::PushConstants(0, sizeof(WaveJob)), Item::StructuredBuffer_SRV(0),
-                     Item::StructuredBuffer_SRV(1), Item::Texture_UAV(0)});
+                    {Item::PushConstants(0, sizeof(WaveJob)), Item::StructuredBuffer_SRV(1),
+                     Item::StructuredBuffer_UAV(0), Item::Texture_UAV(1)});
+    shrink_ = ComputePass(device, shaders::waves_shrink_comp(),
+                          {Item::Texture_SRV(0), Item::Texture_SRV(1), Item::Texture_SRV(2),
+                           Item::Texture_UAV(0), Item::Texture_UAV(1), Item::Texture_UAV(2)});
+    draw_lace_ = ComputePass(device, shaders::foam_lace_comp(), {Item::Texture_UAV(0)});
+    lace_ = make_storage_texture(device, "foam lace", nvrhi::Format::R8_UNORM, kLaceSize, kLaceSize,
+                                 kLaceLevels);
     const auto make_shader = [&](const ShaderCode& code, nvrhi::ShaderType type) {
         nvrhi::ShaderDesc desc;
         desc.shaderType = type;
@@ -140,7 +163,7 @@ WaterPass::WaterPass(nvrhi::IDevice* device, nvrhi::ITexture* picture, nvrhi::IT
     for (const uint32_t slot : {15u, 16u, 30u, 31u}) {
         layout.bindings.push_back(Item::StructuredBuffer_SRV(slot));
     }
-    for (const uint32_t slot : {17u, 20u, 21u, 22u, 23u, 24u, 29u, 32u, 33u, 34u, 35u}) {
+    for (const uint32_t slot : {17u, 20u, 21u, 22u, 23u, 24u, 29u, 32u, 33u, 34u, 35u, 36u}) {
         layout.bindings.push_back(Item::Texture_SRV(slot));
     }
     for (uint32_t slot = 1; slot <= 3; ++slot) layout.bindings.push_back(Item::Sampler(slot));
@@ -197,8 +220,9 @@ WaterPass::WaterPass(nvrhi::IDevice* device, nvrhi::ITexture* picture, nvrhi::IT
 }
 
 bool WaterPass::ready() const {
-    return add_waves_.ready() && find_foam_.ready() && shadow_tiles_.ready() && depth_pipeline_ &&
-           surface_pipeline_ && inside_pipelines_[0] && inside_pipelines_[1];
+    return add_rows_.ready() && add_columns_.ready() && find_foam_.ready() && shrink_.ready() &&
+           draw_lace_.ready() && shadow_tiles_.ready() && depth_pipeline_ && surface_pipeline_ &&
+           inside_pipelines_[0] && inside_pipelines_[1];
 }
 
 void WaterPass::make_images(uint32_t waters) {
@@ -210,12 +234,20 @@ void WaterPass::make_images(uint32_t waters) {
     }
     slopes_ = make_wave_images(device_, "wave slopes", nvrhi::Format::RGBA16_FLOAT, kImageSize,
                                kImageLevels, layers);
-    foam_ = make_wave_images(device_, "wave foam", nvrhi::Format::R16_FLOAT, kFoamSize, kFoamLevels,
-                             waters * 2);
-    if (!waves_) {
-        waves_ =
-            make_list(device_, "waves", sizeof(GpuWave), kMaxWaters * kWaveSizes * kWavesPerSize);
-        limits_ = make_list(device_, "wave limits", sizeof(glm::vec4), kMaxWaters);
+    foam_ = make_wave_images(device_, "wave foam", nvrhi::Format::R16_FLOAT, kImageSize,
+                             kImageLevels, layers);
+    nvrhi::BufferDesc rows;
+    rows.debugName = "wave rows";
+    rows.structStride = sizeof(glm::vec4);
+    rows.byteSize = size_t{layers} * kCellsInRow * kImageSize * 2 * sizeof(glm::vec4);
+    rows.canHaveUAVs = true;
+    rows.initialState = nvrhi::ResourceStates::UnorderedAccess;
+    rows.keepInitialState = true;
+    rows_ = create_buffer(device_, rows);
+    if (!cells_) {
+        cells_ =
+            make_list(device_, "waves", sizeof(WaveCell), kMaxWaters * kWaveSizes * kWaveCells);
+        tiles_ = make_list(device_, "wave tiles", sizeof(GpuTile), kMaxWaters * kWaveSizes);
         waters_ = make_list(device_, "waters", sizeof(GpuWater), kMaxWaters);
         parts_ = make_list(device_, "water parts", sizeof(uint32_t), kMaxWaters * kParts * kParts);
         nvrhi::BufferDesc desc;
@@ -232,25 +264,36 @@ void WaterPass::make_images(uint32_t waters) {
         solid_depth_ = create_texture(device_, solid);
     }
     using Item = nvrhi::BindingSetItem;
-    const auto level_of = [](uint32_t slot, nvrhi::ITexture* images, uint32_t level) {
-        return Item::Texture_UAV(
-            slot, images, nvrhi::Format::UNKNOWN,
-            nvrhi::TextureSubresourceSet(level, 1, 0, nvrhi::TextureSubresourceSet::AllArraySlices),
-            nvrhi::TextureDimension::Texture2DArray);
+    const auto level_at = [](uint32_t level) {
+        return nvrhi::TextureSubresourceSet(level, 1, 0,
+                                            nvrhi::TextureSubresourceSet::AllArraySlices);
     };
+    const auto to = [&](uint32_t slot, nvrhi::ITexture* images, uint32_t level) {
+        return Item::Texture_UAV(slot, images, nvrhi::Format::UNKNOWN, level_at(level),
+                                 nvrhi::TextureDimension::Texture2DArray);
+    };
+    const auto from = [&](uint32_t slot, nvrhi::ITexture* images, uint32_t level) {
+        return Item::Texture_SRV(slot, images, nvrhi::Format::UNKNOWN, level_at(level),
+                                 nvrhi::TextureDimension::Texture2DArray);
+    };
+    row_bindings_ = add_rows_.bind(
+        {Item::PushConstants(0, sizeof(WaveJob)), Item::StructuredBuffer_SRV(0, cells_),
+         Item::StructuredBuffer_SRV(1, tiles_), Item::StructuredBuffer_UAV(0, rows_)});
+    foam_bindings_ = find_foam_.bind({Item::PushConstants(0, sizeof(WaveJob)),
+                                      Item::StructuredBuffer_SRV(1, tiles_),
+                                      Item::StructuredBuffer_UAV(0, rows_), to(1, foam_, 0)});
     for (size_t turn = 0; turn < offsets_.size(); ++turn) {
-        wave_bindings_[turn].clear();
-        for (uint32_t level = 0; level < kImageLevels; ++level) {
-            wave_bindings_[turn].push_back(add_waves_.bind(
-                {Item::PushConstants(0, sizeof(WaveJob)), Item::StructuredBuffer_SRV(0, waves_),
-                 level_of(0, offsets_[turn], level), level_of(1, slopes_, level)}));
+        nvrhi::ITexture* offsets = offsets_[turn];
+        column_bindings_[turn] = add_columns_.bind({Item::PushConstants(0, sizeof(WaveJob)),
+                                                    Item::StructuredBuffer_UAV(0, rows_),
+                                                    to(1, offsets, 0), to(2, slopes_, 0)});
+        shrink_bindings_[turn].clear();
+        for (uint32_t level = 1; level < kImageLevels; ++level) {
+            shrink_bindings_[turn].push_back(
+                shrink_.bind({from(0, offsets, level - 1), from(1, slopes_, level - 1),
+                              from(2, foam_, level - 1), to(0, offsets, level),
+                              to(1, slopes_, level), to(2, foam_, level)}));
         }
-    }
-    foam_bindings_.clear();
-    for (uint32_t level = 0; level < kFoamLevels; ++level) {
-        foam_bindings_.push_back(find_foam_.bind(
-            {Item::PushConstants(0, sizeof(WaveJob)), Item::StructuredBuffer_SRV(0, waves_),
-             Item::StructuredBuffer_SRV(1, limits_), level_of(0, foam_, level)}));
     }
 }
 
@@ -291,8 +334,8 @@ bool WaterPass::update(nvrhi::ICommandList* commands, const RenderScene& scene, 
     known_.resize(count_);
     std::vector<uint32_t> parts;
     std::vector<GpuWater> gpu_waters;
-    std::vector<GpuWave> gpu_waves;
-    std::vector<glm::vec4> limits;
+    std::vector<GpuTile> gpu_tiles;
+    time_ = scene.time;
     glm::vec3 sunlight(0.0f);
     glm::vec4 sun(0.0f, 1.0f, 0.0f, 0.0f);
     for (const RenderScene::LightSource& source : scene.lights) {
@@ -308,32 +351,41 @@ bool WaterPass::update(nvrhi::ICommandList* commands, const RenderScene& scene, 
         if (known.variance.empty() || !(known.water == water)) {
             known.water = water;
             known.waves = make_waves(water);
+            known.uploaded = false;
             known.variance.assign(kImageLevels, glm::vec4(0.0f));
             known.usual_push = {};
-            for (uint32_t w = 0; w < known.waves.waves.size(); ++w) {
-                const Wave& wave = known.waves.waves[w];
-                const uint32_t size = w / kWavesPerSize;
-                const float steep = wave.height * wave.per_meter;
-                const float variance = 0.5f * steep * steep;
-                if (size < known.usual_push.size()) known.usual_push[size] += variance;
-                const float repeats = glm::length(glm::vec2(wave.count));
-                for (uint32_t level = 0; level < kImageLevels; ++level) {
-                    const float left =
-                        share_left(repeats / static_cast<float>(kImageSize >> level));
-                    known.variance[level][static_cast<int>(size)] +=
-                        variance * (1.0f - left * left);
+            std::array<std::array<float, kMostRepeats + 1>, kImageLevels> left{};
+            for (uint32_t level = 0; level < kImageLevels; ++level) {
+                for (int repeats = 0; repeats <= kMostRepeats; ++repeats) {
+                    left[level][static_cast<size_t>(repeats)] = share_left(repeats, level);
+                }
+            }
+            const WaveCell* cell = known.waves.cells.data();
+            for (uint32_t size = 0; size < kWaveSizes; ++size) {
+                const float per_repeat = glm::two_pi<float>() / known.waves.tiles[size];
+                for (int z = -kMostRepeats; z <= kMostRepeats; ++z) {
+                    for (int x = -kMostRepeats; x <= kMostRepeats; ++x, ++cell) {
+                        const float per_meter = per_repeat * glm::length(glm::vec2(x, z));
+                        const float variance =
+                            0.5f * glm::dot(cell->height, cell->height) * per_meter * per_meter;
+                        if (variance == 0.0f) continue;
+                        known.usual_push[size] += variance;
+                        for (uint32_t level = 1; level < kImageLevels; ++level) {
+                            const float share = left[level][static_cast<size_t>(std::abs(x))] *
+                                                left[level][static_cast<size_t>(std::abs(z))];
+                            known.variance[level][static_cast<int>(size)] +=
+                                variance * (1.0f - share * share);
+                        }
+                    }
                 }
             }
             for (float& push : known.usual_push) push = std::sqrt(push);
         }
-        for (const Wave& wave : known.waves.waves) {
-            const double turned =
-                std::fmod(static_cast<double>(wave.per_second) * scene.time, glm::two_pi<double>());
-            gpu_waves.push_back({wave.count, wave.direction, wave.height, wave.per_meter,
-                                 wave.per_second, wave.start - static_cast<float>(turned)});
+        for (uint32_t size = 0; size < kWaveSizes; ++size) {
+            gpu_tiles.push_back({known.waves.tiles[size],
+                                 size < kFoamTrails ? known.usual_push[size] : 0.0f,
+                                 breaking_limit(foam_cover(water)), 0.0f});
         }
-        limits.push_back({known.usual_push[0], known.usual_push[1],
-                          breaking_limit(water.wind, water.foam), 0.0f});
 
         const glm::vec2 half = 0.5f * glm::vec2(water.width, water.length);
         const glm::vec3 camera(glm::inverse(place) * scene.camera_world[3]);
@@ -364,6 +416,11 @@ bool WaterPass::update(nvrhi::ICommandList* commands, const RenderScene& scene, 
         known.position = position;
         gpu.light = glm::vec4(sunlight, 0.0f);
         gpu.sun = sun;
+        float push = 0.0f;
+        for (const float usual : known.usual_push) push += usual * usual;
+        const float covered = foam_cover(water);
+        gpu.breaking = {breaking_limit(covered), 1.0f / std::max(std::sqrt(push), 1e-4f), covered,
+                        0.0f};
         std::copy(known.variance.begin(), known.variance.end(), gpu.variance.begin());
         gpu_waters.push_back(gpu);
     }
@@ -395,8 +452,13 @@ bool WaterPass::update(nvrhi::ICommandList* commands, const RenderScene& scene, 
         if (values.empty()) return;
         commands->writeBuffer(buffer, values.data(), values.size() * sizeof(values[0]));
     };
-    write(waves_, gpu_waves);
-    write(limits_, limits);
+    for (uint32_t i = 0; i < count_; ++i) {
+        const std::vector<WaveCell>& cells = known_[i].waves.cells;
+        const size_t size = cells.size() * sizeof(WaveCell);
+        if (!known_[i].uploaded) commands->writeBuffer(cells_, cells.data(), size, i * size);
+        known_[i].uploaded = true;
+    }
+    write(tiles_, gpu_tiles);
     write(waters_, gpu_waters);
     write(parts_, parts);
     turn_ = 1 - turn_;
@@ -437,6 +499,7 @@ void WaterPass::bind(const ProbeField& probes, const ProbeField::Resources& arou
                          Item::Texture_SRV(33, slopes_),
                          Item::Texture_SRV(34, foam_),
                          Item::Texture_SRV(35, offsets_[1 - turn]),
+                         Item::Texture_SRV(36, lace_),
                          Item::Sampler(1, around.shadow_sampler),
                          Item::Sampler(2, around.sky_sampler),
                          Item::Sampler(3, sampler_)};
@@ -453,19 +516,29 @@ void WaterPass::bind(const ProbeField& probes, const ProbeField::Resources& arou
 
 void WaterPass::render(nvrhi::ICommandList* commands, const nvrhi::Rect& area) {
     if (!shown()) return;
-    const WaveJob job{0, count_, {}};
+    if (!lace_drawn_) {
+        for (uint32_t level = 0; level < kLaceLevels; ++level) {
+            const nvrhi::TextureSubresourceSet part(level, 1, 0, 1);
+            const nvrhi::BindingSetHandle bindings = draw_lace_.bind(
+                {nvrhi::BindingSetItem::Texture_UAV(0, lace_, nvrhi::Format::UNKNOWN, part)});
+            draw_lace_.run(commands, bindings, kLaceSize >> level, kLaceSize >> level);
+        }
+        lace_drawn_ = true;
+    }
+    const uint32_t layers = count_ * kWaveSizes;
+    WaveJob job{wave_time(time_), wave_time(kFoamSeconds), 1, 0};
+    add_rows_.run_grid(commands, row_bindings_, kCellsInRow, layers, job);
+    find_foam_.run_grid(commands, foam_bindings_, kImageSize, layers, job);
+    job.foam = 0;
+    add_rows_.run_grid(commands, row_bindings_, kCellsInRow, layers, job);
     // Without a picture before this one, the waves were where they are.
     for (const uint32_t turn : {1 - turn_, turn_}) {
         if (turn != turn_ && has_past_) continue;
-        for (uint32_t level = 0; level < kImageLevels; ++level) {
+        add_columns_.run_grid(commands, column_bindings_[turn], kImageSize, layers, job);
+        for (uint32_t level = 1; level < kImageLevels; ++level) {
             const uint32_t size = kImageSize >> level;
-            add_waves_.run(commands, wave_bindings_[turn][level], size, size, count_ * kWaveSizes,
-                           job);
+            shrink_.run(commands, shrink_bindings_[turn][level - 1], size, size, layers);
         }
-    }
-    for (uint32_t level = 0; level < kFoamLevels; ++level) {
-        const uint32_t size = kFoamSize >> level;
-        find_foam_.run(commands, foam_bindings_[level], size, size, count_ * 2, job);
     }
     nvrhi::ViewportState viewport;
     viewport.addViewport(nvrhi::Viewport(static_cast<float>(picture_->getDesc().width),
