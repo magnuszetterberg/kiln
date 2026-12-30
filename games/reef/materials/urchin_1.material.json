@@ -1,0 +1,19 @@
+{
+ "base_color": [
+  1,
+  1,
+  1
+ ],
+ "roughness": 0.5,
+ "shader": "shaders/creature.glsl",
+ "reach": 0.25,
+ "parameters": {
+  "creature": 3,
+  "red": 0.012,
+  "green": 0.01,
+  "blue": 0.018,
+  "mark_red": 0.55,
+  "mark_green": 0.5,
+  "mark_blue": 0.6
+ }
+}

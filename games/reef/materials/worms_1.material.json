@@ -1,0 +1,16 @@
+{
+ "base_color": [
+  1,
+  1,
+  1
+ ],
+ "roughness": 0.5,
+ "shader": "shaders/worm.glsl",
+ "reach": 0.2,
+ "double_sided": true,
+ "parameters": {
+  "red": 0.95,
+  "green": 0.12,
+  "blue": 0.05
+ }
+}

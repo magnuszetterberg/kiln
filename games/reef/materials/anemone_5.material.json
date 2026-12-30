@@ -1,0 +1,20 @@
+{
+ "base_color": [
+  1,
+  1,
+  1
+ ],
+ "roughness": 0.4,
+ "shader": "shaders/anemone.glsl",
+ "reach": 0.4,
+ "finish": "leaf",
+ "finish_strength": 0.55,
+ "parameters": {
+  "red": 0.6,
+  "green": 0.42,
+  "blue": 0.2,
+  "tip_red": 1.0,
+  "tip_green": 0.92,
+  "tip_blue": 0.65
+ }
+}

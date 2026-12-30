@@ -1,0 +1,57 @@
+// A shoal. Each fish is a copy with a place of its own, and this moves them all along a closed way, without any script.
+// Where a copy is, from the middle of the shoal: X is how far beside the way it swims, Y above it, and Z behind the first.
+uniform float species = 7.0;
+uniform float middle_x = 0.0;
+uniform float middle_y = 0.0;
+uniform float middle_z = 0.0;
+uniform float wide_x = 5.0;   // of the way, in meters
+uniform float wide_z = 5.0;
+uniform float hills = 0.4;    // how far it goes up and down
+uniform float speed = 0.5;    // meters per second, backward if below 0
+uniform float chaos = 0.0;    // 0 for a stream, 1 for a cloud, in which each has a way of its own
+uniform float phase = 0.0;
+uniform float dart = 0.12;    // meters that each strays from its way
+uniform float wag = 9.0;
+
+vec3 way(float a, vec3 slot, float own, float time) {
+    float grow = mix(1.0, 0.25 + 0.95 * fract(own * 7.13), chaos);
+    vec3 p = vec3(wide_x * grow * cos(a) + 0.18 * wide_x * sin(2.0 * a + 1.0), hills * sin(2.0 * a + 6.28 * own * chaos), wide_z * grow * sin(a) + 0.12 * wide_z * cos(3.0 * a));
+    vec2 out_ = normalize(vec2(wide_z * cos(a), wide_x * sin(a)) + 1e-4);
+    p.xz += out_ * slot.x;
+    p.y += slot.y;
+    float t = time * 0.55;
+    p += dart * (vec3(noise(vec3(own * 90.0, t, 1.0)), noise(vec3(own * 90.0, t, 7.0)), noise(vec3(own * 90.0, t, 13.0))) - 0.5) * 2.0;
+    return p;
+}
+
+void vertex(inout vec3 position, inout vec3 normal, Place at) {
+    vec3 middle = vec3(middle_x, middle_y, middle_z);
+    vec3 slot = at.middle - middle;
+    float own = random(floor(slot * 100.0));
+    float mean = 0.5 * (wide_x + wide_z);
+    float go = sign(speed);
+    float hurry = mix(1.0, 0.75 + 0.5 * fract(own * 3.7), chaos);
+    float a = phase + speed * hurry * at.time / mean - go * slot.z / mean + 6.28318 * own * chaos;
+    vec3 here = way(a, slot, own, at.time);
+    vec3 ahead = way(a + go * 0.12 / mean, slot, own, at.time + 0.12 / max(abs(speed), 0.05));
+    vec3 forward = normalize(ahead - here + vec3(1e-5));
+    // Fish hardly ever stand on their heads
+    float level_ = max(length(forward.xz), 0.25);
+    forward.y = clamp(forward.y * 0.6, -0.40 * level_, 0.40 * level_);
+    forward = normalize(forward + vec3(1e-5, 0, 0));
+    vec3 right = normalize(cross(forward, vec3(0, 1, 0)));
+    vec3 up = cross(right, forward);
+
+    vec3 l = position - at.middle;
+    float s = at.local.z + 0.5;
+    float scale_ = length(l) / max(length(at.local), 1e-4);
+    float amount = 0.010 + 0.085 * s * s;
+    float beat = wag * at.time * (0.8 + 0.4 * own) + own * 40.0;
+    l.y *= 0.90 + 0.22 * fract(own * 5.7);
+    l.x += amount * sin(5.2 * s - beat) * scale_;
+    vec3 n = normalize(normal - vec3(0, 0, 1) * normal.x * amount * 5.2 * cos(5.2 * s - beat));
+    position = middle + here + right * l.x + up * l.y - forward * l.z;
+    normal = normalize(right * n.x + up * n.y - forward * n.z);
+}
+
+void surface(inout Surface f, Place at) { paint(f, at, species, random(floor((at.middle - vec3(middle_x, middle_y, middle_z)) * 100.0) + 5.0)); }
