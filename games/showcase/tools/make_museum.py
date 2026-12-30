@@ -227,7 +227,7 @@ X = 18
 for side in (-1, 1):
     e["speaker_left" if side < 0 else "speaker_right"] = {"transform": at(X + 1.3 * side, 0.02, -3.6), "mesh": {"source": "meshes/speaker.glb"}, "collider": {"shape": "hull"}}
 e["music"] = {"transform": at(X, 1.2, -3.4), "script": {"source": "scripts/music.lua"},
-              "audio_source": {"clip": "sounds/music_menu.ogg", "loop": True, "play_on_start": False, "spatial": True, "min_distance": 3, "max_distance": 26, "group": "music"}}
+              "audio_source": {"clip": "sounds/music_menu.ogg", "loop": True, "play_on_start": False, "spatial": True, "min_distance": 3, "max_distance": 26, "doppler": 0, "group": "music"}}
 # The museum rings, the garden does not, and the music comes there through the walls.
 e["echoes"] = {"audio_rays": {"absorption": 0.12}}
 e["water_effect"] = {"audio_effect": {"applies_to": "everything"}}

@@ -626,6 +626,7 @@ audio.stop(world.find("music"), 2)
 ```
 
 * `"spatial": true` makes a source come from its entity's position. It is heard from the entity with an `audio_listener`, or else from the camera
+* A spatial sound gets higher while it comes closer, and lower while it goes away, whether it or the listener moves. That is right for cars, sirens, and bullets. Set `doppler` to 0 for music, which should stay in tune
 * For volume settings, define groups in `project.json`, such as `"audio_groups": {"music": 0.5, "effects": 1}`. Give each source a `group`, and call `audio.set_group_volume("music", 0.2)`
 * To crossfade, stop one source with a fade and play another
 * You cannot hear the game, so check it in numbers. `kiln run --headless --sounds` lists what is playing and how loud each ear hears it, `audio.playing("sounds/hit.wav")` works in tests, and `--record mix.wav` with `kiln inspect mix.wav` gives length, peak, and average level, also of the low, middle, and high notes by themselves

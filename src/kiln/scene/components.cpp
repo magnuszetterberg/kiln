@@ -680,6 +680,10 @@ std::vector<ComponentType> make_component_types() {
                    {.min = 0.001f})
             .field(&AudioSource::max_distance, "max_distance",
                    "Spatial: silent beyond this many meters", {.min = 0.001f})
+            .field(&AudioSource::doppler, "doppler",
+                   "Spatial: how much higher it gets while it and the listener come closer, and "
+                   "lower while they part. 1 is as in reality, 0 turns this off, as for music",
+                   {.min = 0.0f, .max = 10.0f})
             .build()));
     types.push_back(component<AudioListener>(
         StructBuilder<AudioListener>("audio_listener",

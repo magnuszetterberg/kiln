@@ -431,6 +431,7 @@ Not rendering, but found and measured in the same way. All of it is our own impl
 * **Rays from the listener**, as in [GSound](http://gamma-web.iacs.umd.edu/GSOUND/gsound_aes41st.pdf), so that their number does not grow with the number of sounds. What a bounce passes on from a sound is calculated as for light in a path tracer
 * **Reverb time** comes from the [mean free path](https://ccrma.stanford.edu/~jos/pasp/Mean_Free_Path.html), the average way between two bounces. [P-Reverb](https://arxiv.org/pdf/1902.06880) shows that few bounces are enough for it. Rays that never hit anything count as lost sound. In three empty rooms, the result is within 10% of the formula by Eyring
 * **Muffling** from [a single ray to the sound is too abrupt](https://www.microsoft.com/en-us/research/?p=678735). So the straight way is tried from 32 points of the head, and the first two bounces tell how much comes around the corner. Walking through the house in `games/house`, the filter moves by at most 0.4 octaves in a tick
+* **Doppler effect**: the ratio of pitches for a [moving source and a moving listener](https://ccrma.stanford.edu/~jos/pasp/Doppler_Simulation.html), from how far both moved in a tick. It only changes how fast a sound plays, without the delay that the way through the air has
 * **The same rays come again** after 32 ticks. With new ones each time, the filter of a sound around a corner wavered by an octave while nothing moved. Now it stands still
 
 ## Frame budgets

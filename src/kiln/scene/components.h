@@ -368,6 +368,7 @@ struct AudioSource {
     bool spatial = false;
     float min_distance = 1.0f;
     float max_distance = 50.0f;
+    float doppler = 1.0f;
 };
 
 struct AudioListener {

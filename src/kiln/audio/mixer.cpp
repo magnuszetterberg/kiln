@@ -26,6 +26,9 @@ constexpr double kMostSecondsOff = 0.07;
 constexpr double kOffsetShare = 0.1;
 // How long a sound fades when an extension does not make it fast enough.
 constexpr float kDryFrames = 240.0f;
+// How fast a new pitch is reached, as the share of what is left per frame. A sudden one in every
+// tick would be heard as a rough sound.
+constexpr float kPitchShare = 0.005f;
 // How fast the way into a room opens and closes, as the share of what is left per frame.
 constexpr float kRoomShare = 0.002f;
 
@@ -208,6 +211,10 @@ struct Mixer::Voice {
                 rooms[r]->in[i * 2] += in.x;
                 rooms[r]->in[i * 2 + 1] += in.y;
             }
+            if (pitch != wanted_pitch) {
+                pitch += (wanted_pitch - pitch) * kPitchShare;
+                if (std::abs(wanted_pitch - pitch) < 1e-6f) pitch = wanted_pitch;
+            }
             for (fraction += pitch; fraction >= 1.0f; fraction -= 1.0f) advance();
         }
     }
@@ -230,6 +237,7 @@ struct Mixer::Voice {
     int frames_after_end = 0;
     float fraction = 0.0f;
     float pitch = 1.0f;
+    float wanted_pitch = 1.0f;
     // Left, right, and into the reverb that the audio_rays found.
     glm::vec3 gain{0.0f};
     glm::vec3 target{0.0f};
@@ -284,6 +292,7 @@ void Mixer::sync(const Audio& audio) {
         // The first moment of a sound should not be softened.
         if (from_start) added.back()->gain = {sound->left, sound->right, sound->room};
         added.back()->target = added.back()->gain;
+        added.back()->pitch = added.back()->wanted_pitch = sound->pitch();
         for (size_t i = 0; i < sound->effects.size(); ++i) {
             added.back()->tones[i].set(effect_on(audio, *sound, i), true);
         }
@@ -358,7 +367,7 @@ void Mixer::sync(const Audio& audio) {
                     way = nullptr;
             }
             const AudioSource& settings = (*sound)->settings;
-            voice->pitch = settings.pitch;
+            voice->wanted_pitch = (*sound)->pitch();
             voice->loop = settings.loop;
             voice->spatial = settings.spatial;
             voice->paused = (*sound)->paused;

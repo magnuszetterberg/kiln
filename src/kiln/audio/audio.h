@@ -41,6 +41,9 @@ struct Sound {
     AudioSource settings;
     Entity source;  // not alive if it plays by itself
     glm::vec3 position{0.0f};
+    glm::vec3 velocity{0.0f};  // evened out
+    std::optional<glm::vec3> last_position;
+    float shift = 1.0f;   // of the pitch, because it or the listener moves
     double time = 0.0;    // seconds into the clip
     uint64_t rounds = 0;  // that a loop has finished
     bool paused = false;
@@ -58,6 +61,7 @@ struct Sound {
     float room = 0.0f;                   // how loud it goes into the reverb of the audio_rays
     std::shared_ptr<ClipWindow> window;  // once an extension has listened
 
+    float pitch() const { return settings.pitch * shift; }
     uint64_t frames() const { return stream ? stream->frames() : clip->frames; }
 };
 
@@ -110,6 +114,8 @@ private:
     };
 
     std::optional<Error> start(Sound sound);
+    // Changes the pitch of sounds that come closer or go away.
+    void shift(const World& world);
     // Finds the places of all sounds, if there are audio_rays.
     void trace(const World& world);
     Sound* find(Entity entity);
@@ -123,6 +129,10 @@ private:
     std::vector<Fade> fades_;
     std::map<EffectId, AudioEffect> effects_;
     Acoustics acoustics_;
+    glm::vec3 listener_velocity_{0.0f};
+    std::optional<glm::vec3> last_listener_;
+    uint64_t cuts_ = 0;
+    float dt_ = 0.0f;
     std::vector<uint64_t> stopped_;
     std::set<Entity> known_;  // audio sources that had their chance to play on start
     uint64_t next_id_ = 1;

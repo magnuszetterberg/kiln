@@ -1042,8 +1042,8 @@ int audio_play_once(lua_State* lua) {
     AudioSource settings;
     std::optional<glm::vec3> position;
     const Json options = lua_isnoneornil(lua, 2) ? Json::object() : to_json(lua, 2);
-    const std::vector<std::string> names = {"volume",       "pitch",        "group",
-                                            "min_distance", "max_distance", "position"};
+    const std::vector<std::string> names = {"volume",       "pitch",   "group",   "min_distance",
+                                            "max_distance", "doppler", "position"};
     for (const auto& item : options.items()) {
         if (std::find(names.begin(), names.end(), item.key()) == names.end()) {
             fail(lua, "play_once has no option \"" + item.key() + "\" (" +
@@ -1114,7 +1114,7 @@ constexpr ScriptFunction kAudioFunctions[] = {
      "Play the entity's audio_source from the start, at once or fading in", audio_play},
     {"play_once", "audio.play_once(clip, {volume, pitch, group, position})",
      "Play a sound file once, without an entity. With a position it comes from there, and "
-     "min_distance and max_distance can be set as in audio_source",
+     "min_distance, max_distance, and doppler can be set as in audio_source",
      audio_play_once},
     {"stop", "audio.stop(entity, fade_seconds)", "Stop at once, or fade out first", audio_stop},
     {"pause", "audio.pause(entity)", "Hold the sound where it is", audio_pause},

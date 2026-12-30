@@ -978,7 +978,8 @@
         "group": "music",
         "spatial": true,
         "min_distance": 3,
-        "max_distance": 26
+        "max_distance": 26,
+        "doppler": 0
       },
       "script": {"source": "scripts/music.lua"}
     },

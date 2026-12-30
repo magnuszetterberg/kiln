@@ -16,6 +16,22 @@ namespace {
 constexpr float kPanWidth = 0.8f;
 static_assert(kSampleRate == KILN_SAMPLE_RATE);
 
+constexpr float kSoundSpeed = 343.0f;
+// Whatever is faster has not moved, but was put somewhere else.
+constexpr float kFastest = 150.0f;
+// Speeds are evened out over this time, because the steps of a walk should not be heard.
+constexpr float kSpeedSeconds = 0.05f;
+
+// Follows the speed of something from where it is in each tick.
+void follow(glm::vec3& velocity, std::optional<glm::vec3>& last, glm::vec3 now, float dt,
+            bool cut) {
+    glm::vec3 speed(0.0f);
+    if (last && !cut && dt > 0.0f) speed = (now - *last) / dt;
+    if (glm::length(speed) > kFastest) speed = glm::vec3(0.0f);
+    last = now;
+    velocity = cut ? speed : glm::mix(speed, velocity, std::exp(-dt / kSpeedSeconds));
+}
+
 struct Listener {
     Entity entity;
     glm::vec3 position{0.0f};
@@ -188,7 +204,7 @@ bool Audio::playing(Entity entity, kiln_sound& sound) {
     sound.position = static_cast<int64_t>(found->rounds * length) +
                      std::llround(found->time * static_cast<double>(kSampleRate));
     sound.length = static_cast<int64_t>(length);
-    sound.pitch = static_cast<double>(found->settings.pitch);
+    sound.pitch = static_cast<double>(found->pitch());
     sound.paused = found->paused ? 1 : 0;
     return true;
 }
@@ -248,6 +264,7 @@ bool Audio::finish(uint64_t id) {
 
 void Audio::advance(World& world, float dt) {
     stopped_.clear();
+    dt_ = dt;
     for (Fade& fade : fades_) {
         AudioSource* source = world.get<AudioSource>(fade.entity);
         const bool first = fade.last < 0.0f;
@@ -268,7 +285,7 @@ void Audio::advance(World& world, float dt) {
 
     std::erase_if(sounds_, [&](Sound& sound) {
         if (sound.paused) return false;
-        const double step = static_cast<double>(dt * sound.settings.pitch);
+        const double step = static_cast<double>(dt * sound.pitch());
         if (!sound.stream) sound.time += step;
         sound.fade = std::min(sound.fade + sound.fade_per_second * dt, 1.0f);
         if (sound.fade <= 0.0f && sound.fade_per_second < 0.0f) {
@@ -341,11 +358,34 @@ void Audio::update(const World& world, Errors& errors) {
         sound.effects[2] = {for_everything};
         return false;
     });
+    shift(world);
     trace(world);
     const Listener listener = find_listener(world);
     for (Sound& sound : sounds_) {
         const auto group = groups_.find(sound.settings.group);
         set_loudness(sound, listener, group != groups_.end() ? group->second : 1.0f);
+    }
+}
+
+void Audio::shift(const World& world) {
+    const Listener listener = find_listener(world);
+    const bool cut = world.cuts() != cuts_;
+    cuts_ = world.cuts();
+    follow(listener_velocity_, last_listener_, listener.position, dt_, cut);
+    for (Sound& sound : sounds_) {
+        follow(sound.velocity, sound.last_position, sound.position, dt_, cut);
+        sound.shift = 1.0f;
+        const glm::vec3 way = listener.position - sound.position;
+        const float distance = glm::length(way);
+        if (!sound.settings.spatial || distance < 0.001f) continue;
+        // Waves are closer together in front of a source, and a listener who goes toward them
+        // meets more of them.
+        const float strength = sound.settings.doppler / distance;
+        const float source = glm::dot(sound.velocity, way) * strength;
+        const float ear = -glm::dot(listener_velocity_, way) * strength;
+        const float limit = 0.5f * kSoundSpeed;
+        sound.shift = (kSoundSpeed + std::clamp(ear, -limit, limit)) /
+                      (kSoundSpeed - std::clamp(source, -limit, limit));
     }
 }
 
@@ -393,6 +433,7 @@ Json Audio::describe(const World& world) const {
                          : sound.stream && sound.stream->waiting() ? "waiting"
                                                                    : "playing";
         entry["volume"] = number_to_json(sound.volume);
+        entry["pitch"] = number_to_json(sound.pitch());
         entry["left"] = number_to_json(sound.left);
         entry["right"] = number_to_json(sound.right);
         for (const EffectId& effect : sound.effects) {

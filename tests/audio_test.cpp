@@ -649,3 +649,47 @@ TEST_CASE("the room that rays found is heard after a sound") {
     CHECK(decibels(rings, 50400, 55200) > -45.0f);
     CHECK(decibels(silent, 50400, 55200) < -100.0f);
 }
+
+TEST_CASE("sounds that come closer are higher, and those that go away lower") {
+    // Tones per second, while the sound and the listener move along x, in meters per second.
+    const auto hear = [](const std::string& sound, const std::string& listener,
+                         const std::string& more = "") {
+        Game game(
+            "function update() local t = time.seconds\n" +
+                std::string("world.find('s').transform.position = vec3(100 + t * ") + sound +
+                ", 0, 0)\nworld.find('listener').transform.position = vec3(t * " + listener +
+                ", 0, 0) end",
+            source(R"(, "loop": true, "spatial": true, "max_distance": 1000)" + more, "100, 0, 0"));
+        const std::vector<float> heard = game.run(90);
+        for (const kiln::Error& error : game.errors) FAIL_CHECK(error.message);
+        CHECK(steepest(heard) < 0.001f);
+        int crossings = 0;
+        for (size_t i = 24000; i < 72000; ++i) {
+            crossings += (heard[i * 2] < 0.0f) != (heard[i * 2 - 2] < 0.0f) ? 1 : 0;
+        }
+        return static_cast<float>(crossings) * 0.5f;
+    };
+    CHECK(hear("0", "0") == doctest::Approx(480.0f).epsilon(0.003));
+    CHECK(hear("-34.3", "0") == doctest::Approx(480.0f / 0.9f).epsilon(0.003));
+    CHECK(hear("34.3", "0") == doctest::Approx(480.0f / 1.1f).epsilon(0.003));
+    CHECK(hear("0", "34.3") == doctest::Approx(480.0f * 1.1f).epsilon(0.003));
+    CHECK(hear("0", "-34.3") == doctest::Approx(480.0f * 0.9f).epsilon(0.003));
+    // Nothing changes for somebody who sits in the car.
+    CHECK(hear("34.3", "34.3") == doctest::Approx(480.0f).epsilon(0.003));
+    CHECK(hear("-34.3", "0", R"(, "doppler": 0)") == doctest::Approx(480.0f).epsilon(0.003));
+}
+
+TEST_CASE("a jump is not a movement") {
+    Game game(R"(function update()
+                     if time.tick == 20 then world.find("s").transform.position = vec3(9, 0, 0) end
+                     if time.tick == 40 then
+                         world.cut()
+                         world.find("listener").transform.position = vec3(1, 0, 0)
+                     end
+                 end)",
+              source(R"(, "loop": true, "spatial": true)", "4, 0, 0"));
+    for (int i = 0; i < 60; ++i) {
+        game.run(1);
+        CHECK(listed(game)["pitch"] == 1);
+    }
+}

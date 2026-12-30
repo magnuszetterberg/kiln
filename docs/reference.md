@@ -522,6 +522,7 @@ Plays a sound. Control it from scripts with the audio functions
 | `spatial` | bool | `false` | Comes from the entity's position: quieter with distance, and from its side |
 | `min_distance` | number, at least 0.001 | `1` | Spatial: full volume within this many meters. Halves with every doubling of it |
 | `max_distance` | number, at least 0.001 | `50` | Spatial: silent beyond this many meters |
+| `doppler` | number, 0 to 10 | `1` | Spatial: how much higher it gets while it and the listener come closer, and lower while they part. 1 is as in reality, 0 turns this off, as for music |
 
 ### `audio_listener`
 
@@ -921,7 +922,7 @@ Lua 5.5. A script is attached with the script component, and its global variable
 | `water.height(position) -> number or nil` | Height of the water above or below a place, with its waves. Nil where there is no water |
 | `water.normal(position) -> vec3 or nil` | Direction away from the surface of the water above or below a place |
 | `audio.play(entity, fade_seconds)` | Play the entity's audio_source from the start, at once or fading in |
-| `audio.play_once(clip, {volume, pitch, group, position})` | Play a sound file once, without an entity. With a position it comes from there, and min_distance and max_distance can be set as in audio_source |
+| `audio.play_once(clip, {volume, pitch, group, position})` | Play a sound file once, without an entity. With a position it comes from there, and min_distance, max_distance, and doppler can be set as in audio_source |
 | `audio.stop(entity, fade_seconds)` | Stop at once, or fade out first |
 | `audio.pause(entity)` | Hold the sound where it is |
 | `audio.resume(entity)` | Continue a paused sound |
