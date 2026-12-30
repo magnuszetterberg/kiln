@@ -16,7 +16,24 @@ namespace {
 constexpr float kPanWidth = 0.8f;
 static_assert(kSampleRate == KILN_SAMPLE_RATE);
 
+constexpr float kSoundSpeed = 343.0f;
+// Whatever is faster has not moved, but was put somewhere else.
+constexpr float kFastest = 150.0f;
+// Speeds are evened out over this time, because the steps of a walk should not be heard.
+constexpr float kSpeedSeconds = 0.05f;
+
+// Follows the speed of something from where it is in each tick.
+void follow(glm::vec3& velocity, std::optional<glm::vec3>& last, glm::vec3 now, float dt,
+            bool cut) {
+    glm::vec3 speed(0.0f);
+    if (last && !cut && dt > 0.0f) speed = (now - *last) / dt;
+    if (glm::length(speed) > kFastest) speed = glm::vec3(0.0f);
+    last = now;
+    velocity = cut ? speed : glm::mix(speed, velocity, std::exp(-dt / kSpeedSeconds));
+}
+
 struct Listener {
+    Entity entity;
     glm::vec3 position{0.0f};
     glm::vec3 right{1.0f, 0.0f, 0.0f};
     float volume = 1.0f;
@@ -29,6 +46,7 @@ Listener find_listener(const World& world) {
     if (listeners.empty() && !world.alive(camera)) return listener;
     const Entity entity = listeners.empty() ? camera : listeners.front();
     if (!listeners.empty()) listener.volume = world.get<AudioListener>(entity)->volume;
+    listener.entity = entity;
     const glm::mat4 matrix = world.world_matrix(entity);
     listener.position = glm::vec3(matrix[3]);
     const glm::vec3 right(matrix[0]);
@@ -36,22 +54,29 @@ Listener find_listener(const World& world) {
     return listener;
 }
 
-// Loses half its volume for every doubling of the distance, and reaches zero at max_distance.
-float attenuation(const AudioSource& source, float distance) {
-    const float near = std::max(source.min_distance, 0.001f);
+// Reaches zero at max_distance.
+float fade_out(const AudioSource& source, float distance) {
     const float ratio = std::min(distance / std::max(source.max_distance, 0.001f), 1.0f);
     const float window = 1.0f - ratio * ratio * ratio * ratio;
-    return near / std::max(distance, near) * window * window;
+    return window * window;
+}
+
+// Loses half its volume for every doubling of the distance.
+float attenuation(const AudioSource& source, float distance) {
+    const float near = std::max(source.min_distance, 0.001f);
+    return near / std::max(distance, near) * fade_out(source, distance);
 }
 
 void set_loudness(Sound& sound, const Listener& listener, float group) {
     const AudioSource& source = sound.settings;
     sound.volume = source.volume * sound.fade * group * listener.volume;
     sound.left = sound.right = sound.volume;
+    sound.room = 0.0f;
     if (!source.spatial) return;
     const glm::vec3 offset = sound.position - listener.position;
     const float distance = glm::length(offset);
-    sound.volume *= attenuation(source, distance);
+    const float loudest = sound.volume;
+    sound.volume *= attenuation(source, distance) * sound.place.volume;
     // Sounds closer than min_distance move to the middle, so that they do not jump between the
     // ears.
     const float side =
@@ -59,12 +84,16 @@ void set_loudness(Sound& sound, const Listener& listener, float group) {
     const float angle = (side * kPanWidth + 1.0f) * glm::quarter_pi<float>();
     sound.left = sound.volume * std::cos(angle);
     sound.right = sound.volume * std::sin(angle);
+    // A room is equally loud everywhere, but max_distance still ends everything.
+    sound.room = loudest * sound.place.room * fade_out(source, distance);
+    // The mixer leaves out the quietest sounds. One that only its room lets hear is not quiet.
+    sound.volume = std::max(sound.volume, sound.room);
 }
 
 }  // namespace
 
-Audio::Audio(std::filesystem::path root, std::map<std::string, float> groups)
-    : root_(std::move(root)), assets_(root_), groups_(std::move(groups)) {}
+Audio::Audio(std::filesystem::path root, std::map<std::string, float> groups, Walls& walls)
+    : root_(std::move(root)), assets_(root_), groups_(std::move(groups)), acoustics_(walls) {}
 
 Sound* Audio::find(Entity entity) {
     return const_cast<Sound*>(std::as_const(*this).find(entity));
@@ -175,7 +204,7 @@ bool Audio::playing(Entity entity, kiln_sound& sound) {
     sound.position = static_cast<int64_t>(found->rounds * length) +
                      std::llround(found->time * static_cast<double>(kSampleRate));
     sound.length = static_cast<int64_t>(length);
-    sound.pitch = static_cast<double>(found->settings.pitch);
+    sound.pitch = static_cast<double>(found->pitch());
     sound.paused = found->paused ? 1 : 0;
     return true;
 }
@@ -235,6 +264,7 @@ bool Audio::finish(uint64_t id) {
 
 void Audio::advance(World& world, float dt) {
     stopped_.clear();
+    dt_ = dt;
     for (Fade& fade : fades_) {
         AudioSource* source = world.get<AudioSource>(fade.entity);
         const bool first = fade.last < 0.0f;
@@ -255,7 +285,7 @@ void Audio::advance(World& world, float dt) {
 
     std::erase_if(sounds_, [&](Sound& sound) {
         if (sound.paused) return false;
-        const double step = static_cast<double>(dt * sound.settings.pitch);
+        const double step = static_cast<double>(dt * sound.pitch());
         if (!sound.stream) sound.time += step;
         sound.fade = std::min(sound.fade + sound.fade_per_second * dt, 1.0f);
         if (sound.fade <= 0.0f && sound.fade_per_second < 0.0f) {
@@ -299,10 +329,9 @@ void Audio::update(const World& world, Errors& errors) {
         } else if (effect.applies_to == AudioEffectTarget::kGroup) {
             if (!for_groups.emplace(effect.group, entity).second) continue;
         }
-        effects_.emplace(entity, effect);
+        effects_.emplace(EffectId{entity}, effect);
     }
 
-    const Listener listener = find_listener(world);
     std::erase_if(sounds_, [&](Sound& sound) {
         if (!(sound.source == Entity{})) {
             const AudioSource* source = world.get<AudioSource>(sound.source);
@@ -321,16 +350,77 @@ void Audio::update(const World& world, Errors& errors) {
             const AudioEffect* effect = world.get<AudioEffect>(sound.source);
             const bool changed =
                 effect != nullptr && effect->applies_to == AudioEffectTarget::kSource;
-            sound.effects[0] = changed ? sound.source : Entity{};
+            sound.effects[0] = {changed ? sound.source : Entity{}};
         }
         const auto shared =
             sound.settings.group.empty() ? for_groups.end() : for_groups.find(sound.settings.group);
-        sound.effects[1] = shared != for_groups.end() ? shared->second : Entity{};
-        sound.effects[2] = for_everything;
-        const auto group = groups_.find(sound.settings.group);
-        set_loudness(sound, listener, group != groups_.end() ? group->second : 1.0f);
+        sound.effects[1] = {shared != for_groups.end() ? shared->second : Entity{}};
+        sound.effects[2] = {for_everything};
         return false;
     });
+    shift(world);
+    trace(world);
+    const Listener listener = find_listener(world);
+    for (Sound& sound : sounds_) {
+        const auto group = groups_.find(sound.settings.group);
+        set_loudness(sound, listener, group != groups_.end() ? group->second : 1.0f);
+    }
+}
+
+void Audio::shift(const World& world) {
+    const Listener listener = find_listener(world);
+    const bool cut = world.cuts() != cuts_;
+    cuts_ = world.cuts();
+    follow(listener_velocity_, last_listener_, listener.position, dt_, cut);
+    for (Sound& sound : sounds_) {
+        follow(sound.velocity, sound.last_position, sound.position, dt_, cut);
+        sound.shift = 1.0f;
+        const glm::vec3 way = listener.position - sound.position;
+        const float distance = glm::length(way);
+        if (!sound.settings.spatial || distance < 0.001f) continue;
+        // Waves are closer together in front of a source, and a listener who goes toward them
+        // meets more of them.
+        const float strength = sound.settings.doppler / distance;
+        const float source = glm::dot(sound.velocity, way) * strength;
+        const float ear = -glm::dot(listener_velocity_, way) * strength;
+        const float limit = 0.5f * kSoundSpeed;
+        sound.shift = (kSoundSpeed + std::clamp(ear, -limit, limit)) /
+                      (kSoundSpeed - std::clamp(source, -limit, limit));
+    }
+}
+
+void Audio::trace(const World& world) {
+    const std::vector<Entity> found = world.with<AudioRays>();
+    const Listener listener = find_listener(world);
+    if (found.empty() || !world.alive(listener.entity)) {
+        acoustics_.clear();
+        for (Sound& sound : sounds_) {
+            sound.effects[3] = {};
+            sound.place = {};
+        }
+        return;
+    }
+    const Entity entity = found.front();
+    const AudioRays& settings = *world.get<AudioRays>(entity);
+    const auto comes_from_somewhere = [](const Sound& sound) {
+        return sound.settings.spatial && !sound.paused;
+    };
+    const auto count = std::count_if(sounds_.begin(), sounds_.end(), comes_from_somewhere);
+    acoustics_.trace(world, settings, listener.entity, listener.position,
+                     static_cast<size_t>(count));
+    for (Sound& sound : sounds_) {
+        sound.effects[3] = {sound.settings.spatial ? entity : Entity{}, true};
+        if (!sound.settings.spatial) sound.place = {};
+        if (!comes_from_somewhere(sound)) continue;
+        sound.place = acoustics_.place(world, sound.id, sound.source, sound.position,
+                                       sound.settings.min_distance);
+    }
+    acoustics_.finish();
+    AudioEffect room;
+    room.reverb = settings.reverb > 0.0f ? 1.0f : 0.0f;
+    room.reverb_seconds = std::clamp(acoustics_.seconds(), 0.05f, 30.0f);
+    room.reverb_damping = settings.damping;
+    effects_.emplace(EffectId{entity, true}, room);
 }
 
 Json Audio::describe(const World& world) const {
@@ -343,10 +433,16 @@ Json Audio::describe(const World& world) const {
                          : sound.stream && sound.stream->waiting() ? "waiting"
                                                                    : "playing";
         entry["volume"] = number_to_json(sound.volume);
+        entry["pitch"] = number_to_json(sound.pitch());
         entry["left"] = number_to_json(sound.left);
         entry["right"] = number_to_json(sound.right);
-        for (const Entity effect : sound.effects) {
-            if (world.alive(effect)) entry["effects"].push_back(world.name(effect));
+        for (const EffectId& effect : sound.effects) {
+            if (world.alive(effect.entity)) entry["effects"].push_back(world.name(effect.entity));
+        }
+        if (world.alive(sound.effects[3].entity)) {
+            entry["low_pass"] = number_to_json(sound.place.low_pass);
+            entry["reverb"] = number_to_json(sound.room);
+            entry["reverb_seconds"] = number_to_json(acoustics_.seconds());
         }
         entry["seconds"] = number_to_json(static_cast<float>(sound.time));
         entry["length"] = number_to_json(static_cast<float>(sound.frames()) / kSampleRate);

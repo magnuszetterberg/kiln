@@ -13,7 +13,7 @@ Simulation::State::State(std::unique_ptr<World> new_world, const std::filesystem
       physics(*world, root),
       animations(*world, root),
       particles(*world),
-      audio(root, settings.audio_groups),
+      audio(root, settings.audio_groups, physics),
       scripts(*world, physics, animations, particles, audio, input, extensions, root, seed),
       ui(settings.width, settings.height, root) {
     extensions.connect(animations, audio, physics.for_extensions());

@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "kiln/audio/acoustics.h"
 #include "kiln/scene/world.h"
 #include "kiln/sim/waters.h"
 
@@ -49,11 +50,11 @@ struct JointState {
 
 // Simulates every entity that has a collider. The world is the source of truth: bodies follow
 // changes to components, and the results are written back to transforms.
-class Physics {
+class Physics : public Walls {
 public:
     // Mesh files of colliders are relative to the root.
     Physics(World& world, std::filesystem::path root);
-    ~Physics();
+    ~Physics() override;
 
     // Makes bodies for a scene that was just loaded, so that scripts can cast rays and use vehicles
     // in its first tick.
@@ -70,6 +71,10 @@ public:
     // The nearest collider along a ray. The direction does not need to be normalized.
     std::optional<RayHit> raycast(glm::vec3 origin, glm::vec3 direction, float max_distance,
                                   Entity ignored = {});
+    // For sounds. Sensors do not stop them.
+    std::optional<Hit> hit(glm::vec3 from, glm::vec3 direction, float distance,
+                           const std::vector<Entity>& ignored) override;
+    int count(glm::vec3 from, glm::vec3 to, const std::vector<Entity>& ignored) override;
     // Entities whose collider touches a sphere, in the order they were created.
     std::vector<Entity> overlap(glm::vec3 center, float radius);
 

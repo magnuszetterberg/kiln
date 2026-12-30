@@ -422,6 +422,18 @@ On a UHD 770, the canyon goes from 92.6 to 68.9 ms, and the statues stay at 69 m
 * **Chosen:** exact-size glyphs on whole pixels. This is the sharpest option for small UI text, and the simplest
 * **Limits:** every size in use takes atlas space, and text cannot be scaled smoothly or placed in the 3D world. Slug is the candidate if that is needed. No support for scripts that need shaping, such as Arabic
 
+## Sound
+
+Not rendering, but found and measured in the same way. All of it is our own implementation.
+
+* **Filters** are state variable filters in the trapezoidal form, because their frequency can change with every sample without a click
+* **Reverb** is a feedback delay network: 16 delay lines that feed each other through a [Householder matrix](https://ccrma.stanford.edu/~jos/smith-nam/Householder_Feedback_Matrix.html), which loses nothing by itself. Each line then takes away what its length needs for the wanted decay, and more of the high notes. With 16 lines, the reflections are as dense as noise after 40 ms
+* **Rays from the listener**, as in [GSound](http://gamma-web.iacs.umd.edu/GSOUND/gsound_aes41st.pdf), so that their number does not grow with the number of sounds. What a bounce passes on from a sound is calculated as for light in a path tracer
+* **Reverb time** comes from the [mean free path](https://ccrma.stanford.edu/~jos/pasp/Mean_Free_Path.html), the average way between two bounces. [P-Reverb](https://arxiv.org/pdf/1902.06880) shows that few bounces are enough for it. Rays that never hit anything count as lost sound. In three empty rooms, the result is within 10% of the formula by Eyring
+* **Muffling** from [a single ray to the sound is too abrupt](https://www.microsoft.com/en-us/research/?p=678735). So the straight way is tried from 32 points of the head, and the first two bounces tell how much comes around the corner. Walking through the house in `games/house`, the filter moves by at most 0.4 octaves in a tick
+* **Doppler effect**: the ratio of pitches for a [moving source and a moving listener](https://ccrma.stanford.edu/~jos/pasp/Doppler_Simulation.html), from how far both moved in a tick. It only changes how fast a sound plays, without the delay that the way through the air has
+* **The same rays come again** after 32 ticks. With new ones each time, the filter of a sound around a corner wavered by an octave while nothing moved. Now it stands still
+
 ## Frame budgets
 
 Each frame has 16.6 ms on the CPU and on the GPU for 60 frames per second. `kiln benchmark --budget 16.6` checks this for a game. The slowest 5% of the frames, in milliseconds on the GPU:

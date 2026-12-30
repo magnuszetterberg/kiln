@@ -12,7 +12,7 @@ All three link the static library `kiln`. Code in a folder may use the folders a
 
 `core` → `platform` → `scene` → `assets` → `ui`, `audio` → `sim` → `render` → `runtime` → `cli`
 
-`ui`, `audio`, and the particles of `sim` only calculate what should be seen and heard. `render` and the mixer make it real. In the mixer, the filters and the distortion of an `audio_effect` work on every sound by itself, before its volume. Its reverb is a room that sounds are sent to, because it goes on after them.
+`ui`, `audio`, and the particles of `sim` only calculate what should be seen and heard. `render` and the mixer make it real. In the mixer, the filters and the distortion of an `audio_effect` work on every sound by itself, before its volume. Its reverb is a room that sounds are sent to, because it goes on after them. `Acoustics` finds the reverb and the muffling of `audio_rays`. It only knows an interface, `Walls`, which `Physics` implements.
 
 ## One tick
 

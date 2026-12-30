@@ -680,6 +680,10 @@ std::vector<ComponentType> make_component_types() {
                    {.min = 0.001f})
             .field(&AudioSource::max_distance, "max_distance",
                    "Spatial: silent beyond this many meters", {.min = 0.001f})
+            .field(&AudioSource::doppler, "doppler",
+                   "Spatial: how much higher it gets while it and the listener come closer, and "
+                   "lower while they part. 1 is as in reality, 0 turns this off, as for music",
+                   {.min = 0.0f, .max = 10.0f})
             .build()));
     types.push_back(component<AudioListener>(
         StructBuilder<AudioListener>("audio_listener",
@@ -687,6 +691,31 @@ std::vector<ComponentType> make_component_types() {
                                      "the camera")
             .field(&AudioListener::volume, "volume", "Volume of the whole game",
                    {.min = 0.0f, .max = 10.0f})
+            .build()));
+    types.push_back(component<AudioRays>(
+        StructBuilder<AudioRays>(
+            "audio_rays",
+            "Finds out how the place around the listener sounds, with rays that bounce off "
+            "colliders. Large rooms then have a long reverb, open places have next to none, and "
+            "sounds behind walls are muffled until a door opens. Only for sounds with spatial set, "
+            "and only the first one in a scene is used")
+            .field(&AudioRays::reverb, "reverb", "How loud rooms answer. 0 turns this off",
+                   {.min = 0.0f, .max = 2.0f})
+            .field(&AudioRays::muffling, "muffling",
+                   "How much walls hold back. At 1 a sound behind them is dull and quiet, 0 turns "
+                   "this off",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(
+                &AudioRays::absorption, "absorption",
+                "Share of the sound that surfaces swallow, which makes the reverb shorter. "
+                "0.03 is bare concrete, 0.15 a furnished room, 0.4 one with carpets and curtains",
+                {.min = 0.01f, .max = 1.0f})
+            .field(&AudioRays::damping, "damping",
+                   "How much sooner high notes are gone, like reverb_damping of audio_effect",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&AudioRays::rays, "rays",
+                   "New rays in every tick. More follow changes more exactly, and cost more time",
+                   {.min = 1.0f, .max = 256.0f})
             .build()));
     types.push_back(component<AudioEffect>(
         StructBuilder<AudioEffect>(

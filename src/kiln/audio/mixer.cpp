@@ -26,6 +26,9 @@ constexpr double kMostSecondsOff = 0.07;
 constexpr double kOffsetShare = 0.1;
 // How long a sound fades when an extension does not make it fast enough.
 constexpr float kDryFrames = 240.0f;
+// How fast a new pitch is reached, as the share of what is left per frame. A sudden one in every
+// tick would be heard as a rough sound.
+constexpr float kPitchShare = 0.005f;
 // How fast the way into a room opens and closes, as the share of what is left per frame.
 constexpr float kRoomShare = 0.002f;
 
@@ -41,7 +44,7 @@ float interpolate(float a, float b, float c, float d, float t) {
 // The reverb of an audio_effect, with all sounds that go into it. It goes on for a while after
 // them.
 struct Mixer::Room {
-    explicit Room(Entity new_effect) : effect(new_effect) {}
+    explicit Room(EffectId new_effect) : effect(new_effect) {}
 
     void mix(float* out, size_t count) {
         for (size_t i = 0; i < count; ++i) {
@@ -54,7 +57,7 @@ struct Mixer::Room {
         std::fill_n(in, count * 2, 0.0f);
     }
 
-    Entity effect;
+    EffectId effect;
     Reverb reverb;
     float in[kBlockFrames * 2] = {};
     float level = 0.0f;
@@ -163,7 +166,7 @@ struct Mixer::Voice {
         ++next;
     }
 
-    void set_volume(glm::vec2 volume) {
+    void set_volume(glm::vec3 volume) {
         if (volume == target) return;
         target = volume;
         ramp = kRampFrames;
@@ -171,7 +174,7 @@ struct Mixer::Voice {
 
     void stop() {
         stopping = true;
-        target = glm::vec2(0.0f);
+        target = glm::vec3(0.0f);
         ramp = kRampFrames;
     }
 
@@ -201,10 +204,16 @@ struct Mixer::Voice {
             const glm::vec2 heard(value.x * gain.x * wet, value.y * gain.y * wet);
             out[i * 2] += heard.x;
             out[i * 2 + 1] += heard.y;
-            for (Room* room : rooms) {
-                if (room == nullptr) continue;
-                room->in[i * 2] += heard.x;
-                room->in[i * 2 + 1] += heard.y;
+            for (size_t r = 0; r < rooms.size(); ++r) {
+                if (rooms[r] == nullptr) continue;
+                // The place around the listener gets a sound from all sides.
+                const glm::vec2 in = r == kPlace ? value * (gain.z * wet) : heard;
+                rooms[r]->in[i * 2] += in.x;
+                rooms[r]->in[i * 2 + 1] += in.y;
+            }
+            if (pitch != wanted_pitch) {
+                pitch += (wanted_pitch - pitch) * kPitchShare;
+                if (std::abs(wanted_pitch - pitch) < 1e-6f) pitch = wanted_pitch;
             }
             for (fraction += pitch; fraction >= 1.0f; fraction -= 1.0f) advance();
         }
@@ -228,18 +237,33 @@ struct Mixer::Voice {
     int frames_after_end = 0;
     float fraction = 0.0f;
     float pitch = 1.0f;
-    glm::vec2 gain{0.0f};
-    glm::vec2 target{0.0f};
+    float wanted_pitch = 1.0f;
+    // Left, right, and into the reverb that the audio_rays found.
+    glm::vec3 gain{0.0f};
+    glm::vec3 target{0.0f};
     int ramp = 0;
     bool loop = false;
     bool spatial = false;
     bool paused = false;
     bool stopping = false;
     bool finished = false;
-    // Of the sound itself, of its group, and of everything.
-    std::array<Tone, 3> tones;
-    std::array<Room*, 3> rooms{};
+    // Of the sound itself, of its group, of everything, and of the audio_rays.
+    static constexpr size_t kPlace = 3;
+    std::array<Tone, 4> tones;
+    std::array<Room*, 4> rooms{};
 };
+
+namespace {
+
+// One of the effects of a sound, or one that does nothing.
+AudioEffect effect_on(const Audio& audio, const Sound& sound, size_t index) {
+    const auto found = audio.effects().find(sound.effects[index]);
+    AudioEffect effect = found != audio.effects().end() ? found->second : AudioEffect{};
+    if (sound.effects[index].rays) effect.low_pass = sound.place.low_pass;
+    return effect;
+}
+
+}  // namespace
 
 Mixer::Mixer() = default;
 Mixer::~Mixer() = default;
@@ -266,11 +290,11 @@ void Mixer::sync(const Audio& audio) {
         const bool from_start = sound->time == 0.0;
         added.push_back(std::make_unique<Voice>(*sound, from_start));
         // The first moment of a sound should not be softened.
-        if (from_start) added.back()->gain = {sound->left, sound->right};
+        if (from_start) added.back()->gain = {sound->left, sound->right, sound->room};
         added.back()->target = added.back()->gain;
+        added.back()->pitch = added.back()->wanted_pitch = sound->pitch();
         for (size_t i = 0; i < sound->effects.size(); ++i) {
-            const auto effect = audio.effects().find(sound->effects[i]);
-            if (effect != audio.effects().end()) added.back()->tones[i].set(effect->second, true);
+            added.back()->tones[i].set(effect_on(audio, *sound, i), true);
         }
     }
     std::vector<std::unique_ptr<Room>> new_rooms;
@@ -330,7 +354,7 @@ void Mixer::sync(const Audio& audio) {
             for (size_t i = 0; i < voice->tones.size(); ++i) {
                 const auto effect = audio.effects().find((*sound)->effects[i]);
                 const bool changed = effect != audio.effects().end();
-                voice->tones[i].set(changed ? effect->second : AudioEffect{}, false);
+                voice->tones[i].set(effect_on(audio, **sound, i), false);
                 const auto room = std::find_if(rooms_.begin(), rooms_.end(), [&](const auto& one) {
                     return changed && one->effect == effect->first;
                 });
@@ -343,7 +367,7 @@ void Mixer::sync(const Audio& audio) {
                     way = nullptr;
             }
             const AudioSource& settings = (*sound)->settings;
-            voice->pitch = settings.pitch;
+            voice->wanted_pitch = (*sound)->pitch();
             voice->loop = settings.loop;
             voice->spatial = settings.spatial;
             voice->paused = (*sound)->paused;
@@ -352,8 +376,9 @@ void Mixer::sync(const Audio& audio) {
                 voice->stop();
                 continue;
             }
-            voice->set_volume(voice->paused ? glm::vec2(0.0f)
-                                            : glm::vec2((*sound)->left, (*sound)->right));
+            voice->set_volume(voice->paused
+                                  ? glm::vec3(0.0f)
+                                  : glm::vec3((*sound)->left, (*sound)->right, (*sound)->room));
         }
     }
 }
