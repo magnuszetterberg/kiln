@@ -12,6 +12,7 @@
 #include "kiln/assets/levels.h"
 #include "kiln/assets/model.h"
 #include "kiln/assets/terrain.h"
+#include "kiln/audio/effects.h"
 #include "kiln/cli/command.h"
 #include "kiln/core/text.h"
 #include "kiln/runtime/session.h"
@@ -168,7 +169,7 @@ int inspect_model(Context& context, const std::string& path) {
     return 0;
 }
 
-// Length and loudness of a sound file.
+// Length and loudness of a sound file. The parts tell what a filter or a reverb has done.
 int inspect_clip(Context& context, const std::string& path) {
     const auto clip = load_clip(context.project / path);
     if (!clip.ok()) return report(context, {clip.error()});
@@ -176,6 +177,13 @@ int inspect_clip(Context& context, const std::string& path) {
     std::vector<float> samples(size_t{4096} * clip.value()->channels);
     float peak = 0.0f;
     double energy = 0.0;
+    constexpr float kLowNotes = 250.0f;
+    constexpr float kHighNotes = 4000.0f;
+    Filter low;
+    Filter high;
+    low.set_frequency(kLowNotes);
+    high.set_frequency(kHighNotes);
+    glm::dvec3 parts(0.0);  // low, middle, and high notes
     uint64_t count = 0;
     while (const size_t frames = reader.read(samples.data(), 4096)) {
         for (size_t i = 0; i < frames * clip.value()->channels; ++i) {
@@ -183,12 +191,25 @@ int inspect_clip(Context& context, const std::string& path) {
             energy += static_cast<double>(samples[i] * samples[i]);
             ++count;
         }
+        const uint32_t channels = clip.value()->channels;
+        for (size_t i = 0; i < frames; ++i) {
+            const glm::vec2 value(samples[i * channels], samples[(i + 1) * channels - 1]);
+            const Filter::Parts rest = low.process(value);
+            const Filter::Parts split = high.process(rest.above);
+            parts += 0.5 * glm::dvec3(glm::dot(rest.below, rest.below),
+                                      glm::dot(split.below, split.below),
+                                      glm::dot(split.above, split.above));
+        }
     }
     const double average = std::sqrt(energy / static_cast<double>(std::max<uint64_t>(count, 1)));
+    parts = glm::sqrt(parts / static_cast<double>(std::max<uint64_t>(clip.value()->frames, 1)));
     print(context, {{"seconds", number_to_json(static_cast<float>(clip.value()->seconds()))},
                     {"channels", clip.value()->channels},
                     {"peak", number_to_json(peak)},
-                    {"average", number_to_json(static_cast<float>(average))}});
+                    {"average", number_to_json(static_cast<float>(average))},
+                    {"below_250_hz", number_to_json(static_cast<float>(parts.x))},
+                    {"250_to_4000_hz", number_to_json(static_cast<float>(parts.y))},
+                    {"above_4000_hz", number_to_json(static_cast<float>(parts.z))}});
     return 0;
 }
 
@@ -399,8 +420,8 @@ const std::vector<Command>& commands() {
          "List entities, or print one entity or component. Uses the main scene by default. "
          "Given a mesh file instead, print its size, triangles, and materials, and the simpler "
          "versions that are drawn from far away, with how many meters they are off. Given a sound "
-         "file, "
-         "print its length and loudness",
+         "file, print its length and loudness, also of the notes below 250 Hz, above 4000 Hz, and "
+         "between them",
          0, 3, run_inspect},
         {"capture",
          "kiln capture <file.png|file.exr> [scene] [--target <name>] [--size <WxH>] "

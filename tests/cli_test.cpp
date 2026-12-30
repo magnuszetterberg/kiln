@@ -301,7 +301,22 @@ TEST_CASE("sounds are checked, listed, and recorded") {
     CHECK(kiln::Json::parse(inspected.out)["seconds"] == 0.5);
     CHECK(kiln::Json::parse(inspected.out)["peak"].get<float>() ==
           doctest::Approx(0.25f).epsilon(0.001));
+    // The same number all the time is the lowest note there is, apart from the edges.
+    CHECK(kiln::Json::parse(inspected.out)["below_250_hz"].get<float>() > 0.2f);
+    CHECK(kiln::Json::parse(inspected.out)["above_4000_hz"].get<float>() < 0.02f);
     CHECK(project.kiln({"run", "--record", mix}).err.find("--headless") != std::string::npos);
+
+    CHECK(write_scene(R"({"clip": "beep.wav"}, "audio_effect": {"low_pass": 700})").empty());
+    CHECK(
+        write_scene(R"({"clip": "beep.wav"}, "audio_effect": {"low_pass": 7})").find("low_pass") !=
+        std::string::npos);
+    CHECK(write_scene(R"({"clip": "beep.wav"}, "audio_effect": {"applies_to": "group"})")
+              .find("names none") != std::string::npos);
+    CHECK(write_scene(
+              R"({"clip": "beep.wav"}, "audio_effect": {"applies_to": "group", "group": "x"})")
+              .find("audio_groups") != std::string::npos);
+    CHECK(write_scene(R"({"clip": "beep.wav"}}, "b": {"audio_effect": {"reverb": 1})")
+              .find("no audio_source") != std::string::npos);
 }
 
 TEST_CASE("test runs each test on a fresh scene and reports failures") {

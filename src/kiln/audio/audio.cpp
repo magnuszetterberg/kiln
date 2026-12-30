@@ -288,6 +288,20 @@ void Audio::update(const World& world, Errors& errors) {
         }
     }
 
+    effects_.clear();
+    Entity for_everything;
+    std::map<std::string, Entity> for_groups;
+    for (const Entity entity : world.with<AudioEffect>()) {
+        const AudioEffect& effect = *world.get<AudioEffect>(entity);
+        if (effect.applies_to == AudioEffectTarget::kEverything) {
+            if (!(for_everything == Entity{})) continue;
+            for_everything = entity;
+        } else if (effect.applies_to == AudioEffectTarget::kGroup) {
+            if (!for_groups.emplace(effect.group, entity).second) continue;
+        }
+        effects_.emplace(entity, effect);
+    }
+
     const Listener listener = find_listener(world);
     std::erase_if(sounds_, [&](Sound& sound) {
         if (!(sound.source == Entity{})) {
@@ -304,7 +318,15 @@ void Audio::update(const World& world, Errors& errors) {
             sound.settings.group = group;
             if (sound.stream) sound.settings.loop = false;
             sound.position = glm::vec3(world.world_matrix(sound.source)[3]);
+            const AudioEffect* effect = world.get<AudioEffect>(sound.source);
+            const bool changed =
+                effect != nullptr && effect->applies_to == AudioEffectTarget::kSource;
+            sound.effects[0] = changed ? sound.source : Entity{};
         }
+        const auto shared =
+            sound.settings.group.empty() ? for_groups.end() : for_groups.find(sound.settings.group);
+        sound.effects[1] = shared != for_groups.end() ? shared->second : Entity{};
+        sound.effects[2] = for_everything;
         const auto group = groups_.find(sound.settings.group);
         set_loudness(sound, listener, group != groups_.end() ? group->second : 1.0f);
         return false;
@@ -323,6 +345,9 @@ Json Audio::describe(const World& world) const {
         entry["volume"] = number_to_json(sound.volume);
         entry["left"] = number_to_json(sound.left);
         entry["right"] = number_to_json(sound.right);
+        for (const Entity effect : sound.effects) {
+            if (world.alive(effect)) entry["effects"].push_back(world.name(effect));
+        }
         entry["seconds"] = number_to_json(static_cast<float>(sound.time));
         entry["length"] = number_to_json(static_cast<float>(sound.frames()) / kSampleRate);
         list.push_back(std::move(entry));

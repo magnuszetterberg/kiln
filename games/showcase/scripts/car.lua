@@ -24,6 +24,8 @@ function update(dt)
     entity.vehicle.throttle = clamp((limit - state.speed) * 0.4, 0, 1)
     entity.vehicle.brake = state.speed > limit + 2 and 0.4 or 0
     entity:child("engine").audio_source.pitch = clamp(state.rpm / 4500, 0.3, 1.6)
+    -- The hood holds back the high notes, less so the harder the engine works.
+    entity:child("engine").audio_effect.low_pass = clamp(state.rpm * 1.5, 1200, 9000)
     entity:child("dust").particles.emitting = state.speed > 4 and state.wheels[3].ground ~= nil
 
     if ros.active() and state.gear ~= gear then

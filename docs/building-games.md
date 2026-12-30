@@ -628,8 +628,27 @@ audio.stop(world.find("music"), 2)
 * `"spatial": true` makes a source come from its entity's position. It is heard from the entity with an `audio_listener`, or else from the camera
 * For volume settings, define groups in `project.json`, such as `"audio_groups": {"music": 0.5, "effects": 1}`. Give each source a `group`, and call `audio.set_group_volume("music", 0.2)`
 * To crossfade, stop one source with a fade and play another
-* You cannot hear the game, so check it in numbers. `kiln run --headless --sounds` lists what is playing and how loud each ear hears it, `audio.playing("sounds/hit.wav")` works in tests, and `--record mix.wav` with `kiln inspect mix.wav` gives length, peak, and average level
+* You cannot hear the game, so check it in numbers. `kiln run --headless --sounds` lists what is playing and how loud each ear hears it, `audio.playing("sounds/hit.wav")` works in tests, and `--record mix.wav` with `kiln inspect mix.wav` gives length, peak, and average level, also of the low, middle, and high notes by themselves
 * If you make sounds with a program of your own, keep it next to them. Peaks near 0.5 leave room for several sounds at once
+
+An `audio_effect` changes how sounds are heard. Every field does nothing until it is set, and scripts can change all of them at any time, without a click:
+
+```json
+"knock": {"audio_source": {"clip": "sounds/knock.wav", "spatial": true}, "audio_effect": {"low_pass": 700}},
+"helmet": {"audio_effect": {"applies_to": "group", "group": "voices", "high_pass": 400, "low_pass": 3500, "distortion": 0.3}},
+"surroundings": {"audio_effect": {"applies_to": "everything", "reverb": 0.3, "reverb_seconds": 2}}
+```
+
+```lua
+world.find("knock").audio_effect.low_pass = door_open and 20000 or 700       -- a door
+world.find("surroundings").audio_effect.reverb = in_cave and 0.6 or 0        -- walking out of a cave
+```
+
+* `low_pass` muffles: about 700 for a closed door, 400 under water, and 3000 for a sound around a corner. `high_pass` makes thin. Both with some `distortion` are a radio. Distortion also makes quiet parts louder, so lower the `volume` with it
+* Music and menus should mostly stay as they are, so give a group to everything else and change that group, instead of everything
+* A sound with its own effect, one for its group, and one for everything goes through the filters of all three. Each reverb gets the sound by itself
+* `reverb` goes on after a sound ends, also when its entity is destroyed. 0.1 to 0.4 is a room, and more sounds far away. Small rooms have short `reverb_seconds`, but that alone does not make a room sound small
+* Walls do nothing by themselves. A script has to know which door is closed
 
 ## Screen UI
 

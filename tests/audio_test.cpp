@@ -6,6 +6,7 @@
 #include <cmath>
 #include <numbers>
 
+#include "kiln/audio/effects.h"
 #include "kiln/audio/mixer.h"
 #include "kiln/core/text.h"
 #include "kiln/scene/project.h"
@@ -308,4 +309,191 @@ TEST_CASE("mistakes with sounds are explained") {
     CHECK(error_of("audio.play(entity)").find("audio_source") != std::string::npos);
     CHECK(error_of("audio.stop(world.find('s'), -1)").find("negative") != std::string::npos);
     CHECK(error_of("audio.set_group_volume('musik', 1)").find("music") != std::string::npos);
+}
+
+namespace {
+
+// How strong a tone is that a sound holds, as its peak. Looks at whole waves only.
+float strength(const std::vector<float>& samples, double hertz, size_t from) {
+    double sine = 0.0;
+    double cosine = 0.0;
+    const size_t frames = (samples.size() / 2 - from) / 4800 * 4800;
+    for (size_t i = 0; i < frames; ++i) {
+        const double angle =
+            2.0 * std::numbers::pi * hertz * static_cast<double>(i) / kiln::kSampleRate;
+        const double value = static_cast<double>(samples[(from + i) * 2]);
+        sine += value * std::sin(angle);
+        cosine += value * std::cos(angle);
+    }
+    return static_cast<float>(2.0 * std::hypot(sine, cosine) / static_cast<double>(frames));
+}
+
+float steepest(const std::vector<float>& samples) {
+    float most = 0.0f;
+    for (size_t i = 2; i < samples.size(); ++i) {
+        most = std::max(most, std::abs(samples[i] - samples[i - 2]));
+    }
+    return most;
+}
+
+// The loudness of a part of a sound in decibels.
+float decibels(const std::vector<float>& samples, size_t from, size_t to) {
+    double energy = 1e-20;
+    for (size_t i = from * 2; i < to * 2; ++i) {
+        energy += static_cast<double>(samples[i]) * static_cast<double>(samples[i]);
+    }
+    return static_cast<float>(10.0 * std::log10(energy / static_cast<double>(2 * (to - from))));
+}
+
+std::string with_effect(const std::string& effect, const std::string& more = "") {
+    return source(R"(, "loop": true)" + more + R"(}, "audio_effect": {)" + effect);
+}
+
+}  // namespace
+
+TEST_CASE("an audio effect filters the sound of its entity") {
+    const auto hear = [](const std::string& effect) {
+        Game game("", with_effect(effect));
+        const std::vector<float> heard = game.run(60);
+        for (const kiln::Error& error : game.errors) FAIL_CHECK(error.message);
+        return strength(heard, 480.0, 4800);
+    };
+    // At the frequency, half of the power is left. Two octaves on, it is a sixteenth of the size.
+    CHECK(hear(R"("low_pass": 480)") == doctest::Approx(0.3536f).epsilon(0.01));
+    CHECK(hear(R"("low_pass": 120)") == doctest::Approx(0.5f / 16.0f).epsilon(0.05));
+    CHECK(hear(R"("low_pass": 4000)") == doctest::Approx(0.5f).epsilon(0.01));
+    CHECK(hear(R"("high_pass": 480)") == doctest::Approx(0.3536f).epsilon(0.01));
+    CHECK(hear(R"("high_pass": 1920)") == doctest::Approx(0.5f / 16.0f).epsilon(0.05));
+    CHECK(hear(R"("high_pass": 60)") == doctest::Approx(0.5f).epsilon(0.01));
+}
+
+TEST_CASE("an audio effect that changes nothing leaves every sample as it is") {
+    Game with("", with_effect(""));
+    Game without("", source(R"(, "loop": true)"));
+    CHECK(with.run(30) == without.run(30));
+}
+
+TEST_CASE("scripts change audio effects without a click") {
+    for (const std::string change :
+         {"low_pass = 300", "high_pass = 2000", "distortion = 0.02", "reverb = 0.2"}) {
+        CAPTURE(change);
+        const std::string field = change.substr(0, change.find(' '));
+        const std::string neutral = field == "low_pass" ? "20000" : "0";
+        Game game("function update() local e = world.find('s').audio_effect\n" +
+                      std::string("if time.tick == 20 then e.") + change + " end\n" +
+                      "if time.tick == 60 then e." + field + " = " + neutral + " end end",
+                  with_effect(""));
+        const std::vector<float> before = game.run(20);
+        const std::vector<float> during = game.run(40);
+        const std::vector<float> after = game.run(200);
+        for (const kiln::Error& error : game.errors) FAIL_CHECK(error.message);
+        CHECK(during != before);
+        // The tone itself changes by at most 0.031 per frame, and the room adds a fifth to it.
+        CHECK(steepest(during) < 0.045f);
+        CHECK(steepest(after) < 0.045f);
+        // Then it is the plain tone again.
+        for (size_t i = after.size() / 2 - 4800; i < after.size() / 2; i += 7) {
+            REQUIRE(after[i * 2] == doctest::Approx(tone(i + 48000)).epsilon(0.001).scale(1.0));
+        }
+    }
+}
+
+TEST_CASE("distortion adds high notes, and does not depend on the distance") {
+    const auto hear = [](const std::string& effect, const std::string& position) {
+        Game game("", source(R"(, "loop": true, "spatial": true, "max_distance": 1000},
+                              "audio_effect": {)" +
+                                 effect,
+                             position));
+        return game.run(30);
+    };
+    const std::vector<float> clean = hear("", "0, 0, -1");
+    const std::vector<float> near = hear(R"("distortion": 0.5)", "0, 0, -1");
+    const std::vector<float> far = hear(R"("distortion": 0.5)", "0, 0, -8");
+    CHECK(strength(clean, 1440.0, 4800) < 0.001f);
+    const float added = strength(near, 1440.0, 4800) / strength(near, 480.0, 4800);
+    CHECK(added > 0.15f);
+    CHECK(strength(far, 1440.0, 4800) / strength(far, 480.0, 4800) ==
+          doctest::Approx(added).epsilon(0.01));
+    CHECK(peak(near, 0) == doctest::Approx(peak(clean, 0)).epsilon(0.02));
+}
+
+TEST_CASE("audio effects apply to a group or to everything") {
+    const std::string sound = source(R"(, "loop": true, "group": "music")");
+    const auto hear = [&](const std::string& effect, const std::string& script = "") {
+        Game game(script, sound + R"(, "effect": {"audio_effect": {)" + effect + "}}");
+        const std::vector<float> heard = game.run(60);
+        for (const kiln::Error& error : game.errors) FAIL_CHECK(error.message);
+        return strength(heard, 480.0, 4800);
+    };
+    CHECK(hear(R"("applies_to": "group", "group": "music", "low_pass": 120)") < 0.02f);
+    CHECK(hear(R"("applies_to": "group", "group": "other", "low_pass": 120)") > 0.24f);
+    CHECK(hear(R"("applies_to": "everything", "low_pass": 120)") < 0.02f);
+    // Sounds without an entity too.
+    const std::string once =
+        "function start() audio.play_once('beep.wav') "
+        "world.find('s'):destroy() end";
+    CHECK(hear(R"("applies_to": "everything", "low_pass": 120)", once) < 0.04f);
+    CHECK(hear(R"("applies_to": "group", "group": "music", "low_pass": 120)", once) > 0.4f);
+
+    Game game("", sound + R"(, "effect": {"audio_effect": {"applies_to": "everything"}})");
+    game.run(1);
+    const kiln::Json listed = game.simulation->audio().describe(game.simulation->world())[0];
+    CHECK(listed["effects"] == kiln::Json::array({"effect"}));
+}
+
+TEST_CASE("a room goes on after a sound, for as long as it should") {
+    for (const float seconds : {0.5f, 2.0f}) {
+        CAPTURE(seconds);
+        Game game("", source(R"(}, "audio_effect": {"reverb": 1, "reverb_damping": 0,
+                              "reverb_seconds": )" +
+                             std::to_string(seconds)));
+        const std::vector<float> heard = game.run(60 + static_cast<int>(seconds * 60.0f));
+        CHECK(game.sounds().empty());
+        // It loses 60 decibels in the given time, so 30 in half of it.
+        const size_t half = static_cast<size_t>(seconds * 0.5f * kiln::kSampleRate);
+        const size_t from = 50400;
+        CHECK(decibels(heard, from, from + 2400) -
+                  decibels(heard, from + half, from + half + 2400) ==
+              doctest::Approx(30.0f).epsilon(0.12));
+        // Both ears hear it differently, although the sound is the same for both.
+        CHECK(heard[from * 2] != heard[from * 2 + 1]);
+        const std::vector<float> rest = game.run(static_cast<int>(seconds * 90.0f) + 30);
+        CHECK(peak(rest, 0, rest.size() / 2 - 800) == 0.0f);
+    }
+}
+
+TEST_CASE("a room loses high notes first") {
+    const auto left = [](float damping) {
+        kiln::Reverb reverb;
+        reverb.set(1.0f, damping, true);
+        std::vector<float> in(48000 * 2);
+        for (size_t i = 0; i < 4800; ++i) {
+            const double angle = 2.0 * std::numbers::pi * 5000.0 * static_cast<double>(i);
+            in[i * 2] = in[i * 2 + 1] = static_cast<float>(std::sin(angle / kiln::kSampleRate));
+        }
+        std::vector<float> out(in.size());
+        reverb.process(in.data(), out.data(), in.size() / 2);
+        return decibels(out, 9600, 12000) - decibels(out, 24000, 26400);
+    };
+    // 0.3 seconds are 18 decibels, and twice that where high notes take half the time.
+    CHECK(left(0.0f) == doctest::Approx(18.0f).epsilon(0.15));
+    CHECK(left(0.5f) == doctest::Approx(36.0f).epsilon(0.15));
+}
+
+TEST_CASE("audio effects sound the same however many frames are asked for at once") {
+    const std::string effect = R"("low_pass": 900, "distortion": 0.3, "reverb": 0.5)";
+    Game whole("", with_effect(effect));
+    Game parts("", with_effect(effect));
+    whole.simulation->step(whole.errors);
+    parts.simulation->step(parts.errors);
+    whole.mixer.sync(whole.simulation->audio());
+    parts.mixer.sync(parts.simulation->audio());
+    std::vector<float> one(4000 * 2);
+    std::vector<float> many(one.size());
+    whole.mixer.mix(one.data(), 4000);
+    for (size_t at = 0, count = 1; at < 4000; at += count, count = count * 2 % 1021 + 1) {
+        count = std::min<size_t>(count, 4000 - at);
+        parts.mixer.mix(many.data() + at * 2, count);
+    }
+    CHECK(one == many);
 }

@@ -688,6 +688,41 @@ std::vector<ComponentType> make_component_types() {
             .field(&AudioListener::volume, "volume", "Volume of the whole game",
                    {.min = 0.0f, .max = 10.0f})
             .build()));
+    types.push_back(component<AudioEffect>(
+        StructBuilder<AudioEffect>(
+            "audio_effect",
+            "Changes how sounds are heard, such as behind a door, on a radio, or in a cave. All "
+            "fields can change while the game runs. For each group, and for everything, only the "
+            "first one counts")
+            .choice(&AudioEffect::applies_to, "applies_to", {"source", "group", "everything"},
+                    "source: what the audio_source of this entity plays. group: all sounds in a "
+                    "group. everything: all sounds of the game. A sound can have one of each")
+            .field(&AudioEffect::group, "group",
+                   "Group: its name from audio_groups in project.json")
+            .field(&AudioEffect::low_pass, "low_pass",
+                   "Takes away what is higher than this frequency in Hz, which muffles. 700 is "
+                   "behind a door, 20000 changes nothing",
+                   {.min = 20.0f, .max = 20000.0f})
+            .field(&AudioEffect::high_pass, "high_pass",
+                   "Takes away what is lower than this frequency in Hz, which makes thin. 400 is a "
+                   "small speaker, 0 changes nothing",
+                   {.min = 0.0f, .max = 20000.0f})
+            .field(&AudioEffect::distortion, "distortion",
+                   "Overdrives the sound like a cheap speaker, before the filters. 0 is clean",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(
+                &AudioEffect::reverb, "reverb",
+                "How loud the room answers. At 1 it is as loud as the sound itself, 0 is no room",
+                {.min = 0.0f, .max = 4.0f})
+            .field(&AudioEffect::reverb_seconds, "reverb_seconds",
+                   "How long the room takes to become silent (60 decibels). A furnished room has "
+                   "0.5, a hall 2, a cathedral 6",
+                   {.min = 0.05f, .max = 30.0f})
+            .field(&AudioEffect::reverb_damping, "reverb_damping",
+                   "How much sooner high notes are gone, as with carpets and curtains. At 0.5 they "
+                   "take half the time, at 0 the same",
+                   {.min = 0.0f, .max = 1.0f})
+            .build()));
     types.push_back(component<Script>(
         StructBuilder<Script>("script", "Runs a Lua script for this entity")
             .field(&Script::source, "source", "Path of a .lua file", {.required = true})

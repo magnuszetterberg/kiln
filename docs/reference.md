@@ -22,7 +22,7 @@ Check every file of the project.
 
 `kiln inspect [scene|mesh file|sound file] [entity] [component]`
 
-List entities, or print one entity or component. Uses the main scene by default. Given a mesh file instead, print its size, triangles, and materials, and the simpler versions that are drawn from far away, with how many meters they are off. Given a sound file, print its length and loudness.
+List entities, or print one entity or component. Uses the main scene by default. Given a mesh file instead, print its size, triangles, and materials, and the simpler versions that are drawn from far away, with how many meters they are off. Given a sound file, print its length and loudness, also of the notes below 250 Hz, above 4000 Hz, and between them.
 
 ### `kiln capture`
 
@@ -530,6 +530,21 @@ Where spatial sounds are heard from. Without one, that is the camera
 | Field | Type | Default | Meaning |
 |---|---|---|---|
 | `volume` | number, 0 to 10 | `1` | Volume of the whole game |
+
+### `audio_effect`
+
+Changes how sounds are heard, such as behind a door, on a radio, or in a cave. All fields can change while the game runs. For each group, and for everything, only the first one counts
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `applies_to` | `source`, `group`, `everything` | `"source"` | source: what the audio_source of this entity plays. group: all sounds in a group. everything: all sounds of the game. A sound can have one of each |
+| `group` | string | `""` | Group: its name from audio_groups in project.json |
+| `low_pass` | number, 20 to 20000 | `20000` | Takes away what is higher than this frequency in Hz, which muffles. 700 is behind a door, 20000 changes nothing |
+| `high_pass` | number, 0 to 20000 | `0` | Takes away what is lower than this frequency in Hz, which makes thin. 400 is a small speaker, 0 changes nothing |
+| `distortion` | number, 0 to 1 | `0` | Overdrives the sound like a cheap speaker, before the filters. 0 is clean |
+| `reverb` | number, 0 to 4 | `0` | How loud the room answers. At 1 it is as loud as the sound itself, 0 is no room |
+| `reverb_seconds` | number, 0.05 to 30 | `1` | How long the room takes to become silent (60 decibels). A furnished room has 0.5, a hall 2, a cathedral 6 |
+| `reverb_damping` | number, 0 to 1 | `0.5` | How much sooner high notes are gone, as with carpets and curtains. At 0.5 they take half the time, at 0 the same |
 
 ### `script`
 

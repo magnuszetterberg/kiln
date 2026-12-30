@@ -374,6 +374,19 @@ struct AudioListener {
     float volume = 1.0f;
 };
 
+enum class AudioEffectTarget { kSource, kGroup, kEverything };
+
+struct AudioEffect {
+    AudioEffectTarget applies_to = AudioEffectTarget::kSource;
+    std::string group;
+    float low_pass = 20000.0f;
+    float high_pass = 0.0f;
+    float distortion = 0.0f;
+    float reverb = 0.0f;
+    float reverb_seconds = 1.0f;
+    float reverb_damping = 0.5f;
+};
+
 struct Script {
     std::string source;
 };

@@ -37,7 +37,8 @@
         "spatial": true,
         "min_distance": 3,
         "max_distance": 60
-      }
+      },
+      "audio_effect": {"low_pass": 1500}
     },
     "dust": {
       "parent": "car",
