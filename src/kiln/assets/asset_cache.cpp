@@ -306,12 +306,29 @@ const AssetCache::LoadedModel* AssetCache::model(const std::string& path, const 
     return entry.value.get();
 }
 
+uint32_t AssetCache::grass(const GrassTuft& tuft) {
+    auto found = std::find_if(tufts_.begin(), tufts_.end(),
+                              [&](const TuftEntry& entry) { return entry.tuft == tuft; });
+    if (found == tufts_.end()) {
+        found = tufts_.emplace(tufts_.end());
+        found->tuft = tuft;
+        found->mesh = std::make_shared<Geometry>(make_grass_tuft(tuft));
+        collect_meshes();
+    }
+    found->used = std::chrono::steady_clock::now();
+    return found->place;
+}
+
 void AssetCache::collect_meshes() {
     meshes_.clear();
     for (auto& [name, entry] : models_) {
         if (!entry.value) continue;
         entry.value->first_mesh = static_cast<uint32_t>(meshes_.size());
         for (const Model::Part& part : entry.value->model.parts) meshes_.push_back(part.geometry);
+    }
+    for (TuftEntry& entry : tufts_) {
+        entry.place = static_cast<uint32_t>(meshes_.size());
+        meshes_.push_back(entry.mesh);
     }
 }
 
@@ -340,6 +357,9 @@ void AssetCache::release_unused() {
     std::erase_if(covers_, [&](const CoverEntry& entry) {
         return !entry.loading.valid() && now - entry.used >= kept_.unused;
     });
+    const size_t dropped = std::erase_if(
+        tufts_, [&](const TuftEntry& entry) { return now - entry.used >= kept_.unused; });
+    if (dropped > 0) collect_meshes();
     look_at(textures_);
     look_at(copies_);
     look_at(models_);

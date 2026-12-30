@@ -1,6 +1,8 @@
 // Rough surfaces reflect so much of the surroundings that the screen shows too little of it.
 float screen_reflection_share(float roughness) {
-    return 1.0 - smoothstep(0.4, 0.6, roughness);
+    // A bit less than 0.6, because the G-buffer rounds. Otherwise surfaces with that much would still
+    // send rays, for reflections that nobody can see.
+    return 1.0 - smoothstep(0.4, 0.599, roughness);
 }
 
 // Half of the pixels follow a ray, and the other half in the next frame.

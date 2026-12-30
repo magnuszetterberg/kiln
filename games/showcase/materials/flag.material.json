@@ -1,1 +1,8 @@
-{"base_color": [1, 1, 1], "roughness": 0.85, "shader": "shaders/flag.glsl", "reach": 0.4}
+{
+  "base_color": [1, 1, 1],
+  "roughness": 0.85,
+  "finish": "leaf",
+  "finish_strength": 0.6,
+  "shader": "shaders/flag.glsl",
+  "reach": 0.4
+}

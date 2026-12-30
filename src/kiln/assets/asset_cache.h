@@ -13,6 +13,7 @@
 
 #include "kiln/assets/clip.h"
 #include "kiln/assets/copies.h"
+#include "kiln/assets/grass.h"
 #include "kiln/assets/model.h"
 #include "kiln/assets/sky.h"
 #include "kiln/core/background.h"
@@ -70,6 +71,9 @@ public:
     // With a rig, the mesh gets that skeleton, and the path of the rig belongs to the path.
     const LoadedModel* model(const std::string& path, const std::string& rig, Errors& errors);
 
+    // Place of its mesh in meshes(), which can move with every new model.
+    uint32_t grass(const GrassTuft& tuft);
+
     // Null if the file cannot be loaded. Relative to the entity.
     std::shared_ptr<const CopyTiles> copies(const std::string& path, Errors& errors);
     // What grows on a landscape. The image has how much there is of each layer, and can be empty.
@@ -88,7 +92,7 @@ public:
     // Null if the file cannot be loaded.
     std::shared_ptr<const CustomShader> shader(const std::string& path, Errors& errors);
 
-    // The parts of every loaded model. Only changes when a model is loaded.
+    // The parts of every loaded model, and tufts of grass. Only changes when there is a new one.
     const std::vector<std::shared_ptr<const Geometry>>& meshes() const { return meshes_; }
 
     std::vector<std::string> take_messages();
@@ -127,6 +131,13 @@ private:
     std::map<std::pair<std::string, TextureUse>, Entry<std::shared_ptr<const Texture>>> textures_;
     std::map<std::pair<std::string, std::string>, Entry<LoadedModel>> models_;  // and their rig
     std::map<std::string, Entry<Rig>> rigs_;
+    struct TuftEntry {
+        GrassTuft tuft;
+        std::shared_ptr<const Geometry> mesh;
+        std::chrono::steady_clock::time_point used;
+        uint32_t place = 0;
+    };
+    std::list<TuftEntry> tufts_;
     std::map<std::string, Entry<std::shared_ptr<const CopyTiles>>> copies_;
     struct CoverEntry : Entry<std::shared_ptr<const CopyTiles>> {
         std::shared_ptr<const Terrain> terrain;

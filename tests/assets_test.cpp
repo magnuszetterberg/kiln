@@ -952,6 +952,61 @@ TEST_CASE("validation finds wrong files with copies, and copies that would have 
     CHECK(kiln::validate_project(folder.path).size() == 1);
 }
 
+TEST_CASE("grass grows on landscapes, and nowhere else") {
+    const TempFolder folder;
+    const auto write = [&](const std::string& name, const std::string& content) {
+        REQUIRE_FALSE(kiln::write_file(folder.path / name, content));
+    };
+    kiln::Image image;
+    image.width = image.height = 9;
+    image.format = nvrhi::Format::SRGBA8_UNORM;
+    image.pixels.resize(size_t{9} * 9 * 4, std::byte{255});
+    REQUIRE_FALSE(kiln::write_image(folder.path / "heights.png", image));
+    write("hill.terrain.json", R"({"heights": "heights.png", "size": [40, 5, 40]})");
+    write("project.json", R"({"name": "a", "main_scene": "a.scene.json"})");
+    const auto problems = [&](const std::string& mesh, const std::string& grass) {
+        write("a.scene.json",
+              R"({"entities": {"eye": {"camera": {}}, "land": {"mesh": {"source": ")" + mesh +
+                  R"("}}, "meadow": {"parent": "land", "grass": )" + grass + "}}}");
+        return kiln::validate_project(folder.path);
+    };
+    CHECK(problems("hill.terrain.json", "{}").empty());
+    CHECK(problems("hill.terrain.json", R"({"density": 90, "height": 0.8, "wind": 0})").empty());
+    CHECK(problems("cube", "{}").size() == 1);
+    CHECK(problems("hill.terrain.json", R"({"density": -1})").size() == 1);
+    CHECK(problems("hill.terrain.json", R"({"heihgt": 1})").size() == 1);
+
+    // What the renderer gets.
+    REQUIRE(
+        problems("hill.terrain.json", R"({"distance": 33, "height": 0.8, "layer": 2})").empty());
+    kiln::Errors errors;
+    kiln::AssetCache assets(folder.path);
+    kiln::Ui ui(64, 64);
+    auto world = kiln::load_scene(folder.path, folder.path / "a.scene.json", errors);
+    REQUIRE(errors.empty());
+    CHECK(kiln::extract_render_scene(*world, assets, ui, {64, 64}, errors).copies.empty());
+    // The landscape has no layers.
+    REQUIRE(errors.size() == 1);
+    CHECK(errors[0].message.find("layer 2") != std::string::npos);
+    errors.clear();
+    world->get<kiln::Grass>(world->find("meadow"))->layer = 0;
+    const kiln::RenderScene scene =
+        kiln::extract_render_scene(*world, assets, ui, {64, 64}, errors);
+    CHECK(errors.empty());
+    REQUIRE(scene.copies.size() == 1);
+    const kiln::RenderScene::CopiedMesh& grass = scene.copies[0];
+    CHECK(grass.max_distance == 33.0f);
+    REQUIRE(grass.mesh >= kiln::builtin_meshes().size());
+    const kiln::Geometry& tuft = *scene.meshes.at(grass.mesh - kiln::builtin_meshes().size());
+    float highest = 0.0f;
+    for (const kiln::Vertex& vertex : tuft.vertices) {
+        highest = std::max(highest, vertex.position.y);
+    }
+    CHECK(highest == doctest::Approx(0.8f));
+    REQUIRE(scene.materials.at(grass.material).custom);
+    CHECK(scene.materials[grass.material].custom->is_grass());
+}
+
 TEST_CASE("copies are the same however their file is written") {
     const TempFolder folder;
     const auto load = [&](const std::string& text) {

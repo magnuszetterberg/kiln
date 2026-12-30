@@ -16,7 +16,7 @@ struct Material {
     uvec4 layering;     // image of the weights, number of layers, image of how much normals agree
     vec4 finish;        // see finish.glsl: kind, strength, detail, tint. For glass: refractive index
                         // and thickness
-    vec4 parameters[2];  // for the shader of a game
+    vec4 parameters[4];  // for the shader of a game
 };
 layout(set = 0, binding = 2, std430) readonly buffer Materials { Material materials[]; };
 layout(set = 0, binding = 128) uniform sampler material_sampler;

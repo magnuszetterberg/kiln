@@ -3,6 +3,8 @@
 #include <cmath>
 #include <set>
 
+#include "kiln/assets/grass.h"
+
 namespace kiln {
 namespace {
 
@@ -24,6 +26,12 @@ std::set<uint32_t> materials_of_meshes(const RenderScene& scene) {
 
 // Only what the shape of a mesh needs is left. Leaves show the whole card that they are on.
 TexturedMaterial plain(const TexturedMaterial& material) {
+    // Its blades have no shape without their shader.
+    if (material.custom && material.custom->is_grass()) {
+        TexturedMaterial made = material;
+        make_plain_grass(made);
+        return made;
+    }
     TexturedMaterial made;
     made.roughness = 0.8f;
     made.double_sided = material.double_sided;
@@ -46,7 +54,15 @@ void show_wires(RenderScene& scene) {
     for (const uint32_t index : materials_of_meshes(scene)) {
         TexturedMaterial& material = scene.materials[index];
         const bool is_loading = material.is_loading;
-        material = {};
+        if (material.custom && material.custom->is_grass()) {
+            const TexturedMaterial grass = material;
+            material = {};
+            material.custom = grass.custom;
+            material.custom_values = grass.custom_values;
+            material.reach = grass.reach;
+        } else {
+            material = {};
+        }
         material.is_loading = is_loading;
         material.base_color = glm::vec3(0.0f);
         material.roughness = 1.0f;

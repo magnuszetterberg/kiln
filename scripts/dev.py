@@ -194,15 +194,17 @@ def new_log(name):
     return log
 
 
-def ci():
-    """On Linux, everything but the benchmark runs at the same time, in one container each."""
+def ci(everything=False):
+    """On Linux, everything but the benchmark runs at the same time, in one container each. ROS 2 and the
+    programs for Windows are only for releases, and for changes that touch them."""
     if sys.platform != "linux" or IN_CONTAINER:
         return ci_checks() or ci_benchmark()
-    with ThreadPoolExecutor(3) as pool:
-        ros = pool.submit(in_container, ["ci-ros"], ROS_IMAGE, "tools/ci/ros2.Dockerfile")
-        windows = pool.submit(in_container, ["ci-windows"], WINDOWS_IMAGE, "tools/ci/windows.Dockerfile")
-        checks = pool.submit(in_container, ["ci-checks"])
-        failed = [step.result() for step in (checks, ros, windows)]
+    steps = [(["ci-checks"],)]
+    if everything:
+        steps += [(["ci-ros"], ROS_IMAGE, "tools/ci/ros2.Dockerfile"),
+                  (["ci-windows"], WINDOWS_IMAGE, "tools/ci/windows.Dockerfile")]
+    with ThreadPoolExecutor(len(steps)) as pool:
+        failed = list(pool.map(lambda step: in_container(*step), steps))
     return max(failed) or in_container(["ci-benchmark"])
 
 
@@ -573,6 +575,8 @@ def main():
                         help="ros is followed by a command for the ROS 2 container")
     parser.add_argument("--update", action="store_true",
                         help="performance: keep the new numbers for this GPU instead of comparing")
+    parser.add_argument("--all", action="store_true",
+                        help="ci: on Linux, also test the ROS 2 module, and the programs for Windows with Wine")
     arguments = parser.parse_args()
     command = arguments.command
     if sys.platform == "darwin":
@@ -581,7 +585,7 @@ def main():
     if sys.platform == "linux" and not IN_CONTAINER and command == "format":
         return in_container([command])
     if command == "ci":
-        return ci()
+        return ci(arguments.all)
     if command == "package":
         return package()
     if command in PARTS:

@@ -34,6 +34,7 @@ public:
         nvrhi::ITexture* cloud_shade;
         nvrhi::ISampler* shadow_sampler;
         nvrhi::ISampler* sampler;
+        nvrhi::ITexture* finishes = nullptr;  // not for water, and a single pixel if there are none
     };
     void bind(const Inputs& inputs);
     void run(nvrhi::ICommandList* commands);

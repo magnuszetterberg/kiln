@@ -285,6 +285,20 @@ Grass and other small things all over a landscape need no file. Put a `ground_co
 * Cost grows with `density` and with the square of `distance`. Use a mesh with few triangles, and leave `casts_shadows` off
 * Scripts, physics, and light probes do not know it. For trees that somebody can run into, use `copies`
 
+A meadow or a lawn needs no mesh either. Put `grass` on a child of the landscape, and the GPU makes every blade:
+
+```json
+"meadow": {"parent": "land", "grass": {"layer": 1, "density": 500, "height": 0.35, "width": 0.007, "wind": 4}}
+```
+
+* Each blade has its own height, bend, direction, and color. `clumping` makes those that are close to each other alike: 0 for a lawn, 1 for a wild meadow
+* `color` is at the ground, and `tip_color` at the tips. `dry` is the share of blades with `dry_color`. Colors of grass are dark: 0.2 is a lot, and green is only a bit more than red
+* If you can see too much ground, try a larger `width` before more `density`, which costs more. Give the ground below a similar color
+* `translucency` lets light through, so grass glows when it is in front of a low sun
+* It bends in the `wind` by itself, with gusts that run over the field. No shader or `reach` is needed
+* Several of them can be on the same landscape, for example long dry stalks between short green blades. For flowers and weeds, add a `ground_cover`
+* It costs less than a `ground_cover` with a mesh of a tuft. Leave `casts_shadows` off unless the blades are large
+
 More about meshes:
 
 * Only what the camera or a light can see is drawn, so a large landscape is faster as several meshes than as one
@@ -418,7 +432,7 @@ A material can use `.png`, `.jpg`, `.tga`, and `.bmp` files:
 A `.glsl` file changes what materials look like, moves vertices, or changes the finished picture. It needs one or more of these functions:
 
 ```glsl
-uniform float speed = 1.0;  // a parameter. Up to 8, all of type float
+uniform float speed = 1.0;  // a parameter. Up to 16, all of type float
 
 // For materials: called for every pixel
 void surface(inout Surface surface, Place at) {
@@ -468,7 +482,7 @@ Use it with `"shader": "shaders/lava.glsl"` and `"parameters": {"speed": 2}`, in
 * `order` decides which one is on top. Hundreds are fine, because each pixel only looks at those near it
 * See-through surfaces show no decals. In a decal, `layers`, `waves`, `shader`, and `transparency` have no effect
 
-## Car paint, skin, cloth, and brushed metal
+## Car paint, skin, cloth, leaves, and brushed metal
 
 Set `finish` in a material:
 
@@ -477,6 +491,7 @@ Set `finish` in a material:
 | `clear_coat` | Car paint, varnished wood, and wet things: a second, glossy layer on top | `finish_roughness` of the layer, 0.05 unless set. For car paint, set `metallic` to about 0.7 and `roughness` to 0.5 |
 | `skin` | Skin, wax, marble, and milk: light spreads below the surface, red the farthest | `spread` in meters: 0.01 for a face, 0.05 for a candle |
 | `cloth` | Velvet, wool, and dust: soft light on the edges | `finish_roughness`: try 0.3. `finish_tint`: 1 gives the edges the color of the cloth |
+| `leaf` | Leaves, thin paper, and lampshades: light shines through, so the side away from the sun is not dark. Use it with `double_sided` | |
 | `brushed` | Pans, tools, and machines: highlights are stretched across fine scratches | The scratches run along U of the images, so around a `sphere` or `cylinder` |
 
 * `finish_strength` says how much of it there is, 1 unless set

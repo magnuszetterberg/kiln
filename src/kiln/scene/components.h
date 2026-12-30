@@ -103,6 +103,28 @@ struct GroundCover {
     int seed = 0;
 };
 
+struct Grass {
+    float density = 500.0f;
+    float distance = 60.0f;
+    float height = 0.3f;
+    float width = 0.006f;
+    float bend = 0.5f;
+    float clumping = 0.5f;
+    float clump_size = 0.6f;
+    glm::vec3 color{0.02f, 0.05f, 0.01f};
+    glm::vec3 tip_color{0.12f, 0.2f, 0.04f};
+    float dry = 0.05f;
+    glm::vec3 dry_color{0.3f, 0.24f, 0.1f};
+    float roughness = 0.6f;
+    float translucency = 0.5f;
+    float wind = 3.0f;
+    float wind_direction = 0.0f;
+    int layer = 0;
+    float max_slope = 40.0f;
+    bool casts_shadows = false;
+    int seed = 0;
+};
+
 struct Animator {
     std::string animation;
     float speed = 1.0f;

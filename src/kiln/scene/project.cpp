@@ -111,14 +111,17 @@ void check_components(const fs::path& root, const World& world, Entity entity, c
                                             "remove the rigid_body, or use separate entities"));
         }
     }
-    if (const GroundCover* cover = world.get<GroundCover>(entity)) {
+    const auto check_landscape = [&](const char* name) {
         const Entity parent = world.parent(entity);
         const Mesh* const land = world.alive(parent) ? world.get<Mesh>(parent) : nullptr;
-        if (land == nullptr || !land->source.ends_with(kTerrainSuffix)) {
-            errors.push_back(
-                document.error(json_of("ground_cover"), "ground_cover needs a landscape to grow on",
-                               "make this entity a child of the one with the .terrain.json mesh"));
-        }
+        if (land != nullptr && land->source.ends_with(kTerrainSuffix)) return;
+        errors.push_back(
+            document.error(json_of(name), std::string(name) + " needs a landscape to grow on",
+                           "make this entity a child of the one with the .terrain.json mesh"));
+    };
+    if (world.get<Grass>(entity) != nullptr) check_landscape("grass");
+    if (const GroundCover* cover = world.get<GroundCover>(entity)) {
+        check_landscape("ground_cover");
         if (!cover->material.empty()) {
             check_file(json_of("ground_cover"), cover->material, kMaterialSuffix, "material");
         }
@@ -572,11 +575,13 @@ const StructType& material_type() {
                 "depth of the mesh if it is solid, and less if it is a sheet or hollow",
                 {.min = 0.0f})
             .choice(
-                &Material::finish, "finish", {"plain", "clear_coat", "skin", "cloth", "brushed"},
+                &Material::finish, "finish",
+                {"plain", "clear_coat", "skin", "cloth", "brushed", "leaf"},
                 "clear_coat: a second, glossy layer, as on car paint. skin: light spreads below "
                 "the surface, also in wax and marble. cloth: soft light on the edges, as on "
                 "velvet. brushed: metal whose highlights are stretched across fine scratches, "
-                "which run along U of the images")
+                "which run along U of the images. leaf: light shines through, as through leaves, "
+                "grass, and paper")
             .field(&Material::finish_strength, "finish_strength", "How much of the finish there is",
                    {.min = 0.0f, .max = 1.0f})
             .field(

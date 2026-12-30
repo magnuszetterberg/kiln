@@ -197,6 +197,61 @@ std::vector<ComponentType> make_component_types() {
                    "Whether they block light. Costs a lot for grass")
             .field(&GroundCover::seed, "seed", "Another number gives other random places")
             .build()));
+    types.push_back(component<Grass>(
+        StructBuilder<Grass>(
+            "grass",
+            "Blades of grass all over a landscape. Goes on a child of the entity with the "
+            ".terrain.json mesh, and needs no files. The GPU gives each blade its own shape, bends "
+            "it in the wind, and draws it with fewer triangles in the distance. Scripts, physics, "
+            "and light probes do not know it")
+            .field(&Grass::density, "density",
+                   "How many blades there are on each square meter. A lawn has thousands, but some "
+                   "hundreds of wider ones cover the ground too",
+                   {.min = 0.1f, .max = 10000.0f})
+            .field(&Grass::distance, "distance",
+                   "How far from the camera it grows, in meters. It gets lower over the last third",
+                   {.min = 1.0f})
+            .field(&Grass::height, "height",
+                   "Length of a blade, in meters. Each one is up to a third longer or shorter",
+                   {.min = 0.01f, .max = 10.0f})
+            .field(&Grass::width, "width", "Width of a blade at the ground, in meters",
+                   {.min = 0.0005f, .max = 0.5f})
+            .field(&Grass::bend, "bend", "0 for straight blades, 1 for tips that hang down",
+                   {.min = 0.0f, .max = 2.0f})
+            .field(&Grass::clumping, "clumping",
+                   "How much blades that are close to each other have the same height and "
+                   "direction. 0 is a lawn, and 1 a wild meadow",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&Grass::clump_size, "clump_size",
+                   "How far apart the middles of these clumps are, in meters", {.min = 0.05f})
+            .field(&Grass::color, "color", "Linear RGB color at the ground, each 0 to 1",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&Grass::tip_color, "tip_color", "Color at the tips", {.min = 0.0f, .max = 1.0f})
+            .field(&Grass::dry, "dry", "About which share of the blades is dry",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&Grass::dry_color, "dry_color", "Color of the dry ones",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&Grass::roughness, "roughness", "Low makes blades shine",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&Grass::translucency, "translucency",
+                   "How much light shines through a blade, so that it glows in front of the sun",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&Grass::wind, "wind",
+                   "Speed of the wind in meters per second. 0 is still, 3 a breeze, 12 a storm",
+                   {.min = 0.0f})
+            .field(&Grass::wind_direction, "wind_direction",
+                   "Where it blows to, in degrees around Y. 0 is along -Z")
+            .field(&Grass::layer, "layer",
+                   "Only where this layer of the landscape's material is, counted from 1. 0 is "
+                   "everywhere",
+                   {.min = 0.0f, .max = 4.0f})
+            .field(&Grass::max_slope, "max_slope",
+                   "Nothing grows where the ground is steeper than this, in degrees",
+                   {.min = 0.0f, .max = 90.0f})
+            .field(&Grass::casts_shadows, "casts_shadows",
+                   "Whether blades block light. Costs a lot")
+            .field(&Grass::seed, "seed", "Another number gives other random places")
+            .build()));
     types.push_back(component<Light>(
         StructBuilder<Light>("light", "Lights the scene. All but point lights shine along -Z")
             .choice(&Light::type, "type", {"directional", "point", "spot", "area"},

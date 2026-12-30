@@ -16,9 +16,12 @@ nvrhi::TextureHandle make_states(nvrhi::IDevice* device, const char* name, uint3
 
 constexpr uint32_t kNoGroups[] = {0, 0, 1, 0};
 
-// Water is level, so only solid surfaces have an image of where they point.
+// Water is level, so only solid surfaces have images of where they point and of their finish.
 std::vector<Input> for_surface(ShadowTiles::Surface surface, std::vector<Input> inputs) {
-    if (surface == ShadowTiles::Surface::kSolid) inputs.push_back(Input::Texture_SRV(2));
+    if (surface == ShadowTiles::Surface::kSolid) {
+        inputs.push_back(Input::Texture_SRV(2));
+        inputs.push_back(Input::Texture_SRV(8));
+    }
     return inputs;
 }
 
@@ -101,7 +104,8 @@ void ShadowTiles::bind(const Inputs& inputs) {
                                Item::Sampler(2, inputs.sampler),
                                Item::Texture_UAV(0, seen_)};
     if (surface_ == Surface::kSolid) {
-        items.insert(items.begin(), Item::Texture_SRV(2, inputs.surface_normals));
+        items.insert(items.begin(), {Item::Texture_SRV(2, inputs.surface_normals),
+                                     Item::Texture_SRV(8, inputs.finishes)});
     }
     look_bindings_ = look_.bind(items);
     items.back() = Item::Texture_UAV(0, edges_);

@@ -20,7 +20,7 @@ struct CopyField {
     float scale;          // of world
     float allowed_error;  // of simpler versions, for each meter of distance
     float fades;          // over so many meters before the end of most
-    float unused;
+    uint ground;          // where the landscape starts in the heights, plus 1, or 0
     vec4 least_eye;  // where shadow maps measure these limits from
     vec4 most_eye;
 };

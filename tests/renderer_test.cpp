@@ -1,4 +1,5 @@
 #include "kiln/render/renderer.h"
+#include "kiln/assets/grass.h"
 #include "kiln/assets/waves.h"
 
 #include <doctest/doctest.h>
@@ -5170,4 +5171,190 @@ TEST_CASE_FIXTURE(Fixture, "lights from the same direction share their shadows")
     scene.lights[0].light.shadows = false;
     CHECK(plan(scene).views.size() == kiln::kShadowCascades);
     CHECK(plan(scene).lights[0].count == 0);
+}
+
+namespace {
+
+// Rings of hills around the middle, in 65535 parts of the height.
+float hills(float x, float z) {
+    return 30000.0f + 20000.0f * std::sin(0.4f * std::sqrt(x * x + z * z));
+}
+
+// A meadow on a landscape of 40 meters, up to a height of 4.
+kiln::RenderScene::CopiedMesh meadow(kiln::RenderScene& scene, const kiln::GrassTuft& tuft,
+                                     const kiln::GrassLook& look) {
+    auto land = std::make_shared<kiln::Terrain>();
+    land->points = 33;
+    land->size = {40, 4, 40};
+    for (uint32_t z = 0; z < land->points; ++z) {
+        for (uint32_t x = 0; x < land->points; ++x) {
+            land->heights.push_back(static_cast<uint16_t>(
+                hills(static_cast<float>(x) - 16.0f, static_cast<float>(z) - 16.0f)));
+        }
+    }
+    kiln::measure_patches(*land);
+    kiln::RenderScene::CopiedMesh grass;
+    grass.places = std::make_shared<const kiln::CopyTiles>(
+        kiln::CopyTiles::grow(land, {}, {tuft.tufts(), 0.9f, 1.1f, 90.0f, 3}).value());
+    grass.mesh = static_cast<uint32_t>(kiln::builtin_meshes().size() + scene.meshes.size());
+    scene.meshes.push_back(std::make_shared<kiln::Geometry>(kiln::make_grass_tuft(tuft)));
+    grass.material = static_cast<uint32_t>(scene.materials.size());
+    scene.materials.push_back(kiln::grass_material(tuft, look, 90.0f));
+    grass.casts_shadows = false;
+    grass.max_distance = 200.0f;
+    return grass;
+}
+
+double mean_of(const kiln::FloatImage& image, uint32_t channel) {
+    double sum = 0.0;
+    for (uint32_t y = 0; y < kSize; ++y) {
+        for (uint32_t x = 0; x < kSize; ++x) sum += image.at(x, y, channel);
+    }
+    return sum / (double{kSize} * kSize);
+}
+
+}  // namespace
+
+TEST_CASE_FIXTURE(Fixture, "each blade of grass stands on the landscape") {
+    kiln::GrassTuft tuft;
+    tuft.density = 40.0f;
+    tuft.height = 0.2f;
+    tuft.width = 0.1f;
+    tuft.bend = 1.5f;
+    scene.copies = {meadow(scene, tuft, {.wind = 0.0f})};
+    scene.camera_world = looking({0, -1, 0}, {0, 10, 0});
+    const kiln::FloatImage depth = still("depth");
+    const float half = std::tan(glm::radians(scene.camera.fov) * 0.5f);
+    size_t found = 0;
+    size_t wrong = 0;
+    for (uint32_t y = 0; y < kSize; ++y) {
+        for (uint32_t x = 0; x < kSize; ++x) {
+            const float away = depth.at(x, y, 0);
+            if (away == 0.0f) continue;
+            ++found;
+            const auto aside = [&](uint32_t pixel) {
+                const float share = (static_cast<float>(pixel) + 0.5f) / static_cast<float>(kSize);
+                // In squares of the landscape.
+                return (share * 2.0f - 1.0f) * half * away / 40.0f * 32.0f;
+            };
+            const float ground = hills(aside(x), aside(y)) / 65535.0f * 4.0f;
+            const float above = 10.0f - away - ground;
+            wrong += above > -0.15f && above < 0.5f ? 0 : 1;
+        }
+    }
+    CHECK(found > 30);
+    CHECK(wrong <= found / 50);
+}
+
+TEST_CASE_FIXTURE(Fixture, "grass covers as much with fewer blades") {
+    scene.occlusion_radius = 0.0f;
+    kiln::GrassTuft tuft;
+    // Thin enough for some of the ground to be seen in between.
+    tuft.density = 120.0f;
+    tuft.width = 0.01f;
+    scene.copies = {meadow(scene, tuft, {})};
+    for (const float away : {6.0f, 20.0f, 60.0f}) {
+        CAPTURE(away);
+        const glm::vec3 view = glm::normalize(glm::vec3(0.1f, -0.7f, -1));
+        scene.camera_world = looking(view, -view * away);
+        // At any distance, the same part of the meadow.
+        scene.camera.fov = glm::degrees(2.0f * std::atan(3.0f / away));
+        kiln::RenderScene::LightSource sun;
+        sun.light.type = kiln::LightType::kDirectional;
+        sun.light.intensity = 5.0f;
+        sun.light.shadows = false;
+        sun.direction = glm::normalize(glm::vec3(0.2f, -1, -0.3f));
+        scene.lights = {sun};
+        scene.draws_all = true;
+        const double all = mean_of(still("hdr"), 1);
+        const uint32_t most = renderer->shown_triangles();
+        scene.draws_all = false;
+        const double fewer = mean_of(still("hdr"), 1);
+        CHECK(all > 0.0);
+        CHECK(fewer == doctest::Approx(all).epsilon(0.2));
+        if (away > 10.0f) CHECK(renderer->shown_triangles() < most / 2);
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "light shines through leaves and grass") {
+    // A sheet between the camera and the sun.
+    scene.instances = {{glm::rotate(glm::mat4(1.0f), glm::radians(90.0f), {1, 0, 0}), kPlane, 0}};
+    scene.materials[0].double_sided = true;
+    scene.materials[0].base_color = {0.2f, 0.5f, 0.1f};
+    kiln::RenderScene::LightSource sun;
+    sun.light.type = kiln::LightType::kDirectional;
+    sun.light.intensity = 5.0f;
+    sun.direction = {0, 0, 1};
+    scene.lights = {sun};
+    CHECK(draw("hdr").at(kCenter, kCenter, 1) < 0.001f);
+    scene.materials[0].finish = kiln::Finish::kLeaf;
+    const kiln::FloatImage leaf = draw("hdr");
+    CHECK(leaf.at(kCenter, kCenter, 1) > 0.1f);
+    CHECK(leaf.at(kCenter, kCenter, 1) > 2.0f * leaf.at(kCenter, kCenter, 0));
+    // Not if something is in the way.
+    scene.instances.push_back({glm::translate(glm::mat4(1.0f), {0, 0, -2}), kCube, 0});
+    CHECK(draw("hdr").at(kCenter, kCenter, 1) < 0.01f);
+    scene.instances.clear();
+
+    kiln::GrassTuft tuft;
+    scene.copies = {meadow(scene, tuft, {.translucency = 0.0f})};
+    scene.lights[0].direction = glm::normalize(glm::vec3(0, -0.3f, 1));
+    scene.camera_world = looking(glm::normalize(glm::vec3(0, -0.3f, -1)), {0, 4, 6});
+    const double without = mean_of(still("hdr"), 1);
+    scene.materials[scene.copies[0].material].finish_strength = 1.0f;
+    CHECK(mean_of(still("hdr"), 1) > 1.3 * without);
+}
+
+TEST_CASE_FIXTURE(Fixture, "wind moves the tips of grass and not its roots") {
+    kiln::GrassTuft tuft;
+    tuft.density = 400.0f;
+    scene.copies = {meadow(scene, tuft, {.wind = 8.0f})};
+    scene.camera_world = looking(glm::normalize(glm::vec3(0, -0.5f, -1)), {0, 4, 6});
+    const auto changed = [&] {
+        scene.time = 10.0f;
+        const kiln::FloatImage before = still("depth");
+        scene.time = 11.3f;
+        const kiln::FloatImage after = still("depth");
+        size_t count = 0;
+        for (uint32_t y = 0; y < kSize; ++y) {
+            for (uint32_t x = 0; x < kSize; ++x) {
+                count += std::abs(before.at(x, y, 0) - after.at(x, y, 0)) > 0.005f ? 1 : 0;
+            }
+        }
+        return count;
+    };
+    CHECK(changed() > kSize * kSize / 20);
+    kiln::TexturedMaterial& material = scene.materials[scene.copies[0].material];
+    material = kiln::grass_material(tuft, {.wind = 0.0f}, 90.0f);
+    CHECK(changed() == 0);
+}
+
+TEST_CASE_FIXTURE(Fixture, "grass can be seen without textures and as wires") {
+    kiln::GrassTuft tuft;
+    scene.environment = glm::vec3(0.5f);
+    const auto grass = meadow(scene, tuft, {});
+    scene.camera_world = looking(glm::normalize(glm::vec3(0, -0.5f, -1)), {0, 4, 6});
+    const kiln::RenderScene empty = scene;
+    scene.copies = {grass};
+    const kiln::RenderScene full = scene;
+    for (const bool wires : {false, true}) {
+        if (wires && !device->info().wireframe) continue;
+        CAPTURE(wires);
+        kiln::ViewOptions options;
+        options.textures = false;
+        options.wireframe = wires;
+        scene = empty;
+        kiln::apply_view(scene, options);
+        const kiln::FloatImage without = draw("hdr");
+        scene = full;
+        kiln::apply_view(scene, options);
+        const kiln::FloatImage with = draw("hdr");
+        size_t different = 0;
+        for (uint32_t y = 0; y < kSize; ++y) {
+            for (uint32_t x = 0; x < kSize; ++x) {
+                different += std::abs(with.at(x, y, 1) - without.at(x, y, 1)) > 0.01f ? 1 : 0;
+            }
+        }
+        CHECK(different > kSize * kSize / 20);
+    }
 }
