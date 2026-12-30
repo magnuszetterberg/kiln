@@ -30,6 +30,15 @@ Then try one of the sample games:
 build/local/kiln run --project games/rally
 ```
 
+### For Windows, on Linux
+
+With Docker installed, `scripts/package` makes the archives for both Linux and Windows in `build/package`. The one for Windows is built with MinGW and tried with Wine, so no computer with Windows is needed. For the programs alone, install MinGW-w64 and run:
+
+```
+cmake -S . -B build/windows-mingw -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/windows-mingw.cmake
+cmake --build build/windows-mingw
+```
+
 ## Building on Windows
 
 Install these first:

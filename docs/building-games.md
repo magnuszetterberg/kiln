@@ -779,7 +779,7 @@ In the project folder, `kiln schema` then also shows what the extension has. Ext
 * It runs on the platform where Kiln was built, and on newer versions of it. With the Kiln package for Linux, that is Ubuntu 24.04. If you built Kiln yourself, add `--player build/linux-gcc/kiln_player`, which `scripts/ci` builds there
 * Extensions need a library for the system of the players
 * On macOS, the program is an app, with the files of the game and MoltenVK inside. It runs on macOS 14 and newer, on Macs with the kind of processor that Kiln was built on. It has no signature of an Apple developer, so players have to allow it in System Settings, under "Privacy & Security"
-* For Windows, export on Windows, or name a `kiln_player.exe` that was built there
+* For Windows, export on Windows, or on Linux with `--player` and the `kiln_player.exe` from the Kiln package for Windows. It must be the same version of Kiln
 * Add the licenses of fonts, sounds, and images as `.txt` files to the project. They are copied too, and Kiln's own are in `licenses.txt`
 
 ## Not available yet

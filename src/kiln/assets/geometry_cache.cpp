@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "kiln/assets/levels.h"
+#include "kiln/platform/file_time.h"
 
 namespace kiln {
 namespace {
@@ -167,7 +168,7 @@ std::optional<DiskCache::Key> geometry_key(const std::filesystem::path& file) {
     if (error) return std::nullopt;
     const uint64_t size = std::filesystem::file_size(file, error);
     if (error) return std::nullopt;
-    const auto time = std::filesystem::last_write_time(file, error);
+    const auto time = file_time(file, error);
     if (error) return std::nullopt;
     const uint64_t numbers[] = {kVersion, size,
                                 static_cast<uint64_t>(time.time_since_epoch().count())};

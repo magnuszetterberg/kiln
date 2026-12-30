@@ -3,6 +3,7 @@
 #include <utility>
 
 #include "kiln/core/text.h"
+#include "kiln/platform/file_time.h"
 
 namespace kiln {
 
@@ -17,7 +18,7 @@ LiveReload::Files LiveReload::files(std::string_view suffix) const {
     Files found;
     for (const std::string& path : files_with_suffix(root_, suffix)) {
         std::error_code error;
-        const auto time = fs::last_write_time(root_ / path, error);
+        const auto time = file_time(root_ / path, error);
         if (!error) found[path] = time;
     }
     return found;

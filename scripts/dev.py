@@ -22,8 +22,13 @@ BUILD = ROOT / "build"
 IMAGE = "kiln-ci:local"
 ROS_IMAGE = "kiln-ros2:local"
 ROS_DESKTOP_IMAGE = "kiln-ros2-desktop:local"
+WINDOWS_IMAGE = "kiln-windows:local"
 PACKAGE_IMAGE = "kiln-package:local"
+PACKAGE_WINDOWS_IMAGE = "kiln-package-windows:local"
 PACKAGE_BUILDS = {"linux": "linux-gcc", "windows": "windows-msvc", "macos": "macos-clang"}
+# On Linux, for Windows.
+MINGW_BUILD = "windows-mingw"
+MINGW = "-DCMAKE_TOOLCHAIN_FILE=cmake/windows-mingw.cmake"
 # Momentum and house are left out, because each is about as large as all others together.
 PACKAGED_GAMES = ("blocks", "brawler", "drone", "rally", "showcase")
 MOLTEN_VK = "libMoltenVK.dylib"
@@ -52,8 +57,8 @@ def build(name, compiler=None, jobs=None, log=None, options=()):
     return run(configure, log) or run(compile_, log)
 
 
-def test(name, log=None, options=()):
-    return run(["ctest", "--test-dir", str(BUILD / name), "--output-on-failure", "-j", "4", *options], log)
+def test(name, log=None, options=(), before=()):
+    return run([*before, "ctest", "--test-dir", str(BUILD / name), "--output-on-failure", "-j", "4", *options], log)
 
 
 def benchmark(name, log):
@@ -193,10 +198,11 @@ def ci():
     """On Linux, everything but the benchmark runs at the same time, in one container each."""
     if sys.platform != "linux" or IN_CONTAINER:
         return ci_checks() or ci_benchmark()
-    with ThreadPoolExecutor(2) as pool:
+    with ThreadPoolExecutor(3) as pool:
         ros = pool.submit(in_container, ["ci-ros"], ROS_IMAGE, "tools/ci/ros2.Dockerfile")
+        windows = pool.submit(in_container, ["ci-windows"], WINDOWS_IMAGE, "tools/ci/windows.Dockerfile")
         checks = pool.submit(in_container, ["ci-checks"])
-        failed = [step.result() for step in (checks, ros)]
+        failed = [step.result() for step in (checks, ros, windows)]
     return max(failed) or in_container(["ci-benchmark"])
 
 
@@ -204,10 +210,28 @@ def ci_ros():
     """Builds the optional ROS 2 module, and lets other nodes talk to a running game."""
     log = new_log("linux-ros2")
     start = time.monotonic()
-    jobs = max(1, (os.cpu_count() or 2) // 3)
-    code = build("linux-ros2", None, jobs, log, ["-DKILN_ENABLE_ROS2=ON"]) or test(
+    code = build("linux-ros2", None, container_jobs(), log, ["-DKILN_ENABLE_ROS2=ON"]) or test(
         "linux-ros2", log, ["-R", "^ros", "--no-tests=error"])
     return report("linux-ros2", code, log, time.monotonic() - start)
+
+
+def ci_windows():
+    """Builds the programs for Windows with MinGW, and tests them with Wine."""
+    log = new_log(MINGW_BUILD)
+    start = time.monotonic()
+    # Wine only makes its folder inside one of the same user. It is set up once, before tests that run
+    # at the same time all want to do that.
+    Path(os.environ["WINEPREFIX"]).parent.mkdir(parents=True, exist_ok=True)
+    code = (build(MINGW_BUILD, None, container_jobs(), log, [MINGW]) or run(["wineboot", "-i"], log)
+            or run(["wineserver", "-w"], log)
+            # Wine has no local sockets, which `kiln run --listen` needs. Windows 10 and later do.
+            or test(MINGW_BUILD, log, ["-E", "^session$"], ["xvfb-run", "-a"]))
+    return report(MINGW_BUILD, code, log, time.monotonic() - start)
+
+
+def container_jobs():
+    """Of the processors for each of the builds that run at the same time: two compilers, ROS 2, and Windows."""
+    return max(1, (os.cpu_count() or 2) // 4)
 
 
 def build_ros():
@@ -272,9 +296,7 @@ def compilers():
 
 
 def ci_checks():
-    # The ROS 2 module is built at the same time on Linux, with the jobs of a third compiler.
-    count = len(compilers()) + (1 if IN_CONTAINER else 0)
-    jobs = max(1, (os.cpu_count() or 2) // count)
+    jobs = container_jobs() if IN_CONTAINER else max(1, (os.cpu_count() or 2) // len(compilers()))
 
     def build_and_test(name, log):
         return build(name, compilers()[name], jobs, log) or test(name, log)
@@ -314,16 +336,26 @@ def package_text(file, system, version):
 
 
 def package():
-    """Makes an archive with everything that somebody needs to make games, and tries it out."""
-    systems = {"linux": "linux", "win32": "windows", "darwin": "macos"}
+    """Makes the archive for this system, and on Linux also the one for Windows."""
+    systems = {"linux": ("linux", "windows"), "win32": ("windows",), "darwin": ("macos",)}
     if sys.platform not in systems:
         print("package: only works on Linux, Windows, and macOS", file=sys.stderr)
         return 1
-    system = systems[sys.platform]
+    if sys.platform != "linux":
+        return build_package() or package_for(*systems[sys.platform])
+    # The one for Linux is built on the oldest system that it has to run on.
+    with ThreadPoolExecutor(2) as pool:
+        windows = pool.submit(in_container, ["build-package-windows"], WINDOWS_IMAGE, "tools/ci/windows.Dockerfile")
+        linux = pool.submit(in_container, ["build-package"])
+        if any([step.result() for step in (linux, windows)]):
+            return 1
+        return max(pool.map(package_for, systems["linux"]))
+
+
+def package_for(system):
+    """Makes an archive with everything that somebody needs to make games, and tries it out."""
     windows, suffix = system == "windows", ".exe" if system == "windows" else ""
-    # On Linux, it is built on the oldest system that it has to run on.
-    if in_container(["build-package"]) if system == "linux" else build_package():
-        return 1
+    cross = windows and sys.platform == "linux"
     programs = [f"kiln{suffix}", f"kiln_player{suffix}"]
     project = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
     version = re.search(r"project\(kiln VERSION ([\d.]+)", project)[1]
@@ -333,8 +365,9 @@ def package():
     shutil.rmtree(target, ignore_errors=True)
     target.mkdir(parents=True)
     for file in (*programs, "licenses.txt"):
-        shutil.copy2(BUILD / PACKAGE_BUILDS[system] / file, target / file)
-    # Without debug information, it has a tenth of the size. Visual C++ keeps that in another file.
+        shutil.copy2(BUILD / (MINGW_BUILD if cross else PACKAGE_BUILDS[system]) / file, target / file)
+    # Without debug information, it has a tenth of the size. Visual C++ keeps that in another file, and
+    # programs from MinGW are built without.
     if not windows and run(["strip", *(target / program for program in programs)]):
         return 1
     if system == "macos" and add_molten_vk(target, programs):
@@ -356,15 +389,23 @@ def package():
         if any(home in content for home in homes):
             print(f"package: this names your home folder: {path}", file=sys.stderr)
             return 1
+        if cross and path.name in programs and (b"libstdc++-6.dll" in content or b"libgcc_s" in content
+                                                or b"libwinpthread" in content):
+            print(f"package: this needs a library of MinGW, which others do not have: {path}", file=sys.stderr)
+            return 1
         if path.name in programs and (b"vcruntime140" in content or b"msvcp140" in content):
             print(f"package: this needs the Visual C++ runtime, which others may not have: {path}",
                   file=sys.stderr)
             return 1
-    log = new_log("package")
+    if cross and "= MinGW-w64 =" not in (target / "licenses.txt").read_text(encoding="utf-8"):
+        print("package: the license of MinGW-w64 is missing", file=sys.stderr)
+        return 1
+    name = f"package-{system}"
+    log = new_log(name)
     archive = pack(target, system)
-    tries = {"linux": try_on_linux, "windows": try_on_windows, "macos": try_on_macos}
+    tries = {"linux": try_on_linux, "windows": try_with_wine if cross else try_on_windows, "macos": try_on_macos}
     code = tries[system](archive, log)
-    if report("package", code, log):
+    if report(name, code, log):
         return code
     print(f"{archive.relative_to(ROOT)}, {archive.stat().st_size / 1e6:.0f} MB")
     return 0
@@ -439,6 +480,20 @@ def try_on_linux(archive, log):
                 PACKAGE_IMAGE, "sh", "-ec", "\n".join(script)], log)
 
 
+def try_with_wine(archive, log):
+    """Uses the package for Windows in a container that has Wine, but nothing of the compiler."""
+    if run(["docker", "build", "-q", "-t", PACKAGE_WINDOWS_IMAGE, "-f", "tools/package/windows.Dockerfile",
+            "tools/package"], os.devnull):
+        print("package: cannot build an image; run `docker build -f tools/package/windows.Dockerfile tools/package` "
+              "to see why", file=sys.stderr)
+        return 1
+    script = ["mkdir /tmp/new", "cd /tmp/new", f"python3 -m zipfile -e /package/{archive.name} .", "cd kiln-*",
+              *(shlex.join(["wine", "kiln.exe", *step]) for step in PACKAGE_TRIAL),
+              "wine ../orbit/orbit.exe --headless --frames 10", "test -s ../orbit/licenses.txt"]
+    return run(["docker", "run", "--rm", "--network", "none", "-v", f"{archive.parent}:/package:ro",
+                PACKAGE_WINDOWS_IMAGE, "sh", "-ec", "\n".join(script)], log)
+
+
 def try_on_macos(archive, log):
     """Uses the package in a new folder, without the programs and libraries of a developer."""
     with tempfile.TemporaryDirectory(prefix="kiln-") as folder, open(log, "a", encoding="utf-8") as out:
@@ -487,13 +542,22 @@ def try_on_windows(archive, log):
 def build_package():
     name = next(iter(compilers()))
     log = new_log("package-build")
-    return report("build", build(name, compilers()[name], None, log), log)
+    # The one for Windows is built at the same time on Linux.
+    jobs = 2 * container_jobs() if IN_CONTAINER else None
+    return report("build", build(name, compilers()[name], jobs, log), log)
+
+
+def build_package_windows():
+    log = new_log("package-build-windows")
+    return report("build for Windows", build(MINGW_BUILD, None, 2 * container_jobs(), log, [MINGW]), log)
 
 
 PARTS = {
     "build-package": build_package,
+    "build-package-windows": build_package_windows,
     "ci-checks": ci_checks,
     "ci-ros": ci_ros,
+    "ci-windows": ci_windows,
     "ci-benchmark": ci_benchmark,
     "build-ros": build_ros,
 }

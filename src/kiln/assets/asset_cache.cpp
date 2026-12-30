@@ -5,6 +5,7 @@
 
 #include "kiln/assets/geometry_cache.h"
 #include "kiln/core/text.h"
+#include "kiln/platform/file_time.h"
 
 namespace kiln {
 namespace {
@@ -43,7 +44,7 @@ bool AssetCache::outdated(const std::string& path, Entry<T>& entry) const {
     if (entry.value && now - entry.checked < check_every_) return false;
     entry.checked = now;
     std::error_code error;
-    const auto time = std::filesystem::last_write_time(root_ / path, error);
+    const auto time = file_time(root_ / path, error);
     // Editors often replace a file, so it can be gone for a moment.
     if (error && entry.value) return false;
     if (entry.value && time == entry.time) return false;

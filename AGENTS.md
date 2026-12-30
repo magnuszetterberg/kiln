@@ -9,12 +9,12 @@ A 3D game engine operated by LLM agents through text files and one CLI. The full
 | `scripts/build` | Configure and build into `build/local` |
 | `scripts/test` | Build, then run all tests on this machine's GPU |
 | `scripts/format` | Format all sources |
-| `scripts/package` | Make an archive in `build/package` for people who want to make games, and try it. On Linux, this needs Docker, for a bare Ubuntu 24.04. On Windows, it makes the archive for Windows, and on macOS a disk image |
+| `scripts/package` | Make archives in `build/package` for people who want to make games, and try them. On Linux, it makes those for Linux and Windows, and needs Docker: it tries them on a bare Ubuntu 24.04 and with Wine. On Windows, it makes the archive for Windows, and on macOS a disk image |
 | `scripts/ci` | Format check, plus build and test with every compiler for this platform. Must pass before every commit |
 | `scripts/ros <command>` | On Linux, run a command in a container with ROS 2 Jazzy, RViz, and a Kiln that is built for ROS 2: `scripts/ros kiln run --ros --project games/depot`. Needs Docker. A window shows on this machine's screen |
 | `scripts/performance` | Build, then measure the small scenes in `benchmarks/quick` on this machine's GPU, and fail if a render pass got slower than the numbers kept for that GPU. Takes a minute. Run it after changing `src/kiln/render` |
 
-On Linux, `format` and `ci` run in the Ubuntu 24.04 container from `tools/ci` (needs Docker), with a software Vulkan driver. `ci` also builds the ROS 2 module and runs `tests/ros` in a second container with ROS 2 Jazzy. On Windows, run from an "x64 Native Tools Command Prompt for VS" with the Vulkan SDK, Ninja and clang-format 18 on the path. On macOS, install what `README.md` lists, and clang-format 18 with `pipx install clang-format==18.1.8`. CI logs are in `build/logs`.
+On Linux, `format` and `ci` run in the Ubuntu 24.04 container from `tools/ci` (needs Docker), with a software Vulkan driver. `ci` also builds the ROS 2 module and runs `tests/ros` in a second container with ROS 2 Jazzy. A third one builds the programs for Windows with MinGW (`cmake/windows-mingw.cmake`), and runs the tests with Wine, except `session`: Wine has no local sockets. On Windows, run from an "x64 Native Tools Command Prompt for VS" with the Vulkan SDK, Ninja and clang-format 18 on the path. On macOS, install what `README.md` lists, and clang-format 18 with `pipx install clang-format==18.1.8`. CI logs are in `build/logs`.
 
 Test settings: `KILN_TEST_DEVICE=<part of name>` picks the GPU, and `KILN_TEST_VALIDATION=0` allows running without the Vulkan validation layers. The window tests only run with `KILN_TEST_WINDOW=1`, because they open a window. `ctest` sets it where a virtual display (`xvfb-run`) is available. On macOS, `kiln_tests` only finds the validation layers of Homebrew with `DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib`, which the scripts set. `KILN_TEST_BLENDER=blender` also tests the import of Blender files; do that after changing `src/kiln/blender`.
 
@@ -41,7 +41,7 @@ Test settings: `KILN_TEST_DEVICE=<part of name>` picks the GPU, and `KILN_TEST_V
 * `.claude/skills`: the steps for building a game, and for changing the engine
 * `docs/building-games.md`: how to make a game. Read it before working in `games`, and keep its list of missing features current
 * `tests`: unit tests, one file per source module. `tests/ros` starts a game and talks to it as other ROS 2 nodes do. `tests/extensions` has extensions that are examples too
-* `tools/package`: the README and the agent instructions that people get with `scripts/package`, where lines can be for one system only, and the bare Ubuntu that tries the result
+* `tools/package`: the README and the agent instructions that people get with `scripts/package`, where lines can be for one system only, and the bare systems that try the result
 * `third_party`: pinned snapshots; never edit them
 
 ## Code style

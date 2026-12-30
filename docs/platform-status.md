@@ -4,6 +4,13 @@ A feature is done when `scripts/ci` passes on both platforms.
 
 First results from Windows, at commit 1a1ff23: Windows 11, Visual C++ 14.44 (Build Tools 2022), and an Intel Arc 140V. All 24 tests pass, and so does the window test. This was without the Vulkan validation layers, and with warnings allowed because of one that has been corrected since. Still to do there: a run with the validation layers, `scripts/ci`, sound through speakers, gamepads, and the sample games other than Blocks in a window.
 
+`scripts/ci` on Linux also builds the programs for Windows with MinGW (GCC 14.2, UCRT), and all tests but `session` pass with Wine 10 and llvmpipe, also those of the sample games and the window. Wine is not Windows, so the table below only counts real computers. What is known about these programs:
+
+* In Wine 11 with a GTX 1080, a scene with water was played in a window. They have not been started on a real Windows computer yet
+* Wine has no local sockets, so `kiln run --listen` and `kiln send` are untested in programs from MinGW
+* Extensions in C that Clang built for the ABI of Visual C++ work in them
+* The Vulkan validation layers are not used there
+
 macOS is a secondary target. Results from macOS 26.6 on an Apple M1, with Apple Clang 21, MoltenVK 1.4.2, and the validation layers:
 
 * All tests pass, also those of all sample games, and the window test
