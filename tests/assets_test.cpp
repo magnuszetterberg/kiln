@@ -5,11 +5,13 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <deque>
 #include <filesystem>
 #include <functional>
 #include <map>
 #include <numbers>
 #include <set>
+#include <span>
 #include <string>
 #include <thread>
 #include <utility>
@@ -463,7 +465,7 @@ TEST_CASE("simpler versions of large meshes are kept on disk") {
     // It does read the file: this one says that there are no levels.
     const std::string whole = kiln::read_file(files()[0]).value();
     kiln::DiskCache::Key key;
-    const uint64_t version = 8;
+    const uint64_t version = 9;
     key.add(&version, sizeof(version));
     key.add(bumps.vertices.data(), bumps.vertices.size() * sizeof(kiln::Vertex));
     key.add(bumps.indices.data(), bumps.indices.size() * sizeof(uint32_t));
@@ -1576,10 +1578,9 @@ TEST_CASE("the regions of a mesh have each of its triangles once, in all levels"
     }
 }
 
-TEST_CASE("simpler versions of a tuft of grass have fewer, wider blades") {
-    // 100 bent blades, each a flat strip of 10 triangles that gets narrower.
+// 100 bent blades, each a flat strip of 10 triangles that gets narrower.
+kiln::Geometry make_tuft(float wide) {
     kiln::Geometry tuft;
-    constexpr float kWidth = 0.006f;
     for (int blade = 0; blade < 100; ++blade) {
         const glm::vec3 root(static_cast<float>(blade % 10) * 0.05f, 0.0f,
                              static_cast<float>(blade / 10) * 0.05f);
@@ -1589,7 +1590,7 @@ TEST_CASE("simpler versions of a tuft of grass have fewer, wider blades") {
         const uint32_t first = static_cast<uint32_t>(tuft.vertices.size());
         for (uint32_t i = 0; i < 12; ++i) {
             const float up = static_cast<float>(i / 2) / 5.0f;
-            const float width = kWidth * (1.0f - 0.8f * up) * (i % 2 == 0 ? -0.5f : 0.5f);
+            const float width = wide * (1.0f - 0.8f * up) * (i % 2 == 0 ? -0.5f : 0.5f);
             kiln::Vertex vertex;
             vertex.position =
                 root + side * width + glm::vec3(0, 0.4f * up, 0) + front * 0.1f * up * up;
@@ -1601,6 +1602,64 @@ TEST_CASE("simpler versions of a tuft of grass have fewer, wider blades") {
             if (i % 2 == 1) tuft.indices.insert(tuft.indices.end(), {a - 1, a - 2, a});
         }
     }
+    return tuft;
+}
+
+// How often a GPU that keeps the last 16 vertices computes one, for each triangle.
+float computed(std::span<const uint32_t> indices) {
+    std::deque<uint32_t> kept;
+    size_t count = 0;
+    for (const uint32_t index : indices) {
+        if (std::find(kept.begin(), kept.end(), index) != kept.end()) continue;
+        ++count;
+        kept.push_back(index);
+        if (kept.size() > 16) kept.pop_front();
+    }
+    return static_cast<float>(count) * 3.0f / static_cast<float>(indices.size());
+}
+
+TEST_CASE("triangles that share vertices follow each other") {
+    kiln::Geometry mesh;
+    float most = 0.0f;
+    SUBCASE("few triangles, without levels") {
+        mesh = make_field(12);
+        most = 0.85f;
+    }
+    SUBCASE("without regions") {
+        mesh = make_field(28);
+        most = 0.8f;
+    }
+    SUBCASE("with regions") {
+        mesh = make_field(100);
+        most = 0.8f;
+    }
+    // Two triangles for each pair of vertices, and one pair more.
+    SUBCASE("separate pieces") {
+        mesh = make_tuft(0.006f);
+        most = 1.3f;
+    }
+    const auto before = triangles_of(mesh.indices).size();
+    // As far apart as they can be.
+    std::vector<uint32_t> mixed;
+    const size_t count = mesh.indices.size() / 3;
+    for (size_t i = 0, at = 0; i < count; ++i, at = (at + 7919) % count) {
+        for (size_t k = 0; k < 3; ++k) mixed.push_back(mesh.indices[at * 3 + k]);
+    }
+    mesh.indices = std::move(mixed);
+    REQUIRE(computed(mesh.indices) > 2.0f);
+    kiln::add_levels(mesh);
+    CHECK(triangles_of(mesh.indices).size() == before);
+    CHECK(computed(mesh.indices) < most);
+    for (const kiln::Geometry::Level& level : mesh.levels) {
+        CAPTURE(level.indices.size());
+        // Simple ones have more edges, where vertices have fewer triangles.
+        if (level.indices.size() > 3 * 1000) CHECK(computed(level.indices) < most * 1.2f);
+    }
+}
+
+TEST_CASE("simpler versions of a tuft of grass have fewer, wider blades") {
+    constexpr float kWidth = 0.006f;
+    kiln::Geometry tuft = make_tuft(kWidth);
     const auto place = [&](uint32_t index) {
         return index < tuft.vertices.size()
                    ? tuft.vertices[index].position

@@ -108,6 +108,7 @@ void sort_into_parts(std::vector<uint32_t>& indices, const Geometry& geometry) {
 }
 
 // The GPU keeps the last few vertices, so triangles should use the same ones soon after each other.
+// Otherwise it computes them again.
 void sort_for_gpu(std::span<uint32_t> indices) {
     std::vector<uint32_t> used(indices.begin(), indices.end());
     std::sort(used.begin(), used.end());
@@ -120,13 +121,23 @@ void sort_for_gpu(std::span<uint32_t> indices) {
     for (uint32_t& index : indices) index = used[index];
 }
 
+// For meshes without regions.
+void sort_all_for_gpu(Geometry& geometry) {
+    const auto sort = [&](std::vector<uint32_t>& indices) {
+        sort_into_parts(indices, geometry);
+        for (size_t first = 0; first < indices.size(); first += kMeshPart) {
+            const size_t count = std::min<size_t>(kMeshPart, indices.size() - first);
+            sort_for_gpu(std::span(indices).subspan(first, count));
+        }
+    };
+    sort(geometry.indices);
+    for (Geometry::Level& level : geometry.levels) sort(level.indices);
+}
+
 // Finds the same regions of the surface in all levels, and sorts all triangles by them. The origins
 // are those of each level.
 void add_regions(Geometry& geometry, const std::vector<Origins>& origins) {
-    if (geometry.indices.size() < 2 * kMeshPart) {
-        for (Geometry::Level& level : geometry.levels) sort_for_gpu(level.indices);
-        return;
-    }
+    if (geometry.indices.size() < 2 * kMeshPart) return;
     const Parts split = split_into_parts(geometry.indices, geometry);
     std::vector<uint32_t> leaf_of(split.order.size());
     std::vector<uint32_t> leaves;
@@ -308,16 +319,17 @@ void add_levels(Geometry& geometry) {
     geometry.slides.clear();
     geometry.regions.clear();
     geometry.region_levels.clear();
-    if (geometry.indices.size() <= kWorthIt) return;
+    if (geometry.indices.size() <= kWorthIt) {
+        sort_all_for_gpu(geometry);
+        return;
+    }
     Geometry crowd = geometry;
     add_crowd_levels(crowd);
     add_simpler_shapes(geometry);
     const float size = meshopt_simplifyScale(&geometry.vertices[0].position.x,
                                              geometry.vertices.size(), sizeof(Vertex));
-    if (cost(crowd, size) < cost(geometry, size)) {
-        geometry = std::move(crowd);
-        for (Geometry::Level& level : geometry.levels) sort_into_parts(level.indices, geometry);
-    }
+    if (cost(crowd, size) < cost(geometry, size)) geometry = std::move(crowd);
+    if (geometry.regions.empty()) sort_all_for_gpu(geometry);
     if (!geometry.levels.empty()) sort_vertices(geometry);
 }
 
