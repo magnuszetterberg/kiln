@@ -25,15 +25,17 @@ struct LightGrid {
 // The shell that holds a distance from the camera in meters.
 uint32_t light_shell(float distance);
 
-// Lamps in the same place, such as the bright middle of a flashlight and the wide cone around it.
-// The same things are in the way of all of them, so shaders look at the shadows of only one.
+// Lamps in the same place, such as the bright middle of a flashlight and the wide cone around it,
+// or directional lights from the same direction. The same things are in the way of all of them, so
+// shaders look at the shadows of only one.
 struct LightOrder {
     std::vector<uint32_t> lights;  // index into the lights of the scene. Groups are side by side
     // For the first light of each group, how many of those that follow belong to it. 0 for them.
     std::vector<uint32_t> followers;
 };
 // Has_shadow tells for each light whether it has shadow maps. In a group, the light with the
-// narrowest cone comes first, because its map is the finest.
+// narrowest cone comes first, because its map is the finest. Of directional ones, it is the
+// brightest.
 LightOrder group_lights(const std::vector<RenderScene::LightSource>& lights,
                         const std::vector<bool>& has_shadow);
 

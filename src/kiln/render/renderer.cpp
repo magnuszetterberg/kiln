@@ -526,6 +526,7 @@ struct Renderer::Impl {
         first_frame = frame_number;
         previous_worlds.clear();
         previous_deformations.clear();
+        casters_before.clear();
         meter.forget();
         auto_exposure.reset();
     }
@@ -747,9 +748,20 @@ struct Renderer::Impl {
     struct ShadowDraw {
         uint32_t view;
         std::vector<DrawBatch> batches;
+        std::vector<DrawBatch> moving = {};  // these come after a copy of the others is made
+        ShadowAtlas::Refresh refresh = {};
     };
     std::vector<ShadowDraw> shadow_draws;
     std::optional<ShadowAtlas> shadow_atlas;
+    // For each layer of the shadow maps, a copy without what moves, or null as long as none is
+    // needed.
+    std::vector<nvrhi::TextureHandle> kept_shadows;
+    struct Caster {
+        uint64_t look = 0;
+        std::optional<uint64_t> moved;  // in which frame
+        uint64_t seen = 0;
+    };
+    std::unordered_map<uint64_t, Caster> casters_before;
     bool shadows_wait = false;  // whether some map is not up to date
     Camera camera;
 };
@@ -833,6 +845,7 @@ void Renderer::Impl::make_shadow_maps(uint32_t count) {
     desc.initialState = nvrhi::ResourceStates::ShaderResource;
     desc.keepInitialState = true;
     shadow_maps = create_texture(rhi, desc);
+    kept_shadows.assign(count, nullptr);
     shadow_framebuffers.clear();
     for (uint32_t layer = 0; layer < count; ++layer) {
         shadow_framebuffers.push_back(
@@ -1860,9 +1873,10 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         std::optional<Bounds> box = std::nullopt;    // fits better, for land that only probes see
         std::optional<size_t> range = std::nullopt;  // of a mesh that keeps its shape
         float reach = 0.0f;                          // how far materials move its vertices
-        uint32_t mesh = 0;     // the number of its range, which stays the same
-        uint32_t missing = 0;  // better levels that are not on the GPU yet
-        uint64_t look = 0;     // of copies: what they all have in common in a shadow map
+        uint32_t mesh = 0;       // the number of its range, which stays the same
+        uint32_t missing = 0;    // better levels that are not on the GPU yet
+        uint64_t look = 0;       // of copies: what they all have in common in a shadow map
+        uint64_t calm_look = 0;  // the same without wind
     };
     std::vector<Group> groups;
 
@@ -2222,11 +2236,19 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         }
         return added;
     };
+    // With a list of what moves, this only adds what is in it, or only what is not.
+    struct Only {
+        const std::vector<bool>& moves;
+        bool moving;
+    };
     const auto add_visible = [&](const Group& group, const CullView& view,
-                                 const CopyStore::Test* reaches, ShadowAtlas::Look* look) {
+                                 const CopyStore::Test* reaches, ShadowAtlas::Look* all_looks,
+                                 const Only* only = nullptr) {
         if (by_level.size() <= group.levels.size()) by_level.resize(group.levels.size() + 1);
         for (std::vector<CopyStore::Entry>& list : by_level) list.clear();
         if (group.field) {
+            ShadowAtlas::Look field_look;
+            ShadowAtlas::Look* const look = all_looks != nullptr ? &field_look : nullptr;
             found_parts.clear();
             copies.find(*group.field, view, reaches, found_parts);
             for (const CopyStore::Part& part : found_parts) {
@@ -2248,9 +2270,13 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                     look->detail = hash_bytes(look->detail, &view.eye, sizeof(view.eye));
                 }
             }
+            if (look != nullptr && !found_parts.empty()) all_looks->add(field_look);
         } else {
             const uint32_t first = group.draw.startInstanceLocation;
             for (uint32_t i = first; i < first + group.draw.instanceCount; ++i) {
+                if (only != nullptr && only->moves[i] != only->moving) continue;
+                ShadowAtlas::Look own;
+                ShadowAtlas::Look* const look = all_looks != nullptr ? &own : nullptr;
                 const Sphere& sphere = known.spheres()[i];
                 if (!can_see(view, sphere)) continue;
                 if (reaches != nullptr && !(*reaches)(sphere, sphere.radius)) continue;
@@ -2287,6 +2313,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                     // Its vertices slide with every step of the eye.
                     if (look != nullptr) {
                         look->detail = hash_bytes(look->detail, &view.eye, sizeof(view.eye));
+                        all_looks->add(own);
                     }
                     continue;
                 }
@@ -2306,6 +2333,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                 if (look != nullptr) {
                     look->things = mix_hash(look->things, looks[i]);
                     look->detail = mix_hash(look->detail, group.missing + level);
+                    all_looks->add(own);
                 }
             }
         }
@@ -2508,6 +2536,10 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         lasting.layering.z = 0;
     }
 
+    const auto sways = [&](uint32_t material) {
+        const auto& custom = scene.materials[material].custom;
+        return custom && custom->has_vertex();
+    };
     const auto look_of = [&](uint32_t mesh, uint32_t index) {
         const uint64_t parts[] = {mesh == UINT32_MAX ? mesh : ranges[mesh].id, index};
         uint64_t look = hash_bytes(0, parts, sizeof(parts));
@@ -2515,13 +2547,18 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         if (material.transparency != Transparency::kNone || material.custom) {
             look = hash_bytes(look, &lasting_materials[index], sizeof(GpuMaterial));
         }
-        // Such as leaves in the wind.
-        if (material.custom && material.custom->has_vertex()) {
-            look = hash_bytes(look, &scene.time, sizeof(scene.time));
-        }
         return look;
     };
+    // Such as leaves in the wind.
+    const auto look_in_wind = [&](uint64_t look, uint32_t material) {
+        return sways(material) ? hash_bytes(look, &scene.time, sizeof(scene.time)) : look;
+    };
     looks.assign(known.size(), 0);
+    // Without the wind. The light around probes does not follow it, or they would never rest.
+    std::vector<uint64_t> calm_looks(known.size(), 0);
+    // Shadow maps keep a copy of what stands still. What has moved lately will do so again.
+    std::vector<bool> moves(known.size(), false);
+    constexpr uint64_t kLately = 30;  // in frames
     for (size_t i = 0; i < sorted.size(); ++i) {
         const RenderScene::Instance& instance = sorted[i];
         if (!instance.casts_shadows) continue;
@@ -2535,20 +2572,32 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
             look =
                 hash_bytes(look, instance.shapes->data(), instance.shapes->size() * sizeof(float));
         }
-        looks[i] = look;
+        calm_looks[i] = look;
+        looks[i] = look_in_wind(look, instance.material);
+        if (instance.id == 0) continue;
+        const uint64_t parts[] = {instance.id, instance.mesh, instance.material};
+        Caster& caster = casters_before[hash_bytes(0, parts, sizeof(parts))];
+        if (caster.look != 0 && caster.look != looks[i]) caster.moved = frame_number;
+        caster.look = looks[i];
+        caster.seen = frame_number;
+        moves[i] = caster.moved && frame_number - *caster.moved < kLately;
     }
+    std::erase_if(casters_before,
+                  [&](const auto& entry) { return entry.second.seen != frame_number; });
     for (Group& group : groups) {
         if (!group.casts_shadows) continue;
         if (group.copies != nullptr) {
-            group.look = look_of(group.copies->mesh, group.copies->material);
+            group.calm_look = look_of(group.copies->mesh, group.copies->material);
+            group.look = look_in_wind(group.calm_look, group.copies->material);
         } else if (group.ground != nullptr) {
             const uint32_t index = group.draw.startInstanceLocation;
             const GpuInstance& instance = known.instances()[index];
             const uint64_t parts[] = {look_of(UINT32_MAX, instance.material.x),
                                       reinterpret_cast<uintptr_t>(group.ground->terrain.get()),
                                       instance.material.y};
-            looks[index] = hash_bytes(hash_bytes(0, parts, sizeof(parts)), &instance.world,
-                                      sizeof(instance.world));
+            calm_looks[index] = hash_bytes(hash_bytes(0, parts, sizeof(parts)), &instance.world,
+                                           sizeof(instance.world));
+            looks[index] = look_in_wind(calm_looks[index], instance.material.x);
         }
     }
     const ProbeMaps probe_maps = share_probe_maps(probe_volumes);
@@ -2590,9 +2639,49 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     for (size_t i = 0; i < shadows.views.size(); ++i) {
         shown_shadow_tiles.push_back(shadow_atlas->tile(i));
     }
+    // Everything that is added from here on, so that it can be taken back.
+    struct Mark {
+        size_t draw, visible, work, seer, gpu_draw;
+        uint32_t gpu_place;
+    };
+    const auto mark = [&] {
+        return Mark{arguments.size(),       visible_entries.size(), copy_work.works.size(),
+                    copy_work.seers.size(), gpu_draws.size(),       gpu_places};
+    };
+    const auto take_back = [&](const Mark& to) {
+        arguments.resize(to.draw);
+        visible_entries.resize(to.visible);
+        copy_work.works.resize(to.work);
+        copy_work.seers.resize(to.seer);
+        gpu_draws.resize(to.gpu_draw);
+        gpu_places = to.gpu_place;
+    };
+    // Where the things are that count as moving in a map.
+    const auto area_of_moving = [&](size_t view, const CullView& seen, bool Group::*casts) {
+        const uint32_t size = shadow_atlas->tile(view).size;
+        ShadowAtlas::Area area;
+        for (const Group& group : groups) {
+            if (!(group.*casts)) continue;
+            if (group.field) {
+                // Bounced light does not follow the wind.
+                if (casts == &Group::casts_shadows && sways(group.copies->material)) {
+                    area = {glm::uvec2(0), glm::uvec2(size)};
+                }
+                continue;
+            }
+            const uint32_t first = group.draw.startInstanceLocation;
+            for (uint32_t i = first; i < first + group.draw.instanceCount; ++i) {
+                const Sphere& sphere = known.spheres()[i];
+                if (!moves[i] || !can_see(seen, sphere)) continue;
+                area.add(area_in_map(shadows.views[view], sphere, size));
+            }
+        }
+        return area;
+    };
+    const std::vector<uint32_t> shared = share_directions(scene.lights);
     for (size_t light = 0; light < scene.lights.size(); ++light) {
         const ShadowPlan::LightViews& views = shadows.lights[light];
-        if (views.count == 0) continue;
+        if (views.count == 0 || shared[light] != light) continue;
         const RenderScene::LightSource& source = scene.lights[light];
         const bool directional = source.light.type == LightType::kDirectional;
         const CopyStore::Test reaches = [&](const Sphere& sphere, float) {
@@ -2630,7 +2719,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
             if (!group.shades_probes || group.field) continue;
             const uint32_t first = group.draw.startInstanceLocation;
             for (uint32_t i = first; i < first + group.draw.instanceCount; ++i) {
-                around_probes.things = mix_hash(around_probes.things, looks[i]);
+                around_probes.things = mix_hash(around_probes.things, calm_looks[i]);
                 around_probes.all = mix_hash(around_probes.all, group.missing);
             }
         }
@@ -2652,63 +2741,88 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                 in_map = {copies.scene_version(), shadows.views[view].view_projection, {}};
                 in_map.fields.resize(copies.field_count());
             }
-            const size_t first_draw = arguments.size();
-            const size_t first_visible = visible_entries.size();
+            const Mark before = mark();
             ShadowDraw draw{static_cast<uint32_t>(view), {}};
-            ShadowAtlas::Look contents{copies.scene_version(), 0};
-            for (const bool solid : {true, false}) {
-                for (const Group& group : groups) {
-                    if (!group.shades_probes || (group.kind.layer == kSolid) != solid) continue;
-                    if (by_level.size() <= group.levels.size()) {
-                        by_level.resize(group.levels.size() + 1);
-                    }
-                    for (std::vector<CopyStore::Entry>& list : by_level) list.clear();
-                    if (group.field) {
-                        CopiesInMap::Field& found = in_map.fields[*group.field];
-                        const bool is_new = !std::exchange(found.is_known, true);
-                        if (is_new) {
-                            found.parts = copies.find_all(
-                                *group.field, [&](const Sphere& sphere, float largest) {
-                                    return can_see_any(seen, sphere, largest);
-                                });
+            const auto add_casters = [&](bool moving, std::vector<DrawBatch>& batches) {
+                ShadowAtlas::Look contents;
+                for (const bool solid : {true, false}) {
+                    for (const Group& group : groups) {
+                        if (!group.shades_probes || (group.kind.layer == kSolid) != solid) continue;
+                        if (group.field && moving) continue;
+                        if (by_level.size() <= group.levels.size()) {
+                            by_level.resize(group.levels.size() + 1);
                         }
-                        if (copies.hold(commands, found.parts) || is_new) {
-                            found.copies.clear();
-                            for (const CopyStore::Part& part : found.parts) {
-                                copies.for_each(part, to_box, [&](const CopyStore::Shown& copy) {
-                                    if (can_see(seen, copy.sphere)) found.copies.push_back(copy);
-                                });
+                        for (std::vector<CopyStore::Entry>& list : by_level) list.clear();
+                        if (group.field) {
+                            CopiesInMap::Field& found = in_map.fields[*group.field];
+                            const bool is_new = !std::exchange(found.is_known, true);
+                            if (is_new) {
+                                found.parts = copies.find_all(
+                                    *group.field, [&](const Sphere& sphere, float largest) {
+                                        return can_see_any(seen, sphere, largest);
+                                    });
+                            }
+                            if (copies.hold(commands, found.parts) || is_new) {
+                                found.copies.clear();
+                                for (const CopyStore::Part& part : found.parts) {
+                                    copies.for_each(part, to_box,
+                                                    [&](const CopyStore::Shown& copy) {
+                                                        if (can_see(seen, copy.sphere)) {
+                                                            found.copies.push_back(copy);
+                                                        }
+                                                    });
+                                }
+                            }
+                            uint64_t detail = 0;
+                            for (const CopyStore::Shown& copy : found.copies) {
+                                const size_t level = level_for(group.levels, texel / copy.scale);
+                                by_level[level].push_back(copy.entry);
+                                detail = mix_hash(detail, copy.id);
+                            }
+                            contents.add({0, detail});
+                        } else {
+                            const uint32_t first = group.draw.startInstanceLocation;
+                            for (uint32_t i = first; i < first + group.draw.instanceCount; ++i) {
+                                if (moves[i] != moving || !can_see(seen, known.spheres()[i])) {
+                                    continue;
+                                }
+                                const size_t level =
+                                    level_for(group.levels, texel / known.scales()[i]);
+                                by_level[level].push_back({i, 0});
+                                contents.add({calm_looks[i], group.missing + level});
                             }
                         }
-                        for (const CopyStore::Shown& copy : found.copies) {
-                            const size_t level = level_for(group.levels, texel / copy.scale);
-                            by_level[level].push_back(copy.entry);
-                            contents.detail = mix_hash(contents.detail, copy.id);
-                        }
-                    } else {
-                        const uint32_t first = group.draw.startInstanceLocation;
-                        for (uint32_t i = first; i < first + group.draw.instanceCount; ++i) {
-                            if (!can_see(seen, known.spheres()[i])) continue;
-                            const size_t level = level_for(group.levels, texel / known.scales()[i]);
-                            by_level[level].push_back({i, 0});
-                            contents.things = mix_hash(contents.things, looks[i]);
-                            contents.detail = mix_hash(contents.detail, group.missing + level);
-                        }
+                        const uint32_t first = static_cast<uint32_t>(arguments.size());
+                        const uint32_t added = add_levels_of(group);
+                        add_batch(batches, group, solid ? 0 : 1, first, added);
+                        if (added > 0 && group.field) contents.add({group.calm_look, 0});
                     }
-                    const uint32_t first = static_cast<uint32_t>(arguments.size());
-                    const uint32_t added = add_levels_of(group);
-                    add_batch(draw.batches, group, solid ? 0 : 1, first, added);
-                    if (added > 0) contents.things = mix_hash(contents.things, group.look);
                 }
+                return contents;
+            };
+            // As below for what the camera sees.
+            const ShadowAtlas::Look moving = add_casters(true, draw.moving);
+            const Mark after_moving = mark();
+            const ShadowAtlas::Look still = add_casters(false, draw.batches);
+            const ShadowAtlas::Look contents{
+                mix_hash(copies.scene_version(), still.things + moving.things),
+                still.detail + moving.detail};
+            if (shadow_atlas->look_at(view, around_probes, contents, false) ==
+                ShadowAtlas::Change::kNone) {
+                take_back(before);
+                continue;
             }
-            const ShadowAtlas::Change change =
-                shadow_atlas->look_at(view, around_probes, contents, false);
-            if (change == ShadowAtlas::Change::kNone) {
-                arguments.resize(first_draw);
-                visible_entries.resize(first_visible);
-            } else {
-                shadow_draws.push_back(std::move(draw));
+            const ShadowAtlas::Area area = draw.moving.empty()
+                                               ? ShadowAtlas::Area{}
+                                               : area_of_moving(view, seen, &Group::shades_probes);
+            const ShadowAtlas::Look rest{mix_hash(copies.scene_version(), still.things),
+                                         still.detail};
+            draw.refresh = shadow_atlas->refresh(view, rest, area);
+            if (draw.refresh.start == ShadowAtlas::Start::kKept) {
+                take_back(after_moving);
+                draw.batches.clear();
             }
+            shadow_draws.push_back(std::move(draw));
         }
         const int end = first_for_probes;
         // Wherever the camera goes, lamps that are out of sight, or on another planet, do not have
@@ -2741,64 +2855,79 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                 shadows_wait = true;
                 continue;
             }
-            const size_t first_draw = arguments.size();
-            const size_t first_visible = visible_entries.size();
-            const size_t first_work = copy_work.works.size();
-            const uint32_t first_gpu_place = gpu_places;
-            const size_t first_gpu_draw = gpu_draws.size();
+            const Mark before = mark();
             const uint32_t seer = static_cast<uint32_t>(copy_work.seers.size());
             copy_work.seers.emplace_back(seen);
             ShadowDraw draw{static_cast<uint32_t>(view), {}};
             // Copies that come or go because the camera moves only change the detail.
-            ShadowAtlas::Look contents{copies.scene_version(), 0};
-            for (const bool solid : {true, false}) {
-                for (const Group& group : groups) {
-                    if (!group.casts_shadows || (group.kind.layer == kSolid) != solid) continue;
-                    // Most of a large world is nowhere near.
-                    if (!group.field && !can_see(seen, sphere_of(group.around))) continue;
-                    const uint32_t first = static_cast<uint32_t>(arguments.size());
-                    uint32_t added = 0;
-                    if (late_draws > 0 && group.field) {
-                        found_parts.clear();
-                        copies.find(*group.field, seen, &reaches, found_parts);
-                        added = add_copies_for_gpu(group, seer);
-                        for (uint32_t i = first; i < first + added; ++i) {
-                            arguments[i].instanceCount = 0;
-                            gpu_draws.push_back(i);
-                        }
-                        for (const CopyStore::Part& part : found_parts) {
-                            // Where the camera is can also decide which copies there are.
-                            uint64_t& detail = contents.detail;
-                            detail = mix_hash(mix_hash(detail, part.first_in_file), part.field);
-                            if (part.varies) {
-                                detail = mix_hash(detail, copies.limits_look(*group.field));
+            const auto add_casters = [&](bool moving, std::vector<DrawBatch>& batches) {
+                const Only only{moves, moving};
+                ShadowAtlas::Look contents;
+                for (const bool solid : {true, false}) {
+                    for (const Group& group : groups) {
+                        if (!group.casts_shadows || (group.kind.layer == kSolid) != solid) continue;
+                        if (group.field && sways(group.copies->material) != moving) continue;
+                        // Most of a large world is nowhere near.
+                        if (!group.field && !can_see(seen, sphere_of(group.around))) continue;
+                        const uint32_t first = static_cast<uint32_t>(arguments.size());
+                        uint32_t added = 0;
+                        if (late_draws > 0 && group.field) {
+                            found_parts.clear();
+                            copies.find(*group.field, seen, &reaches, found_parts);
+                            added = add_copies_for_gpu(group, seer);
+                            for (uint32_t i = first; i < first + added; ++i) {
+                                arguments[i].instanceCount = 0;
+                                gpu_draws.push_back(i);
                             }
-                            if (part.varies_with_eye) {
-                                detail = hash_bytes(detail, &seen.eye, sizeof(seen.eye));
+                            uint64_t detail = 0;
+                            for (const CopyStore::Part& part : found_parts) {
+                                // Where the camera is can also decide which copies there are.
+                                detail = mix_hash(mix_hash(detail, part.first_in_file), part.field);
+                                if (part.varies) {
+                                    detail = mix_hash(detail, copies.limits_look(*group.field));
+                                }
+                                if (part.varies_with_eye) {
+                                    detail = hash_bytes(detail, &seen.eye, sizeof(seen.eye));
+                                }
+                                detail = mix_hash(detail, part.finest);
                             }
-                            detail = mix_hash(detail, part.finest);
+                            contents.add({0, detail});
+                        } else {
+                            added = add_visible(group, seen, &reaches, &contents, &only);
                         }
-                    } else {
-                        added = add_visible(group, seen, &reaches, &contents);
+                        add_batch(batches, group, solid ? 0 : 1, first, added);
+                        if (added > 0 && group.field) contents.add({group.look, 0});
                     }
-                    add_batch(draw.batches, group, solid ? 0 : 1, first, added);
-                    if (added > 0) contents.things = mix_hash(contents.things, group.look);
                 }
-            }
+                return contents;
+            };
+            // What moves comes first, so that the rest can be taken back if there is a copy of it.
+            const ShadowAtlas::Look moving = add_casters(true, draw.moving);
+            const Mark after_moving = mark();
+            const ShadowAtlas::Look still = add_casters(false, draw.batches);
+            // The same whether or not something still counts as moving.
+            const ShadowAtlas::Look contents{
+                mix_hash(copies.scene_version(), still.things + moving.things),
+                still.detail + moving.detail};
             const ShadowAtlas::Change change =
                 shadow_atlas->look_at(view, {nearby_view, nearby.things}, contents, can_wait);
             drawn_details += change == ShadowAtlas::Change::kDetail ? 1 : 0;
             shadows_wait = shadows_wait || change == ShadowAtlas::Change::kWaits;
             if (change == ShadowAtlas::Change::kNone || change == ShadowAtlas::Change::kWaits) {
-                arguments.resize(first_draw);
-                visible_entries.resize(first_visible);
-                copy_work.works.resize(first_work);
-                copy_work.seers.resize(seer);
-                gpu_places = first_gpu_place;
-                gpu_draws.resize(first_gpu_draw);
-            } else {
-                shadow_draws.push_back(std::move(draw));
+                take_back(before);
+                continue;
             }
+            const ShadowAtlas::Look rest{mix_hash(copies.scene_version(), still.things),
+                                         still.detail};
+            const ShadowAtlas::Area area = draw.moving.empty()
+                                               ? ShadowAtlas::Area{}
+                                               : area_of_moving(view, seen, &Group::casts_shadows);
+            draw.refresh = shadow_atlas->refresh(view, rest, area);
+            if (draw.refresh.start == ShadowAtlas::Start::kKept) {
+                take_back(after_moving);
+                draw.batches.clear();
+            }
+            shadow_draws.push_back(std::move(draw));
         }
     }
 
@@ -3142,14 +3271,45 @@ void Renderer::Impl::draw_range(DrawRange range) {
 
 void Renderer::Impl::draw_shadows() {
     nvrhi::GraphicsState state = pass_state(kShadows);
-    for (const auto& [view, batches] : shadow_draws) {
+    for (const auto& [view, batches, moving, refresh] : shadow_draws) {
         const ShadowAtlas::Tile& tile = shown_shadow_tiles[view];
+        // A part of the tile, in the maps or in the copies.
+        const auto copy = [&](nvrhi::ITexture* to, uint32_t to_layer, nvrhi::ITexture* from,
+                              uint32_t from_layer, const ShadowAtlas::Area& area) {
+            nvrhi::TextureSlice slice;
+            slice.x = tile.x + area.low.x;
+            slice.y = tile.y + area.low.y;
+            slice.width = area.high.x - area.low.x;
+            slice.height = area.high.y - area.low.y;
+            nvrhi::TextureSlice source = slice;
+            slice.arraySlice = to_layer;
+            source.arraySlice = from_layer;
+            commands->copyTexture(to, slice, from, source);
+        };
+        const auto draw_all = [&](const std::vector<DrawBatch>& list) {
+            for (const DrawBatch& batch : list) {
+                state.pipeline = shadow_pipeline(batch.kind == 0, batch.shader);
+                commands->setGraphicsState(state);
+                commands->setPushConstants(&view, sizeof(view));
+                draw_range(batch.range);
+            }
+        };
+        nvrhi::TextureHandle& kept = kept_shadows[tile.layer];
         state.framebuffer = shadow_framebuffers[tile.layer];
         const nvrhi::Viewport area(
             static_cast<float>(tile.x), static_cast<float>(tile.x + tile.size),
             static_cast<float>(tile.y), static_cast<float>(tile.y + tile.size), 0.0f, 1.0f);
         state.viewport = {};
         state.viewport.addViewportAndScissorRect(area);
+        if (refresh.start == ShadowAtlas::Start::kKept) {
+            if (refresh.area.empty()) continue;
+            copy(shadow_maps, tile.layer, kept, 0, refresh.area);
+            const glm::ivec2 low = glm::uvec2(tile.x, tile.y) + refresh.area.low;
+            const glm::ivec2 high = glm::uvec2(tile.x, tile.y) + refresh.area.high;
+            state.viewport.scissorRects[0] = nvrhi::Rect(low.x, high.x, low.y, high.y);
+            draw_all(moving);
+            continue;
+        }
         if (tile.size == static_cast<uint32_t>(options.shadow_resolution)) {
             commands->clearDepthStencilTexture(shadow_maps,
                                                nvrhi::TextureSubresourceSet(0, 1, tile.layer, 1),
@@ -3162,12 +3322,18 @@ void Renderer::Impl::draw_shadows() {
             commands->setGraphicsState(clear);
             commands->draw(nvrhi::DrawArguments().setVertexCount(3));
         }
-        for (const DrawBatch& batch : batches) {
-            state.pipeline = shadow_pipeline(batch.kind == 0, batch.shader);
-            commands->setGraphicsState(state);
-            commands->setPushConstants(&view, sizeof(view));
-            draw_range(batch.range);
+        draw_all(batches);
+        if (refresh.start == ShadowAtlas::Start::kEmptyAndKeep) {
+            if (!kept) {
+                nvrhi::TextureDesc desc = shadow_maps->getDesc();
+                desc.dimension = nvrhi::TextureDimension::Texture2D;
+                desc.arraySize = 1;
+                desc.debugName = "shadow maps of what stands still";
+                kept = create_texture(rhi, desc);
+            }
+            copy(kept, 0, shadow_maps, tile.layer, {glm::uvec2(0), glm::uvec2(tile.size)});
         }
+        draw_all(moving);
     }
 }
 

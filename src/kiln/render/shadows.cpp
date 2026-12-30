@@ -200,6 +200,40 @@ ProbeMaps share_probe_maps(const std::vector<RenderScene::ProbeVolume>& volumes)
     return maps;
 }
 
+std::vector<uint32_t> share_directions(const std::vector<RenderScene::LightSource>& lights) {
+    // The middle of one is inside of what the other covers in the sky. Lights that are placed by
+    // hand are never exactly where the sun or the moon is, but this hides in the soft edges of
+    // shadows.
+    const auto same = [&](uint32_t a, uint32_t b) {
+        const float angle = std::max(lights[a].light.angle, lights[b].light.angle);
+        const float most = glm::radians(std::clamp(0.5f * angle, 0.01f, 0.25f));
+        return glm::distance(lights[a].direction, lights[b].direction) < most;
+    };
+    const auto brightness = [&](uint32_t i) {
+        return glm::dot(lights[i].light.color, glm::vec3(1.0f)) * lights[i].light.intensity;
+    };
+    std::vector<uint32_t> order;
+    for (uint32_t i = 0; i < lights.size(); ++i) {
+        const Light& light = lights[i].light;
+        if (light.type == LightType::kDirectional && light.shadows && brightness(i) > 0.0f) {
+            order.push_back(i);
+        }
+    }
+    std::stable_sort(order.begin(), order.end(),
+                     [&](uint32_t a, uint32_t b) { return brightness(a) > brightness(b); });
+    std::vector<uint32_t> result(lights.size());
+    std::iota(result.begin(), result.end(), 0u);
+    for (size_t i = 1; i < order.size(); ++i) {
+        for (size_t k = 0; k < i; ++k) {
+            if (result[order[k]] != order[k]) continue;
+            if (!same(order[i], order[k])) continue;
+            result[order[i]] = order[k];
+            break;
+        }
+    }
+    return result;
+}
+
 ShadowPlan plan_shadows(const RenderScene& scene, float aspect, const Bounds& casters,
                         int resolution, float detail, bool probes) {
     const float texels = static_cast<float>(resolution);
@@ -220,7 +254,9 @@ ShadowPlan plan_shadows(const RenderScene& scene, float aspect, const Bounds& ca
 
     const ProbeMaps maps =
         share_probe_maps(probes ? scene.probes : std::vector<RenderScene::ProbeVolume>());
+    const std::vector<uint32_t> shared = share_directions(scene.lights);
     for (const size_t index : order) {
+        if (shared[index] != index) continue;
         const RenderScene::LightSource& source = scene.lights[index];
         const Light& light = source.light;
         const int count = views_needed(light);
@@ -263,6 +299,7 @@ ShadowPlan plan_shadows(const RenderScene& scene, float aspect, const Bounds& ca
         plan.sizes.resize(plan.views.size(), static_cast<uint32_t>(resolution));
         plan.lights[index] = {first, count, for_probes > 0 ? first + count : first, for_probes};
     }
+    for (size_t i = 0; i < shared.size(); ++i) plan.lights[i] = plan.lights[shared[i]];
     make_fit(plan, static_cast<uint32_t>(resolution));
     return plan;
 }
