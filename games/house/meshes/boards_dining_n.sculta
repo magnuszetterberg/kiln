@@ -1,0 +1,11 @@
+# Planks that somebody nailed over the window 'dining_n' from the inside
+# Written by tools/make_meshes.py. Change that program, not this file.
+units("m")
+_m0 = [
+    box(1.1531,0.021,0.1327,at=(2.4487,8.367,0.8118),rot=(0,-1.9543,0)),
+    box(1.0928,0.021,0.142,at=(2.4944,8.343,1.0952),rot=(0,0.7733,0)),
+    box(1.0523,0.021,0.1435,at=(2.4453,8.367,1.4137),rot=(0,0.9783,0)),
+    box(1.1606,0.021,0.1586,at=(2.478,8.343,1.7144),rot=(0,1.7391,0)),
+    box(1.1366,0.021,0.1701,at=(2.4824,8.367,2.0349),rot=(0,-0.6448,0))
+] | mat("pine",color=(0.55,0.4,0.25),roughness=0.8)
+boards_dining_n = _m0 | smooth(35) | unwrap(margin=0.002)

@@ -305,6 +305,14 @@ add_executable(kiln_tests
     tests/ui_test.cpp
     tests/window_test.cpp)
 target_link_libraries(kiln_tests PRIVATE kiln doctest Vulkan::Headers kiln_warnings)
+if(UNIX AND NOT APPLE)
+    find_package(X11)
+    if(TARGET X11::Xtst)
+        target_sources(kiln_tests PRIVATE tests/virtual_player.cpp)
+        target_link_libraries(kiln_tests PRIVATE X11::Xtst X11::X11)
+        target_compile_definitions(kiln_tests PRIVATE KILN_TEST_PLAYER)
+    endif()
+endif()
 
 # Extensions for the tests, which are examples too. They only know extension.h, as real ones do.
 set(KILN_EXTENSION_LANGUAGE_meter c)
@@ -373,7 +381,12 @@ if(KILN_XVFB)
 endif()
 
 # The sample games are tested through the same command that agents use.
-foreach(game showcase blocks drone rally brawler momentum divide depot)
+set(KILN_SAMPLE_GAMES showcase blocks drone rally brawler momentum divide depot)
+# The images of the house are too large for git. games/house/tools/make_images.py makes them.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/games/house/images/land_height.png")
+    list(APPEND KILN_SAMPLE_GAMES house)
+endif()
+foreach(game ${KILN_SAMPLE_GAMES})
     add_test(NAME game_${game}
         COMMAND kiln_cli test --project ${CMAKE_CURRENT_SOURCE_DIR}/games/${game})
     set_tests_properties(game_${game} PROPERTIES TIMEOUT 120)

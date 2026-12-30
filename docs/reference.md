@@ -738,6 +738,7 @@ Project settings, stored in project.json
 | `ambient_occlusion` | bool | `true` | Darken corners and gaps that little light from around gets into |
 | `bounced_light` | bool | `true` | Use the light_probes of scenes. Without them, light from the sky is everywhere |
 | `show_statistics` | bool | `false` | Always show the time that pictures take on the GPU and the CPU, the memory in use, and how long the game froze, in the window and in films |
+| `capture_mouse` | bool | `false` | For games where the mouse looks around: a click in the window hides the mouse and holds on to it, so that input.mouse() has no limits. Escape lets go. Until the click, the mouse does nothing in the game |
 | `audio_groups` | {name: number}, 0 to 10 | `{}` | Volume of each group of sounds, for example {"music": 0.5, "effects": 1} |
 | `actions` | {name: \[string]} | `{}` | Names for things the player can do, each with the keys, buttons, and axes that do it. A - in front turns the value around, for example {"jump": ["space", "pad1_a"], "steer": ["pad1_left_x", "d", "-a"]} |
 | `extensions` | {path: {setting: value}} | `{}` | Native libraries that add to Kiln: paths of .extension.json files, each with its settings, for example {"extensions/face/face.extension.json": {}}. Their code runs whenever the project is loaded, also by kiln validate, so only use those you trust |

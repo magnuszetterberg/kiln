@@ -1,0 +1,13 @@
+# A small cabinet over the basin. Its back is on y = 0
+# Written by tools/make_meshes.py. Change that program, not this file.
+units("m")
+_m0 = [
+    box(0.42,0.1295,0.018,at=(0,-0.0653,0.009)),
+    box(0.42,0.1295,0.018,at=(0,-0.0653,0.509)),
+    box(0.016,0.1295,0.4808,at=(-0.202,-0.0653,0.259)),
+    box(0.016,0.1295,0.4808,at=(0.202,-0.0653,0.259)),
+    box(0.387,0.0075,0.4808,at=(0,-0.0043,0.259)),
+    box(0.387,0.1115,0.01,at=(0,-0.0643,0.255)),
+    box(0.40,0.018,0.505)|move(0.20,0,0)|rot(0,3,-62)|move(-0.208,-0.142,0.258)
+] | mat("cupboard",color=(0.56,0.62,0.54),roughness=0.8)
+bath_cabinet = _m0 | smooth(35) | unwrap(margin=0.002)

@@ -1,0 +1,13 @@
+# A painting of the farm
+# Written by tools/make_meshes.py. Change that program, not this file.
+units("m")
+_m0 = [
+    box(0.05,0.025,0.46,at=(-0.285,-0.0135,0.23)),
+    box(0.05,0.025,0.46,at=(0.285,-0.0135,0.23)),
+    box(0.519,0.025,0.05,at=(0,-0.0135,0.025)),
+    box(0.519,0.025,0.05,at=(0,-0.0135,0.435))
+] | mat("dark_wood",color=(0.22,0.12,0.07),roughness=0.8)
+_m1 = [
+    box(0.519,0.006,0.359,at=(0,-0.013,0.23))
+] | mat("art",color=(0.52,0.46,0.34),roughness=0.8)
+picture_field = union([_m0, _m1]) | smooth(35) | unwrap(margin=0.002)

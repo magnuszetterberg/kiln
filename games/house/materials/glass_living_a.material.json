@@ -1,0 +1,13 @@
+{
+  "base_color": [
+    1,
+    1,
+    1
+  ],
+  "roughness": 1,
+  "metallic": 0,
+  "base_color_texture": "images/glass_living_a_color.png",
+  "normal_texture": "images/glass_living_a_normal.jpg",
+  "metallic_roughness_texture": "images/glass_living_a_rough.jpg",
+  "transparency": "glass"
+}

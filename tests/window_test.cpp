@@ -2,11 +2,16 @@
 
 #include <doctest/doctest.h>
 
+#include <chrono>
 #include <cstdlib>
 #include <string>
+#include <thread>
 
 #include "kiln/render/presenter.h"
 #include "kiln/render/renderer.h"
+#ifdef KILN_TEST_PLAYER
+#include "virtual_player.h"
+#endif
 
 namespace {
 
@@ -47,3 +52,69 @@ TEST_CASE("frames reach the window, also after resizing" *
     }
     for (const std::string& message : device.value()->messages()) FAIL_CHECK(message);
 }
+
+#ifdef KILN_TEST_PLAYER
+// Takes over the mouse, so it must not run on the display of a person.
+TEST_CASE("a click captures the mouse, and escape or another window lets go" *
+          doctest::skip(variable("KILN_TEST_WINDOW") != "1" ||
+                        !variable("WAYLAND_DISPLAY").empty())) {
+    auto window = kiln::Window::create("kiln test", 400, 300);
+    REQUIRE_MESSAGE(window.ok(), window.error().message);
+    VirtualPlayer player;
+    kiln::Input input;
+    const auto settle = [&] {
+        for (int i = 0; i < 20; ++i) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            window.value()->poll(input);
+        }
+    };
+    const auto move = [&](int x, int y) {
+        const glm::vec2 before = input.mouse();
+        player.move_mouse(x, y);
+        settle();
+        return input.mouse() - before;
+    };
+    // Whether the game sees the button.
+    const auto click = [&] {
+        player.mouse_button(true);
+        settle();
+        const bool down = input.down("mouse_left");
+        player.mouse_button(false);
+        settle();
+        return down;
+    };
+    const glm::vec2 still(0.0f);
+    settle();
+    player.place_mouse(60, 60);
+    settle();
+    CHECK(move(10, 5) != still);
+    CHECK(click());
+
+    window.value()->set_capture_mouse(true);
+    CHECK(move(10, 5) == still);
+    const glm::vec2 before = input.mouse();
+    CHECK_FALSE(click());  // this one is for the window
+    CHECK(input.mouse() == before);
+    // Much farther than the screen is wide.
+    for (int i = 0; i < 40; ++i) {
+        player.move_mouse(100, 0);
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        window.value()->poll(input);
+    }
+    settle();
+    CHECK(input.mouse().x > before.x + 3000.0f);
+    CHECK(click());
+
+    const glm::vec2 captured = input.mouse();
+    player.tap_escape();
+    settle();
+    CHECK(move(20, 20) == still);
+    CHECK(input.mouse() == captured);
+
+    click();
+    CHECK(move(20, 0) != still);
+    player.leave();
+    settle();
+    CHECK(move(20, 0) == still);
+}
+#endif

@@ -1,0 +1,13 @@
+{
+  "base_color": [
+    1,
+    1,
+    1
+  ],
+  "roughness": 1,
+  "layers": [
+    "materials/ground.material.json",
+    "materials/path.material.json"
+  ],
+  "layer_weights": "images/land_layers.png"
+}

@@ -1,0 +1,12 @@
+{
+  "base_color": [
+    1,
+    1,
+    1
+  ],
+  "roughness": 1,
+  "metallic": 1,
+  "base_color_texture": "images/ceiling_child_color.jpg",
+  "normal_texture": "images/ceiling_child_normal.jpg",
+  "metallic_roughness_texture": "images/ceiling_child_rough.jpg"
+}

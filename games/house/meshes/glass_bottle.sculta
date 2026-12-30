@@ -1,0 +1,7 @@
+# A bottle
+# Written by tools/make_meshes.py. Change that program, not this file.
+units("m")
+_m0 = [
+    revolve([(0,0.001),(0.034,0.001),(0.037,0.006),(0.037,0.17),(0.030,0.200),(0.0135,0.225),(0.0125,0.285),(0.0155,0.287),(0.0155,0.300),(0.0095,0.300),(0.0095,0.226),(0.026,0.198),(0.033,0.168),(0.033,0.010),(0,0.014)],segs=36)
+] | mat("glass",color=(0.6,0.7,0.68),roughness=0.8)
+glass_bottle = _m0 | smooth(60) | unwrap(margin=0.002)

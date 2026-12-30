@@ -1,0 +1,41 @@
+{
+  "name": "house",
+  "main_scene": "scenes/main.scene.json",
+  "width": 1280,
+  "height": 720,
+  "capture_mouse": true,
+  "actions": {
+    "forward": [
+      "w",
+      "up",
+      "pad1_left_y"
+    ],
+    "strafe": [
+      "d",
+      "-a",
+      "pad1_left_x"
+    ],
+    "turn": [
+      "right",
+      "-left",
+      "pad1_right_x"
+    ],
+    "look": [
+      "pad1_right_y",
+      "page_up",
+      "-page_down"
+    ],
+    "back": [
+      "s",
+      "down"
+    ],
+    "run": [
+      "shift",
+      "pad1_left_stick"
+    ],
+    "flashlight": [
+      "f",
+      "pad1_x"
+    ]
+  }
+}

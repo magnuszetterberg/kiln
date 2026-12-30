@@ -1,0 +1,9 @@
+# Planks that somebody nailed over the window 'small_w' from the inside
+# Written by tools/make_meshes.py. Change that program, not this file.
+units("m")
+_m0 = [
+    box(0.021,1.0648,0.1593,at=(0.233,6.8905,3.6636),rot=(0.0699,0,0)),
+    box(0.021,1.0041,0.1743,at=(0.233,6.8889,4.4266),rot=(-0.4532,0,0)),
+    box(0.021,0.9679,0.1752,at=(0.257,6.883,4.7796),rot=(0.9282,0,0))
+] | mat("pine",color=(0.55,0.4,0.25),roughness=0.8)
+boards_small_w = _m0 | smooth(35) | unwrap(margin=0.002)

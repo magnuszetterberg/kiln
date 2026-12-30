@@ -1,0 +1,6 @@
+# A sagging mattress with stains
+# Written by tools/make_meshes.py. Change that program, not this file.
+units("m")
+_m = box(1.40,1.96,0.17)|bevel(all,0.045,segs=3)|subsurf(levels=2,crease=true)|deform("noise",amount=0.03,scale=2.2,octaves=2,seed=5)
+_m0 = _m | mat("cloth",color=(0.52,0.47,0.38),roughness=0.8)
+mattress = _m0 | smooth(60) | unwrap(margin=0.002)

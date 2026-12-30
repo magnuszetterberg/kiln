@@ -1,0 +1,8 @@
+# An iron pan
+# Written by tools/make_meshes.py. Change that program, not this file.
+units("m")
+_m0 = [
+    revolve([(0,0.001),(0.10,0.001),(0.122,0.042),(0.118,0.042),(0.097,0.006),(0,0.006)],segs=44),
+    box(0.17,0.022,0.007)|bevel(vertical,0.008,segs=2)|rot(0,-9,0)|move(0.202,0,0.050)
+] | mat("iron",color=(0.08,0.08,0.08),roughness=0.8)
+pan = _m0 | smooth(60) | unwrap(margin=0.002)

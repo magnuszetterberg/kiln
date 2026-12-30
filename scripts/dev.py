@@ -24,7 +24,7 @@ ROS_IMAGE = "kiln-ros2:local"
 ROS_DESKTOP_IMAGE = "kiln-ros2-desktop:local"
 PACKAGE_IMAGE = "kiln-package:local"
 PACKAGE_BUILDS = {"linux": "linux-gcc", "windows": "windows-msvc", "macos": "macos-clang"}
-# Momentum is left out, because it is larger than all others together.
+# Momentum and house are left out, because each is about as large as all others together.
 PACKAGED_GAMES = ("blocks", "brawler", "drone", "rally", "showcase")
 MOLTEN_VK = "libMoltenVK.dylib"
 QUICK = ROOT / "benchmarks" / "quick"

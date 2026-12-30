@@ -1,0 +1,12 @@
+{
+  "base_color": [
+    1,
+    1,
+    1
+  ],
+  "roughness": 1,
+  "tiling": 86,
+  "base_color_texture": "images/path_color.jpg",
+  "normal_texture": "images/path_normal.jpg",
+  "metallic_roughness_texture": "images/path_rough.jpg"
+}

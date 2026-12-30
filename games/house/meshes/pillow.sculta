@@ -1,0 +1,6 @@
+# A flat pillow
+# Written by tools/make_meshes.py. Change that program, not this file.
+units("m")
+_m = box(0.62,0.42,0.11)|bevel(all,0.045,segs=3)|subsurf(levels=1,crease=false)|deform("noise",amount=0.022,scale=4.5,octaves=3,seed=11)
+_m0 = _m | mat("linen",color=(0.66,0.6,0.49),roughness=0.8)
+pillow = _m0 | smooth(80) | unwrap(margin=0.002)
