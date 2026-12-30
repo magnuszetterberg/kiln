@@ -222,6 +222,32 @@ Grass, flowers, or pebbles all over a landscape. Goes on a child of the entity w
 | `casts_shadows` | bool | `false` | Whether they block light. Costs a lot for grass |
 | `seed` | int | `0` | Another number gives other random places |
 
+### `grass`
+
+Blades of grass all over a landscape. Goes on a child of the entity with the .terrain.json mesh, and needs no files. The GPU gives each blade its own shape, bends it in the wind, and draws it with fewer triangles in the distance. Scripts, physics, and light probes do not know it
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `density` | number, 0.1 to 10000 | `500` | How many blades there are on each square meter. A lawn has thousands, but some hundreds of wider ones cover the ground too |
+| `distance` | number, at least 1 | `60` | How far from the camera it grows, in meters. It gets lower over the last third |
+| `height` | number, 0.01 to 10 | `0.3` | Length of a blade, in meters. Each one is up to a third longer or shorter |
+| `width` | number, 0.0005 to 0.5 | `0.006` | Width of a blade at the ground, in meters |
+| `bend` | number, 0 to 2 | `0.5` | 0 for straight blades, 1 for tips that hang down |
+| `clumping` | number, 0 to 1 | `0.5` | How much blades that are close to each other have the same height and direction. 0 is a lawn, and 1 a wild meadow |
+| `clump_size` | number, at least 0.05 | `0.6` | How far apart the middles of these clumps are, in meters |
+| `color` | \[x, y, z], 0 to 1 | `[0.02, 0.05, 0.01]` | Linear RGB color at the ground, each 0 to 1 |
+| `tip_color` | \[x, y, z], 0 to 1 | `[0.12, 0.2, 0.04]` | Color at the tips |
+| `dry` | number, 0 to 1 | `0.05` | About which share of the blades is dry |
+| `dry_color` | \[x, y, z], 0 to 1 | `[0.3, 0.24, 0.1]` | Color of the dry ones |
+| `roughness` | number, 0 to 1 | `0.6` | Low makes blades shine |
+| `translucency` | number, 0 to 1 | `0.5` | How much light shines through a blade, so that it glows in front of the sun |
+| `wind` | number, at least 0 | `3` | Speed of the wind in meters per second. 0 is still, 3 a breeze, 12 a storm |
+| `wind_direction` | number | `0` | Where it blows to, in degrees around Y. 0 is along -Z |
+| `layer` | int, 0 to 4 | `0` | Only where this layer of the landscape's material is, counted from 1. 0 is everywhere |
+| `max_slope` | number, 0 to 90 | `40` | Nothing grows where the ground is steeper than this, in degrees |
+| `casts_shadows` | bool | `false` | Whether blades block light. Costs a lot |
+| `seed` | int | `0` | Another number gives other random places |
+
 ### `light`
 
 Lights the scene. All but point lights shine along -Z
@@ -817,7 +843,7 @@ Surface appearance, stored in a .material.json file
 | `cutoff` | number, 0 to 1 | `0.5` | Cutout: parts with less opacity than this are gone |
 | `refraction` | number, 1 to 3 | `1` | Glass: refractive index, which bends what is behind. 1 for none, 1.33 for water, 1.5 for glass. Rough glass then blurs too |
 | `thickness` | number, at least 0 | `0.01` | Glass with refraction: how many meters of glass light goes through. At least the depth of the mesh if it is solid, and less if it is a sheet or hollow |
-| `finish` | `plain`, `clear_coat`, `skin`, `cloth`, `brushed` | `"plain"` | clear_coat: a second, glossy layer, as on car paint. skin: light spreads below the surface, also in wax and marble. cloth: soft light on the edges, as on velvet. brushed: metal whose highlights are stretched across fine scratches, which run along U of the images |
+| `finish` | `plain`, `clear_coat`, `skin`, `cloth`, `brushed`, `leaf` | `"plain"` | clear_coat: a second, glossy layer, as on car paint. skin: light spreads below the surface, also in wax and marble. cloth: soft light on the edges, as on velvet. brushed: metal whose highlights are stretched across fine scratches, which run along U of the images. leaf: light shines through, as through leaves, grass, and paper |
 | `finish_strength` | number, 0 to 1 | `1` | How much of the finish there is |
 | `finish_roughness` | number, 0 to 1 | `0.05` | Clear coat: roughness of the upper layer. Cloth: how far the soft light reaches in from the edges; try 0.3 |
 | `finish_tint` | number, 0 to 1 | `0` | Cloth: 0 for white light on the edges, 1 for the color of the cloth |

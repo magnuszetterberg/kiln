@@ -35,7 +35,7 @@ For each feature: what was considered, what was chosen and why, and its known li
 * **Brushed metal:** anisotropic GGX with Smith visibility. The surroundings are looked up with a normal that is bent toward the viewer, as in Filament
 * **Skin:** light that enters is written to a target of its own, and a pass spreads it with the profile of [Christensen and Burley 2015](https://graphics.pixar.com/library/ApproxBSSRDF/), with samples placed as in [Golubev 2018](https://www.advances.realtimerendering.com/s2018/Efficient%20screen%20space%20subsurface%20scattering%20Siggraph%202018.pdf). 28 samples in a disc, turned every frame, for the antialiasing to add up. A background text is [An Introduction To Real-Time Subsurface Scattering](https://therealmjp.github.io/posts/sss-intro)
 * **Verified:** a white sphere in uniform light stays within 2% of the background for every finish, strength, and roughness tested
-* **Limits:** no light that shines through thin parts such as ears. Surfaces have one finish, so no coated brushed metal. Area lights are not stretched by scratches
+* **Limits:** light only shines through thin parts with `leaf`, not through ears. Surfaces have one finish, so no coated brushed metal. Area lights are not stretched by scratches
 
 ## Light falloff
 
@@ -326,6 +326,16 @@ On a UHD 770, the canyon goes from 92.6 to 68.9 ms, and the statues stay at 69 m
 * **Two sides:** a flat blade is two triangles with the same corners. They stay 1.5% of their width apart. With less, the depth of far blades is not exact enough and their backs show, and with more, one can see in between
 * **Cost:** a meadow of 70,000 tufts with 750 to 820 triangles each on a GTX 1080 at 1920x1080 went from 30 to 4.7 million triangles, and from 28.7 to 14.1 ms for the whole frame, together with what is below about landscapes and copies
 * **Limits:** grass gets 2 to 7% darker than with all triangles, the most at about 25 meters, because simple blades have thinner tips. Animated meshes do not get these levels
+
+### Blades that the GPU makes
+
+* **Idea:** a blade is a curve with a width, so a vertex shader can make it from a few numbers, as in [Jahrmann and Wimmer 2017](https://www.cg.tuwien.ac.at/research/publications/2017/JAHRMANN-2017-RRTG/). The fields of Ghost of Tsushima also have blades that are generated and animated one by one ([Wohllaib, GDC 2021](https://gdcvault.com/play/1027214/)). The code is our own
+* **Chosen for `grass`:** tufts of up to 32 blades, which are copies of one mesh, so placing, culling, and levels work as for `ground_cover`. The mesh only has the number of each blade, its root, and how far up a vertex is. `grass.glsl` makes the rest: a curve with three points that keeps its length in the wind, the height of the ground below each root, and what blades around the same point have in common
+* **Levels:** a blade has 7 triangles, then 3, then 1. Vertices slide between these, so nothing jumps. Where a blade would be thinner than a pixel, fewer are left, and those are wider. The ones that go get thinner first. A meadow is as bright as with all blades, within 20% in a test at 6, 20, and 60 meters
+* **Thin strips:** one that is seen from its edge turns up to three quarters of the way toward the camera, or it would flicker
+* **Light:** the normals of blades lean toward the sky, the more the farther away they are, because light also comes from the blades around. Reflections are only a quarter as strong, because most of what a blade would mirror is behind others. Without that, a field in front of the moon looked frosty
+* **Shining through:** a finish of its own, `leaf`, which also works for the leaves of trees. Light from behind leaves the front, most of it straight on, and in more of the color of the leaf. Shadow maps look on the side of the leaf that the lamp is on
+* **Limits:** light probes and live mirrors do not see this grass, and nothing pushes it aside
 
 ## Shaders of games
 

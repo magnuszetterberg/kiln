@@ -6,6 +6,7 @@ const uint kClearCoat = 1;
 const uint kSkin = 2;
 const uint kCloth = 3;
 const uint kBrushed = 4;
+const uint kLeaf = 5;
 
 const float kMaxSpread = 0.1;  // meters
 
@@ -13,7 +14,8 @@ struct Finish {
     uint kind;
     float strength;
     float detail;  // clear coat: roughness of what is below. Skin: how far light spreads in meters.
-                   // Cloth: roughness of its fuzz. Brushed: direction of the scratches
+                   // Cloth: roughness of its fuzz. Brushed: direction of the scratches.
+                   // Leaf: how much of its reflections is left
     float tint;    // cloth: how much of its color the fuzz has
 };
 
@@ -46,6 +48,14 @@ float encode_scratches(vec3 direction, vec3 normal) {
 vec3 decode_scratches(float stored, vec3 normal) {
     const vec3 across = any_tangent(normal);
     return cos(stored * kPi) * across + sin(stored * kPi) * cross(normal, across);
+}
+
+// The share of the light on the back of a leaf that leaves it on the side of the viewer. Most of it
+// goes on in about the same direction, so leaves glow when they are in front of the sun.
+float leaf_light(vec3 normal, vec3 to_light, vec3 view) {
+    const float behind = max(-dot(normal, to_light), 0.0);
+    const float ahead = max(-dot(view, to_light), 0.0);
+    return (behind + 0.7 * ahead * ahead * ahead) / kPi;
 }
 
 // The soft light on the edges of cloth (Estevez and Kulla 2017), with the shadowing of Neubelt and

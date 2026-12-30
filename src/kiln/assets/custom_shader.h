@@ -41,12 +41,17 @@ public:
         std::string name;
         float value = 0.0f;  // unless a material sets another
     };
-    static constexpr size_t kMaxParameters = 8;
+    static constexpr size_t kMaxParameters = 16;
     using Values = std::array<float, kMaxParameters>;
 
     // Name is how errors call the file.
     static Result<std::shared_ptr<const CustomShader>> load(const std::filesystem::path& file,
                                                             const std::string& name);
+
+    // The one that grows the blades of the grass component, see grass.glsl. It only fits its
+    // meshes.
+    static const std::shared_ptr<const CustomShader>& grass();
+    bool is_grass() const { return is_grass_; }
 
     bool has_surface() const { return has_surface_; }
     bool has_vertex() const { return has_vertex_; }
@@ -61,10 +66,13 @@ public:
 
 private:
     CustomShader() = default;
+    static Result<std::shared_ptr<const CustomShader>> read(const std::string& text,
+                                                            const std::string& name, bool is_grass);
     Result<std::vector<uint32_t>> compile(Stage stage) const;
 
     std::string name_;
     std::string source_;
+    bool is_grass_ = false;
     bool has_surface_ = false;
     bool has_vertex_ = false;
     bool has_picture_ = false;

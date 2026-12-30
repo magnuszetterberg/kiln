@@ -84,8 +84,8 @@ TEST_CASE("mistakes in a shader are found with their line") {
     CHECK(line_of("uniform vec3 color;\n" + kSurface + "}\n") == 1);
     CHECK(line_of("float nothing() { return 1.0; }\n") == 0);
     std::string many;
-    for (int i = 0; i < 9; ++i) many += "uniform float p" + std::to_string(i) + ";\n";
-    CHECK(line_of(many + kSurface + "}\n") == 9);
+    for (int i = 0; i < 17; ++i) many += "uniform float p" + std::to_string(i) + ";\n";
+    CHECK(line_of(many + kSurface + "}\n") == 17);
     // Nobody should have to know what Kiln calls the functions inside.
     const Loaded wrong = folder.load("\nvoid surface(inout Surface surface) {}\n");
     REQUIRE_FALSE(wrong.ok());

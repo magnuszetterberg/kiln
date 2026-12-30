@@ -48,7 +48,9 @@ void main() {
             if (type != kArea && dot(normal, to_light) <= 0.0) continue;
 #ifndef WATER
             const vec3 bumpy = texelFetch(normal_roughness, place, 0).xyz;
-            if (type != kArea && dot(normalize(bumpy), to_light) <= 0.0) continue;
+            if (type != kArea && dot(normalize(bumpy), to_light) <= 0.0 && !shines_through(place)) {
+                continue;
+            }
 #endif
             const vec3 light_position = lights[index].position_range.xyz;
             const ShadowReceiver receiver = ShadowReceiver(

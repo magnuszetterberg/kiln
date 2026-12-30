@@ -38,7 +38,7 @@ struct GpuField {
     float scale;
     float allowed_error;
     float fades;
-    float unused;
+    uint32_t ground;
     glm::vec4 least_eye;
     glm::vec4 most_eye;
 };
@@ -314,6 +314,7 @@ bool CopyStore::start_frame(nvrhi::ICommandList* commands, std::vector<Field> fi
         gpu.most = field.most > 0.0f ? field.most : INFINITY;
         gpu.full = known.full;
         gpu.fades = field.most > 0.0f ? field.fades : 0.0f;
+        gpu.ground = field.tiles->cover() != nullptr ? field.ground + 1 : 0;
         gpu.reach = field.reach;
         gpu.scale = known.scale;
         gpu.allowed_error = known.allowed_error;

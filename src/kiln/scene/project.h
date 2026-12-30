@@ -58,7 +58,7 @@ struct PictureArea {
 // An aspect of 0 uses the whole screen.
 PictureArea picture_area(uint32_t width, uint32_t height, float aspect);
 
-enum class Finish { kPlain, kClearCoat, kSkin, kCloth, kBrushed };
+enum class Finish { kPlain, kClearCoat, kSkin, kCloth, kBrushed, kLeaf };
 enum class Transparency { kNone, kCutout, kFade, kGlass };
 
 struct Material {

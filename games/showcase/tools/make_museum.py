@@ -61,6 +61,10 @@ for name, mesh in (("pines", "pine"), ("rocks", "rock")):
 e["pines"]["collider"] = {"shape": "capsule", "radius": 0.25, "height": 5}
 e["grass"] = {"parent": "land", "ground_cover": {"source": "meshes/tuft.glb", "layer": 1, "density": 9, "distance": 45,
                                                  "min_size": 0.6, "max_size": 1.3, "max_slope": 35, "seed": 4}}
+# Long blades in between, which need no mesh.
+e["meadow"] = {"parent": "land", "grass": {"layer": 1, "density": 160, "distance": 45, "height": 0.38, "width": 0.008, "bend": 0.6,
+                                           "clumping": 0.8, "color": [0.02, 0.04, 0.01], "tip_color": [0.13, 0.19, 0.05], "dry": 0.1,
+                                           "wind": 4.5, "wind_direction": 50, "max_slope": 35, "seed": 5}}
 # The lake, with things that float in it. The buoy follows the waves with a script.
 e["lake"] = {"transform": at(0, -0.75, 32), "water": {"width": 34, "length": 34, "wind": 4.5, "direction": 50, "clarity": 3.5,
                                                       "color": [0.02, 0.09, 0.085]}}
@@ -78,7 +82,8 @@ e["car"] = {"prefab": "prefabs/car.prefab.json", "transform": at(21, 0.7, 32)}
 e["pole"] = {"transform": at(-8.2, -1.6, 19), "mesh": {"source": "meshes/pole.glb"}}
 e["flag"] = {"parent": "pole", "transform": at(0.05, 5.1, 0, 12),
              "mesh": {"source": "meshes/flag.glb", "parameters": {"wind": 1.1},
-                      "material": material("flag", base_color=[1, 1, 1], roughness=0.85, shader="shaders/flag.glsl", reach=0.4)}}
+                      "material": material("flag", base_color=[1, 1, 1], roughness=0.85, shader="shaders/flag.glsl", reach=0.4,
+                                           finish="leaf", finish_strength=0.6)}}
 e["bounce"] = {"transform": at(0, 2.6, 0), "light_probes": {"size": [43, 5.6, 12], "spacing": 1.3}}
 # Between the shelves and on the stage, light changes over short distances, so the probes there are closer to each other.
 e["bounce_shelves"] = {"transform": at(-18, 1.7, -4.0), "light_probes": {"size": [4.4, 3.2, 1.6], "spacing": 0.4}}

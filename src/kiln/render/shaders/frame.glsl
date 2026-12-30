@@ -29,7 +29,7 @@ layout(set = 0, binding = 256, std140) uniform Frame {
     vec4 film_highlights;
     vec4 clock;  // time in seconds now, and at the last picture. z: number of decals. w: number of
                  // grids of light probes
-    vec4 picture_parameters[2];  // for a shader of the game that changes the finished picture
+    vec4 picture_parameters[4];  // for a shader of the game that changes the finished picture
     // See SkyPainter::Constants.
     vec4 air_sun;        // toward the sun. w: 1 if the scene has an atmosphere
     vec4 air_sunlight;   // before the air. w: haze

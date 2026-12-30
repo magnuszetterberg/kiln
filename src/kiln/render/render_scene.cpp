@@ -180,6 +180,11 @@ RenderScene extract_side(const World& world, AssetCache& assets, PictureSide sid
         if (is_builtin_mesh(cover.source) || models.contains(source)) continue;
         models[source] = assets.model(cover.source, "", errors);
     }
+    const auto tuft_of = [](const Grass& grass) {
+        return GrassTuft{grass.height, grass.width, grass.bend, grass.density};
+    };
+    for (const Entity entity : shown.with<Grass>())
+        assets.grass(tuft_of(*world.get<Grass>(entity)));
     // The list grows while layers are added. Layers of layers are not used.
     for (size_t i = 0, count = scene.materials.size(); i < count; ++i) {
         const std::vector<std::string> layers = scene.materials[i].layers;
@@ -282,33 +287,61 @@ RenderScene extract_side(const World& world, AssetCache& assets, PictureSide sid
         }
     }
 
-    for (const Entity entity : shown.with<GroundCover>()) {
-        const GroundCover& cover = *world.get<GroundCover>(entity);
+    // Where something grows on the landscape that its entity is a child of. Null if nowhere.
+    const auto places_on_land = [&](Entity entity, int from_layer, const CoverSettings& settings,
+                                    const char* name) -> std::shared_ptr<const CopyTiles> {
         const Entity parent = world.parent(entity);
         const Mesh* const land = world.alive(parent) ? world.get<Mesh>(parent) : nullptr;
-        if (land == nullptr || !land->visible) continue;
+        if (land == nullptr || !land->visible) return nullptr;
         const auto on = models.find({land->source, land->rig});
-        if (on == models.end() || on->second == nullptr || !on->second->model.terrain) continue;
+        if (on == models.end() || on->second == nullptr || !on->second->model.terrain) {
+            return nullptr;
+        }
         const TexturedMaterial& ground = scene.materials[materials.at(land->material)];
         const auto layers = static_cast<uint32_t>(ground.layers.size());
-        const auto layer = static_cast<uint32_t>(std::max(cover.layer, 0));
+        const auto layer = static_cast<uint32_t>(std::max(from_layer, 0));
         if (layer > layers) {
-            errors.push_back(
-                Error{"the landscape under a ground_cover has no layer " + std::to_string(layer),
-                      "its material has " + std::to_string(layers) +
-                          " layers. Use 0 to grow everywhere"});
-            continue;
+            errors.push_back(Error{"the landscape under a " + std::string(name) + " has no layer " +
+                                       std::to_string(layer),
+                                   "its material has " + std::to_string(layers) +
+                                       " layers. Use 0 to grow everywhere"});
+            return nullptr;
         }
+        return assets.cover(on->second->model.terrain,
+                            layer == 0 ? std::string() : ground.layer_weights,
+                            layer == 0 ? 0 : layer - 1, layers, settings, errors);
+    };
+    for (const Entity entity : shown.with<Grass>()) {
+        const Grass& grass = *world.get<Grass>(entity);
+        const GrassTuft tuft = tuft_of(grass);
+        // Blades differ in size already.
+        const CoverSettings settings{tuft.tufts(), 0.9f, 1.1f, grass.max_slope,
+                                     static_cast<uint32_t>(grass.seed)};
+        const std::shared_ptr<const CopyTiles> places =
+            places_on_land(entity, grass.layer, settings, "grass");
+        if (places == nullptr) continue;
+        const auto material = static_cast<uint32_t>(scene.materials.size());
+        scene.materials.push_back(grass_material(
+            tuft,
+            {grass.clumping, grass.clump_size, grass.wind, grass.wind_direction, grass.color,
+             grass.tip_color, grass.dry, grass.dry_color, grass.roughness, grass.translucency},
+            grass.max_slope));
+        scene.copies.push_back({world.world_matrix(world.parent(entity)), places,
+                                static_cast<uint32_t>(builtin.size()) + assets.grass(tuft),
+                                material, grass.casts_shadows, 0.0f, grass.distance, entity, false,
+                                mirror_of(entity)});
+    }
+    for (const Entity entity : shown.with<GroundCover>()) {
+        const GroundCover& cover = *world.get<GroundCover>(entity);
         const uint32_t material = materials.at(cover.material);
         const CoverSettings settings{cover.density, cover.min_size,
                                      std::max(cover.min_size, cover.max_size), cover.max_slope,
                                      static_cast<uint32_t>(cover.seed)};
-        const std::shared_ptr<const CopyTiles> places = assets.cover(
-            on->second->model.terrain, layer == 0 ? std::string() : ground.layer_weights,
-            layer == 0 ? 0 : layer - 1, layers, settings, errors);
+        const std::shared_ptr<const CopyTiles> places =
+            places_on_land(entity, cover.layer, settings, "ground_cover");
         if (places == nullptr || scene.materials[material].is_loading) continue;
         const auto add = [&](uint32_t mesh, uint32_t with) {
-            scene.copies.push_back({world.world_matrix(parent), places, mesh, with,
+            scene.copies.push_back({world.world_matrix(world.parent(entity)), places, mesh, with,
                                     cover.casts_shadows, 0.0f, cover.distance, entity, false,
                                     mirror_of(entity)});
         };

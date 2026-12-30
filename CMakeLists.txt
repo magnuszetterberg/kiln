@@ -150,6 +150,7 @@ add_library(kiln STATIC
     src/kiln/assets/crowds.cpp
     src/kiln/assets/custom_shader.cpp
     src/kiln/assets/disk_cache.cpp
+    src/kiln/assets/grass.cpp
     src/kiln/assets/geometry.cpp
     src/kiln/assets/geometry_cache.cpp
     src/kiln/assets/levels.cpp
@@ -309,6 +310,7 @@ add_executable(kiln_tests
     tests/extension_physics_test.cpp
     tests/extension_test.cpp
     tests/gpu_device_test.cpp
+    tests/grass_test.cpp
     tests/light_grid_test.cpp
     tests/mouse_path_test.cpp
     tests/mesh_store_test.cpp
@@ -362,10 +364,10 @@ endforeach()
 
 # The renderer tests take the longest, so they are split. The last part takes all that are left.
 # Parts are small, because CI runs those of two compilers at once on a slow software driver.
-foreach(part RANGE 1 39)
+foreach(part RANGE 1 42)
     math(EXPR first "(${part} - 1) * 4 + 1")
     math(EXPR last "${part} * 4")
-    if(part EQUAL 39)
+    if(part EQUAL 42)
         set(last 9999)
     endif()
     add_test(NAME renderer_${part}

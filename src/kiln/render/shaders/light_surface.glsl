@@ -236,10 +236,14 @@ Lit light_surface(Surface surface, vec3 surface_normal, vec3 position, float vis
 #else
             const bool area = false;
 #endif
-            if (!area && (dot(surface.normal, to_light) <= 0.0 ||
-                          dot(surface_normal, to_light) <= 0.0)) {
-                continue;
-            }
+            const bool behind = !area && (dot(surface.normal, to_light) <= 0.0 ||
+                                          dot(surface_normal, to_light) <= 0.0);
+#ifdef RICH
+            const bool shines_through = !area && finish.kind == kLeaf;
+#else
+            const bool shines_through = false;
+#endif
+            if (behind && !shines_through) continue;
 #ifdef KNOWN_VISIBILITY
             const float visible = KNOWN_VISIBILITY(light, shadow, position);
             if (visible == 0.0) continue;
@@ -249,10 +253,24 @@ Lit light_surface(Surface surface, vec3 surface_normal, vec3 position, float vis
                 const bool directional = uint(light.direction_type.w) == kDirectional;
                 const vec3 light_position = light.position_range.xyz;
                 const ShadowReceiver receiver = ShadowReceiver(
-                    position, surface_normal, to_light, light_position,
+                    position,
+                    shines_through && dot(surface_normal, to_light) < 0.0 ? -surface_normal
+                                                                          : surface_normal,
+                    to_light, light_position,
                     directional ? 0.0 : distance(light_position, position), uint(shadow.y),
                     uint(shadow.z), first_error());
                 visible = light_visibility(receiver, shadow.x, pixel);
+            }
+#endif
+#ifdef RICH
+            if (shines_through) {
+                // On its way through, light takes on more of the color.
+                const float brightest = max(max(bounce_color.r, bounce_color.g),
+                                            max(bounce_color.b, 0.01));
+                lit.diffuse += color * visible * finish.strength * bounce_color *
+                               mix(vec3(1.0), bounce_color / brightest, 0.5) *
+                               leaf_light(surface.normal, to_light, view);
+                if (behind) continue;
             }
 #endif
             float n_dot_l = clamp(dot(surface.normal, to_light), 1e-4, 1.0);
@@ -307,5 +325,8 @@ Lit light_surface(Surface surface, vec3 surface_normal, vec3 position, float vis
             lit.diffuse += color * diffuse;
         }
     }
+#ifdef RICH
+    if (finish.kind == kLeaf) lit.specular *= finish.detail;
+#endif
     return lit;
 }

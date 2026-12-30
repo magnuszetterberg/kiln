@@ -172,12 +172,17 @@ DrawKind draw_kind(const Material& material, const glm::mat4& world) {
 }
 
 // See material.glsl.
-glm::vec4 surface_finish(const Material& material) {
+glm::vec4 surface_finish(const TexturedMaterial& material) {
     if (material.transparency == Transparency::kGlass) {
         return glm::vec4(material.refraction, material.thickness, 0.0f, 0.0f);
     }
     float detail = material.finish_roughness;
     if (material.finish == Finish::kSkin) detail = material.spread;
+    if (material.finish == Finish::kLeaf) {
+        // Most of what a blade of grass would mirror is behind other blades.
+        constexpr float kShineOfGrass = 0.25f;
+        detail = material.custom && material.custom->is_grass() ? kShineOfGrass : 1.0f;
+    }
     if (material.finish == Finish::kCloth) detail = std::max(detail, 0.15f);
     return glm::vec4(static_cast<float>(material.finish), material.finish_strength, detail,
                      material.finish_tint);
@@ -730,6 +735,9 @@ struct Renderer::Impl {
         std::array<nvrhi::GraphicsPipelineHandle, 2> shadows;  // solid, and all others
         std::array<nvrhi::GraphicsPipelineHandle, kFacingCount> glass_backs;
         nvrhi::GraphicsPipelineHandle picture;
+        // Only for grass, which has no shape of its own.
+        nvrhi::GraphicsPipelineHandle wire_shapes;
+        nvrhi::GraphicsPipelineHandle wires;
     };
     std::map<std::shared_ptr<const CustomShader>, CustomPipelines> custom_pipelines;
     // Those that the current frame uses. The first one is null.
@@ -1368,27 +1376,49 @@ void Renderer::Impl::draw_wires() {
         return rhi->createGraphicsPipeline(desc,
                                            passes[kGbuffer].framebuffer->getFramebufferInfo());
     };
-    if (!wires) {
+    const auto make_both = [&](nvrhi::IShader* vertices, nvrhi::GraphicsPipelineHandle& shapes,
+                               nvrhi::GraphicsPipelineHandle& lines) {
         // Black shapes hide the lines behind them.
         nvrhi::GraphicsPipelineDesc desc = pipeline_descs[kGbuffer];
+        desc.VS = vertices;
         desc.PS = nullptr;
         for (nvrhi::BlendState::RenderTarget& target : desc.renderState.blendState.targets) {
             target.colorWriteMask = nvrhi::ColorMask(0);
         }
-        wire_shapes = make(desc);
+        shapes = make(desc);
         desc = pipeline_descs[kGbuffer];
+        desc.VS = vertices;
         desc.renderState.rasterState.fillMode = nvrhi::RasterFillMode::Wireframe;
         desc.renderState.depthStencilState.depthFunc = nvrhi::ComparisonFunc::GreaterOrEqual;
         // Toward the camera, or the shape that a line belongs to would hide half of it.
         desc.renderState.rasterState.depthBias = 4;
         desc.renderState.rasterState.slopeScaledDepthBias = 1.0f;
-        wires = make(desc);
+        lines = make(desc);
+    };
+    if (!wires) make_both(pipeline_descs[kGbuffer].VS, wire_shapes, wires);
+    for (const auto& shader : shown_shaders) {
+        if (!shader || !shader->is_grass() || custom_pipelines[shader].wires) continue;
+        CustomPipelines& all = custom_pipelines[shader];
+        const std::vector<uint32_t>& code = shader->code(CustomShader::Stage::kVertex);
+        make_both(make_shader({"grass", code.data(), code.size() * sizeof(uint32_t)},
+                              nvrhi::ShaderType::Vertex),
+                  all.wire_shapes, all.wires);
     }
     nvrhi::GraphicsState state = pass_state(kGbuffer);
-    for (nvrhi::IGraphicsPipeline* const pipeline : {wire_shapes.Get(), wires.Get()}) {
-        state.pipeline = pipeline;
-        commands->setGraphicsState(state);
-        for (const DrawBatch& batch : camera_draws) draw_range(batch.range);
+    for (const bool lines : {false, true}) {
+        for (const DrawBatch& batch : camera_draws) {
+            const auto& shader = shown_shaders[batch.shader];
+            nvrhi::IGraphicsPipeline* pipeline = lines ? wires : wire_shapes;
+            if (shader && shader->is_grass()) {
+                const CustomPipelines& all = custom_pipelines[shader];
+                pipeline = lines ? all.wires : all.wire_shapes;
+            }
+            if (state.pipeline != pipeline) {
+                state.pipeline = pipeline;
+                commands->setGraphicsState(state);
+            }
+            draw_range(batch.range);
+        }
     }
 }
 
@@ -1595,7 +1625,8 @@ void Renderer::Impl::bind() {
                   shadow_sampler, sky_painter.shade(), sky_maps.sampler()});
     shadow_tiles->bind({frame_buffer, depth, normal, surface_normal, lights.handle,
                         light_sets.handle, shadow_maps, shadow_views.handle, sky_painter.shade(),
-                        shadow_sampler, sky_maps.sampler()});
+                        shadow_sampler, sky_maps.sampler(),
+                        rich ? rich->finish.Get() : no_reflections.Get()});
 }
 
 FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
@@ -1776,7 +1807,9 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     const auto find_finish = [&](uint32_t index) {
         const TexturedMaterial& material = scene.materials[index];
         if (material.transparency == Transparency::kGlass) return;
-        if (material.finish == Finish::kPlain || material.finish_strength <= 0.0f) return;
+        if (material.finish == Finish::kPlain) return;
+        // Leaves also have less shine, see surface_finish().
+        if (material.finish_strength <= 0.0f && material.finish != Finish::kLeaf) return;
         is_rich = true;
         has_skin = has_skin || material.finish == Finish::kSkin;
     };
@@ -3349,8 +3382,9 @@ void Renderer::Impl::draw_meshes() {
     commands->clearTextureFloat(velocity, nvrhi::AllSubresources, zero);
     commands->clearTextureFloat(hdr, nvrhi::AllSubresources, zero);
     commands->clearDepthStencilTexture(depth, nvrhi::AllSubresources, true, 0.0f, false, 0);
+    // The passes for shadows also read it when nothing has a finish anymore.
+    if (rich) commands->clearTextureFloat(rich->finish, nvrhi::AllSubresources, zero);
     if (is_rich) {
-        commands->clearTextureFloat(rich->finish, nvrhi::AllSubresources, zero);
         // The lighting pass covers all of it, but llvmpipe blends it with what was there before.
         commands->clearTextureFloat(rich->skin_light, nvrhi::AllSubresources, zero);
     }

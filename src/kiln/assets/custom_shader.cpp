@@ -108,15 +108,30 @@ Result<std::shared_ptr<const CustomShader>> CustomShader::load(const std::filesy
                                                                const std::string& name) {
     const Result<std::string> text = read_file(file);
     if (!text.ok()) return text.error();
+    return read(text.value(), name, false);
+}
+
+const std::shared_ptr<const CustomShader>& CustomShader::grass() {
+    static const std::shared_ptr<const CustomShader> shader = [] {
+        const auto made = read(std::string(source_of("grass.glsl")), "grass.glsl", true);
+        return made.ok() ? made.value() : nullptr;
+    }();
+    return shader;
+}
+
+Result<std::shared_ptr<const CustomShader>> CustomShader::read(const std::string& text,
+                                                               const std::string& name,
+                                                               bool is_grass) {
     const std::shared_ptr<CustomShader> shader(new CustomShader());
     shader->name_ = name;
+    shader->is_grass_ = is_grass;
 
     // Plain Vulkan has no single numbers outside of a buffer, so each becomes a name for a place
     // in the material. Lines stay where they are, for the messages of the compiler.
     static const std::regex number(
         R"(^(\s*)uniform\s+float\s+([A-Za-z_]\w*)\s*(?:=\s*([-+0-9.eE]+)f?\s*)?;(.*)$)");
     static const std::regex other(R"(^\s*uniform\b.*$)");
-    std::istringstream lines(text.value());
+    std::istringstream lines(text);
     std::string line;
     for (int at = 1; std::getline(lines, line); ++at) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
@@ -209,6 +224,7 @@ Result<std::vector<uint32_t>> CustomShader::compile(Stage stage) const {
         "#extension GL_GOOGLE_cpp_style_line_directive : require\n#define CUSTOM\n";
     if (has_surface_) defines += "#define CUSTOM_SURFACE\n";
     if (has_vertex_) defines += "#define CUSTOM_VERTEX\n";
+    if (is_grass_ && info.language == EShLangVertex) defines += "#define GRASS_VERTEX\n";
 
     glslang::TShader shader(info.language);
     const std::string_view main = source_of(info.file);
