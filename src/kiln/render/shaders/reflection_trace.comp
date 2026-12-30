@@ -13,6 +13,7 @@ layout(set = 0, binding = 0) uniform texture2D normal_roughness;
 layout(set = 0, binding = 1) uniform texture2D depth_buffer;
 layout(set = 0, binding = 2) uniform texture2D velocity_buffer;
 layout(set = 0, binding = 3) uniform texture2D last_picture;
+layout(set = 0, binding = 4) uniform texture2D small_depth;
 layout(set = 0, binding = 128) uniform sampler smooth_sampler;
 layout(set = 0, binding = 384, rgba16f) writeonly uniform image2D result;
 
@@ -34,6 +35,18 @@ vec3 to_screen(vec3 position) {
     const vec4 clip = frame.view_projection * vec4(position, 1.0);
     const vec3 ndc = clip.xyz / clip.w;
     return vec3((ndc.xy * vec2(0.5, -0.5) + 0.5) * frame.target_size, ndc.z);
+}
+
+float depth_at(vec2 place, bool is_coarse) {
+    return is_coarse ? texelFetch(small_depth, ivec2(place) / kDepthTile, 0).r
+                     : texelFetch(depth_buffer, ivec2(place), 0).r;
+}
+
+// Whether a place behind something is so far behind it that there may be something else, which the
+// depth buffer cannot tell.
+bool is_too_far(float depth, float scene) {
+    const float away = linear_depth(depth);
+    return away - linear_depth(scene) > 0.03 * away + 0.05;
 }
 
 vec4 trace(ivec2 pixel, float depth, vec3 normal, float roughness) {
@@ -71,46 +84,70 @@ vec4 trace(ivec2 pixel, float depth, vec3 normal, float roughness) {
 
     const float noise = gradient_noise(vec2(pixel) + 5.1);
     float before = 0.0;
-    for (int i = 0; i < kSteps; ++i) {
+    float last = 0.0;
+    bool was_behind = false;
+    for (int i = 0; i < kSteps && last < end; ++i) {
         const float s = (float(i) + noise + 0.5) / float(kSteps);
         // Small steps first, because things that touch show the most.
-        float t = min(max(s * s, (float(i) + 1.0) * 1.5 / pixels), 1.0) * end;
-        vec3 p = from + path * t;
+        const float step_end = min(max(s * s, (float(i) + 1.0) * 1.5 / pixels), 1.0) * end;
+        // Mirrors show everything exactly.
+        const bool is_coarse =
+            roughness > 0.1 && (step_end - before) * length(path.xy) > 2.0 * float(kDepthTile);
+        last = step_end;
+        vec3 p = from + path * step_end;
         if (p.z <= 0.0) return vec4(0.0);
-        float scene = texelFetch(depth_buffer, ivec2(p.xy), 0).r;
-        if (scene > p.z) {
-            for (int j = 0; j < kRefinements; ++j) {
-                const float middle = 0.5 * (before + t);
-                p = from + path * middle;
-                if (texelFetch(depth_buffer, ivec2(p.xy), 0).r > p.z) t = middle;
-                else before = middle;
-            }
-            p = from + path * t;
-            const ivec2 hit = ivec2(p.xy);
-            scene = texelFetch(depth_buffer, hit, 0).r;
-            const float ray_depth = linear_depth(p.z);
-            // Behind thin things there may be something else, which the depth buffer cannot tell.
-            if (scene == 0.0 || ray_depth - linear_depth(scene) > 0.03 * ray_depth + 0.05) {
-                before = min(max(s * s, (float(i) + 1.0) * 1.5 / pixels), 1.0) * end;
+        float scene = depth_at(p.xy, is_coarse);
+        bool is_behind = scene > p.z;
+        bool is_far = is_behind && is_too_far(p.z, scene);
+        if (is_far && was_behind) {
+            // Most likely still behind the same thing, unless the ray came out on the way.
+            const float middle = 0.5 * (before + step_end);
+            p = from + path * middle;
+            if (depth_at(p.xy, is_coarse) > p.z) {
+                before = step_end;
                 continue;
             }
-            if (dot(texelFetch(normal_roughness, hit, 0).xyz, direction) > 0.1) return vec4(0.0);
-            const vec2 uv = (p.xy - frame.jitter.xy) / frame.target_size;
-            const vec2 old_uv = uv - texelFetch(velocity_buffer, hit, 0).rg;
-            const vec2 inside = min(old_uv, 1.0 - old_uv);
-            const float share = clamp(min(inside.x, inside.y) * 12.0, 0.0, 1.0);
-            const vec3 light = textureLod(sampler2D(last_picture, smooth_sampler), old_uv, 0.0).rgb;
-            return vec4(min(light, vec3(50.0 / frame.exposure)), 1.0) * share;
+            before = middle;
+        } else if (is_behind && is_coarse) {
+            scene = depth_at(p.xy, false);
+            is_behind = scene > p.z;
+            is_far = is_behind && is_too_far(p.z, scene);
         }
-        before = t;
-        if (t >= end) break;
+        was_behind = is_behind;
+        if (!is_behind) {
+            before = step_end;
+            continue;
+        }
+        float t = step_end;
+        for (int j = 0; j < kRefinements; ++j) {
+            const float middle = 0.5 * (before + t);
+            p = from + path * middle;
+            if (depth_at(p.xy, false) > p.z) t = middle;
+            else before = middle;
+        }
+        p = from + path * t;
+        scene = depth_at(p.xy, false);
+        if (scene <= p.z || is_too_far(p.z, scene)) {
+            before = step_end;
+            if (is_far) continue;
+            // It went behind one thing, and then into another.
+            p = from + path * step_end;
+        }
+        const ivec2 hit = ivec2(p.xy);
+        if (dot(texelFetch(normal_roughness, hit, 0).xyz, direction) > 0.1) return vec4(0.0);
+        const vec2 uv = (p.xy - frame.jitter.xy) / frame.target_size;
+        const vec2 old_uv = uv - texelFetch(velocity_buffer, hit, 0).rg;
+        const vec2 inside = min(old_uv, 1.0 - old_uv);
+        const float share = clamp(min(inside.x, inside.y) * 12.0, 0.0, 1.0);
+        const vec3 light = textureLod(sampler2D(last_picture, smooth_sampler), old_uv, 0.0).rgb;
+        return vec4(min(light, vec3(50.0 / frame.exposure)), 1.0) * share;
     }
     return vec4(0.0);
 }
 
 void main() {
-    const ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
-    if (any(greaterThanEqual(pixel, ivec2(frame.target_size))) || !has_reflection_ray(pixel)) return;
+    const ivec2 pixel = pixel_with_ray(ivec2(gl_GlobalInvocationID.xy));
+    if (any(greaterThanEqual(pixel, ivec2(frame.target_size)))) return;
     const float depth = texelFetch(depth_buffer, pixel, 0).r;
     vec4 surface = texelFetch(normal_roughness, pixel, 0);
     surface.w = unpack_roughness(surface.w);
