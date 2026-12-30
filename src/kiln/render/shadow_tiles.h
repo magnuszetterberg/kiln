@@ -14,7 +14,10 @@ inline constexpr uint32_t kMostNumberedLights =
 // it, so that only pixels near the edge of a shadow have to look closely.
 class ShadowTiles {
 public:
-    ShadowTiles(nvrhi::IDevice* device, uint32_t width, uint32_t height);
+    // What the shadows fall on: everything solid, or the water that is drawn over it.
+    enum class Surface { kSolid, kWater };
+    ShadowTiles(nvrhi::IDevice* device, uint32_t width, uint32_t height,
+                Surface surface = Surface::kSolid);
     // Makes room for scenes in which many lamps can light a pixel. Lights is how many have shadows.
     // Returns whether the results have moved to other textures.
     bool make_room(uint32_t lights);
@@ -22,8 +25,8 @@ public:
     struct Inputs {
         nvrhi::IBuffer* frame;
         nvrhi::ITexture* depth;
-        nvrhi::ITexture* normal_roughness;
-        nvrhi::ITexture* surface_normals;
+        nvrhi::ITexture* normal_roughness;  // for water, the depth of everything solid instead
+        nvrhi::ITexture* surface_normals;   // not for water
         nvrhi::IBuffer* lights;
         nvrhi::IBuffer* light_sets;
         nvrhi::ITexture* shadow_maps;
@@ -47,6 +50,7 @@ private:
     nvrhi::IDevice* device_;
     uint32_t width_;
     uint32_t height_;
+    Surface surface_;
     uint32_t lights_ = 0;
     nvrhi::TextureHandle seen_;
     nvrhi::TextureHandle tiles_;

@@ -10,6 +10,7 @@
 #include "kiln/render/culling.h"
 #include "kiln/render/probes.h"
 #include "kiln/render/render_scene.h"
+#include "kiln/render/shadow_tiles.h"
 
 namespace kiln {
 
@@ -24,6 +25,8 @@ public:
     // frame before this one, nothing moved.
     bool update(nvrhi::ICommandList* commands, const RenderScene& scene, const CullView& eye,
                 bool has_past);
+    // For this many lights with shadows. Returns true if textures were replaced.
+    bool make_room(uint32_t lights) { return shadow_tiles_.make_room(lights); }
     // Whether any water can be seen.
     bool shown() const { return part_count_ > 0 || inside_ >= 0; }
 
@@ -55,10 +58,13 @@ private:
     nvrhi::ITexture* depth_;
     ComputePass add_waves_;
     ComputePass find_foam_;
+    ShadowTiles shadow_tiles_;
     nvrhi::BindingLayoutHandle layout_;
     nvrhi::BindingLayoutHandle inside_layout_;
+    nvrhi::GraphicsPipelineHandle depth_pipeline_;
     nvrhi::GraphicsPipelineHandle surface_pipeline_;
     std::array<nvrhi::GraphicsPipelineHandle, 2> inside_pipelines_;
+    nvrhi::FramebufferHandle depth_target_;
     nvrhi::FramebufferHandle surface_target_;
     nvrhi::FramebufferHandle inside_target_;
     nvrhi::SamplerHandle sampler_;

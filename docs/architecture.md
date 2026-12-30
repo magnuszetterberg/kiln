@@ -42,7 +42,7 @@ Nothing here reads a clock or an unseeded random number, so the same input gives
 6. `occlusion` and its blur
 7. `reflections`: rays through what is on the screen, and through a small copy of its depth for long steps
 8. `light shafts`: beams in the fog
-9. `shadow tiles`: `ShadowTiles` finds out for small tiles which lamps light all of a tile and which nothing of it, and looks closely at the pixels of all others
+9. `shadow tiles`: `ShadowTiles` finds out for small tiles which lamps light all of a tile and which nothing of it, and looks closely at the pixels of all others. `WaterPass` has another one for its surface
 10. `lighting`: all light on solid surfaces, and fog. `skin` then spreads the light that enters skin
 11. `picture copy`, in smaller and smaller sizes, if something bends or blurs what is behind it. `water` draws lakes and seas over it: `make_waves` gives the same waves to `WaterPass`, to scripts, and to what floats. See-through surfaces, first drawn into lists for each pixel, then combined
 12. `particles`

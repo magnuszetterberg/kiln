@@ -112,7 +112,11 @@ float line_place(const glm::vec4& grid, int line) {
 
 WaterPass::WaterPass(nvrhi::IDevice* device, nvrhi::ITexture* picture, nvrhi::ITexture* velocity,
                      nvrhi::ITexture* depth)
-    : device_(device), picture_(picture), depth_(depth) {
+    : device_(device),
+      picture_(picture),
+      depth_(depth),
+      shadow_tiles_(device, depth->getDesc().width, depth->getDesc().height,
+                    ShadowTiles::Surface::kWater) {
     using Item = nvrhi::BindingLayoutItem;
     add_waves_ =
         ComputePass(device, shaders::waves_comp(),
@@ -136,7 +140,7 @@ WaterPass::WaterPass(nvrhi::IDevice* device, nvrhi::ITexture* picture, nvrhi::IT
     for (const uint32_t slot : {15u, 16u, 30u, 31u}) {
         layout.bindings.push_back(Item::StructuredBuffer_SRV(slot));
     }
-    for (const uint32_t slot : {17u, 20u, 21u, 22u, 29u, 32u, 33u, 34u, 35u}) {
+    for (const uint32_t slot : {17u, 20u, 21u, 22u, 23u, 24u, 29u, 32u, 33u, 34u, 35u}) {
         layout.bindings.push_back(Item::Texture_SRV(slot));
     }
     for (uint32_t slot = 1; slot <= 3; ++slot) layout.bindings.push_back(Item::Sampler(slot));
@@ -155,6 +159,14 @@ WaterPass::WaterPass(nvrhi::IDevice* device, nvrhi::ITexture* picture, nvrhi::IT
     desc.renderState.rasterState.cullMode = nvrhi::RasterCullMode::None;
     desc.renderState.rasterState.frontCounterClockwise = true;
     desc.renderState.depthStencilState.depthFunc = nvrhi::ComparisonFunc::Greater;
+    // The depth comes first, because shadows are looked up before the surface is lit.
+    depth_target_ = device->createFramebuffer(nvrhi::FramebufferDesc().setDepthAttachment(depth));
+    nvrhi::GraphicsPipelineDesc only_depth = desc;
+    only_depth.PS = nullptr;
+    depth_pipeline_ =
+        device->createGraphicsPipeline(only_depth, depth_target_->getFramebufferInfo());
+    desc.renderState.depthStencilState.depthFunc = nvrhi::ComparisonFunc::Equal;
+    desc.renderState.depthStencilState.depthWriteEnable = false;
     surface_pipeline_ = device->createGraphicsPipeline(desc, surface_target_->getFramebufferInfo());
 
     inside_target_ =
@@ -185,8 +197,8 @@ WaterPass::WaterPass(nvrhi::IDevice* device, nvrhi::ITexture* picture, nvrhi::IT
 }
 
 bool WaterPass::ready() const {
-    return add_waves_.ready() && find_foam_.ready() && surface_pipeline_ && inside_pipelines_[0] &&
-           inside_pipelines_[1];
+    return add_waves_.ready() && find_foam_.ready() && shadow_tiles_.ready() && depth_pipeline_ &&
+           surface_pipeline_ && inside_pipelines_[0] && inside_pipelines_[1];
 }
 
 void WaterPass::make_images(uint32_t waters) {
@@ -395,6 +407,9 @@ void WaterPass::bind(const ProbeField& probes, const ProbeField::Resources& arou
                      const Resources& r) {
     if (room_ == 0) return;
     using Item = nvrhi::BindingSetItem;
+    shadow_tiles_.bind({around.frame, depth_, solid_depth_, nullptr, around.lights, r.light_sets,
+                        around.shadow_maps, around.shadow_views, around.cloud_shade,
+                        around.shadow_sampler, around.sky_sampler});
     for (uint32_t turn = 0; turn < 2; ++turn) {
         nvrhi::BindingSetDesc desc;
         desc.bindings = {Item::ConstantBuffer(0, around.frame),
@@ -415,6 +430,8 @@ void WaterPass::bind(const ProbeField& probes, const ProbeField::Resources& arou
                          Item::Texture_SRV(20, r.behind),
                          Item::Texture_SRV(21, solid_depth_),
                          Item::Texture_SRV(22, probes.places()),
+                         Item::Texture_SRV(23, shadow_tiles_.tiles()),
+                         Item::Texture_SRV(24, shadow_tiles_.edges()),
                          Item::Texture_SRV(29, around.cloud_shade),
                          Item::Texture_SRV(32, offsets_[turn]),
                          Item::Texture_SRV(33, slopes_),
@@ -456,16 +473,21 @@ void WaterPass::render(nvrhi::ICommandList* commands, const nvrhi::Rect& area) {
     viewport.addScissorRect(area);
     if (part_count_ > 0) {
         commands->copyTexture(solid_depth_, nvrhi::TextureSlice(), depth_, nvrhi::TextureSlice());
-        nvrhi::GraphicsState state;
-        state.pipeline = surface_pipeline_;
-        state.framebuffer = surface_target_;
-        state.bindings = {surface_bindings_[turn_]};
-        state.indexBuffer = {indices_, nvrhi::Format::R32_UINT, 0};
-        state.viewport = viewport;
-        commands->setGraphicsState(state);
-        commands->drawIndexed(nvrhi::DrawArguments()
-                                  .setVertexCount((kPartLines - 1) * (kPartLines - 1) * 6)
-                                  .setInstanceCount(part_count_));
+        const auto draw = [&](nvrhi::IGraphicsPipeline* pipeline, nvrhi::IFramebuffer* target) {
+            nvrhi::GraphicsState state;
+            state.pipeline = pipeline;
+            state.framebuffer = target;
+            state.bindings = {surface_bindings_[turn_]};
+            state.indexBuffer = {indices_, nvrhi::Format::R32_UINT, 0};
+            state.viewport = viewport;
+            commands->setGraphicsState(state);
+            commands->drawIndexed(nvrhi::DrawArguments()
+                                      .setVertexCount((kPartLines - 1) * (kPartLines - 1) * 6)
+                                      .setInstanceCount(part_count_));
+        };
+        draw(depth_pipeline_, depth_target_);
+        shadow_tiles_.run(commands);
+        draw(surface_pipeline_, surface_target_);
     }
     if (inside_ < 0) return;
     for (uint32_t adds = 0; adds < 2; ++adds) {
