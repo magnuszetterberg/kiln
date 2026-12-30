@@ -18,6 +18,17 @@
 
 namespace kiln {
 
+// A vertex as shaders read it. Must match vertices.glsl.
+struct PackedVertex {
+    glm::vec3 position{0.0f};
+    uint32_t normal = 0;
+    glm::vec2 uv{0.0f};
+    uint32_t tangent = 0;  // and the error of its slide
+    int32_t slide = 0;     // how much further on the vertex is that it slides to
+};
+static_assert(sizeof(PackedVertex) == 32);
+PackedVertex pack_vertex(const Vertex& vertex, uint32_t number, const Slide* slide);
+
 // What of a mesh is on the GPU: all of it, or only the simpler levels.
 struct MeshRange {
     static constexpr uint32_t kNone = UINT32_MAX;
@@ -32,6 +43,9 @@ struct MeshRange {
     std::vector<MeshLevel> levels;  // the simpler ones that are there
     uint32_t missing = 0;           // how many better levels are not there
     uint32_t id = 0;                // stays the same as long as the mesh is in use
+    bool slides = false;            // whether levels slide into each other
+    // Has the regions of the mesh. Null if it has none, or is not there.
+    const Geometry* geometry = nullptr;
 };
 
 // All vertices that a bone has a share in, before it moves them.
@@ -78,9 +92,9 @@ public:
     }
     const MeshRange& patch() const { return patch_; }
     const MeshRange& block() const { return block_; }  // of a patch
-    // Boxes around every kMeshPart indices of a level, which is counted from the best one that is
-    // there. Found out when they are first needed. They stay until the meshes change.
-    std::span<const Bounds> parts(size_t mesh, size_t level);
+    // All of a level, in parts with about kMeshPart indices. It is counted from the best one that
+    // is there. Found out when they are first needed. They stay until the meshes change.
+    std::span<const MeshPart> parts(size_t mesh, size_t level);
     // How many times the allowed error the levels can have, because there is no room for better
     // ones. At least 1. Whatever is drawn with this error or more is there, apart from what has
     // just come near.
@@ -129,7 +143,7 @@ private:
         uint32_t target = 0;  // the best level that is needed
         float pixel_size = 0.0f;
         Block vertices, indices, skin, shapes;
-        std::vector<std::vector<Bounds>> parts;  // of each level, empty if nobody has asked
+        std::vector<std::vector<MeshPart>> parts;  // of each level, empty if nobody has asked
     };
     // A better version on its way.
     struct Arriving {

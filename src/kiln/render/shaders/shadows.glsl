@@ -21,6 +21,7 @@ struct ShadowReceiver {
     float light_distance;  // 0 for directional lights
     uint first_view;
     uint view_count;
+    float first_error;  // from which on maps can show a simpler level of it, in meters
 };
 
 // Which cube face a direction from the light goes through.
@@ -124,7 +125,11 @@ float light_visibility(ShadowReceiver r, float light_size, vec2 pixel) {
     // A texel stores the depth at its center, which on a slope differs from the depth at the point
     // that is compared. Lifting the point off the surface covers that difference.
     const float slope = sqrt(clamp(1.0 - pow(dot(r.normal, r.to_light), 2.0), 0.0, 1.0));
-    r.position += r.normal * texel * (0.5 + 2.0 * slope);
+    // The map can also show a simpler level than the surface has here, because it is not drawn again
+    // with every step of the camera. Where the surface is hollow, that one is in front of it.
+    const vec4 eye = shadow_views[r.first_view].eye;
+    const float simpler = shadow_views[r.first_view].scale.w * (distance(r.position, eye.xyz) + eye.w);
+    r.position += r.normal * (texel * (0.5 + 2.0 * slope) + (simpler >= r.first_error ? simpler : 0.0));
 
     const vec3 up = abs(r.to_light.y) < 0.99 ? vec3(0, 1, 0) : vec3(1, 0, 0);
     const vec3 tangent = normalize(cross(up, r.to_light));

@@ -1,25 +1,26 @@
 // Meshes and where they are, for vertex shaders. Must match the structs in renderer.cpp.
 #include "copies.glsl"
-struct Vertex {
-    vec4 position_u;
-    vec4 normal_v;
-    vec4 tangent;
-};
+#include "vertices.glsl"
 struct Instance {
     mat4 world;
     mat4 previous_world;  // in the last frame
-    // x: index of the material. z: not 0 if decals leave it out.
+    // x: index of the material. z: 1 if decals leave it out, plus 2 times the code
+    // of the error of its first simpler level, see vertices.glsl.
     // For a mesh, y: how much further on in the vertices those of the last frame are. w: 0.
     // For a patch of a landscape, y: which one, as two bytes for its place in X and Z, and one for
     // its size. w: where the landscape starts in the heights, plus 1.
     uvec4 material;
 };
-layout(set = 0, binding = 0, std430) readonly buffer Vertices { Vertex vertices[]; };
+layout(set = 0, binding = 0, std430) readonly buffer Vertices { PackedVertex vertices[]; };
 layout(set = 0, binding = 1, std430) readonly buffer Instances { Instance instances[]; };
+
+// Set in the first number of what to draw if its vertices slide toward simpler levels.
+const uint kSlides = 0x80000000u;
 
 // What to draw: an instance, and 0, or a copy. For a copy, the second number has the number of its
 // field plus 1 in the lower half, and how much it is enlarged as a half float in the upper one.
 Instance read_instance(uvec2 entry) {
+    entry.x &= ~kSlides;
     if (entry.y == 0) return instances[entry.x];
     const CopyField field = copy_fields[(entry.y & 0xFFFF) - 1];
     const PackedCopy copy = packed_copies[entry.x];
@@ -73,12 +74,77 @@ Vertex ground_vertex(uint start, uint patch_place, uint number) {
 
 // The number is gl_VertexIndex.
 Vertex read_vertex(Instance instance, uint number) {
-    if (instance.material.w == 0) return vertices[number];
+    if (instance.material.w == 0) return unpack_vertex(vertices[number]);
     return ground_vertex(instance.material.w - 1, instance.material.y, number);
 }
 
-// Where a vertex was in the last frame, before the mesh was moved to its place.
-vec3 vertex_before(Instance instance, uint number, Vertex now) {
-    if (instance.material.w != 0) return now.position_u.xyz;
-    return vertices[number + instance.material.y].position_u.xyz;
+// Where levels of detail are looked at from.
+struct Sight {
+    vec3 eye;
+    float more;       // is added to each distance, in meters
+    float per_meter;  // how large errors may be for each meter of distance. 0 without levels
+};
+
+float scale_of(Instance instance) {
+    const mat3 m = mat3(instance.world);
+    return max(max(length(m[0]), length(m[1])), max(length(m[2]), 1e-6));
+}
+
+// Like read_vertex, but the vertex is on its way to where simpler levels have it. How far depends on nothing
+// but its own place and the eye, and then on those of the vertex that it slides to. So all regions
+// of a mesh have the same vertices along their borders, whatever their levels are, and a mesh is
+// exactly like its next level when that takes over. Before is where it was in the last frame,
+// before the mesh was moved to its place, but as far on its way as now: a sliding vertex takes the
+// image along, so what is seen on the surface stands still.
+Vertex sliding_vertex(uvec2 entry, Instance instance, uint number, Sight sight, out vec3 before) {
+    if (instance.material.w != 0) {
+        const Vertex vertex = read_vertex(instance, number);
+        before = vertex.position_u.xyz;
+        return vertex;
+    }
+    PackedVertex packed = vertices[number];
+    const bool can_slide = (entry.x & kSlides) != 0 && sight.per_meter > 0.0 && slides(packed);
+    before = instance.material.y == 0 ? packed.position
+                                      : vertices[number + instance.material.y].position;
+    if (!can_slide) return unpack_vertex(packed);
+
+    const float per_meter = sight.per_meter / scale_of(instance);
+    Vertex sum = Vertex(vec4(0.0), vec4(0.0), vec4(0.0));
+    vec3 sum_before = vec3(0.0);
+    float rest = 1.0;
+    // Every level has at most one step.
+    for (int i = 0; i < 9; ++i) {
+        float way = 0.0;
+        if (slides(packed)) {
+            const vec3 place = (instance.world * vec4(packed.position, 1.0)).xyz;
+            const float allowed = (distance(place, sight.eye) + sight.more) * per_meter;
+            way = clamp((allowed / slide_error(packed) - kSlideStart) / (1.0 - kSlideStart), 0.0,
+                        1.0);
+        }
+        if (way == 0.0 && i == 0) return unpack_vertex(packed);
+        if (way < 1.0) {
+            const Vertex vertex = unpack_vertex(packed);
+            const float share = rest * (1.0 - way);
+            sum.position_u += share * vertex.position_u;
+            sum.normal_v += share * vertex.normal_v;
+            sum.tangent += share * vertex.tangent;
+            sum_before += share * (instance.material.y == 0
+                                       ? packed.position
+                                       : vertices[number + instance.material.y].position);
+        }
+        if (way == 0.0) break;
+        rest *= way;
+        number += packed.slide;
+        packed = vertices[number];
+    }
+    before = sum_before;
+    if (dot(sum.normal_v.xyz, sum.normal_v.xyz) > 1e-12) {
+        sum.normal_v.xyz = normalize(sum.normal_v.xyz);
+    }
+    if (dot(sum.tangent.xyz, sum.tangent.xyz) > 1e-12 && sum.tangent.w != 0.0) {
+        sum.tangent = vec4(normalize(sum.tangent.xyz), sum.tangent.w > 0.0 ? 1.0 : -1.0);
+    } else {
+        sum.tangent = vec4(0.0);
+    }
+    return sum;
 }

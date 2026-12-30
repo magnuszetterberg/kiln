@@ -1,5 +1,6 @@
 #include "frame.glsl"
 #include "directions.glsl"
+#include "roughness.glsl"
 
 layout(location = 0) in vec2 in_corner;
 layout(location = 1) flat in vec3 in_color;
@@ -23,7 +24,7 @@ void main() {
     const vec3 ball = right * in_corner.x + up * in_corner.y + toward * sqrt(1.0 - distance2);
     const vec3 normal = normalize(mix(vec3(0.0, 0.8, 0.0) + toward, ball, in_moved.z));
     out_albedo_metallic = vec4(in_color, 0.0);
-    out_normal_roughness = vec4(normal, 0.9);
+    out_normal_roughness = vec4(normal, pack_roughness(0.9, 0));
     out_emissive = vec4(0.0, 0.0, 0.0, 1.0);
     out_surface_normal = encode_direction(normal);
     out_velocity = in_moved.xy;

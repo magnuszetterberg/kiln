@@ -441,11 +441,29 @@ TEST_CASE("simpler versions of large meshes are kept on disk") {
             CHECK(other.levels[i].error == made.levels[i].error);
         }
         CHECK(other.level_vertices.size() == made.level_vertices.size());
+        REQUIRE(other.slides.size() == made.slides.size());
+        for (size_t i = 0; i < made.slides.size(); ++i) {
+            CHECK(other.slides[i].target == made.slides[i].target);
+            CHECK(other.slides[i].code == made.slides[i].code);
+        }
+        REQUIRE(other.regions.size() == made.regions.size());
+        REQUIRE(other.region_levels.size() == made.region_levels.size());
+        for (size_t i = 0; i < made.regions.size(); ++i) {
+            CHECK(other.regions[i].end == made.regions[i].end);
+        }
+        for (size_t i = 0; i < made.region_levels.size(); ++i) {
+            CHECK(other.region_levels[i].first == made.region_levels[i].first);
+            CHECK(other.region_levels[i].count == made.region_levels[i].count);
+            CHECK(other.region_levels[i].low == made.region_levels[i].low);
+            CHECK(other.region_levels[i].high == made.region_levels[i].high);
+        }
     };
+    CHECK(!made.slides.empty());
+    CHECK(!made.regions.empty());
     // It does read the file: this one says that there are no levels.
     const std::string whole = kiln::read_file(files()[0]).value();
     kiln::DiskCache::Key key;
-    const uint64_t version = 4;
+    const uint64_t version = 8;
     key.add(&version, sizeof(version));
     key.add(bumps.vertices.data(), bumps.vertices.size() * sizeof(kiln::Vertex));
     key.add(bumps.indices.data(), bumps.indices.size() * sizeof(uint32_t));
@@ -1378,17 +1396,29 @@ TEST_CASE("simpler versions of a mesh keep its shape") {
     REQUIRE(!ball.levels.empty());
     const std::vector<uint32_t>& simpler = ball.levels[0].indices;
     REQUIRE(simpler.size() > 10 * kiln::kMeshPart);
+    REQUIRE(!ball.regions.empty());
     float sizes = 0.0f;
     float parts = 0.0f;
-    for (size_t first = 0; first < simpler.size(); first += kiln::kMeshPart, ++parts) {
+    size_t found = 0;
+    for (uint32_t i = 0; i < ball.regions.size();) {
+        const auto& region = ball.region_levels[i * (ball.levels.size() + 1) + 1];
+        if (region.count > kiln::kMeshPart) {
+            ++i;
+            continue;
+        }
+        CHECK(region.first == found);
+        found += region.count;
         glm::vec3 low(2.0f);
         glm::vec3 high(-2.0f);
-        for (size_t i = first; i < std::min(first + kiln::kMeshPart, simpler.size()); ++i) {
-            low = glm::min(low, ball.vertices[simpler[i]].position);
-            high = glm::max(high, ball.vertices[simpler[i]].position);
+        for (size_t k = region.first; k < region.first + region.count; ++k) {
+            low = glm::min(low, ball.vertices[simpler[k]].position);
+            high = glm::max(high, ball.vertices[simpler[k]].position);
         }
         sizes += glm::distance(low, high);
+        ++parts;
+        i = ball.regions[i].end;
     }
+    CHECK(found == simpler.size());
     CHECK(sizes / parts < 1.2f);
 
     kiln::Geometry cube = kiln::make_builtin_mesh("cube");
@@ -1414,6 +1444,136 @@ TEST_CASE("simpler versions of a mesh keep its shape") {
     // Thin ones are left out later than others, so that those that stay do not get wide.
     CHECK(needles.levels[0].indices.size() < 600 * 3 * 2 / 3);
     CHECK(needles.levels.back().indices.size() < 600 * 3 / 2);
+}
+
+// A hilly field with a seam in its image, and with open edges.
+kiln::Geometry make_field(uint32_t side) {
+    kiln::Geometry field;
+    const auto height = [](float x, float z) {
+        return 0.3f * std::sin(x * 1.3f) * std::cos(z * 0.9f) + 0.02f * std::sin(x * 9 + z * 7);
+    };
+    for (uint32_t half = 0; half < 2; ++half) {
+        const uint32_t first = static_cast<uint32_t>(field.vertices.size());
+        const uint32_t across = side / 2 + 1;
+        for (uint32_t i = 0; i < across * (side + 1); ++i) {
+            const float x = static_cast<float>(i % across + half * (side / 2)) * 0.1f;
+            const float z = static_cast<float>(i / across) * 0.1f;
+            kiln::Vertex vertex{};
+            vertex.position = {x, height(x, z), z};
+            vertex.normal =
+                glm::normalize(glm::vec3(height(x - 0.01f, z) - height(x + 0.01f, z), 0.02f,
+                                         height(x, z - 0.01f) - height(x, z + 0.01f)));
+            // The image starts again in the middle.
+            vertex.u = static_cast<float>(i % across) / static_cast<float>(side);
+            vertex.v = static_cast<float>(i / across) / static_cast<float>(side);
+            field.vertices.push_back(vertex);
+            if (i % across + 1 == across || i / across == side) continue;
+            const uint32_t at = first + i;
+            field.indices.insert(field.indices.end(),
+                                 {at, at + across, at + 1, at + 1, at + across, at + across + 1});
+        }
+    }
+    return field;
+}
+
+// The triangles of a level without those that have become flat, each from its lowest vertex on.
+std::vector<std::array<uint32_t, 3>> triangles_of(const std::vector<uint32_t>& indices) {
+    std::vector<std::array<uint32_t, 3>> triangles;
+    for (size_t i = 0; i < indices.size(); i += 3) {
+        std::array<uint32_t, 3> one{indices[i], indices[i + 1], indices[i + 2]};
+        if (one[0] == one[1] || one[1] == one[2] || one[2] == one[0]) continue;
+        std::rotate(one.begin(), std::min_element(one.begin(), one.end()), one.end());
+        triangles.push_back(one);
+    }
+    std::sort(triangles.begin(), triangles.end());
+    return triangles;
+}
+
+TEST_CASE("each level is what the one before it becomes when its vertices have moved") {
+    kiln::Geometry field = make_field(160);
+    kiln::add_levels(field);
+    REQUIRE(field.levels.size() >= 3);
+    REQUIRE(field.slides.size() == field.vertices.size());
+    for (size_t i = 0; i < field.slides.size(); ++i) {
+        const kiln::Slide& slide = field.slides[i];
+        if (slide.code == 0) {
+            CHECK(slide.target == i);
+            continue;
+        }
+        // Whatever it slides to stays longer, so no vertex ever waits for another.
+        const kiln::Slide& next = field.slides[slide.target];
+        CHECK((next.code == 0 || next.code > slide.code));
+        // The GPU knows the same error.
+        const uint8_t code = static_cast<uint8_t>(slide.code);
+        CHECK(kiln::slide_code(kiln::slide_error(code)) == code);
+    }
+    const std::vector<uint32_t>* before = &field.indices;
+    float error = 0.0f;
+    for (const kiln::Geometry::Level& level : field.levels) {
+        CHECK(level.error > error);
+        error = level.error;
+        std::vector<uint32_t> moved = *before;
+        for (uint32_t& index : moved) {
+            while (field.slides[index].code != 0 &&
+                   kiln::slide_error(static_cast<uint8_t>(field.slides[index].code)) <= error) {
+                index = field.slides[index].target;
+            }
+        }
+        CHECK((triangles_of(moved) == triangles_of(level.indices)));
+        // The corners of the field are where they were, and the seam has not opened.
+        glm::vec3 low(INFINITY);
+        glm::vec3 high(-INFINITY);
+        std::set<std::array<float, 2>> on_seam[2];
+        for (const uint32_t index : level.indices) {
+            const glm::vec3 place = field.vertices[index].position;
+            low = glm::min(low, place);
+            high = glm::max(high, place);
+            if (std::abs(place.x - 8.0f) > 1e-4f) continue;
+            on_seam[field.vertices[index].u > 0.25f ? 0 : 1].insert({place.y, place.z});
+        }
+        CHECK(low.x == 0.0f);
+        CHECK(low.z == 0.0f);
+        CHECK(high.x == doctest::Approx(16.0f));
+        CHECK(high.z == doctest::Approx(16.0f));
+        CHECK(!on_seam[0].empty());
+        CHECK((on_seam[0] == on_seam[1]));
+        before = &level.indices;
+    }
+}
+
+TEST_CASE("the regions of a mesh have each of its triangles once, in all levels") {
+    kiln::Geometry field = make_field(160);
+    kiln::add_levels(field);
+    REQUIRE(field.regions.size() > 10);
+    const size_t across = field.levels.size() + 1;
+    REQUIRE(field.region_levels.size() == field.regions.size() * across);
+    CHECK(field.regions[0].end == field.regions.size());
+    for (size_t level = 0; level < across; ++level) {
+        CAPTURE(level);
+        const std::vector<uint32_t>& indices =
+            level == 0 ? field.indices : field.levels[level - 1].indices;
+        const auto at = [&](uint32_t number) -> const kiln::Geometry::RegionLevel& {
+            return field.region_levels[number * across + level];
+        };
+        CHECK(at(0).first == 0);
+        CHECK(at(0).count == indices.size());
+        for (uint32_t i = 0; i < field.regions.size(); ++i) {
+            bool is_inside = true;
+            for (uint32_t k = at(i).first; k < at(i).first + at(i).count; ++k) {
+                const glm::vec3 place = field.vertices[indices[k]].position;
+                is_inside &= glm::all(glm::greaterThanEqual(place, at(i).low)) &&
+                             glm::all(glm::lessThanEqual(place, at(i).high));
+            }
+            CHECK(is_inside);
+            if (field.regions[i].end == i + 1) continue;
+            // The two in it follow each other.
+            const uint32_t second = field.regions[i + 1].end;
+            CHECK(field.regions[second].end == field.regions[i].end);
+            CHECK(at(i + 1).first == at(i).first);
+            CHECK(at(second).first == at(i).first + at(i + 1).count);
+            CHECK(at(i + 1).count + at(second).count == at(i).count);
+        }
+    }
 }
 
 TEST_CASE("simpler versions of a tuft of grass have fewer, wider blades") {

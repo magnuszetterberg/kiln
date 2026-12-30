@@ -116,6 +116,8 @@ struct Lit {
 
 // Screen_light is what screen-space reflections found, multiplied by how much of the reflection that
 // is. Surface_normal is without the bumps of a normal map, which do not cast or receive shadows.
+// Declare first_error() before including this. It returns where simpler levels of the surface begin
+// to show, see roughness.glsl.
 Lit light_surface(Surface surface, vec3 surface_normal, vec3 position, float visibility,
                   vec4 screen_light, vec2 pixel) {
     const vec3 view = normalize(frame.camera_position.xyz - position);
@@ -244,7 +246,7 @@ Lit light_surface(Surface surface, vec3 surface_normal, vec3 position, float vis
                 const ShadowReceiver receiver = ShadowReceiver(
                     position, surface_normal, to_light, light_position,
                     directional ? 0.0 : distance(light_position, position), uint(shadow.y),
-                    uint(shadow.z));
+                    uint(shadow.z), first_error());
                 visible = light_visibility(receiver, shadow.x, pixel);
             }
             float n_dot_l = clamp(dot(surface.normal, to_light), 1e-4, 1.0);

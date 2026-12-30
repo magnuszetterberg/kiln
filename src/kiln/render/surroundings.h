@@ -35,8 +35,8 @@ public:
         Draw draw;  // of the whole mesh, for all instances
         std::span<const MeshLevel> levels;
         const Copies* copies = nullptr;  // instead of instances
-        // Finds the boxes around the parts of a level, for a mesh that does not change its shape.
-        std::function<std::span<const Bounds>(size_t level)> parts = nullptr;
+        // Finds the parts of a level, for a mesh that does not change its shape.
+        std::function<std::span<const MeshPart>(size_t level)> parts = nullptr;
         float reach = 0.0f;  // how far the material moves vertices
         // Around the only instance. Fits flat things such as land better than a sphere.
         const Bounds* box = nullptr;
@@ -74,7 +74,8 @@ private:
     std::vector<std::vector<std::vector<glm::uvec3>>> seen_;
     // What is drawn in parts: a surface, a level, and an instance.
     struct InParts {
-        std::vector<Bounds> boxes;
+        std::span<const MeshPart> parts;
+        std::vector<Bounds> boxes;                  // around each part, in the world
         std::vector<std::vector<glm::uvec3>> seen;  // for each part
     };
     std::map<std::array<size_t, 3>, InParts> in_parts_;

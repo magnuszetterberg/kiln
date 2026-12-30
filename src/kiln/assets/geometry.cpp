@@ -1,5 +1,6 @@
 #include "kiln/assets/geometry.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <glm/gtc/constants.hpp>
@@ -112,7 +113,23 @@ Geometry make_cylinder() {
     return cylinder;
 }
 
+// Codes are steps of a scale that doubles 32 times.
+constexpr float kErrorSteps = 8.0f;
+constexpr float kMiddleCode = 128.0f;
+
 }  // namespace
+
+float slide_error(uint8_t code) {
+    return code == 0 ? 0.0f : std::exp2((static_cast<float>(code) - kMiddleCode) / kErrorSteps);
+}
+
+uint8_t slide_code(float error) {
+    const float code = std::log2(std::max(error, 1e-10f)) * kErrorSteps + kMiddleCode;
+    int found = static_cast<int>(std::ceil(std::clamp(code, 1.0f, 255.0f)));
+    // Rounding can end just below it.
+    if (found < 255 && slide_error(static_cast<uint8_t>(found)) < error) ++found;
+    return static_cast<uint8_t>(found);
+}
 
 ShapeMove::ShapeMove(uint32_t number, glm::vec3 position, glm::vec3 normal)
     : shape(number),

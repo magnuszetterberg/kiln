@@ -2,16 +2,22 @@
 #include "frame.glsl"
 #include "directions.glsl"
 #include "light.glsl"
+#include "roughness.glsl"
 #ifdef RICH
 #include "finish.glsl"
 Finish finish = Finish(kPlain, 0.0, 0.0, 0.0);
 #endif
+layout(set = 0, binding = 1) uniform texture2D normal_roughness;
+// Where simpler levels of the surface begin to show, for light_surface.glsl. Read again for each
+// shadow: when the loop over all lamps has to keep it, a GTX 1080 takes a fifth longer for lighting.
+float first_error() {
+    return stored_first_error(texelFetch(normal_roughness, ivec2(gl_FragCoord.xy), 0).w);
+}
 #include "light_surface.glsl"
 #include "fog.glsl"
 #include "sky_seen.glsl"
 
 layout(set = 0, binding = 0) uniform texture2D albedo_metallic;
-layout(set = 0, binding = 1) uniform texture2D normal_roughness;
 layout(set = 0, binding = 2) uniform texture2D depth_buffer;
 layout(set = 0, binding = 6) uniform texture2D occlusion;
 layout(set = 0, binding = 7) uniform texture2D surface_normals;
@@ -61,7 +67,7 @@ void main() {
     const vec4 albedo = texelFetch(albedo_metallic, pixel, 0);
     const vec4 normal = texelFetch(normal_roughness, pixel, 0);
     const Surface surface =
-        make_surface(albedo.rgb, albedo.a, normal.w, normalize(normal.xyz));
+        make_surface(albedo.rgb, albedo.a, unpack_roughness(normal.w), normalize(normal.xyz));
     const vec3 position = world_position(gl_FragCoord.xy, depth);
 #ifdef RICH
     finish = decode_finish(texelFetch(finishes, pixel, 0));

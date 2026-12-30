@@ -5,6 +5,8 @@
 #include <glm/gtc/matrix_access.hpp>
 #include <numbers>
 
+#include "kiln/assets/geometry.h"
+
 namespace kiln {
 namespace {
 
@@ -113,6 +115,10 @@ size_t level_for(std::span<const MeshLevel> levels, float allowed) {
     size_t level = 0;
     while (level < levels.size() && levels[level].error < allowed) ++level;
     return level;
+}
+
+uint32_t first_error_code(std::span<const MeshLevel> levels) {
+    return levels.empty() ? 0 : slide_code(levels.front().error);
 }
 
 }  // namespace kiln

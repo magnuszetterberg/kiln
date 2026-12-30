@@ -35,6 +35,7 @@ public:
         bool decals = true;
         bool see_through = false;
         std::vector<MeshLevel> levels;
+        bool slides = false;  // whether levels slide into each other
         float reach = 0.0f;   // how far a shader may move its vertices
         float least = 0.0f;   // distances from the camera
         float most = 0.0f;    // or 0
@@ -61,7 +62,8 @@ public:
         uint8_t coarsest = 0;
         // Whether the distance limits decide which of them are shown.
         bool varies = false;
-        // Whether the eye of the view does, and how large and with which level.
+        // Whether the eye of the view does, and how large and with which level, or where vertices
+        // are between two levels.
         bool varies_with_eye = false;
     };
     struct Shown {

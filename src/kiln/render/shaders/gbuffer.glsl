@@ -2,6 +2,7 @@
 #include "surface.glsl"
 #include "directions.glsl"
 #include "decals.glsl"
+#include "roughness.glsl"
 #ifdef RICH
 #include "finish.glsl"
 layout(location = 5) out vec4 out_finish;
@@ -15,8 +16,7 @@ layout(location = 3) out vec2 out_surface_normal;
 layout(location = 4) out vec2 out_velocity;  // since the last frame, as a share of the screen
 
 void write_surface(MeshSurface surface) {
-    // Meshes that show no decals have a side of 2 or -2.
-    if (frame.clock.z > 0.0 && abs(in_side) < 1.5) {
+    if (frame.clock.z > 0.0 && (about_mesh() & 1u) == 0) {
         add_decals(surface, world_position(gl_FragCoord.xy, gl_FragCoord.z));
     }
 #ifdef RICH
@@ -35,7 +35,8 @@ void write_surface(MeshSurface surface) {
     out_finish = encode_finish(finish);
 #endif
     out_albedo_metallic = vec4(surface.base_color.rgb, surface.metallic);
-    out_normal_roughness = vec4(surface.normal, surface.roughness);
+    out_normal_roughness =
+        vec4(surface.normal, pack_roughness(surface.roughness, about_mesh() >> 1));
     out_emissive = vec4(surface.emissive, 1.0);
     out_surface_normal = encode_direction(surface.surface_normal);
     const vec2 now = (gl_FragCoord.xy - frame.jitter.xy) / frame.target_size;

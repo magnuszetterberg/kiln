@@ -1,19 +1,16 @@
 #version 460
+#extension GL_GOOGLE_include_directive : require
 
 // Moves the vertices of an animated mesh, and writes them behind those of all meshes, where every
 // pass can draw them like any other. Blend shapes come first, because bones move the result.
 layout(local_size_x = 64) in;
 
-struct Vertex {
-    vec4 position_u;
-    vec4 normal_v;
-    vec4 tangent;
-};
+#include "vertices.glsl"
 struct Skin {
     uvec4 binds;
     vec4 weights;
 };
-layout(std430, set = 0, binding = 384) buffer Vertices { Vertex vertices[]; };
+layout(std430, set = 0, binding = 384) buffer Vertices { PackedVertex vertices[]; };
 layout(std430, set = 0, binding = 0) readonly buffer Skins { Skin skins[]; };
 layout(std430, set = 0, binding = 1) readonly buffer Poses { mat4 poses[]; };
 // For each mesh with shapes: where the moves of each vertex begin, counted from the first number,
@@ -73,8 +70,9 @@ void follow_bones(uint i, inout Vertex vertex) {
 void main() {
     const uint i = (gl_WorkGroupID.y * 32768 + gl_WorkGroupID.x) * 64 + gl_LocalInvocationIndex;
     if (i >= job.count) return;
-    Vertex vertex = vertices[job.source + i];
+    const PackedVertex packed = vertices[job.source + i];
+    Vertex vertex = unpack_vertex(packed);
     if (job.first_shape != kNone) add_shapes(i, vertex);
     if (job.first_skin != kNone) follow_bones(i, vertex);
-    vertices[job.target + i] = vertex;
+    vertices[job.target + i] = pack_vertex(vertex, packed);
 }

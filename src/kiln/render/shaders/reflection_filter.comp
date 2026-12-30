@@ -3,6 +3,7 @@
 #extension GL_EXT_samplerless_texture_functions : require
 #include "frame.glsl"
 #include "reflections.glsl"
+#include "roughness.glsl"
 
 // Shares rays between neighbors that reflect nearly the same, and adds up frames.
 layout(local_size_x = 8, local_size_y = 8) in;
@@ -19,7 +20,8 @@ void main() {
     const ivec2 size = ivec2(frame.target_size);
     if (any(greaterThanEqual(pixel, size))) return;
     const float depth = texelFetch(depth_buffer, pixel, 0).r;
-    const vec4 surface = texelFetch(normal_roughness, pixel, 0);
+    vec4 surface = texelFetch(normal_roughness, pixel, 0);
+    surface.w = unpack_roughness(surface.w);
     if (depth == 0.0 || screen_reflection_share(surface.w) == 0.0 || frame.jitter.w == 0.0) {
         imageStore(result, pixel, vec4(0.0));
         return;

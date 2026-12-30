@@ -5,6 +5,9 @@
 #include "frame.glsl"
 #include "directions.glsl"
 #include "light.glsl"
+float first_error() {
+    return 1e10;  // water has no levels
+}
 #include "light_surface.glsl"
 #include "fog.glsl"
 #include "refraction.glsl"

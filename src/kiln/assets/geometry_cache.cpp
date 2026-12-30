@@ -10,10 +10,11 @@ namespace kiln {
 namespace {
 
 // Change it when meshes are read or simplified in another way, or when these files change.
-constexpr uint64_t kVersion = 4;
+constexpr uint64_t kVersion = 8;
 
 // Each part starts with this, followed by a LevelHeader for each level, and then by the vertices,
-// the indices, the skin, the vertices of levels, the blend shapes, and the indices of each level.
+// the indices, the skin, the vertices of levels, the slides, the regions, the blend shapes, and the
+// indices of each level.
 struct PartHeader {
     uint64_t vertices = 0;
     uint64_t indices = 0;
@@ -23,6 +24,8 @@ struct PartHeader {
     uint64_t shapes = 0;
     uint64_t shape_moves = 0;
     uint64_t shape_names = 0;  // bytes, with a zero behind each name
+    uint64_t slides = 0;
+    uint64_t regions = 0;
 };
 struct LevelHeader {
     uint64_t indices = 0;
@@ -79,11 +82,13 @@ bool read_part(Reader& reader, Geometry& part) {
     if (!reader.read(header)) return false;
     std::vector<LevelHeader> levels;
     if (!reader.read(levels, header.levels)) return false;
-    bool complete = reader.read(part.vertices, header.vertices) &&
-                    reader.read(part.indices, header.indices) &&
-                    reader.read(part.skin, header.skin) &&
-                    reader.read(part.level_vertices, header.level_vertices) &&
-                    read_shapes(reader, header, part.shapes);
+    bool complete =
+        reader.read(part.vertices, header.vertices) && reader.read(part.indices, header.indices) &&
+        reader.read(part.skin, header.skin) &&
+        reader.read(part.level_vertices, header.level_vertices) &&
+        reader.read(part.slides, header.slides) && reader.read(part.regions, header.regions) &&
+        reader.read(part.region_levels, header.regions * (header.levels + 1)) &&
+        read_shapes(reader, header, part.shapes);
     for (const LevelHeader& level : levels) {
         Geometry::Level& made = part.levels.emplace_back();
         made.error = level.error;
@@ -118,7 +123,8 @@ std::string pack_geometry(const GeometryParts& parts) {
         const PartHeader header{part->vertices.size(), part->indices.size(),
                                 part->skin.size(),     part->level_vertices.size(),
                                 part->levels.size(),   shapes.names.size(),
-                                shapes.moves.size(),   names.size()};
+                                shapes.moves.size(),   names.size(),
+                                part->slides.size(),   part->regions.size()};
         add(&header, sizeof(header));
         for (const Geometry::Level& level : part->levels) {
             const LevelHeader about{level.indices.size(), level.vertex_count, level.error};
@@ -128,6 +134,9 @@ std::string pack_geometry(const GeometryParts& parts) {
         add_list(part->indices);
         add_list(part->skin);
         add_list(part->level_vertices);
+        add_list(part->slides);
+        add_list(part->regions);
+        add_list(part->region_levels);
         add_list(shapes.rest);
         add_list(shapes.first);
         add_list(shapes.moves);

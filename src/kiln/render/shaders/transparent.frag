@@ -9,6 +9,10 @@ layout(early_fragment_tests) in;
 #include "surface.glsl"
 #include "directions.glsl"
 #include "light.glsl"
+#include "roughness.glsl"
+float first_error() {
+    return unpack_first_error(about_mesh() >> 1);
+}
 #include "light_surface.glsl"
 #include "fog.glsl"
 #include "refraction.glsl"

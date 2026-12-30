@@ -7,6 +7,9 @@ layout(local_size_x = 64) in;
 #include "copies.glsl"
 #include "hidden.glsl"
 
+// As in geometry.glsl.
+const uint kSlides = 0x80000000u;
+
 // Must match CopyStore::Work.
 struct Work {
     vec4 sphere;  // around all of them
@@ -148,7 +151,8 @@ void main() {
     const uint draw = work.draw + level - finest + (second ? push.second_draws : 0);
     const uint place = atomicAdd(draws[draw].instance_count, 1);
     visible[draws[draw].first_instance + place] =
-        uvec2(work.first + number, (work.field + 1) | packHalf2x16(vec2(0.0, growth * fade)));
+        uvec2(work.first + number | (field.material.w > 0 ? kSlides : 0u),
+              (work.field + 1) | packHalf2x16(vec2(0.0, growth * fade)));
     if (seer != 0) return;
     atomicAdd(drawn_instances, 1);
     atomicAdd(drawn_triangles, draws[draw].index_count / 3);

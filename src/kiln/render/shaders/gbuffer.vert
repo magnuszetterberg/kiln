@@ -3,6 +3,7 @@
 #extension GL_EXT_nonuniform_qualifier : require
 #include "frame.glsl"
 #include "geometry.glsl"
+#include "roughness.glsl"
 #include "visible.glsl"
 #ifdef CUSTOM_VERTEX
 #include "custom_vertex.glsl"
@@ -12,7 +13,7 @@ layout(location = 0) out vec3 out_normal;
 layout(location = 1) flat out uint out_material;
 layout(location = 2) out vec4 out_tangent;
 layout(location = 3) out vec2 out_uv;
-layout(location = 4) flat out float out_side;  // negative if the instance is mirrored
+layout(location = 4) flat out float out_side;  // see about_mesh() in surface.glsl
 layout(location = 5) out vec3 out_previous;     // place in the last frame, before division by z
 #ifdef CUSTOM_SURFACE
 layout(location = 6) out vec3 out_local;
@@ -20,8 +21,12 @@ layout(location = 7) flat out vec3 out_middle;
 #endif
 
 void main() {
-    const Instance instance = read_instance(visible[gl_InstanceIndex]);
-    const Vertex vertex = read_vertex(instance, gl_VertexIndex);
+    const uvec2 entry = visible[gl_InstanceIndex];
+    const Instance instance = read_instance(entry);
+    vec3 local;
+    const Vertex vertex =
+        sliding_vertex(entry, instance, gl_VertexIndex,
+                       Sight(frame.camera_position.xyz, 0.0, frame.levels.x), local);
     vec3 position = (instance.world * vec4(vertex.position_u.xyz, 1.0)).xyz;
 
     // The cofactor matrix keeps normals perpendicular under non-uniform and mirrored scale.
@@ -34,8 +39,10 @@ void main() {
                       : vec4(normalize(m * vertex.tangent.xyz), vertex.tangent.w * side);
     out_uv = vec2(vertex.position_u.w, vertex.normal_v.w);
     out_material = instance.material.x;
-    out_side = instance.material.z != 0 ? 2.0 * side : side;
-    const vec3 local = vertex_before(instance, gl_VertexIndex, vertex);
+    const uint code = instance.material.z >> 1;
+    const uint first_error =
+        code == 0 ? 0 : pack_first_error(slide_error(code) * kSlideStart * scale_of(instance));
+    out_side = side * float(1u + (instance.material.z & 1u) + 2u * first_error);
     vec3 before = (instance.previous_world * vec4(local, 1.0)).xyz;
 #ifdef CUSTOM_VERTEX
     vec3 normal_before = normal;
