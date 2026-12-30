@@ -4223,6 +4223,45 @@ TEST_CASE_FIXTURE(Fixture, "the waves on the screen are the ones that scripts kn
     }
 }
 
+TEST_CASE_FIXTURE(Fixture, "waves break in strong wind, whatever was drawn before") {
+    scene.environment = glm::vec3(1.0f);
+    kiln::Water water;
+    water.width = water.length = 2000.0f;
+    water.fetch = 40000.0f;
+    water.color = {0.0f, 0.05f, 0.1f};
+    scene.camera_world = looking_down(60.0f);
+    const auto draw_sea = [&](float wind, float foam, double time) {
+        water.wind = wind;
+        water.foam = foam;
+        scene.waters = {{glm::mat4(1.0f), water}};
+        scene.time = time;
+        return draw("hdr");
+    };
+    // Only foam is about as bright as the sky.
+    const auto white_in = [&](const kiln::FloatImage& image) {
+        uint32_t white = 0;
+        for (uint32_t y = 0; y < kSize; ++y) {
+            for (uint32_t x = 0; x < kSize; ++x) white += image.at(x, y, 0) > 0.3f ? 1 : 0;
+        }
+        return static_cast<float>(white) / static_cast<float>(kSize * kSize);
+    };
+    const kiln::FloatImage storm = draw_sea(18.0f, 1.0f, 10.0);
+    const float white = white_in(storm);
+    CHECK(white > 0.005f);
+    CHECK(white < 0.3f);
+    CHECK(white_in(draw_sea(18.0f, 0.0f, 10.0)) == 0.0f);
+    CHECK(white_in(draw_sea(4.0f, 1.0f, 10.0)) < 0.001f);
+    draw_sea(18.0f, 1.0f, 3.0);
+    const kiln::FloatImage again = draw_sea(18.0f, 1.0f, 10.0);
+    float difference = 0.0f;
+    for (uint32_t y = 0; y < kSize; ++y) {
+        for (uint32_t x = 0; x < kSize; ++x) {
+            difference = std::max(difference, std::abs(again.at(x, y, 0) - storm.at(x, y, 0)));
+        }
+    }
+    CHECK(difference < 1e-3f);
+}
+
 TEST_CASE_FIXTURE(Fixture, "deep water hides the ground, and clear water does not") {
     scene.environment = glm::vec3(1.0f);
     scene.materials[0].base_color = {1.0f, 0.2f, 0.1f};

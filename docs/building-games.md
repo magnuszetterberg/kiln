@@ -236,13 +236,14 @@ One image cannot be sharp up close on a large landscape. Blend up to 4 materials
 
 `"water": {"width": 200, "length": 200, "wind": 5}` is a lake with real waves. The entity is in its middle, at the height of calm water. Put it into a hollow of a landscape, or make it as large as the view and give the `camera` a `far` that reaches as far.
 
-* `wind` and `fetch` make the waves: how fast the wind blows, and over how many meters of open water. A pond needs only `wind`. For the ocean, set `fetch` to 100000
+* `wind` and `fetch` make the waves: how fast the wind blows, and over how many meters of open water. A pond needs only `wind`. For the ocean, set `fetch` to 100000. Wind of 12 meters per second makes the first white crests, and 20 a storm. `waves` of 1.5 makes a sea that is wilder than a real one, as in films
+* A change of any setting of the water makes thousands of waves again. Change the weather in steps, not in every tick
 * `color` and `clarity` decide what one sees below. The ground shows through where it is shallow, and foam gathers at the shore and on breaking waves
 * Everything with a dynamic `rigid_body` floats if it is lighter than the water that its colliders push away: a box of 1 cubic meter floats below 1000 kg. `buoyancy` changes that for one body
-* `water.height(position)` and `water.normal(position)` tell scripts where the surface is, for boats, swimmers, and splashes. It is the surface that players see
+* `water.height(position)` and `water.normal(position)` tell scripts where the surface is, for boats, swimmers, and splashes. It is the surface that players see, without ripples of a few centimeters
 * The camera can go below the surface
 * Mirrors, light probes, and shadows do not see water. Up to 4 are drawn
-* Water that fills the screen takes about 6 ms at 1920x1080 on a GTX 1080. For small or distant water, a `plane` with a dark `base_color`, a `roughness` of about 0.08, and `waves` in its material is much faster, but stays flat
+* Water that fills the screen takes about 4 ms at 1920x1080 on a GTX 1080. For small or distant water, a `plane` with a dark `base_color`, a `roughness` of about 0.08, and `waves` in its material is much faster, but stays flat
 
 To show a mesh many times, list the places as `[x, y, z, turn, size]` in a `.copies.json` file. Turn and size can be left out:
 

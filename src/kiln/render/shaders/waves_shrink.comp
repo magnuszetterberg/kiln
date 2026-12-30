@@ -1,0 +1,27 @@
+#version 460
+#extension GL_EXT_samplerless_texture_functions : require
+
+// Makes each level of the images of waves from the one before.
+
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform texture2DArray larger_offsets;
+layout(set = 0, binding = 1) uniform texture2DArray larger_slopes;
+layout(set = 0, binding = 2) uniform texture2DArray larger_foam;
+layout(set = 0, binding = 384, rgba16f) writeonly uniform image2DArray offsets;
+layout(set = 0, binding = 385, rgba16f) writeonly uniform image2DArray slopes;
+layout(set = 0, binding = 386, r16f) writeonly uniform image2DArray foam;
+
+vec4 average(texture2DArray images, ivec3 place) {
+    const ivec3 first = ivec3(place.xy * 2, place.z);
+    return 0.25 * (texelFetch(images, first, 0) + texelFetch(images, first + ivec3(1, 0, 0), 0) +
+                   texelFetch(images, first + ivec3(0, 1, 0), 0) +
+                   texelFetch(images, first + ivec3(1, 1, 0), 0));
+}
+
+void main() {
+    const ivec3 place = ivec3(gl_GlobalInvocationID);
+    if (any(greaterThanEqual(place.xy, imageSize(offsets).xy))) return;
+    imageStore(offsets, place, average(larger_offsets, place));
+    imageStore(slopes, place, average(larger_slopes, place));
+    imageStore(foam, place, average(larger_foam, place));
+}

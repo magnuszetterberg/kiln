@@ -13,6 +13,7 @@
 #include "shaders/cull_copies.comp.h"
 #include "shaders/deform.comp.h"
 #include "shaders/exposure.comp.h"
+#include "shaders/foam_lace.comp.h"
 #include "shaders/fullscreen.vert.h"
 #include "shaders/gbuffer.frag.h"
 #include "shaders/gbuffer.vert.h"
@@ -76,8 +77,10 @@
 #include "shaders/water.frag.h"
 #include "shaders/water.vert.h"
 #include "shaders/water_inside.frag.h"
-#include "shaders/waves.comp.h"
+#include "shaders/waves_columns.comp.h"
 #include "shaders/waves_foam.comp.h"
+#include "shaders/waves_rows.comp.h"
+#include "shaders/waves_shrink.comp.h"
 
 namespace kiln::shaders {
 
@@ -210,8 +213,20 @@ ShaderCode probe_move_comp() {
     return {"probe_move.comp", k_probe_move_comp, sizeof(k_probe_move_comp)};
 }
 
-ShaderCode waves_comp() {
-    return {"waves.comp", k_waves_comp, sizeof(k_waves_comp)};
+ShaderCode waves_rows_comp() {
+    return {"waves_rows.comp", k_waves_rows_comp, sizeof(k_waves_rows_comp)};
+}
+
+ShaderCode waves_columns_comp() {
+    return {"waves_columns.comp", k_waves_columns_comp, sizeof(k_waves_columns_comp)};
+}
+
+ShaderCode waves_shrink_comp() {
+    return {"waves_shrink.comp", k_waves_shrink_comp, sizeof(k_waves_shrink_comp)};
+}
+
+ShaderCode foam_lace_comp() {
+    return {"foam_lace.comp", k_foam_lace_comp, sizeof(k_foam_lace_comp)};
 }
 
 ShaderCode waves_foam_comp() {

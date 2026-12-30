@@ -38,6 +38,13 @@ public:
         commands->dispatch(std::min(groups, kGroupsInRow),
                            (groups + kGroupsInRow - 1) / kGroupsInRow);
     }
+    // The same for shaders that work on whole lines, in all layers.
+    template <typename T>
+    void run_grid(nvrhi::ICommandList* commands, nvrhi::IBindingSet* bindings, uint32_t lines,
+                  uint32_t layers, const T& constants) const {
+        prepare(commands, bindings, &constants, sizeof(T));
+        commands->dispatch(lines, layers);
+    }
     // Another shader has written how many groups there are.
     void run_indirect(nvrhi::ICommandList* commands, nvrhi::IBindingSet* bindings,
                       nvrhi::IBuffer* groups) const;

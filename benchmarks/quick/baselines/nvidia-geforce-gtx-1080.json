@@ -11,6 +11,6 @@
     "sun": {"frame": 5.512, "gbuffer": 0.281, "occlusion": 1.249, "occlusion blur": 0.921, "reflections": 1.256, "shadow tiles": 0.442, "lighting": 0.385, "antialiasing": 0.577, "bloom": 0.209, "tonemap": 0.162},
     "sun_shafts": {"frame": 6.484, "gbuffer": 0.283, "occlusion": 1.257, "occlusion blur": 0.925, "reflections": 1.269, "light shafts": 0.778, "shadow tiles": 0.444, "lighting": 0.543, "antialiasing": 0.585, "bloom": 0.21, "tonemap": 0.165},
     "swarm": {"frame": 9.575, "gbuffer": 1.738, "occlusion": 2.142, "occlusion blur": 1.342, "reflections": 1.598, "shadow tiles": 1.205, "lighting": 0.57, "antialiasing": 0.58, "bloom": 0.21, "tonemap": 0.164},
-    "water": {"frame": 9.866, "gbuffer": 0.282, "occlusion": 1.262, "occlusion blur": 0.93, "reflections": 1.255, "shadow tiles": 0.444, "lighting": 0.387, "picture copy": 0.221, "water": 4.094, "antialiasing": 0.583, "bloom": 0.21, "tonemap": 0.165}
+    "water": {"frame": 9.633, "gbuffer": 0.283, "occlusion": 1.264, "occlusion blur": 0.932, "reflections": 1.258, "shadow tiles": 0.444, "lighting": 0.386, "picture copy": 0.221, "water": 3.851, "antialiasing": 0.583, "bloom": 0.209, "tonemap": 0.165}
   }
 }

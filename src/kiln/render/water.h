@@ -46,7 +46,8 @@ private:
         Water water;
         WaveSet waves;
         glm::vec3 position{0.0f};
-        std::array<float, 2> usual_push{};  // of the two largest sizes of waves
+        std::array<float, kWaveSizes> usual_push{};  // of each size of waves
+        bool uploaded = false;
         std::vector<glm::vec4> variance;
     };
     void make_images(uint32_t waters);
@@ -56,8 +57,11 @@ private:
     nvrhi::IDevice* device_;
     nvrhi::ITexture* picture_;
     nvrhi::ITexture* depth_;
-    ComputePass add_waves_;
+    ComputePass add_rows_;
+    ComputePass add_columns_;
     ComputePass find_foam_;
+    ComputePass shrink_;
+    ComputePass draw_lace_;
     ShadowTiles shadow_tiles_;
     nvrhi::BindingLayoutHandle layout_;
     nvrhi::BindingLayoutHandle inside_layout_;
@@ -69,8 +73,9 @@ private:
     nvrhi::FramebufferHandle inside_target_;
     nvrhi::SamplerHandle sampler_;
     nvrhi::TextureHandle solid_depth_;
-    nvrhi::BufferHandle waves_;
-    nvrhi::BufferHandle limits_;
+    nvrhi::BufferHandle cells_;
+    nvrhi::BufferHandle tiles_;
+    nvrhi::BufferHandle rows_;
     nvrhi::BufferHandle waters_;
     nvrhi::BufferHandle parts_;
     nvrhi::BufferHandle indices_;
@@ -79,13 +84,18 @@ private:
     std::array<nvrhi::TextureHandle, 2> offsets_;
     nvrhi::TextureHandle slopes_;
     nvrhi::TextureHandle foam_;
-    std::array<std::vector<nvrhi::BindingSetHandle>, 2> wave_bindings_;  // one for each level
-    std::vector<nvrhi::BindingSetHandle> foam_bindings_;
+    nvrhi::TextureHandle lace_;  // what foam looks like, drawn once
+    bool lace_drawn_ = false;
+    nvrhi::BindingSetHandle row_bindings_;
+    std::array<nvrhi::BindingSetHandle, 2> column_bindings_;
+    nvrhi::BindingSetHandle foam_bindings_;
+    std::array<std::vector<nvrhi::BindingSetHandle>, 2> shrink_bindings_;  // one for each level
     std::array<nvrhi::BindingSetHandle, 2> surface_bindings_;
     std::array<nvrhi::BindingSetHandle, 2> inside_bindings_;
     uint32_t room_ = 0;  // for this many waters in the images
 
     std::vector<Known> known_;
+    double time_ = 0.0;
     uint32_t count_ = 0;
     uint32_t part_count_ = 0;
     int inside_ = -1;  // the water that the camera is in, or almost
