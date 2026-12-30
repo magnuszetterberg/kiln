@@ -54,6 +54,7 @@ macOS is a secondary target. Results from macOS 26.6 on an Apple M1, with Apple 
 | Material images and normal maps | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
 | Sound: files, 3D placement, groups, fades, and recording | passes (GCC 13, Clang 18) | passes (MSVC 14.44) |
 | Filters, distortion, and reverb for one sound, a group, or everything | passes (GCC 13, Clang 18) | unverified |
+| Reverb and muffling from rays that hit walls | passes (GCC 13, Clang 18) | unverified |
 | Sound that stays in time with the game when pictures take too long | passes (GCC 13, Clang 18) | unverified |
 | Sound through speakers | checked by hand with PipeWire and a USB speaker, not by tests | unverified on Windows |
 | Sky images (.hdr) with reflections and a separate sun | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |

@@ -531,6 +531,18 @@ Where spatial sounds are heard from. Without one, that is the camera
 |---|---|---|---|
 | `volume` | number, 0 to 10 | `1` | Volume of the whole game |
 
+### `audio_rays`
+
+Finds out how the place around the listener sounds, with rays that bounce off colliders. Large rooms then have a long reverb, open places have next to none, and sounds behind walls are muffled until a door opens. Only for sounds with spatial set, and only the first one in a scene is used
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `reverb` | number, 0 to 2 | `0.5` | How loud rooms answer. 0 turns this off |
+| `muffling` | number, 0 to 1 | `1` | How much walls hold back. At 1 a sound behind them is dull and quiet, 0 turns this off |
+| `absorption` | number, 0.01 to 1 | `0.15` | Share of the sound that surfaces swallow, which makes the reverb shorter. 0.03 is bare concrete, 0.15 a furnished room, 0.4 one with carpets and curtains |
+| `damping` | number, 0 to 1 | `0.5` | How much sooner high notes are gone, like reverb_damping of audio_effect |
+| `rays` | int, 1 to 256 | `16` | New rays in every tick. More follow changes more exactly, and cost more time |
+
 ### `audio_effect`
 
 Changes how sounds are heard, such as behind a door, on a radio, or in a cave. All fields can change while the game runs. For each group, and for everything, only the first one counts

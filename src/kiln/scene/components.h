@@ -374,6 +374,14 @@ struct AudioListener {
     float volume = 1.0f;
 };
 
+struct AudioRays {
+    float reverb = 0.5f;
+    float muffling = 1.0f;
+    float absorption = 0.15f;
+    float damping = 0.5f;
+    int rays = 16;
+};
+
 enum class AudioEffectTarget { kSource, kGroup, kEverything };
 
 struct AudioEffect {

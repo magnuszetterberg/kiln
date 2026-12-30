@@ -982,10 +982,8 @@
       },
       "script": {"source": "scripts/music.lua"}
     },
-    "hall_effect": {
-      "parent": "museum",
-      "audio_effect": {"applies_to": "everything", "reverb": 0.35, "reverb_seconds": 1.4}
-    },
+    "echoes": {"parent": "museum", "audio_rays": {"absorption": 0.12}},
+    "water_effect": {"parent": "museum", "audio_effect": {"applies_to": "everything"}},
     "music_effect": {"parent": "museum", "audio_effect": {"applies_to": "group", "group": "music"}},
     "bar_1": {
       "parent": "music",
@@ -1427,6 +1425,20 @@
       "parent": "use_radio_row",
       "ui": {},
       "text": {"value": "Like an old radio", "size": 18}
+    },
+    "use_water_row": {
+      "parent": "controls_sound",
+      "ui": {"fill_x": true, "stack": "row", "gap": 12}
+    },
+    "use_water": {
+      "parent": "use_water_row",
+      "ui": {"width": 48, "height": 24},
+      "toggle": {"on_color": [0.75, 0.42, 0.1]}
+    },
+    "use_water_text": {
+      "parent": "use_water_row",
+      "ui": {},
+      "text": {"value": "As if under water", "size": 18}
     },
     "pause": {
       "parent": "controls_sound",

@@ -228,8 +228,9 @@ for side in (-1, 1):
     e["speaker_left" if side < 0 else "speaker_right"] = {"transform": at(X + 1.3 * side, 0.02, -3.6), "mesh": {"source": "meshes/speaker.glb"}, "collider": {"shape": "hull"}}
 e["music"] = {"transform": at(X, 1.2, -3.4), "script": {"source": "scripts/music.lua"},
               "audio_source": {"clip": "sounds/music_menu.ogg", "loop": True, "play_on_start": False, "spatial": True, "min_distance": 3, "max_distance": 26, "group": "music"}}
-# What the building does to sounds. The garden has no walls that answer, and hears the music through them.
-e["hall_effect"] = {"audio_effect": {"applies_to": "everything", "reverb": 0.35, "reverb_seconds": 1.4}}
+# The museum rings, the garden does not, and the music comes there through the walls.
+e["echoes"] = {"audio_rays": {"absorption": 0.12}}
+e["water_effect"] = {"audio_effect": {"applies_to": "everything"}}
 e["music_effect"] = {"audio_effect": {"applies_to": "group", "group": "music"}}
 for i in range(1, 9):
     e[f"bar_{i}"] = {"parent": "music", "transform": at(-0.77 + 0.22 * (i - 1), 0, 0, scale=[0.15, 0.1, 0.15]),
@@ -329,6 +330,7 @@ group("sound")
 slider("volume", "controls_sound", "Music volume", 0, 1, 0.7, 0.05)
 slider("pitch", "controls_sound", "Playback speed", 0.5, 1.5, 1, 0.1)
 toggle("use_radio", "controls_sound", "Like an old radio", False)
+toggle("use_water", "controls_sound", "As if under water", False)
 button("pause", "controls_sound", "Pause")
 group("garden")
 label("visitor_text", "controls_garden", "Sign the guest book", 17, color=[0.55, 0.56, 0.58])

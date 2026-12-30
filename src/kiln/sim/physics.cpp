@@ -938,6 +938,58 @@ std::optional<RayHit> Physics::raycast(glm::vec3 origin, glm::vec3 direction, fl
                   max_distance * hit.mFraction};
 }
 
+namespace {
+
+class SoundFilter final : public JPH::BodyFilter {
+public:
+    SoundFilter(const ContactRecorder& owners, const std::vector<Entity>& ignored)
+        : owners_(owners), ignored_(ignored) {}
+    bool ShouldCollideLocked(const JPH::Body& body) const override {
+        if (body.IsSensor()) return false;
+        const Entity entity = owners_.entity_of(body.GetUserData());
+        return std::find(ignored_.begin(), ignored_.end(), entity) == ignored_.end();
+    }
+
+private:
+    const ContactRecorder& owners_;
+    const std::vector<Entity>& ignored_;
+};
+
+}  // namespace
+
+std::optional<Walls::Hit> Physics::hit(glm::vec3 from, glm::vec3 direction, float distance,
+                                       const std::vector<Entity>& ignored) {
+    const JPH::RRayCast ray(to_jolt(from), to_jolt(direction * distance));
+    // A ray that starts inside of something comes out of it, instead of being stuck there.
+    JPH::RayCastSettings settings;
+    settings.mTreatConvexAsSolid = false;
+    settings.mBackFaceModeTriangles = JPH::EBackFaceMode::CollideWithBackFaces;
+    JPH::ClosestHitCollisionCollector<JPH::CastRayCollector> found;
+    impl_->system.GetNarrowPhaseQueryNoLock().CastRay(ray, settings, found, {}, {},
+                                                      SoundFilter(impl_->recorder, ignored));
+    if (!found.HadHit()) return std::nullopt;
+    const JPH::RVec3 point = ray.GetPointOnRay(found.mHit.mFraction);
+    const JPH::Body* body =
+        impl_->system.GetBodyLockInterfaceNoLock().TryGetBody(found.mHit.mBodyID);
+    const glm::vec3 normal =
+        to_glm(body->GetWorldSpaceSurfaceNormal(found.mHit.mSubShapeID2, point));
+    return Hit{from + direction * (distance * found.mHit.mFraction),
+               glm::dot(normal, direction) > 0.0f ? -normal : normal,
+               distance * found.mHit.mFraction};
+}
+
+int Physics::count(glm::vec3 from, glm::vec3 to, const std::vector<Entity>& ignored) {
+    const JPH::RRayCast ray(to_jolt(from), to_jolt(to - from));
+    // Only where the ray goes into something, not where it comes out.
+    JPH::RayCastSettings settings;
+    settings.mTreatConvexAsSolid = false;
+    settings.mBackFaceModeTriangles = JPH::EBackFaceMode::IgnoreBackFaces;
+    JPH::AllHitCollisionCollector<JPH::CastRayCollector> found;
+    impl_->system.GetNarrowPhaseQueryNoLock().CastRay(ray, settings, found, {}, {},
+                                                      SoundFilter(impl_->recorder, ignored));
+    return static_cast<int>(found.mHits.size());
+}
+
 std::optional<WaterPoint> Physics::water(glm::vec3 point) {
     return impl_->waters.at(impl_->world, point);
 }

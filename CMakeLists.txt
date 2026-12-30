@@ -156,6 +156,7 @@ add_library(kiln STATIC
     src/kiln/assets/texture.cpp
     src/kiln/assets/texture_cache.cpp
     src/kiln/assets/texture_compression.cpp
+    src/kiln/audio/acoustics.cpp
     src/kiln/audio/audio.cpp
     src/kiln/audio/effects.cpp
     src/kiln/audio/mixer.cpp

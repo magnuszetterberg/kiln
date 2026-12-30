@@ -497,3 +497,155 @@ TEST_CASE("audio effects sound the same however many frames are asked for at onc
     }
     CHECK(one == many);
 }
+
+namespace {
+
+std::string box(const std::string& name, const std::string& position, const std::string& size,
+                const std::string& more = "") {
+    return ", \"" + name + R"(": {"transform": {"position": [)" + position +
+           R"(]}, "collider": {"size": [)" + size + "]" + more + "}}";
+}
+
+// Six walls around the listener at 0, 0, 0, that leave this much space.
+std::string room(float x, float y, float z) {
+    std::string walls;
+    const glm::vec3 size(x, y, z);
+    for (int axis = 0; axis < 3; ++axis) {
+        for (const float side : {-1.0f, 1.0f}) {
+            glm::vec3 position(0.0f);
+            glm::vec3 wall = size + 2.0f;
+            position[axis] = side * (size[axis] * 0.5f + 0.5f);
+            wall[axis] = 1.0f;
+            const auto list = [](glm::vec3 v) {
+                return std::to_string(v.x) + "," + std::to_string(v.y) + "," + std::to_string(v.z);
+            };
+            walls += box("wall" + std::to_string(axis) + (side < 0.0f ? "a" : "b"), list(position),
+                         list(wall));
+        }
+    }
+    return walls;
+}
+
+const std::string kRays = R"(, "rays": {"audio_rays": {}})";
+const std::string kSpatial = R"(, "loop": true, "spatial": true)";
+
+kiln::Json listed(Game& game) {
+    for (const kiln::Error& error : game.errors) FAIL_CHECK(error.message);
+    return game.simulation->audio().describe(game.simulation->world())[0];
+}
+
+}  // namespace
+
+TEST_CASE("rays find how long a room rings") {
+    const auto seconds = [](float x, float y, float z, const std::string& absorption) {
+        Game game("", source(kSpatial, "1, 0, 0") + room(x, y, z) +
+                          R"(, "rays": {"audio_rays": {"absorption": )" + absorption + "}}");
+        game.run(2);
+        return listed(game)["reverb_seconds"].get<float>();
+    };
+    // What Eyring's formula says: 0.161 * volume / (surface * -ln(1 - absorption)).
+    CHECK(seconds(6, 4, 8, "0.15") == doctest::Approx(0.914f).epsilon(0.1));
+    CHECK(seconds(6, 4, 8, "0.4") == doctest::Approx(0.291f).epsilon(0.1));
+    CHECK(seconds(24, 16, 32, "0.15") == doctest::Approx(3.657f).epsilon(0.1));
+}
+
+TEST_CASE("a closed room answers, and an open field does not") {
+    const std::string ground = box("ground", "0, -2, 0", "400, 1, 400");
+    Game inside("", source(kSpatial, "2, 0, 0") + room(8, 4, 8) + kRays);
+    Game outside("", source(kSpatial, "2, 0, 0") + ground + kRays);
+    Game alone("", source(kSpatial, "2, 0, 0") + kRays);
+    inside.run(2);
+    outside.run(2);
+    alone.run(2);
+    CHECK(listed(inside)["reverb"].get<float>() > 0.1f);
+    CHECK(listed(outside)["reverb"].get<float>() < 0.5f * listed(inside)["reverb"].get<float>());
+    CHECK(listed(outside)["reverb_seconds"].get<float>() < 0.4f);
+    CHECK(listed(alone)["reverb"] == 0);
+    CHECK(listed(alone)["low_pass"] == 20000);
+}
+
+TEST_CASE("walls muffle a sound until a door opens") {
+    const std::string walls =
+        box("left", "2, 0, -6", "0.2, 4, 10") + box("right", "2, 0, 6", "0.2, 4, 10") +
+        box("ceiling", "0, 2, 0", "20, 0.2, 22") + box("floor", "0, -2, 0", "20, 0.2, 22") +
+        box("door", "2, 0, 0", "0.1, 4, 2");
+    const std::string script = R"(function update()
+        if time.tick == 40 then world.find("door"):destroy() end
+    end)";
+    Game game(script, source(kSpatial, "4, 0, 0") + walls + kRays);
+    game.run(1);
+    const kiln::Json first = listed(game);
+    game.run(39);
+    const kiln::Json closed = listed(game);
+    CHECK(closed["low_pass"].get<float>() < 900.0f);
+    CHECK(closed["volume"].get<float>() < 0.1f);
+    // The first moment is already right, and nothing wavers while nothing moves.
+    CHECK(first["low_pass"].get<float>() ==
+          doctest::Approx(closed["low_pass"].get<float>()).epsilon(0.3));
+    float before = closed["low_pass"].get<float>();
+    for (int i = 0; i < 40; ++i) {
+        game.run(1);
+        const float now = listed(game)["low_pass"].get<float>();
+        CHECK(now < before * 1.5f);
+        before = now;
+    }
+    CHECK(before == 20000.0f);
+    CHECK(listed(game)["volume"].get<float>() == doctest::Approx(0.25f).epsilon(0.01));
+    game.run(1);
+    CHECK(listed(game)["low_pass"] == 20000);
+
+    Game off(script,
+             source(kSpatial, "4, 0, 0") + walls + R"(, "rays": {"audio_rays": {"muffling": 0}})");
+    off.run(10);
+    CHECK(listed(off)["low_pass"] == 20000);
+    CHECK(listed(off)["volume"].get<float>() == doctest::Approx(0.25f).epsilon(0.01));
+}
+
+TEST_CASE("a still scene sounds the same in every tick") {
+    Game game("", source(kSpatial, "4, 0, 1") + box("wall", "2, 0, 0", "0.2, 3, 3") +
+                      box("floor", "0, -2, 0", "30, 1, 30") + kRays);
+    game.run(64);
+    const kiln::Json before = listed(game);
+    game.run(17);
+    kiln::Json after = listed(game);
+    for (const char* field : {"low_pass", "volume", "reverb", "reverb_seconds"}) {
+        CAPTURE(field);
+        CHECK(after[field].get<float>() ==
+              doctest::Approx(before[field].get<float>()).epsilon(0.001));
+    }
+    CHECK(after["low_pass"].get<float>() < 15000.0f);
+}
+
+TEST_CASE("rays pass sensors, and the bodies of the listener and the sound") {
+    const std::string entities =
+        R"(, "body": {"transform": {}, "collider": {"shape": "capsule"},
+                      "rigid_body": {"type": "kinematic"}},
+             "head": {"parent": "body", "transform": {}, "audio_listener": {}},
+             "s": {"transform": {"position": [4, 0, 0]}, "collider": {}, "audio_source":
+                   {"clip": "beep.wav", "loop": true, "spatial": true}})" +
+        box("zone", "2, 0, 0", "1, 9, 9", R"(, "sensor": true)") + kRays;
+    Game game("function start() world.find('listener'):destroy() end", entities);
+    game.run(3);
+    CHECK(listed(game)["low_pass"] == 20000);
+    CHECK(listed(game)["volume"].get<float>() == doctest::Approx(0.25f).epsilon(0.01));
+}
+
+TEST_CASE("rays leave sounds alone that come from nowhere") {
+    const std::string sound = source(R"(, "loop": true)");
+    Game with("", sound + room(8, 4, 8) + kRays);
+    Game without("", sound + room(8, 4, 8));
+    CHECK(with.run(30) == without.run(30));
+}
+
+TEST_CASE("the room that rays found is heard after a sound") {
+    const std::string sound = source(R"(, "spatial": true)", "1, 0, 0") + room(24, 12, 24);
+    // One entity can have rays and an effect.
+    Game with("", sound + R"(, "rays": {"audio_rays": {},
+                               "audio_effect": {"applies_to": "everything"}})");
+    Game without("", sound);
+    const std::vector<float> rings = with.run(90);
+    const std::vector<float> silent = without.run(90);
+    for (const kiln::Error& error : with.errors) FAIL_CHECK(error.message);
+    CHECK(decibels(rings, 50400, 55200) > -45.0f);
+    CHECK(decibels(silent, 50400, 55200) < -100.0f);
+}

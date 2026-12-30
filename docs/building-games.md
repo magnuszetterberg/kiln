@@ -648,7 +648,16 @@ world.find("surroundings").audio_effect.reverb = in_cave and 0.6 or 0        -- 
 * Music and menus should mostly stay as they are, so give a group to everything else and change that group, instead of everything
 * A sound with its own effect, one for its group, and one for everything goes through the filters of all three. Each reverb gets the sound by itself
 * `reverb` goes on after a sound ends, also when its entity is destroyed. 0.1 to 0.4 is a room, and more sounds far away. Small rooms have short `reverb_seconds`, but that alone does not make a room sound small
-* Walls do nothing by themselves. A script has to know which door is closed
+
+Without more, walls do nothing to sounds. `"audio_rays": {}` on any entity changes that for all sounds with `spatial`: rays from the listener find out how large and how open the place is, and which sounds are behind something. Then a cellar rings, a field does not, and a knock behind a door gets clear when the door opens, all without a script.
+
+* Rays only hit colliders. Walls, floors, ceilings, and doors need one, and a place without any sounds like open air. Sensors do not count, nor does the body of the listener or of the sound
+* `absorption` is the most important setting: 0.03 is bare concrete, 0.15 a furnished room, 0.4 one with carpets
+* `kiln run --headless --sounds` lists what the rays found for every sound: `low_pass`, `reverb`, and `reverb_seconds`
+* What changes is heard within half a second. A gap of a few centimeters, such as a door that is not quite closed, is often missed
+* All surfaces swallow the same share, and there are no single echoes, as from the other side of a canyon
+* With 11 sounds in the house of `games/house`, this takes 0.3 ms per tick on a fast processor. The first tick, and one after a jump of the listener, takes several times as much. `rays` changes that
+* An `audio_effect` still works, and comes on top
 
 ## Screen UI
 
