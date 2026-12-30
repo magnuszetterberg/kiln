@@ -37,7 +37,7 @@ def material(name):
         data.update(transparency="cutout", double_sided=True)
     if name == "cobweb":
         data.update(transparency="fade", double_sided=True)
-    if name.startswith(("grass_", "weed")):
+    if name == "weed":
         data.update(double_sided=True, shader="shaders/wind.glsl", parameters={"strength": 0.16, "speed": 1.0}, reach=0.3)
     if name in ("curtain_a", "curtain_b", "curtain_c", "cobweb"):
         data.update(shader="shaders/wind.glsl", parameters={"strength": 0.05 if name == "cobweb" else 0.007, "speed": 0.6}, reach=0.1)
@@ -211,9 +211,8 @@ def grounds():
     write("materials/land.material.json", {"base_color": [1, 1, 1], "roughness": 1, "layers": layers, "layer_weights": "images/land_layers.png"})
     write("meshes/land.terrain.json", {"heights": "images/land_height.png", "size": [LAND[0], LAND[1], LAND[0]]})
     entities["ground"] = {"transform": {"position": [WIDTH / 2, LOW, -DEPTH / 2]}, "mesh": {"source": "meshes/land.terrain.json", "material": "materials/land.material.json"}, "collider": {"shape": "mesh"}}
-    for i, (density, distance, low, high) in enumerate(((7.0, 42, 0.7, 1.25), (15.0, 22, 0.7, 1.4), (1.6, 60, 0.7, 1.25))):
-        entities[f"grass_{i + 1}"] = {"parent": "ground", "ground_cover": {"source": f"meshes/grass_{i + 1}.glb", "material": material(f"grass_{i + 1}"), "density": density, "distance": distance, "min_size": low, "max_size": high, "layer": 1,
-                                                                           "seed": i}}
+    entities["grass"] = {"parent": "ground", "grass": {"layer": 1, "density": 350, "distance": 50, "height": 0.36, "width": 0.007, "bend": 0.6, "clumping": 0.6, "clump_size": 0.7, "color": [0.014, 0.016, 0.007],
+                                                       "tip_color": [0.075, 0.08, 0.03], "dry": 0.6, "dry_color": [0.16, 0.115, 0.055], "wind": 3}}
     entities["weeds"] = {"parent": "ground", "ground_cover": {"source": "meshes/weed.glb", "material": material("weed"), "density": 0.22, "distance": 50, "min_size": 0.7, "max_size": 1.3, "layer": 1, "seed": 9}}
 
     def stand(entity, name, x, y, turn=0.0, tilt=(0, 0), solid=True):

@@ -1,4 +1,4 @@
-"""What grows around the house and stands there: bare trees, grass, weeds, a fence, and a swing."""
+"""What grows around the house and stands there: bare trees, weeds, a fence, and a swing."""
 import math
 import random
 
@@ -57,21 +57,6 @@ def grow(p, rng, start, way, length, r, level, lift, crooked, kind="bark", most=
     return path
 
 
-def blades(p, rng, count, wide, low, high, kind="grass", spread=0.05, lean=26):
-    """A tuft: thin blades that bend over, each in its own direction."""
-    for _ in range(count):
-        h, w = rng.uniform(low, high), wide * rng.uniform(0.7, 1.3)
-        bend = rng.uniform(0.10, 0.55) * h
-        left, right = [], []
-        for i in range(4):
-            t = i / 4
-            x, z = bend * t * t, h * t * (1 - 0.12 * t * bend / h)
-            left.append((x - w * (1 - t * 0.75), z)), right.append((x + w * (1 - t * 0.75), z))
-        loop = right + [(bend, h * (1 - 0.12 * bend / h))] + left[::-1]
-        place = (rng.gauss(0, spread), rng.gauss(0, spread), -0.02)
-        p.add(kind, f'extrude2d({points(loop)},-0.0006,0.0006,plane="xz")|rot({num(rng.uniform(-lean, lean))},0,{num(rng.uniform(0, 360))})|move({",".join(num(q) for q in place)})')
-
-
 def garden(piece):
     def new(name, note, **more):
         NAMES.add(name)
@@ -97,9 +82,10 @@ def garden(piece):
             a = k * 0.72 + rng.uniform(-0.3, 0.3)
             grow(p, rng, (0.08 * math.cos(a), 0.08 * math.sin(a), -0.05), (math.cos(a), math.sin(a), rng.uniform(0.7, 1.9)), rng.uniform(0.8, 1.35), 0.013, 2, -0.03, 0.22, most=(6, 5))
 
-    for i, (count, low, high) in enumerate(((13, 0.22, 0.62), (15, 0.10, 0.30), (9, 0.45, 0.85))):
-        p = new(f"grass_{i + 1}", "A tuft of dry grass")
-        blades(p, rng, count, 0.0042, low, high, spread=0.055 if i < 2 else 0.04, lean=28 if i < 2 else 16)
+    # Three tufts of grass were made here before the engine had its own. This takes the numbers that they took, so that
+    # the weeds keep their shape, and still fit images that were made before.
+    for _ in range(259):
+        rng.random()
     p = new("weed", "Dead stalks with seed heads", smooth=60)
     for _ in range(4):
         a, tall = rng.uniform(0, 6.28), rng.uniform(0.6, 1.05)

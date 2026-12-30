@@ -3887,43 +3887,34 @@
     "shape": "mesh"
    }
   },
-  "grass_1": {
+  "grass": {
    "parent": "ground",
-   "ground_cover": {
-    "source": "meshes/grass_1.glb",
-    "material": "materials/grass_1.material.json",
-    "density": 7.0,
-    "distance": 42,
-    "min_size": 0.7,
-    "max_size": 1.25,
+   "grass": {
     "layer": 1,
-    "seed": 0
-   }
-  },
-  "grass_2": {
-   "parent": "ground",
-   "ground_cover": {
-    "source": "meshes/grass_2.glb",
-    "material": "materials/grass_2.material.json",
-    "density": 15.0,
-    "distance": 22,
-    "min_size": 0.7,
-    "max_size": 1.4,
-    "layer": 1,
-    "seed": 1
-   }
-  },
-  "grass_3": {
-   "parent": "ground",
-   "ground_cover": {
-    "source": "meshes/grass_3.glb",
-    "material": "materials/grass_3.material.json",
-    "density": 1.6,
-    "distance": 60,
-    "min_size": 0.7,
-    "max_size": 1.25,
-    "layer": 1,
-    "seed": 2
+    "density": 350,
+    "distance": 50,
+    "height": 0.36,
+    "width": 0.007,
+    "bend": 0.6,
+    "clumping": 0.6,
+    "clump_size": 0.7,
+    "color": [
+     0.014,
+     0.016,
+     0.007
+    ],
+    "tip_color": [
+     0.075,
+     0.08,
+     0.03
+    ],
+    "dry": 0.6,
+    "dry_color": [
+     0.16,
+     0.115,
+     0.055
+    ],
+    "wind": 3
    }
   },
   "weeds": {

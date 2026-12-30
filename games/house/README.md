@@ -96,7 +96,8 @@ python3 tools/capture.py <kiln> main captures/night
 * At night, the sky is an `atmosphere` with the moon in the northwest. A second light from the same direction is brighter than that moon, and makes the beams through windows and the hole in the roof. `MOON` in `make_scene.py` turns both
 * The flashlight is three lights: a hot spot, the cone around it, and a faint spill. `film` and `auto_exposure` on the camera finish the picture
 * `dress()` in `make_scene.py` places what the family left, and `grounds()` the trees, the fence, and the grass. None of it stops the player, except for trees and the fence. Trees farther away than 25 m are the lighter `wood_*`
-* Grass does not cast shadows. It did not look better, and took more time than all the rest together
+* The GPU makes every blade of `grass`, so it has no mesh and no images. Its colors in `grounds()` fit the images of the ground below it
+* Grass and weeds do not cast shadows. It did not look better, and took more time than all the rest together
 * What moves is separate: `door_*` have their origin on the hinge line and a kinematic body, `glass_*`, `boards_*`, `lamp_*`, all furniture, and everything in `dressing.py`. Furniture has a fixed `mesh` collider. To push something, give it a `hull` or parts instead, and a `rigid_body`
 * The body of the player floats above the ground and follows its height. That is why stairs, thresholds, and loose boards do not stop it
 
