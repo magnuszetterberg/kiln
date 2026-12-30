@@ -10,7 +10,7 @@ namespace kiln {
 namespace {
 
 // Change it when meshes are read or simplified in another way, or when these files change.
-constexpr uint64_t kVersion = 8;
+constexpr uint64_t kVersion = 9;
 
 // Each part starts with this, followed by a LevelHeader for each level, and then by the vertices,
 // the indices, the skin, the vertices of levels, the slides, the regions, the blend shapes, and the

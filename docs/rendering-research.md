@@ -297,6 +297,15 @@ On a UHD 770, the canyon goes from 92.6 to 68.9 ms, and the statues stay at 69 m
 * **Limits:** scenes with little geometry do not get faster, whatever their light costs. Grass and other crowds, and landscapes, still change at once. If a better version is not in graphics memory yet, it also shows up at once when it arrives. A mesh is loaded with all of its regions, so one that is around the camera needs memory for all of its detail
 * **Before:** up to 5 versions with 40% of the triangles of the one before, made by [meshoptimizer](https://github.com/zeux/meshoptimizer). 4096 roller coaster rails with 40,000 triangles each took 75.4 ms without any, and 27.1 ms with them on a GTX 1080, and 538 and 194 ms on a UHD 770
 
+### Sharing vertices
+
+* **Stored once:** triangles share vertices through a list of numbers. In 1834 models with 167 million triangles, at most 0.4% of the vertices of a game are there twice. Where triangles need another normal or place in the image, they need another vertex
+* **Considered:** triangle strips, where each number after the first two makes a triangle ([Evans et al. 1996](https://www.cs.umd.edu/gvil/papers/av_ts.pdf)), and a better order of separate triangles. GPUs share the vertices of triangles that are drawn soon after each other, and today do so in small groups ([Kerbl et al. 2018](https://doi.org/10.1145/3233302))
+* **Strips:** they need 1.6 to 1.8 numbers for each triangle instead of 3, but do not save vertices. For meshes of the jungle in a test without the rest of Kiln, a GTX 1080 takes 5 to 16% longer with them, and a railing of small pieces takes 2.3 times as long. A UHD 770 gets 3 to 4% faster
+* **Chosen:** separate triangles, sorted so that those that share vertices follow each other, in all levels of all meshes. Before, plants, small meshes, and meshes with less than 300 triangles were not sorted. In that test, the vertex shader now runs 1.30 instead of 1.42 times for each triangle of the jungle's middle levels
+* **Gain:** small. In the house at 1920x1080 on a GTX 1080, shadows take 5.4 instead of 5.8 ms, and the G-buffer 1.73 instead of 1.78 ms. The jungle takes as long as before on both GPUs, because vertices are not what it waits for
+* **Not done:** numbers with 16 bits. They take half as much memory at the same speed, but only fit meshes with up to 65,536 vertices. In the jungle, that is 35 of 600 MB, and each pass would have to draw both kinds
+
 ### Grass, leaves, and other crowds of small pieces
 
 * **Problem:** a simplifier merges neighbors, and the blades of a tuft of grass have none. It also only sees how far the planes of triangles move, so a blade could lose centimeters of its thin tip for an error of less than a millimeter
