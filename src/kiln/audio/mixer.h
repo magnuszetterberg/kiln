@@ -26,10 +26,12 @@ public:
 
 private:
     struct Voice;
+    struct Room;
 
-    std::mutex
-        mutex_;  // guards the voices. Only held briefly by sync, because speakers cannot wait
+    std::mutex mutex_;  // guards the voices and rooms. Only held briefly by sync, because speakers
+                        // cannot wait
     std::vector<std::unique_ptr<Voice>> voices_;
+    std::vector<std::unique_ptr<Room>> rooms_;
     float limiter_ = 1.0f;
 };
 

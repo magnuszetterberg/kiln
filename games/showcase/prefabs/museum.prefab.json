@@ -982,6 +982,11 @@
       },
       "script": {"source": "scripts/music.lua"}
     },
+    "hall_effect": {
+      "parent": "museum",
+      "audio_effect": {"applies_to": "everything", "reverb": 0.35, "reverb_seconds": 1.4}
+    },
+    "music_effect": {"parent": "museum", "audio_effect": {"applies_to": "group", "group": "music"}},
     "bar_1": {
       "parent": "music",
       "transform": {"position": [-0.77, 0, 0], "scale": [0.15, 0.1, 0.15]},
@@ -1408,6 +1413,20 @@
         "track_color": [0.05, 0.05, 0.06],
         "fill_color": [0.75, 0.42, 0.1]
       }
+    },
+    "use_radio_row": {
+      "parent": "controls_sound",
+      "ui": {"fill_x": true, "stack": "row", "gap": 12}
+    },
+    "use_radio": {
+      "parent": "use_radio_row",
+      "ui": {"width": 48, "height": 24},
+      "toggle": {"on_color": [0.75, 0.42, 0.1]}
+    },
+    "use_radio_text": {
+      "parent": "use_radio_row",
+      "ui": {},
+      "text": {"value": "Like an old radio", "size": 18}
     },
     "pause": {
       "parent": "controls_sound",

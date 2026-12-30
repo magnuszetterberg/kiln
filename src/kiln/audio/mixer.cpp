@@ -3,9 +3,11 @@
 #include <miniaudio.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <utility>
 
+#include "kiln/audio/effects.h"
 #include "kiln/core/text.h"
 
 namespace kiln {
@@ -24,6 +26,8 @@ constexpr double kMostSecondsOff = 0.07;
 constexpr double kOffsetShare = 0.1;
 // How long a sound fades when an extension does not make it fast enough.
 constexpr float kDryFrames = 240.0f;
+// How fast the way into a room opens and closes, as the share of what is left per frame.
+constexpr float kRoomShare = 0.002f;
 
 // Smooth curve through b and c, at t from 0 to 1 between them (Catmull-Rom).
 float interpolate(float a, float b, float c, float d, float t) {
@@ -33,6 +37,29 @@ float interpolate(float a, float b, float c, float d, float t) {
 }
 
 }  // namespace
+
+// The reverb of an audio_effect, with all sounds that go into it. It goes on for a while after
+// them.
+struct Mixer::Room {
+    explicit Room(Entity new_effect) : effect(new_effect) {}
+
+    void mix(float* out, size_t count) {
+        for (size_t i = 0; i < count; ++i) {
+            level =
+                std::abs(target - level) < 1e-5f ? target : level + (target - level) * kRoomShare;
+            in[i * 2] *= level;
+            in[i * 2 + 1] *= level;
+        }
+        reverb.process(in, out, count);
+        std::fill_n(in, count * 2, 0.0f);
+    }
+
+    Entity effect;
+    Reverb reverb;
+    float in[kBlockFrames * 2] = {};
+    float level = 0.0f;
+    float target = 0.0f;
+};
 
 struct Mixer::Voice {
     using Block = SoundStream::Block;
@@ -169,8 +196,16 @@ struct Mixer::Voice {
             }
             // A sound with a place in the world comes from one point.
             if (spatial) value = glm::vec2((value.x + value.y) * 0.5f);
-            out[i * 2] += value.x * gain.x * wet;
-            out[i * 2 + 1] += value.y * gain.y * wet;
+            // Before the volume, so that a distant radio is as distorted as a near one.
+            for (Tone& tone : tones) value = tone.process(value);
+            const glm::vec2 heard(value.x * gain.x * wet, value.y * gain.y * wet);
+            out[i * 2] += heard.x;
+            out[i * 2 + 1] += heard.y;
+            for (Room* room : rooms) {
+                if (room == nullptr) continue;
+                room->in[i * 2] += heard.x;
+                room->in[i * 2 + 1] += heard.y;
+            }
             for (fraction += pitch; fraction >= 1.0f; fraction -= 1.0f) advance();
         }
     }
@@ -201,6 +236,9 @@ struct Mixer::Voice {
     bool paused = false;
     bool stopping = false;
     bool finished = false;
+    // Of the sound itself, of its group, and of everything.
+    std::array<Tone, 3> tones;
+    std::array<Room*, 3> rooms{};
 };
 
 Mixer::Mixer() = default;
@@ -230,7 +268,23 @@ void Mixer::sync(const Audio& audio) {
         // The first moment of a sound should not be softened.
         if (from_start) added.back()->gain = {sound->left, sound->right};
         added.back()->target = added.back()->gain;
+        for (size_t i = 0; i < sound->effects.size(); ++i) {
+            const auto effect = audio.effects().find(sound->effects[i]);
+            if (effect != audio.effects().end()) added.back()->tones[i].set(effect->second, true);
+        }
     }
+    std::vector<std::unique_ptr<Room>> new_rooms;
+    for (const auto& [entity, effect] : audio.effects()) {
+        const bool exists = std::any_of(rooms_.begin(), rooms_.end(),
+                                        [&](const auto& room) { return room->effect == entity; });
+        if (exists || effect.reverb == 0.0f) continue;
+        new_rooms.push_back(std::make_unique<Room>(entity));
+        // Sounds that are already heard should not jump into it.
+        new_rooms.back()->level = voices_.empty() ? effect.reverb : 0.0f;
+        new_rooms.back()->target = effect.reverb;
+        new_rooms.back()->reverb.set(effect.reverb_seconds, effect.reverb_damping, true);
+    }
+    std::vector<std::unique_ptr<Room>> old_rooms;
     std::vector<std::unique_ptr<Voice>> removed;
     std::vector<std::shared_ptr<const SoundStream::Block>> used;
     {
@@ -240,6 +294,23 @@ void Mixer::sync(const Audio& audio) {
         }
         std::erase(voices_, nullptr);
         for (auto& voice : added) voices_.push_back(std::move(voice));
+        for (auto& room : rooms_) {
+            const auto effect = audio.effects().find(room->effect);
+            const bool wanted_still = effect != audio.effects().end();
+            room->target = wanted_still ? effect->second.reverb : 0.0f;
+            if (wanted_still) {
+                room->reverb.set(effect->second.reverb_seconds, effect->second.reverb_damping,
+                                 room->reverb.quiet());
+            }
+            if (room->target > 0.0f || room->level > 0.0f || !room->reverb.quiet()) continue;
+            for (const auto& voice : voices_) {
+                std::replace(voice->rooms.begin(), voice->rooms.end(), room.get(),
+                             static_cast<Room*>(nullptr));
+            }
+            old_rooms.push_back(std::move(room));
+        }
+        std::erase(rooms_, nullptr);
+        for (auto& room : new_rooms) rooms_.push_back(std::move(room));
         for (const auto& voice : voices_) {
             if (voice->stopping) continue;
             // Sounds that reached their end are in neither list, and play their last moments.
@@ -256,6 +327,21 @@ void Mixer::sync(const Audio& audio) {
                 continue;
             }
             if ((*sound)->stream) voice->take(*(*sound)->stream, &used);
+            for (size_t i = 0; i < voice->tones.size(); ++i) {
+                const auto effect = audio.effects().find((*sound)->effects[i]);
+                const bool changed = effect != audio.effects().end();
+                voice->tones[i].set(changed ? effect->second : AudioEffect{}, false);
+                const auto room = std::find_if(rooms_.begin(), rooms_.end(), [&](const auto& one) {
+                    return changed && one->effect == effect->first;
+                });
+                Room*& way = voice->rooms[i];
+                // A room whose effect is gone closes slowly, so the sound stays in it until then.
+                const bool closing = way != nullptr && !audio.effects().contains(way->effect);
+                if (room != rooms_.end())
+                    way = room->get();
+                else if (changed || !closing)
+                    way = nullptr;
+            }
             const AudioSource& settings = (*sound)->settings;
             voice->pitch = settings.pitch;
             voice->loop = settings.loop;
@@ -275,7 +361,12 @@ void Mixer::sync(const Audio& audio) {
 void Mixer::mix(float* samples, size_t frames) {
     std::fill_n(samples, frames * 2, 0.0f);
     const std::lock_guard lock(mutex_);
-    for (const auto& voice : voices_) voice->mix(samples, frames);
+    for (size_t done = 0; done < frames;) {
+        const size_t count = std::min(frames - done, kBlockFrames);
+        for (const auto& voice : voices_) voice->mix(samples + done * 2, count);
+        for (const auto& room : rooms_) room->mix(samples + done * 2, count);
+        done += count;
+    }
 
     // When many sounds add up to more than the output can hold, everything gets quieter for a
     // moment instead of being distorted.

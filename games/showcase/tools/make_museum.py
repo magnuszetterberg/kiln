@@ -228,6 +228,9 @@ for side in (-1, 1):
     e["speaker_left" if side < 0 else "speaker_right"] = {"transform": at(X + 1.3 * side, 0.02, -3.6), "mesh": {"source": "meshes/speaker.glb"}, "collider": {"shape": "hull"}}
 e["music"] = {"transform": at(X, 1.2, -3.4), "script": {"source": "scripts/music.lua"},
               "audio_source": {"clip": "sounds/music_menu.ogg", "loop": True, "play_on_start": False, "spatial": True, "min_distance": 3, "max_distance": 26, "group": "music"}}
+# What the building does to sounds. The garden has no walls that answer, and hears the music through them.
+e["hall_effect"] = {"audio_effect": {"applies_to": "everything", "reverb": 0.35, "reverb_seconds": 1.4}}
+e["music_effect"] = {"audio_effect": {"applies_to": "group", "group": "music"}}
 for i in range(1, 9):
     e[f"bar_{i}"] = {"parent": "music", "transform": at(-0.77 + 0.22 * (i - 1), 0, 0, scale=[0.15, 0.1, 0.15]),
                      "mesh": {"source": "cube", "material": material(f"bar_{i}", base_color=[0, 0, 0], emissive=[0.4 + 0.45 * i, 1.4, 4.0 - 0.45 * i])}}
@@ -325,6 +328,7 @@ toggle("use_swarm", "controls_particles", "150,000 GPU particles", True)
 group("sound")
 slider("volume", "controls_sound", "Music volume", 0, 1, 0.7, 0.05)
 slider("pitch", "controls_sound", "Playback speed", 0.5, 1.5, 1, 0.1)
+toggle("use_radio", "controls_sound", "Like an old radio", False)
 button("pause", "controls_sound", "Pause")
 group("garden")
 label("visitor_text", "controls_garden", "Sign the guest book", 17, color=[0.55, 0.56, 0.58])
@@ -354,7 +358,8 @@ car = {"car": {"transform": {}, "vehicle": {"engine_torque": 300, "max_rpm": 650
                         "ros_camera": {"topic": "car/camera", "rate": 15}},
        "body": {"parent": "car", "transform": at(0, -0.55, 0), "mesh": {"source": "meshes/car.glb"}},
        "engine": {"parent": "car", "audio_source": {"clip": "sounds/engine_load.wav", "loop": True, "volume": 0.5, "spatial": True, "min_distance": 3,
-                                                    "max_distance": 60, "group": "effects"}},
+                                                    "max_distance": 60, "group": "effects"},
+                  "audio_effect": {"low_pass": 1500}},
        "dust": {"parent": "car", "transform": at(0, -0.45, 1.6, [30, 180, 0]),
                 "particles": {"rate": 26, "emitting": False, "life": 1.8, "speed": 1.2, "spread": 45, "radius": 0.6, "inherit": 0.1, "drag": 1.2, "size": 0.5,
                               "end_size": 2.6, "opacity": 0.16, "color": [0.5, 0.44, 0.36], "end_color": [0.55, 0.5, 0.44]}}}

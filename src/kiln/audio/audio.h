@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <map>
@@ -38,6 +39,9 @@ struct Sound {
     float volume = 0.0f;
     float left = 0.0f;
     float right = 0.0f;
+    // The entities whose audio_effect changes it: its own, that of its group, and that of
+    // everything. Not alive where there is none.
+    std::array<Entity, 3> effects{};
     std::shared_ptr<ClipWindow> window;  // once an extension has listened
 
     uint64_t frames() const { return stream ? stream->frames() : clip->frames; }
@@ -74,10 +78,12 @@ public:
 
     std::map<std::string, float>& groups() { return groups_; }
     const std::vector<Sound>& sounds() const { return sounds_; }
+    // Every audio_effect that counts now.
+    const std::map<Entity, AudioEffect>& effects() const { return effects_; }
     // Sounds that were cut off since the last advance, and did not reach their end.
     const std::vector<uint64_t>& stopped() const { return stopped_; }
 
-    // Clip, entity, state, volume, and time of every sound.
+    // Clip, entity, state, volume, effects, and time of every sound.
     Json describe(const World& world) const;
     std::vector<std::string> take_messages() { return assets_.take_messages(); }
 
@@ -99,6 +105,7 @@ private:
     std::map<std::string, float> groups_;
     std::vector<Sound> sounds_;
     std::vector<Fade> fades_;
+    std::map<Entity, AudioEffect> effects_;
     std::vector<uint64_t> stopped_;
     std::set<Entity> known_;  // audio sources that had their chance to play on start
     uint64_t next_id_ = 1;

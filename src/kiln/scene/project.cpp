@@ -203,6 +203,19 @@ void check_components(const fs::path& root, const World& world, Entity entity, c
                                "increase max_distance or decrease min_distance"));
         }
     }
+    if (const AudioEffect* effect = world.get<AudioEffect>(entity)) {
+        if (effect->applies_to == AudioEffectTarget::kSource &&
+            world.get<AudioSource>(entity) == nullptr) {
+            errors.push_back(document.error(
+                json_of("audio_effect"), "audio_effect has no audio_source to change",
+                "add an audio_source to this entity, or set applies_to to group or everything"));
+        }
+        if (effect->applies_to == AudioEffectTarget::kGroup && effect->group.empty()) {
+            errors.push_back(document.error(json_of("audio_effect"),
+                                            "audio_effect applies to a group, but names none",
+                                            "set group to a name from audio_groups"));
+        }
+    }
     for (const char* name :
          {"text", "image", "button", "slider", "toggle", "text_input", "scroll"}) {
         if (written.contains(name) && world.get<UiBox>(entity) == nullptr) {
@@ -894,14 +907,19 @@ Errors validate_project(const fs::path& root) {
     }
     for (const std::string& path : files_with_suffix(root, kSceneSuffix)) {
         const auto world = load_scene(root, root / path, errors, settings.component_types());
-        for (const Entity entity : world->with<AudioSource>()) {
-            const std::string& group = world->get<AudioSource>(entity)->group;
-            if (group.empty() || settings.audio_groups.contains(group)) continue;
+        const auto check_group = [&](Entity entity, const std::string& group) {
+            if (group.empty() || settings.audio_groups.contains(group)) return;
             errors.push_back(
                 {"\"" + world->name(entity) + "\" uses the audio group \"" + group +
                      "\", which does not exist",
                  groups.empty() ? "add it to audio_groups in project.json" : suggest(group, groups),
                  (root / path).generic_string()});
+        };
+        for (const Entity entity : world->with<AudioSource>()) {
+            check_group(entity, world->get<AudioSource>(entity)->group);
+        }
+        for (const Entity entity : world->with<AudioEffect>()) {
+            check_group(entity, world->get<AudioEffect>(entity)->group);
         }
     }
     // A problem in a prefab turns up everywhere it is used.

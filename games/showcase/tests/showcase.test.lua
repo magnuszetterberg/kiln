@@ -46,6 +46,20 @@ function test_tour_goes_on_by_itself()
     expect(part("title").text.value == "Lights", "the tour did not stop")
 end
 
+function test_the_garden_and_the_radio_change_the_sound()
+    visit("Sound")
+    step(2)
+    expect(part("hall_effect").audio_effect.reverb > 0, "the museum does not answer")
+    expect(part("music_effect").audio_effect.low_pass == 20000)
+    click("museum/use_radio")
+    step(2)
+    expect(part("music_effect").audio_effect.high_pass > 0, "the music does not come from a radio")
+    visit("The garden")
+    step(2)
+    expect(part("hall_effect").audio_effect.reverb == 0, "the garden answers")
+    expect(part("music_effect").audio_effect.low_pass == 500, "the walls do nothing")
+end
+
 function test_switches_change_the_lights()
     visit("Lights")
     click("museum/use_window")
