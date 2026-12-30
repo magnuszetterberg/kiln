@@ -8,6 +8,8 @@
 #include <unordered_map>
 #include <vector>
 
+#include "kiln/core/hash.h"
+#include "kiln/render/culling.h"
 #include "kiln/render/shadows.h"
 
 namespace kiln {
@@ -37,7 +39,32 @@ public:
     struct Look {
         uint64_t things = 0;
         uint64_t detail = 0;
+        // The order in which things are added does not matter.
+        void add(const Look& other) {
+            things += mix_hash(0, other.things);
+            detail += mix_hash(0, other.detail);
+        }
         bool operator==(const Look&) const = default;
+    };
+    // A part of a tile, in pixels from its corner. Empty if high is not above low.
+    struct Area {
+        glm::uvec2 low{UINT32_MAX};
+        glm::uvec2 high{0};
+        bool empty() const { return low.x >= high.x || low.y >= high.y; }
+        void add(const Area& other) {
+            low = glm::min(low, other.low);
+            high = glm::max(high, other.high);
+        }
+    };
+    // How a map that must be drawn starts.
+    enum class Start {
+        kEmpty,
+        kEmptyAndKeep,  // a copy of what stands still is worth making
+        kKept,          // from that copy, so that only what moves has to be drawn
+    };
+    struct Refresh {
+        Start start = Start::kEmpty;
+        Area area;  // for kKept: what is different from the copy, or will be
     };
     enum class Change {
         kNone,
@@ -55,6 +82,9 @@ public:
     bool same_nearby(size_t view, uint64_t nearby) const;
     // Unless there is none, or it waits, the map must be drawn now.
     Change look_at(size_t view, const Nearby& nearby, const Look& look, bool can_wait);
+    // For a map that is drawn now. Still stands for everything in it that has not moved lately, and
+    // moving is where the rest is.
+    Refresh refresh(size_t view, const Look& still, const Area& moving);
     // Whether the map of a light that nobody sees can stay like it is, because the same things are
     // near it. Its detail follows once it is seen.
     bool can_stay(size_t view, uint64_t things);
@@ -76,6 +106,9 @@ private:
         std::optional<uint64_t> nearby;
         uint64_t things_nearby = 0;
         std::optional<Look> look;
+        std::optional<Look> kept;         // what the copy has
+        std::optional<Look> drawn_still;  // what the map has, apart from what is in the area
+        Area drawn_moving;
         int waited = 0;                    // frames in a row
         std::optional<uint64_t> waits_at;  // what was nearby then
         bool in_use = false;
@@ -92,5 +125,8 @@ private:
     std::vector<size_t> used_;                      // index into entries for each view
     std::array<std::set<Tile>, kShadowSizes> free_;
 };
+
+// The part of a map that something in a sphere can be in, and a bit more.
+ShadowAtlas::Area area_in_map(const ShadowView& view, const Sphere& sphere, uint32_t size);
 
 }  // namespace kiln

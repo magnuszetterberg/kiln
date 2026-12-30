@@ -518,7 +518,7 @@ Set `transparency` in a material:
 * `air_before_land` at 1 lets the air turn distant land blue, as in reality. Use it for views over many kilometers, instead of `fog`
 * The sea is at the height of the entity with the sky. Positions have 32 bits, which is a step of 3 centimeters at a height of 400 kilometers: enough to break the shadows of things that are close. For a visit to something up there, move the sky, the land, the thing, and the camera down together in one tick, and call `world.cut()`. The place you visit is then near the middle of the world, and the view stays the same
 * The camera can go up into space: the sky turns black, stars come out, and the air is a thin rim around the Earth. For that, the land has to bend, with a radius of 6360 km. `benchmarks/journey` shows how
-* The sun and moon are lights with shadows, up to `shadow_distance` meters from the camera. Do not add another light for them
+* The sun and moon are lights with shadows, up to `shadow_distance` meters from the camera. Do not add another light for them. If they are too weak, a `directional` light from the same direction shares their shadows, and costs next to nothing. The `shadow_distance` of the brighter one counts for both
 * Nights are dark, as in reality. Give the camera an [`auto_exposure`](#fog-glow-and-brightness), raise `moonlight`, or place lamps
 * An `environment` in the same scene still sets `intensity`, `color`, and `occlusion_radius`. Its `image` is not used
 * It costs about 1 ms on a GTX 1080 at 1920x1080 with the sky all over the screen, and 0.35 ms at the edge of a landscape
@@ -594,7 +594,7 @@ These settings in `project.json` trade looks for speed:
 * `render_scale`: 0.67 draws less than half as many pixels, and enlarges the picture with little loss while `antialiasing` is on. If it still looks soft, raise `sharpness` of the camera from 0.25 to 0.5
 * `screen_reflections`: false saves time in scenes without smooth surfaces. Reflections then come from `light_probes` and the sky
 * `antialiasing`: false gives hard edges and grainy soft shadows, and also turns off `screen_reflections`
-* `shadow_resolution`: 1024 instead of 2048 halves the time of the `shadows` pass in games where much moves
+* `shadow_resolution`: 1024 instead of 2048 halves the time of the `shadows` pass in games where lamps move
 * `ambient_occlusion`: false saves the `occlusion` passes, about a quarter of a frame in `rally`, but things look less connected to the ground
 * `bounced_light`: false ignores `light_probes`. Rooms then get the full light of the sky, so only do this outdoors
 
@@ -627,7 +627,7 @@ Every light casts shadows unless its `shadows` is false, and every mesh blocks l
 * Set `casts_shadows` to false on a mesh that a light sits inside, such as a lamp
 * If shadows look coarse, lower the directional light's `shadow_distance`
 * A hundred lights and more can cast shadows at the same time. Each gets shadow maps as detailed as it looks from the camera. If memory runs short, all of them get coarser, and only then do the lights farthest from the camera lose their shadows
-* A shadow map is only drawn again when something moves in the light, or the light itself does. Still lights cost no time in the `shadows` pass, so a lamp that swings costs more than one that hangs still
+* A shadow map is only drawn again when something moves in the light, or the light itself does. If only a few things move, only these are drawn again. So a lamp that swings costs more than one that hangs still
 
 Creases and contact points also darken by themselves, because they see less of the `environment` light. Set its `occlusion_radius` to about the size of the objects in the scene, or to 0 to turn this off. `kiln capture out.png --target occlusion` shows only this effect. `--target shadow_0` with an `.exr` file shows the first shadow map.
 

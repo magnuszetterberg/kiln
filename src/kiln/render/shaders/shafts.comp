@@ -128,8 +128,10 @@ void main() {
                               0.618034 * mod(frame.jitter.z, 64.0));
 
     vec3 sum = vec3(0.0);
-    for (uint k = 0; k < frame.light_count; ++k) {
+    uint others = 0;
+    for (uint k = 0; k < frame.light_count; k += 1 + others) {
         const Light light = lights[k];
+        others = uint(light.color.w);
         // Without shadows there are no beams, only brighter fog.
         if (light.shadow.z == 0.0 || uint(light.direction_type.w) != kDirectional) continue;
         const float phase = phase_toward(direction, -light.direction_type.xyz);
@@ -146,11 +148,13 @@ void main() {
             blocked += density * length_;
             const float visible = sun_visibility(light.shadow, position, cascade);
             if (visible == 0.0) continue;
-            sum += light.color.rgb * light_through_clouds(light, position) *
-                   (visible * phase * density * length_ * exp(-here));
+            vec3 color = light.color.rgb * light_through_clouds(light, position);
+            for (uint i = k + 1; i <= k + others; ++i) {
+                color += lights[i].color.rgb * light_through_clouds(lights[i], position);
+            }
+            sum += color * (visible * phase * density * length_ * exp(-here));
         }
     }
-    uint others = 0;
     for (uint k = 0; k < frame.light_count; k += 1 + others) {
         const Light light = lights[k];
         others = uint(light.color.w);

@@ -7,6 +7,7 @@
 #include <tuple>
 
 #include "kiln/render/culling.h"
+#include "kiln/render/shadows.h"
 
 namespace kiln {
 namespace {
@@ -75,8 +76,18 @@ LightOrder group_lights(const std::vector<RenderScene::LightSource>& lights,
     std::vector<std::vector<uint32_t>> groups;
     // Lamps that hang on the same entity are in exactly the same place.
     std::map<std::tuple<float, float, float, bool>, size_t> known;
+    const std::vector<uint32_t> shared = share_directions(lights);
+    const auto first = [&](uint32_t i) { return shared[i] == i; };
+    std::map<uint32_t, size_t> with_direction;
     for (uint32_t i = 0; i < lights.size(); ++i) {
         const auto& [light, position, direction, side, in_sky] = lights[i];
+        if (light.type == LightType::kDirectional && has_shadow[i]) {
+            const auto [found, is_new] = with_direction.try_emplace(shared[i], groups.size());
+            if (!is_new) {
+                groups[found->second].push_back(i);
+                continue;
+            }
+        }
         const bool lamp = light.type == LightType::kPoint || light.type == LightType::kSpot;
         if (lamp && !is_dark(light)) {
             const auto [found, is_new] = known.try_emplace(
@@ -91,7 +102,8 @@ LightOrder group_lights(const std::vector<RenderScene::LightSource>& lights,
     LightOrder order;
     for (std::vector<uint32_t>& group : groups) {
         std::stable_sort(group.begin(), group.end(), [&](uint32_t a, uint32_t b) {
-            return cone_of(lights[a].light) < cone_of(lights[b].light);
+            const float cones[] = {cone_of(lights[a].light), cone_of(lights[b].light)};
+            return cones[0] != cones[1] ? cones[0] < cones[1] : first(a) && !first(b);
         });
         order.lights.insert(order.lights.end(), group.begin(), group.end());
         order.followers.push_back(static_cast<uint32_t>(group.size()) - 1);

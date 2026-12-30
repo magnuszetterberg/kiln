@@ -27,6 +27,10 @@ struct ShadowView {
     glm::vec4 eye{0.0f};  // see CullView. w: eye_error
 };
 
+// For each light, the one whose shadows it uses: itself, or the brightest one that shines from the
+// same direction. A sky often has a sun or a moon that a scene adds a light of its own to.
+std::vector<uint32_t> share_directions(const std::vector<RenderScene::LightSource>& lights);
+
 struct ShadowPlan {
     // Directional lights use one view per cascade, from near to far. Point lights use one per cube
     // face, in the order +X, -X, +Y, -Y, +Z, -Z.
@@ -40,7 +44,7 @@ struct ShadowPlan {
     };
     std::vector<ShadowView> views;
     std::vector<uint32_t> sizes;     // width of each map in pixels
-    std::vector<LightViews> lights;  // one per light in the scene
+    std::vector<LightViews> lights;  // one per light in the scene. Some have the same views
 };
 
 constexpr int kShadowCascades = 4;

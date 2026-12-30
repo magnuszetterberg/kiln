@@ -559,8 +559,12 @@ TEST_CASE("shadow maps are as large as they look, and fit into a few layers") {
     CHECK(size(1) == 128);
     CHECK(size(2) == 2048);
 
-    // More suns than there are layers for.
-    scene.lights.assign(5, {kiln::Light{}, glm::vec3(0), glm::vec3(0, -1, 0)});
+    // More suns than there are layers for. From the same direction, they would share their maps.
+    scene.lights.clear();
+    for (int i = 0; i < 5; ++i) {
+        const glm::vec3 direction(0.1f * static_cast<float>(i), -1, 0);
+        scene.lights.push_back({kiln::Light{}, glm::vec3(0), glm::normalize(direction)});
+    }
     scene.lights.push_back({lamp, glm::vec3(0, 0, -3)});
     plan = kiln::plan_shadows(scene, 1.0f, casters, 2048, 1000.0f);
     CHECK(size(0) == 1024);
@@ -5014,4 +5018,156 @@ TEST_CASE_FIXTURE(Fixture, "screen reflections can be turned off for a view") {
     CHECK(below() < 0.05f);
     scene.screen_reflections = true;
     CHECK(below() > 0.3f);
+}
+
+TEST_CASE_FIXTURE(Fixture, "thin things that face everywhere have no dark spots") {
+    // Blades that cast no shadows, like grass, on a floor in the sun. Only a cube behind the camera
+    // casts one, so there must be shadow maps, but nothing in the picture is in a shadow.
+    scene.camera_world = glm::rotate(glm::translate(glm::mat4(1.0f), glm::vec3(0, 1, 3)),
+                                     glm::radians(-18.0f), glm::vec3(1, 0, 0));
+    scene.instances.push_back(
+        {glm::scale(glm::mat4(1.0f), glm::vec3(40.0f, 1.0f, 40.0f)), kPlane, 0});
+    scene.instances.push_back({glm::translate(glm::mat4(1.0f), glm::vec3(0, 0.5f, 8)), kCube, 0});
+    uint32_t state = 1;
+    const auto random = [&](float low, float high) {
+        state = state * 1664525u + 1013904223u;
+        return low + (high - low) * static_cast<float>(state >> 8) / 16777216.0f;
+    };
+    for (int i = 0; i < 6000; ++i) {
+        glm::mat4 world = glm::translate(
+            glm::mat4(1.0f), glm::vec3(random(-6.0f, 6.0f), 0.1f, random(-10.0f, 1.5f)));
+        world = glm::rotate(world, random(0.0f, 6.28f), glm::vec3(0, 1, 0));
+        world = glm::rotate(world, random(-0.6f, 0.6f), glm::vec3(1, 0, 0));
+        scene.instances.push_back({glm::scale(world, glm::vec3(0.012f, 0.3f, 0.002f)), kCube, 0});
+        scene.instances.back().casts_shadows = false;
+    }
+    scene.lights = {shadow_light(kiln::LightType::kDirectional)};
+    scene.lights[0].direction = glm::normalize(glm::vec3(0.6f, -0.7f, 0.4f));
+    // Large enough for many small tiles, which decide together where shadows have edges.
+    constexpr uint32_t kWide = 320;
+    auto made = kiln::Renderer::create(*device, kWide, kWide);
+    REQUIRE(made.ok());
+    renderer = std::move(made.value());
+    const kiln::FloatImage with = still("hdr");
+    CHECK(renderer->drawn_shadow_maps() > 0);
+    scene.lights[0].light.shadows = false;
+    const kiln::FloatImage without = still("hdr");
+    size_t spots = 0;
+    for (uint32_t y = 0; y < kWide; ++y) {
+        for (uint32_t x = 0; x < kWide; ++x) {
+            // Faces that the sun only grazes can be in the soft shadow of the floor that they stand
+            // in.
+            if (without.at(x, y, 0) > 0.06f && with.at(x, y, 0) < 0.3f * without.at(x, y, 0))
+                ++spots;
+        }
+    }
+    CHECK(spots == 0);
+}
+
+TEST_CASE_FIXTURE(Fixture, "shadow maps in which only some things move are right") {
+    kiln::Light sun;
+    kiln::Light lamp;
+    lamp.type = kiln::LightType::kPoint;
+    lamp.range = 8.0f;
+    kiln::Light torch;
+    torch.type = kiln::LightType::kSpot;
+    torch.range = 12.0f;
+    scene.lights = {{sun, glm::vec3(0), glm::normalize(glm::vec3(-0.5f, -1, -0.4f))},
+                    {lamp, glm::vec3(0.5f, 1.5f, 0), glm::vec3(0, -1, 0)},
+                    {torch, glm::vec3(0, 1, 3), glm::normalize(glm::vec3(0, -0.3f, -1))}};
+    scene.materials.resize(2);
+    scene.materials[1].custom = shader_from(
+        "void vertex(inout vec3 position, inout vec3 normal, Place at) {\n"
+        "    position.x += 0.3 * sin(at.time * 5.0);\n}\n");
+    scene.materials[1].reach = 0.3f;
+    scene.instances.push_back(
+        {glm::scale(glm::translate(glm::mat4(1.0f), {0, -1, 0}), glm::vec3(30, 0.1f, 30)), kCube,
+         0});
+    const auto place = [](float x, float y, float z) {
+        return glm::scale(glm::translate(glm::mat4(1.0f), {x, y, z}), glm::vec3(0.4f));
+    };
+    for (int i = 0; i < 25; ++i) {
+        scene.instances.push_back({place(static_cast<float>(i % 5) * 1.5f - 3.0f, -0.6f,
+                                         static_cast<float>(i / 5) * 1.5f - 4.0f),
+                                   i % 2 == 0 ? kCube : kSphere, i == 7 ? 1u : 0u});
+    }
+    for (size_t i = 0; i < scene.instances.size(); ++i) scene.instances[i].id = i + 1;
+    const std::vector<kiln::RenderScene::Instance> start = scene.instances;
+    // One of them is only for light probes.
+    scene.probes.push_back({glm::vec3(0, 0, -1), glm::vec3(4), 1.0f});
+    constexpr int kMaps = kiln::kShadowCascades + 1 + 6 + 1;
+    const auto maps = [&] {
+        std::vector<std::vector<float>> all;
+        for (int i = 0; i < kMaps; ++i) {
+            const auto map = renderer->capture("shadow_" + std::to_string(i));
+            REQUIRE(map.ok());
+            all.push_back(kiln::to_float(map.value()).value().values);
+        }
+        return all;
+    };
+    const kiln::RendererOptions options{.shadow_resolution = 256};
+    recreate(options);
+    std::vector<std::vector<std::vector<float>>> seen;
+    std::vector<kiln::RenderScene> scenes;
+    for (int step = 0; step < 90; ++step) {
+        const float t = static_cast<float>(step) * 0.05f;
+        scene.time = step < 70 ? 1.0 + t : 4.5;
+        // One goes around, one jumps to and fro, and stops, and one is gone for a while.
+        scene.instances = start;
+        scene.instances[3].world = place(2.0f * std::cos(t), 0.4f, 2.0f * std::sin(t) - 1.0f);
+        scene.instances[9].world =
+            place(step / 4 % 2 == 0 || step > 20 ? 1.0f : -1.5f, 1.0f, -2.0f);
+        // What stood still for long moves too, and the camera steps to the side.
+        if (step >= 45) scene.instances[12].world = place(0.0f, 0.9f, -1.0f + 0.05f * t);
+        if (step >= 60) scene.camera_world[3].x = 1.5f;
+        if (step >= 30 && step < 40) scene.instances.erase(scene.instances.begin() + 15);
+        renderer->render(scene);
+        if (step % 9 != 8) continue;
+        while (!renderer->settled()) renderer->render(scene);
+        seen.push_back(maps());
+        scenes.push_back(scene);
+    }
+    for (size_t i = 0; i < scenes.size(); ++i) {
+        recreate(options);
+        scene = scenes[i];
+        draw("hdr");
+        const std::vector<std::vector<float>> fresh = maps();
+        for (size_t map = 0; map < fresh.size(); ++map) {
+            CAPTURE(i);
+            CAPTURE(map);
+            CHECK(seen[i][map] == fresh[map]);
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "lights from the same direction share their shadows") {
+    add_shadow_scene(scene);
+    scene.lights = {shadow_light(kiln::LightType::kDirectional)};
+    scene.lights[0].light.intensity = 3.0f;
+    const kiln::FloatImage one = draw("hdr");
+    recreate({});
+    draw("hdr");
+    const auto moon = scene.lights[0];
+    scene.lights[0].light.intensity = 1.0f;
+    scene.lights.push_back(moon);
+    scene.lights[1].light.intensity = 2.0f;
+    const kiln::RenderScene both = scene;
+    const auto plan = [&](const kiln::RenderScene& of) {
+        const kiln::Bounds casters{glm::vec3(-3), glm::vec3(3)};
+        return kiln::plan_shadows(of, 1.0f, casters, 1024, 1000.0f);
+    };
+    CHECK(plan(scene).views.size() == kiln::kShadowCascades);
+    CHECK(plan(scene).lights[0].first == plan(scene).lights[1].first);
+    CHECK(plan(scene).lights[0].count == kiln::kShadowCascades);
+    const kiln::FloatImage two = draw("hdr");
+    for (size_t i = 0; i < one.values.size(); ++i) {
+        CHECK(two.values[i] == doctest::Approx(one.values[i]).epsilon(0.02));
+    }
+    // One that clearly comes from elsewhere has its own, and so has one without shadows.
+    scene.lights[1].direction = glm::normalize(moon.direction + glm::vec3(0, 0.02f, 0));
+    CHECK(plan(scene).views.size() == 2 * kiln::kShadowCascades);
+    scene = both;
+    scene.lights[0].light.shadows = false;
+    CHECK(plan(scene).views.size() == kiln::kShadowCascades);
+    CHECK(plan(scene).lights[0].count == 0);
 }

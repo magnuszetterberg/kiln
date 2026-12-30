@@ -38,7 +38,8 @@ void main() {
     const float depth = surface_depth(middle);
     const vec3 position = world_position(pixel, depth);
     const vec3 facing_up = surface_normal(middle, vec3(0.0, 1.0, 0.0));
-    // All pixels must be on the plane of the one in the middle. Waves are never quite flat.
+    // All pixels must be on the plane of the one in the middle, and face the same way. A blade of grass
+    // can face away from a lamp that lights all around it. Waves are never quite flat.
 #ifdef WATER
     const float kFlat = 0.03;  // in meters
 #else
@@ -46,6 +47,7 @@ void main() {
 #endif
     float around = 0.0;
     float off = 0.0;
+    float alike = 1.0;
     bool any_surface = false;
     for (int i = 0; i < kShadowTile * kShadowTile; ++i) {
         const ivec2 place = min(corner + ivec2(i % kShadowTile, i / kShadowTile), last);
@@ -56,12 +58,13 @@ void main() {
         const vec3 offset = world_position(vec2(place) + 0.5, other) - position;
         around = max(around, length(offset));
         off = max(off, abs(dot(offset, facing_up)));
+        alike = min(alike, dot(surface_normal(place, vec3(0.0, 1.0, 0.0)), facing_up));
     }
     if (!any_surface || is_out_of_sight(pixel.x / frame.target_size.x)) {
         imageStore(result, tile, uvec4(kAllDark));
         return;
     }
-    if (depth == 0.0 || off > max(0.1 * around, kFlat)) {
+    if (depth == 0.0 || off > max(0.1 * around, kFlat) || alike < 0.9) {
         imageStore(result, tile, uvec4(~0u));
         return;
     }

@@ -2,8 +2,7 @@
 
 #include <algorithm>
 #include <bit>
-
-#include "kiln/core/hash.h"
+#include <cmath>
 
 namespace kiln {
 
@@ -63,6 +62,8 @@ void ShadowAtlas::forget_contents() {
     for (Entry& entry : entries_) {
         entry.nearby.reset();
         entry.look.reset();
+        entry.kept.reset();
+        entry.drawn_still.reset();
     }
 }
 
@@ -170,6 +171,25 @@ ShadowAtlas::Change ShadowAtlas::look_at(size_t view, const Nearby& nearby, cons
     return change;
 }
 
+ShadowAtlas::Refresh ShadowAtlas::refresh(size_t view, const Look& still, const Area& moving) {
+    Entry& entry = entries_[used_[view]];
+    const bool same_still = entry.drawn_still == still;
+    Refresh result;
+    if (entry.kept == still) {
+        result.start = Start::kKept;
+        result.area = moving;
+        result.area.add(same_still ? entry.drawn_moving
+                                   : Area{glm::uvec2(0), glm::uvec2(entry.tile.size)});
+    } else if (same_still && !moving.empty()) {
+        // Not at once, because the maps of a lamp that moves are new in every frame.
+        result.start = Start::kEmptyAndKeep;
+        entry.kept = still;
+    }
+    entry.drawn_still = still;
+    entry.drawn_moving = moving;
+    return result;
+}
+
 bool ShadowAtlas::waits_again(size_t view, uint64_t nearby) {
     Entry& entry = entries_[used_[view]];
     if (!entry.look || entry.waits_at != nearby) return false;
@@ -183,6 +203,29 @@ bool ShadowAtlas::can_stay(size_t view, uint64_t things) {
     // So it is among the first when it is seen again.
     ++entry.waited;
     return true;
+}
+
+ShadowAtlas::Area area_in_map(const ShadowView& view, const Sphere& sphere, uint32_t size) {
+    const ShadowAtlas::Area whole{glm::uvec2(0), glm::uvec2(size)};
+    const glm::vec4 clip = view.view_projection * glm::vec4(sphere.center, 1.0f);
+    const float texels = static_cast<float>(size);
+    const float radius = sphere.radius * 2.0f / (view.scale.x * texels);
+    const bool is_perspective = view.scale.z > 0.0f;
+    const float nearest = is_perspective ? clip.w - sphere.radius : 1.0f;
+    const float farthest = is_perspective ? clip.w + sphere.radius : 1.0f;
+    if (nearest <= view.scale.y && is_perspective) return whole;
+    glm::vec2 low(INFINITY);
+    glm::vec2 high(-INFINITY);
+    for (const float depth : {nearest, farthest}) {
+        // Rows count downward.
+        const glm::vec2 center(clip.x, -clip.y);
+        low = glm::min(low, (center - radius) / depth);
+        high = glm::max(high, (center + radius) / depth);
+    }
+    const auto place = [&](glm::vec2 point) { return (point * 0.5f + 0.5f) * texels; };
+    const glm::vec2 last(texels);
+    return {glm::uvec2(glm::clamp(glm::floor(place(low)) - 2.0f, glm::vec2(0.0f), last)),
+            glm::uvec2(glm::clamp(glm::ceil(place(high)) + 2.0f, glm::vec2(0.0f), last))};
 }
 
 }  // namespace kiln
