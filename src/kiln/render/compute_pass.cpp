@@ -30,6 +30,16 @@ void ComputePass::run(nvrhi::ICommandList* commands, nvrhi::IBindingSet* binding
     dispatch(commands, width, height, layers);
 }
 
+void ComputePass::run_indirect(nvrhi::ICommandList* commands, nvrhi::IBindingSet* bindings,
+                               nvrhi::IBuffer* groups) const {
+    nvrhi::ComputeState state;
+    state.pipeline = pipeline_;
+    state.bindings = {bindings};
+    state.indirectParams = groups;
+    commands->setComputeState(state);
+    commands->dispatchIndirect(0);
+}
+
 void ComputePass::prepare(nvrhi::ICommandList* commands, nvrhi::IBindingSet* bindings,
                           const void* constants, size_t size) const {
     nvrhi::ComputeState state;

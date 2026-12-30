@@ -9,8 +9,9 @@ const uint kArea = 3;
 struct Light {
     vec4 position_range;
     vec4 direction_type;
-    vec4 color;
-    vec4 cone;    // cosines of the inner and outer angle. z: 1 for the sun and the moon of a sky
+    vec4 color;  // alpha: how many of the next lights are in the same place, see LightOrder
+    vec4 cone;    // cosines of the inner and outer angle. z: 1 for the sun and the moon of a sky.
+                  // w: see shadow_tiles.glsl
     vec4 side;    // of an area light: from the middle to the right edge, and half of its height
     vec4 shadow;  // size of the light, first shadow view, number of shadow views, view for light probes
 };
@@ -66,6 +67,28 @@ vec3 incoming_light(Light light, vec3 position, out vec3 to_light) {
     // An area light looks smaller from the side. This holds from a few times its size away.
     if (type == kArea) strength *= max(dot(-to_light, light.direction_type.xyz), 0.0);
     return light.color.rgb * strength;
+}
+
+// The same for a light and all others that are in its place. Shadow gets the finest map that covers
+// the point, and a size of the light that is closest to that of the brightest of them.
+vec3 incoming_together(uint index, vec3 position, out vec3 to_light, out vec4 shadow) {
+    vec3 color = incoming_light(lights[index], position, to_light);
+    shadow = lights[index].shadow;
+    const uint last = index + uint(lights[index].color.w);
+    if (last == index) return color;
+    float brightness = dot(color, vec3(1.0));
+    float size = brightness * shadow.x;
+    for (uint i = index + 1; i <= last; ++i) {
+        const vec3 more = incoming_light(lights[i], position, to_light);
+        const float share = dot(more, vec3(1.0));
+        if (share <= 0.0) continue;
+        if (brightness <= 0.0) shadow = lights[i].shadow;
+        size += share * lights[i].shadow.x;
+        brightness += share;
+        color += more;
+    }
+    if (brightness > 0.0) shadow.x = size / brightness;
+    return color;
 }
 
 // Light that bounces between nearby surfaces makes creases brighter than occlusion alone says. This

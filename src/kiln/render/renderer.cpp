@@ -37,6 +37,7 @@
 #include "kiln/render/regions.h"
 #include "kiln/render/shaders.h"
 #include "kiln/render/shadow_atlas.h"
+#include "kiln/render/shadow_tiles.h"
 #include "kiln/render/shadows.h"
 #include "kiln/render/sky_maps.h"
 #include "kiln/render/sky_painter.h"
@@ -257,6 +258,7 @@ enum PassIndex {
     kOcclusionBlur,
     kReflections,
     kShafts,
+    kShadowTiles,
     kLighting,
     kSkin,
     kPictureCopy,
@@ -273,20 +275,38 @@ enum PassIndex {
     kSubmit,
     kPassCount
 };
-constexpr const char* kPassNames[kPassCount] = {
-    "prepare",      "gbuffer",      "shadows",     "sky",
-    "probes",       "mirror",       "occlusion",   "occlusion blur",
-    "reflections",  "light shafts", "lighting",    "skin",
-    "picture copy", "water",        "transparent", "transparent resolve",
-    "particles",    "antialiasing", "exposure",    "lens",
-    "bloom",        "tonemap",      "ui",          "submit"};
+constexpr const char* kPassNames[kPassCount] = {"prepare",
+                                                "gbuffer",
+                                                "shadows",
+                                                "sky",
+                                                "probes",
+                                                "mirror",
+                                                "occlusion",
+                                                "occlusion blur",
+                                                "reflections",
+                                                "light shafts",
+                                                "shadow tiles",
+                                                "lighting",
+                                                "skin",
+                                                "picture copy",
+                                                "water",
+                                                "transparent",
+                                                "transparent resolve",
+                                                "particles",
+                                                "antialiasing",
+                                                "exposure",
+                                                "lens",
+                                                "bloom",
+                                                "tonemap",
+                                                "ui",
+                                                "submit"};
 
 // Passes that are not one draw with fixed inputs and outputs have their own class.
 constexpr bool is_drawn_here(int pass) {
     return pass != kPrepare && pass != kSubmit && pass != kSky && pass != kProbes &&
-           pass != kMirror && pass != kReflections && pass != kShafts && pass != kPictureCopy &&
-           pass != kWater && pass != kAntialiasing && pass != kExposure && pass != kLens &&
-           pass != kBloom;
+           pass != kMirror && pass != kReflections && pass != kShafts && pass != kShadowTiles &&
+           pass != kPictureCopy && pass != kWater && pass != kAntialiasing && pass != kExposure &&
+           pass != kLens && pass != kBloom;
 }
 
 // Evenly spread numbers from 0 to 1 (Halton).
@@ -634,6 +654,7 @@ struct Renderer::Impl {
     std::unique_ptr<Swarms> swarms;  // made when a scene has one
     int shown_mirror = -1;           // index into the mirrors of the scene
     std::unique_ptr<LightShafts> shafts;
+    std::unique_ptr<ShadowTiles> shadow_tiles;
     bool has_shafts = false;
     uint64_t cut = 0;
     // Draws the left side of a scene that is compared with another one, as if it were alone.
@@ -982,6 +1003,7 @@ void Renderer::Impl::make_passes() {
     probes = std::make_unique<ProbeField>(rhi, textures->layout());
     mirror = std::make_unique<LiveMirror>(rhi, textures->layout());
     shafts = std::make_unique<LightShafts>(rhi, width, height);
+    shadow_tiles = std::make_unique<ShadowTiles>(rhi, width, height);
 
     draws.desc.debugName = "draws";
     draws.desc.isDrawIndirectArgs = true;
@@ -1013,6 +1035,7 @@ void Renderer::Impl::make_passes() {
          Item::Texture_SRV(2), Item::Texture_SRV(3), Item::Texture_SRV(4)},
         {},
         {},
+        {},
         {Item::VolatileConstantBuffer(0),
          Item::Texture_SRV(0),
          Item::Texture_SRV(1),
@@ -1035,6 +1058,8 @@ void Renderer::Impl::make_passes() {
          Item::Texture_SRV(17),
          Item::Texture_SRV(18),
          Item::Texture_SRV(19),
+         Item::Texture_SRV(20),
+         Item::Texture_SRV(21),
          Item::Texture_SRV(24),
          Item::Texture_SRV(25),
          Item::Texture_SRV(26),
@@ -1111,6 +1136,7 @@ void Renderer::Impl::make_passes() {
             occlusion_history),
         {},
         {},
+        {},
         nvrhi::FramebufferDesc().addColorAttachment(hdr),
         nvrhi::FramebufferDesc().addColorAttachment(hdr),
         {},
@@ -1139,6 +1165,7 @@ void Renderer::Impl::make_passes() {
         {none, none},
         {fullscreen, shaders::occlusion_frag()},
         {fullscreen, shaders::occlusion_blur_frag()},
+        {none, none},
         {none, none},
         {none, none},
         {fullscreen, shaders::lighting_frag()},
@@ -1399,6 +1426,7 @@ void Renderer::Impl::bind() {
          Item::Texture_SRV(3, velocity), Item::Texture_SRV(4, old_occlusion_history)},
         {},
         {},
+        {},
         {Item::ConstantBuffer(0, frame_buffer),
          Item::Texture_SRV(0, albedo),
          Item::Texture_SRV(1, normal),
@@ -1421,6 +1449,8 @@ void Renderer::Impl::bind() {
          Item::Texture_SRV(17, mirror->result()),
          Item::Texture_SRV(18, shafts->result()),
          Item::Texture_SRV(19, rich ? rich->finish.Get() : no_reflections.Get()),
+         Item::Texture_SRV(20, shadow_tiles->tiles()),
+         Item::Texture_SRV(21, shadow_tiles->edges()),
          Item::Texture_SRV(24, sky_painter.view()),
          Item::Texture_SRV(25, sky_painter.clouds()),
          Item::Texture_SRV(26, sky_painter.through()),
@@ -1515,6 +1545,9 @@ void Renderer::Impl::bind() {
     }
     shafts->bind({frame_buffer, depth, lights.handle, shadow_maps, shadow_views.handle,
                   shadow_sampler, sky_painter.shade(), sky_maps.sampler()});
+    shadow_tiles->bind({frame_buffer, depth, normal, surface_normal, lights.handle,
+                        light_sets.handle, shadow_maps, shadow_views.handle, sky_painter.shade(),
+                        shadow_sampler, sky_maps.sampler()});
 }
 
 FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
@@ -2903,8 +2936,19 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     textures->finish_frame();
     std::vector<GpuLight> gpu_lights;
     has_area_lights = false;
-    for (size_t i = 0; i < scene.lights.size(); ++i) {
+    std::vector<bool> has_shadow;
+    for (const ShadowPlan::LightViews& views : shadows.lights)
+        has_shadow.push_back(views.count > 0);
+    const LightOrder light_order = group_lights(scene.lights, has_shadow);
+    uint32_t numbered = 0;  // see shadow_tiles.glsl
+    size_t next_group = 0;
+    for (size_t place = 0; place < light_order.lights.size(); ++place) {
+        const bool is_first = place == next_group;
+        if (is_first) next_group += light_order.followers[place] + 1;
+        const size_t i = light_order.lights[place];
         const auto& [light, position, direction, side, in_sky] = scene.lights[i];
+        const bool is_numbered = is_first && has_shadow[i] && numbered < kMostNumberedLights;
+        if (is_numbered) ++numbered;
         float light_size = light.radius;
         if (light.type == LightType::kDirectional) {
             light_size = std::tan(glm::radians(light.angle) * 0.5f);
@@ -2915,13 +2959,16 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         }
         gpu_lights.push_back(
             {glm::vec4(position, light.range), glm::vec4(direction, static_cast<float>(light.type)),
-             glm::vec4(light.color * light.intensity, 0.0f),
+             glm::vec4(light.color * light.intensity, light_order.followers[place]),
              glm::vec4(std::cos(glm::radians(light.inner_angle)),
-                       std::cos(glm::radians(light.outer_angle)), in_sky ? 1.0f : 0.0f, 0.0f),
+                       std::cos(glm::radians(light.outer_angle)), in_sky ? 1.0f : 0.0f,
+                       is_numbered ? static_cast<float>(numbered) : 0.0f),
              glm::vec4(side * light.width * 0.5f, light.height * 0.5f),
              glm::vec4(light_size, shadows.lights[i].first, shadows.lights[i].count,
                        shadows.lights[i].probes)});
     }
+
+    replaced = shadow_tiles->make_room(numbered) || replaced;
 
     // What the GPU fills in comes last.
     const uint32_t first_place = static_cast<uint32_t>((visible_entries.size() + 1) / 2);
@@ -2942,8 +2989,8 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     replaced = materials.upload(rhi, commands, gpu_materials) || replaced;
     replaced = lights.upload(rhi, commands, gpu_lights) || replaced;
     const float zoom = 1.0f / std::tan(glm::radians(scene.camera.fov) * 0.5f);
-    const LightGrid grid =
-        build_light_grid(scene.lights, scene.camera_world, {zoom / aspect, zoom}, {width, height});
+    const LightGrid grid = build_light_grid(scene.lights, light_order, scene.camera_world,
+                                            {zoom / aspect, zoom}, {width, height});
     replaced = light_sets.upload(rhi, commands, grid.bits) || replaced;
 
     std::vector<GpuDecal> gpu_decals;
@@ -3228,8 +3275,8 @@ Result<std::unique_ptr<Renderer>> Renderer::create(GpuDevice& device, uint32_t w
     impl->make_passes();
     const bool complete =
         impl->hidden_culling->ready() && impl->probes->ready() && impl->mirror->ready() &&
-        impl->shafts->ready() && impl->sky_painter.ready() && impl->lens.ready() &&
-        impl->meter.ready() && impl->bloom.ready() &&
+        impl->shafts->ready() && impl->shadow_tiles->ready() && impl->sky_painter.ready() &&
+        impl->lens.ready() && impl->meter.ready() && impl->bloom.ready() &&
         (!impl->temporal || impl->temporal->ready()) &&
         (!impl->reflections || impl->reflections->ready()) &&
         std::all_of(std::begin(impl->passes), std::end(impl->passes),
@@ -3357,6 +3404,8 @@ void Renderer::draw(const RenderScene& scene) {
             if (r.reflections) r.reflections->run(r.commands);
         } else if (index == kShafts) {
             if (r.has_shafts) r.shafts->run(r.commands);
+        } else if (index == kShadowTiles) {
+            r.shadow_tiles->run(r.commands);
         } else if (index == kAntialiasing) {
             if (r.temporal) r.temporal->run(r.commands);
         } else if (index == kLens) {

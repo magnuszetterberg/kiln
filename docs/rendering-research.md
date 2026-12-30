@@ -66,8 +66,13 @@ For each feature: what was considered, what was chosen and why, and its known li
 * **Rejected:** simpler versions of meshes that are chosen by the size of a texel. If they have more triangles than what the camera sees, surfaces shadow themselves, and if they have far fewer, the shadows of trees get lighter, because leaves disappear
 * **Soft edges:** percentage-closer soft shadows ([Fernando, NVIDIA](https://developer.download.nvidia.com/shaderlibrary/docs/shadow_PCSS.pdf)) with samples on a Vogel disk, rotated by noise in each pixel ([overview](https://gamedev.net/tutorials/programming/graphics/contact-hardening-soft-shadows-made-fast-r4906))
 * **Our additions:** filter samples are placed on the receiver's own plane, taken from the G-buffer normal, so that wide filters do not make surfaces shadow themselves. Blockers only count if they are close enough to the center to cover part of the light
-* **Speed:** 8 samples of 4 texels each look for blockers, and up to 10 soften the edge. The first 5 of these cover the whole disk, and the rest are skipped if they agree. Antialiasing adds up frames with different noise, which hides the difference. Reading the maps takes nearly all the time, not the calculations around it, so pixels take turns with only 4 rotations of the samples. Every other pixel then reads almost the same texels, which are still in the cache
+* **Speed:** 8 samples of 4 texels each look for blockers, and up to 10 soften the edge. The first 5 of these cover the whole disk, and the rest are skipped if they agree. Antialiasing adds up frames with different noise, which hides the difference. Reading the maps takes most of the time, so pixels take turns with only 4 rotations of the samples. Every other pixel then reads almost the same texels, which are still in the cache
 * **Tried and dropped:** ending the search for blockers after 4 clear answers, which adds visible noise at sharp edges. Fewer calculations for each sample, which changed nothing. Smaller copies of the maps for wide searches, as [described here](https://assassin-plus.github.io/posts/Percentage-Closer-Soft-Shadows), would help the cache less than the rotations already do
+* **Tiles that are sure:** most pixels are either in the full light of a lamp or in its shadow, and only those near the edge of a shadow need the long search. A pass looks at each tile of 4 by 4 pixels once: 32 samples of 4 texels, each for one of its pixels, with the pattern of the full search. If nothing blocks the light, or everything does, and the 8 tiles around it saw the same, the lamp is done for all 16 pixels. All others are put in a list, and get exactly the search from before. Sorting tiles by what they need is an old idea for lighting (as in [this overview](https://www.mcvuk.com/development-news/tutorial-deferred-shading/)), and refining only soft edges is in several papers. The test for a tile is our own
+* **The search has its own pass:** the shader for lighting took 2.5 ms longer just because it contained the search, even where almost no pixel used it. It needs so many registers that the GPU works on fewer pixels at once
+* **One look for lamps in one place:** a flashlight is often a narrow bright cone and wide weak ones. The same things are in the way of all of them, so they count as one lamp with the sum of their light. Its map is the one with the finest texels at that place, and its size the average of their sizes, weighted by how much light each gives there
+* **Reading the maps:** `textureGrad` with gradients of 0 gives the same result as `textureLod` with level 0, but takes far longer on a GTX 1080. Light shafts went from 4.4 to 2.3 ms from this alone. GLSL has it for shadow maps in `GL_EXT_texture_shadow_lod`. The matrix of a map is also read once for each shadow, and not for each sample
+* **Tried and dropped:** samples for a tile that are spread evenly over the area where blockers can be. They missed thin things, and the shadow of a wire had gaps. The average difference to the old picture was tiny, so a test now looks for such gaps
 * **Many lights:** all maps are tiles of a few large images, an atlas as in [Unity](https://docs.unity3d.com/Packages/com.unity.render-pipelines.high-definition@17.1/manual/Shadows-in-HDRP) and [Flax](https://docs.flaxengine.com/manual/graphics/lighting/shadows.html). The size of a tile follows from how large the light's reach is on the screen, and all tiles shrink together if they do not fit
 * **Only what changed:** a map is kept until something in its light changes, as in [Cyberpunk 2077](https://history.siggraph.org/wp-content/uploads/2022/06/2021-Talks-Dybisz_Shadows-Optimizations-in-Cyberpunk-2077.pdf). There, still and moving things have separate maps. Here, a number is computed from the shape, place, and pose of everything in the light, and the map is drawn again when that number differs. This finds every kind of change without marking anything as still
 * **Wide suns:** the soft edge of a sun of 3 degrees can need more space than is left in any cascade. Then the one with the most space is used, with a sharper edge. Before, such places had no shadow at all
@@ -408,6 +413,7 @@ On a UHD 770, the canyon goes from 92.6 to 68.9 ms, and the statues stay at 69 m
 * **Chosen:** 20 steps along each ray at half the size, with one look at the shadow map for each light and step. Other places in every frame, which antialiasing evens out. A grid would also serve see-through surfaces, but takes memory all the time
 * **Next to lamps:** 10 places for each lamp, chosen by the angle that they are seen at from it ([Kulla and Fajardo 2012](https://doi.org/10.1111/j.1467-8659.2012.03148.x)). With even steps, few rays found the bright fog right next to a lamp, which showed as dots. With six lamps, it takes 3.4 ms instead of 3.0 on an RTX 4070 Laptop at 1920x1080
 * **Fog in front of those places:** from a formula for fog that gets thinner with height, without its clouds of dust, which even out over a distance. An array with the fog up to each of the 20 steps would include them, but reading it at places that are only known while the shader runs is slow. In `benchmarks/quick` on a GTX 1080, six lamps took 4.1 ms with the array, and take 3.4 ms with the formula. The sun alone took 1.9 ms, and takes 1.7 ms. The fog's clouds are only looked up where light of the lamp arrives, which is a small part of the places for a spot light
+* **Orderly steps:** neighbors take turns with four places between two steps, and the filter that enlarges the result adds up all four. A place of its own for each pixel took 7.4 instead of 5.7 ms outside of a house. A ray goes through the cascades of the sun in order, so it only looks for the next one when it leaves the last
 * **Limits:** beams end at 120 meters. Only lights with shadows have them, but not area lights. They are not in front of see-through surfaces
 
 ## Mirrors
@@ -544,6 +550,17 @@ Long Carry, a game with three landscapes of up to 4097 by 4097 points and 104,00
 | Rally | GeForce GTX 1080 | 10.7 to 10.6 | 8.9 to 1.4 | 0.6 to 0.7 |
 
 Long Carry needed 12.6 GB of memory before, and needs 2.9 GB now.
+
+Tiles that are sure about shadows, one look for lamps in one place, and faster reads of the maps. A house at night with the moon, mist, and a flashlight of three lights, median of 720 frames of a walk at 1920x1080 on a GeForce GTX 1080:
+
+| Pass | Before | After |
+|---|---|---|
+| Light shafts | 4.8 | 2.3 |
+| Shadow tiles | | 1.5 |
+| Lighting | 10.0 | 3.5 |
+| All passes | 32.4 | 24.9 |
+
+In its hall, these three passes took 18.7 ms with the flashlight and 11.9 ms without it, and take 7.8 and 4.9 ms now. Scenes of `benchmarks/quick` got up to 20% faster on the GTX 1080. On a UHD 770 at 1280x720, light shafts and lighting of six lamps with fog went from 17.3 to 12.6 ms, and those of moving things from 8.4 to 5.5 ms. Four area lights that are 3 to 5 meters wide went from 12.7 to 14.4 ms there: nearly every pixel is at the edge of a shadow, so looking at tiles first only costs time.
 
 Tiles and depth bins for lights, small point lights without shadows on a floor with 60 boxes at 1920x1080, lighting pass:
 

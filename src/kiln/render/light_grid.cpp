@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <numbers>
+#include <tuple>
 
 #include "kiln/render/culling.h"
 
@@ -19,6 +21,14 @@ Sphere reach_of(const RenderScene::LightSource& source) {
     // Through the tip of the cone and the edge of its base.
     const float radius = range / (2.0f * std::cos(angle));
     return {source.position + source.direction * radius, radius};
+}
+
+bool is_dark(const Light& light) {
+    return light.color * light.intensity == glm::vec3(0.0f);
+}
+
+float cone_of(const Light& light) {
+    return light.type == LightType::kSpot ? light.outer_angle : 180.0f;
 }
 
 struct Span {
@@ -60,15 +70,62 @@ uint32_t light_shell(float distance) {
     return std::min(static_cast<uint32_t>(shell), kLightShells - 1);
 }
 
+LightOrder group_lights(const std::vector<RenderScene::LightSource>& lights,
+                        const std::vector<bool>& has_shadow) {
+    std::vector<std::vector<uint32_t>> groups;
+    // Lamps that hang on the same entity are in exactly the same place.
+    std::map<std::tuple<float, float, float, bool>, size_t> known;
+    for (uint32_t i = 0; i < lights.size(); ++i) {
+        const auto& [light, position, direction, side, in_sky] = lights[i];
+        const bool lamp = light.type == LightType::kPoint || light.type == LightType::kSpot;
+        if (lamp && !is_dark(light)) {
+            const auto [found, is_new] = known.try_emplace(
+                {position.x, position.y, position.z, has_shadow[i]}, groups.size());
+            if (!is_new) {
+                groups[found->second].push_back(i);
+                continue;
+            }
+        }
+        groups.push_back({i});
+    }
+    LightOrder order;
+    for (std::vector<uint32_t>& group : groups) {
+        std::stable_sort(group.begin(), group.end(), [&](uint32_t a, uint32_t b) {
+            return cone_of(lights[a].light) < cone_of(lights[b].light);
+        });
+        order.lights.insert(order.lights.end(), group.begin(), group.end());
+        order.followers.push_back(static_cast<uint32_t>(group.size()) - 1);
+        order.followers.resize(order.lights.size(), 0);
+    }
+    return order;
+}
+
 LightGrid build_light_grid(const std::vector<RenderScene::LightSource>& lights,
-                           const glm::mat4& camera_world, glm::vec2 projection_scale,
-                           glm::uvec2 size) {
-    std::vector<Sphere> spheres;
-    spheres.reserve(lights.size());
-    for (const RenderScene::LightSource& source : lights) {
-        spheres.push_back(source.light.type == LightType::kDirectional
-                              ? Sphere{glm::vec3(0.0f), INFINITY}
-                              : reach_of(source));
+                           const LightOrder& order, const glm::mat4& camera_world,
+                           glm::vec2 projection_scale, glm::uvec2 size) {
+    constexpr Sphere kNowhere{glm::vec3(0.0f), -1.0f};
+    std::vector<Sphere> spheres(order.lights.size(), kNowhere);
+    for (size_t first = 0; first < spheres.size(); first += order.followers[first] + 1) {
+        const RenderScene::LightSource& source = lights[order.lights[first]];
+        if (is_dark(source.light)) continue;
+        if (source.light.type == LightType::kDirectional) {
+            spheres[first] = {glm::vec3(0.0f), INFINITY};
+            continue;
+        }
+        Sphere& all = spheres[first];
+        all = reach_of(source);
+        for (size_t i = first + 1; i <= first + order.followers[first]; ++i) {
+            const Sphere other = reach_of(lights[order.lights[i]]);
+            const float apart = glm::distance(all.center, other.center);
+            if (apart + other.radius <= all.radius) continue;
+            if (apart + all.radius <= other.radius) {
+                all = other;
+                continue;
+            }
+            const float radius = 0.5f * (apart + all.radius + other.radius);
+            all.center += (other.center - all.center) * ((radius - all.radius) / apart);
+            all.radius = radius;
+        }
     }
     return build_sphere_grid(spheres, camera_world, projection_scale, size);
 }
@@ -88,6 +145,7 @@ LightGrid build_sphere_grid(const std::vector<Sphere>& spheres, const glm::mat4&
         glm::uvec2 rows(0, grid.tiles.y);
         glm::uvec2 shells(0, kLightShells);
         const Sphere& sphere = spheres[i];
+        if (sphere.radius < 0.0f) continue;
         if (std::isfinite(sphere.radius)) {
             const glm::vec3 center(view * glm::vec4(sphere.center, 1.0f));
             columns = cover(project(center.x, -center.z, sphere.radius, projection_scale.x), size.x,

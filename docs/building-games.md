@@ -598,6 +598,7 @@ These settings in `project.json` trade looks for speed:
 
 * `directional` lights such as the sun reach everything. `point` lights shine in all directions, `spot` lights in a cone, and `area` lights from one side of a rectangle, which suits windows, screens, and neon tubes
 * Hundreds of small lights are fine if their `range` is short and `shadows` is false. Only the lights that reach a pixel cost time
+* Several `point` and `spot` lights with shadows in exactly the same place cost about as much as one. For a flashlight, combine a narrow, bright cone with a wide, weak one: children of the same entity without a `position` of their own
 * A light is invisible itself. Put a mesh with an `emissive` material at the same place, with `casts_shadows` set to false
 * Shadows cost far more than the light. Each light with shadows takes about 1.5 ms at 1920x1080 on a GTX 1080 where it covers the screen, also behind walls. A shorter `range` helps, and so does `"shadows": false` on lights that only fill dark corners
 * A light with `intensity` 0 costs nothing, so switch lights that way

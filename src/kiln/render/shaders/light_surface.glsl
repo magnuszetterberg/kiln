@@ -219,9 +219,11 @@ Lit light_surface(Surface surface, vec3 surface_normal, vec3 position, float vis
     const TileLookup lookup = find_lights(pixel, position);
     for (uint word = 0; word < lookup.words; ++word) {
         for (uint bits = lights_in_word(lookup, word); bits != 0; bits &= bits - 1) {
-            const Light light = lights[word * 32 + findLSB(bits)];
+            const uint index = word * 32 + findLSB(bits);
+            const Light light = lights[index];
             vec3 to_light;
-            vec3 color = incoming_light(light, position, to_light);
+            vec4 shadow;
+            vec3 color = incoming_together(index, position, to_light, shadow);
             if (color == vec3(0.0)) continue;
 #ifdef AREA_LIGHTS
             const bool area = uint(light.direction_type.w) == kArea;
@@ -238,8 +240,11 @@ Lit light_surface(Surface surface, vec3 surface_normal, vec3 position, float vis
                           dot(surface_normal, to_light) <= 0.0)) {
                 continue;
             }
+#ifdef KNOWN_VISIBILITY
+            const float visible = KNOWN_VISIBILITY(light, shadow, position);
+            if (visible == 0.0) continue;
+#else
             float visible = 1.0;
-            const vec4 shadow = light.shadow;
             if (shadow.z > 0.0) {
                 const bool directional = uint(light.direction_type.w) == kDirectional;
                 const vec3 light_position = light.position_range.xyz;
@@ -249,6 +254,7 @@ Lit light_surface(Surface surface, vec3 surface_normal, vec3 position, float vis
                     uint(shadow.z), first_error());
                 visible = light_visibility(receiver, shadow.x, pixel);
             }
+#endif
             float n_dot_l = clamp(dot(surface.normal, to_light), 1e-4, 1.0);
 #ifdef AREA_LIGHTS
             // The middle of a large light can be behind a surface that still gets light from the rest,

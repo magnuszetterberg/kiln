@@ -4,7 +4,6 @@
 #include "frame.glsl"
 #include "directions.glsl"
 #include "light.glsl"
-#include "quick_shadow.glsl"
 
 // Light that fog sends to the camera from inside beams, at half of the size. Looks at a few places
 // along every ray, and at others in the next frame. For lamps, these are chosen by the angle that they
@@ -68,15 +67,45 @@ float haze_at(vec3 position) {
     return density_at(position) * (0.45 + 1.1 * haze(position * 0.9 + drift));
 }
 
-// What fog at a place sends to the camera, for each meter and before fog in front of it takes some away.
-vec3 scattered(Light light, vec3 position, vec3 direction, float density) {
-    vec3 to_light;
-    const vec3 incoming = incoming_light(light, position, to_light);
-    if (incoming == vec3(0.0)) return vec3(0.0);
+// The view that the steps along a ray are in at the moment. Most of them stay in the same one, and
+// reading it from its buffer takes longer than reading the map. See kept_view in shadows.glsl.
+uint kept_number = ~0u;
+
+vec3 place_in_view(uint view, vec3 position) {
+    if (view != kept_number) {
+        kept_number = view;
+        kept_view = shadow_views[view];
+    }
+    const vec4 clip = kept_view.view_projection * vec4(position, 1.0);
+    const vec3 ndc = clip.xyz / clip.w;
+    return vec3(0.5 + 0.5 * ndc.x, 0.5 - 0.5 * ndc.y, max(ndc.z, 0.0));
+}
+
+float light_at(vec3 point) {
+    const float margin = 1.0 / float(textureSize(shadow_maps, 0).x);
+    const vec2 place = clamp(point.xy * kept_view.tile.z, margin, kept_view.tile.z - margin);
+    return 1.0 - read_shadow(vec4(kept_view.tile.xy + place, kept_view.tile.w, point.z));
+}
+
+// Cascade is the first one that can hold this place: a ray goes from the finest to the coarsest.
+float sun_visibility(vec4 shadow, vec3 position, inout uint cascade) {
+    for (; cascade < uint(shadow.z); ++cascade) {
+        const vec3 point = place_in_view(uint(shadow.y) + cascade, position);
+        const vec2 center = abs(point.xy * 2.0 - 1.0);
+        if (max(center.x, center.y) < 0.98) return light_at(point);
+    }
+    return 1.0;
+}
+
+float lamp_visibility(vec4 shadow, vec3 offset, vec3 position) {
+    const uint view = uint(shadow.y) + (shadow.z > 1.0 ? cube_face(offset) : 0);
+    return light_at(place_in_view(view, position));
+}
+
+float phase_toward(vec3 direction, vec3 to_light) {
     const float g = 0.55;
-    const float phase = (1.0 - g * g) /
-                        (4.0 * kPi * pow(1.0 + g * g - 2.0 * g * dot(direction, to_light), 1.5));
-    return incoming * phase * density * quick_visibility(light, position);
+    const float x = 1.0 + g * g - 2.0 * g * dot(direction, to_light);
+    return (1.0 - g * g) / (4.0 * kPi * x * sqrt(x));
 }
 
 void main() {
@@ -91,35 +120,49 @@ void main() {
     const vec3 direction = normalize(toward);
     const float away = depth > 0.0 ? length(world_position(place, depth) - eye) : 1e4;
     const float end = min(away, kFarthest);
-    const float noise = gradient_noise(vec2(pixel));
+    // Neighbors take turns with four places between two steps, and the filter that enlarges the result
+    // adds up all four. Every other pixel then reads almost the same texels, which is much faster
+    // than a place of its own for each.
+    const ivec2 turn = pixel & 1;
+    const float noise = fract((float(turn.x * 2 + (turn.x ^ turn.y)) + 0.5) * 0.25 +
+                              0.618034 * mod(frame.jitter.z, 64.0));
 
     vec3 sum = vec3(0.0);
-    float blocked = 0.0;  // by the fog so far
-    float before = 0.0;
-    for (int i = 0; i < kSteps; ++i) {
-        const float next = end * step_end((float(i) + 1.0) / float(kSteps));
-        const float length_ = next - before;
-        const vec3 position = eye + direction * (before + length_ * noise);
-        before = next;
-        const float density = haze_at(position);
-        const float here = blocked + density * length_ * noise;
-        blocked += density * length_;
-        for (uint k = 0; k < frame.light_count; ++k) {
-            const Light light = lights[k];
-            // Without shadows there are no beams, only brighter fog.
-            if (light.shadow.z == 0.0 || uint(light.direction_type.w) != kDirectional) continue;
-            sum += scattered(light, position, direction, density) * length_ * exp(-here);
-        }
-    }
     for (uint k = 0; k < frame.light_count; ++k) {
         const Light light = lights[k];
+        // Without shadows there are no beams, only brighter fog.
+        if (light.shadow.z == 0.0 || uint(light.direction_type.w) != kDirectional) continue;
+        const float phase = phase_toward(direction, -light.direction_type.xyz);
+        float blocked = 0.0;  // by the fog so far
+        float before = 0.0;
+        uint cascade = 0;
+        for (int i = 0; i < kSteps; ++i) {
+            const float next = end * step_end((float(i) + 1.0) / float(kSteps));
+            const float length_ = next - before;
+            const vec3 position = eye + direction * (before + length_ * noise);
+            before = next;
+            const float density = haze_at(position);
+            const float here = blocked + density * length_ * noise;
+            blocked += density * length_;
+            const float visible = sun_visibility(light.shadow, position, cascade);
+            if (visible == 0.0) continue;
+            sum += light.color.rgb * light_through_clouds(light, position) *
+                   (visible * phase * density * length_ * exp(-here));
+        }
+    }
+    uint others = 0;
+    for (uint k = 0; k < frame.light_count; k += 1 + others) {
+        const Light light = lights[k];
+        others = uint(light.color.w);
         const uint type = uint(light.direction_type.w);
         if (light.shadow.z == 0.0 || type == kDirectional || type == kArea) continue;
         // The part of the ray that the light reaches, from where the ray is closest to it.
         const vec3 offset = light.position_range.xyz - eye;
         const float closest = dot(offset, direction);
         const float gap2 = dot(offset, offset) - closest * closest;
-        const float reach2 = light.position_range.w * light.position_range.w - gap2;
+        float range = light.position_range.w;
+        for (uint i = k + 1; i <= k + others; ++i) range = max(range, lights[i].position_range.w);
+        const float reach2 = range * range - gap2;
         if (reach2 <= 0.0) continue;
         const float from = max(-sqrt(reach2), -closest);
         const float to = min(sqrt(reach2), end - closest);
@@ -134,9 +177,14 @@ void main() {
             const vec3 position = eye + direction * way;
             const float length_ = angle * (gap * gap + along * along) / gap;
             // Most of these places are outside of the cone of a spot light, or in a shadow.
-            const vec3 light_there = scattered(light, position, direction, 1.0);
-            if (light_there == vec3(0.0)) continue;
-            sum += light_there * haze_at(position) * length_ * exp(-fog_before(direction, way));
+            vec3 to_light;
+            vec4 shadow;
+            const vec3 incoming = incoming_together(k, position, to_light, shadow);
+            if (incoming == vec3(0.0)) continue;
+            const float visible = lamp_visibility(shadow, -to_light, position);
+            if (visible == 0.0) continue;
+            sum += incoming * (visible * phase_toward(direction, to_light) * haze_at(position) *
+                               length_ * exp(-fog_before(direction, way)));
         }
     }
     sum *= frame.fog_color_density.rgb * frame.fog_shape.w;

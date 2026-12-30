@@ -233,7 +233,7 @@ TEST_CASE_FIXTURE(Fixture, "UI blends over the scene and leaves the image opaque
 
 TEST_CASE_FIXTURE(Fixture, "timings cover every pass, and unknown targets give a suggestion") {
     renderer->render(scene);
-    CHECK(renderer->timings().size() == 24);
+    CHECK(renderer->timings().size() == 25);
     const auto image = renderer->capture("dept");
     REQUIRE_FALSE(image.ok());
     CHECK(image.error().hint == "did you mean \"depth\"?");
@@ -656,6 +656,103 @@ TEST_CASE("a shadow map is only drawn again when it would change") {
 }
 
 // Lamps in a row, each above its own cube on a long floor.
+namespace {
+
+// How much the picture of all lights differs from the sum of what each of them does alone, as a
+// share of the brightest pixel. On average, and at the worst pixel.
+std::pair<float, float> difference_to_sum(Fixture& test) {
+    const std::vector<kiln::RenderScene::LightSource> all = test.scene.lights;
+    const kiln::FloatImage together = test.still("hdr");
+    std::vector<float> sum(size_t{kSize} * kSize);
+    for (const kiln::RenderScene::LightSource& light : all) {
+        test.scene.lights = {light};
+        const kiln::FloatImage alone = test.still("hdr");
+        for (size_t i = 0; i < sum.size(); ++i) {
+            sum[i] +=
+                alone.at(static_cast<uint32_t>(i % kSize), static_cast<uint32_t>(i / kSize), 0);
+        }
+    }
+    test.scene.lights = all;
+    float total = 0.0f;
+    float worst = 0.0f;
+    for (size_t i = 0; i < sum.size(); ++i) {
+        const float off = std::abs(sum[i] - together.at(static_cast<uint32_t>(i % kSize),
+                                                        static_cast<uint32_t>(i / kSize), 0));
+        total += off;
+        worst = std::max(worst, off);
+    }
+    const float brightest = *std::max_element(sum.begin(), sum.end());
+    return {total / static_cast<float>(sum.size()) / brightest, worst / brightest};
+}
+
+}  // namespace
+
+// Their shadows are only looked up once for all of them.
+TEST_CASE_FIXTURE(Fixture, "lamps in the same place give as much light together as alone") {
+    add_shadow_scene(scene);
+    for (const float angle : {15.0f, 35.0f, 80.0f}) {
+        scene.lights.push_back(shadow_light(kiln::LightType::kSpot));
+        scene.lights.back().light.outer_angle = angle;
+        scene.lights.back().light.inner_angle = 0.5f * angle;
+        scene.lights.back().light.radius = 0.1f;
+    }
+    scene.lights.push_back(shadow_light(kiln::LightType::kPoint));
+    scene.lights.back().light.radius = 0.1f;
+    scene.lights.back().light.range = 4.0f;
+    const auto [average, worst] = difference_to_sum(*this);
+    CHECK(average < 0.002f);
+    CHECK(worst < 0.04f);
+}
+
+// More than fit into one layer of what soft edges are kept in.
+TEST_CASE_FIXTURE(Fixture, "many lamps with soft shadows in the same place on a wall add up") {
+    add_shadow_scene(scene);
+    for (int i = 0; i < 7; ++i) {
+        scene.lights.push_back(shadow_light(kiln::LightType::kPoint));
+        scene.lights.back().light.radius = 0.3f;
+        scene.lights.back().position.y += 0.02f * static_cast<float>(i);
+    }
+    const auto [average, worst] = difference_to_sum(*this);
+    CHECK(average < 0.002f);
+    CHECK(worst < 0.03f);
+}
+
+// Whether a place is near the edge of a shadow is found out for several pixels at once, with few
+// samples. They must not miss something thin.
+TEST_CASE_FIXTURE(Fixture, "the shadow of a wire has no gaps") {
+    constexpr uint32_t kWide = 512;
+    renderer = std::move(kiln::Renderer::create(*device, kWide, kWide).value());
+    const glm::mat4 one(1.0f);
+    // It leans, so that it crosses tiles in all ways.
+    const glm::mat4 lean = glm::rotate(one, 0.2f, glm::vec3(0, 0, 1));
+    for (const float away : {0.1f, 0.5f}) {
+        CAPTURE(away);
+        scene.instances = {
+            {glm::scale(glm::translate(one, glm::vec3(0, 0, -1)), glm::vec3(10, 10, 0.1f)), kCube,
+             0},
+            {glm::scale(glm::translate(one, glm::vec3(0, 0, -0.95f + away)) * lean,
+                        glm::vec3(0.012f, 8, 0.012f)),
+             kCube, 0}};
+        scene.lights = {shadow_light(kiln::LightType::kPoint)};
+        scene.lights[0].light.radius = 0.03f;
+        const kiln::FloatImage shadowed = draw("hdr");
+        scene.lights[0].light.shadows = false;
+        const kiln::FloatImage open = draw("hdr");
+        float lightest = 0.0f;
+        for (uint32_t y = kWide / 4; y < kWide * 3 / 4; ++y) {
+            // The wire itself is dark too, so only what is left of it counts.
+            float darkest = 1.0f;
+            const float middle =
+                0.5f * kWide + (static_cast<float>(y) - 0.5f * kWide) * std::tan(0.2f);
+            for (uint32_t x = 0; x < static_cast<uint32_t>(middle) - 4; ++x) {
+                darkest = std::min(darkest, shadowed.at(x, y, 0) / open.at(x, y, 0));
+            }
+            lightest = std::max(lightest, darkest);
+        }
+        CHECK(lightest < (away < 0.2f ? 0.5f : 0.85f));
+    }
+}
+
 TEST_CASE_FIXTURE(Fixture, "a hundred lights cast shadows, also after something moves") {
     scene.camera_world = glm::lookAt(glm::vec3(0, 30, 0.1f), glm::vec3(0), glm::vec3(0, 1, 0));
     scene.camera_world = glm::inverse(scene.camera_world);
