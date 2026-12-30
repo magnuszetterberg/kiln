@@ -394,6 +394,7 @@ A material can use `.png`, `.jpg`, `.tga`, and `.bmp` files:
 * Images inside `.glb` files load by themselves
 * Kiln compresses images from 128 by 128 pixels up when it first loads them, so keep them as `.png` or `.jpg` files. That can make the first start slower than later ones. The results are in `~/.cache/kiln` on Linux, in `~/Library/Caches/kiln` on macOS, and in `%LOCALAPPDATA%\kiln` on Windows. You can delete them at any time. Above 4 GB, Kiln removes those that no game has used for the longest time, but never what the running game uses
 * The same goes for meshes with more than 5000 triangles, and the simpler versions that Kiln makes of them. They take up to 16 GB
+* Use as many triangles as a mesh needs up close. Kiln draws it with fewer the farther away it is, and moves its vertices so that nobody sees the change. Large meshes have more detail where the camera is than at their other end. Glass that bends light always has all triangles
 * Meshes may need more memory than the graphics card has. If all of them take more than 512 MB, Kiln only loads as much detail of each as the camera can see. That works best with many separate meshes: one that covers the whole scene is always near. Meshes with `copies` are always loaded whole
 
 ## Shaders of your own

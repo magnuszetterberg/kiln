@@ -20,9 +20,11 @@ struct ShadowView {
     // x: width of a texel, in meters for directional lights, or per meter of distance for others.
     // y: depth range in meters for directional lights, or the near plane for others.
     // z: the far plane, for point and spot lights.
+    // w: how large the errors of meshes may be for each meter from the eye.
     glm::vec4 scale;
     // Where the map is: x and y of its corner, and its size, as shares of a layer. w: the layer.
     glm::vec4 tile{0.0f, 0.0f, 1.0f, 0.0f};
+    glm::vec4 eye{0.0f};  // see CullView. w: eye_error
 };
 
 struct ShadowPlan {

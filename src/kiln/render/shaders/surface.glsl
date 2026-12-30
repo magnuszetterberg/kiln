@@ -6,6 +6,11 @@ layout(location = 1) flat in uint in_material;
 layout(location = 2) in vec4 in_tangent;
 layout(location = 3) in vec2 in_uv;
 layout(location = 4) flat in float in_side;
+// 1 if decals leave the mesh out, plus 2 times the number of its first error, see roughness.glsl.
+// The side is 1 more than that, and negative if the mesh is mirrored. It is 0 if it is scaled flat.
+uint about_mesh() {
+    return max(uint(abs(in_side)), 1u) - 1u;
+}
 
 #ifdef CUSTOM_SURFACE
 #include "custom_surface.glsl"

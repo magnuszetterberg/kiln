@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <glm/gtc/packing.hpp>
 #include <iterator>
 #include <unordered_set>
 #include <utility>
@@ -27,7 +28,7 @@ constexpr uint64_t kAtOnce = 256 * kMegabyte;
 constexpr uint64_t kMoved = 32 * kMegabyte;
 // How much simpler everything gets in one step if there is not enough room.
 constexpr float kSimpler = 1.25f;
-constexpr uint64_t kVertex = sizeof(Vertex);
+constexpr uint64_t kVertex = sizeof(PackedVertex);
 constexpr uint64_t kIndex = sizeof(uint32_t);
 constexpr uint64_t kMoveNumbers = sizeof(ShapeMove) / sizeof(uint32_t);
 
@@ -65,7 +66,36 @@ std::vector<BoneBounds> bone_bounds(const Geometry& mesh) {
     return bones;
 }
 
+// Folds a direction onto a square. See vertices.glsl.
+glm::vec2 fold(glm::vec3 direction) {
+    const glm::vec3 size = glm::abs(direction);
+    const float sum = size.x + size.y + size.z;
+    // Also if one is not a number.
+    if (!(sum > 0.0f)) return {0.0f, 0.0f};
+    const glm::vec3 n = direction / sum;
+    if (n.z >= 0.0f) return {n.x, n.y};
+    return {(1.0f - std::abs(n.y)) * (n.x >= 0.0f ? 1.0f : -1.0f),
+            (1.0f - std::abs(n.x)) * (n.y >= 0.0f ? 1.0f : -1.0f)};
+}
+
 }  // namespace
+
+PackedVertex pack_vertex(const Vertex& vertex, uint32_t number, const Slide* slide) {
+    PackedVertex packed;
+    packed.position = vertex.position;
+    packed.normal = glm::packSnorm2x16(fold(vertex.normal));
+    packed.uv = {vertex.u, vertex.v};
+    if (vertex.tangent.w != 0.0f) {
+        const glm::uvec2 place(glm::round((fold(glm::vec3(vertex.tangent)) + 1.0f) * 1023.0f));
+        packed.tangent =
+            place.x | place.y << 11 | (vertex.tangent.w > 0.0f ? 1u << 22 : 0u) | 1u << 23;
+    }
+    if (slide != nullptr && slide->target != number) {
+        packed.tangent |= slide->code << 24;
+        packed.slide = static_cast<int32_t>(slide->target - number);
+    }
+    return packed;
+}
 
 std::optional<MeshStore::Block> MeshStore::Pool::take(uint64_t count) {
     if (count == 0) return Block{};
@@ -312,6 +342,7 @@ uint64_t MeshStore::send_some(uint64_t most, const Send& send) {
     const uint64_t all_bytes = vertex_bytes + next.indices.count * kIndex;
     const uint64_t before = next.sent;
     send([&](nvrhi::ICommandList* list) {
+        std::vector<PackedVertex> packed;
         // Those of levels come first.
         while (next.sent < vertex_bytes && next.sent - before < most) {
             const uint64_t first = next.sent / kVertex;
@@ -322,7 +353,18 @@ uint64_t MeshStore::send_some(uint64_t most, const Send& send) {
                 std::min<uint64_t>(from.size() - place, next.vertices.count - first);
             const uint64_t count =
                 std::min(end, std::max<uint64_t>((most - (next.sent - before)) / kVertex, 1));
-            list->writeBuffer(vertices_.buffer, &from[place], count * kVertex,
+            packed.resize(count);
+            constexpr uint64_t kTogether = 8192;
+            parallel_for((count + kTogether - 1) / kTogether, [&](size_t part) {
+                const uint64_t last = std::min(count, (part + 1) * kTogether);
+                for (uint64_t i = part * kTogether; i < last; ++i) {
+                    const uint64_t number = place + i;
+                    const bool has_slide = !of_levels && !mesh.slides.empty();
+                    packed[i] = pack_vertex(from[number], static_cast<uint32_t>(number),
+                                            has_slide ? &mesh.slides[number] : nullptr);
+                }
+            });
+            list->writeBuffer(vertices_.buffer, packed.data(), count * kVertex,
                               (next.vertices.first + first) * kVertex);
             next.sent += count * kVertex;
         }
@@ -429,6 +471,8 @@ MeshRange MeshStore::range_of(const Entry& entry) const {
     if (entry.skin.count > 0) range.first_skin = static_cast<uint32_t>(entry.skin.first);
     if (entry.shapes.count > 0) range.first_shape = static_cast<uint32_t>(entry.shapes.first);
     if (!entry.is_there) return range;
+    range.slides = !entry.mesh->slides.empty();
+    if (!entry.mesh->regions.empty()) range.geometry = entry.mesh.get();
     range.levels.resize(entry.levels.size() - entry.best);
     uint32_t next = static_cast<uint32_t>(entry.indices.first);
     for (uint32_t level = level_count(entry); level > entry.best; --level) {
@@ -442,24 +486,45 @@ MeshRange MeshStore::range_of(const Entry& entry) const {
     return range;
 }
 
-std::span<const Bounds> MeshStore::parts(size_t mesh, size_t level) {
+std::span<const MeshPart> MeshStore::parts(size_t mesh, size_t level) {
     Entry& entry = entries_[shown_[mesh]];
     entry.parts.resize(entry.levels.size() + 1);
     level += entry.best;
-    std::vector<Bounds>& parts = entry.parts[level];
+    std::vector<MeshPart>& parts = entry.parts[level];
     if (!parts.empty()) return parts;
     const Geometry& geometry = *entry.mesh;
     const std::vector<uint32_t>& indices = indices_at(geometry, static_cast<uint32_t>(level));
     const size_t own = geometry.vertices.size();
-    for (size_t first = 0; first < indices.size(); first += kMeshPart) {
-        Bounds& box = parts.emplace_back(Bounds{glm::vec3(INFINITY), glm::vec3(-INFINITY)});
-        for (size_t i = first; i < std::min(first + kMeshPart, indices.size()); ++i) {
+    const auto add = [&](uint32_t first, uint32_t count) {
+        MeshPart& part =
+            parts.emplace_back(MeshPart{{glm::vec3(INFINITY), glm::vec3(-INFINITY)}, first, count});
+        for (uint32_t i = first; i < first + count; ++i) {
             const uint32_t index = indices[i];
             const glm::vec3 place = index < own ? geometry.vertices[index].position
                                                 : geometry.level_vertices[index - own].position;
-            box.low = glm::min(box.low, place);
-            box.high = glm::max(box.high, place);
+            part.bounds.low = glm::min(part.bounds.low, place);
+            part.bounds.high = glm::max(part.bounds.high, place);
         }
+    };
+    const uint32_t all = static_cast<uint32_t>(indices.size());
+    if (geometry.regions.empty()) {
+        for (uint32_t i = 0; i < all; i += kMeshPart) add(i, std::min(kMeshPart, all - i));
+        return parts;
+    }
+    for (uint32_t number = 0; number < geometry.regions.size();) {
+        const uint32_t end = geometry.regions[number].end;
+        const Geometry::RegionLevel& region =
+            geometry.region_levels[number * (geometry.levels.size() + 1) + level];
+        const bool is_leaf = end == number + 1;
+        // Halves of a little more would often be far too small.
+        if (!is_leaf && region.count > kMeshPart * 3 / 2) {
+            ++number;
+            continue;
+        }
+        if (region.count > 0) {
+            parts.push_back({{region.low, region.high}, region.first, region.count});
+        }
+        number = end;
     }
     return parts;
 }

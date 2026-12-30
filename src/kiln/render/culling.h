@@ -57,6 +57,14 @@ struct MeshLevel {
     uint32_t first_index;
     float error;  // how far it is from the whole mesh, before scaling
 };
+// The code of the error of the first of these, see slide_code(), or 0 without any.
+uint32_t first_error_code(std::span<const MeshLevel> levels);
+// Some triangles of a level that are close to each other.
+struct MeshPart {
+    Bounds bounds;
+    uint32_t first = 0;  // of its indices, counted from the first of the level
+    uint32_t count = 0;
+};
 // How many levels simpler than the whole mesh something may be when this error does not show.
 size_t level_for(std::span<const MeshLevel> levels, float allowed);
 

@@ -85,19 +85,25 @@ uint64_t SurroundingDraws::add(glm::vec3 place, const std::vector<Seen>& around,
         }
         InParts& all = in_parts_[{index, level, entry.index}];
         if (all.boxes.empty()) {
-            for (const Bounds& box : surface.parts(level)) {
+            all.parts = surface.parts(level);
+            for (const MeshPart& part : all.parts) {
                 const glm::mat4& world = instances_.instances()[entry.index].world;
-                all.boxes.push_back(extent_of(box, world, surface.reach).bounds);
+                all.boxes.push_back(extent_of(part.bounds, world, surface.reach).bounds);
             }
             all.seen.resize(all.boxes.size());
         }
         for (size_t i = 0; i < all.boxes.size(); ++i) {
             const Bounds box{all.boxes[i].low - place, all.boxes[i].high - place};
-            see(all.seen[i], faces & faces_that_see(box),
-                std::min(kMeshPart, count - static_cast<uint32_t>(i) * kMeshPart));
+            see(all.seen[i], faces & faces_that_see(box), all.parts[i].count);
         }
     };
-    for (const Seen& one : around) add_one(one.surface, one.entry, one.sphere, one.scale);
+    for (const Seen& one : around) {
+        // Nearly all are too small, so this has to be fast.
+        const glm::vec3 offset = one.sphere.center - place;
+        const float least = limits_.smallest * limits_.smallest * glm::dot(offset, offset);
+        if (one.sphere.radius * one.sphere.radius < least) continue;
+        add_one(one.surface, one.entry, one.sphere, one.scale);
+    }
     return vertices;
 }
 
@@ -128,11 +134,12 @@ void SurroundingDraws::write(std::vector<Draw>& draws, std::vector<uint32_t>& vi
             draw.indexCount = surface.levels[key[1] - 1].index_count;
             draw.startIndexLocation = surface.levels[key[1] - 1].first_index;
         }
-        const uint32_t end = draw.startIndexLocation + draw.indexCount;
-        for (const std::vector<glm::uvec3>& seen : all.seen) {
-            draw.indexCount = std::min(kMeshPart, end - draw.startIndexLocation);
-            if (!seen.empty()) add_draw(draw, seen);
-            draw.startIndexLocation += draw.indexCount;
+        const uint32_t start = draw.startIndexLocation;
+        for (size_t i = 0; i < all.parts.size(); ++i) {
+            if (all.seen[i].empty()) continue;
+            draw.startIndexLocation = start + all.parts[i].first;
+            draw.indexCount = all.parts[i].count;
+            add_draw(draw, all.seen[i]);
         }
     }
 }

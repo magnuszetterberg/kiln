@@ -34,6 +34,7 @@
 #include "kiln/render/mirror.h"
 #include "kiln/render/post_effects.h"
 #include "kiln/render/probes.h"
+#include "kiln/render/regions.h"
 #include "kiln/render/shaders.h"
 #include "kiln/render/shadow_atlas.h"
 #include "kiln/render/shadows.h"
@@ -76,6 +77,7 @@ struct FrameConstants {
     glm::vec4 mirror;
     glm::vec4 seen;
     glm::vec4 compare_line;
+    glm::vec4 levels;
 };
 struct DeformJob {
     uint32_t source;
@@ -320,6 +322,20 @@ Result<Image> in_meters(Result<Image> depth, const std::function<float(float)>& 
         std::memcpy(&pixels[offset], &value, sizeof(value));
     }
     return depth;
+}
+
+// Leaves only the roughness in the last channel, see roughness.glsl.
+Result<Image> without_first_errors(Result<Image> normal) {
+    if (!normal.ok()) return normal;
+    std::vector<std::byte>& pixels = normal.value().pixels;
+    constexpr size_t kPixel = 4 * sizeof(int16_t);
+    for (size_t offset = kPixel - sizeof(int16_t); offset < pixels.size(); offset += kPixel) {
+        int16_t value = 0;
+        std::memcpy(&value, &pixels[offset], sizeof(value));
+        value = static_cast<int16_t>(static_cast<float>(value & 2047) / 2047.0f * 32767.0f);
+        std::memcpy(&pixels[offset], &value, sizeof(value));
+    }
+    return normal;
 }
 
 // The nearest one that the camera can see, or -1.
@@ -1577,6 +1593,11 @@ FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
         frame.compare_line = glm::vec4(compare.line_color, 0.5f * compare.line);
     }
     frame.camera_position = scene.camera_world[3];
+    if (!scene.draws_all) {
+        frame.levels.x = options.level_error * 2.0f *
+                         std::tan(glm::radians(scene.camera.fov) * 0.5f) /
+                         static_cast<float>(height);
+    }
     frame.environment = glm::vec4(scene.environment, 0.0f);
     frame.light_count = static_cast<uint32_t>(scene.lights.size());
     frame.exposure = std::exp2(camera.exposure + auto_exposure.value_or(0.0f));
@@ -1714,6 +1735,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     const float pixels_at_one_meter =
         0.5f * static_cast<float>(height) / std::tan(glm::radians(scene.camera.fov) * 0.5f);
     const float allowed_error = scene.draws_all ? 0.0f : options.level_error;
+    const float error_per_meter = allowed_error / pixels_at_one_meter;
     // Glass that bends light enlarges every dent.
     const auto levels_of = [&](uint32_t mesh, uint32_t material) {
         return bends_light(scene.materials[material]) ? std::span<const MeshLevel>()
@@ -1731,6 +1753,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         field.see_through = kind(entry.material, entry.world).layer == kSeeThrough;
         const std::span<const MeshLevel> levels = levels_of(entry.mesh, entry.material);
         field.levels.assign(levels.begin(), levels.end());
+        field.slides = ranges[entry.mesh].slides;
         field.reach = scene.materials[entry.material].reach;
         field.least = entry.min_distance;
         field.most = entry.max_distance;
@@ -1776,6 +1799,8 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
 
     // How many levels simpler than the whole mesh an instance is drawn for the camera.
     std::vector<uint8_t> levels;
+    // For each instance, kSlides if its vertices slide from one level to the next, or 0.
+    std::vector<uint32_t> slides;
     // The same for any place that something is seen from. A shadow has the level of its surface, or
     // a simpler one, so that they fit together. If there is no room for the right levels, shadows
     // must not ask for them: they would change whenever a better one comes or goes.
@@ -1874,12 +1899,17 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                                                                       meshes.bones(instance.mesh))
                                                     : mesh.bounds;
         const Extent extent = extent_of(bounds, instance.world, material.reach);
-        const uint32_t index =
-            known.add({instance.world, world_before(instance.id, instance.world),
-                       glm::uvec4(instance.material, to_previous, instance.decals ? 0 : 1, 0)},
-                      extent.sphere, extent.scale);
         // Glass that bends light enlarges every dent.
-        levels.push_back(bends_light(material) ? uint8_t{0} : level_of(mesh.levels, index));
+        const bool stays = bends_light(material) || scene.draws_all;
+        const bool is_whole = stays || !mesh.slides;
+        const uint32_t index = known.add(
+            {instance.world, world_before(instance.id, instance.world),
+             glm::uvec4(
+                 instance.material, to_previous,
+                 (instance.decals ? 0u : 1u) + (stays ? 0 : 2 * first_error_code(mesh.levels)), 0)},
+            extent.sphere, extent.scale);
+        levels.push_back(stays ? uint8_t{0} : level_of(mesh.levels, index));
+        slides.push_back(is_whole ? 0 : kSlides);
         group.reach = std::max(group.reach, material.reach);
         group.distance = std::min(group.distance, glm::distance(extent.sphere.center, eye_place));
         group.around.low = glm::min(group.around.low, extent.sphere.center - extent.sphere.radius);
@@ -1942,6 +1972,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                 own[i].error = terrain.patch(place).errors[i + 1] / share;
             }
             levels.push_back(level_of(own, index));
+            slides.push_back(0);
             Group group{draw_of(mesh, index, 1),
                         kind(ground.material, ground.world),
                         material_shaders[ground.material],
@@ -2078,9 +2109,37 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         }
         return draw;
     };
-    // Adds draws for what is in by_level, and returns how many.
+    // Draws of single regions, and what they draw.
+    std::vector<std::pair<nvrhi::DrawIndexedIndirectArguments, CopyStore::Entry>> region_draws;
+    std::vector<ShownRegion> regions;
+    const auto draw_region = [](const Group& group, const ShownRegion& region) {
+        nvrhi::DrawIndexedIndirectArguments draw = group.draw;
+        draw.indexCount = region.index_count;
+        draw.startIndexLocation = region.first_index;
+        draw.instanceCount = 1;
+        return draw;
+    };
+    // Whether the regions of an instance have different levels, which are in regions then.
+    // Level is that of the whole instance.
+    const auto has_regions = [&](const Group& group, uint32_t instance, size_t level,
+                                 const RegionView& from) {
+        if (!group.range || slides[instance] == 0) return false;
+        const MeshRange& mesh = ranges[*group.range];
+        if (mesh.geometry == nullptr) return false;
+        const uint32_t count = level == 0 ? mesh.index_count : mesh.levels[level - 1].index_count;
+        if (count <= kFewIndices) return false;
+        return find_regions(mesh, known.instances()[instance].world, group.reach, from, regions);
+    };
+    // Adds draws for what is in by_level and region_draws, and returns how many.
     const auto add_levels_of = [&](const Group& group) {
         uint32_t added = 0;
+        for (auto& [draw, entry] : region_draws) {
+            draw.startInstanceLocation = static_cast<uint32_t>(visible_entries.size() / 2);
+            visible_entries.insert(visible_entries.end(), {entry.index, entry.field});
+            arguments.push_back(draw);
+            ++added;
+        }
+        region_draws.clear();
         for (size_t level = 0; level <= group.levels.size(); ++level) {
             if (by_level[level].empty()) continue;
             nvrhi::DrawIndexedIndirectArguments draw = draw_level(group, level);
@@ -2107,12 +2166,17 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                     if (reaches != nullptr && !(*reaches)(copy.sphere, copy.sphere.radius)) {
                         continue;
                     }
-                    by_level[copy.level].push_back(copy.entry);
+                    CopyStore::Entry entry = copy.entry;
+                    if (!group.levels.empty()) entry.index |= kSlides;
+                    by_level[copy.level].push_back(entry);
                     if (look != nullptr) {
                         // The field also has the size, which can depend on the camera.
                         look->detail = mix_hash(mix_hash(look->detail, copy.id), copy.entry.field);
                         look->detail = mix_hash(look->detail, copy.level);
                     }
+                }
+                if (look != nullptr && part.varies_with_eye) {
+                    look->detail = hash_bytes(look->detail, &view.eye, sizeof(view.eye));
                 }
             }
         } else {
@@ -2126,7 +2190,50 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                                           ? level_from(group.levels, i, view.eye, view.eye_error,
                                                        meshes.error_scale())
                                           : levels[i];
-                by_level[level].push_back({i, 0});
+                const float scale = view.is_shadow ? meshes.error_scale() : 1.0f;
+                const RegionView from{view, error_per_meter * scale, [&](const Sphere& part) {
+                                          return reaches == nullptr ||
+                                                 (*reaches)(part, part.radius);
+                                      }};
+                if (has_regions(group, i, level, from)) {
+                    if (look != nullptr) look->things = mix_hash(look->things, looks[i]);
+                    for (size_t at = 0; at < regions.size(); ++at) {
+                        const ShownRegion& region = regions[at];
+                        if (look != nullptr) {
+                            look->detail = mix_hash(look->detail, region.first_index);
+                            look->detail = mix_hash(look->detail, group.missing + region.level);
+                        }
+                        // Neighbors are often next to each other in the buffer.
+                        if (at > 0) {
+                            const ShownRegion& last = regions[at - 1];
+                            if (last.level == region.level && last.slides == region.slides &&
+                                last.first_index + last.index_count == region.first_index) {
+                                region_draws.back().first.indexCount += region.index_count;
+                                continue;
+                            }
+                        }
+                        region_draws.push_back(
+                            {draw_region(group, region), {i | (region.slides ? kSlides : 0), 0}});
+                    }
+                    // Its vertices slide with every step of the eye.
+                    if (look != nullptr) {
+                        look->detail = hash_bytes(look->detail, &view.eye, sizeof(view.eye));
+                    }
+                    continue;
+                }
+                // A shadow slides with its surface, or it would fall on it. Shadow maps are kept
+                // as long as nothing changes, so it matters whether any vertex is on its way.
+                uint32_t is_sliding = slides[i];
+                if (view.is_shadow && is_sliding != 0) {
+                    const float farthest =
+                        glm::distance(sphere.center, view.eye) + view.eye_error + sphere.radius;
+                    const float allowed = from.per_meter * farthest / known.scales()[i];
+                    if (level_for(group.levels, allowed / kSlideStart) == level) is_sliding = 0;
+                }
+                by_level[level].push_back({i | is_sliding, 0});
+                if (look != nullptr && is_sliding != 0) {
+                    look->detail = hash_bytes(look->detail, &view.eye, sizeof(view.eye));
+                }
                 if (look != nullptr) {
                     look->things = mix_hash(look->things, looks[i]);
                     look->detail = mix_hash(look->detail, group.missing + level);
@@ -2191,17 +2298,36 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         const uint32_t first_draw = static_cast<uint32_t>(arguments.size());
         if (!group.field) {
             by_level.assign(std::max(by_level.size(), group.levels.size() + 1), {});
+            std::vector<std::pair<uint32_t, ShownRegion>> near_regions;
             const uint32_t first = group.draw.startInstanceLocation;
             for (uint32_t i = first; i < first + group.draw.instanceCount; ++i) {
-                if (can_see(eye, known.spheres()[i])) by_level[levels[i]].push_back({i, 0});
+                if (!can_see(eye, known.spheres()[i])) continue;
+                if (!has_regions(group, i, levels[i], {eye, error_per_meter, {}})) {
+                    by_level[levels[i]].push_back({i | slides[i], 0});
+                    continue;
+                }
+                for (const ShownRegion& region : regions) near_regions.emplace_back(i, region);
+            }
+            // The GPU skips what is behind something that it has already drawn.
+            std::sort(near_regions.begin(), near_regions.end(), [](const auto& a, const auto& b) {
+                return std::tuple(a.second.distance, a.first, a.second.first_index) <
+                       std::tuple(b.second.distance, b.first, b.second.first_index);
+            });
+            const uint32_t is_see_through = group.kind.index() >= see_through ? 1u : 0u;
+            for (const auto& [i, region] : near_regions) {
+                candidates.push_back({glm::vec4(region.sphere.center, region.sphere.radius),
+                                      i | (region.slides ? kSlides : 0),
+                                      static_cast<uint32_t>(arguments.size()), is_see_through});
+                nvrhi::DrawIndexedIndirectArguments draw = draw_region(group, region);
+                draw.startInstanceLocation = gpu_places++;
+                arguments.push_back(draw);
             }
             for (size_t level = 0; level <= group.levels.size(); ++level) {
                 if (by_level[level].empty()) continue;
                 for (const CopyStore::Entry entry : by_level[level]) {
-                    const Sphere& sphere = known.spheres()[entry.index];
+                    const Sphere& sphere = known.spheres()[entry.index & ~kSlides];
                     candidates.push_back({glm::vec4(sphere.center, sphere.radius), entry.index,
-                                          static_cast<uint32_t>(arguments.size()),
-                                          group.kind.index() >= see_through ? 1u : 0u});
+                                          static_cast<uint32_t>(arguments.size()), is_see_through});
                 }
                 nvrhi::DrawIndexedIndirectArguments draw = draw_level(group, level);
                 draw.startInstanceLocation = gpu_places;
@@ -2536,6 +2662,8 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         for (size_t view = static_cast<size_t>(views.first); view < static_cast<size_t>(end);
              ++view) {
             const CullView seen = shadow_cull_view(shadows.views[view], eye_place, source.position);
+            shadows.views[view].eye = glm::vec4(seen.eye, seen.eye_error);
+            shadows.views[view].scale.w = error_per_meter * meshes.error_scale();
             const uint64_t nearby_view = hash_bytes(nearby.all, &seen.eye, sizeof(seen.eye));
             if (shadow_atlas->same_nearby(view, nearby_view)) continue;
             const int most = shadow_atlas->waited(view) < kPatience ? 1 : kMostDetails;
@@ -3329,7 +3457,7 @@ Result<Image> Renderer::capture(const std::string& target) {
     if (target == "albedo") return r.gpu.read_texture(r.albedo);
     if (target == "occlusion") return r.gpu.read_texture(r.occlusion);
     if (target == "velocity") return r.gpu.read_texture(r.velocity);
-    if (target == "normal") return r.gpu.read_texture(r.normal);
+    if (target == "normal") return without_first_errors(r.gpu.read_texture(r.normal));
     if (target == "depth") {
         return in_meters(r.gpu.read_texture(r.depth), [&](float depth) {
             return perspective_distance(depth, r.camera.near_plane, r.camera.far_plane);

@@ -42,7 +42,7 @@ std::shared_ptr<const kiln::Geometry> make_hills(uint32_t size, float seed) {
 uint64_t bytes_of(const kiln::Geometry& mesh) {
     uint64_t indices = mesh.indices.size();
     for (const kiln::Geometry::Level& level : mesh.levels) indices += level.indices.size();
-    return (mesh.vertices.size() + mesh.level_vertices.size()) * sizeof(kiln::Vertex) +
+    return (mesh.vertices.size() + mesh.level_vertices.size()) * sizeof(kiln::PackedVertex) +
            indices * sizeof(uint32_t);
 }
 
@@ -106,7 +106,7 @@ struct Fixture {
 
     // Compares every level that is there with the one on the CPU.
     void check(const kiln::MeshStore& store) {
-        const auto vertices = read<kiln::Vertex>(store.vertices());
+        const auto vertices = read<kiln::PackedVertex>(store.vertices());
         const auto indices = read<uint32_t>(store.indices());
         const size_t builtin = store.ranges().size() - meshes.size();
         for (size_t i = 0; i < meshes.size(); ++i) {
@@ -215,7 +215,7 @@ TEST_CASE_FIXTURE(Fixture, "with little memory, all meshes are there, but simple
         }
         update(store, sizes, hurry, round > 30 ? 1000 : 0);
         uint64_t used = store.vertices()->getDesc().byteSize + store.indices()->getDesc().byteSize;
-        used -= round > 30 ? 1500 * sizeof(kiln::Vertex) : 0;
+        used -= round > 30 ? 1500 * sizeof(kiln::PackedVertex) : 0;
         CHECK(used <= limit);
         if (round % 6 == 0) check(store);
     }

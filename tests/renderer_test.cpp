@@ -12,6 +12,7 @@
 #include <numeric>
 #include <optional>
 #include <random>
+#include <set>
 #include <string>
 
 #include "kiln/assets/levels.h"
@@ -2684,6 +2685,176 @@ TEST_CASE_FIXTURE(Fixture, "far things have fewer triangles, and look the same")
     }
 }
 
+// A closed room with bumpy walls, seen from the inside. Has a million triangles or so.
+kiln::Geometry make_cave(uint32_t around, float roughness = 0.3f) {
+    kiln::Geometry cave;
+    const uint32_t rings = around / 2;
+    for (uint32_t ring = 0; ring <= rings; ++ring) {
+        const float tilt = static_cast<float>(ring) / static_cast<float>(rings) * 3.14159265f;
+        for (uint32_t i = 0; i < around; ++i) {
+            const float turn = static_cast<float>(i) / static_cast<float>(around) * 6.2831853f;
+            const glm::vec3 out(std::sin(tilt) * std::cos(turn), std::cos(tilt),
+                                std::sin(tilt) * std::sin(turn));
+            const float bumps = std::sin(out.x * 31) * std::sin(out.y * 27) * std::sin(out.z * 29);
+            kiln::Vertex vertex{};
+            vertex.position = out * (10.0f + roughness * bumps);
+            vertex.normal = -out;
+            cave.vertices.push_back(vertex);
+            if (ring == rings) continue;
+            const uint32_t at = ring * around + i;
+            const uint32_t right = i + 1 == around ? at + 1 - around : at + 1;
+            cave.indices.insert(cave.indices.end(),
+                                {at, at + around, right, right, at + around, right + around});
+        }
+    }
+    return cave;
+}
+
+TEST_CASE_FIXTURE(Fixture, "a large mesh has no holes where simple and fine regions meet") {
+    kiln::Geometry cave = make_cave(600);
+    const uint64_t whole = cave.indices.size() / 3;
+    kiln::add_levels(cave);
+    REQUIRE(!cave.regions.empty());
+    scene.meshes.push_back(std::make_shared<const kiln::Geometry>(std::move(cave)));
+    const uint32_t mesh = static_cast<uint32_t>(kiln::builtin_meshes().size());
+    scene.instances = {{glm::mat4(1.0f), mesh, 0}};
+    std::mt19937 random(5);
+    std::uniform_real_distribution<float> any(-1.0f, 1.0f);
+    uint32_t least = UINT32_MAX;
+    for (int i = 0; i < 40; ++i) {
+        CAPTURE(i);
+        // Close to a wall, so that many levels are in the picture at once.
+        const glm::vec3 out = glm::normalize(glm::vec3{any(random), any(random), any(random)});
+        const glm::vec3 look = glm::normalize(glm::vec3{any(random), any(random), any(random)});
+        scene.camera_world = glm::inverse(glm::lookAt(out * 9.2f, out * 9.2f + look, {0, 1, 0}));
+        const kiln::FloatImage depth = still("depth");
+        size_t holes = 0;
+        for (const float value : depth.values) holes += value <= 0.0f || !(value < 25.0f);
+        CHECK(holes == 0);
+        least = std::min(least, renderer->shown_triangles());
+    }
+    CHECK(least < whole / 20);
+}
+
+TEST_CASE_FIXTURE(Fixture, "a large mesh does not shadow itself where its levels change") {
+    // The camera and the light are in a smooth ball, where nothing can be in the way.
+    kiln::Geometry cave = make_cave(600, 0.0f);
+    kiln::add_levels(cave);
+    REQUIRE(!cave.regions.empty());
+    scene.meshes.push_back(std::make_shared<const kiln::Geometry>(std::move(cave)));
+    scene.instances = {{glm::mat4(1.0f), static_cast<uint32_t>(kiln::builtin_meshes().size()), 0}};
+    auto light = shadow_light(kiln::LightType::kPoint);
+    // The farther a lamp reaches, the larger are the steps in which its map follows the camera.
+    light.light.range = 100.0f;
+    light.light.radius = 0.0f;
+    for (const float away : {9.0f, 8.8f, 8.0f, 6.0f, 6.1f, 0.0f}) {
+        CAPTURE(away);
+        scene.camera_world = glm::inverse(glm::lookAt(glm::vec3(away, 0, 0), {9, 3, 9}, {0, 1, 0}));
+        light.light.shadows = true;
+        light.position = {0, 0, 0};
+        scene.lights = {light};
+        const kiln::FloatImage shadowed = still("hdr");
+        scene.lights[0].light.shadows = false;
+        const kiln::FloatImage open = still("hdr");
+        float worst = 1.0f;
+        for (size_t i = 0; i < open.values.size(); i += 4) {
+            REQUIRE(open.values[i] > 0.0f);
+            worst = std::min(worst, shadowed.values[i] / open.values[i]);
+        }
+        CHECK(worst > 0.95f);
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "levels that are too simple to show leave thin shadows alone") {
+    // A low board on a floor, whose shadow is as short as what simpler levels could be off by.
+    kiln::Geometry floor = kiln::make_builtin_mesh("cube");
+    floor.levels.push_back({floor.indices, 0.0f, 0});
+    const uint32_t mesh = static_cast<uint32_t>(kiln::builtin_meshes().size());
+    for (const float error : {100.0f, 0.001f}) {
+        floor.levels[0].error = error;
+        scene.meshes.push_back(std::make_shared<const kiln::Geometry>(floor));
+    }
+    auto light = shadow_light(kiln::LightType::kPoint);
+    light.light.range = 100.0f;
+    light.light.radius = 0.0f;
+    light.position = {-3, 3, 0};
+    scene.lights = {light};
+    scene.camera_world = glm::inverse(glm::lookAt(glm::vec3(0, 3, 0.1f), {0, 0, 0}, {0, 1, 0}));
+    const glm::mat4 flat =
+        glm::translate(glm::mat4(1.0f), {0, -0.5f, 0}) * glm::scale(glm::mat4(1.0f), {20, 1, 20});
+    const glm::mat4 board = glm::scale(glm::mat4(1.0f), {1, 0.1f, 1});
+    const auto draw_on = [&](uint32_t number) {
+        scene.instances = {{flat, number, 0}, {board, 0, 0}};
+        return still("hdr").values;
+    };
+    const std::vector<float> plain = draw_on(0);
+    CHECK(draw_on(mesh) == plain);
+    // One that can show does change it, or this would test nothing.
+    CHECK(draw_on(mesh + 1) != plain);
+}
+
+TEST_CASE_FIXTURE(Fixture, "a mesh gets simpler without a jump") {
+    kiln::Geometry ball = make_cave(300);
+    // Seen from the outside.
+    for (size_t i = 0; i < ball.indices.size(); i += 3)
+        std::swap(ball.indices[i], ball.indices[i + 1]);
+    for (kiln::Vertex& vertex : ball.vertices) vertex.normal = -vertex.normal;
+    // One bone bends its upper half to the side.
+    kiln::World::Pose pose;
+    SUBCASE("at rest") {}
+    SUBCASE("animated") {
+        for (const kiln::Vertex& vertex : ball.vertices) {
+            const float share = glm::clamp(vertex.position.y * 0.1f, 0.0f, 1.0f);
+            ball.skin.push_back({glm::uvec4(0, 1, 0, 0), glm::vec4(1.0f - share, share, 0, 0)});
+        }
+        const glm::mat4 bent =
+            glm::translate(glm::rotate(glm::mat4(1.0f), 0.5f, {0, 0, 1}), glm::vec3(1, 0, 0));
+        pose = std::make_shared<const std::vector<glm::mat4>>(
+            std::vector<glm::mat4>{glm::mat4(1.0f), bent});
+    }
+    kiln::add_levels(ball);
+    REQUIRE(ball.levels.size() >= 5);
+    // The same with the triangles of the level before in each one. By the time that a level is
+    // drawn, that one has become the same surface, so it must not matter which of them it is.
+    kiln::Geometry finer = ball;
+    const size_t across = ball.levels.size() + 1;
+    for (size_t level = 1; level < across; ++level) {
+        finer.levels[level - 1].indices =
+            level == 1 ? ball.indices : ball.levels[level - 2].indices;
+        for (size_t i = level; i < ball.region_levels.size(); i += across) {
+            finer.region_levels[i].first = ball.region_levels[i - 1].first;
+            finer.region_levels[i].count = ball.region_levels[i - 1].count;
+        }
+    }
+    const uint32_t mesh = static_cast<uint32_t>(kiln::builtin_meshes().size());
+    scene.meshes = {std::make_shared<const kiln::Geometry>(std::move(ball)),
+                    std::make_shared<const kiln::Geometry>(std::move(finer))};
+    const uint32_t whole = static_cast<uint32_t>(scene.meshes[0]->indices.size() / 3);
+    std::set<uint32_t> counts;
+    for (float distance = 1.5f; distance < 14.0f; distance *= 1.07f) {
+        CAPTURE(distance);
+        scene.camera_world[3] = glm::vec4(0, 0, distance, 1);
+        const glm::mat4 world = glm::scale(glm::mat4(1.0f), glm::vec3(0.1f));
+        scene.instances = {{world, mesh, 0, true, 1, pose}};
+        const kiln::FloatImage normal = still("normal");
+        const kiln::FloatImage depth = still("depth");
+        const uint32_t triangles = renderer->shown_triangles();
+        counts.insert(triangles);
+        scene.instances = {{world, mesh + 1, 0, true, 1, pose}};
+        const kiln::FloatImage other = still("normal");
+        // Rounding may differ in the last bit.
+        float worst = 0.0f;
+        for (size_t i = 0; i < normal.values.size(); ++i) {
+            worst = std::max(worst, std::abs(other.values[i] - normal.values[i]));
+        }
+        CHECK(worst < 1e-3f);
+        CHECK((still("depth").values == depth.values));
+        // Up close, both are the whole mesh.
+        CHECK((renderer->shown_triangles() > triangles || triangles == whole));
+    }
+    CHECK(counts.size() >= 5);
+}
+
 TEST_CASE_FIXTURE(Fixture, "copies look like single meshes, within their distance limits") {
     scene.environment = glm::vec3(0.1f);
     kiln::Light sun;
@@ -2700,7 +2871,8 @@ TEST_CASE_FIXTURE(Fixture, "copies look like single meshes, within their distanc
         std::vector<kiln::Copy> all;
         for (int i = 0; i < 300; ++i) {
             const glm::vec3 place(static_cast<float>(i % 20) - 9.5f, height, -i / 20);
-            all.push_back({place * 0.8f, 0.0f, 0.2f + 0.02f * static_cast<float>(i % 7)});
+            // Copies keep their size as a half float, which these fit into.
+            all.push_back({place * 0.8f, 0.0f, 0.1875f + 0.03125f * static_cast<float>(i % 7)});
         }
         return all;
     };

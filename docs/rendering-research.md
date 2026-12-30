@@ -273,21 +273,33 @@ A forest of 5.8 million plants took 2.4 GB of graphics memory, because each part
 
 ## Levels of detail
 
-* **Considered:** clusters of triangles that are chosen one by one, as in [Nanite](https://advances.realtimerendering.com/s2021/Karis_Nanite_SIGGRAPH_Advances_2021_final.pdf), and a few simpler versions of the whole mesh
-* **Chosen:** up to 5 versions, each with 40% of the triangles of the one before, made by [meshoptimizer](https://github.com/zeux/meshoptimizer) when a mesh is loaded. Its error includes normals and UVs. They use the vertices of the whole mesh, so they work for animated meshes too
-* **Which one:** the simplest whose error is below 0.7 pixels. Shadows use the same version as the camera, because a surface and its shadow that do not fit together make dark spots
-* **Cost:** 4096 roller coaster rails with 40,000 triangles each, together with culling, at 1920x1080. GPU time in milliseconds:
+* **Considered:** clusters of triangles that are chosen one by one, as in [Nanite](https://advances.realtimerendering.com/s2021/Karis_Nanite_SIGGRAPH_Advances_2021_final.pdf), a few simpler versions of the whole mesh, both drawn with noise for a moment while one replaces the other ([dithering in Cesium](https://cesium.com/blog/2022/10/20/smoother-lod-transitions-in-cesium-for-unreal/)), and vertices that move until a simpler version fits
+* **Chosen:** the last. All of it is Kiln's own code. The ideas come from [progressive meshes, Hoppe 1996](https://www.cs.princeton.edu/courses/archive/fall10/cos526/papers/hoppe96.pdf), where every simpler version comes from moving vertices onto their neighbors, so that the way back is known, from [Hoppe 1997](https://www.cs.princeton.edu/courses/archive/spr01/cs598b/papers/hoppe97.pdf), where parts of one mesh have different detail, and from [progressive buffers, Sander and Mitchell 2005](https://cse.hkust.edu.hk/~psander/docs/progbuffer.pdf), where the vertex shader does the moving, depending on the distance. Dithering draws both versions at once, and does not help shadows
+* **Versions:** up to 8, each with half of the triangles of the one before. A simplifier moves vertices onto neighbors, the least harmful first. How much harm that does is measured with quadrics ([Garland and Heckbert 1997](https://www.cs.cmu.edu/~garland/Papers/quadrics.pdf)), also for normals and images ([Hoppe 1999](https://www.hhoppe.com/newqem.pdf)). It remembers where every vertex went. All versions use the vertices of the whole mesh, so they work for animated meshes too
+* **Sliding:** every vertex knows the one that it moves to, and the error of the first version without it. The vertex shader moves it there while the allowed error at its own distance goes from 80 to 100% of that. When the simpler version takes over, the triangles that it does not have are flat, so nothing can jump: a test draws the version before instead, and gets the same picture, apart from rounding
+* **Regions:** a mesh with more than 2048 triangles is cut into halves again and again, down to 1024 triangles. Each region has its own version. The place of a vertex only depends on its distance, and not on the region, so there are no cracks between them, and nothing has to hide any
+* **Which one:** the simplest whose error is below 0.7 pixels. Shadow maps use the same rule with their own rounded place of the camera
+* **Shadows of simpler surfaces:** in a hollow, a simpler surface is in front of the finer one, and its shadow would fall on it. So a point is lifted off its surface by the error that the shadow map may have there, before it is compared. That makes thin shadows, such as those under the boards of a wall, lighter, so it only happens where the map can have a simpler version of that mesh. For this, the G-buffer keeps the error of the first simpler version in 4 bits next to the roughness, which has 11
+* **Smaller vertices:** 32 instead of 48 bytes, with the slide in them. Normals and tangents are two numbers each ([Meyer et al. 2010](https://doi.org/10.1111/j.1467-8659.2010.01737.x))
+* **Weight of normals:** with 0.6, separate statues look as good for the same number of triangles as before (49.4 dB from the picture with all triangles, with 445,000 added up over ten distances, and before 49.8 dB with 465,000). With 0.8 and 1.2, it is about 583,000 and 765,000 triangles, for 50.4 and 51.8 dB
+* **Cost:** at 1920x1080 on a GTX 1080, in milliseconds. The canyon is one mesh around the camera. The statues are 126 with a million triangles each
 
-| GPU | Before | After | G-buffer | Shadows |
+| Scene | Triangles drawn | G-buffer | GPU | CPU |
 |---|---|---|---|---|
-| GeForce GTX 1080 | 75.4 | 27.1 | 19.6 to 3.6 | 41.0 to 8.8 |
-| UHD Graphics 770 | 538 | 194 | 271 to 52 | 173 to 48 |
+| Canyon, 8 million triangles | 8.0 to 0.6 million | 3.65 to 0.80 | 10.5 to 7.5 | 0.17 to 0.25 |
+| Statues | 5.05 to 4.94 million | 1.32 to 1.50 | 7.5 to 7.7 | 0.22 to 0.44 |
 
-* **Limits:** a mesh that covers a large area, such as a whole city in one file, has a single level everywhere
+On a UHD 770, the canyon goes from 92.6 to 68.9 ms, and the statues stay at 69 ms
+
+* **In a real scene:** the first 25 seconds of the walk through `benchmarks/jungle` with 25% of its plants draw 6.9 instead of 9.0 million triangles. The G-buffer takes 3.9 instead of 4.4 ms, and meshes need 440 MB less graphics memory. The whole frame stays at 28 ms on the GPU, because light and water take most of it. The CPU needs 6.8 instead of 6.1 ms
+* **Jumps:** when a statue 15 meters away changed its version, the picture changed 28 times as much as with a usual step of half a millimeter. Now the largest change is a quarter of that, and no larger than those between two switches before
+* **Loading:** the first time, making the versions of the canyon and of the statues takes 31 instead of 28 seconds, and 5.4 instead of 3.6. After that, they come from the cache
+* **Limits:** scenes with little geometry do not get faster, whatever their light costs. Grass and other crowds, and landscapes, still change at once. If a better version is not in graphics memory yet, it also shows up at once when it arrives. A mesh is loaded with all of its regions, so one that is around the camera needs memory for all of its detail
+* **Before:** up to 5 versions with 40% of the triangles of the one before, made by [meshoptimizer](https://github.com/zeux/meshoptimizer). 4096 roller coaster rails with 40,000 triangles each took 75.4 ms without any, and 27.1 ms with them on a GTX 1080, and 538 and 194 ms on a UHD 770
 
 ### Grass, leaves, and other crowds of small pieces
 
-* **Problem:** Meshoptimizer merges neighbors, and the blades of a tuft of grass have none. It also only sees how far the planes of triangles move, so a blade could lose centimeters of its thin tip for an error of less than a millimeter
+* **Problem:** a simplifier merges neighbors, and the blades of a tuft of grass have none. It also only sees how far the planes of triangles move, so a blade could lose centimeters of its thin tip for an error of less than a millimeter
 * **Chosen:** the idea of [Cook et al. 2007](https://graphics.pixar.com/library/StochasticSimplification), made once when a mesh is loaded: simplify every piece by itself, then leave out more and more pieces, and widen the others so that the surface stays as large. Pieces that have grown together at the root are cut apart first
 * **Error:** the distance from every point to the simplified piece, and for a piece that is left out, the distance to the nearest one that stays. A thin piece counts for less, because it changes less of the picture. Kiln makes these levels and the usual ones, and keeps those that need fewer triangles over all distances
 * **Thin pieces stay thin:** a blade that is much thinner than a pixel only tints what is behind it. The first version let a blade grow until its edges had moved by the allowed error, which is up to 1.4 pixels of width with the usual 0.7, and the last level of a tuft of long grass had 2 of 28 blades, each 13 times as wide. From 40 meters on these showed as single strokes against the hills. Now what a long piece gains in width counts 4 times, so it stays below about a third of a pixel, and that level is gone. Long Carry, with 104,000 tufts, draws 3.7 instead of 3.4 million triangles, in 14.7 to 14.9 instead of 14.5 ms on a GTX 1080 at 1920x1080. Pieces that are not long, such as leaves, are as before

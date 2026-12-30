@@ -15,6 +15,10 @@ struct GpuInstance {
     glm::uvec4 material;
 };
 
+// Set in the first number of what to draw if its vertices slide toward simpler levels. Must match
+// geometry.glsl.
+constexpr uint32_t kSlides = 0x80000000u;
+
 // Everything that is drawn in a frame and is not a copy, with the same index in every list.
 class InstanceList {
 public:

@@ -45,6 +45,7 @@ layout(set = 0, binding = 256, std140) uniform Frame {
     vec4 seen;    // which part of the width is seen, from and to. z: where the line is that splits
                   // the picture, or below 0. w: how far it goes to the side for each pixel down
     vec4 compare_line;  // color and half of the width of that line
+    vec4 levels;  // x: how large the errors of meshes may be for each meter of distance
 } frame;
 
 // For what is drawn by somebody else. Takes a share of the width.

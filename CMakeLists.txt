@@ -149,6 +149,7 @@ add_library(kiln STATIC
     src/kiln/assets/geometry_cache.cpp
     src/kiln/assets/levels.cpp
     src/kiln/assets/model.cpp
+    src/kiln/assets/simplify.cpp
     src/kiln/assets/sky.cpp
     src/kiln/assets/tangents.cpp
     src/kiln/assets/terrain.cpp
@@ -188,6 +189,7 @@ add_library(kiln STATIC
     src/kiln/render/light_grid.cpp
     src/kiln/render/probes.cpp
     src/kiln/render/render_scene.cpp
+    src/kiln/render/regions.cpp
     src/kiln/render/renderer.cpp
     src/kiln/render/scene_queries.cpp
     src/kiln/render/shaders.cpp

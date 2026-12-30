@@ -307,7 +307,8 @@ bool CopyStore::start_frame(nvrhi::ICommandList* commands, std::vector<Field> fi
         gpu.world = field.world;
         gpu.sphere = glm::vec4((field.bounds.low + field.bounds.high) * 0.5f, known.radius);
         const size_t levels = std::min(field.levels.size(), std::size(gpu.errors));
-        gpu.material = {field.material, 0, field.decals ? 0 : 1, levels};
+        gpu.material = {field.material, 0,
+                        (field.decals ? 0u : 1u) + 2 * first_error_code(field.levels), levels};
         for (size_t i = 0; i < levels; ++i) gpu.errors[i] = field.levels[i].error;
         gpu.least = field.least;
         gpu.most = field.most > 0.0f ? field.most : INFINITY;
@@ -568,7 +569,9 @@ CopyStore::Part CopyStore::part_of(size_t field, const CopyTiles::Layer& layer, 
     part.varies =
         place.nearest_to_least < known.field.least ||
         (known.field.most > 0.0f && place.farthest >= known.field.most - known.field.fades);
-    part.varies_with_eye = part.finest != part.coarsest || largest_growth > 1.0f;
+    const bool slides =
+        known.field.slides && level_for(known.field.levels, most / kSlideStart) > part.finest;
+    part.varies_with_eye = part.finest != part.coarsest || largest_growth > 1.0f || slides;
     return part;
 }
 
