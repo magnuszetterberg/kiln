@@ -1,0 +1,4 @@
+# A small brain coral
+# Written by tools/make_meshes.py. Change that program, not this file.
+units("m")
+s0 = icosphere(0.28,subdiv=4)|deform("noise",amount=0.0112,scale=3.5714,octaves=2,seed=729)|scale(1,1,0.8571)|move(0,0,0) | smooth(70)

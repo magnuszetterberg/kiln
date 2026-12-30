@@ -40,7 +40,7 @@ void main() {
     if (job.adds == 0) {
         const float surface = water.place[3].y + offset.y;
         const float deep = max(surface - position.y, 0.0);
-        out_color = vec4(left * mix(1.0, caustics(water, job.water, position, deep), 0.7), 1.0);
+        out_color = vec4(left * caustics(water, job.water, position, deep), 1.0);
         return;
     }
     // It gets darker further down.

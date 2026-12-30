@@ -1,0 +1,24 @@
+{
+ "base_color": [
+  1,
+  1,
+  1
+ ],
+ "roughness": 0.35,
+ "shader": "shaders/shoal.glsl",
+ "reach": 7.2,
+ "parameters": {
+  "species": 13,
+  "middle_x": -24.204,
+  "middle_y": -4.013,
+  "middle_z": -6.107,
+  "wide_x": 2.79,
+  "wide_z": 2.51,
+  "hills": 0.3,
+  "speed": -0.3,
+  "chaos": 0.0,
+  "phase": 5.04,
+  "dart": 0.15,
+  "wag": 9.0
+ }
+}

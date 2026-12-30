@@ -1,0 +1,12 @@
+{
+ "base_color": [
+  1,
+  1,
+  1
+ ],
+ "roughness": 0.9,
+ "shader": "shaders/ground.glsl",
+ "parameters": {
+  "sand_level": -90
+ }
+}

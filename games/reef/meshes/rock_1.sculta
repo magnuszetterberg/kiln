@@ -1,0 +1,9 @@
+# A rock of old coral
+# Written by tools/make_meshes.py. Change that program, not this file.
+units("m")
+s0 = icosphere(1,subdiv=5)|deform("noise",amount=0.4,scale=1.3,octaves=5,seed=11)|scale(1.3,1.0,0.8) | smooth(70)
+s1 = icosphere(0.471,subdiv=4)|deform("noise",amount=0.165,scale=2.975,octaves=4,seed=11)|move(-0.932,0.221,0.315) | smooth(70)
+s2 = icosphere(0.457,subdiv=4)|deform("noise",amount=0.160,scale=3.063,octaves=4,seed=12)|move(-0.952,0.161,0.112) | smooth(70)
+s3 = icosphere(0.458,subdiv=4)|deform("noise",amount=0.160,scale=3.056,octaves=4,seed=13)|move(0.389,0.688,0.138) | smooth(70)
+s4 = icosphere(0.349,subdiv=4)|deform("noise",amount=0.122,scale=4.006,octaves=4,seed=14)|move(0.260,-0.723,-0.058) | smooth(70)
+s5 = icosphere(0.536,subdiv=4)|deform("noise",amount=0.187,scale=2.614,octaves=4,seed=15)|move(0.821,0.405,0.176) | smooth(70)

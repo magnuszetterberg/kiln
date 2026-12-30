@@ -1,0 +1,42 @@
+{
+ "name": "Reef",
+ "main_scene": "scenes/main.scene.json",
+ "width": 1920,
+ "height": 1080,
+ "capture_mouse": true,
+ "mouse_smoothing": 40,
+ "audio_groups": {
+  "diver": 1,
+  "reef": 1
+ },
+ "actions": {
+  "ahead": [
+   "w",
+   "-s",
+   "up",
+   "-down",
+   "pad1_left_y"
+  ],
+  "side": [
+   "d",
+   "-a",
+   "right",
+   "-left",
+   "pad1_left_x"
+  ],
+  "rise": [
+   "space",
+   "-ctrl",
+   "e",
+   "-q",
+   "pad1_right_trigger",
+   "-pad1_left_trigger"
+  ],
+  "look_x": [
+   "pad1_right_x"
+  ],
+  "look_y": [
+   "pad1_right_y"
+  ]
+ }
+}

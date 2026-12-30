@@ -289,7 +289,7 @@ void main() {
         const float way = max(position.y - found.y, 0.0) / max(view.y, 0.02);
         const vec3 left = exp(-way * water_extinction(waters[in_water]));
         const float deep = max(position.y - found.y, 0.0);
-        const vec3 lit_floor = seen * mix(1.0, caustics(waters[in_water], in_water, found, deep), 0.7);
+        const vec3 lit_floor = seen * mix(vec3(1.0), caustics(waters[in_water], in_water, found, deep), 0.7);
         // Light also shines through the tops of waves toward the camera, most where their back faces
         // the sun. It has lost less on the way than light from below.
         vec3 inside = lit.diffuse;

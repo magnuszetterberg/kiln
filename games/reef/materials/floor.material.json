@@ -1,0 +1,14 @@
+{
+ "base_color": [
+  1,
+  1,
+  1
+ ],
+ "roughness": 0.9,
+ "layers": [
+  "materials/floor_bare.material.json",
+  "materials/floor_meadow.material.json"
+ ],
+ "layer_weights": "images/weights.png",
+ "shader": "shaders/ground.glsl"
+}

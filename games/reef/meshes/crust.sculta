@@ -1,0 +1,13 @@
+# A coral that covers the ground
+# Written by tools/make_meshes.py. Change that program, not this file.
+units("m")
+s0 = icosphere(0.55,subdiv=4)|deform("noise",amount=0.066,scale=2.7273,octaves=3,seed=527)|scale(1,1,0.2545)|move(0,0,0) | smooth(70)
+s1 = icosphere(0.172,subdiv=2)|deform("noise",amount=0.0138,scale=8.1397,octaves=2,seed=478)|scale(1,1,1.15)|move(0.1179,0.0259,0.0751) | smooth(70)
+s2 = icosphere(0.2083,subdiv=2)|deform("noise",amount=0.0167,scale=6.7203,octaves=2,seed=82)|scale(1,1,1.15)|move(-0.1574,0.1186,0.0545) | smooth(70)
+s3 = icosphere(0.2234,subdiv=2)|deform("noise",amount=0.0179,scale=6.2661,octaves=2,seed=508)|scale(1,1,1.15)|move(0.0797,-0.2383,0.0413) | smooth(70)
+s4 = icosphere(0.1616,subdiv=2)|deform("noise",amount=0.0129,scale=8.6651,octaves=2,seed=536)|scale(1,1,1.15)|move(0.2089,0.2093,0.0551) | smooth(70)
+s5 = icosphere(0.141,subdiv=2)|deform("noise",amount=0.0113,scale=9.9309,octaves=2,seed=733)|scale(1,1,1.15)|move(-0.3257,-0.0752,0.0545) | smooth(70)
+s6 = icosphere(0.1918,subdiv=2)|deform("noise",amount=0.0153,scale=7.2984,octaves=2,seed=139)|scale(1,1,1.15)|move(0.3528,-0.1075,0.0288) | smooth(70)
+s7 = icosphere(0.1771,subdiv=2)|deform("noise",amount=0.0142,scale=7.903,octaves=2,seed=788)|scale(1,1,1.15)|move(-0.1585,0.3676,0.0261) | smooth(70)
+s8 = icosphere(0.144,subdiv=2)|deform("noise",amount=0.0115,scale=9.722,octaves=2,seed=754)|scale(1,1,1.15)|move(-0.1131,-0.4145,0.0298) | smooth(70)
+s9 = icosphere(0.2256,subdiv=2)|deform("noise",amount=0.018,scale=6.2065,octaves=2,seed=403)|scale(1,1,1.15)|move(0.4384,0.129,-0.0066) | smooth(70)
