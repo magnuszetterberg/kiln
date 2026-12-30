@@ -2969,6 +2969,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     }
 
     replaced = shadow_tiles->make_room(numbered) || replaced;
+    if (water) replaced = water->make_room(numbered) || replaced;
 
     // What the GPU fills in comes last.
     const uint32_t first_place = static_cast<uint32_t>((visible_entries.size() + 1) / 2);

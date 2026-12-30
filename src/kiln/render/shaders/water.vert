@@ -9,6 +9,7 @@
 // The water, and which part along X and Z.
 layout(set = 0, binding = 31, std430) readonly buffer Parts { uint parts[]; };
 
+invariant gl_Position;  // for two passes that have to agree
 layout(location = 0) out vec2 out_place;  // on calm water, relative to its middle
 layout(location = 1) flat out uint out_water;
 layout(location = 2) out vec4 out_clip;

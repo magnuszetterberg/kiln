@@ -52,8 +52,10 @@
 #include "shaders/shadow_cutout.frag.h"
 #include "shaders/shadow_cutout.vert.h"
 #include "shaders/shadow_edges.comp.h"
+#include "shaders/shadow_edges_water.comp.h"
 #include "shaders/shadow_tiles.comp.h"
 #include "shaders/shadow_tiles_agree.comp.h"
+#include "shaders/shadow_tiles_water.comp.h"
 #include "shaders/shafts.comp.h"
 #include "shaders/skin.frag.h"
 #include "shaders/sky_blend.comp.h"
@@ -333,6 +335,16 @@ ShaderCode shadow_tiles_agree_comp() {
     return {"shadow_tiles_agree.comp", k_shadow_tiles_agree_comp,
             sizeof(k_shadow_tiles_agree_comp)};
 }
+ShaderCode shadow_tiles_water_comp() {
+    return {"shadow_tiles_water.comp", k_shadow_tiles_water_comp,
+            sizeof(k_shadow_tiles_water_comp)};
+}
+
+ShaderCode shadow_edges_water_comp() {
+    return {"shadow_edges_water.comp", k_shadow_edges_water_comp,
+            sizeof(k_shadow_edges_water_comp)};
+}
+
 ShaderCode shadow_edges_comp() {
     return {"shadow_edges.comp", k_shadow_edges_comp, sizeof(k_shadow_edges_comp)};
 }

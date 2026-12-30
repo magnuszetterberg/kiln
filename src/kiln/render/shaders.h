@@ -52,6 +52,8 @@ ShaderCode mirror_finish_comp();
 ShaderCode shadow_tiles_comp();
 ShaderCode shadow_tiles_agree_comp();
 ShaderCode shadow_edges_comp();
+ShaderCode shadow_tiles_water_comp();
+ShaderCode shadow_edges_water_comp();
 ShaderCode shafts_comp();
 ShaderCode deform_comp();
 ShaderCode swarm_glow_frag();

@@ -4259,6 +4259,43 @@ TEST_CASE_FIXTURE(Fixture, "deep water hides the ground, and clear water does no
     CHECK(inside.at(kCenter, kSize - 4, 2) > 0.1f);
 }
 
+TEST_CASE_FIXTURE(Fixture, "shadows on water fall on its surface, not on the ground below") {
+    // A roof above the camera ends in the middle of its picture, as far as the sun is concerned. On
+    // the ground, its shadow would end 3 meters to the left, which is out of the picture.
+    scene.environment = glm::vec3(0.1f);
+    kiln::Water water;
+    water.width = water.length = 30.0f;
+    water.wind = 0.0f;
+    water.foam = 0.0f;
+    water.clarity = 0.3f;
+    water.color = glm::vec3(0.5f);
+    scene.waters = {{glm::mat4(1.0f), water}};
+    scene.camera_world = looking_down(3.0f);
+    const auto box = [&](glm::vec3 middle, glm::vec3 size) {
+        const glm::mat4 place = glm::translate(glm::mat4(1.0f), middle);
+        scene.instances.push_back({glm::scale(place, size), kCube, 0});
+    };
+    box({0, -3.5f, 0}, {60, 1, 60});
+    const auto picture = [&] { return draw("hdr"); };
+    const kiln::FloatImage without_sun = picture();
+    kiln::Light sun;
+    sun.type = kiln::LightType::kDirectional;
+    sun.intensity = 3.0f;
+    sun.shadows = true;
+    const glm::vec3 direction = glm::normalize(glm::vec3(-1, -1, 0));
+    scene.lights = {{sun, glm::vec3(0.0f), direction, glm::vec3(0, 0, 1)}};
+    const kiln::FloatImage without_roof = picture();
+    box({-6.0f, 4.05f, 0}, {20, 0.1f, 20});
+    const kiln::FloatImage image = picture();
+    for (const uint32_t y : {kSize / 8, kCenter, kSize * 7 / 8}) {
+        const uint32_t left = kSize / 8;
+        const uint32_t right = kSize * 7 / 8;
+        CHECK(without_roof.at(left, y, 1) > 2.0f * without_sun.at(left, y, 1));
+        CHECK(image.at(left, y, 1) == doctest::Approx(without_sun.at(left, y, 1)).epsilon(0.02));
+        CHECK(image.at(right, y, 1) == doctest::Approx(without_roof.at(right, y, 1)).epsilon(0.02));
+    }
+}
+
 TEST_CASE_FIXTURE(Fixture, "water shows the ground where bent light comes from") {
     scene.environment = glm::vec3(1.0f);
     scene.materials.resize(2);
