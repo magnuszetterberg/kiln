@@ -49,26 +49,38 @@ void TemporalFilter::run(nvrhi::ICommandList* commands) {
     copy(commands, history_, result_);
 }
 
+// Must match reflections.glsl.
+constexpr uint32_t kDepthTile = 4;
+
 ScreenReflections::ScreenReflections(nvrhi::IDevice* device, uint32_t width, uint32_t height)
-    : trace_(
-          device, shaders::reflection_trace_comp(),
-          {Input::VolatileConstantBuffer(0), Input::Texture_SRV(0), Input::Texture_SRV(1),
-           Input::Texture_SRV(2), Input::Texture_SRV(3), Input::Sampler(0), Input::Texture_UAV(0)}),
+    : shrink_depth_(
+          device, shaders::reflection_depth_comp(),
+          {Input::VolatileConstantBuffer(0), Input::Texture_SRV(0), Input::Texture_UAV(0)}),
+      trace_(device, shaders::reflection_trace_comp(),
+             {Input::VolatileConstantBuffer(0), Input::Texture_SRV(0), Input::Texture_SRV(1),
+              Input::Texture_SRV(2), Input::Texture_SRV(3), Input::Texture_SRV(4),
+              Input::Sampler(0), Input::Texture_UAV(0)}),
       filter_(device, shaders::reflection_filter_comp(),
               {Input::VolatileConstantBuffer(0), Input::Texture_SRV(0), Input::Texture_SRV(1),
                Input::Texture_SRV(2), Input::Texture_SRV(3), Input::Texture_SRV(4),
                Input::Sampler(0), Input::Texture_UAV(0)}),
       sampler_(make_smooth_sampler(device)),
+      small_depth_(make_storage_texture(device, "small depth", nvrhi::Format::R32_FLOAT,
+                                        (width + kDepthTile - 1) / kDepthTile,
+                                        (height + kDepthTile - 1) / kDepthTile)),
       raw_(make_storage_texture(device, "raw reflections", kFormat, width, height)),
       history_(make_storage_texture(device, "reflection history", kFormat, width, height)),
       result_(make_storage_texture(device, "reflections", kFormat, width, height)) {}
 
 void ScreenReflections::bind(const Inputs& inputs) {
+    depth_bindings_ = shrink_depth_.bind({Item::ConstantBuffer(0, inputs.frame),
+                                          Item::Texture_SRV(0, inputs.depth),
+                                          Item::Texture_UAV(0, small_depth_)});
     trace_bindings_ =
         trace_.bind({Item::ConstantBuffer(0, inputs.frame), Item::Texture_SRV(0, inputs.normal),
                      Item::Texture_SRV(1, inputs.depth), Item::Texture_SRV(2, inputs.velocity),
-                     Item::Texture_SRV(3, inputs.last_picture), Item::Sampler(0, sampler_),
-                     Item::Texture_UAV(0, raw_)});
+                     Item::Texture_SRV(3, inputs.last_picture), Item::Texture_SRV(4, small_depth_),
+                     Item::Sampler(0, sampler_), Item::Texture_UAV(0, raw_)});
     filter_bindings_ =
         filter_.bind({Item::ConstantBuffer(0, inputs.frame), Item::Texture_SRV(0, inputs.normal),
                       Item::Texture_SRV(1, inputs.depth), Item::Texture_SRV(2, inputs.velocity),
@@ -78,7 +90,10 @@ void ScreenReflections::bind(const Inputs& inputs) {
 
 void ScreenReflections::run(nvrhi::ICommandList* commands) {
     const nvrhi::TextureDesc& size = result_->getDesc();
-    trace_.run(commands, trace_bindings_, size.width, size.height);
+    shrink_depth_.run(commands, depth_bindings_, small_depth_->getDesc().width,
+                      small_depth_->getDesc().height);
+    // Only half of the pixels follow a ray, see reflections.glsl.
+    trace_.run(commands, trace_bindings_, (size.width + 1) / 2, size.height);
     filter_.run(commands, filter_bindings_, size.width, size.height);
     copy(commands, history_, result_);
 }

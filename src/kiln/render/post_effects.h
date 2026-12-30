@@ -44,14 +44,17 @@ public:
     void run(nvrhi::ICommandList* commands);
     // Light, multiplied by alpha, which says how much of the reflection was found.
     nvrhi::ITexture* result() const { return result_; }
-    bool ready() const { return trace_.ready() && filter_.ready(); }
+    bool ready() const { return shrink_depth_.ready() && trace_.ready() && filter_.ready(); }
 
 private:
+    ComputePass shrink_depth_;
     ComputePass trace_;
     ComputePass filter_;
     nvrhi::SamplerHandle sampler_;
+    nvrhi::BindingSetHandle depth_bindings_;
     nvrhi::BindingSetHandle trace_bindings_;
     nvrhi::BindingSetHandle filter_bindings_;
+    nvrhi::TextureHandle small_depth_;
     nvrhi::TextureHandle raw_;
     nvrhi::TextureHandle history_;
     nvrhi::TextureHandle result_;

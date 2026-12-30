@@ -45,6 +45,7 @@
 #include "shaders/probe_move.comp.h"
 #include "shaders/probe_relight.comp.h"
 #include "shaders/pyramid.comp.h"
+#include "shaders/reflection_depth.comp.h"
 #include "shaders/reflection_filter.comp.h"
 #include "shaders/reflection_trace.comp.h"
 #include "shaders/shadow.vert.h"
@@ -151,6 +152,10 @@ ShaderCode probe_relight_comp() {
 }
 ShaderCode temporal_comp() {
     return {"temporal.comp", k_temporal_comp, sizeof(k_temporal_comp)};
+}
+
+ShaderCode reflection_depth_comp() {
+    return {"reflection_depth.comp", k_reflection_depth_comp, sizeof(k_reflection_depth_comp)};
 }
 
 ShaderCode reflection_trace_comp() {

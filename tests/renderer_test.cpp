@@ -1853,6 +1853,48 @@ TEST_CASE_FIXTURE(Fixture, "smooth floors reflect what is on the screen") {
     CHECK(image.at(kCenter, row, 0) < 0.05f);
 }
 
+TEST_CASE_FIXTURE(Fixture,
+                  "a slightly rough floor reflects as much as a mirror, also behind posts") {
+    // Posts stand on a metal floor, in front of a glowing wall. Rays from the floor pass behind
+    // them on their way to the wall. It is only on the right, so a look in a wrong place does not
+    // find it.
+    scene.materials.resize(3);
+    scene.materials[0].base_color = glm::vec3(1.0f);
+    scene.materials[0].metallic = 1.0f;
+    scene.materials[1].emissive = glm::vec3(0.0f, 1.0f, 0.0f);
+    scene.materials[2].base_color = glm::vec3(0.0f);
+    const auto box = [&](glm::vec3 middle, glm::vec3 size, uint32_t material) {
+        const glm::mat4 place = glm::translate(glm::mat4(1.0f), middle);
+        scene.instances.push_back({glm::scale(place, size), kCube, material});
+    };
+    box({0, -1.0f, 0}, {10.0f, 1.0f, 10.0f}, 0);
+    box({4.1f, 1.0f, -2}, {8.0f, 3.0f, 0.1f}, 1);
+    for (int i = -4; i <= 4; ++i) {
+        box({static_cast<float>(i) * 0.25f, 0.2f, -0.5f}, {0.03f, 0.8f, 0.03f}, 2);
+    }
+    // Neither side is a multiple of the tiles and groups of the shaders.
+    constexpr uint32_t kWidth = 1533;
+    constexpr uint32_t kHeight = 1021;
+    const auto reflected = [&](float roughness) {
+        scene.materials[0].roughness = roughness;
+        renderer = std::move(kiln::Renderer::create(*device, kWidth, kHeight,
+                                                    {.antialiasing = true, .reflections = true})
+                                 .value());
+        const kiln::FloatImage image = draw("hdr");
+        float sum = 0.0f;
+        uint32_t count = 0;
+        for (uint32_t y = kHeight * 11 / 16; y < kHeight * 13 / 16; ++y) {
+            for (uint32_t x = kWidth * 5 / 8; x < kWidth * 7 / 8; ++x, ++count)
+                sum += image.at(x, y, 1);
+        }
+        return sum / static_cast<float>(count);
+    };
+    const float mirror = reflected(0.0f);
+    CHECK(mirror > 0.5f);
+    CHECK(reflected(0.15f) == doctest::Approx(mirror).epsilon(0.05));
+    CHECK(reflected(0.3f) == doctest::Approx(mirror).epsilon(0.1));
+}
+
 TEST_CASE_FIXTURE(Fixture, "fog hides distant things and thins out with height") {
     scene.environment = glm::vec3(0.5f);
     scene.occlusion_radius = 0.0f;

@@ -40,7 +40,7 @@ Nothing here reads a clock or an unseeded random number, so the same input gives
 4. `probes`: a part of the light probes, if there are any. Those that wait longest and are nearest to the camera come first. Until a probe is ready, the nearest one that is lends its light
 5. `mirror`: the surroundings of one entity with a `mirror`, in all directions
 6. `occlusion` and its blur
-7. `reflections`: rays through what is on the screen
+7. `reflections`: rays through what is on the screen, and through a small copy of its depth for long steps
 8. `light shafts`: beams in the fog
 9. `shadow tiles`: `ShadowTiles` finds out for small tiles which lamps light all of a tile and which nothing of it, and looks closely at the pixels of all others
 10. `lighting`: all light on solid surfaces, and fog. `skin` then spreads the light that enters skin
