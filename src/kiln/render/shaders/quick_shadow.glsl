@@ -1,10 +1,10 @@
 // Include after light.glsl.
 
 // One look at the shadow map, which is enough for smoke, fog, and small reflections.
-float quick_visibility(Light light, vec3 position) {
-    if (light.shadow.z <= 0.0) return 1.0;
-    const uint first = uint(light.shadow.y);
-    const uint count = uint(light.shadow.z);
+float quick_visibility(Light light, vec4 shadow, vec3 position) {
+    if (shadow.z <= 0.0) return 1.0;
+    const uint first = uint(shadow.y);
+    const uint count = uint(shadow.z);
     uint view = first;
     if (uint(light.direction_type.w) == kDirectional) {
         for (; view < first + count; ++view) {
@@ -17,4 +17,8 @@ float quick_visibility(Light light, vec3 position) {
     }
     const vec3 point = shadow_position(view, position);
     return 1.0 - shadow_at(view, point);
+}
+
+float quick_visibility(Light light, vec3 position) {
+    return quick_visibility(light, light.shadow, position);
 }

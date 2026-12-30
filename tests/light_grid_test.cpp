@@ -2,6 +2,7 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <glm/gtc/matrix_transform.hpp>
 #include <random>
@@ -38,7 +39,11 @@ TEST_CASE("every surface finds all lights that reach it, and few others") {
     lights[70].light.type = kiln::LightType::kDirectional;
     const glm::mat4 camera = glm::rotate(glm::translate(glm::mat4(1.0f), glm::vec3(1, 2, 3)), 0.3f,
                                          glm::vec3(0.2f, 1.0f, 0.1f));
-    const kiln::LightGrid grid = kiln::build_light_grid(lights, camera, kScale, kSize);
+    // All are in different places, so this keeps their order.
+    const kiln::LightOrder order =
+        kiln::group_lights(lights, std::vector<bool>(lights.size(), true));
+    CHECK(std::is_sorted(order.lights.begin(), order.lights.end()));
+    const kiln::LightGrid grid = kiln::build_light_grid(lights, order, camera, kScale, kSize);
     CHECK(grid.words == 7);
 
     size_t missing = 0;
@@ -74,7 +79,42 @@ TEST_CASE("every surface finds all lights that reach it, and few others") {
 }
 
 TEST_CASE("a grid without lights still has room for its sets") {
-    const kiln::LightGrid grid = kiln::build_light_grid({}, glm::mat4(1.0f), kScale, {64, 33});
+    const kiln::LightGrid grid = kiln::build_light_grid({}, {}, glm::mat4(1.0f), kScale, {64, 33});
     CHECK(grid.tiles == glm::uvec2(2, 2));
     CHECK(grid.bits.size() == 4 + kiln::kLightShells);
+}
+
+TEST_CASE("lamps in the same place form a group, with the narrowest first") {
+    std::vector<kiln::RenderScene::LightSource> lights(7);
+    const auto spot = [&](size_t i, float angle, float range) {
+        lights[i].light.type = kiln::LightType::kSpot;
+        lights[i].light.outer_angle = angle;
+        lights[i].light.range = range;
+        lights[i].position = {1, 2, 3};
+    };
+    lights[0].light.type = kiln::LightType::kDirectional;
+    lights[1].light.type = kiln::LightType::kPoint;
+    lights[1].position = {1, 2, 3};
+    lights[1].light.range = 2.0f;
+    spot(2, 40.0f, 5.0f);
+    lights[3].light.type = kiln::LightType::kPoint;
+    spot(4, 10.0f, 20.0f);
+    spot(5, 20.0f, 5.0f);  // without shadows
+    spot(6, 5.0f, 5.0f);   // off
+    lights[6].light.intensity = 0.0f;
+    const kiln::LightOrder order =
+        kiln::group_lights(lights, {true, true, true, true, true, false, false});
+    CHECK(order.lights == std::vector<uint32_t>{0, 4, 2, 1, 3, 5, 6});
+    CHECK(order.followers == std::vector<uint32_t>{0, 2, 0, 0, 0, 0, 0});
+
+    // The grid only has the first of a group, wherever any of them reaches.
+    const glm::mat4 camera = glm::translate(glm::mat4(1.0f), glm::vec3(1, 2, 3));
+    const kiln::LightGrid grid = kiln::build_light_grid(lights, order, camera, kScale, kSize);
+    const uint32_t middle = 4 * grid.tiles.x + 7;
+    CHECK(contains(grid, middle, kiln::light_shell(1.5f), 1));
+    CHECK(contains(grid, middle, kiln::light_shell(18.0f), 1));
+    CHECK_FALSE(contains(grid, middle, kiln::light_shell(40.0f), 1));
+    for (const size_t place : {2u, 3u, 6u}) {
+        CHECK_FALSE(contains(grid, middle, kiln::light_shell(1.5f), place));
+    }
 }

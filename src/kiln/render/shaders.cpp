@@ -50,6 +50,9 @@
 #include "shaders/shadow.vert.h"
 #include "shaders/shadow_cutout.frag.h"
 #include "shaders/shadow_cutout.vert.h"
+#include "shaders/shadow_edges.comp.h"
+#include "shaders/shadow_tiles.comp.h"
+#include "shaders/shadow_tiles_agree.comp.h"
 #include "shaders/shafts.comp.h"
 #include "shaders/skin.frag.h"
 #include "shaders/sky_blend.comp.h"
@@ -317,6 +320,16 @@ ShaderCode mirror_frag() {
 }
 ShaderCode mirror_finish_comp() {
     return {"mirror_finish.comp", k_mirror_finish_comp, sizeof(k_mirror_finish_comp)};
+}
+ShaderCode shadow_tiles_comp() {
+    return {"shadow_tiles.comp", k_shadow_tiles_comp, sizeof(k_shadow_tiles_comp)};
+}
+ShaderCode shadow_tiles_agree_comp() {
+    return {"shadow_tiles_agree.comp", k_shadow_tiles_agree_comp,
+            sizeof(k_shadow_tiles_agree_comp)};
+}
+ShaderCode shadow_edges_comp() {
+    return {"shadow_edges.comp", k_shadow_edges_comp, sizeof(k_shadow_edges_comp)};
 }
 ShaderCode shafts_comp() {
     return {"shafts.comp", k_shafts_comp, sizeof(k_shafts_comp)};

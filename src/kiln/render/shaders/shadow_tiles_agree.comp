@@ -1,0 +1,37 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_samplerless_texture_functions : require
+#include "shadow_tiles.glsl"
+
+// A tile can only be sure if the tiles around it saw the same. So nothing depends on whether the few
+// samples of a single one hit a thin blocker, and there is always a border around soft edges.
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform utexture2D seen;
+layout(set = 0, binding = 384, rgba32ui) writeonly uniform uimage2D result;
+layout(set = 0, binding = 385, std430) buffer Groups { uvec3 groups; uint count; };
+layout(set = 0, binding = 386, std430) writeonly buffer Unsure { uint unsure_tiles[]; };
+layout(push_constant) uniform Constants { uint all_unsure; };  // there are more lamps than bits
+
+void main() {
+    const ivec2 tile = ivec2(gl_GlobalInvocationID.xy);
+    const ivec2 size = imageSize(result);
+    if (any(greaterThanEqual(tile, size))) return;
+    const uvec4 own = texelFetch(seen, tile, 0);
+    uvec4 all = own;
+    for (int y = -1; y <= 1; ++y) {
+        for (int x = -1; x <= 1; ++x) {
+            // Unknown is 3, which changes nothing here. Lit and dark together are unsure.
+            all &= texelFetch(seen, clamp(tile + ivec2(x, y), ivec2(0), size - 1), 0);
+        }
+    }
+    const uvec4 unknown = own & (own >> 1) & 0x55555555u;
+    all &= ~(unknown | unknown << 1);
+    imageStore(result, tile, all);
+    const uvec4 sure = (all | all >> 1) & 0x55555555u;
+    if (all_unsure == 0 && sure == uvec4(0x55555555u)) return;
+    const uint number = atomicAdd(count, 1);
+    unsure_tiles[number] = uint(tile.y) << 16 | uint(tile.x);
+    const uint group = number / kTilesInGroup;
+    atomicMax(groups.x, min(group + 1, kGroupsInRow));
+    atomicMax(groups.y, group / kGroupsInRow + 1);
+}

@@ -38,6 +38,9 @@ public:
         commands->dispatch(std::min(groups, kGroupsInRow),
                            (groups + kGroupsInRow - 1) / kGroupsInRow);
     }
+    // Another shader has written how many groups there are.
+    void run_indirect(nvrhi::ICommandList* commands, nvrhi::IBindingSet* bindings,
+                      nvrhi::IBuffer* groups) const;
     bool ready() const { return pipeline_ != nullptr; }
 
 private:

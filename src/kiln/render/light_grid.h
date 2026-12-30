@@ -25,12 +25,25 @@ struct LightGrid {
 // The shell that holds a distance from the camera in meters.
 uint32_t light_shell(float distance);
 
-// Spheres with an infinite radius are everywhere. Projection_scale is how much of half the picture
-// a meter covers at a distance of one meter.
+// Lamps in the same place, such as the bright middle of a flashlight and the wide cone around it.
+// The same things are in the way of all of them, so shaders look at the shadows of only one.
+struct LightOrder {
+    std::vector<uint32_t> lights;  // index into the lights of the scene. Groups are side by side
+    // For the first light of each group, how many of those that follow belong to it. 0 for them.
+    std::vector<uint32_t> followers;
+};
+// Has_shadow tells for each light whether it has shadow maps. In a group, the light with the
+// narrowest cone comes first, because its map is the finest.
+LightOrder group_lights(const std::vector<RenderScene::LightSource>& lights,
+                        const std::vector<bool>& has_shadow);
+
+// Spheres with an infinite radius are everywhere, and those with a negative one are nowhere.
+// Projection_scale is how much of half the picture a meter covers at a distance of one meter.
 LightGrid build_sphere_grid(const std::vector<Sphere>& spheres, const glm::mat4& camera_world,
                             glm::vec2 projection_scale, glm::uvec2 size);
+// The bits are for places in the order. Only the first light of a group has one, for all of them.
 LightGrid build_light_grid(const std::vector<RenderScene::LightSource>& lights,
-                           const glm::mat4& camera_world, glm::vec2 projection_scale,
-                           glm::uvec2 size);
+                           const LightOrder& order, const glm::mat4& camera_world,
+                           glm::vec2 projection_scale, glm::uvec2 size);
 
 }  // namespace kiln
