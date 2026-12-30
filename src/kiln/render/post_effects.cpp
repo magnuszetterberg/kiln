@@ -98,6 +98,11 @@ void ScreenReflections::run(nvrhi::ICommandList* commands) {
     copy(commands, history_, result_);
 }
 
+void ScreenReflections::clear(nvrhi::ICommandList* commands) {
+    commands->clearTextureFloat(result_, nvrhi::AllSubresources, nvrhi::Color(0.0f));
+    commands->clearTextureFloat(history_, nvrhi::AllSubresources, nvrhi::Color(0.0f));
+}
+
 LightShafts::LightShafts(nvrhi::IDevice* device, uint32_t width, uint32_t height)
     : pass_(device, shaders::shafts_comp(),
             {Input::VolatileConstantBuffer(0), Input::Texture_SRV(0),

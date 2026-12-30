@@ -26,6 +26,7 @@
 #include "kiln/render/shadow_atlas.h"
 #include "kiln/render/shadows.h"
 #include "kiln/render/swarms.h"
+#include "kiln/render/view_options.h"
 #include "temp_folder.h"
 
 namespace {
@@ -3293,13 +3294,15 @@ TEST_CASE_FIXTURE(Fixture, "a large image is blurred at first, and stays so with
         }
         return high / std::max(low, 1e-4f);
     };
-    recreate({});
+    // A software driver counts what other programs leave of the computer's memory.
+    const kiln::RendererOptions enough{.images_limit = 1 << 30};
+    recreate(enough);
     renderer->render(scene);
     const float whole = contrast();
     CHECK(whole > 3.0f);
 
     scene.streams = true;
-    recreate({});
+    recreate(enough);
     renderer->render(scene);
     CHECK(contrast() < 1.5f);
     for (int frame = 0; frame < 20; ++frame) renderer->render(scene);
@@ -4950,4 +4953,65 @@ TEST_CASE_FIXTURE(Fixture, "a burst of a swarm starts, lands, and ends") {
     CHECK(still("hdr").values == landed);
     scene.time = 7.3;
     CHECK(brightest(still("hdr"), 0, kSize) == 0.0f);
+}
+
+TEST_CASE_FIXTURE(Fixture, "a view without shadows, and one with only the edges of triangles") {
+    add_shadow_scene(scene);
+    scene.lights = {shadow_light(kiln::LightType::kSpot)};
+    const kiln::RenderScene original = scene;
+    const std::vector<float> before = draw("hdr").values;
+    kiln::ViewOptions options;
+    options.shadows = false;
+    kiln::apply_view(scene, options);
+    CHECK(at(draw("hdr"), kShadow) > 0.01f);
+
+    if (device->info().wireframe) {
+        scene = original;
+        options = {};
+        options.wireframe = true;
+        kiln::apply_view(scene, options);
+        const kiln::FloatImage wires = draw("hdr");
+        size_t lines = 0;
+        size_t dark = 0;
+        for (uint32_t y = 0; y < kSize; ++y) {
+            for (uint32_t x = 0; x < kSize; ++x) {
+                (wires.at(x, y, 0) > 0.0f ? lines : dark) += 1;
+            }
+        }
+        // The edges of a cube and the diagonals of its sides, and one diagonal of the wall.
+        CHECK(lines > 60);
+        CHECK(dark > kSize * kSize / 2);
+    }
+    // Nothing stays when all is as before.
+    scene = original;
+    CHECK(draw("hdr").values == before);
+}
+
+TEST_CASE_FIXTURE(Fixture, "screen reflections can be turned off for a view") {
+    kiln::RendererOptions with;
+    with.antialiasing = true;
+    with.reflections = true;
+    recreate(with);
+    // A mirror on the floor shows a glowing cube that stands on it.
+    scene.camera_world = glm::rotate(glm::translate(glm::mat4(1.0f), glm::vec3(0, 1, 3)),
+                                     glm::radians(-18.0f), glm::vec3(1, 0, 0));
+    scene.materials.resize(2);
+    scene.materials[0].metallic = 1.0f;
+    scene.materials[0].roughness = 0.0f;
+    scene.materials[1].emissive = glm::vec3(1.0f);
+    scene.instances.push_back(
+        {glm::scale(glm::mat4(1.0f), glm::vec3(8.0f, 1.0f, 8.0f)), kPlane, 0});
+    scene.instances.push_back(
+        {glm::translate(glm::mat4(1.0f), glm::vec3(0, 0.5f, -0.5f)), kCube, 1});
+    const auto below = [&] {
+        const kiln::FloatImage image = still("hdr");
+        return image.at(kCenter, kSize * 7 / 10, 0);
+    };
+    CHECK(below() > 0.3f);
+    kiln::ViewOptions options;
+    options.reflections = false;
+    kiln::apply_view(scene, options);
+    CHECK(below() < 0.05f);
+    scene.screen_reflections = true;
+    CHECK(below() > 0.3f);
 }

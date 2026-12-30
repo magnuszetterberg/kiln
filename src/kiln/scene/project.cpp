@@ -1,4 +1,5 @@
 #include "kiln/scene/project.h"
+#include "kiln/scene/view_keys.h"
 
 #include <algorithm>
 #include <cmath>
@@ -492,6 +493,17 @@ const StructType& project_type() {
                    "For games where the mouse looks around: a click in the window hides the mouse "
                    "and holds on to it, so that input.mouse() has no limits. Escape lets go. Until "
                    "the click, the mouse does nothing in the game")
+            .field(&ProjectSettings::raw_mouse, "raw_mouse",
+                   "While the mouse is captured, use what it really measures, without the "
+                   "acceleration of the desktop, where the system can do that")
+            .field(&ProjectSettings::mouse_sensitivity, "mouse_sensitivity",
+                   "How far a captured mouse moves: 2 is twice as far",
+                   {.min = 0.01f, .max = 100.0f})
+            .field(&ProjectSettings::mouse_smoothing, "mouse_smoothing",
+                   "Spreads each movement of a captured mouse, and of the one that turns the free "
+                   "camera, over about this many milliseconds. More is smoother, but feels slower. "
+                   "0 turns it off",
+                   {.min = 0.0f, .max = 500.0f})
             .field(&ProjectSettings::audio_groups, "audio_groups",
                    "Volume of each group of sounds, for example {\"music\": 0.5, \"effects\": 1}",
                    {.min = 0.0f, .max = 10.0f})
@@ -499,6 +511,15 @@ const StructType& project_type() {
                    "Names for things the player can do, each with the keys, buttons, and axes that "
                    "do it. A - in front turns the value around, for example {\"jump\": [\"space\", "
                    "\"pad1_a\"], \"steer\": [\"pad1_left_x\", \"d\", \"-a\"]}")
+            .field(&ProjectSettings::view_keys, "view_keys",
+                   "Other keys for what every game has: help (f1), statistics (f3), free_camera "
+                   "(f4), shadows (f5), ambient_occlusion (f6), textures (f7), wireframe (f8), "
+                   "reflections (f9), bounced_light (f10), and fullscreen (f11), for example "
+                   "{\"shadows\": [\"b\"], \"wireframe\": []}. An empty list turns one off. Keys "
+                   "that actions use stay with the game")
+            .field(
+                &ProjectSettings::view_keys_in_export, "view_keys_in_export",
+                "Whether exported games have all view_keys. Otherwise, they only have fullscreen")
             .field(&ProjectSettings::extensions, "extensions",
                    "Native libraries that add to Kiln: paths of .extension.json files, each with "
                    "its settings, for example {\"extensions/face/face.extension.json\": {}}. Their "
@@ -639,6 +660,7 @@ ProjectSettings load_project(const fs::path& root, Errors& errors) {
             fail("uses \"" + name + "\", which does not exist", suggest(name, names));
         }
     }
+    check_view_keys(settings, (root / kProjectFile).generic_string(), errors);
     return settings;
 }
 

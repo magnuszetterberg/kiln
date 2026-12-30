@@ -186,6 +186,7 @@ add_library(kiln STATIC
     src/kiln/render/texture_store.cpp
     src/kiln/render/hidden_culling.cpp
     src/kiln/render/image_io.cpp
+    src/kiln/render/view_options.cpp
     src/kiln/platform/file_time.cpp
     src/kiln/platform/local_socket.cpp
     src/kiln/platform/window.cpp
@@ -223,11 +224,13 @@ add_library(kiln STATIC
     src/kiln/runtime/session.cpp
     src/kiln/runtime/statistics.cpp
     src/kiln/runtime/debug_overlay.cpp
+    src/kiln/runtime/mouse_path.cpp
     src/kiln/runtime/window_loop.cpp
     src/kiln/scene/components.cpp
     src/kiln/scene/extension_values.cpp
     src/kiln/scene/extensions.cpp
     src/kiln/scene/project.cpp
+    src/kiln/scene/view_keys.cpp
     src/kiln/scene/running_extensions.cpp
     src/kiln/scene/struct_type.cpp
     src/kiln/scene/world.cpp
@@ -307,6 +310,7 @@ add_executable(kiln_tests
     tests/extension_test.cpp
     tests/gpu_device_test.cpp
     tests/light_grid_test.cpp
+    tests/mouse_path_test.cpp
     tests/mesh_store_test.cpp
     tests/renderer_test.cpp
     tests/ros_test.cpp
@@ -351,7 +355,7 @@ target_compile_definitions(kiln_tests PRIVATE
     KILN_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data"
     KILN_TEST_GAMES="${CMAKE_CURRENT_SOURCE_DIR}/games")
 # One ctest entry per file, so they run in parallel.
-foreach(name animation assets audio benchmark blender cli debug_overlay extension extension_physics gpu_device light_grid mesh_store ros scene session showcase simulation texture_store ui)
+foreach(name animation assets audio benchmark blender cli debug_overlay extension extension_physics gpu_device light_grid mesh_store mouse_path ros scene session showcase simulation texture_store ui)
     add_test(NAME ${name} COMMAND kiln_tests --source-file=*${name}_test.cpp)
     set_tests_properties(${name} PROPERTIES TIMEOUT 120 FAIL_REGULAR_EXPRESSION "test cases: +0 ")
 endforeach()
@@ -366,8 +370,10 @@ foreach(part RANGE 1 39)
     endif()
     add_test(NAME renderer_${part}
         COMMAND kiln_tests --source-file=*renderer_test.cpp --first=${first} --last=${last})
+    # Only for a test that hangs. The slowest part takes half a minute alone, but two minutes in CI
+    # when the computer is busy.
     set_tests_properties(renderer_${part} PROPERTIES
-        TIMEOUT 120 FAIL_REGULAR_EXPRESSION "test cases: +0 ")
+        TIMEOUT 300 FAIL_REGULAR_EXPRESSION "test cases: +0 ")
 endforeach()
 
 # Window tests need a display. On Linux they use a virtual one.

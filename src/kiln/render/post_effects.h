@@ -42,6 +42,8 @@ public:
     };
     void bind(const Inputs& inputs);
     void run(nvrhi::ICommandList* commands);
+    // Instead of run, while they are turned off.
+    void clear(nvrhi::ICommandList* commands);
     // Light, multiplied by alpha, which says how much of the reflection was found.
     nvrhi::ITexture* result() const { return result_; }
     bool ready() const { return shrink_depth_.ready() && trace_.ready() && filter_.ready(); }

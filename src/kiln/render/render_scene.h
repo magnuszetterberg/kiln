@@ -147,7 +147,9 @@ struct RenderScene {
     std::optional<Air> air;  // instead of the sky image
     double time = 0.0;       // in seconds, for waves
     std::optional<Comparison> comparison;
-    bool draws_all = false;  // also what is hidden, and all triangles of what is far away
+    bool screen_reflections = true;  // if the renderer has them
+    bool wireframe = false;          // only the edges of triangles, of all meshes that are solid
+    bool draws_all = false;          // also what is hidden, and all triangles of what is far away
     std::vector<Instance> instances;
     std::vector<CopiedMesh> copies;
     std::vector<Ground> grounds;

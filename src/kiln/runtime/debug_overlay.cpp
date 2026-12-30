@@ -4,6 +4,10 @@
 #include <cmath>
 #include <cstdio>
 #include <glm/gtc/matrix_transform.hpp>
+#include <utility>
+
+#include "kiln/runtime/mouse_path.h"
+#include "kiln/scene/view_keys.h"
 
 namespace kiln {
 namespace {
@@ -18,21 +22,23 @@ std::string format(const char* pattern, double value) {
     return text;
 }
 
-// Whether a key went down since the last frame. A tap can be shorter than a frame.
-bool went_down(const Input& input, const char* key, bool& was_down) {
-    const bool down = input.down(key) || input.pressed(key);
-    const bool result = down && !was_down;
-    was_down = down;
-    return result;
+std::string upper(std::string text) {
+    for (char& letter : text) {
+        if (letter >= 'a' && letter <= 'z') letter = static_cast<char>(letter - 'a' + 'A');
+        if (letter == '_') letter = ' ';
+    }
+    return text;
 }
+
+constexpr float kSayFor = 2.0f;  // seconds
 
 }  // namespace
 
-DebugOverlay::DebugOverlay() {
-    const Entity panel = panel_.create("panel").value();
-    UiBox& box = panel_.add<UiBox>(panel);
-    box.anchor = UiAnchor::kTopRight;
-    box.x = -12.0f;
+DebugOverlay::Panel::Panel(UiAnchor anchor) {
+    const Entity panel = world.create("panel").value();
+    UiBox& box = world.add<UiBox>(panel);
+    box.anchor = anchor;
+    box.x = anchor == UiAnchor::kTopRight ? -12.0f : 12.0f;
     box.y = 12.0f;
     box.stack = UiStack::kRow;
     box.gap = 16.0f;
@@ -40,32 +46,101 @@ DebugOverlay::DebugOverlay() {
     box.opacity = 0.75f;
     box.corner_radius = 6.0f;
     const auto column = [&](const char* name, TextAlign align) {
-        const Entity entity = panel_.create(name).value();
-        panel_.set_parent(entity, panel);
-        panel_.add<UiBox>(entity);
-        Text& text = panel_.add<Text>(entity);
+        const Entity entity = world.create(name).value();
+        world.set_parent(entity, panel);
+        world.add<UiBox>(entity);
+        Text& text = world.add<Text>(entity);
         text.size = 14.0f;
         text.align = align;
         return entity;
     };
-    names_ = column("names", TextAlign::kLeft);
-    values_ = column("values", TextAlign::kRight);
+    names = column("names", TextAlign::kLeft);
+    values = column("values", TextAlign::kRight);
+}
+
+void DebugOverlay::Panel::add(const std::string& name, const std::string& value) {
+    // Values can be empty, but names cannot.
+    const char* const next = new_names.empty() ? "" : "\n";
+    new_names += next + name;
+    new_values += next + value;
+}
+
+void DebugOverlay::Panel::finish() {
+    world.get<Text>(names)->value = std::exchange(new_names, {});
+    world.get<Text>(values)->value = std::exchange(new_values, {});
+}
+
+void DebugOverlay::Panel::draw(RenderScene& scene, Ui& ui, Errors& errors) const {
+    std::vector<std::string> no_images;
+    const std::vector<UiQuad> quads = ui.draw(world, no_images, errors);
+    scene.ui.insert(scene.ui.end(), quads.begin(), quads.end());
+    scene.glyphs = &ui.atlas();
+}
+
+DebugOverlay::DebugOverlay(const ProjectSettings& settings, bool has_wires)
+    : keys_(view_keys(settings)),
+      smoothing_(static_cast<double>(settings.mouse_smoothing) / 1000.0) {
+    const std::string by_project = "off in project.json";
+    if (!settings.ambient_occlusion) gone_["ambient_occlusion"] = by_project;
+    if (!settings.bounced_light) gone_["bounced_light"] = by_project;
+    if (!settings.screen_reflections || !settings.antialiasing) gone_["reflections"] = by_project;
+    if (!has_wires) gone_["wireframe"] = "not on this GPU";
+}
+
+// A tap can be shorter than a frame.
+bool DebugOverlay::went_down(const Input& input, const std::string& name) {
+    const std::vector<std::string>& keys = keys_[name];
+    const bool down = std::any_of(keys.begin(), keys.end(), [&](const std::string& key) {
+        // Letters and digits are for the text while the player writes one.
+        if (input.typing() && key.size() == 1) return false;
+        return input.down(key) || input.pressed(key);
+    });
+    if (!down) {
+        held_.erase(name);
+        return false;
+    }
+    return held_.insert(name).second;
+}
+
+bool* DebugOverlay::option(const std::string& name) {
+    if (name == "help") return &helps_;
+    if (name == "statistics") return &shown_;
+    if (name == "shadows") return &view_.shadows;
+    if (name == "ambient_occlusion") return &view_.ambient_occlusion;
+    if (name == "textures") return &view_.textures;
+    if (name == "wireframe") return &view_.wireframe;
+    if (name == "reflections") return &view_.reflections;
+    if (name == "bounced_light") return &view_.bounced_light;
+    return nullptr;
+}
+
+std::string DebugOverlay::state(const std::string& name) const {
+    if (name == "help" || name == "fullscreen") return "";
+    if (const auto found = gone_.find(name); found != gone_.end()) return found->second;
+    if (name == "free_camera") return flying_ ? "on" : "off";
+    return *const_cast<DebugOverlay*>(this)->option(name) ? "on" : "off";
 }
 
 void DebugOverlay::update(Input& game, const glm::mat4& camera, float seconds) {
-    Input& keys = input(game);
-    if (went_down(keys, "f3", show_was_down_)) shown_ = !shown_;
-    if (went_down(keys, "f4", fly_was_down_)) {
+    const Input& keys = input(game);
+    say_until_ -= seconds;
+    bool turns = false;
+    for (const ViewKey& key : standard_view_keys()) {
+        const std::string name = key.name;
+        if (!went_down(keys, name)) continue;
+        turns = turns || name == "free_camera";
+        bool* const value = option(name);
+        if (value != nullptr && !gone_.contains(name)) *value = !*value;
+        // Of the others, everybody can see that they are on.
+        if (value == nullptr || value == &helps_ || value == &shown_) continue;
+        changed_ = name;
+        say_until_ = kSayFor;
+    }
+    if (turns) {
         flying_ = !flying_;
-        fly_was_down_ = false;  // The other input has not seen this key.
-        show_was_down_ = false;
+        held_.clear();  // the other input has not seen these keys
         if (flying_) {
-            // The game must not go on with keys that it will not see released.
-            game.release_all();
-            position_ = camera[3];
-            const glm::vec3 forward = -glm::normalize(glm::vec3(camera[2]));
-            angles_ = {std::atan2(-forward.x, -forward.z), std::asin(forward.y)};
-            last_mouse_ = game.mouse();
+            start_flying(game, camera);
         } else {
             own_input_.release_all();
             own_input_.end_tick();
@@ -78,16 +153,29 @@ void DebugOverlay::update(Input& game, const glm::mat4& camera, float seconds) {
     }
 }
 
+void DebugOverlay::start_flying(Input& game, const glm::mat4& camera) {
+    // The game must not go on with keys that it will not see released.
+    game.release_all();
+    position_ = camera[3];
+    const glm::vec3 forward = -glm::normalize(glm::vec3(camera[2]));
+    angles_ = {std::atan2(-forward.x, -forward.z), std::asin(forward.y)};
+    own_input_.set_screen_corner(game.screen_corner());
+    own_input_.move_mouse(game.mouse());
+    last_mouse_ = game.mouse();
+    to_turn_ = glm::vec2(0.0f);
+}
+
 void DebugOverlay::fly(float seconds) {
     const Input& keys = own_input_;
-    const glm::vec2 moved = keys.mouse() - last_mouse_;
+    if (keys.down("mouse_left") || keys.down("mouse_right")) to_turn_ += keys.mouse() - last_mouse_;
     last_mouse_ = keys.mouse();
-    if (keys.down("mouse_left") || keys.down("mouse_right")) {
-        constexpr float kRadiansPerPixel = 0.004f;
-        constexpr float kSteepest = 1.55f;
-        angles_ -= moved * kRadiansPerPixel;
-        angles_.y = std::clamp(angles_.y, -kSteepest, kSteepest);
-    }
+    constexpr float kRadiansPerPixel = 0.004f;
+    constexpr float kSteepest = 1.55f;
+    const glm::vec2 turned =
+        to_turn_ * static_cast<float>(smoothed_share(static_cast<double>(seconds), smoothing_));
+    to_turn_ -= turned;
+    angles_ -= turned * kRadiansPerPixel;
+    angles_.y = std::clamp(angles_.y, -kSteepest, kSteepest);
     speed_ = std::clamp(speed_ * std::pow(1.25f, keys.value("wheel")), 0.1f, 1000.0f);
     const auto axis = [&](const char* more, const char* less) {
         return keys.value(more) - keys.value(less);
@@ -115,24 +203,37 @@ void DebugOverlay::apply(RenderScene& scene, Ui& ui, float seconds, const Times&
     sum_.collect += times.collect;
     sum_.render += times.render;
     if (elapsed_ >= kUpdateEvery) {
-        if (shown_) write(scene, gpu());
+        if (shown_) write_statistics(scene, gpu());
         frames_ = 0;
         elapsed_ = 0.0f;
         sum_ = {};
     }
-    if (!shown_) return;
-    std::vector<std::string> no_images;
-    const std::vector<UiQuad> panel = ui.draw(panel_, no_images, errors);
-    scene.ui.insert(scene.ui.end(), panel.begin(), panel.end());
-    scene.glyphs = &ui.atlas();
+    apply_view(scene, view_);
+    if (shown_) statistics_.draw(scene, ui, errors);
+    if (helps_ || say_until_ > 0.0f) {
+        write_keys();
+        list_.draw(scene, ui, errors);
+    }
 }
 
-void DebugOverlay::write(const RenderScene& scene, const std::vector<PassTiming>& passes) {
-    std::string names;
-    std::string values;
+void DebugOverlay::write_keys() {
+    for (const ViewKey& key : standard_view_keys()) {
+        const auto found = keys_.find(key.name);
+        if (found == keys_.end() || found->second.empty()) continue;
+        if (!helps_ && changed_ != key.name) continue;
+        std::string names;
+        for (const std::string& name : found->second) {
+            names += (names.empty() ? "" : ", ") + upper(name);
+        }
+        list_.add(names + "  " + key.label, state(key.name));
+    }
+    list_.finish();
+}
+
+void DebugOverlay::write_statistics(const RenderScene& scene,
+                                    const std::vector<PassTiming>& passes) {
     const auto line = [&](const std::string& name, const std::string& value) {
-        names += (names.empty() ? "" : "\n") + name;
-        values += (values.empty() ? "" : "\n") + value;
+        statistics_.add(name, value);
     };
     const double count = std::max(frames_, 1);
     line("Frames per second", format("%.0f", count / static_cast<double>(elapsed_)));
@@ -158,8 +259,7 @@ void DebugOverlay::write(const RenderScene& scene, const std::vector<PassTiming>
              format("%.1f, ", static_cast<double>(eye.y)) +
              format("%.1f", static_cast<double>(eye.z)));
     if (flying_) line("Speed", format("%.1f m/s", static_cast<double>(speed_)));
-    panel_.get<Text>(names_)->value = names;
-    panel_.get<Text>(values_)->value = values;
+    statistics_.finish();
 }
 
 }  // namespace kiln

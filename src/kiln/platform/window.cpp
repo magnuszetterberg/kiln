@@ -170,6 +170,9 @@ struct Window::Impl {
         if (hold == held) return;
         held = hold;
         glfwSetInputMode(window, GLFW_CURSOR, hold ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
+        if (glfwRawMouseMotionSupported() == GLFW_TRUE) {
+            glfwSetInputMode(window, GLFW_RAW_MOUSE_MOTION, hold && raw ? GLFW_TRUE : GLFW_FALSE);
+        }
         // The system may put the cursor somewhere else now, which is not a movement.
         glfwGetCursorPos(window, &cursor.x, &cursor.y);
         cursor_moved = glfwGetTime();
@@ -190,6 +193,9 @@ struct Window::Impl {
     bool capture = false;       // on a click
     bool held = false;
     glm::dvec2 mouse{0.0};  // for the game, if it captures the mouse
+    float sensitivity = 1.0f;
+    bool raw = true;
+    std::vector<std::string> fullscreen_keys = {"f11"};
 };
 
 Window::Window(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
@@ -225,14 +231,16 @@ Result<std::unique_ptr<Window>> Window::create(const std::string& title, uint32_
     }
     glfwSetWindowUserPointer(impl->window, impl.get());
     glfwSetKeyCallback(impl->window, [](GLFWwindow* window, int key, int, int action, int) {
-        if (key == GLFW_KEY_F11) {
-            if (action == GLFW_PRESS) {
-                static_cast<Impl*>(glfwGetWindowUserPointer(window))->toggle_fullscreen();
-            }
+        Impl& self = *static_cast<Impl*>(glfwGetWindowUserPointer(window));
+        const auto name = key_map().find(key);
+        const std::vector<std::string>& toggles = self.fullscreen_keys;
+        if (name != key_map().end() &&
+            std::find(toggles.begin(), toggles.end(), name->second) != toggles.end()) {
+            if (action == GLFW_PRESS) self.toggle_fullscreen();
             return;
         }
         if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS) {
-            static_cast<Impl*>(glfwGetWindowUserPointer(window))->hold_mouse(false);
+            self.hold_mouse(false);
         }
         Impl::record(window, key_map(), key, action);
     });
@@ -269,7 +277,10 @@ void Window::poll(Input& input) {
     // A cursor that lies still is in the way.
     constexpr double kHideAfter = 2.0;
     if (glm::dvec2(x, y) != impl_->cursor) impl_->cursor_moved = glfwGetTime();
-    if (impl_->held) impl_->mouse += glm::dvec2(x, y) - impl_->cursor;
+    if (impl_->held) {
+        impl_->mouse +=
+            (glm::dvec2(x, y) - impl_->cursor) * static_cast<double>(impl_->sensitivity);
+    }
     impl_->cursor = {x, y};
     if (!impl_->held) {
         const bool hide = glfwGetTime() - impl_->cursor_moved > kHideAfter;
@@ -311,6 +322,15 @@ void Window::set_capture_mouse(bool capture) {
     if (capture && !impl_->capture) impl_->mouse = impl_->cursor;
     impl_->capture = capture;
     if (!capture) impl_->hold_mouse(false);
+}
+
+void Window::set_mouse(float sensitivity, bool raw) {
+    impl_->sensitivity = sensitivity;
+    impl_->raw = raw;
+}
+
+void Window::set_fullscreen_keys(std::vector<std::string> keys) {
+    impl_->fullscreen_keys = std::move(keys);
 }
 
 Window::Size Window::size() const {

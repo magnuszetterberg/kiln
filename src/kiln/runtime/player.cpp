@@ -86,6 +86,7 @@ int run_player(const std::vector<std::string>& arguments, const fs::path& game,
     WindowOptions window;
     window.gpu = options.gpu;
     window.max_ticks = options.frames;
+    window.debug = settings.view_keys_in_export;
     if (!saves.empty()) window.save_file = saves / file_name_of(settings.name) / "save.json";
     run_in_window(simulation, settings, game, window, log, errors);
     return finish();
