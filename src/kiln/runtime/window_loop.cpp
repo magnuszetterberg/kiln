@@ -13,9 +13,11 @@
 #include "kiln/render/renderer.h"
 #include "kiln/ros/node.h"
 #include "kiln/runtime/debug_overlay.h"
+#include "kiln/runtime/mouse_path.h"
 #include "kiln/runtime/session.h"
 #include "kiln/runtime/statistics.h"
 #include "kiln/runtime/work_meter.h"
+#include "kiln/scene/view_keys.h"
 
 namespace kiln {
 namespace {
@@ -36,6 +38,9 @@ void run_in_window(Simulation& simulation, const ProjectSettings& settings,
                                        static_cast<uint32_t>(settings.height));
     if (!window.ok()) return errors.push_back(window.error());
     window.value()->set_capture_mouse(settings.capture_mouse);
+    window.value()->set_mouse(settings.mouse_sensitivity, settings.raw_mouse);
+    NamesByName keys = view_keys(settings);
+    window.value()->set_fullscreen_keys(keys["fullscreen"]);
     GpuDeviceOptions device_options;
     device_options.device_name = options.gpu;
     device_options.window_extensions = Window::vulkan_extensions();
@@ -61,7 +66,8 @@ void run_in_window(Simulation& simulation, const ProjectSettings& settings,
 
     AssetCache assets(root, AssetCache::kRealTime);
     std::string loaded_scene;  // that nothing is missing in
-    DebugOverlay overlay;
+    DebugOverlay overlay(settings, device.value()->info().wireframe);
+    MousePath mouse(settings.mouse_smoothing);
     DebugOverlay::Times times;
     const auto milliseconds_since = [](Clock::time_point start) {
         return std::chrono::duration<double, std::milli>(Clock::now() - start).count();
@@ -88,6 +94,10 @@ void run_in_window(Simulation& simulation, const ProjectSettings& settings,
         window.value()->poll(overlay.input(simulation.input()));
         const Clock::time_point now = Clock::now();
         const float passed = std::chrono::duration<float>(now - last).count();
+        const double seconds = Seconds(now.time_since_epoch()).count();
+        if (settings.capture_mouse) {
+            mouse.add(seconds, overlay.input(simulation.input()).mouse(), !overlay.flying());
+        }
         if (options.debug) {
             overlay.update(simulation.input(), game_camera(simulation.world()), passed);
         }
@@ -109,6 +119,11 @@ void run_in_window(Simulation& simulation, const ProjectSettings& settings,
             for (const std::string& line : ros->take_messages()) log(line);
         }
         for (; pending >= tick_length && !finished && errors.empty(); pending -= tick_length) {
+            // Whoever clicks on something needs the newest place, but looking around must be even.
+            if (settings.capture_mouse) {
+                simulation.input().move_mouse(
+                    mouse.at(seconds - (pending - tick_length).count(), tick_length.count()));
+            }
             if (options.ros != nullptr) {
                 options.ros->step(errors);
             } else {

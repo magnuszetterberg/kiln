@@ -105,6 +105,12 @@ TEST_CASE("a click captures the mouse, and escape or another window lets go" *
     CHECK(input.mouse().x > before.x + 3000.0f);
     CHECK(click());
 
+    window.value()->set_mouse(0.1f, true);
+    const float slow = move(100, 0).x;
+    window.value()->set_mouse(1.0f, true);
+    CHECK(slow > 0.0f);
+    CHECK(move(100, 0).x == doctest::Approx(10.0f * slow).epsilon(0.05));
+
     const glm::vec2 captured = input.mouse();
     player.tap_escape();
     settle();

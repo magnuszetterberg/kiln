@@ -496,6 +496,7 @@ struct Renderer::Impl {
     // Pipelines with the shader of a game, given as an index into shown_shaders. Made when they are
     // first needed.
     nvrhi::IGraphicsPipeline* pipeline(size_t kind, uint32_t shader);
+    void draw_wires();
     nvrhi::IGraphicsPipeline* shadow_pipeline(bool solid, uint32_t shader);
     nvrhi::IGraphicsPipeline* glass_pipeline(Facing facing, uint32_t shader);
     nvrhi::IGraphicsPipeline* picture_pipeline();
@@ -640,6 +641,10 @@ struct Renderer::Impl {
     SkyPainter sky_painter;
     SkyPainter::Constants air;
     bool new_sky = false;  // the maps have nothing of it yet
+    // To show only the edges of triangles. Null until needed.
+    nvrhi::GraphicsPipelineHandle wire_shapes;
+    nvrhi::GraphicsPipelineHandle wires;
+    bool shows_wires = false;
     // Null if turned off.
     std::unique_ptr<TemporalFilter> temporal;
     std::unique_ptr<ScreenReflections> reflections;
@@ -1344,6 +1349,36 @@ nvrhi::IGraphicsPipeline* Renderer::Impl::glass_pipeline(Facing facing, uint32_t
     return made;
 }
 
+void Renderer::Impl::draw_wires() {
+    const auto make = [&](nvrhi::GraphicsPipelineDesc desc) {
+        set_facing(desc.renderState.rasterState, kBothSides);
+        return rhi->createGraphicsPipeline(desc,
+                                           passes[kGbuffer].framebuffer->getFramebufferInfo());
+    };
+    if (!wires) {
+        // Black shapes hide the lines behind them.
+        nvrhi::GraphicsPipelineDesc desc = pipeline_descs[kGbuffer];
+        desc.PS = nullptr;
+        for (nvrhi::BlendState::RenderTarget& target : desc.renderState.blendState.targets) {
+            target.colorWriteMask = nvrhi::ColorMask(0);
+        }
+        wire_shapes = make(desc);
+        desc = pipeline_descs[kGbuffer];
+        desc.renderState.rasterState.fillMode = nvrhi::RasterFillMode::Wireframe;
+        desc.renderState.depthStencilState.depthFunc = nvrhi::ComparisonFunc::GreaterOrEqual;
+        // Toward the camera, or the shape that a line belongs to would hide half of it.
+        desc.renderState.rasterState.depthBias = 4;
+        desc.renderState.rasterState.slopeScaledDepthBias = 1.0f;
+        wires = make(desc);
+    }
+    nvrhi::GraphicsState state = pass_state(kGbuffer);
+    for (nvrhi::IGraphicsPipeline* const pipeline : {wire_shapes.Get(), wires.Get()}) {
+        state.pipeline = pipeline;
+        commands->setGraphicsState(state);
+        for (const DrawBatch& batch : camera_draws) draw_range(batch.range);
+    }
+}
+
 nvrhi::IGraphicsPipeline* Renderer::Impl::pipeline(size_t kind, uint32_t index) {
     const std::shared_ptr<const CustomShader>& shader = shown_shaders[index];
     const Layer layer = static_cast<Layer>(kind / kFacingCount);
@@ -1724,6 +1759,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         if (found == shown_shaders.end()) shown_shaders.push_back(material.custom);
     }
     is_rich = has_skin = shows_glass = false;
+    shows_wires = scene.wireframe && gpu.info().wireframe;
     const auto find_finish = [&](uint32_t index) {
         const TexturedMaterial& material = scene.materials[index];
         if (material.transparency == Transparency::kGlass) return;
@@ -2379,7 +2415,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     camera_draws.clear();
     late_draws = 0;
     // A still picture must not depend on the order in which the GPU finds things.
-    if (!hurry && !scene.draws_all && options.hidden_culling_from < UINT32_MAX) {
+    if (!hurry && !scene.draws_all && !shows_wires && options.hidden_culling_from < UINT32_MAX) {
         for (const Group* group : near_first) add_for_gpu(*group);
         uint64_t most = 0;
         for (const nvrhi::DrawIndexedIndirectArguments& draw : arguments) {
@@ -3153,6 +3189,10 @@ void Renderer::Impl::draw_meshes() {
         commands->clearTextureFloat(rich->skin_light, nvrhi::AllSubresources, zero);
     }
 
+    if (shows_wires) {
+        hidden_culling->forget();
+        return draw_wires();
+    }
     const auto draw_solid = [&](uint32_t first) {
         nvrhi::GraphicsState state = pass_state(kGbuffer);
         for (const DrawBatch& batch : camera_draws) {
@@ -3402,7 +3442,11 @@ void Renderer::draw(const RenderScene& scene) {
         } else if (index == kMirror) {
             r.mirror->render(r.commands, r.textures->table(), r.draws.handle);
         } else if (index == kReflections) {
-            if (r.reflections) r.reflections->run(r.commands);
+            if (r.reflections && scene.screen_reflections) {
+                r.reflections->run(r.commands);
+            } else if (r.reflections) {
+                r.reflections->clear(r.commands);
+            }
         } else if (index == kShafts) {
             if (r.has_shafts) r.shafts->run(r.commands);
         } else if (index == kShadowTiles) {

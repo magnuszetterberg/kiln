@@ -43,7 +43,22 @@ Paths inside files are relative to the project folder. Leave out fields that hav
 
 `kiln run` without `--headless` opens the game in a window for a person to play. F11 fills the screen, or Control+Command+F on macOS. The window shows things between their places in the last two ticks, so motion is smooth on every display. Something that moves more than 6 meters in a tick jumps there.
 
-For the person who watches, F3 shows how long the parts of a frame take, and F4 flies around with a free camera while the game goes on: W, A, S, D, Q, and E to move, shift for faster, the wheel to change the speed, and drag with the mouse to look. The game gets no keys meanwhile, so do not use F3 and F4 in a game. Exported games do not have this.
+Every game has the same keys for the person who watches. F1 lists them, with what is on and off:
+
+| Key | Name in `view_keys` | What it does |
+|---|---|---|
+| F1 | `help` | The list of these keys |
+| F3 | `statistics` | How long the parts of a frame take |
+| F4 | `free_camera` | Fly around while the game goes on: W, A, S, D, Q, and E to move, shift for faster, the wheel to change the speed, and drag with the mouse to look. The game gets no keys meanwhile |
+| F5 | `shadows` | Shadows of all lights |
+| F6 | `ambient_occlusion` | Dark corners and gaps |
+| F7 | `textures` | Without them, meshes are plain gray, and leaves show the cards that they are on |
+| F8 | `wireframe` | Only the edges of triangles, as they are drawn right now, so also with less detail far away. No water or particles |
+| F9 | `reflections` | Reflections of what is on the screen. Those from `light_probes` and the sky stay, and so do those in water |
+| F10 | `bounced_light` | Light from `light_probes` |
+| F11 | `fullscreen` | Fills the screen |
+
+They only change the picture, never the game. With F3 on, they show what each part costs. `"view_keys": {"shadows": ["b"], "wireframe": []}` in `project.json` chooses another key, or none. If an action of the game uses one of these keys, the game gets it, but it is better to leave them free. Exported games only have `fullscreen`, unless `view_keys_in_export` is true.
 
 Prefer tests and `--inspect` over images: they are exact and cost less to read. Every command accepts `--json`, and fails with a non-zero exit code. `kiln batch` runs one command per line from standard input.
 
@@ -697,7 +712,7 @@ Elements that hold a value need no `button`. They are selected in the same way, 
 | `"text_input": {"placeholder": "Your name"}` with `"text": {}` | Clicks it or presses enter, then types. Enter calls `on_submit(element)` | `.text.value` |
 
 * `"scroll": {}` on a box with a `height` cuts off children that do not fit. The mouse wheel moves them, and selecting one with the keys brings it into view
-* For a game where the mouse looks around, set `"capture_mouse": true` in `project.json`. A click in the window then hides the mouse and holds on to it, and `input.mouse()` goes on without limits, so use how far it moved since the last tick. Escape or another window lets go. Menus cannot be clicked in such a game, but keys and gamepads reach them
+* For a game where the mouse looks around, set `"capture_mouse": true` in `project.json`. A click in the window then hides the mouse and holds on to it, and `input.mouse()` goes on without limits, so use how far it moved since the last tick. `mouse_sensitivity` and `mouse_smoothing` in `project.json` change how that feels, and every tick gets the movement of its own time, so do not smooth it again in a script. Escape or another window lets go. Menus cannot be clicked in such a game, but keys and gamepads reach them
 * To click on things in the world, use `physics.raycast(input.mouse_ray())`, after checking with `input.mouse()` that the mouse is not over a menu
 * `on_select(element)` is called when the mouse, keys, or a gamepad reach an element, for example to play a sound
 * While `input.typing()` is true, letters belong to a text input, so do not steer with them

@@ -35,8 +35,13 @@ struct ProjectSettings {
     bool bounced_light = true;
     bool show_statistics = false;
     bool capture_mouse = false;
+    bool raw_mouse = true;
+    float mouse_sensitivity = 1.0f;
+    float mouse_smoothing = 10.0f;
     NumbersByName audio_groups;
     NamesByName actions;
+    NamesByName view_keys;
+    bool view_keys_in_export = false;
     ExtensionList extensions;
 
     // What load_project has found there. Null without extensions.

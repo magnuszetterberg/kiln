@@ -402,6 +402,8 @@ std::optional<Error> GpuDevice::Impl::create_device(const GpuDeviceOptions& opti
     FeatureChain enabled(info.mesh_shaders);
     enabled.mesh.meshShader = VK_TRUE;
     enabled.mesh.taskShader = VK_TRUE;
+    info.wireframe = supported.core.features.fillModeNonSolid == VK_TRUE;
+    enabled.core.features.fillModeNonSolid = supported.core.features.fillModeNonSolid;
     const char* missing =
         enable_features(kFeatures10, supported.core.features, enabled.core.features);
     if (missing == nullptr) missing = enable_features(kFeatures11, supported.v11, enabled.v11);

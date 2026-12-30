@@ -33,6 +33,8 @@ macOS is a secondary target. Results from macOS 26.6 on an Apple M1, with Apple 
 | Blend shapes from glTF and FBX, set by scenes, scripts, and animations | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified |
 | `kiln export` and the player | passes (GCC 13, Clang 18) | passes (MSVC 14.44) |
 | `kiln run --listen`, `kiln send`, and loading changed scripts and scenes | passes (GCC 13, Clang 18) | passes (MSVC 14.44) |
+| Keys that turn parts of the picture off, and the wireframe | passes (GTX 1080, llvmpipe) | unverified |
+| Even movement of a captured mouse at any frame rate, sensitivity, and smoothing | passes (GCC 13, Clang 18) | unverified |
 | Statistics and free camera in the window (F3, F4) | passes on a virtual X11 display (GCC 13, Clang 18; GTX 1080) | tests pass (MSVC 14.44), but not tried in a window |
 | ROS 2 module: sensors, frames, clock, services, scripts, and the colcon package | passes on ROS 2 Jazzy (GCC 13; llvmpipe) | unverified on Windows, and not planned there |
 | `kiln import`: robots from URDF files | passes (GCC 13, Clang 18) | passes (MSVC 14.44) |

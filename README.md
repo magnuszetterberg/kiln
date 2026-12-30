@@ -104,7 +104,7 @@ You get a folder with an executable and everything the game needs. On macOS, tha
 
 ## Performance
 
-You'll need a GPU that supports Vulkan 1.3. When you start a game with `kiln run`, press F3 to see frame timings. F11 toggles fullscreen, and so does Control+Command+F on a Mac.
+You'll need a GPU that supports Vulkan 1.3. When you start a game with `kiln run`, press F1 for a list of keys that turn shadows, textures, and other parts of the picture on and off, or F3 to see frame timings. F11 toggles fullscreen, and so does Control+Command+F on a Mac.
 
 To benchmark a game:
 

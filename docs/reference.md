@@ -767,8 +767,13 @@ Project settings, stored in project.json
 | `bounced_light` | bool | `true` | Use the light_probes of scenes. Without them, light from the sky is everywhere |
 | `show_statistics` | bool | `false` | Always show the time that pictures take on the GPU and the CPU, the memory in use, and how long the game froze, in the window and in films |
 | `capture_mouse` | bool | `false` | For games where the mouse looks around: a click in the window hides the mouse and holds on to it, so that input.mouse() has no limits. Escape lets go. Until the click, the mouse does nothing in the game |
+| `raw_mouse` | bool | `true` | While the mouse is captured, use what it really measures, without the acceleration of the desktop, where the system can do that |
+| `mouse_sensitivity` | number, 0.01 to 100 | `1` | How far a captured mouse moves: 2 is twice as far |
+| `mouse_smoothing` | number, 0 to 500 | `10` | Spreads each movement of a captured mouse, and of the one that turns the free camera, over about this many milliseconds. More is smoother, but feels slower. 0 turns it off |
 | `audio_groups` | {name: number}, 0 to 10 | `{}` | Volume of each group of sounds, for example {"music": 0.5, "effects": 1} |
 | `actions` | {name: \[string]} | `{}` | Names for things the player can do, each with the keys, buttons, and axes that do it. A - in front turns the value around, for example {"jump": ["space", "pad1_a"], "steer": ["pad1_left_x", "d", "-a"]} |
+| `view_keys` | {name: \[string]} | `{}` | Other keys for what every game has: help (f1), statistics (f3), free_camera (f4), shadows (f5), ambient_occlusion (f6), textures (f7), wireframe (f8), reflections (f9), bounced_light (f10), and fullscreen (f11), for example {"shadows": ["b"], "wireframe": []}. An empty list turns one off. Keys that actions use stay with the game |
+| `view_keys_in_export` | bool | `false` | Whether exported games have all view_keys. Otherwise, they only have fullscreen |
 | `extensions` | {path: {setting: value}} | `{}` | Native libraries that add to Kiln: paths of .extension.json files, each with its settings, for example {"extensions/face/face.extension.json": {}}. Their code runs whenever the project is loaded, also by kiln validate, so only use those you trust |
 
 ### `scene`

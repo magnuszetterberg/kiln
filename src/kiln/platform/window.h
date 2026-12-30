@@ -30,6 +30,11 @@ public:
     // A click in the window then hides the mouse and holds on to it, until the player presses
     // escape or goes to another window. Meanwhile it moves without end, and otherwise not at all.
     void set_capture_mouse(bool capture);
+    // For a captured mouse: how far it moves, and whether to go around the acceleration of the
+    // desktop, if the system can do that.
+    void set_mouse(float sensitivity, bool raw);
+    // Keys that change between a window and the full screen. The game does not get them.
+    void set_fullscreen_keys(std::vector<std::string> keys);
 
     struct Size {
         uint32_t width = 0;

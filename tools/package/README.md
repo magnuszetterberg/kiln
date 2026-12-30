@@ -74,9 +74,9 @@ Start them with `kiln run --project games/<name>`. Change them as you like.
 | `brawler` | Two players side by side against street gangs |
 | `showcase` | A museum that uses everything Kiln can do |
 
-@linux@F11 fills the screen, F3 shows how fast the game runs, and F4 flies around freely.
-@windows@F11 fills the screen, F3 shows how fast the game runs, and F4 flies around freely.
-@macos@Control+Command+F fills the screen, F3 shows how fast the game runs, and F4 flies around freely. Hold Fn for the F keys.
+@linux@F11 fills the screen, F3 shows how fast the game runs, F4 flies around freely, and F1 lists more keys, such as those for shadows and textures.
+@windows@F11 fills the screen, F3 shows how fast the game runs, F4 flies around freely, and F1 lists more keys, such as those for shadows and textures.
+@macos@Control+Command+F fills the screen, F3 shows how fast the game runs, F4 flies around freely, and F1 lists more keys, such as those for shadows and textures. Hold Fn for the F keys.
 
 ## Give your game to others
 

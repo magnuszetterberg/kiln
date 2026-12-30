@@ -27,6 +27,7 @@ struct GpuInfo {
     std::string name;
     bool software = false;
     bool mesh_shaders = false;
+    bool wireframe = false;  // can draw only the edges of triangles
 };
 
 // Tightly packed pixels, top row first.
