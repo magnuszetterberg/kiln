@@ -93,6 +93,10 @@ build/local/kiln export build/games/rally --project games/rally
 
 You get a folder with an executable and everything the game needs. On macOS, that's an app. Exports only run on the platform you built them on.
 
+## Show what you made
+
+Made something with Kiln? We'd love to see it, whether it's a finished game or a small experiment. [Open an issue](https://github.com/magnuszetterberg/kiln/issues/new?title=Made%20with%20Kiln%3A%20) with a screenshot, a video or a link, and a few words about it.
+
 ## Performance
 
 You'll need a GPU that supports Vulkan 1.3. When you start a game with `kiln run`, press F3 to see frame timings. F11 toggles fullscreen, and so does Control+Command+F on a Mac.
