@@ -12,7 +12,7 @@ import time
 DENSITY = [("lining_", 300), ("ceiling_", 210), ("floor_attic", 220), ("floor_", 290), ("lath_", 260), ("frame", 90), ("roof_frame", 170), ("roof_boards", 170), ("roof_shingles", 110), ("roof_trim", 80),
            ("siding_", 150), ("corners", 130), ("foundation", 140), ("chimney", 220), ("porch_", 220), ("patio", 230), ("doorframe_", 300), ("door_", 330), ("window_", 300), ("glass_", 260), ("boards_", 280),
            ("trim_", 300), ("stair_", 300), ("spandrel", 260), ("fireplace", 330), ("curl_", 330), ("rubble_", 300), ("pantry", 330),
-           ("tree_old", 190), ("tree_", 130), ("wood_", 90), ("bush_", 150), ("grass_", 330), ("weed", 330), ("fence_", 220), ("gate", 260), ("swing", 420), ("curtain_rod", 330), ("curtain_", 560), ("cobweb", 1300), ("rug_", 520),
+           ("tree_old", 190), ("tree_", 130), ("wood_", 90), ("bush_", 150), ("weed", 330), ("fence_", 220), ("gate", 260), ("swing", 420), ("curtain_rod", 330), ("curtain_", 560), ("cobweb", 1300), ("rug_", 520),
            ("papers", 1000), ("leaves", 560), ("dishes", 900), ("candle", 1200), ("kettle", 900), ("clock", 1100), ("books", 900), ("plant", 600), ("picture_", 1100), ("drawings", 1100), ("coat", 500), ("pillow", 600),
            ("blanket", 560), ("teddy", 1400), ("pan", 700)]
 FURNITURE = 330

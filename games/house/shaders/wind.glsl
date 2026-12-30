@@ -1,4 +1,4 @@
-// Bends grass and curtains in a light wind. What is at local height 0 stays where it is.
+// Bends weeds and curtains in a light wind. What is at local height 0 stays where it is.
 uniform float strength = 0.05;  // meters that a point 1 m from the fixed end moves
 uniform float speed = 1.0;
 
