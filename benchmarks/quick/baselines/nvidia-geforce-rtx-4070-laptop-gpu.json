@@ -1,0 +1,16 @@
+{
+  "device": "NVIDIA GeForce RTX 4070 Laptop GPU",
+  "scenes": {
+    "area_lights": {"frame": 4.951, "gbuffer": 0.317, "occlusion": 0.659, "occlusion blur": 0.536, "reflections": 0.707, "shadow tiles": 1.374, "lighting": 0.746, "antialiasing": 0.334, "bloom": 0.151, "tonemap": 0.103},
+    "clouds": {"frame": 4.63, "gbuffer": 0.317, "sky": 1.211, "occlusion": 0.658, "occlusion blur": 0.535, "reflections": 0.639, "shadow tiles": 0.393, "lighting": 0.207, "antialiasing": 0.34, "bloom": 0.152, "tonemap": 0.103},
+    "lamp_shafts": {"frame": 4.908, "gbuffer": 0.331, "occlusion": 0.684, "occlusion blur": 0.555, "reflections": 0.724, "light shafts": 0.857, "shadow tiles": 0.751, "lighting": 0.344, "antialiasing": 0.357, "bloom": 0.158, "tonemap": 0.108},
+    "many_lamps": {"frame": 3.201, "gbuffer": 0.317, "occlusion": 0.658, "occlusion blur": 0.535, "reflections": 0.704, "lighting": 0.373, "antialiasing": 0.336, "bloom": 0.152, "tonemap": 0.103},
+    "mirror": {"frame": 3.551, "gbuffer": 0.317, "mirror": 0.171, "occlusion": 0.658, "occlusion blur": 0.535, "reflections": 0.706, "shadow tiles": 0.368, "lighting": 0.182, "antialiasing": 0.334, "bloom": 0.151, "tonemap": 0.103},
+    "moving_shadows": {"frame": 5.197, "gbuffer": 0.319, "shadows": 1.294, "occlusion": 0.673, "occlusion blur": 0.539, "reflections": 0.712, "shadow tiles": 0.808, "lighting": 0.218, "antialiasing": 0.331, "bloom": 0.15, "tonemap": 0.103},
+    "probes": {"frame": 4.325, "gbuffer": 0.318, "probes": 0.691, "occlusion": 0.66, "occlusion blur": 0.537, "reflections": 0.669, "shadow tiles": 0.37, "lighting": 0.433, "antialiasing": 0.336, "bloom": 0.152, "tonemap": 0.103},
+    "sun": {"frame": 3.39, "gbuffer": 0.32, "occlusion": 0.663, "occlusion blur": 0.539, "reflections": 0.709, "shadow tiles": 0.372, "lighting": 0.175, "antialiasing": 0.336, "bloom": 0.154, "tonemap": 0.103},
+    "sun_shafts": {"frame": 4.021, "gbuffer": 0.327, "occlusion": 0.675, "occlusion blur": 0.55, "reflections": 0.72, "light shafts": 0.5, "shadow tiles": 0.373, "lighting": 0.237, "antialiasing": 0.346, "bloom": 0.155, "tonemap": 0.107},
+    "swarm": {"frame": 5.544, "gbuffer": 1.028, "occlusion": 1.143, "occlusion blur": 0.75, "reflections": 0.907, "shadow tiles": 0.738, "lighting": 0.294, "antialiasing": 0.372, "bloom": 0.155, "tonemap": 0.104},
+    "water": {"frame": 5.665, "gbuffer": 0.317, "occlusion": 0.659, "occlusion blur": 0.536, "reflections": 0.71, "shadow tiles": 0.371, "lighting": 0.174, "picture copy": 0.163, "water": 2.076, "antialiasing": 0.376, "bloom": 0.152, "tonemap": 0.103}
+  }
+}
