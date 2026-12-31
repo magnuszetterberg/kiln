@@ -1,0 +1,16 @@
+{
+  "base_color": [
+    0.62,
+    0.6,
+    0.56
+  ],
+  "roughness": 1.0,
+  "base_color_texture": "textures/mossy_rock_color.jpg",
+  "normal_texture": "textures/mossy_rock_normal.jpg",
+  "tiling": 3,
+  "metallic_roughness_texture": "textures/mossy_rock_rough.jpg",
+  "shader": "shaders/overgrown.glsl",
+  "parameters": {
+    "moss": 0.62
+  }
+}

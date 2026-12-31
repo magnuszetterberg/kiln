@@ -1,0 +1,11 @@
+{
+  "base_color": [
+    0.23,
+    0.215,
+    0.175
+  ],
+  "roughness": 0.32,
+  "base_color_texture": "textures/gravel_floor_diff.jpg",
+  "normal_texture": "textures/gravel_floor_nor_gl.jpg",
+  "tiling": 34
+}

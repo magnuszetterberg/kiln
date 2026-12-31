@@ -10,7 +10,9 @@
 #include <glm/packing.hpp>
 #include <string>
 
+#include "kiln/render/compute_pass.h"
 #include "kiln/render/gpu_device.h"
+#include "kiln/render/shaders.h"
 
 namespace {
 
@@ -293,4 +295,66 @@ TEST_CASE_FIXTURE(Pool, "blocks side by side hold water, wherever the grid is") 
     MESSAGE(before << " drops, later " << drops().size() << ", outside " << outside);
     CHECK(drops().size() == before);
     CHECK(outside == 0);
+}
+
+// Runs the filter that makes one surface of drops along rows.
+TEST_CASE_FIXTURE(Pool, "drops in front of a pool do not smear over it, and it gets smooth") {
+    struct Job {  // must match fluid_smooth.comp
+        glm::ivec2 way{1, 0};
+        float pixels = 500.0f;
+        float radius = 0.02f;
+        float wide = 3.0f;
+        uint32_t is_first = 0;
+    };
+    constexpr uint32_t kWidth = 64;
+    nvrhi::IDevice* rhi = device->rhi();
+    using Item = nvrhi::BindingLayoutItem;
+    using Resource = nvrhi::BindingSetItem;
+    const kiln::ComputePass pass(
+        rhi, kiln::shaders::fluid_smooth_comp(),
+        {Item::PushConstants(0, sizeof(Job)), Item::Texture_SRV(0), Item::Texture_UAV(0)});
+    REQUIRE(pass.ready());
+    const auto format = nvrhi::Format::R32_FLOAT;
+    const nvrhi::TextureHandle from =
+        kiln::make_storage_texture(rhi, "distances", format, kWidth, kWidth);
+    const nvrhi::TextureHandle to =
+        kiln::make_storage_texture(rhi, "smooth", format, kWidth, kWidth);
+    const nvrhi::BindingSetHandle bindings =
+        pass.bind({Resource::PushConstants(0, sizeof(Job)), Resource::Texture_SRV(0, from),
+                   Resource::Texture_UAV(0, to)});
+    // One row of distances is enough.
+    const auto smooth = [&](const auto& distance) {
+        std::vector<float> values(kWidth * kWidth);
+        for (uint32_t i = 0; i < values.size(); ++i) values[i] = distance(i % kWidth);
+        nvrhi::TextureDesc desc = to->getDesc();
+        desc.isUAV = false;
+        desc.initialState = nvrhi::ResourceStates::CopyDest;
+        const nvrhi::StagingTextureHandle copy =
+            rhi->createStagingTexture(desc, nvrhi::CpuAccessMode::Read);
+        commands->open();
+        commands->writeTexture(from, 0, 0, values.data(), kWidth * sizeof(float));
+        pass.run(commands, bindings, kWidth, kWidth, 1, Job{});
+        commands->copyTexture(copy, nvrhi::TextureSlice(), to, nvrhi::TextureSlice());
+        commands->close();
+        rhi->executeCommandList(commands);
+        rhi->waitForIdle();
+        size_t pitch = 0;
+        const void* data =
+            rhi->mapStagingTexture(copy, nvrhi::TextureSlice(), nvrhi::CpuAccessMode::Read, &pitch);
+        std::array<float, kWidth> row{};
+        std::memcpy(row.data(), data, sizeof(row));
+        rhi->unmapStagingTexture(copy);
+        return row;
+    };
+    // A pool whose odd pixels are closer than its even ones
+    const auto even = smooth([](uint32_t x) { return x % 2 == 0 ? 5.01f : 4.99f; });
+    for (uint32_t x = 24; x < 40; ++x) {
+        CAPTURE(x);
+        CHECK(even[x] == doctest::Approx(5.0f).epsilon(0.0004));
+    }
+    // Drops to the right, each a little closer than the one before
+    const auto drops = smooth(
+        [](uint32_t x) { return x <= 32 ? 5.0f : 5.0f - 0.035f * static_cast<float>(x - 32); });
+    CHECK(drops[32] > 5.0f - 0.03f);
+    CHECK(drops[31] > 5.0f - 0.02f);
 }

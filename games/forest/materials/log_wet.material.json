@@ -1,0 +1,16 @@
+{
+  "base_color": [
+    0.42,
+    0.36,
+    0.3
+  ],
+  "roughness": 0.35,
+  "base_color_texture": "textures/bark_brown_02_color.jpg",
+  "normal_texture": "textures/bark_brown_02_normal.jpg",
+  "tiling": 2.7,
+  "metallic_roughness_texture": "textures/bark_brown_02_rough.jpg",
+  "shader": "shaders/overgrown.glsl",
+  "parameters": {
+    "moss": 0.42
+  }
+}

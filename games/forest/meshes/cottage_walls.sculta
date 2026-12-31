@@ -1,0 +1,4 @@
+# A part of the cottage
+# Written by tools/make_meshes.py. Change that program, not this file.
+units("m")
+s0 = extrude2d([(-3,0.4),(3,0.4),(3,3.1),(0,5.0),(-3,3.1)],-4.5,4.5,plane="yz") | smooth(30)

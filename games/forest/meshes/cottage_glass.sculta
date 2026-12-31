@@ -1,0 +1,9 @@
+# A part of the cottage
+# Written by tools/make_meshes.py. Change that program, not this file.
+units("m")
+s0 = box(1.0,0.1,1.15,at=(-2.7,-3.02,1.9)) | smooth(30)
+s1 = box(1.0,0.1,1.15,at=(-2.7,3.02,1.9)) | smooth(30)
+s2 = box(1.0,0.1,1.15,at=(2.7,-3.02,1.9)) | smooth(30)
+s3 = box(1.0,0.1,1.15,at=(2.7,3.02,1.9)) | smooth(30)
+s4 = box(0.1,1.0,1.15,at=(-4.52,0,1.9)) | smooth(30)
+s5 = box(0.1,1.0,1.15,at=(4.52,0,1.9)) | smooth(30)

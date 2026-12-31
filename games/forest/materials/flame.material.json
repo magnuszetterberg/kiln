@@ -1,0 +1,11 @@
+{
+  "base_color": [
+    0,
+    0,
+    0
+  ],
+  "roughness": 1.0,
+  "transparency": "fade",
+  "double_sided": true,
+  "shader": "shaders/flame.glsl"
+}

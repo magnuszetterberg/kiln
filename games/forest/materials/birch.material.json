@@ -1,0 +1,9 @@
+{
+  "base_color": [
+    1,
+    1,
+    1
+  ],
+  "roughness": 0.6,
+  "shader": "shaders/birch.glsl"
+}
