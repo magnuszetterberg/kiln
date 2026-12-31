@@ -1,0 +1,75 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+// Finds what stands in the way of water, only where a body has moved.
+#include "fluid.glsl"
+layout(local_size_x = 4, local_size_y = 4, local_size_z = 4) in;
+
+// The part of a particle's weight that is on one side of a place, from 0 to 1. It counts fully in
+// the
+// middle of a cell, and not at all one cell away. Gap is in cells.
+vec3 share_before(vec3 gap) {
+    const vec3 g = clamp(gap, -1.0, 1.0);
+    return 0.5 + g - 0.5 * g * abs(g);
+}
+
+// How much of the space around a place a body takes, by the same weight.
+float room_taken(uint body, vec3 local, float away) {
+    const vec4 size = bodies[body].size;
+    if (size.w > 0.0) return share_before(vec3(-away / job.cell)).x;
+    if (bodies[body].shape.x > 0.5) {
+        const vec3 side = share_before(vec3(size.x - length(local.xz), size.y - local.y, -size.y - local.y) / job.cell);
+        return side.x * (side.y - side.z);
+    }
+    const vec3 sides = share_before((size.xyz - local) / job.cell) - share_before((-size.xyz - local) / job.cell);
+    return sides.x * sides.y * sides.z;
+}
+
+void main() {
+    const uint tile = changed_tiles[job.option + gl_WorkGroupID.x];
+    const vec3 middle = (vec3(cell_of_tile(tile, gl_LocalInvocationID)) + 0.5) * job.cell;
+    float distances[8];
+    uint found[8];
+    for (int k = 0; k < 8; ++k) {
+        distances[k] = 1.6 * job.cell;
+        found[k] = 0;
+    }
+    vec3 open = vec3(1.0);
+    float taken = 0.0;
+    for (uint i = 0; i < job.bodies; ++i) {
+        const vec3 local = (bodies[i].to_local * vec4(middle, 1.0)).xyz;
+        if (length(local) > bodies[i].shape.z + 1.8 * job.cell) continue;
+        const float away = away_from(i, middle).w;
+        // At a corner, the space around a cell reaches farther than along its sides.
+        if (away > 1.8 * job.cell) continue;
+        taken += room_taken(i, local, away);
+        // Sorts it in.
+        float distance_ = away;
+        uint number = i + 1;
+        for (int k = 0; k < 8; ++k) {
+            if (distance_ >= distances[k]) continue;
+            const float next = distances[k];
+            const uint next_number = found[k];
+            distances[k] = distance_;
+            found[k] = number;
+            distance_ = next;
+            number = next_number;
+        }
+        for (int axis = 0; axis < 3; ++axis) {
+            const vec4 side = away_from(i, middle - 0.5 * job.cell * vec3(kAxes[axis]));
+            const float gap = side.w / job.cell;
+            if (gap > 0.8) continue;
+            // As much as a wall covers that goes through the face. One that is flat on it closes
+            // it.
+            const vec3 across = abs(side.xyz) * (1.0 - vec3(kAxes[axis]));
+            const float reach = 0.5 * (across.x + across.y + across.z);
+            // Two blocks side by side each cover a part, and leave no gap.
+            open[axis] -= 1.0 - clamp(0.5 + 0.5 * (gap - 0.05) / max(reach, 0.02), 0.0, 1.0);
+        }
+    }
+    // Hardly open faces let through what they should not.
+    open = mix(clamp(open, 0.0, 1.0), vec3(0.0), lessThan(open, vec3(0.12)));
+    solids[tile * kTileCells + gl_LocalInvocationIndex] =
+        Solid(packUnorm4x8(vec4(1.0 - open, taken)),
+              uint[](found[0] | found[1] << 8 | found[2] << 16 | found[3] << 24,
+                     found[4] | found[5] << 8 | found[6] << 16 | found[7] << 24));
+}

@@ -1,0 +1,36 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+// How much more water leaves each cell than enters it, and how much too full it is.
+#include "fluid.glsl"
+layout(local_size_x = 4, local_size_y = 4, local_size_z = 4) in;
+
+void main() {
+    const uint tile = tile_list[gl_WorkGroupID.x];
+    const uint index = tile * kTileCells + gl_LocalInvocationIndex;
+    balances[index].low = 0;
+    if (count_in(sums[index].filled) == 0) return;
+    const ivec3 cell = cell_of_tile(tile, gl_LocalInvocationID);
+    const Solid solid = solids[index];
+    const uint body = solid.nearby[0] & 0xFFu;
+    const vec3 wall = body > 0 ? body_speed(body - 1, (vec3(cell) + 0.5) * job.cell) : vec3(0.0);
+    const vec3 low = 1.0 - shares_of(solid.closed);
+    vec3 high;
+    float flow = 0.0;
+    bool at_surface = false;
+    for (int axis = 0; axis < 3; ++axis) {
+        const uint next = cell_index(cell + kAxes[axis]);
+        const uint before = cell_index(cell - kAxes[axis]);
+        high[axis] = 1.0 - shares_of(solids[next].closed)[axis];
+        flow += mix(wall[axis], faces[next].speed[axis], high[axis]) -
+                mix(wall[axis], faces[index].speed[axis], low[axis]);
+        at_surface = at_surface || (low[axis] > 0.0 && count_in(sums[before].filled) == 0) ||
+                     (high[axis] > 0.0 && count_in(sums[next].filled) == 0);
+    }
+    const float open = dot(low + high, vec3(1.0));
+    // Particles cannot be where a wall is.
+    const float full = fill_of(sums[index].filled) + unpackUnorm4x8(solid.closed).w;
+    // Inside of the water, gaps close as well. At its surface, a cell may have any amount.
+    balances[index] =
+        Balance(flow, clamp(full - 1.0, at_surface ? 0.0 : -0.5, 0.5),
+                packUnorm4x8(vec4(low, 0.0)) | (open > 0.02 ? 1u << 24 : 0u), packUnorm4x8(vec4(high, 0.0)));
+}

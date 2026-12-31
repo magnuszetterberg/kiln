@@ -1,0 +1,36 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+// Adds up on the grid what the particles carry.
+#include "fluid.glsl"
+layout(local_size_x = 64) in;
+
+void main() {
+    const uint index = gl_GlobalInvocationID.x;
+    if (index >= counts.alive) return;
+    const Particle p = particles[index];
+    const vec3 at = vec3(p.place[0], p.place[1], p.place[2]);
+    const Moves moves = unpack_moves(p.moves);
+    atomicAdd(sums[cell_index(ivec3(at))].filled, kOneParticle);
+    for (int axis = 0; axis < 4; ++axis) {
+        const vec3 offset = axis < 3 ? face_offset(axis) : vec3(0.5);
+        const vec3 place = at - offset;
+        const ivec3 low = ivec3(floor(place));
+        const vec3 share = place - vec3(low);
+        for (int corner = 0; corner < 8; ++corner) {
+            const ivec3 side = ivec3(corner & 1, corner >> 1 & 1, corner >> 2);
+            const vec3 parts = mix(1.0 - share, share, vec3(side));
+            const float weight = parts.x * parts.y * parts.z;
+            const uint cell = cell_index(low + side);
+            if (axis == 3) {
+                atomicAdd(sums[cell].filled, uint(weight * kFillScale + 0.5));
+                continue;
+            }
+            const uint whole = uint(weight * kWeightScale + 0.5);
+            if (whole == 0) continue;
+            // With the weight as it is stored, or slow water would get speed from rounding.
+            const float speed = moves.speed[axis] + dot(moves.change[axis], vec3(side) - share);
+            const int momentum = int(round(float(whole) / kWeightScale * speed * kMomentumScale));
+            atomicAdd(sums[cell].faces[axis], (uint(momentum) << kWeightBits) + whole);
+        }
+    }
+}

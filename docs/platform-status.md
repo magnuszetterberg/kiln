@@ -100,6 +100,7 @@ macOS is a secondary target. Results from macOS 26.6 on an Apple M1, with Apple 
 | Exposure that adapts | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
 | Swarms of particles on the GPU | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
 | Water with waves, and things that float | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
+| Water that flows | passes (GCC 13, Clang 18; RTX 4070 Laptop, llvmpipe) | unverified |
 | Light that loses its colors under water | passes (GCC 13, Clang 18; RTX 4070 Laptop, llvmpipe) | unverified on Windows |
 | Sharper pictures at a lower render scale | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
 | Glass that bends light | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |

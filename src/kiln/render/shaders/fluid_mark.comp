@@ -1,0 +1,22 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+// Finds the tiles of the grid that particles touch, with one more cell for what is next to them.
+#include "fluid.glsl"
+layout(local_size_x = 64) in;
+
+void main() {
+    const uint index = gl_GlobalInvocationID.x;
+    if (index >= counts.alive) return;
+    const float at[3] = particles[index].place;
+    const ivec3 cell = ivec3(vec3(at[0], at[1], at[2]));
+    const uvec3 first = uvec3(max(cell - 1, ivec3(0))) / kTileSide;
+    const uvec3 last = min(uvec3(cell + 1) / kTileSide, job.tiles.xyz - 1);
+    for (uint z = first.z; z <= last.z; ++z) {
+        for (uint y = first.y; y <= last.y; ++y) {
+            for (uint x = first.x; x <= last.x; ++x) {
+                const uint tile = tile_index(uvec3(x, y, z));
+                if (marks[tile] == 0) marks[tile] = 1;
+            }
+        }
+    }
+}

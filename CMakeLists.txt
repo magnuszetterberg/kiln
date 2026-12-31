@@ -61,6 +61,7 @@ set(KILN_SHADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src/kiln/render/shaders)
 set(KILN_SHADER_HEADERS)
 foreach(shader gbuffer.vert gbuffer.frag gbuffer_cutout.frag fullscreen.vert lighting.frag lighting_area.frag occlusion.frag
         occlusion_blur.frag present.frag temporal.comp small_depth.comp reflection_trace.comp reflection_filter.comp
+        fluid_pour.comp fluid_count.comp fluid_mark.comp fluid_list.comp fluid_solids.comp fluid_gather.comp fluid_pull.comp fluid_balance.comp fluid_press.comp fluid_push.comp fluid_move.comp fluid_drop.vert fluid_drop.frag fluid_slope.comp fluid_behind.comp fluid_light.frag fluid_light_area.frag fluid_smooth.comp fluid_surface.frag
         bloom_shrink.comp lens_blur.comp lens_combine.comp lens_motion.comp lens_shrink.comp lens_tiles.comp mirror.vert mirror.frag mirror_finish.comp
         shadow_tiles.comp shadow_tiles_agree.comp shadow_edges.comp shadow_tiles_water.comp shadow_edges_water.comp shafts.comp swarm_glow.frag swarm_solid_rich.frag swarm_solid.frag swarm_glow.vert swarm_solid.vert exposure.comp sky_paint.comp cloud_shade.comp clouds.comp cloud_blend.comp cloud_noise.comp air_view.comp air_bounce.comp air_through.comp water_inside.frag water.frag water.vert foam_lace.comp waves_foam.comp waves_rows.comp waves_columns.comp waves_shrink.comp probe_move.comp gbuffer_rich.frag gbuffer_rich_cutout.frag glass_back.frag skin.frag lighting_rich.frag cull.comp cull_copies.comp grow_copies.comp pyramid.comp deform.comp particle.vert particle.frag bloom_grow.comp probe_blend.comp probe_capture.frag probe_capture.vert
         probe_clear.frag probe_clear.vert probe_relight.comp shadow.vert shadow_cutout.vert shadow_cutout.frag sky_blend.comp sky_filter.comp sky_project.comp tonemap.frag transparent.frag transparent_resolve.frag ui.vert ui.frag)
@@ -182,6 +183,8 @@ add_library(kiln STATIC
     src/kiln/render/compute_pass.cpp
     src/kiln/render/culling.cpp
     src/kiln/render/exposure_meter.cpp
+    src/kiln/render/fluid_surface.cpp
+    src/kiln/render/fluids.cpp
     src/kiln/render/gpu_device.cpp
     src/kiln/render/copy_store.cpp
     src/kiln/render/texture_store.cpp
@@ -308,6 +311,7 @@ add_executable(kiln_tests
     tests/custom_shader_test.cpp
     tests/debug_overlay_test.cpp
     tests/extension_physics_test.cpp
+    tests/fluids_test.cpp
     tests/extension_test.cpp
     tests/gpu_device_test.cpp
     tests/grass_test.cpp
@@ -357,17 +361,17 @@ target_compile_definitions(kiln_tests PRIVATE
     KILN_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data"
     KILN_TEST_GAMES="${CMAKE_CURRENT_SOURCE_DIR}/games")
 # One ctest entry per file, so they run in parallel.
-foreach(name animation assets audio benchmark blender cli debug_overlay extension extension_physics gpu_device light_grid mesh_store mouse_path ros scene session showcase simulation texture_store ui)
+foreach(name animation assets audio benchmark blender cli debug_overlay extension extension_physics fluids gpu_device light_grid mesh_store mouse_path ros scene session showcase simulation texture_store ui)
     add_test(NAME ${name} COMMAND kiln_tests --source-file=*${name}_test.cpp)
     set_tests_properties(${name} PROPERTIES TIMEOUT 120 FAIL_REGULAR_EXPRESSION "test cases: +0 ")
 endforeach()
 
 # The renderer tests take the longest, so they are split. The last part takes all that are left.
 # Parts are small, because CI runs those of two compilers at once on a slow software driver.
-foreach(part RANGE 1 42)
+foreach(part RANGE 1 44)
     math(EXPR first "(${part} - 1) * 4 + 1")
     math(EXPR last "${part} * 4")
-    if(part EQUAL 42)
+    if(part EQUAL 44)
         set(last 9999)
     endif()
     add_test(NAME renderer_${part}
@@ -409,7 +413,7 @@ elseif(KILN_XVFB)
 endif()
 
 # The sample games are tested through the same command that agents use.
-set(KILN_SAMPLE_GAMES showcase blocks drone rally brawler momentum divide depot)
+set(KILN_SAMPLE_GAMES showcase blocks cascade drone rally brawler momentum divide depot)
 # The images of the house are too large for git. games/house/tools/make_images.py makes them.
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/games/house/images/land_height.png")
     list(APPEND KILN_SAMPLE_GAMES house)

@@ -1,0 +1,37 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+// Speeds on the grid, with gravity.
+#include "fluid.glsl"
+layout(local_size_x = 4, local_size_y = 4, local_size_z = 4) in;
+
+void main() {
+    const uint tile = tile_list[gl_WorkGroupID.x];
+    const uint index = tile * kTileCells + gl_LocalInvocationIndex;
+    vec3 speed = vec3(0.0);
+    for (int axis = 0; axis < 3; ++axis) {
+        const uint sum = sums[index].faces[axis];
+        const uint weight = sum & ((1u << kWeightBits) - 1u);
+        if (weight == 0) continue;
+        speed[axis] = float(int(sum) >> kWeightBits) / kMomentumScale / (float(weight) / kWeightScale);
+        if (axis == 1) speed.y -= job.gravity * job.dt;
+    }
+    const Solid solid = solids[index];
+    // By chance, no particle may be in a cell that is full of water, above all if most of it is
+    // wall.
+    // As air, it would be a hole that water around it runs into.
+    uint filled = sums[index].filled;
+    const float fill = fill_of(filled);
+    if (count_in(filled) == 0 && fill > 0.05 && fill + unpackUnorm4x8(solid.closed).w > 0.8) {
+        filled += kOneParticle;
+        sums[index].filled = filled;
+    }
+    if ((solid.closed & 0xFFFFFFu) != 0 && (solid.nearby[0] & 0xFFu) != 0) {
+        const vec3 place = (vec3(cell_of_tile(tile, gl_LocalInvocationID)) + 0.5) * job.cell;
+        // Closed faces move with the wall. The others are only slowed down where they touch it.
+        speed = mix(speed, body_speed((solid.nearby[0] & 0xFFu) - 1, place),
+                    equal(shares_of(solid.closed), vec3(1.0)));
+    }
+    faces[index] = Face(float[](speed.x, speed.y, speed.z), 0);
+    // Pressure hardly changes from one step to the next, so the last one is a good first guess.
+    pressures[index] = count_in(filled) > 0 ? pressures[index] : vec2(0.0);
+}

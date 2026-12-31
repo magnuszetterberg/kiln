@@ -16,6 +16,9 @@ public:
     ComputePass() = default;
     ComputePass(nvrhi::IDevice* device, const ShaderCode& code,
                 const std::vector<nvrhi::BindingLayoutItem>& items);
+    // With the same resources as another one, so that they can share what bind() returns.
+    ComputePass(nvrhi::IDevice* device, const ShaderCode& code, const ComputePass& other)
+        : ComputePass(device, code, other.layout_) {}
 
     nvrhi::BindingSetHandle bind(const std::vector<nvrhi::BindingSetItem>& items) const;
     // Covers an area of this size, once for each layer.
@@ -47,10 +50,20 @@ public:
     }
     // Another shader has written how many groups there are.
     void run_indirect(nvrhi::ICommandList* commands, nvrhi::IBindingSet* bindings,
-                      nvrhi::IBuffer* groups) const;
+                      nvrhi::IBuffer* groups) const {
+        run_indirect(commands, bindings, groups, nullptr, 0);
+    }
+    template <typename T>
+    void run_indirect(nvrhi::ICommandList* commands, nvrhi::IBindingSet* bindings,
+                      nvrhi::IBuffer* groups, const T& constants) const {
+        run_indirect(commands, bindings, groups, &constants, sizeof(T));
+    }
     bool ready() const { return pipeline_ != nullptr; }
 
 private:
+    ComputePass(nvrhi::IDevice* device, const ShaderCode& code, nvrhi::BindingLayoutHandle layout);
+    void run_indirect(nvrhi::ICommandList* commands, nvrhi::IBindingSet* bindings,
+                      nvrhi::IBuffer* groups, const void* constants, size_t size) const;
     void prepare(nvrhi::ICommandList* commands, nvrhi::IBindingSet* bindings, const void* constants,
                  size_t size) const;
     static void dispatch(nvrhi::ICommandList* commands, uint32_t width, uint32_t height,

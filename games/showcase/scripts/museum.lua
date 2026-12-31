@@ -16,7 +16,7 @@ local EXHIBITS = {
     {name = "sound", title = "Sound", eye = vec3(17.3, 1.6, 2.6), target = vec3(17.3, 1.2, -3.6),
      about = "The music comes from the stage. Move to another exhibit, and it fades with distance."},
     {name = "garden", title = "The garden", eye = vec3(-13, 3.4, 8.5), target = vec3(2, 0.0, 32),
-     about = "Terrain made from a height map, 260 trees, a lake with waves, a flag, and a self-driving car. Change the time of day to see the sky and the light change."},
+     about = "Terrain made from a height map, 260 trees, a lake with waves, a fountain, a flag, and a self-driving car. Change the time of day to see the sky and the light change."},
 }
 local TOUR_SECONDS = 11
 local ROW = 48 -- pixels from one exhibit to the next in the list

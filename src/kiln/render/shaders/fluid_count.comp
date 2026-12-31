@@ -1,0 +1,25 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+// How much work the next steps have.
+layout(local_size_x = 1) in;
+layout(push_constant) uniform Job { uint option; uint most; } job;
+layout(set = 0, binding = 384, std430) buffer Counts { uint alive; uint next_alive; uint tile_count; uint spare; } counts;
+layout(set = 0, binding = 385, std430) buffer Groups { uint groups[]; };
+
+void main() {
+    if (job.option == 0) {  // of particles
+        counts.alive = min(counts.alive, job.most);
+        counts.next_alive = 0;
+        counts.tile_count = 0;
+        groups[0] = (counts.alive + 63) / 64;
+        groups[1] = groups[2] = 1;
+    } else if (job.option == 1) {  // of tiles
+        groups[0] = counts.tile_count;
+        groups[1] = groups[2] = 1;
+    } else {  // to draw them
+        counts.alive = counts.next_alive;
+        groups[0] = 3 * counts.alive;  // corners of triangles
+        groups[1] = 1;
+        groups[2] = groups[3] = 0;
+    }
+}

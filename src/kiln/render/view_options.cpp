@@ -85,6 +85,7 @@ void show_wires(RenderScene& scene) {
     scene.mirrors.clear();
     scene.waters.clear();
     scene.swarms.clear();
+    scene.fluids.clear();
     scene.decals.clear();
     scene.sprites.clear();
     scene.sprite_materials.clear();

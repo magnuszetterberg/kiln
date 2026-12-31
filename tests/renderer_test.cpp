@@ -235,7 +235,7 @@ TEST_CASE_FIXTURE(Fixture, "UI blends over the scene and leaves the image opaque
 
 TEST_CASE_FIXTURE(Fixture, "timings cover every pass, and unknown targets give a suggestion") {
     renderer->render(scene);
-    CHECK(renderer->timings().size() == 25);
+    CHECK(renderer->timings().size() == 26);
     const auto image = renderer->capture("dept");
     REQUIRE_FALSE(image.ok());
     CHECK(image.error().hint == "did you mean \"depth\"?");
@@ -4351,6 +4351,66 @@ TEST_CASE_FIXTURE(Fixture, "deep water hides the ground, and clear water does no
     const kiln::FloatImage inside = draw("hdr");
     CHECK(inside.at(kCenter, kSize - 4, 2) > 5.0f * inside.at(kCenter, kSize - 4, 0));
     CHECK(inside.at(kCenter, kSize - 4, 2) > 0.1f);
+}
+
+TEST_CASE_FIXTURE(Fixture, "poured water fills a basin, and colors what is below it") {
+    scene.environment = glm::vec3(1.0f);
+    scene.materials[0].base_color = {1.0f, 0.2f, 0.1f};
+    const auto add_box = [&](glm::vec3 center, glm::vec3 size) {
+        kiln::RenderScene::FluidBody body;
+        body.place = glm::translate(glm::mat4(1.0f), center);
+        body.half = 0.5f * size;
+        body.id = scene.fluid_bodies.size() + 1;
+        scene.fluid_bodies.push_back(body);
+        scene.instances.push_back({glm::scale(body.place, size), kCube, 0});
+    };
+    scene.instances.clear();
+    add_box({0, -0.5f, 0}, {3, 1, 3});
+    add_box({-0.75f, 0.25f, 0}, {0.5f, 0.5f, 2});
+    add_box({0.75f, 0.25f, 0}, {0.5f, 0.5f, 2});
+    add_box({0, 0.25f, -0.75f}, {1, 0.5f, 0.5f});
+    add_box({0, 0.25f, 0.75f}, {1, 0.5f, 0.5f});
+    kiln::RenderScene::FluidPlace place;
+    place.center = {0, 0.5f, 0};
+    place.fluid.size = {1.6f, 1.4f, 1.6f};
+    place.fluid.detail = 0.06f;
+    place.fluid.count = 20000;
+    place.fluid.color = {0.0f, 0.2f, 0.4f};
+    place.fluid.clarity = 0.3f;
+    place.fluid.foam = 0.0f;
+    place.id = 1;
+    scene.fluids = {place};
+    kiln::RenderScene::FluidSourcePlace source;
+    source.place = glm::rotate(glm::translate(glm::mat4(1.0f), glm::vec3(0.3f, 0.9f, 0.3f)),
+                               glm::radians(-90.0f), glm::vec3(1, 0, 0));
+    source.source.flow = 100.0f;
+    scene.camera_world = looking_down(3.0f);
+    scene.time = 1.0;
+    const auto color = [&] {
+        const kiln::FloatImage image = draw("hdr");
+        return glm::vec3(image.at(kCenter, kCenter, 0), image.at(kCenter, kCenter, 1),
+                         image.at(kCenter, kCenter, 2));
+    };
+    const glm::vec3 dry = color();
+    CHECK(dry.r > 4.0f * dry.b);
+    // It runs for three seconds, and then comes to rest.
+    scene.fluid_sources = {source};
+    for (int i = 0; i < 3; ++i) {
+        scene.time += 1.0;
+        draw("hdr");
+    }
+    scene.fluid_sources.clear();
+    for (int i = 0; i < 4; ++i) {
+        scene.time += 1.0;
+        draw("hdr");
+    }
+    const glm::vec3 full = color();
+    CHECK(full.b > 0.2f);
+    CHECK(full.b > 2.0f * full.r);
+    // Without the component, the water is gone.
+    scene.fluids.clear();
+    const glm::vec3 after = color();
+    CHECK(after.r == doctest::Approx(dry.r).epsilon(0.05));
 }
 
 TEST_CASE_FIXTURE(Fixture,

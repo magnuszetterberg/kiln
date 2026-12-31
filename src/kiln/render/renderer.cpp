@@ -25,6 +25,8 @@
 #include "kiln/render/copy_store.h"
 #include "kiln/render/culling.h"
 #include "kiln/render/exposure_meter.h"
+#include "kiln/render/fluid_surface.h"
+#include "kiln/render/fluids.h"
 #include "kiln/render/hidden_culling.h"
 #include "kiln/render/image_io.h"
 #include "kiln/render/instance_list.h"
@@ -256,6 +258,7 @@ struct Pass {
 
 enum PassIndex {
     kPrepare,
+    kFluid,
     kGbuffer,
     kShadows,
     kSky,
@@ -282,38 +285,23 @@ enum PassIndex {
     kSubmit,
     kPassCount
 };
-constexpr const char* kPassNames[kPassCount] = {"prepare",
-                                                "gbuffer",
-                                                "shadows",
-                                                "sky",
-                                                "probes",
-                                                "mirror",
-                                                "occlusion",
-                                                "occlusion blur",
-                                                "reflections",
-                                                "light shafts",
-                                                "shadow tiles",
-                                                "lighting",
-                                                "skin",
-                                                "picture copy",
-                                                "water",
-                                                "transparent",
-                                                "transparent resolve",
-                                                "particles",
-                                                "antialiasing",
-                                                "exposure",
-                                                "lens",
-                                                "bloom",
-                                                "tonemap",
-                                                "ui",
-                                                "submit"};
+constexpr const char* kPassNames[kPassCount] = {
+    "prepare",     "fluid",        "gbuffer",
+    "shadows",     "sky",          "probes",
+    "mirror",      "occlusion",    "occlusion blur",
+    "reflections", "light shafts", "shadow tiles",
+    "lighting",    "skin",         "picture copy",
+    "water",       "transparent",  "transparent resolve",
+    "particles",   "antialiasing", "exposure",
+    "lens",        "bloom",        "tonemap",
+    "ui",          "submit"};
 
 // Passes that are not one draw with fixed inputs and outputs have their own class.
 constexpr bool is_drawn_here(int pass) {
-    return pass != kPrepare && pass != kSubmit && pass != kSky && pass != kProbes &&
-           pass != kMirror && pass != kReflections && pass != kShafts && pass != kShadowTiles &&
-           pass != kPictureCopy && pass != kWater && pass != kAntialiasing && pass != kExposure &&
-           pass != kLens && pass != kBloom;
+    return pass != kPrepare && pass != kFluid && pass != kSubmit && pass != kSky &&
+           pass != kProbes && pass != kMirror && pass != kReflections && pass != kShafts &&
+           pass != kShadowTiles && pass != kPictureCopy && pass != kWater &&
+           pass != kAntialiasing && pass != kExposure && pass != kLens && pass != kBloom;
 }
 
 // Evenly spread numbers from 0 to 1 (Halton).
@@ -525,6 +513,7 @@ struct Renderer::Impl {
     void draw_transparent();
     void draw_glass_back();
     bool shows_water() const { return water && water->shown(); }
+    bool shows_fluids() const { return fluids && !fluids->volumes().empty(); }
     bool has_transparent() const {
         return !camera_draws.empty() && camera_draws.back().kind >= DrawKind{kSeeThrough}.index();
     }
@@ -666,7 +655,9 @@ struct Renderer::Impl {
     bool lens_motion = false;
     std::unique_ptr<LiveMirror> mirror;
     std::unique_ptr<Swarms> swarms;  // made when a scene has one
-    int shown_mirror = -1;           // index into the mirrors of the scene
+    std::unique_ptr<Fluids> fluids;  // the same
+    std::unique_ptr<FluidSurface> fluid_surface;
+    int shown_mirror = -1;  // index into the mirrors of the scene
     std::unique_ptr<LightShafts> shafts;
     std::unique_ptr<ShadowTiles> shadow_tiles;
     bool has_shafts = false;
@@ -1052,6 +1043,7 @@ void Renderer::Impl::make_passes() {
     using Item = nvrhi::BindingLayoutItem;
     const std::vector<Item> inputs[kPassCount] = {
         {},
+        {},
         {Item::VolatileConstantBuffer(0), Item::StructuredBuffer_SRV(0),
          Item::StructuredBuffer_SRV(1), Item::StructuredBuffer_SRV(2),
          Item::StructuredBuffer_SRV(3), Item::StructuredBuffer_SRV(4),
@@ -1156,6 +1148,7 @@ void Renderer::Impl::make_passes() {
     };
     const nvrhi::FramebufferDesc outputs[kPassCount] = {
         {},
+        {},
         nvrhi::FramebufferDesc()
             .addColorAttachment(albedo)
             .addColorAttachment(normal)
@@ -1193,6 +1186,7 @@ void Renderer::Impl::make_passes() {
     const ShaderCode fullscreen = shaders::fullscreen_vert();
     // clang-format off
     const ShaderCode code[kPassCount][2] = {
+        {none, none},
         {none, none},
         {shaders::gbuffer_vert(), shaders::gbuffer_frag()},
         {shaders::shadow_vert(), none},
@@ -1488,6 +1482,7 @@ void Renderer::Impl::bind() {
     using Item = nvrhi::BindingSetItem;
     const std::vector<Item> resources[kPassCount] = {
         {},
+        {},
         {Item::ConstantBuffer(0, frame_buffer), Item::StructuredBuffer_SRV(0, meshes.vertices()),
          Item::StructuredBuffer_SRV(1, instances.handle),
          Item::StructuredBuffer_SRV(2, materials.handle),
@@ -1634,6 +1629,10 @@ void Renderer::Impl::bind() {
         water->bind(*probes, around,
                     {light_sets.handle, area_light_table.handle, mirror->result(), behind, albedo,
                      occlusion, normal});
+    }
+    if (fluid_surface) {
+        fluid_surface->bind(*probes, around,
+                            {light_sets.handle, area_light_table.handle, mirror->result(), behind});
     }
     shafts->bind({frame_buffer, depth, lights.handle, shadow_maps, shadow_views.handle,
                   shadow_sampler, sky_painter.shade(), sky_maps.sampler()});
@@ -1846,6 +1845,11 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         replaced = true;
     }
     if (swarms) swarms->update(commands, scene, frame_number != first_frame);
+    if (!scene.fluids.empty() && !fluids) {
+        fluids = std::make_unique<Fluids>(rhi);
+        fluid_surface = std::make_unique<FluidSurface>(rhi, hdr, velocity, depth);
+        replaced = true;
+    }
     if (!scene.waters.empty() && !water) {
         water = std::make_unique<WaterPass>(rhi, hdr, velocity, depth);
         replaced = true;
@@ -2556,7 +2560,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         make_glass();
         replaced = true;
     }
-    if ((shows_glass || water) && !picture_copy) {
+    if ((shows_glass || water || fluids) && !picture_copy) {
         picture_copy = std::make_unique<PictureCopy>(rhi, width, height);
         replaced = true;
     }
@@ -3757,7 +3761,9 @@ void Renderer::draw(const RenderScene& scene) {
                                 : index == kReflections && traces && !r.options.occlusion) {
             r.small_depth->run(r.commands);
         }
-        if (index == kGbuffer) {
+        if (index == kFluid) {
+            if (r.fluids) r.fluids->step(r.commands, scene);
+        } else if (index == kGbuffer) {
             r.draw_meshes();
             if (r.swarms)
                 r.swarms->draw_solid(r.commands, r.pass_state(index).framebuffer, r.is_rich);
@@ -3798,11 +3804,20 @@ void Renderer::draw(const RenderScene& scene) {
         } else if (index == kSkin) {
             if (r.has_skin) r.draw_fullscreen(index);
         } else if (index == kPictureCopy) {
-            if (r.shows_glass || r.shows_water()) r.picture_copy->run(r.commands, r.hdr);
+            if (r.shows_glass || r.shows_water() || r.shows_fluids())
+                r.picture_copy->run(r.commands, r.hdr, !r.shows_glass && !r.shows_water());
         } else if (index == kWater) {
             if (r.shows_water()) r.water->render(r.commands, r.seen_area(r.width, r.height));
+            if (r.shows_fluids()) {
+                if (r.shows_water()) r.picture_copy->run(r.commands, r.hdr, true);
+                r.fluid_surface->render(r.commands, *r.fluids, frame.camera_up_pixel_scale.w,
+                                        scene.frame_seconds, r.seen_area(r.width, r.height),
+                                        r.has_area_lights);
+            }
             // For glass in front of the water.
-            if (r.shows_water() && r.shows_glass) r.picture_copy->run(r.commands, r.hdr);
+            if ((r.shows_water() || r.shows_fluids()) && r.shows_glass) {
+                r.picture_copy->run(r.commands, r.hdr);
+            }
         } else if (r.options.occlusion || (index != kOcclusion && index != kOcclusionBlur)) {
             r.draw_fullscreen(index);
             if (index == kOcclusionBlur) {
@@ -3853,6 +3868,10 @@ std::array<SideWork, 2> Renderer::work() const {
     sides[1] = {impl_->gpu_ms, impl_->shown_meshes.triangles, cpu_ms};
     if (impl_->shows_left) sides[0] = impl_->left->work()[1];
     return sides;
+}
+
+const Fluids* Renderer::fluids() const {
+    return impl_->fluids.get();
 }
 
 uint32_t Renderer::drawn_shadow_maps() const {

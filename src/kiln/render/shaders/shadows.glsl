@@ -197,6 +197,14 @@ float light_visibility(ShadowReceiver r, float light_size, vec2 pixel) {
     const ivec2 place = ivec2(pixel) & 1;
     const float rotation = (float(place.x * 2 + (place.x ^ place.y)) * 0.25 +
                             0.618034 * mod(frame.jitter.z, 64.0)) * 2.0 * kPi;
+#ifdef SIMPLE_SHADOWS
+    // The same small blur everywhere, for surfaces that move too much to see how soft it should be.
+    float covered = 0.0;
+    for (int i = 0; i < 3; ++i) {
+        covered += read_shadow(shadow_sample(r, s, disk_point(i, 3, rotation) * 2.0 * s.texel));
+    }
+    return mix(1.0 - covered / 3.0, 1.0, s.fade);
+#else
     vec3 found = vec3(0.0);
     for (int i = 0; i < kBlockerSamples; ++i) {
         // Denser toward the middle, so that a wide search still finds small, close blockers.
@@ -220,4 +228,5 @@ float light_visibility(ShadowReceiver r, float light_size, vec2 pixel) {
         shadow += read_shadow(shadow_sample(r, s, disk * radius));
     }
     return mix(1.0 - shadow / float(samples), 1.0, s.fade);
+#endif
 }

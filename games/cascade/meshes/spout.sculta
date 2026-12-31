@@ -1,0 +1,6 @@
+# A short pipe that water comes out of, as high as a block, around its middle, with its opening down
+units("m")
+pipe = cyl(r=0.36, h=0.62) | move(0, 0, 0.19)
+collar = cyl(r=0.42, h=0.12) | move(0, 0, -0.06)
+bore = cyl(r=0.29, h=0.9) | move(0, 0, -0.01)
+spout = pipe | add(collar) | cut(bore) | mat("metal", color=(0.5, 0.35, 0.2), roughness=0.3) | smooth(40)
