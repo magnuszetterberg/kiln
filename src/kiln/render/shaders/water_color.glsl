@@ -1,10 +1,8 @@
 // How water changes light on its way. Include after water.glsl.
+#include "under_water.glsl"
 
-// The share of light that is lost per meter. Water keeps the light of its own color longest.
 vec3 water_extinction(Water water) {
-    const vec3 color = water.color_clarity.rgb;
-    const float most = max(max(color.r, color.g), max(color.b, 1e-3));
-    return 3.0 / water.color_clarity.w * mix(vec3(1.6), vec3(0.6), color / most);
+    return extinction_of(water.color_clarity);
 }
 
 // The slope of the waves at a place, without details smaller than this many meters.
@@ -31,7 +29,7 @@ vec3 caustics(Water water, uint index, vec3 position, float deep) {
     const vec2 lands = (transpose(mat3(water.place)) * (straight - water.place[3].xyz)).xz;
     const float bends = 0.25 * deep;
     // The sun is a disk, and water is never quite clear. Both blur small details.
-    const float detail = 0.018 * deep + 0.02;
+    const float detail = 0.026 * deep + 0.02;
     vec2 enters = lands;
     vec2 slope = vec2(0.0);
     for (int i = 0; i < 3; ++i) {
@@ -49,5 +47,5 @@ vec3 caustics(Water water, uint index, vec3 position, float deep) {
     const vec3 focus = 1.0 / sqrt(squeezed * squeezed + 0.03);
     // Most of the ground is darker than without waves, because the lines have its light.
     const vec3 light = min(0.35 + 0.62 * focus, vec3(4.5));
-    return mix(vec3(1.0), light, smoothstep(0.0, 0.3, deep) * exp(-deep / 25.0));
+    return mix(vec3(1.0), light, smoothstep(0.0, 0.3, deep) * exp(-deep / 14.0));
 }

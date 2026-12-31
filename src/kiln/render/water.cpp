@@ -168,6 +168,9 @@ WaterPass::WaterPass(nvrhi::IDevice* device, nvrhi::ITexture* picture, nvrhi::IT
     }
     for (uint32_t slot = 1; slot <= 3; ++slot) layout.bindings.push_back(Item::Sampler(slot));
     layout_ = device->createBindingLayout(layout);
+    layout.bindings.push_back(Item::Texture_SRV(25));
+    layout.bindings.push_back(Item::Texture_SRV(26));
+    layout.bindings.push_back(Item::Texture_SRV(27));
     layout.bindings.push_back(Item::PushConstants(1, sizeof(InsideJob)));
     inside_layout_ = device->createBindingLayout(layout);
 
@@ -321,11 +324,27 @@ void WaterPass::add_parts(const Known& known, const glm::mat4& place, const glm:
     }
 }
 
+float WaterPass::reach(const RenderScene& scene) const {
+    // With several, the camera may be in one and look at another.
+    if (scene.waters.size() != 1 || known_.size() != 1) return INFINITY;
+    const auto& [place, water] = scene.waters.front();
+    const glm::vec3 camera(glm::inverse(place) * scene.camera_world[3]);
+    if (std::abs(camera.x) > 0.5f * water.width || std::abs(camera.z) > 0.5f * water.length ||
+        camera.y > -kHighestWave * known_.front().waves.typical_height) {
+        return INFINITY;
+    }
+    // As in under_water.glsl, for the color that gets farthest.
+    constexpr float kHidden = 0.004f;
+    return -std::log(kHidden) * water.clarity / (3.0f * 0.6f);
+}
+
 bool WaterPass::update(nvrhi::ICommandList* commands, const RenderScene& scene, const CullView& eye,
                        bool has_past) {
     count_ = static_cast<uint32_t>(std::min<size_t>(scene.waters.size(), kMaxWaters));
     part_count_ = 0;
     inside_ = -1;
+    far_below_ = false;
+    around_.reset();
     has_past_ = has_past && known_.size() == count_;
     if (count_ == 0) {
         known_.clear();
@@ -397,9 +416,13 @@ bool WaterPass::update(nvrhi::ICommandList* commands, const RenderScene& scene, 
                      1.5f * scene.camera.far_plane);
         const glm::vec4 grid(closest, between, grid_growth(between, reach));
         add_parts(known, place, grid, i, eye, parts);
-        const float highest = 5.0f * known.waves.typical_height + 2.0f * scene.camera.near_plane;
+        const float highest =
+            kHighestWave * known.waves.typical_height + 2.0f * scene.camera.near_plane;
         if (closest == glm::vec2(camera.x, camera.z) && camera.y < highest) {
             inside_ = static_cast<int>(i);
+            around_ =
+                Around{glm::vec4(water.color, water.clarity), glm::vec4(sunlight, place[3].y)};
+            far_below_ = scene.waters.size() == 1 && camera.y < -highest;
         }
 
         GpuWater gpu{};
@@ -509,6 +532,9 @@ void WaterPass::bind(const ProbeField& probes, const ProbeField::Resources& arou
                 item = Item::Texture_SRV(21, depth_);
             }
         }
+        desc.bindings.push_back(Item::Texture_SRV(25, r.albedo));
+        desc.bindings.push_back(Item::Texture_SRV(26, r.occlusion));
+        desc.bindings.push_back(Item::Texture_SRV(27, r.normal));
         desc.bindings.push_back(Item::PushConstants(1, sizeof(InsideJob)));
         inside_bindings_[turn] = device_->createBindingSet(desc, inside_layout_);
     }
@@ -559,7 +585,8 @@ void WaterPass::render(nvrhi::ICommandList* commands, const nvrhi::Rect& area) {
                                       .setInstanceCount(part_count_));
         };
         draw(depth_pipeline_, depth_target_);
-        shadow_tiles_.run(commands);
+        // From far below, only the back of the surface can be seen, which has no shadows.
+        if (!far_below_) shadow_tiles_.run(commands);
         draw(surface_pipeline_, surface_target_);
     }
     if (inside_ < 0) return;

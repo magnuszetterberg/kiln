@@ -15,6 +15,7 @@ float first_error() {
 }
 #include "light_surface.glsl"
 #include "fog.glsl"
+#include "under_water.glsl"
 #include "refraction.glsl"
 #include "fragments.glsl"
 
@@ -30,8 +31,11 @@ void main() {
     const Surface surface =
         make_surface(mesh.base_color.rgb, mesh.metallic, mesh.roughness, mesh.normal);
     const vec3 position = world_position(gl_FragCoord.xy, gl_FragCoord.z);
-    const Lit lit = light_surface(surface, mesh.surface_normal, position, 1.0, vec4(0.0),
-                                  gl_FragCoord.xy);
+    Lit lit = light_surface(surface, mesh.surface_normal, position, 1.0, vec4(0.0),
+                            gl_FragCoord.xy);
+    const UnderWater water =
+        under_water(position, sky_light(sky_diffuse, vec3(0.0, 1.0, 0.0), 0.0));
+    lit.diffuse += mesh.base_color.rgb * (1.0 - mesh.metallic) * water.shines;
     const vec4 fog = fog_toward(position);
     const vec2 bending = materials[in_material].finish.xy;  // refractive index and thickness
     vec4 color;
@@ -57,7 +61,7 @@ void main() {
         color = vec4(lit.diffuse + lit.specular + mesh.emissive, 1.0) * opacity;
     }
 
-    color.rgb = color.rgb * fog.a + fog.rgb * color.a + bent;
+    color.rgb = (color.rgb * fog.a + fog.rgb * color.a) * water.left + water.before * color.a + bent;
 
     const uint index = atomicAdd(heads[0], 1) + 1;
     if (index >= fragments.length()) return;

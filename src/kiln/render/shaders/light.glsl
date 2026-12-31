@@ -1,6 +1,7 @@
 // The lights of a scene, and light from the sky.
 #include "brdf.glsl"
 #include "shadow_views.glsl"
+#include "under_water.glsl"
 
 const uint kDirectional = 0;
 const uint kSpot = 2;
@@ -48,7 +49,8 @@ vec3 incoming_light(Light light, vec3 position, out vec3 to_light) {
     const uint type = uint(light.direction_type.w);
     if (type == kDirectional) {
         to_light = -light.direction_type.xyz;
-        return light.color.rgb * light_through_clouds(light, position);
+        return light.color.rgb * light_through_clouds(light, position) *
+               light_through_water(position);
     }
     const vec3 offset = light.position_range.xyz - position;
     const float distance2 = max(dot(offset, offset), 1e-4);

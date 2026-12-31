@@ -2,6 +2,7 @@
 -- any time, and some time after the last touch, the tour goes on from there. Breath moves the body, the sound, and the bubbles.
 TOUR_SPEED = 0.42         -- meters per second between sights
 SWIM_SPEED = 1.1
+FAST = 2.3                -- times as fast with long kicks
 PATIENCE = 14             -- seconds without a touch until the tour goes on
 LOWEST, HIGHEST = 0.55, -0.9
 
@@ -17,7 +18,21 @@ local function smooth(t)
     t = math.max(0, math.min(1, t))
     return t * t * (3 - 2 * t)
 end
+-- How far from the middle one can swim: far out on the side of the open sea, and not over the shallow plateau behind the reef
+local function edge(x, z)
+    local away = math.abs((math.atan(z, x) - 3.9 + math.pi) % (2 * math.pi) - math.pi)
+    return 40 + 60 * (1 - smooth((away - 1.05) / 0.5))
+end
 local function apart(a, b) return (a - b + math.pi) % (2 * math.pi) - math.pi end
+
+-- The torch brings back the colors that the water has taken. It comes on by itself the first time that it gets dark, F switches it
+local function light(dt)
+    if input.pressed("torch") then torch, torch_known = not torch, true end
+    if not torch_known and body.y < -19 then torch, torch_known = true, true end
+    torch_power = (torch_power or 0) + ((torch and 1 or 0) - (torch_power or 0)) * math.min(1, 6 * dt)
+    local lamp = world.find("torch")
+    if lamp then lamp.light.intensity = 26 * torch_power end
+end
 
 function start()
     at = START or 0
@@ -82,7 +97,9 @@ function update(dt)
     mx, my = mx + sx * 700 * dt, my - sy * 500 * dt
     local swims = math.abs(side) + math.abs(ahead) + math.abs(up) > 0.15
     if swims or math.abs(mx) + math.abs(my) > 0.3 then idle = 0 else idle = idle + dt end
-    local back = idle > PATIENCE
+    -- Whoever is far from the ring explores, and the tour does not take them away from there
+    local gone = math.sqrt(body.x ^ 2 + body.z ^ 2) > radius(math.atan(body.z, body.x)) + 11
+    local back = idle > PATIENCE and not gone
     if idle == 0 then own_way = math.min(1, own_way + dt * 3) elseif back then own_way = math.max(0, own_way - dt * 0.22) end
     if back and not touring then  -- goes on with the tour where the diver is
         at = math.atan(body.z, body.x)
@@ -126,20 +143,43 @@ function update(dt)
     local right = vec3(math.cos(r), 0, -math.sin(r))
     local wanted = (front * ahead + right * side + vec3(0, 1, 0) * up)
     if wanted:length() > 1 then wanted = wanted:normalized() end
+    -- Down means along the ground where the ground is near. Otherwise it would press the diver into every hollow
+    if wanted.y < 0 and body.y - (ground or -99) < LOWEST + 0.35 then wanted = vec3(wanted.x, 0, wanted.z) end
     -- Legs push in long strokes
+    if input.down("fast") then wanted = wanted * FAST end
     wanted = wanted * (SWIM_SPEED * (0.86 + 0.22 * math.sin(now * 2.1)))
     local to_goal = (goal - body) * 0.75
     if to_goal:length() > 0.9 then to_goal = to_goal:normalized() * 0.9 end
     speed = speed + (wanted * own_way + to_goal * lead - speed) * math.min(1, 1.5 * dt)
+    -- Whoever swims into the ground or a cliff glides along it
+    local fast = speed:length()
+    if own_way > 0.5 and fast > 0.05 then
+        local hit = physics.raycast(body, speed / fast, LOWEST + fast * dt)
+        local into = hit and speed:dot(hit.normal) or 0
+        if into < 0 then speed = speed - hit.normal * into end
+    end
     body = body + speed * dt
 
     -- Not into the ground, out of the water, or away from the reef
     -- From the body, because above it may be the ceiling of an arch
-    local ground = physics.raycast(vec3(body.x, body.y + 0.2, body.z), vec3(0, -1, 0), 12) or physics.raycast(vec3(body.x, -0.5, body.z), vec3(0, -1, 0), 12)
-    if ground and body.y < ground.point.y + LOWEST then body = vec3(body.x, body.y + (ground.point.y + LOWEST - body.y) * math.min(1, 5 * dt), body.z) end
+    local function floor(x, z)
+        local hit = physics.raycast(vec3(x, body.y + 0.2, z), vec3(0, -1, 0), 60) or physics.raycast(vec3(x, -0.5, z), vec3(0, -1, 0), 60)
+        return hit and hit.point.y or -99
+    end
+    -- Rises before a ridge, not on it, and never in a jump, unless the ground is about to swallow the diver
+    local under = floor(body.x, body.z)
+    ground = under
+    local lowest = LOWEST + math.max(under, math.min(floor(body.x + speed.x, body.z + speed.z), body.y + 0.3), math.min(floor(body.x + 0.5 * speed.x, body.z + 0.5 * speed.z), body.y + 0.6))
+    if body.y < lowest then body = vec3(body.x, body.y + math.min((lowest - body.y) * math.min(1, 5 * dt), math.max(0.75, 0.6 * fast) * dt), body.z) end
+    if body.y < under + 0.3 then body = vec3(body.x, under + 0.3, body.z) end
     if body.y > HIGHEST then body = vec3(body.x, body.y + (HIGHEST - body.y) * math.min(1, 5 * dt), body.z) end
     local out = math.sqrt(body.x ^ 2 + body.z ^ 2)
-    if out > 40 then body = vec3(body.x * 40 / out, body.y, body.z * 40 / out) end
+    local most = edge(body.x, body.z)
+    if out > most then
+        local to = math.max(most, out - 3 * dt) / out  -- pushed back, not stopped at a wall
+        body = vec3(body.x * to, body.y, body.z * to)
+    end
+    light(dt)
 
     roll = roll + (math.max(-5, math.min(5, -yaw_speed * 0.14 - mx * 0.05)) + 0.8 * math.sin(now * 0.37) - roll) * math.min(1, 1.2 * dt)
     local sway = vec3(0.035 * math.sin(now * 0.29), 0.045 * lift + 0.02 * math.sin(now * 0.41), 0.035 * math.cos(now * 0.23))

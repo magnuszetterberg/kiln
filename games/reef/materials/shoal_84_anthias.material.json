@@ -9,15 +9,15 @@
  "reach": 3.6,
  "parameters": {
   "species": 7,
-  "middle_x": 18.1,
-  "middle_y": -8.424,
-  "middle_z": -8.777,
-  "wide_x": 1.66,
-  "wide_z": 0.76,
+  "middle_x": -21.504,
+  "middle_y": -8.824,
+  "middle_z": 4.915,
+  "wide_x": 1.68,
+  "wide_z": 1.04,
   "hills": 0.15,
-  "speed": -0.2819095757383186,
-  "chaos": 0.7638802076000819,
-  "phase": 3.38,
+  "speed": -0.3359663634020318,
+  "chaos": 0.6548101423776822,
+  "phase": 2.03,
   "dart": 0.22,
   "wag": 14
  }
