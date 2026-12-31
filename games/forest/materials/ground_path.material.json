@@ -1,0 +1,12 @@
+{
+  "base_color": [
+    0.55,
+    0.47,
+    0.4
+  ],
+  "roughness": 1.0,
+  "base_color_texture": "textures/mud_forest_color.jpg",
+  "normal_texture": "textures/mud_forest_normal.jpg",
+  "tiling": 24,
+  "metallic_roughness_texture": "textures/mud_forest_rough.jpg"
+}

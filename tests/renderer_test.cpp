@@ -3377,6 +3377,37 @@ glm::mat4 looking(glm::vec3 direction, glm::vec3 from = glm::vec3(0, 2, 0)) {
 
 }  // namespace
 
+// Neighbors look at different places in the fog. If they do not count the same, that shows.
+TEST_CASE_FIXTURE(Fixture, "fog around a lamp has no lines") {
+    constexpr uint32_t kWidth = 512;
+    auto large = kiln::Renderer::create(*device, kWidth, kWidth, {.antialiasing = false});
+    REQUIRE(large.ok());
+    renderer = std::move(large.value());
+    scene.fog.density = 0.05f;
+    scene.fog.shafts = 1.0f;
+    scene.instances = {
+        {glm::scale(glm::translate(glm::mat4(1.0f), glm::vec3(0, 0, -8)), glm::vec3(40, 40, 0.1f)),
+         kCube, 0}};
+    scene.camera_world = glm::mat4(1.0f);
+    kiln::Light lamp;
+    lamp.type = kiln::LightType::kPoint;
+    lamp.intensity = 5.0f;
+    lamp.radius = 0.05f;
+    lamp.range = 20.0f;
+    scene.lights.push_back({lamp, glm::vec3(0, 0, -4), glm::vec3(0, -1, 0)});
+    const kiln::FloatImage image = draw("hdr");
+    float ripple = 0.0f;
+    int count = 0;
+    for (uint32_t y = 300; y < 340; ++y) {
+        for (uint32_t x = 300; x < 340; ++x, ++count) {
+            const float here = image.at(x, y, 0);
+            const float beside = 0.5f * (image.at(x - 2, y, 0) + image.at(x + 2, y, 0));
+            ripple += std::abs(here - beside) / here;
+        }
+    }
+    CHECK(ripple / static_cast<float>(count) < 0.01f);
+}
+
 // Even steps along the way of the camera would only sometimes find the bright fog next to a lamp.
 TEST_CASE_FIXTURE(Fixture, "fog next to a lamp has no dots") {
     constexpr uint32_t kWidth = 512;

@@ -1,0 +1,39 @@
+{
+  "name": "Forest",
+  "main_scene": "scenes/main.scene.json",
+  "width": 1920,
+  "height": 1080,
+  "capture_mouse": true,
+  "mouse_smoothing": 25,
+  "actions": {
+    "ahead": [
+      "w",
+      "-s",
+      "up",
+      "-down",
+      "pad1_left_y"
+    ],
+    "side": [
+      "d",
+      "-a",
+      "right",
+      "-left",
+      "pad1_left_x"
+    ],
+    "fast": [
+      "shift",
+      "pad1_left_stick"
+    ],
+    "film": [
+      "c",
+      "pad1_b"
+    ],
+    "look_x": [
+      "pad1_right_x"
+    ],
+    "look_y": [
+      "pad1_right_y"
+    ]
+  },
+  "render_scale": 0.85
+}

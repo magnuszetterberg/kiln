@@ -1,0 +1,22 @@
+{
+  "base_color": [
+    1,
+    1,
+    1
+  ],
+  "roughness": 0.9,
+  "transparency": "cutout",
+  "cutoff": 0.5,
+  "shader": "shaders/moss.glsl",
+  "reach": 0.08,
+  "layers": [
+    "materials/no_moss.material.json",
+    "materials/all_moss.material.json",
+    "materials/no_moss.material.json",
+    "materials/no_moss.material.json"
+  ],
+  "layer_weights": "images/weights_near.png",
+  "parameters": {
+    "moss": 0.0
+  }
+}

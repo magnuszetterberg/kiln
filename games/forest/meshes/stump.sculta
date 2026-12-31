@@ -1,0 +1,12 @@
+# A stump with roots
+# Written by tools/make_meshes.py. Change that program, not this file.
+units("m")
+s0 = cone(0.31,0.23,0.62,segs=22)|deform("noise",amount=0.03,scale=4,octaves=2,seed=3)|move(0,0,0.06) | smooth(60)
+s1 = sweep(circle2d(0.1,segs=8),[(0.16,0.001,0.16),(0.36,0.0024,0),(0.5924,0.1241,-0.14)],scale_end=0.3,cap="round") | smooth(60)
+s2 = sweep(circle2d(0.1,segs=8),[(0.1173,0.1089,0.16),(0.2638,0.2449,0),(0.3559,0.4959,-0.14)],scale_end=0.3,cap="round") | smooth(60)
+s3 = sweep(circle2d(0.1,segs=8),[(-0.05,0.152,0.16),(-0.1126,0.3419,0),(-0.3726,0.6536,-0.14)],scale_end=0.3,cap="round") | smooth(60)
+s4 = sweep(circle2d(0.1,segs=8),[(-0.1429,0.072,0.16),(-0.3215,0.162,0),(-0.6017,0.1645,-0.14)],scale_end=0.3,cap="round") | smooth(60)
+s5 = sweep(circle2d(0.1,segs=8),[(-0.1503,-0.0549,0.16),(-0.3381,-0.1236,0),(-0.4703,-0.2887,-0.14)],scale_end=0.3,cap="round") | smooth(60)
+s6 = sweep(circle2d(0.1,segs=8),[(-0.0451,-0.1535,0.16),(-0.1014,-0.3454,0),(-0.0625,-0.7282,-0.14)],scale_end=0.3,cap="round") | smooth(60)
+s7 = sweep(circle2d(0.1,segs=8),[(0.0906,-0.1319,0.16),(0.2038,-0.2967,0),(0.4261,-0.4123,-0.14)],scale_end=0.3,cap="round") | smooth(60)
+s8 = cyl(0.205,0.02,segs=22)|move(0,0,0.372) | smooth(60)

@@ -32,14 +32,13 @@ void main() {
     const float spread = job.wide * job.radius * job.pixels / here;
     const int reach = clamp(int(ceil(1.5 * spread)), 1, 32);
     const float falloff = -0.5 / max(spread * spread * 0.36, 0.25);
-    float near = here - 4.0 * job.radius;
     float far = here + 4.0 * job.radius;
     const float behind = job.radius;
     float sum = here;
     float weights = 1.0;
-    // Every other pixel is enough for a wide one.
-    const int apart = reach > 4 ? 2 : 1;
-    for (int i = 1; i <= reach; i += apart) {
+    // Every pixel, even for a wide one. With every other, odd and even ones never mix, and glints get
+    // a pattern of dots.
+    for (int i = 1; i <= reach; ++i) {
         float found[2];
         bool counts = true;
         for (int side = 0; side < 2; ++side) {
@@ -47,16 +46,20 @@ void main() {
             float there = any(lessThan(place, ivec2(0))) || any(greaterThanEqual(place, size))
                               ? 0.0 : distance_at(place);
             // Both sides or none, or slopes would bend at the edge.
-            if (there <= 0.0 || there < near) counts = false;
+            if (there <= 0.0) counts = false;
             if (there > far) there = here + behind;
             found[side] = there;
         }
         if (!counts) continue;
-        const float weight = exp(falloff * float(i * i));
+        // On one surface, both sides even out, however flat it is seen. If they do not, one of them is
+        // something else, such as drops that fall in front of a pool. A hard limit would differ from
+        // column to column, which looks like bars.
+        const float uneven = abs(here - 0.5 * (found[0] + found[1]));
+        const float weight = exp(falloff * float(i * i)) *
+                             (1.0 - smoothstep(job.radius, 3.0 * job.radius, uneven));
         sum += weight * (found[0] + found[1]);
         weights += 2.0 * weight;
         // What is reached step by step still belongs to it.
-        near = min(near, min(found[0], found[1]) - 4.0 * job.radius);
         far = max(far, max(found[0], found[1]) + 4.0 * job.radius);
     }
     imageStore(to, pixel, vec4(sum / weights));
