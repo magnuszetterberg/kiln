@@ -40,7 +40,7 @@ macOS is a secondary target. Results from macOS 26.6 on an Apple M1, with Apple 
 | `kiln import`: robots from URDF files | passes (GCC 13, Clang 18) | passes (MSVC 14.44) |
 | `kiln import`: scenes from Blender files, also with `--detailed` | passes (GCC 16; Blender 5.3). `scripts/ci` has no Blender, and only tests the errors | unverified |
 | `kiln benchmark` | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
-| `scripts/performance`: the scenes in `benchmarks/quick`, compared with the numbers kept for each GPU | passes (GCC 16; GTX 1080) | runs (MSVC 14.44; Arc 140V), but the same scene takes up to 74% longer from one run to the next on this laptop GPU, so there are no numbers for it |
+| `scripts/performance`: the scenes in `benchmarks/quick`, compared with the numbers kept for each GPU | passes (GCC 16; GTX 1080, RTX 4070 Laptop) | runs (MSVC 14.44; Arc 140V), but the same scene takes up to 74% longer from one run to the next on this laptop GPU, so there are no numbers for it |
 | Gamepads in the window | builds, but not tried with a real gamepad | unverified on Windows |
 | Depth of field, motion blur, film looks, light shafts, mirrors, cuts, and pictures with bars | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
 | Extensions: components, functions, events, steps, threads, poses, animations, surfaces, sounds, bodies, joints, and walking of native libraries | passes (GCC 13, Clang 18), also with an extension in Rust | unverified |
