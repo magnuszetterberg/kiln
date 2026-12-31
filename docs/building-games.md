@@ -455,10 +455,13 @@ Use it with `"shader": "shaders/lava.glsl"` and `"parameters": {"speed": 2}`, in
 | `surface` | `base_color` with the opacity in `a`, `metallic`, `roughness`, `emissive`, and `normal`. They start with what the rest of the material says |
 | `at` | `position`, `normal`, and `view`, the direction to the camera, in the world. `local`: the place in the mesh. `middle`: the position of the entity. `uv`, and `time` in seconds |
 | `random(p)`, `noise(p)`, `clouds(p, layers)` | From 0 to 1, for a `vec2` or `vec3`. `clouds` only takes a `vec3`. Noise is about 1 wide, so multiply the place to make it smaller |
+| `noise(p, slope)`, `random3(p)` | For a `vec3`. The first also sets the `vec3 slope`: how much the noise rises in each direction. The second returns three random numbers at once |
 | `image(uv)` | The `base_color_texture` |
 | `seen(uv)`, `distance_at(uv)` | Only in `picture`: the finished picture, and the meters to what is there. Uv goes from the top left to the bottom right |
 
 * If vertices move, set `reach` in the material to the largest distance in meters. Otherwise, things vanish at the edge of the picture. Correct `normal` too, or the light stays as if nothing had moved
+* Only give a shader a `vertex` function if it moves something. With one, everything that uses it gets new shadows several times in a second, or in every frame if `reach` is missing, even if a parameter keeps it still. If some things move and others do not, use two files
+* For bumps, use the slope: `surface.normal = normalize(surface.normal - amount * (slope - dot(slope, surface.normal) * surface.normal))`. Comparing the noise of four places takes four times as long. Skip details that are smaller than a pixel, which `length(fwidth(at.position))` meters tells you, and what is hidden by another layer
 * The mesh needs enough vertices to bend. The built-in `plane` and `cube` have too few
 * To make holes, set `transparency` to `cutout` and change `base_color.a`
 * Physics and `light_probes` do not know about shaders. Collisions stay where the mesh was, and bounced light keeps the color of the material

@@ -5,7 +5,7 @@
   1
  ],
  "roughness": 0.6,
- "shader": "shaders/coral.glsl",
+ "shader": "shaders/coral_soft.glsl",
  "parameters": {
   "look": 3,
   "red": 0.62,

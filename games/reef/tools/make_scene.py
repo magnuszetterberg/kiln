@@ -28,7 +28,7 @@ def material(name, color, tip=(1, 1, 1), look=0, fine=60.0, deep=0.5, vary=0.5, 
     if sway:
         parameters["sway"] = sway
         more["reach"] = sway * 2
-    return write(f"materials/{name}.material.json", {"base_color": [1, 1, 1], "roughness": 0.6, "shader": "shaders/coral.glsl", "parameters": parameters, **more})
+    return write(f"materials/{name}.material.json", {"base_color": [1, 1, 1], "roughness": 0.6, "shader": f"shaders/coral{'_soft' if sway else ''}.glsl", "parameters": parameters, **more})
 
 
 LEAF = {"finish": "leaf", "finish_strength": 0.55}
@@ -284,6 +284,9 @@ def shaders():
         own = (ROOT / f"tools/shaders/{name}.part").read_text()
         head, body = own.split("\n\n", 1)
         (ROOT / f"shaders/{name}.glsl").write_text(f"// Written by tools/make_scene.py from tools/shaders/{name}.part and paint.part.\n{head}\n\n{paint}\n{body}")
+    # Kiln draws the shadows of everything with a vertex function again in every frame, so only what moves may have one
+    coral, sway = (ROOT / "shaders/coral.glsl").read_text(), (ROOT / "tools/shaders/sway.part").read_text()
+    (ROOT / "shaders/coral_soft.glsl").write_text(f"// Written by tools/make_scene.py from shaders/coral.glsl and tools/shaders/sway.part.\n{coral}\n{sway}")
 
 
 def way(a, wide_x, wide_z, hills):

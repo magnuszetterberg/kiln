@@ -58,6 +58,7 @@ macOS is a secondary target. Results from macOS 26.6 on an Apple M1, with Apple 
 | Area lights, and tiles for many lights | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
 | Shadows for all light types | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
 | Shadow maps that keep what stands still, and lights from one direction that share theirs | passes (GCC 13, Clang 18; GTX 1080, llvmpipe) | builds and passes with MinGW in Wine, unverified on Windows |
+| Shadow maps of the sun that wait for slow things, and slopes of `noise` for the shaders of games | passes (GCC 13, Clang 18; llvmpipe, and RTX 4070 Laptop without validation layers) | unverified |
 | Shadows for a hundred lights, drawn only when something changes | passes (GCC 13, Clang 18; GTX 1080, RTX 4070 Laptop, UHD 770, llvmpipe) | unverified |
 | Ambient occlusion | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
 | Mesh files (.glb, .gltf, .fbx, .obj, .stl) and reloading of changed meshes and materials | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |

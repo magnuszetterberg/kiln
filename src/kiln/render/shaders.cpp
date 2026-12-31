@@ -46,7 +46,6 @@
 #include "shaders/probe_move.comp.h"
 #include "shaders/probe_relight.comp.h"
 #include "shaders/pyramid.comp.h"
-#include "shaders/reflection_depth.comp.h"
 #include "shaders/reflection_filter.comp.h"
 #include "shaders/reflection_trace.comp.h"
 #include "shaders/shadow.vert.h"
@@ -63,6 +62,7 @@
 #include "shaders/sky_filter.comp.h"
 #include "shaders/sky_paint.comp.h"
 #include "shaders/sky_project.comp.h"
+#include "shaders/small_depth.comp.h"
 #include "shaders/swarm_glow.frag.h"
 #include "shaders/swarm_glow.vert.h"
 #include "shaders/swarm_solid.frag.h"
@@ -159,8 +159,8 @@ ShaderCode temporal_comp() {
     return {"temporal.comp", k_temporal_comp, sizeof(k_temporal_comp)};
 }
 
-ShaderCode reflection_depth_comp() {
-    return {"reflection_depth.comp", k_reflection_depth_comp, sizeof(k_reflection_depth_comp)};
+ShaderCode small_depth_comp() {
+    return {"small_depth.comp", k_small_depth_comp, sizeof(k_small_depth_comp)};
 }
 
 ShaderCode reflection_trace_comp() {

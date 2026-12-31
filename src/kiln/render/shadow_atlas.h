@@ -61,10 +61,12 @@ public:
         kEmpty,
         kEmptyAndKeep,  // a copy of what stands still is worth making
         kKept,          // from that copy, so that only what moves has to be drawn
+        kKeptSwaying,   // from a copy that also has the copies of meshes that sway
     };
     struct Refresh {
         Start start = Start::kEmpty;
-        Area area;  // for kKept: what is different from the copy, or will be
+        Area area;  // for those that were kept: what is different from the copy, or will be
+        bool keeps_swaying = false;  // a copy with what sways is worth making too
     };
     enum class Change {
         kNone,
@@ -75,16 +77,33 @@ public:
     // Stands for everything near the light.
     struct Nearby {
         uint64_t all = 0;
-        uint64_t things = 0;  // without what depends on the camera
+        uint64_t things = 0;   // without what depends on the camera
+        uint64_t resting = 0;  // without where things are that move slowly
+        // Whether what sways only follows later, so that the map will not be up to date.
+        bool sways_later = false;
     };
     // Nearby stands for everything near the light. A map does not have to be drawn if that is the
     // same as before, or else if there is no change in what it shows.
     bool same_nearby(size_t view, uint64_t nearby) const;
+    enum class Due {
+        kNothing,  // the map can stay like it is
+        kThings,   // but not yet the copies of meshes that sway
+        kAll,
+    };
+    // How far something can have moved, in meters.
+    struct Motion {
+        float things = 0.0f;
+        float swaying = 0.0f;  // copies of meshes
+    };
+    // What a map has to show anew, if where slow things are is all that has changed near the light.
+    // That can wait until they have come this far since they were drawn. Motion is what was added
+    // since the frame before.
+    Due follow(size_t view, uint64_t resting, const Motion& motion, const Motion& limit);
     // Unless there is none, or it waits, the map must be drawn now.
     Change look_at(size_t view, const Nearby& nearby, const Look& look, bool can_wait);
     // For a map that is drawn now. Still stands for everything in it that has not moved lately, and
-    // moving is where the rest is.
-    Refresh refresh(size_t view, const Look& still, const Area& moving);
+    // moving is where the rest is. Sways is whether copies of meshes do, which can be anywhere.
+    Refresh refresh(size_t view, const Look& still, const Area& moving, bool sways = false);
     // Whether the map of a light that nobody sees can stay like it is, because the same things are
     // near it. Its detail follows once it is seen.
     bool can_stay(size_t view, uint64_t things);
@@ -104,6 +123,11 @@ private:
         uint64_t key = 0;  // stands for the view
         Tile tile;
         std::optional<uint64_t> nearby;
+        std::optional<uint64_t> resting;  // what was near the light when the map was drawn
+        Motion moved;                     // since then
+        bool sways_later = false;
+        bool has_swaying = false;    // in the map
+        bool keeps_swaying = false;  // in the second copy
         uint64_t things_nearby = 0;
         std::optional<Look> look;
         std::optional<Look> kept;         // what the copy has
