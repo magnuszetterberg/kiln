@@ -13,6 +13,25 @@
 #include "shaders/cull_copies.comp.h"
 #include "shaders/deform.comp.h"
 #include "shaders/exposure.comp.h"
+#include "shaders/fluid_balance.comp.h"
+#include "shaders/fluid_behind.comp.h"
+#include "shaders/fluid_count.comp.h"
+#include "shaders/fluid_drop.frag.h"
+#include "shaders/fluid_drop.vert.h"
+#include "shaders/fluid_gather.comp.h"
+#include "shaders/fluid_light.frag.h"
+#include "shaders/fluid_light_area.frag.h"
+#include "shaders/fluid_list.comp.h"
+#include "shaders/fluid_mark.comp.h"
+#include "shaders/fluid_move.comp.h"
+#include "shaders/fluid_pour.comp.h"
+#include "shaders/fluid_press.comp.h"
+#include "shaders/fluid_pull.comp.h"
+#include "shaders/fluid_push.comp.h"
+#include "shaders/fluid_slope.comp.h"
+#include "shaders/fluid_smooth.comp.h"
+#include "shaders/fluid_solids.comp.h"
+#include "shaders/fluid_surface.frag.h"
 #include "shaders/foam_lace.comp.h"
 #include "shaders/fullscreen.vert.h"
 #include "shaders/gbuffer.frag.h"
@@ -279,6 +298,79 @@ ShaderCode sky_paint_comp() {
 
 ShaderCode exposure_comp() {
     return {"exposure.comp", k_exposure_comp, sizeof(k_exposure_comp)};
+}
+
+ShaderCode fluid_pour_comp() {
+    return {"fluid_pour.comp", k_fluid_pour_comp, sizeof(k_fluid_pour_comp)};
+}
+
+ShaderCode fluid_count_comp() {
+    return {"fluid_count.comp", k_fluid_count_comp, sizeof(k_fluid_count_comp)};
+}
+
+ShaderCode fluid_mark_comp() {
+    return {"fluid_mark.comp", k_fluid_mark_comp, sizeof(k_fluid_mark_comp)};
+}
+
+ShaderCode fluid_list_comp() {
+    return {"fluid_list.comp", k_fluid_list_comp, sizeof(k_fluid_list_comp)};
+}
+
+ShaderCode fluid_solids_comp() {
+    return {"fluid_solids.comp", k_fluid_solids_comp, sizeof(k_fluid_solids_comp)};
+}
+
+ShaderCode fluid_gather_comp() {
+    return {"fluid_gather.comp", k_fluid_gather_comp, sizeof(k_fluid_gather_comp)};
+}
+
+ShaderCode fluid_pull_comp() {
+    return {"fluid_pull.comp", k_fluid_pull_comp, sizeof(k_fluid_pull_comp)};
+}
+
+ShaderCode fluid_balance_comp() {
+    return {"fluid_balance.comp", k_fluid_balance_comp, sizeof(k_fluid_balance_comp)};
+}
+
+ShaderCode fluid_press_comp() {
+    return {"fluid_press.comp", k_fluid_press_comp, sizeof(k_fluid_press_comp)};
+}
+
+ShaderCode fluid_push_comp() {
+    return {"fluid_push.comp", k_fluid_push_comp, sizeof(k_fluid_push_comp)};
+}
+
+ShaderCode fluid_move_comp() {
+    return {"fluid_move.comp", k_fluid_move_comp, sizeof(k_fluid_move_comp)};
+}
+
+ShaderCode fluid_drop_vert() {
+    return {"fluid_drop.vert", k_fluid_drop_vert, sizeof(k_fluid_drop_vert)};
+}
+
+ShaderCode fluid_drop_frag() {
+    return {"fluid_drop.frag", k_fluid_drop_frag, sizeof(k_fluid_drop_frag)};
+}
+
+ShaderCode fluid_light_frag() {
+    return {"fluid_light.frag", k_fluid_light_frag, sizeof(k_fluid_light_frag)};
+}
+ShaderCode fluid_light_area_frag() {
+    return {"fluid_light_area.frag", k_fluid_light_area_frag, sizeof(k_fluid_light_area_frag)};
+}
+ShaderCode fluid_behind_comp() {
+    return {"fluid_behind.comp", k_fluid_behind_comp, sizeof(k_fluid_behind_comp)};
+}
+ShaderCode fluid_slope_comp() {
+    return {"fluid_slope.comp", k_fluid_slope_comp, sizeof(k_fluid_slope_comp)};
+}
+
+ShaderCode fluid_smooth_comp() {
+    return {"fluid_smooth.comp", k_fluid_smooth_comp, sizeof(k_fluid_smooth_comp)};
+}
+
+ShaderCode fluid_surface_frag() {
+    return {"fluid_surface.frag", k_fluid_surface_frag, sizeof(k_fluid_surface_frag)};
 }
 
 ShaderCode swarm_solid_vert() {

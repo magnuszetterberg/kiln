@@ -454,6 +454,41 @@ std::vector<ComponentType> make_component_types() {
             .field(&Water::foam, "foam", "How much foam there is on waves and at the shore",
                    {.min = 0.0f, .max = 10.0f})
             .build()));
+    types.push_back(component<Fluid>(
+        StructBuilder<Fluid>(
+            "fluid",
+            "A box in which water flows: it falls, fills hollows, runs over edges, and finds its "
+            "way around colliders, also those that move. Pour it with fluid_source. The entity is "
+            "in the middle, and turning it changes nothing. Water that leaves the box is gone, so "
+            "give it a floor. The GPU calculates it, so scripts and physics do not know where it "
+            "is. Colliders with a mesh or hull do not stop it")
+            .field(&Fluid::size, "size", "Size of the box in meters", {.min = 0.1f, .max = 100.0f})
+            .field(&Fluid::detail, "detail",
+                   "Size of the smallest things that water flows around, in meters. Half of it "
+                   "needs 8 times as much of the count, and 8 times as much work",
+                   {.min = 0.005f, .max = 2.0f})
+            .field(&Fluid::count, "count",
+                   "Most particles of water. Each cubic detail has 4, so 200000 with a detail of "
+                   "0.05 are 6 cubic meters. Sources wait while there are this many",
+                   {.min = 64.0f, .max = 2000000.0f})
+            .field(&Fluid::color, "color", "Color of deep water in white light",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&Fluid::clarity, "clarity", "How many meters one can see through it",
+                   {.min = 0.01f})
+            .field(&Fluid::foam, "foam", "How much foam and spray there is where water hits",
+                   {.min = 0.0f, .max = 10.0f})
+            .build()));
+    types.push_back(component<FluidSource>(
+        StructBuilder<FluidSource>("fluid_source",
+                                   "Pours water into the fluid around it, along its -Z")
+            .field(&FluidSource::flow, "flow",
+                   "Liters per second. A garden hose has 0.3, and a small waterfall 50",
+                   {.min = 0.0f, .max = 100000.0f})
+            .field(&FluidSource::radius, "radius",
+                   "Of the pipe in meters. The same flow is faster from a narrow one. Not less "
+                   "than the detail of the fluid",
+                   {.min = 0.001f, .max = 50.0f})
+            .build()));
     types.push_back(component<Collider>(
         StructBuilder<Collider>("collider",
                                 "Physical shape, scaled by the transform. Does not move unless the "

@@ -1,0 +1,433 @@
+{
+  "entities": {
+    "camera": {
+      "transform": {"position": [1.7, 2.5, 3.6], "rotation": [-20, 25, 0]},
+      "camera": {"fov": 42, "far": 600},
+      "auto_exposure": {},
+      "film": {}
+    },
+    "sky": {
+      "environment": {"occlusion_radius": 0.5},
+      "atmosphere": {"time": 16.2, "day": 160, "clouds": 0.25, "shadow_distance": 30}
+    },
+    "floor": {
+      "transform": {"position": [0, -0.25, 0], "scale": [600, 0.5, 600]},
+      "mesh": {"source": "cube", "material": "materials/floor.material.json"},
+      "collider": {}
+    },
+    "water": {
+      "transform": {"position": [0, 1.75, 0]},
+      "fluid": {
+        "size": [5.6, 3.7, 5.2],
+        "count": 80000,
+        "color": [0.02, 0.12, 0.13],
+        "clarity": 1.6
+      }
+    },
+    "spout": {
+      "transform": {"position": [0, 2.75, -1.5], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/spout.glb", "material": "materials/spout.material.json"}
+    },
+    "spout_water": {
+      "parent": "spout",
+      "transform": {"rotation": [-90, 0, 0]},
+      "fluid_source": {"flow": 70, "radius": 0.13}
+    },
+    "block_0": {
+      "transform": {"position": [-0.5, 0.25, -1.5], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/sand.material.json"},
+      "collider": {}
+    },
+    "block_1": {
+      "transform": {"position": [-0.5, 0.25, -1], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/chalk.material.json"},
+      "collider": {}
+    },
+    "block_2": {
+      "transform": {"position": [0, 0.25, -1.5], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/chalk.material.json"},
+      "collider": {}
+    },
+    "block_3": {
+      "transform": {"position": [0, 0.25, -1], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/sand.material.json"},
+      "collider": {}
+    },
+    "block_4": {
+      "transform": {"position": [0.5, 0.25, -1.5], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/sand.material.json"},
+      "collider": {}
+    },
+    "block_5": {
+      "transform": {"position": [0.5, 0.25, -1], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/clay.material.json"},
+      "collider": {}
+    },
+    "block_6": {
+      "transform": {"position": [-0.5, 0.75, -1.5], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/sand.material.json"},
+      "collider": {}
+    },
+    "block_7": {
+      "transform": {"position": [-0.5, 0.75, -1], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/clay.material.json"},
+      "collider": {}
+    },
+    "block_8": {
+      "transform": {"position": [0, 0.75, -1], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/sand.material.json"},
+      "collider": {}
+    },
+    "block_9": {
+      "transform": {"position": [0.5, 0.75, -1.5], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/sand.material.json"},
+      "collider": {}
+    },
+    "block_10": {
+      "transform": {"position": [0.5, 0.75, -1], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/chalk.material.json"},
+      "collider": {}
+    },
+    "block_11": {
+      "transform": {"position": [-0.5, 1.25, -1.5], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/sand.material.json"},
+      "collider": {}
+    },
+    "block_12": {
+      "transform": {"position": [-0.5, 1.25, -1], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/chalk.material.json"},
+      "collider": {}
+    },
+    "block_13": {
+      "transform": {"position": [0, 1.25, -1], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/sand.material.json"},
+      "collider": {}
+    },
+    "block_14": {
+      "transform": {"position": [0.5, 1.25, -1.5], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/sand.material.json"},
+      "collider": {}
+    },
+    "block_15": {
+      "transform": {"position": [0.5, 1.25, -1], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/clay.material.json"},
+      "collider": {}
+    },
+    "block_16": {
+      "transform": {"position": [-0.5, 1.75, -1.5], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/sand.material.json"},
+      "collider": {}
+    },
+    "block_17": {
+      "transform": {"position": [-0.5, 1.75, -1], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/clay.material.json"},
+      "collider": {}
+    },
+    "block_18": {
+      "transform": {"position": [0, 1.75, -1], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/sand.material.json"},
+      "collider": {}
+    },
+    "block_19": {
+      "transform": {"position": [0.5, 1.75, -1.5], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/sand.material.json"},
+      "collider": {}
+    },
+    "block_20": {
+      "transform": {"position": [0.5, 1.75, -1], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/chalk.material.json"},
+      "collider": {}
+    },
+    "block_21": {
+      "transform": {"position": [0, 1.75, -1.5], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/sand.material.json"},
+      "collider": {}
+    },
+    "block_22": {
+      "transform": {"position": [-0.5, 2.25, -1.5], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/clay.material.json"},
+      "collider": {}
+    },
+    "block_23": {
+      "transform": {"position": [0.5, 2.25, -1.5], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/sand.material.json"},
+      "collider": {}
+    },
+    "block_24": {
+      "transform": {"position": [-0.5, 2.25, -1], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/clay.material.json"},
+      "collider": {}
+    },
+    "block_25": {
+      "transform": {"position": [0.5, 2.25, -1], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/sand.material.json"},
+      "collider": {}
+    },
+    "block_26": {
+      "transform": {"position": [0, 2.25, -2], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/chalk.material.json"},
+      "collider": {}
+    },
+    "block_27": {
+      "transform": {"position": [0, 1.75, -2], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/sand.material.json"},
+      "collider": {}
+    },
+    "block_28": {
+      "transform": {"position": [-0.5, 0.25, -0.5], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/chalk.material.json"},
+      "collider": {}
+    },
+    "block_29": {
+      "transform": {"position": [-0.5, 0.75, -0.5], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/slate.material.json"},
+      "collider": {}
+    },
+    "block_30": {
+      "transform": {"position": [0, 0.25, -0.5], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/slate.material.json"},
+      "collider": {}
+    },
+    "block_31": {
+      "transform": {"position": [0, 0.75, -0.5], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/chalk.material.json"},
+      "collider": {}
+    },
+    "block_32": {
+      "transform": {"position": [0.5, 0.25, -0.5], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/chalk.material.json"},
+      "collider": {}
+    },
+    "block_33": {
+      "transform": {"position": [0.5, 0.75, -0.5], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/slate.material.json"},
+      "collider": {}
+    },
+    "block_34": {
+      "transform": {"position": [-1, 0.25, -0.5], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/sand.material.json"},
+      "collider": {}
+    },
+    "block_35": {
+      "transform": {"position": [1, 0.25, -0.5], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/sand.material.json"},
+      "collider": {}
+    },
+    "block_36": {
+      "transform": {"position": [-1, 0.25, 0], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/clay.material.json"},
+      "collider": {}
+    },
+    "block_37": {
+      "transform": {"position": [1, 0.25, 0], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/chalk.material.json"},
+      "collider": {}
+    },
+    "block_38": {
+      "transform": {"position": [-1, 0.25, 0.5], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/sand.material.json"},
+      "collider": {}
+    },
+    "block_39": {
+      "transform": {"position": [1, 0.25, 0.5], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/sand.material.json"},
+      "collider": {}
+    },
+    "block_40": {
+      "transform": {"position": [-1, 0.75, -0.5], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/clay.material.json"},
+      "collider": {}
+    },
+    "block_41": {
+      "transform": {"position": [1, 0.75, -0.5], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/sand.material.json"},
+      "collider": {}
+    },
+    "block_42": {
+      "transform": {"position": [-1, 0.75, 0], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/sand.material.json"},
+      "collider": {}
+    },
+    "block_43": {
+      "transform": {"position": [1, 0.75, 0], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/sand.material.json"},
+      "collider": {}
+    },
+    "block_44": {
+      "transform": {"position": [-1, 0.25, 1], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/clay.material.json"},
+      "collider": {}
+    },
+    "block_45": {
+      "transform": {"position": [-0.5, 0.25, 1], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/sand.material.json"},
+      "collider": {}
+    },
+    "block_46": {
+      "transform": {"position": [0, 0.25, 1], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/chalk.material.json"},
+      "collider": {}
+    },
+    "block_47": {
+      "transform": {"position": [0.5, 0.25, 1], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/clay.material.json"},
+      "collider": {}
+    },
+    "block_48": {
+      "transform": {"position": [1, 0.25, 1], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/sand.material.json"},
+      "collider": {}
+    },
+    "block_49": {
+      "transform": {"position": [-1, 0.75, 0.5], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/chalk.material.json"},
+      "collider": {}
+    },
+    "block_50": {
+      "transform": {"position": [1, 0.75, 0.5], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/block.glb", "material": "materials/clay.material.json"},
+      "collider": {}
+    },
+    "game": {"script": {"source": "scripts/game.lua"}},
+    "outline": {
+      "transform": {"position": [0, -50, 0], "scale": [0.5, 0.5, 0.5]},
+      "mesh": {"source": "meshes/outline.glb", "material": "materials/outline_white.material.json"}
+    },
+    "sound": {"audio_source": {"clip": "sounds/water.wav", "volume": 0, "loop": true}},
+    "hint": {
+      "parent": "game",
+      "ui": {"anchor": "bottom", "y": -116},
+      "text": {"shadow": 0.8, "align": "center"}
+    },
+    "bar": {
+      "parent": "game",
+      "ui": {
+        "anchor": "bottom",
+        "y": -24,
+        "stack": "row",
+        "gap": 10,
+        "padding": 12,
+        "color": [0.008, 0.01, 0.012],
+        "opacity": 0.75,
+        "corner_radius": 16
+      }
+    },
+    "tool_move": {
+      "parent": "bar",
+      "ui": {
+        "width": 130,
+        "height": 52,
+        "color": [0.03, 0.035, 0.04],
+        "opacity": 0.95,
+        "corner_radius": 9
+      },
+      "button": {"hover_color": [0.08, 0.18, 0.28], "pressed_color": [0.02, 0.1, 0.2]}
+    },
+    "tool_move_text": {
+      "parent": "tool_move",
+      "ui": {"anchor": "center"},
+      "text": {"value": "1  Move", "size": 22}
+    },
+    "tool_add": {
+      "parent": "bar",
+      "ui": {
+        "width": 170,
+        "height": 52,
+        "color": [0.03, 0.035, 0.04],
+        "opacity": 0.95,
+        "corner_radius": 9
+      },
+      "button": {"hover_color": [0.08, 0.18, 0.28], "pressed_color": [0.02, 0.1, 0.2]}
+    },
+    "tool_add_text": {
+      "parent": "tool_add",
+      "ui": {"anchor": "center"},
+      "text": {"value": "2  Add block", "size": 22}
+    },
+    "tool_spout": {
+      "parent": "bar",
+      "ui": {
+        "width": 170,
+        "height": 52,
+        "color": [0.03, 0.035, 0.04],
+        "opacity": 0.95,
+        "corner_radius": 9
+      },
+      "button": {"hover_color": [0.08, 0.18, 0.28], "pressed_color": [0.02, 0.1, 0.2]}
+    },
+    "tool_spout_text": {
+      "parent": "tool_spout",
+      "ui": {"anchor": "center"},
+      "text": {"value": "3  Add water", "size": 22}
+    },
+    "tool_remove": {
+      "parent": "bar",
+      "ui": {
+        "width": 150,
+        "height": 52,
+        "color": [0.03, 0.035, 0.04],
+        "opacity": 0.95,
+        "corner_radius": 9
+      },
+      "button": {"hover_color": [0.08, 0.18, 0.28], "pressed_color": [0.02, 0.1, 0.2]}
+    },
+    "tool_remove_text": {
+      "parent": "tool_remove",
+      "ui": {"anchor": "center"},
+      "text": {"value": "4  Remove", "size": 22}
+    },
+    "flow_box": {"parent": "bar", "ui": {"width": 270, "height": 52}},
+    "flow_text": {
+      "parent": "flow_box",
+      "ui": {"anchor": "top"},
+      "text": {"size": 18, "align": "center"}
+    },
+    "flow": {
+      "parent": "flow_box",
+      "ui": {"anchor": "bottom", "width": 240, "height": 24},
+      "slider": {"value": 70, "max": 150, "step": 5, "fill_color": [0.08, 0.45, 0.8]}
+    },
+    "clear": {
+      "parent": "bar",
+      "ui": {
+        "width": 140,
+        "height": 52,
+        "color": [0.03, 0.035, 0.04],
+        "opacity": 0.95,
+        "corner_radius": 9
+      },
+      "button": {"hover_color": [0.08, 0.18, 0.28], "pressed_color": [0.02, 0.1, 0.2]}
+    },
+    "clear_text": {
+      "parent": "clear",
+      "ui": {"anchor": "center"},
+      "text": {"value": "C  Dry up", "size": 22}
+    },
+    "again": {
+      "parent": "bar",
+      "ui": {
+        "width": 180,
+        "height": 52,
+        "color": [0.03, 0.035, 0.04],
+        "opacity": 0.95,
+        "corner_radius": 9
+      },
+      "button": {"hover_color": [0.08, 0.18, 0.28], "pressed_color": [0.02, 0.1, 0.2]}
+    },
+    "again_text": {
+      "parent": "again",
+      "ui": {"anchor": "center"},
+      "text": {"value": "R  Start again", "size": 22}
+    },
+    "help": {
+      "parent": "game",
+      "ui": {"x": 28, "y": 22},
+      "text": {
+        "value": "Right mouse button: turn     Wheel: closer or farther     W A S D: move the view",
+        "size": 20,
+        "opacity": 0.8,
+        "shadow": 0.8
+      }
+    }
+  }
+}

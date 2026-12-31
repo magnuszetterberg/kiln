@@ -1,0 +1,29 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+// New water from a source.
+#include "fluid.glsl"
+layout(local_size_x = 64) in;
+
+void main() {
+    const uint number = gl_WorkGroupID.x * 64 + gl_LocalInvocationIndex;
+    if (number >= job.amount) return;
+    const uint slot = atomicAdd(counts.alive, 1);
+    if (slot >= job.tiles.w) return;
+    const Source source = sources[job.option];
+    uint state = number * 7919u + job.step_number * 104729u + job.option * 15485863u;
+    next_random(state);
+    const float turn = 6.2831853 * next_share(state);
+    const float out_ = source.shape.x * sqrt(next_share(state));
+    // Evenly over the way that water goes in one step, so that it does not come in slices.
+    const float along = source.shape.y * job.dt * next_share(state);
+    const vec3 local = vec3(out_ * cos(turn), out_ * sin(turn), -along);
+    // Slower at the wall of the pipe, as in real ones.
+    const float share = out_ / source.shape.x;
+    const vec3 speed = mat3(source.place) * vec3(0.0, 0.0, -source.shape.y * (1.15 - 0.3 * share * share));
+    Particle p;
+    const vec3 place = (source.place * vec4(local, 1.0)).xyz / job.cell;
+    p.place = float[](place.x, place.y, place.z);
+    p.state = pack_state(0.0, 1.0, next_random(state) >> 24);
+    p.moves = pack_moves(Moves(speed, vec3[](vec3(0.0), vec3(0.0), vec3(0.0))));
+    particles[slot] = p;
+}

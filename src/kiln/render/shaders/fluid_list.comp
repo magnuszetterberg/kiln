@@ -1,0 +1,10 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "fluid.glsl"
+layout(local_size_x = 64) in;
+
+void main() {
+    const uint tile = gl_GlobalInvocationID.x;
+    if (tile >= job.tiles.x * job.tiles.y * job.tiles.z || marks[tile] == 0) return;
+    tile_list[atomicAdd(counts.tile_count, 1)] = tile;
+}

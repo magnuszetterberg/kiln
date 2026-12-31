@@ -363,6 +363,28 @@ The surface of a lake, a river, or the sea, with the waves that wind makes. It i
 | `choppiness` | number, 0 to 2 | `1` | How pointed the waves are. 0 makes them round |
 | `foam` | number, 0 to 10 | `1` | How much foam there is on waves and at the shore |
 
+### `fluid`
+
+A box in which water flows: it falls, fills hollows, runs over edges, and finds its way around colliders, also those that move. Pour it with fluid_source. The entity is in the middle, and turning it changes nothing. Water that leaves the box is gone, so give it a floor. The GPU calculates it, so scripts and physics do not know where it is. Colliders with a mesh or hull do not stop it
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `size` | \[x, y, z], 0.1 to 100 | `[4, 3, 4]` | Size of the box in meters |
+| `detail` | number, 0.005 to 2 | `0.05` | Size of the smallest things that water flows around, in meters. Half of it needs 8 times as much of the count, and 8 times as much work |
+| `count` | int, 64 to 2e+06 | `200000` | Most particles of water. Each cubic detail has 4, so 200000 with a detail of 0.05 are 6 cubic meters. Sources wait while there are this many |
+| `color` | \[x, y, z], 0 to 1 | `[0.02, 0.1, 0.12]` | Color of deep water in white light |
+| `clarity` | number, at least 0.01 | `5` | How many meters one can see through it |
+| `foam` | number, 0 to 10 | `1` | How much foam and spray there is where water hits |
+
+### `fluid_source`
+
+Pours water into the fluid around it, along its -Z
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `flow` | number, 0 to 100000 | `20` | Liters per second. A garden hose has 0.3, and a small waterfall 50 |
+| `radius` | number, 0.001 to 50 | `0.1` | Of the pipe in meters. The same flow is faster from a narrow one. Not less than the detail of the fluid |
+
 ### `collider`
 
 Physical shape, scaled by the transform. Does not move unless the entity also has a rigid_body

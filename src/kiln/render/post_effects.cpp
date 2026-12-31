@@ -148,8 +148,9 @@ PictureCopy::PictureCopy(nvrhi::IDevice* device, uint32_t width, uint32_t height
     }
 }
 
-void PictureCopy::run(nvrhi::ICommandList* commands, nvrhi::ITexture* picture) {
+void PictureCopy::run(nvrhi::ICommandList* commands, nvrhi::ITexture* picture, bool only_first) {
     commands->copyTexture(result_, nvrhi::TextureSlice(), picture, nvrhi::TextureSlice());
+    if (only_first) return;
     const nvrhi::TextureDesc& size = result_->getDesc();
     for (size_t level = 1; level <= bindings_.size(); ++level) {
         shrink_.run(commands, bindings_[level - 1], std::max(size.width >> level, 1u),

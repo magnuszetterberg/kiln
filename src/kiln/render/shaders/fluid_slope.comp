@@ -1,0 +1,64 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_samplerless_texture_functions : require
+// Where the surface of the water points to, from the distances around each pixel.
+#include "frame.glsl"
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(push_constant) uniform Job { float radius; } job;  // of a drop
+layout(set = 0, binding = 1) uniform texture2D water;
+layout(set = 0, binding = 2) uniform texture2D solid;     // depth
+layout(set = 0, binding = 384, rgba16f) writeonly uniform image2D to;  // and the distance
+
+vec3 place_at(ivec2 pixel, float away) {
+    return toward_pixel(2.0 * (vec2(pixel) + 0.5)) * away;
+}
+
+float water_at(ivec2 pixel) {
+    return texelFetch(water, clamp(pixel, ivec2(0), textureSize(water, 0) - 1), 0).r;
+}
+
+float solid_at(ivec2 pixel) {
+    const float depth = texelFetch(solid, clamp(pixel, ivec2(0), textureSize(solid, 0) - 1), 0).r;
+    return 1.0 / max(depth * frame.depth_to_distance.x + frame.depth_to_distance.y, 1e-4);
+}
+
+// The change to the next pixel, on the side that belongs to the same surface. Distances of 0 are
+// none.
+vec3 change_along(ivec2 pixel, ivec2 way, float before, float here, float after) {
+    const float back = before > 0.0 ? abs(here - before) : 1e9;
+    const float on = after > 0.0 ? abs(after - here) : 1e9;
+    if (min(back, on) > 1e8) return vec3(0.0);
+    const vec3 place = place_at(pixel, here);
+    return on < back ? place_at(pixel + way, after) - place : place - place_at(pixel - way, before);
+}
+
+vec3 normal_of(vec3 down, vec3 right, vec3 view) {
+    const vec3 normal = cross(down, right);
+    if (dot(normal, normal) < 1e-16) return view;
+    return normalize(dot(normal, view) < 0.0 ? -normal : normal);
+}
+
+void main() {
+    const ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(pixel, textureSize(water, 0)))) return;
+    const float here = water_at(pixel);
+    if (here <= 0.0) {
+        imageStore(to, pixel, vec4(0.0));
+        return;
+    }
+    const ivec2 x = ivec2(1, 0);
+    const ivec2 y = ivec2(0, 1);
+    const vec3 place = place_at(pixel, here);
+    const vec3 view = -normalize(place);
+    vec3 normal = normal_of(change_along(pixel, y, water_at(pixel - y), here, water_at(pixel + y)),
+                            change_along(pixel, x, water_at(pixel - x), here, water_at(pixel + x)), view);
+    // A film is as flat as what it is on. The drops that it is made of would make it lumpy.
+    const float behind = solid_at(pixel);
+    if (behind - here < 12.0 * job.radius) {
+        const vec3 wall = normal_of(change_along(pixel, y, solid_at(pixel - y), behind, solid_at(pixel + y)),
+                                    change_along(pixel, x, solid_at(pixel - x), behind, solid_at(pixel + x)), view);
+        const float deep = dot(place - place_at(pixel, behind), wall) / job.radius;
+        normal = normalize(mix(wall, normal, mix(0.06, 1.0, smoothstep(2.0, 4.5, deep))));
+    }
+    imageStore(to, pixel, vec4(normal, here));
+}

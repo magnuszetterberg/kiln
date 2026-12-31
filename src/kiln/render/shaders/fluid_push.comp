@@ -1,0 +1,22 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+// What the pressure does to the speeds.
+#include "fluid.glsl"
+layout(local_size_x = 4, local_size_y = 4, local_size_z = 4) in;
+
+void main() {
+    const uint tile = tile_list[gl_WorkGroupID.x];
+    const uint index = tile * kTileCells + gl_LocalInvocationIndex;
+    const ivec3 cell = cell_of_tile(tile, gl_LocalInvocationID);
+    const vec3 closed = shares_of(solids[index].closed);
+    vec3 shift = vec3(0.0);
+    for (int axis = 0; axis < 3; ++axis) {
+        if (cell[axis] == 0 || closed[axis] == 1.0) continue;
+        const vec2 change = pressures[index] - pressures[cell_index(cell - kAxes[axis])];
+        faces[index].speed[axis] -= change.x;
+        shift[axis] = -change.y;
+    }
+    faces[index].more = pack_more(shift, fill_of(sums[index].filled));
+    // Empty for the next step, which may have other tiles.
+    sums[index] = Sums(uint[](0, 0, 0), 0);
+}

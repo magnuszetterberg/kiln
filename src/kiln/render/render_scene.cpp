@@ -75,6 +75,61 @@ RenderScene::Instance::ShapeWeights shape_weights(const BlendShapes& shapes,
     return weights;
 }
 
+uint64_t entity_id(Entity entity) {
+    return uint64_t{entity.generation} << 32 | entity.index;
+}
+
+void add_fluids(RenderScene& scene, const World& world, const Shown& shown) {
+    for (const Entity entity : shown.with<Fluid>()) {
+        scene.fluids.push_back({glm::vec3(world.world_matrix(entity)[3]), *world.get<Fluid>(entity),
+                                entity_id(entity)});
+    }
+    if (scene.fluids.empty()) return;
+    const auto without_scale = [](glm::mat4 place, glm::vec3& scale) {
+        for (int axis = 0; axis < 3; ++axis) {
+            scale[axis] = std::max(glm::length(glm::vec3(place[axis])), 1e-6f);
+            place[axis] /= scale[axis];
+        }
+        return place;
+    };
+    glm::vec3 scale;
+    for (const Entity entity : shown.with<FluidSource>()) {
+        scene.fluid_sources.push_back(
+            {without_scale(world.world_matrix(entity), scale), *world.get<FluidSource>(entity)});
+    }
+    for (const Entity entity : shown.with<Collider>()) {
+        const Collider& collider = *world.get<Collider>(entity);
+        if (collider.sensor) continue;
+        RenderScene::FluidBody body;
+        body.id = entity_id(entity);
+        body.place = without_scale(world.world_matrix(entity), scale);
+        // As in physics: round shapes take the largest side.
+        const float across = std::max(scale.x, scale.z);
+        switch (collider.shape) {
+            case ColliderShape::kBox:
+                body.half = 0.5f * collider.size * scale;
+                break;
+            case ColliderShape::kSphere:
+                body.half = glm::vec3(0.0f);
+                body.round = collider.radius * std::max(across, scale.y);
+                break;
+            case ColliderShape::kCapsule:
+                body.round = collider.radius * across;
+                body.half = {0.0f, std::max(0.5f * collider.height * scale.y - body.round, 0.0f),
+                             0.0f};
+                break;
+            case ColliderShape::kCylinder:
+                body.cylinder = true;
+                body.half = {collider.radius * across, 0.5f * collider.height * scale.y, 0.0f};
+                break;
+            case ColliderShape::kMesh:
+            case ColliderShape::kHull:
+                continue;
+        }
+        scene.fluid_bodies.push_back(body);
+    }
+}
+
 // Everything but the UI. The settings of the camera are those of the lens.
 RenderScene extract_side(const World& world, AssetCache& assets, PictureSide side, Entity lens,
                          const glm::mat4& camera_world, Errors& errors) {
@@ -105,6 +160,7 @@ RenderScene extract_side(const World& world, AssetCache& assets, PictureSide sid
     for (const Entity entity : shown.with<Swarm>()) {
         scene.swarms.push_back({world.world_matrix(entity), *world.get<Swarm>(entity)});
     }
+    add_fluids(scene, world, shown);
     const auto mirror_of = [&](Entity entity) {
         for (; !mirrors.empty() && world.alive(entity); entity = world.parent(entity)) {
             const auto found = std::find(mirrors.begin(), mirrors.end(), entity);

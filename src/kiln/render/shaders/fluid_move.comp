@@ -1,0 +1,99 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+// Particles take their speed from the grid, and move.
+#include "fluid.glsl"
+layout(local_size_x = 64) in;
+
+bool is_inside(vec3 place) {
+    return all(greaterThan(place, vec3(2.0))) &&
+           all(lessThan(place, vec3(job.tiles.xyz * kTileSide) - 2.0));
+}
+
+// The body that is nearest to a place, with away_from it.
+vec4 find_nearest(vec3 place, out uint nearest) {
+    nearest = 0;
+    vec4 found = vec4(0.0, 1.0, 0.0, 1e9);
+    const uint cell = cell_index(ivec3(place));
+    for (int i = 0; i < 8; ++i) {
+        const uint number = solids[cell].nearby[i >> 2] >> (8 * (i & 3)) & 0xFFu;
+        if (number == 0) break;
+        const uint body = number - 1;
+        const vec4 away = away_from(body, place * job.cell);
+        if (away.w >= found.w) continue;
+        found = away;
+        nearest = body;
+    }
+    return found;
+}
+
+void main() {
+    const uint index = gl_GlobalInvocationID.x;
+    if (index >= counts.alive) return;
+    Particle p = particles[index];
+    const vec3 start = vec3(p.place[0], p.place[1], p.place[2]);
+    const vec3 fell = unpack_moves(p.moves).speed - vec3(0.0, job.gravity * job.dt, 0.0);
+    Moves moves;
+    vec3 shift;
+    float company = 0.0;
+    for (int axis = 0; axis < 3; ++axis) {
+        const vec3 at = start - face_offset(axis);
+        const ivec3 low = ivec3(floor(at));
+        const vec3 share = at - vec3(low);
+        vec4 sum = vec4(0.0);
+        vec4 more = vec4(0.0);
+        for (int corner = 0; corner < 8; ++corner) {
+            const ivec3 side = ivec3(corner & 1, corner >> 1 & 1, corner >> 2);
+            const vec3 parts = mix(1.0 - share, share, vec3(side));
+            const vec3 signs = vec3(side) * 2.0 - 1.0;
+            const float weight = parts.x * parts.y * parts.z;
+            const uint cell = cell_index(low + side);
+            sum += faces[cell].speed[axis] *
+                   vec4(weight, signs.x * parts.y * parts.z, signs.y * parts.x * parts.z,
+                        signs.z * parts.x * parts.y);
+            more += weight * unpack_more(faces[cell].more);
+        }
+        moves.speed[axis] = sum.x;
+        moves.change[axis] = sum.yzw;
+        shift[axis] = more[axis];
+        company += more.w / 3.0;
+    }
+    // Water takes in air where it is stopped, where it churns, and where it tears apart in the air.
+    float foam = foam_of(p.state);
+    const float hit = length(moves.speed - fell);
+    const float churns = length(vec3(length(moves.change[0]), length(moves.change[1]), length(moves.change[2]))) / job.cell;
+    const float fast = length(moves.speed);
+    const float gains = 1.0 * smoothstep(0.6, 2.4, hit) + 0.25 * smoothstep(20.0, 60.0, churns) * smoothstep(0.4, 1.5, fast) +
+                        0.6 * smoothstep(2.5, 6.0, fast) * (1.0 - smoothstep(0.3, 0.8, company));
+    // Bubbles rise and burst. That takes longer in deep water.
+    const float loses = mix(2.0, 1.1, company);
+    foam += job.dt * (job.foam * gains * (1.0 - foam) - loses * foam);
+
+    // A round way needs the speed in the middle of it, and how the speed changes says what that is.
+    const float cells = job.dt / job.cell;
+    vec3 halfway = 0.5 * cells * moves.speed;
+    halfway *= min(1.0, 1.0 / max(length(halfway), 1e-4));
+    const vec3 speed = moves.speed + vec3(dot(moves.change[0], halfway), dot(moves.change[1], halfway),
+                                          dot(moves.change[2], halfway));
+    vec3 place = start + cells * speed + shift;
+    if (!is_inside(place)) return;
+
+    // Out of what it was moved into, or what was moved into it.
+    const float keep = 0.1 * job.cell;
+    uint body;
+    vec4 away = find_nearest(place, body);
+    for (int turn = 0; turn < 3 && away.w < keep; ++turn) {
+        const float into = min(dot(moves.speed - body_speed(body, place * job.cell), away.xyz), 0.0);
+        moves.speed -= into * away.xyz;
+        place += away.xyz * (keep - away.w) / job.cell;
+        if (!is_inside(place)) return;
+        away = find_nearest(place, body);
+    }
+    // The way out of one block can lead into the next one. Then it stays where it was.
+    if (away.w < 0.0 && find_nearest(start, body).w >= 0.0) place = start;
+    // A film on a wall is no spray, however thin it is.
+    if (away.w < 0.75 * job.cell) company = max(company, 0.5);
+    p.state = pack_state(foam, company, p.state >> 24);
+    p.place = float[](place.x, place.y, place.z);
+    p.moves = pack_moves(moves);
+    moved[atomicAdd(counts.next_alive, 1)] = p;
+}

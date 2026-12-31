@@ -291,6 +291,23 @@ struct Water {
     bool operator==(const Water&) const = default;
 };
 
+// A box in which water flows over and around colliders.
+struct Fluid {
+    glm::vec3 size{4.0f, 3.0f, 4.0f};
+    float detail = 0.05f;
+    int count = 200000;
+    glm::vec3 color{0.02f, 0.1f, 0.12f};
+    float clarity = 5.0f;
+    float foam = 1.0f;
+
+    bool operator==(const Fluid&) const = default;
+};
+
+struct FluidSource {
+    float flow = 20.0f;
+    float radius = 0.1f;
+};
+
 enum class ColliderShape { kBox, kSphere, kCapsule, kCylinder, kMesh, kHull };
 
 struct Collider {

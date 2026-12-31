@@ -1,14 +1,25 @@
 #include "kiln/render/compute_pass.h"
 
 namespace kiln {
+namespace {
 
-ComputePass::ComputePass(nvrhi::IDevice* device, const ShaderCode& code,
-                         const std::vector<nvrhi::BindingLayoutItem>& items)
-    : device_(device) {
+nvrhi::BindingLayoutHandle make_layout(nvrhi::IDevice* device,
+                                       const std::vector<nvrhi::BindingLayoutItem>& items) {
     nvrhi::BindingLayoutDesc layout;
     layout.visibility = nvrhi::ShaderType::Compute;
     layout.bindings = items;
-    layout_ = device->createBindingLayout(layout);
+    return device->createBindingLayout(layout);
+}
+
+}  // namespace
+
+ComputePass::ComputePass(nvrhi::IDevice* device, const ShaderCode& code,
+                         const std::vector<nvrhi::BindingLayoutItem>& items)
+    : ComputePass(device, code, make_layout(device, items)) {}
+
+ComputePass::ComputePass(nvrhi::IDevice* device, const ShaderCode& code,
+                         nvrhi::BindingLayoutHandle layout)
+    : device_(device), layout_(std::move(layout)) {
     nvrhi::ShaderDesc shader;
     shader.shaderType = nvrhi::ShaderType::Compute;
     shader.debugName = code.name;
@@ -31,12 +42,13 @@ void ComputePass::run(nvrhi::ICommandList* commands, nvrhi::IBindingSet* binding
 }
 
 void ComputePass::run_indirect(nvrhi::ICommandList* commands, nvrhi::IBindingSet* bindings,
-                               nvrhi::IBuffer* groups) const {
+                               nvrhi::IBuffer* groups, const void* constants, size_t size) const {
     nvrhi::ComputeState state;
     state.pipeline = pipeline_;
     state.bindings = {bindings};
     state.indirectParams = groups;
     commands->setComputeState(state);
+    if (size > 0) commands->setPushConstants(constants, size);
     commands->dispatchIndirect(0);
 }
 

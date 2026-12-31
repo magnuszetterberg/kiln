@@ -115,6 +115,25 @@ struct RenderScene {
         Swarm swarm;
     };
 
+    // A box of flowing water.
+    struct FluidPlace {
+        glm::vec3 center{0.0f};
+        Fluid fluid;
+        uint64_t id = 0;  // tells them apart across frames
+    };
+    struct FluidSourcePlace {
+        glm::mat4 place{1.0f};  // without scale
+        FluidSource source;
+    };
+    // What flowing water runs around.
+    struct FluidBody {
+        glm::mat4 place{1.0f};  // without scale
+        glm::vec3 half{0.5f};   // of a box
+        float round = 0.0f;     // meters added around the box: a sphere is a box without a size
+        bool cylinder = false;
+        uint64_t id = 0;
+    };
+
     // Another scene that takes the left side of the picture.
     struct Comparison {
         Compare settings;
@@ -144,6 +163,9 @@ struct RenderScene {
     Fog fog;
     std::vector<WaterPlace> waters;
     std::vector<SwarmPlace> swarms;
+    std::vector<FluidPlace> fluids;
+    std::vector<FluidSourcePlace> fluid_sources;  // only with fluids
+    std::vector<FluidBody> fluid_bodies;
     std::optional<Air> air;  // instead of the sky image
     double time = 0.0;       // in seconds, for waves
     std::optional<Comparison> comparison;

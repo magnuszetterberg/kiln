@@ -59,6 +59,8 @@ struct RendererOptions {
 
 RendererOptions renderer_options(const ProjectSettings& settings);
 
+class Fluids;
+
 // Draws scenes into offscreen targets. The device must outlive the renderer.
 class Renderer {
 public:
@@ -89,6 +91,8 @@ public:
     uint32_t shown_triangles() const;
     // How many shadow maps the last frame had to draw. The others were kept.
     uint32_t drawn_shadow_maps() const;
+    // Null as long as no scene had any.
+    const Fluids* fluids() const;
     // The finished picture of the last rendered frame.
     nvrhi::ITexture* final_image() const;
 

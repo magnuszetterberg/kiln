@@ -110,7 +110,8 @@ class PictureCopy {
 public:
     PictureCopy(nvrhi::IDevice* device, uint32_t width, uint32_t height);
 
-    void run(nvrhi::ICommandList* commands, nvrhi::ITexture* picture);
+    // Without the smaller levels, it only bends.
+    void run(nvrhi::ICommandList* commands, nvrhi::ITexture* picture, bool only_first = false);
     nvrhi::ITexture* result() const { return result_; }
     bool ready() const { return shrink_.ready(); }
 

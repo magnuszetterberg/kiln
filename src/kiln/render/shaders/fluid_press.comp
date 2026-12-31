@@ -1,0 +1,60 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+// Finds the pressure that lets as much water into each cell as out of it. Pressure never pulls, so
+// water can let go of a wall and break up in the air (Batty et al. 2007).
+// At the same time, it finds a second one that moves water out of cells that are too full, without
+// changing its speed. Otherwise small errors add up, and a pool would slowly shrink (Kugelstadt et
+// al. 2019).
+// Each tile gets close to a solution by itself, with what is around it held still, in memory that
+// only its invocations share. Half of the tiles take turns, like the squares of a chessboard.
+#include "fluid.glsl"
+layout(local_size_x = 4, local_size_y = 4, local_size_z = 4) in;
+
+const int kSweeps = 4;
+const uint kWide = 6;  // a tile and what is next to it
+shared vec2 near[kWide * kWide * kWide];
+
+uint near_index(ivec3 inside) {
+    const uvec3 at = uvec3(inside + 1);
+    return (at.z * kWide + at.y) * kWide + at.x;
+}
+
+void main() {
+    const uint tile = tile_list[gl_WorkGroupID.x];
+    const ivec3 first = cell_of_tile(tile, uvec3(0));
+    const ivec3 turn = first / int(kTileSide);
+    if (((turn.x + turn.y + turn.z) & 1) != int(job.option)) return;
+    const ivec3 inside = ivec3(gl_LocalInvocationID);
+    const uint index = tile * kTileCells + gl_LocalInvocationIndex;
+    const uint here = near_index(inside);
+    near[here] = pressures[index];
+    // The six sides have 96 cells.
+    for (uint side = gl_LocalInvocationIndex; side < 96; side += 64) {
+        const uint axis = side / 32;
+        ivec3 at;
+        at[axis] = (side & 16) != 0 ? int(kTileSide) : -1;
+        at[(axis + 1) % 3] = int(side & 3);
+        at[(axis + 2) % 3] = int(side >> 2 & 3);
+        const ivec3 cell = first + at;
+        const bool is_there = cell[axis] >= 0 && cell[axis] < int(job.tiles[axis] * kTileSide);
+        near[near_index(at)] = is_there ? pressures[cell_index(cell)] : vec2(0.0);
+    }
+    const Balance balance = balances[index];
+    const bool has_water = balance.low >> 24 != 0;
+    const vec3 low = shares_of(balance.low);
+    const vec3 high = shares_of(balance.high);
+    const float share = has_water ? 1.0 / dot(low + high, vec3(1.0)) : 0.0;
+    const uint color = uint(inside.x + inside.y + inside.z) & 1;
+    for (uint half_ = 0; half_ < 2 * kSweeps; ++half_) {
+        barrier();
+        if (!has_water || color != (half_ & 1)) continue;
+        const vec2 around = low.x * near[here - 1] + high.x * near[here + 1] +
+                            low.y * near[here - kWide] + high.y * near[here + kWide] +
+                            low.z * near[here - kWide * kWide] + high.z * near[here + kWide * kWide];
+        const vec2 wanted = (vec2(-balance.flows_out, balance.too_much) + around) * share;
+        // Going too far on purpose arrives sooner.
+        const vec2 next = mix(near[here], wanted, 1.5);
+        near[here] = vec2(max(next.x, 0.0), next.y);
+    }
+    if (has_water) pressures[index] = near[here];
+}

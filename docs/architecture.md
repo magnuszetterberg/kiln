@@ -51,6 +51,8 @@ Nothing here reads a clock or an unseeded random number, so the same input gives
 15. `lens`: what is out of focus, and what moves while the shutter is open
 16. `bloom`, `tonemap`, which also applies the `film` look, and `ui`
 
+With a `fluid` in the scene, `fluid` comes before all of these: `Fluids` moves flowing water ahead by the time since the last picture, only on the GPU. `FluidSurface` then draws it at the end of `water`. The other parts of the engine know nothing about where this water is.
+
 While a material in the scene has a `finish`, `gbuffer` and `lighting` use other shaders and one more target (`make_rich`).
 
 Before the see-through meshes, `transparent` draws the far side of glass that bends light, if any can be seen.

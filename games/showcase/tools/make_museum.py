@@ -78,6 +78,15 @@ e["buoy_mast"] = {"parent": "buoy", "transform": at(0, 0.75, 0, scale=[0.12, 1.1
                   "mesh": {"source": "cylinder", "material": material("buoy_mast", base_color=[0.85, 0.85, 0.82], roughness=0.4)}}
 e["buoy_lamp"] = {"parent": "buoy", "transform": at(0, 1.4, 0, scale=[0.26, 0.26, 0.26]),
                   "mesh": {"source": "sphere", "casts_shadows": False, "material": material("buoy_lamp", base_color=[1, 0.6, 0.1], emissive=[9, 4, 0.5])}}
+# A fountain. Its water fills the basin, runs over the edge, and is gone where the box of the water ends.
+stone = material("fountain", base_color=[0.5, 0.48, 0.44], roughness=0.8)
+FX, FZ = -5.4, 17.0
+e["fountain_foot"] = box(FX, -1.1, FZ, 1.9, 2.2, 1.9, stone, collider={})
+for i, (x, z, sx, sz) in enumerate(((-0.62, 0, 0.16, 1.4), (0.62, 0, 0.16, 1.4), (0, -0.62, 1.08, 0.16), (0, 0.62, 1.08, 0.16))):
+    e[f"fountain_side_{i + 1}"] = box(FX + x, 0.2, FZ + z, sx, 0.4, sz, stone, collider={})
+e["fountain_step"] = box(FX, 0.4, FZ, 0.36, 0.8, 0.36, stone, collider={})
+e["fountain_water"] = {"transform": at(FX, 0.7, FZ), "fluid": {"size": [1.9, 1.5, 1.9], "detail": 0.045, "count": 60000, "clarity": 1.5}}
+e["fountain_spout"] = {"transform": {"position": [FX, 1.3, FZ], "rotation": [-90, 0, 0]}, "fluid_source": {"flow": 12, "radius": 0.07}}
 e["car"] = {"prefab": "prefabs/car.prefab.json", "transform": at(21, 0.7, 32)}
 e["pole"] = {"transform": at(-8.2, -1.6, 19), "mesh": {"source": "meshes/pole.glb"}}
 e["flag"] = {"parent": "pole", "transform": at(0.05, 5.1, 0, 12),

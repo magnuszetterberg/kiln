@@ -1,0 +1,63 @@
+#version 460
+#extension GL_EXT_samplerless_texture_functions : require
+// Turns balls into one surface: a blur along rows, and then along columns, which does not mix what
+// is
+// near with what is far behind it (Truong and Yuksel 2018, "A narrow-range filter for screen-space
+// fluid rendering").
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(push_constant) uniform Job {
+    ivec2 way;
+    float pixels;  // that a meter has at a distance of one
+    float radius;  // of a drop
+    float wide;    // of the blur, in drops
+    uint is_first;  // of the passes, which gets 1 / the distance
+} job;
+layout(set = 0, binding = 0) uniform texture2D from;
+layout(set = 0, binding = 384, r32f) writeonly uniform image2D to;
+
+float distance_at(ivec2 pixel) {
+    const float stored = texelFetch(from, pixel, 0).r;
+    return job.is_first != 0 && stored > 0.0 ? 1.0 / stored : stored;
+}
+
+void main() {
+    const ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    const ivec2 size = textureSize(from, 0);
+    if (any(greaterThanEqual(pixel, size))) return;
+    const float here = distance_at(pixel);
+    if (here <= 0.0) {
+        imageStore(to, pixel, vec4(0.0));
+        return;
+    }
+    const float spread = job.wide * job.radius * job.pixels / here;
+    const int reach = clamp(int(ceil(1.5 * spread)), 1, 32);
+    const float falloff = -0.5 / max(spread * spread * 0.36, 0.25);
+    float near = here - 4.0 * job.radius;
+    float far = here + 4.0 * job.radius;
+    const float behind = job.radius;
+    float sum = here;
+    float weights = 1.0;
+    // Every other pixel is enough for a wide one.
+    const int apart = reach > 4 ? 2 : 1;
+    for (int i = 1; i <= reach; i += apart) {
+        float found[2];
+        bool counts = true;
+        for (int side = 0; side < 2; ++side) {
+            const ivec2 place = pixel + job.way * (side == 0 ? i : -i);
+            float there = any(lessThan(place, ivec2(0))) || any(greaterThanEqual(place, size))
+                              ? 0.0 : distance_at(place);
+            // Both sides or none, or slopes would bend at the edge.
+            if (there <= 0.0 || there < near) counts = false;
+            if (there > far) there = here + behind;
+            found[side] = there;
+        }
+        if (!counts) continue;
+        const float weight = exp(falloff * float(i * i));
+        sum += weight * (found[0] + found[1]);
+        weights += 2.0 * weight;
+        // What is reached step by step still belongs to it.
+        near = min(near, min(found[0], found[1]) - 4.0 * job.radius);
+        far = max(far, max(found[0], found[1]) + 4.0 * job.radius);
+    }
+    imageStore(to, pixel, vec4(sum / weights));
+}
