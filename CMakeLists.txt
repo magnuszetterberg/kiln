@@ -368,10 +368,10 @@ endforeach()
 
 # The renderer tests take the longest, so they are split. The last part takes all that are left.
 # Parts are small, because CI runs those of two compilers at once on a slow software driver.
-foreach(part RANGE 1 44)
-    math(EXPR first "(${part} - 1) * 4 + 1")
-    math(EXPR last "${part} * 4")
-    if(part EQUAL 44)
+foreach(part RANGE 1 88)
+    math(EXPR first "(${part} - 1) * 2 + 1")
+    math(EXPR last "${part} * 2")
+    if(part EQUAL 88)
         set(last 9999)
     endif()
     add_test(NAME renderer_${part}
@@ -398,14 +398,17 @@ elseif(KILN_XVFB)
     string(RANDOM LENGTH 4 ALPHABET 123456789 display)
     math(EXPR display_game "${display} + 100")
     math(EXPR display_ros "${display} + 200")
-    add_test(NAME window COMMAND ${KILN_XVFB} -a -n ${display}
+    # Without -noreset, the server starts again when its last window closes, and refuses the next one
+    # if that opens too early.
+    set(screen -s "-screen 0 1280x1024x24 -noreset")
+    add_test(NAME window COMMAND ${KILN_XVFB} -a ${screen} -n ${display}
         $<TARGET_FILE:kiln_tests> --source-file=*window_test.cpp)
-    add_test(NAME window_game COMMAND ${KILN_XVFB} -a -n ${display_game} $<TARGET_FILE:kiln_cli> run --frames 30
+    add_test(NAME window_game COMMAND ${KILN_XVFB} -a ${screen} -n ${display_game} $<TARGET_FILE:kiln_cli> run --frames 30
         --project ${CMAKE_CURRENT_SOURCE_DIR}/games/blocks)
     set_tests_properties(window window_game PROPERTIES TIMEOUT 120 RESOURCE_LOCK display
         ENVIRONMENT "KILN_TEST_WINDOW=1;WAYLAND_DISPLAY=;XDG_SESSION_TYPE=x11")
     if(KILN_ENABLE_ROS2)
-        add_test(NAME ros_window COMMAND ${KILN_XVFB} -a -n ${display_ros} $<TARGET_FILE:kiln_cli> run --ros --frames 30
+        add_test(NAME ros_window COMMAND ${KILN_XVFB} -a ${screen} -n ${display_ros} $<TARGET_FILE:kiln_cli> run --ros --frames 30
             --project ${CMAKE_CURRENT_SOURCE_DIR}/tests/ros/game)
         set_tests_properties(ros_window PROPERTIES TIMEOUT 120 RESOURCE_LOCK display
             ENVIRONMENT "WAYLAND_DISPLAY=;XDG_SESSION_TYPE=x11;ROS_DOMAIN_ID=72;ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST")

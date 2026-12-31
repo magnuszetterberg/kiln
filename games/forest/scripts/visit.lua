@@ -98,8 +98,9 @@ function walk(dt)
 end
 
 function update(dt)
-    -- The pools are dry at first, so more water comes until they are full
-    spring.fluid_source.flow = time.seconds < 22 and flow * 1.3 or flow
+    -- The pools are dry at first, so more water comes until they are full. The hollow trunk cannot carry that much for
+    -- long, or water piles up behind it.
+    spring.fluid_source.flow = time.seconds < 10 and flow * 2.8 or flow
 
     local x, y = input.mouse()
     local dx, dy = 0, 0

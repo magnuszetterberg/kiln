@@ -227,7 +227,8 @@ def ci_windows():
     code = (build(MINGW_BUILD, None, container_jobs(), log, [MINGW]) or run(["wineboot", "-i"], log)
             or run(["wineserver", "-w"], log)
             # Wine has no local sockets, which `kiln run --listen` needs. Windows 10 and later do.
-            or test(MINGW_BUILD, log, ["-E", "^session$"], ["xvfb-run", "-a"]))
+            or test(MINGW_BUILD, log, ["-E", "^session$"],
+                    ["xvfb-run", "-a", "-s", "-screen 0 1280x1024x24 -noreset"]))
     return report(MINGW_BUILD, code, log, time.monotonic() - start)
 
 

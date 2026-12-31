@@ -53,8 +53,8 @@ E["sky"] = {"atmosphere": {"time": 17.61, "day": 265, "latitude": 58, "north": -
 E["fog"] = {"transform": at(0, 0.6, 0), "fog": {"color": [0.48, 0.74, 1.0], "density": 0.05, "falloff": 0.22, "shafts": 0.7}}
 
 # ---------------------------------------------------------------- the water, and what it feels
-E["stream"] = {"transform": at(0, 1.45, -1.25), "fluid": {"size": [3.4, 3.4, 12.7], "detail": 0.04, "count": 90000, "color": [0.045, 0.050, 0.028], "clarity": 1.8, "foam": 0.8}}
-E["spring"] = {"transform": at(middle(-6.45), 2.70, -6.45, (-30, 180, 0)), "fluid_source": {"flow": 65, "radius": 0.13}}
+E["stream"] = {"transform": at(0, 1.45, -1.25), "fluid": {"size": [3.4, 3.4, 12.7], "detail": 0.04, "count": 260000, "color": [0.045, 0.050, 0.028], "clarity": 1.8, "foam": 0.8}}
+E["spring"] = {"transform": at(middle(-6.45), 2.70, -6.45, (-30, 180, 0)), "fluid_source": {"flow": 30, "radius": 0.13}}
 E["pond"] = {"transform": at(POND[0], 0, POND[1]), "water": {"width": 8, "length": 6.6, "wind": 0.7, "waves": 0.6, "color": [0.020, 0.028, 0.018], "clarity": 1.3, "foam": 0}}
 
 cuts = []
