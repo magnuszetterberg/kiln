@@ -11,7 +11,7 @@ if(NOT DEFINED ENV{MACOSX_DEPLOYMENT_TARGET})
     set(CMAKE_OSX_DEPLOYMENT_TARGET 14.0 CACHE STRING "Oldest macOS that can run the programs")
 endif()
 
-project(kiln VERSION 0.9.0 LANGUAGES C CXX)
+project(kiln VERSION 0.9.1 LANGUAGES C CXX)
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "Kiln needs a 64-bit compiler. On Windows, use the x64 Native Tools Command Prompt for VS, and delete this build folder first")
