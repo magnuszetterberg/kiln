@@ -23,7 +23,9 @@ def branching(p, start, way, long, r, level, spread, lift, crooked, shrink, fork
     levels = levels or level
     path, out = bent(rng, start, way, long * rng.uniform(0.8, 1.2), 3, crooked, lift)
     u0, u1 = depth / (levels + 1), (depth + 1) / (levels + 1)
-    p.tube(path, r, r * (0.72 if level else 0.42), STEM, segs, u0, u1)
+    # Flat ends: a round one has twice as many triangles as the whole branch, and nearly all are inside of a joint. The tips of
+    # these corals end in a small cup, which is as blunt
+    p.tube(path, r, r * (0.72 if level else 0.38), STEM, segs, u0, u1, round_=False)
     if not level:
         return
     first = rng.uniform(0, 2 * PI)
@@ -34,7 +36,7 @@ def branching(p, start, way, long, r, level, spread, lift, crooked, shrink, fork
         lean = spread * rng.uniform(0.6, 1.25)
         new = add(tuple(c * math.cos(lean) for c in out), add(tuple(c * math.cos(a) for c in side), up, math.sin(a)), math.sin(lean))
         at = path[-1] if i < 2 else path[-2]
-        branching(p, add(at, new, -r * 0.3), unit(new), long * shrink, r * 0.74, level - 1, spread, lift, crooked, shrink, forks, depth + 1, levels, segs)
+        branching(p, add(at, new, -r * 0.6), unit(new), long * shrink, r * 0.74, level - 1, spread, lift, crooked, shrink, forks, depth + 1, levels, segs)
 
 
 def staghorn(name, note, arms, long, r, level, spread, lift, forks=(2, 3), shrink=0.8, rise=(0.35, 1.2)):
@@ -55,14 +57,18 @@ def table(name, wide, tiers=1):
         lobes = [(rng.uniform(0, 2 * PI), rng.uniform(0.05, 0.12)) for _ in range(5)]
         edge = lambda a: size * (1 + sum(k * math.cos((n + 2) * a + b) for n, (b, k) in enumerate(lobes)))
         level = lambda q, a: high + 0.10 * size * q ** 2 + 0.03 * size * math.sin(3 * a + tier) * q
-        rows = [[(mx + edge(a) * q * math.cos(a), my + edge(a) * q * math.sin(a), level(q, a)) for a in (2 * PI * k / 30 for k in range(30))] for q in (0.02, 0.2, 0.4, 0.6, 0.78, 0.92, 1.0)]
-        p.sheet(rows, 0.02 + 0.012 * wide, STEM, closed=True)
+        rows = [[(mx + edge(a) * q * math.cos(a), my + edge(a) * q * math.sin(a), level(q, a)) for a in (2 * PI * k / 54 for k in range(54))] for q in (0.02, 0.2, 0.4, 0.6, 0.78, 0.92, 1.0)]
+        p.sheet(rows, 0.012 + 0.008 * wide, STEM, closed=True)
         p.tube([(0, 0, -0.1), (mx * 0.4, my * 0.4, high * 0.5), (mx, my, high)], 0.13 * wide, 0.20 * wide, STEM, 9, 0, 0.1)
-        for i in range(int(230 / (1 + 0.6 * tier))):
-            q, a = math.sqrt((i + 0.5) / (230 / (1 + 0.6 * tier))) * 0.99, i * 2.39996
+        # Hundreds of short branches stand close together, and those at the edge reach out, so that no plate is to be seen from above
+        count, ends = int(1500 / (1 + 0.6 * tier)), int(230 / (1 + 0.4 * tier))
+        for i in range(count + ends):
+            rim = i >= count
+            q, a = (rng.uniform(0.93, 1.0), 2 * PI * (i - count + rng.random()) / ends) if rim else (math.sqrt((i + 0.5) / count) * 0.97, i * 2.39996)
             at = (mx + edge(a) * q * math.cos(a), my + edge(a) * q * math.sin(a), level(q, a))
-            out = unit((math.cos(a) * q * 0.9 + rng.gauss(0, 0.2), math.sin(a) * q * 0.9 + rng.gauss(0, 0.2), 1.1))
-            p.tube([at, add(at, out, rng.uniform(0.035, 0.075) * (0.6 + 0.4 * wide))], 0.016 * (0.6 + 0.4 * wide), 0.007, TIP, 5, 0.35, 1)
+            out = unit((math.cos(a) * (1.3 if rim else 0.5 * q) + rng.gauss(0, 0.25), math.sin(a) * (1.3 if rim else 0.5 * q) + rng.gauss(0, 0.25), 0.45 if rim else 1.1))
+            at = add(at, (0, 0, 0.006))  # or they would show below the plate
+            p.tube([at, add(at, out, rng.uniform(0.022, 0.048) * (1.5 if rim else 1) * (0.6 + 0.4 * wide))], 0.0095 * (0.6 + 0.4 * wide), 0.0048, TIP, 4, 0.35, 1, round_=False)
     return p
 
 
@@ -75,10 +81,10 @@ def cauliflower(name, note, wide, count, r, knobs=2):
         way = polar(a, rise)
         end = tuple(c * wide * rng.uniform(0.85, 1.08) for c in way)
         path = [tuple(c * 0.1 for c in end), add(tuple(c * 0.55 for c in end), (rng.gauss(0, 0.02), rng.gauss(0, 0.02), 0.01)), end]
-        p.tube(path, r * 0.75, r, STEM, 7, 0, 0.8)
+        p.tube(path, r * 0.75, r, STEM, 6, 0, 0.8, round_=knobs < 2)
         for _ in range(knobs):
             out = unit(add(way, (rng.gauss(0, 0.5), rng.gauss(0, 0.5), rng.gauss(0, 0.4))))
-            p.tube([add(end, way, -r), add(add(end, way, -r), out, r * 2.4)], r * 0.8, r * 0.6, TIP, 6, 0.7, 1)
+            p.tube([add(end, way, -r), add(add(end, way, -r), out, r * 2.4)], r * 0.8, r * 0.6, TIP, 5, 0.7, 1)
     return p
 
 
@@ -88,19 +94,19 @@ def mound(name, note, wide, high, lobes=0, bumps=(0.10, 1.2, 3), subdiv=4):
     p.ball((0, 0, 0), wide, STEM, subdiv, (1, 1, high / wide), top, (bumps[0] * wide, bumps[1] / wide, bumps[2]))
     for i in range(lobes):
         a, q = i * 2.4 + p.rng.uniform(-0.3, 0.3), math.sqrt((i + 0.6) / lobes) * 0.85 * wide
-        r = wide * p.rng.uniform(0.25, 0.42)
-        p.ball((q * math.cos(a), q * math.sin(a), high * (1 - 0.7 * (q / wide) ** 2) - r * 0.35), r, STEM, 2 if wide < 0.6 else 3, (1, 1, 1.15), top, (0.08 * r, 1.4 / r, 2))
+        r = wide * p.rng.uniform(0.18, 0.40)
+        p.ball((q * math.cos(a), q * math.sin(a), high * (1 - 0.7 * (q / wide) ** 2) - r * 0.35), r, STEM, 2 if wide < 0.6 else 3, (1, 1, 1.15), top, (0.24 * r, 1.7 / r, 3))
     return p
 
 
 def cabbage(name, wide, leaves):
-    p = Piece(name, "A cabbage coral: thin leaves that curl around each other")
+    p = Piece(name, "A plate coral: wide, low leaves that overlap like tiles")
     rng = p.rng
     for i in range(leaves):
         q = (i + 0.5) / leaves
         a, r = i * 2.39996, wide * (0.12 + 0.62 * q)
-        lean, high = 0.25 + 0.85 * q, wide * rng.uniform(0.55, 0.8) * (1 - 0.35 * q)
-        half, wave, turn = rng.uniform(0.9, 1.4) * (1.2 - 0.5 * q), rng.uniform(0, 6), rng.uniform(-0.2, 0.2)
+        lean, high = 0.75 + 0.60 * q, wide * rng.uniform(0.45, 0.85) * (1 - 0.25 * q)
+        half, wave, turn = rng.uniform(1.0, 1.7) * (1.2 - 0.5 * q), rng.uniform(0, 6), rng.uniform(-0.2, 0.2)
         rows = []
         for j in range(7):
             t = j / 6
@@ -108,11 +114,11 @@ def cabbage(name, wide, leaves):
             for k in range(25):
                 s = k / 24 * 2 - 1
                 b = a + turn + s * half * (0.6 + 0.4 * t)
-                out = r * 0.45 + high * math.sin(lean) * t + 0.05 * wide * t * t * math.sin(6 * s + wave) + 0.12 * wide * t * t
+                out = r * 0.45 + high * math.sin(lean) * t + 0.07 * wide * t * t * math.sin(5 * s + wave) + 0.03 * wide * t * t * math.sin(13 * s + 2 * wave)
                 up = high * math.cos(lean) * t * (1 - 0.35 * s * s) + 0.035 * wide * t * math.sin(9 * s + 2 * wave)
                 row.append((out * math.cos(b), out * math.sin(b), up - 0.03))
             rows.append(row)
-        p.sheet(rows, 0.006 + 0.004 * wide, STEM)
+        p.sheet(rows, 0.010 + 0.007 * wide, STEM)
     return p
 
 
@@ -230,16 +236,13 @@ def whips(name, count, high):
 
 
 def leather(name, wide):
-    p = Piece(name, "A mushroom leather coral: a folded cap with small polyps on a thick stalk")
+    p = Piece(name, "A leather coral: a thick, fleshy cap with deep folds at its edge, on a short stalk")
     wave = p.rng.uniform(0, 6)
-    high = lambda q, a: 0.5 * wide + 0.10 * wide * math.sin(5 * a + wave) * q ** 2 + 0.07 * wide * math.sin(9 * a) * q ** 4 - 0.25 * wide * q ** 3 + 0.10 * wide * q
-    reach = lambda q, a: wide * q * (1 + 0.10 * math.sin(4 * a + wave))
-    p.sheet([[(reach(q, a) * math.cos(a), reach(q, a) * math.sin(a), high(q, a)) for a in (2 * PI * k / 40 for k in range(40))] for q in (0.12, 0.3, 0.48, 0.65, 0.82, 0.94, 1)], 0.07 * wide, STEM, closed=True)
-    p.tube([(0, 0, -0.08), (0, 0, 0.25 * wide), (0, 0, 0.5 * wide)], 0.30 * wide, 0.42 * wide, STEM, 12, 0, 0)
-    for i in range(260):
-        q, a = math.sqrt((i + 0.5) / 260) * 0.97, i * 2.39996
-        at = (reach(q, a) * math.cos(a), reach(q, a) * math.sin(a), high(q, a) + 0.02 * wide)
-        p.tube([at, add(at, unit((p.rng.gauss(0, 0.3) + q * math.cos(a), p.rng.gauss(0, 0.3) + q * math.sin(a), 1.4)), 0.075 * wide)], 0.0075 * wide, 0.014 * wide, POLYP, 5, 0, 1)
+    fold = lambda a: math.sin(5 * a + wave) + 0.6 * math.sin(8 * a + 2.1 * wave)
+    high = lambda q, a: wide * (0.40 + 0.13 * (1 - q) ** 2 + 0.10 * q * q - 0.16 * q ** 6 + 0.15 * q ** 3 * fold(a))
+    reach = lambda q, a: wide * q * (1 + 0.10 * math.sin(3 * a + wave) - 0.07 * q * q * fold(a))
+    p.sheet([[(reach(q, a) * math.cos(a), reach(q, a) * math.sin(a), high(q, a)) for a in (2 * PI * k / 60 for k in range(60))] for q in (0.10, 0.25, 0.42, 0.58, 0.72, 0.84, 0.93, 1)], 0.09 * wide, STEM, closed=True)
+    p.tube([(0, 0, -0.08), (0, 0, 0.05 * wide), (0, 0, 0.10 * wide)], 0.40 * wide, 0.46 * wide, STEM, 14, 0, 0)
     return p
 
 
@@ -358,7 +361,7 @@ def feathers(name, count):
 
 WALL = ("staghorn_3", "cauliflower_1", "cauliflower_2", "fingers", "brain_1", "brain_2", "lobes", "crust", "cabbage_1", "cabbage_2", "tubes_1", "tubes_2", "puffs_1", "puffs_2", "fan_1", "fan_2", "leather", "bubbles")
 
-HANG = ("puffs_1", "puffs_2", "fan_2", "whips", "tubes_2")  # and below overhangs
+HANG = ("puffs_1", "puffs_2", "fan_2", "whips", "tubes_2", "crust", "cabbage_2")  # and below overhangs
 
 
 def pieces():

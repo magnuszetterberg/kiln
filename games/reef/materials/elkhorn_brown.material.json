@@ -1,0 +1,22 @@
+{
+ "base_color": [
+  1,
+  1,
+  1
+ ],
+ "roughness": 0.6,
+ "shader": "shaders/coral.glsl",
+ "parameters": {
+  "look": 0,
+  "red": 0.4,
+  "green": 0.205,
+  "blue": 0.075,
+  "tip_red": 0.68,
+  "tip_green": 0.5,
+  "tip_blue": 0.31,
+  "fine": 280,
+  "deep": 0.4,
+  "vary": 0.22,
+  "glow": 0.012
+ }
+}

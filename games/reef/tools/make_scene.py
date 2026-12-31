@@ -8,7 +8,7 @@ import numpy as np
 
 from corals import HANG, WALL
 from kit import read_glb
-from plan import DEEP, SAND, SIZE, eye_height, from_route, grid, ground, noise, route, smooth
+from plan import BLUE, DEEP, SAND, SIZE, eye_height, from_route, grid, ground, noise, ocean, route, smooth
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 rng = random.Random(7)
@@ -32,55 +32,66 @@ def material(name, color, tip=(1, 1, 1), look=0, fine=60.0, deep=0.5, vary=0.5, 
 
 
 LEAF = {"finish": "leaf", "finish_strength": 0.55}
-# name: color, color of the tips, and more
+# name: color, and color of the tips. Living corals are brown, olive, or tan from the algae in them, and only where they grow
+# do they get pale or show a color of their own. The last three are rare.
 PAINTS = {
-    "gold": ((0.42, 0.24, 0.05), (0.95, 0.80, 0.45), {}), "violet": ((0.26, 0.10, 0.50), (0.72, 0.58, 1.0), {}), "sky": ((0.06, 0.20, 0.52), (0.45, 0.80, 1.0), {}),
-    "lime": ((0.20, 0.38, 0.05), (0.80, 1.0, 0.35), {}), "rose": ((0.62, 0.12, 0.28), (1.0, 0.72, 0.80), {}), "cream": ((0.55, 0.40, 0.22), (1.0, 0.95, 0.78), {}), "olive": ((0.27, 0.24, 0.05), (0.72, 0.70, 0.25), {}),
-    "ember": ((0.65, 0.16, 0.03), (1.0, 0.62, 0.20), {}), "teal": ((0.03, 0.30, 0.28), (0.35, 0.95, 0.80), {}),
+    "brown": ((0.400, 0.205, 0.075), (0.680, 0.500, 0.310)), "olive": ((0.330, 0.235, 0.065), (0.700, 0.620, 0.320)), "tan": ((0.560, 0.345, 0.150), (0.780, 0.640, 0.440)),
+    "straw": ((0.520, 0.385, 0.130), (0.720, 0.610, 0.330)), "mauve": ((0.440, 0.255, 0.165), (0.640, 0.480, 0.480)), "slate": ((0.330, 0.240, 0.170), (0.500, 0.470, 0.450)),
+    "moss": ((0.265, 0.230, 0.070), (0.610, 0.640, 0.310)), "bone": ((0.680, 0.540, 0.350), (0.800, 0.720, 0.560)),
+    "dead": ((0.300, 0.235, 0.155), (0.420, 0.355, 0.260)),
+    "rose": ((0.600, 0.235, 0.220), (0.820, 0.560, 0.540)), "sky": ((0.260, 0.250, 0.340), (0.480, 0.560, 0.800)), "plum": ((0.360, 0.160, 0.230), (0.560, 0.350, 0.500)),
 }
-SMALL = dict(look=0, fine=95, deep=0.7)
-LUMPY = dict(look=0, fine=48, deep=1.1)
-BRAIN = dict(look=1, fine=17, deep=1.5, glow=0.07)
-SPONGE = dict(look=2, fine=42, deep=0.9, vary=0.4, glow=0.09)
-SOFT = dict(look=3, fine=30, deep=0.3, vary=0.3, glow=0.26, sway=0.035, **LEAF)
+SMALL = dict(look=0, fine=280, deep=0.40, vary=0.22, glow=0.012)
+LUMPY = dict(look=0, fine=230, deep=0.22, vary=0.18, glow=0.008)
+BRAIN = dict(look=1, fine=38, deep=0.6, vary=0.2, glow=0.0)
+SPONGE = dict(look=2, fine=90, deep=0.55, vary=0.2, glow=0.0)
+FLESH = dict(look=3, fine=60, deep=0.25, vary=0.2, glow=0.01)
+# Skeletons of corals that died, under short algae and dust. A third to a half of a healthy reef is dead or bare.
+DEAD = dict(look=2, fine=170, deep=0.60, vary=0.12, glow=0.0)
+SOFT = dict(look=3, fine=60, deep=0.25, vary=0.2, glow=0.03, sway=0.035, **LEAF)
 
-# mesh: how far from others in meters, sizes, share, where it likes to be (0 the foot, 1 the top), how wide that is, and materials
+# mesh: how far from others in meters, sizes, share, where it likes to be (0 the foot, 1 the top), how wide that is, how wide and how
+# dense its stands are, and materials. Stands are in meters. Most kinds of coral grow in groups (Edwards et al. 2017), staghorn and
+# tables in the largest ones, and single domes nearly anywhere.
 PLANTS = {
-    "staghorn_1": (0.55, (0.8, 1.6), 1.5, 0.75, 0.5, [("gold", SMALL), ("sky", SMALL), ("cream", SMALL), ("rose", SMALL)]),
-    "staghorn_2": (0.55, (0.8, 1.5), 1.5, 0.70, 0.5, [("lime", SMALL), ("cream", SMALL), ("sky", SMALL), ("olive", SMALL)]),
-    "staghorn_3": (0.30, (0.7, 1.4), 1.6, 0.55, 0.6, [("ember", SMALL), ("rose", SMALL), ("violet", SMALL), ("gold", SMALL)]),
-    "elkhorn": (0.60, (0.7, 1.2), 0.5, 0.95, 0.3, [("ember", SMALL), ("gold", SMALL)]),
-    "table_1": (0.80, (0.6, 1.3), 1.6, 0.85, 0.35, [("olive", SMALL), ("violet", SMALL), ("teal", SMALL), ("gold", SMALL)]),
-    "table_2": (1.20, (0.7, 1.15), 0.8, 0.90, 0.3, [("olive", SMALL), ("cream", SMALL)]),
-    "cauliflower_1": (0.24, (0.7, 1.5), 1.8, 0.6, 0.6, [("rose", SMALL), ("cream", SMALL), ("lime", SMALL), ("violet", SMALL)]),
-    "cauliflower_2": (0.36, (0.7, 1.3), 1.3, 0.6, 0.6, [("rose", SMALL), ("ember", SMALL), ("teal", SMALL)]),
-    "fingers": (0.32, (0.6, 1.3), 1.0, 0.45, 0.5, [("violet", SMALL), ("gold", SMALL)]),
-    "brain_1": (0.55, (0.6, 1.4), 0.35, 0.3, 0.4, [("lime", BRAIN), ("ember", BRAIN), ("teal", BRAIN)]),
-    "brain_2": (0.30, (0.7, 1.5), 0.5, 0.35, 0.5, [("lime", BRAIN), ("rose", BRAIN), ("violet", BRAIN)]),
-    "lobes": (0.62, (0.6, 1.2), 0.28, 0.3, 0.4, [("gold", LUMPY), ("rose", LUMPY)]),
-    "crust": (0.45, (0.7, 1.4), 0.8, 0.5, 0.9, [("rose", LUMPY), ("ember", LUMPY), ("teal", LUMPY), ("violet", LUMPY)]),
-    "cabbage_1": (0.52, (0.7, 1.5), 1.1, 0.5, 0.5, [("lime", SMALL), ("rose", SMALL), ("gold", SMALL)]),
-    "cabbage_2": (0.33, (0.7, 1.4), 1.1, 0.5, 0.6, [("violet", SMALL), ("teal", SMALL), ("ember", SMALL)]),
-    "fan_1": (0.45, (0.8, 1.9), 1.5, 0.35, 0.4, [("rose", dict(SOFT, sway=0.07)), ("ember", dict(SOFT, sway=0.07)), ("violet", dict(SOFT, sway=0.07))]),
-    "fan_2": (0.32, (0.8, 1.8), 1.5, 0.4, 0.5, [("ember", dict(SOFT, sway=0.05)), ("violet", dict(SOFT, sway=0.05)), ("gold", dict(SOFT, sway=0.05))]),
-    "tubes_1": (0.32, (0.7, 1.4), 0.8, 0.4, 0.5, [("gold", SPONGE), ("violet", SPONGE), ("rose", SPONGE)]),
-    "tubes_2": (0.22, (0.7, 1.5), 1.0, 0.4, 0.6, [("sky", SPONGE), ("ember", SPONGE), ("lime", SPONGE)]),
-    "barrel": (0.62, (0.6, 1.4), 0.35, 0.3, 0.35, [("rose", SPONGE), ("ember", SPONGE)]),
-    "puffs_1": (0.30, (0.9, 2.5), 5.0, 0.45, 0.5, [("magenta", SOFT), ("scarlet", SOFT), ("peach", SOFT)]),
-    "puffs_2": (0.21, (0.8, 2.2), 5.0, 0.45, 0.6, [("magenta", SOFT), ("scarlet", SOFT), ("peach", SOFT), ("lilac", SOFT)]),
-    "whips": (0.30, (0.7, 1.4), 0.6, 0.3, 0.4, [("ember", dict(SOFT, sway=0.16)), ("lime", dict(SOFT, sway=0.16))]),
-    "leather": (0.32, (0.7, 1.5), 0.8, 0.5, 0.5, [("cream", dict(SOFT, sway=0.012)), ("lime", dict(SOFT, sway=0.012))]),
-    "bubbles": (0.18, (0.7, 1.3), 0.5, 0.35, 0.5, [("pearl", dict(look=4, fine=20, deep=0.1, vary=0.3, glow=0.12))]),
+    "staghorn_1": (0.50, (0.7, 1.6), 3.2, 0.72, 0.40, 7.0, 6.5, [("brown", SMALL), ("tan", SMALL), ("straw", SMALL), ("brown", SMALL), ("sky", SMALL), ("dead", DEAD)]),
+    "staghorn_2": (0.50, (0.7, 1.5), 2.8, 0.55, 0.45, 6.0, 6.5, [("tan", SMALL), ("olive", SMALL), ("mauve", SMALL)]),
+    "staghorn_3": (0.28, (0.6, 1.5), 1.8, 0.65, 0.55, 3.5, 5.0, [("brown", SMALL), ("mauve", SMALL), ("straw", SMALL), ("olive", SMALL), ("dead", DEAD)]),
+    "elkhorn": (0.60, (0.6, 1.2), 0.5, 0.95, 0.25, 4.0, 5.0, [("brown", SMALL), ("tan", SMALL)]),
+    "table_1": (0.72, (0.4, 1.4), 3.2, 0.85, 0.38, 5.0, 5.0, [("brown", SMALL), ("mauve", SMALL), ("olive", SMALL), ("tan", SMALL), ("dead", DEAD)]),
+    "table_2": (1.10, (0.6, 1.3), 2.2, 0.80, 0.35, 6.0, 5.0, [("brown", SMALL), ("tan", SMALL), ("slate", SMALL)]),
+    "cauliflower_1": (0.22, (0.5, 1.5), 2.4, 0.75, 0.55, 2.5, 3.0, [("tan", SMALL), ("brown", SMALL), ("rose", SMALL), ("dead", DEAD)]),
+    "cauliflower_2": (0.34, (0.5, 1.3), 1.6, 0.70, 0.50, 3.0, 3.0, [("brown", SMALL), ("straw", SMALL), ("mauve", SMALL), ("dead", DEAD)]),
+    "fingers": (0.30, (0.5, 1.3), 3.2, 0.90, 0.40, 3.0, 4.0, [("tan", SMALL), ("brown", SMALL), ("mauve", SMALL), ("moss", SMALL), ("dead", DEAD)]),
+    "brain_1": (0.55, (0.4, 1.4), 0.5, 0.35, 0.50, 2.0, 1.5, [("olive", BRAIN), ("brown", BRAIN), ("moss", BRAIN)]),
+    "brain_2": (0.30, (0.5, 1.6), 0.9, 0.40, 0.60, 2.0, 1.5, [("brown", BRAIN), ("straw", BRAIN), ("moss", BRAIN)]),
+    "lobes": (0.62, (0.30, 1.35), 0.60, 0.20, 0.35, 5.0, 3.5, [("straw", LUMPY), ("mauve", LUMPY), ("brown", LUMPY)]),
+    "crust": (0.45, (0.3, 1.3), 3.8, 0.60, 0.90, 2.5, 2.5, [("brown", LUMPY), ("mauve", LUMPY), ("moss", LUMPY), ("tan", LUMPY), ("dead", DEAD)]),
+    "cabbage_1": (0.52, (0.35, 1.1), 0.45, 0.25, 0.35, 5.0, 4.0, [("brown", SMALL), ("olive", SMALL), ("straw", SMALL)]),
+    "cabbage_2": (0.33, (0.5, 1.2), 0.45, 0.30, 0.40, 3.5, 5.0, [("brown", SMALL), ("tan", SMALL)]),
+    "fan_1": (0.45, (0.6, 1.5), 0.08, 0.25, 0.30, 4.0, 4.0, [("brown", dict(SOFT, sway=0.07)), ("rose", dict(SOFT, sway=0.07))]),
+    "fan_2": (0.32, (0.8, 1.8), 0.18, 0.30, 0.35, 4.0, 4.0, [("straw", dict(SOFT, sway=0.05)), ("plum", dict(SOFT, sway=0.05))]),
+    "tubes_1": (0.32, (0.6, 1.2), 0.05, 0.30, 0.40, 2.0, 3.0, [("slate", SPONGE), ("plum", SPONGE)]),
+    "tubes_2": (0.22, (0.6, 1.2), 0.08, 0.30, 0.50, 2.0, 3.0, [("tan", SPONGE), ("slate", SPONGE)]),
+    "barrel": (0.62, (0.6, 1.3), 0.08, 0.20, 0.25, 4.0, 2.0, [("brown", SPONGE)]),
+    "puffs_1": (0.30, (0.6, 1.2), 0.015, 0.35, 0.40, 3.0, 4.5, [("rose", SOFT), ("plum", SOFT)]),
+    "puffs_2": (0.21, (0.6, 1.2), 0.025, 0.35, 0.50, 3.0, 4.5, [("bone", SOFT), ("rose", SOFT), ("plum", SOFT)]),
+    "whips": (0.30, (0.7, 1.4), 0.06, 0.20, 0.30, 4.0, 4.0, [("tan", dict(SOFT, sway=0.16))]),
+    "leather": (0.32, (0.4, 1.2), 0.30, 0.45, 0.45, 4.5, 4.5, [("straw", FLESH), ("tan", FLESH), ("moss", FLESH)]),
+    "bubbles": (0.18, (0.7, 1.2), 0.08, 0.20, 0.30, 2.0, 2.0, [("pearl", dict(look=4, fine=20, deep=0.1, vary=0.15, glow=0.02))]),
 }
-PAINTS |= {"magenta": ((0.62, 0.02, 0.26), (1.0, 0.16, 0.50), {}), "scarlet": ((0.66, 0.03, 0.03), (1.0, 0.18, 0.08), {}), "peach": ((0.75, 0.26, 0.10), (1.0, 0.52, 0.25), {}),
-           "lilac": ((0.38, 0.12, 0.55), (0.82, 0.45, 1.0), {}), "pearl": ((0.42, 0.52, 0.45), (0.85, 1.0, 0.92), {})}
+PAINTS |= {"pearl": ((0.34, 0.38, 0.31), (0.66, 0.72, 0.62))}
+
+
+# How the diver looks at them: how far from it, how high above it, and at which height
+SIGHTS = {"anemone": (1.05, 0.62, 0.30), "clam": (1.0, 0.75, 0.22), "eels": (2.1, 0.75, 0.25), "octopus": (1.1, 0.65, 0.10), "moray": (1.1, 0.35, 0.12), "urchin": (1.0, 0.7, 0.1)}
 
 
 class Land:
     """The ground again, to ask for its height anywhere."""
-    def __init__(self):
+    def __init__(self, deep):
         x, z = grid()
-        self.y, self.grass = ground(x, z)
+        self.y, self.grass, self.rock = ground(x, z, deep)
         self.step = SIZE / (len(x) - 1)
 
     def at(self, x, z, field=None):
@@ -89,6 +100,9 @@ class Land:
         i, j = min(int(u), len(field) - 2), min(int(v), len(field) - 2)
         s, t = u - i, v - j
         return float((field[j, i] * (1 - s) + field[j, i + 1] * s) * (1 - t) + (field[j + 1, i] * (1 - s) + field[j + 1, i + 1] * s) * t)
+
+    def rocky(self, x, z):
+        return self.rock[((z + SIZE / 2) / self.step + 0.5).astype(int), ((x + SIZE / 2) / self.step + 0.5).astype(int)]
 
     def many(self, x, z):
         """Height, steepness, and the direction down, of many places at once."""
@@ -105,7 +119,46 @@ class Land:
         return math.hypot(dx, dz), math.degrees(math.atan2(dx, dz))
 
 
-land = Land()
+# What is around the ring is planned without the deep part, so that it stays the same whatever changes down there
+land, whole = Land(False), Land(True)
+
+
+def is_cut(x, z):
+    """Whether the ground that something was planned for is gone, because the slope to the deep part begins there."""
+    return abs(land.at(x, z) - whole.at(x, z)) > 0.03
+
+
+class Taken:
+    """Where nothing fits anymore, in cubes of 0.15 m. Most places are taken, and this is a quick way to find out."""
+    CUBE = 0.15
+
+    def __init__(self):
+        self.blocks = {}  # of 32 cubes along each side
+
+    def cube(self, x, y, z):
+        return math.floor((x + 47) / self.CUBE), math.floor((y + 14) / self.CUBE), math.floor((z + 47) / self.CUBE)
+
+    def __getitem__(self, cube):
+        x, y, z = cube
+        block = self.blocks.get((x >> 5, y >> 5, z >> 5))
+        return block is not None and block[x & 31, y & 31, z & 31]
+
+    def add(self, cubes):
+        for key in np.unique(cubes >> 5, axis=0):
+            block = self.blocks.setdefault(tuple(key.tolist()), np.zeros((32, 32, 32), bool))
+            inside = cubes[((cubes >> 5) == key).all(1)] & 31
+            block[inside[:, 0], inside[:, 1], inside[:, 2]] = True
+
+    def ball(self, cube, r):
+        n = int(r / self.CUBE) + 1
+        q = np.mgrid[-n:n + 1, -n:n + 1, -n:n + 1].reshape(3, -1).T
+        self.add(q[(q ** 2).sum(1) * self.CUBE ** 2 < r * r] + cube)
+
+    def column(self, x, z, r, low, high):
+        """From one height up to another, without the last cube."""
+        a, b = self.cube(x - r, low, z - r), self.cube(x + r, high, z + r)
+        q = np.mgrid[a[0]:b[0] + 1, a[1]:b[1], a[2]:b[2] + 1].reshape(3, -1).T
+        self.add(q[np.hypot((q[:, 0] + 0.5) * self.CUBE - 47 - x, (q[:, 2] + 0.5) * self.CUBE - 47 - z) < r])
 
 
 def rocks():
@@ -129,13 +182,19 @@ def rocks():
             continue
         placed.setdefault(name, []).append([x, land.at(x, z) + 0.25 * size, z, rng.uniform(0, 360), size])
     stone = write("materials/stone.material.json", {"base_color": [1, 1, 1], "roughness": 0.9, "shader": "shaders/ground.glsl", "parameters": {"sand_level": -90}})
+    return put_rocks(placed, stone)
+
+
+def put_rocks(placed, stone, part=""):
+    """Returns places on them, with which way is up there."""
     out = []
     for name, all_ in placed.items():
-        write(f"meshes/{name}.copies.json", {"copies": [[round(v, 3) for v in q] for q in all_]})
-        entities[name] = {"mesh": {"source": f"meshes/{name}.glb", "material": stone, "copies": f"meshes/{name}.copies.json"}, "collider": {"shape": "mesh"}}
+        stays = [q for q in all_ if part or name == "arch" or not is_cut(q[0], q[2])]
+        copies = write(f"meshes/{part}{name}.copies.json", {"copies": [[round(v, 3) for v in q] for q in stays]})
+        entities[f"{part}{name}"] = {"mesh": {"source": f"meshes/{name}.glb", "material": stone, "copies": copies}, "collider": {"shape": "mesh"}}
         head, values = read_glb(ROOT / f"meshes/{name}.glb")
-        part = head["meshes"][0]["primitives"][0]
-        corners = values(part["attributes"]["POSITION"])[values(part["indices"]).ravel()].reshape(-1, 3, 3).astype(float)
+        part_ = head["meshes"][0]["primitives"][0]
+        corners = values(part_["attributes"]["POSITION"])[values(part_["indices"]).ravel()].reshape(-1, 3, 3).astype(float)
         normal = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
         area = np.linalg.norm(normal, axis=1)
         normal /= np.maximum(area, 1e-12)[:, None]
@@ -151,7 +210,7 @@ def rocks():
 def plant():
     """Tries places at random. Each kind grows in groups of its own, and near the diver there is hardly a gap."""
     names = list(PLANTS)
-    cells, places = {}, {}
+    places = {}
     # Places first on rocks, then anywhere on the ground, and then mostly on the slopes beside the route
     spots = rocks()
     dice = np.random.default_rng(5)
@@ -159,7 +218,7 @@ def plant():
     close = from_route(x, z)[0] < 9
     x, z = np.concatenate([x[:120000], x[120000:][close[120000:]]]), np.concatenate([z[:120000], z[120000:][close[120000:]]])
     # Walls are small when seen from above, so they need many more
-    more_x, more_z = dice.uniform(-34, 34, 700000), dice.uniform(-34, 34, 700000)
+    more_x, more_z = dice.uniform(-34, 34, 1100000), dice.uniform(-34, 34, 1100000)
     wall = land.many(more_x, more_z)[1] > 1.0
     x, z = np.concatenate([x, more_x[wall]]), np.concatenate([z, more_z[wall]])
     y, steep, down = land.many(x, z)
@@ -170,31 +229,49 @@ def plant():
     on_ground = land.many(rock[:, 0], rock[:, 2])[0]
     xs, ys, zs = np.concatenate([rock[:, 0], x]), np.concatenate([np.where(rock[:, 1] < on_ground + 0.1, -99, rock[:, 1]), y]), np.concatenate([rock[:, 2], z])
     gaps, _ = from_route(xs, zs)
-    groups = np.stack([noise(xs * 0.30 + 7.7 * i, zs * 0.30 - 3.1 * i, 100 + i) for i in range(len(names))], 1)
+    groups = np.stack([noise(xs / PLANTS[n][5] + 7.7 * i, zs / PLANTS[n][5] - 3.1 * i, 100 + i) * PLANTS[n][6] for i, n in enumerate(names)], 1)
     shades = np.stack([noise(xs * 0.22 - 5.3 * i, zs * 0.22 + 2.9 * i, 200 + i) for i in range(len(names))], 1)
     base, liked, tight = (np.array([PLANTS[n][i] for n in names]) for i in (2, 3, 4))
-    hangs, walls = np.array([n in HANG for n in names]), np.array([n in WALL for n in names])
-    # Where nothing fits anymore, in cubes of 0.15 m. Most places are taken, and this is a quick way to find out
-    CUBE = 0.15
-    taken = np.zeros((634, 634, 100), bool)
+    taken = Taken()
     keep = [(x, z, 0.52 * size) for x, z, size in anemone_places()] + [(x, z, size * {"clam": 0.42, "eels": 0.7, "octopus": 0.32, "moray": 0.20}.get(kind, 0)) for kind, _, x, z, size in bottom_places()]
-    across, along_ = np.mgrid[0:634, 0:634] * CUBE - 47 + CUBE / 2
-    for x, z, r in keep:
-        top = int((land.at(x, z) + 14 + 0.25 + 0.9 * r) / CUBE)  # what grows higher on the wall may hang over it
-        taken[np.hypot(across - x, along_ - z) < r, :top] = True
-    for k in np.nonzero((ys > -14) & (ys - SAND > 0.45) & (gaps < 24) & (dice.random(len(xs)) > (gaps - 11) / 13))[0]:
-        x, y, z, steep, down = xs[k], ys[k], zs[k], steeps[k], downs[k]
-        cube = int((x + 47) / CUBE), int((z + 47) / CUBE), min(int((y + 14) / CUBE), 99)
+    for x, z, r in keep:  # what grows higher on the wall may hang over it
+        if r:
+            taken.column(x, z, r, -14, land.at(x, z) + 0.25 + 0.9 * r)
+    # Where the diver stops to look at something, nothing may grow into the view
+    looks = [("anemone", x, z) for x, z, _ in anemone_places()] + [(kind, x, z) for kind, _, x, z, _ in bottom_places() if kind in SIGHTS]
+    for kind, x, z in looks:
+        far, above, _ = SIGHTS[kind]
+        a = math.atan2(z, x)
+        rx, rz = (float(q) for q in route(a))
+        gap = max(math.hypot(rx - x, rz - z), 0.01)
+        for share, wide in ((1.0, 0.95), (0.55, 0.6)):
+            at_x, at_z, at_y = x + (rx - x) / gap * far * share, z + (rz - z) / gap * far * share, land.at(x, z) + above * share + 0.1
+            taken.column(at_x, at_z, wide, max(at_y - wide, -14), at_y + wide)
+    up = np.minimum((ys - SAND) / 5.5, 1.0)
+    likes = base * np.exp(-((up[:, None] - liked) / tight) ** 2 + groups)
+    likes[gaps < 4] *= ~np.array([n.startswith(("fan", "whips")) for n in names])  # nets and whips would block the view of the diver
+    order = np.nonzero((ys > -14) & (ys - SAND > 0.45) & (gaps < 24) & (dice.random(len(xs)) > (gaps - 11) / 13))[0]
+    grow(order, np.stack([xs, ys, zs], 1), steeps, downs, ups, likes, shades, taken, places)
+    for key, all_ in places.items():
+        places[key] = [q for q in all_ if not is_cut(q[0], q[2])]
+    write_plants(places)
+
+
+def grow(order, spots, steeps, downs, ups, likes, shades, taken, places, larger=1.0):
+    """Puts one coral after the other where there is still room for it. Likes say how much each kind wants each place."""
+    names, cells = list(PLANTS), {}
+    hangs, walls = np.array([n in HANG for n in names]), np.array([n in WALL for n in names])
+    for k in order:
+        x, y, z = (float(q) for q in spots[k])
+        steep, down = steeps[k], downs[k]
+        cube = taken.cube(x, y, z)
         if taken[cube]:
             continue
-        above = y - SAND
         end = "" if steep < 0.55 else "_wall"
         if ups[k] < -0.15:
             end = "_hang"
-        up = min(above / 5.5, 1.0)
-        likes = base * np.exp(-((up - liked) / tight) ** 2 + 3.4 * groups[k])
-        likes *= hangs if end == "_hang" else np.where(walls, 1, 0.15) if steep > 1.2 else 1
-        name = names[np.searchsorted(np.cumsum(likes), rng.random() * likes.sum())]
+        wish = likes[k] * (hangs if end == "_hang" else np.where(walls, 1, 0.15) if steep > 1.2 else 1)
+        name = names[min(np.searchsorted(np.cumsum(wish), rng.random() * wish.sum()), len(names) - 1)]
         i, j = int(x // 1.5), int(z // 1.5)
         # Arrays with room for more, one for each square of the ground: rows of x, z, y, and how wide
         near = [cells[key] for key in ((i + a, j + b) for a in range(-2, 3) for b in range(-2, 3)) if key in cells]
@@ -204,12 +281,12 @@ def plant():
             q = np.concatenate([grown[:n] for grown, n in near]) if len(near) > 1 else near[0][0][:near[0][1]]
             room = float((np.sqrt((x - q[:, 0]) ** 2 + (z - q[:, 1]) ** 2 + (y - q[:, 2]) ** 2) / 0.60 - q[:, 3]).min())
         wide, (low, high), *_, paints = PLANTS[name]
-        size = low + (high - low) * rng.random() ** 1.5
+        size = larger * (low + (high - low) * rng.random() ** 2.5)  # most colonies are small, and few get large
         if wide * size > room:
             size = room / wide
             if size < 0.45 * low:
                 if room < 0.08:
-                    taken[cube] = True
+                    taken.add(np.array([cube]))
                 continue
         r = wide * size
         grown, n = cells.get((i, j), (np.empty((64, 4)), 0))
@@ -218,13 +295,7 @@ def plant():
         grown[n] = x, z, y, r
         cells[i, j] = grown, n + 1
         # Everything in here is too close, also for the smallest
-        most = 0.60 * (r + 0.07)
-        n = int(most / CUBE)
-        q = np.mgrid[-n:n + 1, -n:n + 1, -n:n + 1]
-        inside = (q ** 2).sum(0) * CUBE ** 2 < max(most - CUBE, 0) ** 2
-        for a, b, c in zip(*(q[i][inside] + cube[i] for i in range(3))):
-            if 0 <= c < 100 and 0 <= a < 634 and 0 <= b < 634:
-                taken[a, b, c] = True
+        taken.ball(cube, max(0.60 * (r + 0.07) - taken.CUBE, 0))
         shade = min(int((shades[k][names.index(name)] * 0.8 + 0.5) * len(paints)), len(paints) - 1) if rng.random() < 0.8 else rng.randrange(len(paints))
         if name not in (WALL if end == "_wall" else HANG if end else names):
             end = ""
@@ -232,29 +303,113 @@ def plant():
         y -= 0.02 if end else 0.02 + 0.35 * min(steep, 1.5) * min(r, 0.6)
         turn = down + rng.gauss(0, 14) if end else rng.uniform(0, 360)
         places.setdefault((name, max(shade, 0), end), []).append([round(float(x), 2), round(float(y), 3), round(float(z), 2), round(turn % 360), round(size, 2)])
+
+
+def write_plants(places, part=""):
     total = 0
     for (name, shade, end), all_ in sorted(places.items()):
-        paint, look = PLANTS[name][5][shade]
-        color, tip, _ = PAINTS[paint]
+        if not all_:
+            continue
+        paint, look = PLANTS[name][7][shade]
+        color, tip = PAINTS[paint]
         look = dict(look)
         soft = "sway" in look
         path = material(f"{name}_{paint}", color, tip, **look)
-        copies = write(f"meshes/{name}_{paint}{end}.copies.json", {"copies": all_})
-        entities[f"{name}_{paint}{end}"] = {"mesh": {"source": f"meshes/{name}{end}.glb", "material": path, "copies": copies, "casts_shadows": not soft or name.startswith(("puffs", "fan"))}}
+        copies = write(f"meshes/{part}{name}_{paint}{end}.copies.json", {"copies": all_})
+        # The sun is too weak down there for the shadows of what moves
+        entity = entities[f"{part}{name}_{paint}{end}"] = {"mesh": {"source": f"meshes/{name}{end}.glb", "material": path, "copies": copies, "casts_shadows": not soft or (not part and name.startswith(("puffs", "fan")))}}
+        if PLANTS[name][0] < 0.35 or name == "crust":  # too small to be seen through this much water
+            entity["mesh"]["max_distance"] = 26
         total += len(all_)
-    print(f"{total} corals of {len(places)} kinds")
+    print(f"{total} corals of {len(places)} kinds {'in the deep part' if part else 'around the ring'}")
+
+
+# How each kind lives on the slope: its share, the depth it likes best, and how far from that it still grows, in meters. Branches need
+# light, plates catch what is left of it, and below 25 m most is what lives from the current: fans, whips, sponges, and soft corals.
+SLOPE = {"staghorn_1": (2.4, 9, 7), "staghorn_2": (2.4, 10, 8), "staghorn_3": (1.8, 12, 8), "elkhorn": (0.2, 5, 4), "table_1": (2.6, 12, 8), "table_2": (2.0, 15, 9), "cauliflower_1": (1.8, 10, 8), "cauliflower_2": (1.4, 12, 9),
+         "fingers": (1.6, 9, 7), "brain_1": (0.6, 15, 9), "brain_2": (0.9, 16, 10), "lobes": (0.9, 17, 9), "crust": (3.2, 22, 16), "cabbage_1": (2.4, 24, 8), "cabbage_2": (2.2, 26, 10), "fan_1": (0.9, 31, 10), "fan_2": (1.5, 29, 12),
+         "tubes_1": (0.45, 31, 12), "tubes_2": (0.6, 28, 13), "barrel": (0.5, 31, 11), "puffs_1": (0.8, 33, 10), "puffs_2": (1.1, 30, 11), "whips": (1.3, 34, 11), "leather": (0.7, 18, 8), "bubbles": (0.3, 24, 9)}
+
+
+def out_there(count, dice, closest=0.0):
+    """Random places on the slope to the deep part, which the diver can reach."""
+    x, z = dice.uniform(-108, 108, count), dice.uniform(-108, 108, count)
+    out, share = ocean(x, z)
+    good = (out > closest) & (share > 0.4) & (np.hypot(x, z) < 106)
+    return x[good], z[good]
+
+
+def plant_deep():
+    """The slope. There is less with every meter, and more on what is steep or sticks out than on the sand of the terraces."""
+    dice = np.random.default_rng(15)
+    places, names = {}, list(PLANTS)
+    x, z = out_there(1700000, dice, -2.0)
+    more_x, more_z = out_there(3000000, dice, -2.0)  # for walls, which are small when seen from above
+    wall = whole.many(more_x, more_z)[1] > 0.9
+    x, z = np.concatenate([x, more_x[wall]]), np.concatenate([z, more_z[wall]])
+    y, steep, down = whole.many(x, z)
+    good = np.array([True] * len(x)) & (np.abs(y - land.many(x, z)[0]) > 0.03)
+    x, y, z, steep, down = (q[good] for q in (x, y, z, steep, down))
+    # Seen from above, walls are small, so they keep more of the places. Sand has only a few, in patches
+    depth, patch = -y, noise(x * 0.16, z * 0.16, 300)
+    cover = np.interp(depth, (8, 14, 24, 36, 48), (0.95, 0.85, 0.60, 0.42, 0.20))
+    chance = cover * np.where(whole.rocky(x, z) > 0.5, 0.40 + 0.35 * np.minimum(steep, 2), 0.012 + 0.10 * np.clip(patch - 0.25, 0, 1))
+    good = dice.random(len(x)) < chance
+    x, y, z, steep, down, depth = (q[good] for q in (x, y, z, steep, down, depth))
+    rock = np.array(rocks_deep())  # first, or the ground around them would take all of the room
+    rock = rock[(rock[:, 1] > whole.many(rock[:, 0], rock[:, 2])[0] + 0.1) & (dice.random(len(rock)) < 0.8)]
+    x, y, z = (np.concatenate([rock[:, i], q]) for i, q in enumerate((x, y, z)))
+    steep = np.concatenate([np.hypot(rock[:, 3], rock[:, 5]) / np.maximum(rock[:, 4], 0.05), steep])
+    down, ups = np.concatenate([np.degrees(np.arctan2(rock[:, 3], rock[:, 5])), down]), np.concatenate([rock[:, 4], np.ones(len(depth))])
+    depth = -y
+    groups = np.stack([noise(x / PLANTS[n][5] + 7.7 * i, z / PLANTS[n][5] - 3.1 * i, 400 + i) * PLANTS[n][6] for i, n in enumerate(names)], 1)
+    shades = np.stack([noise(x * 0.22 - 5.3 * i, z * 0.22 + 2.9 * i, 500 + i) for i in range(len(names))], 1)
+    share, best, wide = (np.array([SLOPE[n][i] for n in names]) for i in range(3))
+    likes = share * np.exp(-((depth[:, None] - best) / wide) ** 2 + groups)
+    grow(np.arange(len(x)), np.stack([x, y, z], 1), steep, down, ups, likes, shades, Taken(), places, 1.25)
+    write_plants(places, "deep_")
+
+
+def rocks_deep():
+    """Blocks that broke off and lie at the foot of the cliffs, and arches that cross the canyon."""
+    dice = np.random.default_rng(16)
+    x, z = out_there(40000, dice, 3.0)
+    y, steep, _ = whole.many(x, z)
+    placed = {}
+    # The foot of a cliff: flat here, and high on one side within a few meters
+    high = np.max([whole.many(np.clip(x + 4 * math.cos(a), -118, 118), np.clip(z + 4 * math.sin(a), -118, 118))[0] for a in np.arange(8) * math.pi / 4], 0) - y
+    for k in np.nonzero((steep < 0.5) & (high > 2.6))[0]:
+        size = float(dice.uniform(0.8, 2.6))
+        if sum(map(len, placed.values())) >= 90 or any(math.hypot(x[k] - q[0], z[k] - q[2]) < 1.7 * (size + q[4]) for all_ in placed.values() for q in all_):
+            continue
+        placed.setdefault(f"rock_{1 + int(dice.random() < 0.6)}", []).append([float(x[k]), float(y[k]) + 0.2 * size, float(z[k]), float(dice.uniform(0, 360)), size])
+    for far in (47.0, 66.0):  # where the canyon is lowest at this distance from the middle
+        turn = np.linspace(4.0, 4.7, 200)
+        a = float(turn[np.argmin(whole.many(far * np.cos(turn), far * np.sin(turn))[0])])
+        px, pz = far * math.cos(a), far * math.sin(a)
+        placed.setdefault("arch", []).append([px, whole.at(px, pz) + 0.1, pz, 90 - math.degrees(a), 2.0])
+    return put_rocks(placed, "materials/stone.material.json", "deep_")
+
+
+def rubble_deep():
+    dice = np.random.default_rng(18)
+    x, z = out_there(160000, dice)
+    y, steep, _ = whole.many(x, z)
+    good = (steep < 0.45) & (np.abs(y - land.many(x, z)[0]) > 0.03) & (dice.random(len(x)) < 0.30 * (noise(x * 0.35, z * 0.35, 310) * 0.5 + 0.5) ** 2)
+    rows = [[round(float(v), 2) for v in q] for q in np.stack([x, y, z, dice.uniform(0, 360, len(x)), dice.uniform(0.7, 2.2, len(x))], 1)[good]]
+    entities["deep_rubble"] = {"mesh": {"source": "meshes/rubble_1.glb", "material": "materials/rubble_1.material.json", "copies": write("meshes/deep_rubble.copies.json", {"copies": rows}), "casts_shadows": False, "max_distance": 22}}
 
 
 def rubble():
     """Bits of coral and shell on the sand, most of them at the foot of the reef."""
     dice = np.random.default_rng(8)
-    x, z = dice.uniform(-34, 34, 60000), dice.uniform(-34, 34, 60000)
+    x, z = dice.uniform(-34, 34, 110000), dice.uniform(-34, 34, 110000)
     y, steep, _ = land.many(x, z)
     gap = from_route(x, z)[0]
     drift = noise(x * 0.7, z * 0.7, 61) + 0.5
-    good = (y < SAND + 0.75) & (steep < 0.5) & (gap < 9) & (dice.random(len(x)) < 0.10 + 0.75 * np.clip((y - SAND) / 0.5, 0, 1) * drift ** 2 + 0.25 * drift ** 4)
+    good = (np.abs(y - whole.many(x, z)[0]) < 0.03) & (y < SAND + 0.75) & (steep < 0.5) & (gap < 9) & (dice.random(len(x)) < 0.06 + 0.95 * np.clip((y - SAND) / 0.5, 0, 1) * drift ** 2 + 0.25 * drift ** 4)
     places = np.stack([x, y - 0.002, z, dice.uniform(0, 360, len(x)), dice.uniform(0.6, 1.6, len(x))], 1)[good]
-    for i, paint in enumerate(("cream", "pearl")):
+    for i, paint in enumerate(("bone", "pearl")):
         rows = [[round(float(v), 3) for v in row] for row in places[i::2]]
         entities[f"rubble_{i + 1}"] = {"mesh": {"source": f"meshes/rubble_{i + 1}.glb", "material": material(f"rubble_{i + 1}", (0.50, 0.42, 0.34) if i else (0.62, 0.56, 0.46), (0.85, 0.70, 0.62), fine=130, deep=0.5, vary=0.35, glow=0.0),
                                                 "copies": write(f"meshes/rubble_{i + 1}.copies.json", {"copies": rows}), "casts_shadows": False}}
@@ -263,13 +418,13 @@ def rubble():
 
 def water():
     write("meshes/floor.terrain.json", {"heights": "images/heights.png", "size": [SIZE, DEEP, SIZE]})
-    plain = [write(f"materials/{n}.material.json", {"base_color": [1, 1, 1], "roughness": 0.9}) for n in ("floor_bare", "floor_meadow")]
+    plain = [write(f"materials/{n}.material.json", {"base_color": [1, 1, 0] if n == "floor_rock" else [1, 1, 1], "roughness": 0.9}) for n in ("floor_bare", "floor_meadow", "floor_rock")]
     write("materials/floor.material.json", {"base_color": [1, 1, 1], "roughness": 0.9, "layers": plain, "layer_weights": "images/weights.png", "shader": "shaders/ground.glsl"})
     entities["floor"] = {"transform": {"position": [0, -DEEP, 0]}, "mesh": {"source": "meshes/floor.terrain.json", "material": "materials/floor.material.json"}, "collider": {"shape": "mesh"}}
     entities["seagrass"] = {"parent": "floor", "grass": {"layer": 2, "density": 260, "distance": 32, "height": 0.42, "width": 0.012, "bend": 0.7, "clumping": 0.7, "clump_size": 0.8, "color": [0.012, 0.05, 0.012],
                                                          "tip_color": [0.10, 0.30, 0.05], "dry": 0.12, "dry_color": [0.20, 0.17, 0.05], "wind": 2.2}}
-    entities["sea"] = {"water": {"width": 400, "length": 400, "wind": 5, "waves": 1.3, "color": [0.005, 0.105, 0.26], "clarity": 42}}
-    entities["sky"] = {"atmosphere": {"time": 11.2, "latitude": 12, "day": 100, "clouds": 0.12, "haze": 0.6, "shadow_distance": 45}, "environment": {"color": [0.72, 0.93, 1.0], "intensity": 1.0, "occlusion_radius": 0.8}}
+    entities["sea"] = {"water": {"width": 400, "length": 400, "wind": 6, "waves": 1.3, "color": [0.014, 0.122, 0.222], "clarity": 32}}
+    entities["sky"] = {"atmosphere": {"time": 11.2, "latitude": 12, "day": 100, "clouds": 0, "haze": 0.6, "shadow_distance": 45}, "environment": {"color": [0.72, 0.93, 1.0], "intensity": 1.0, "occlusion_radius": 0.8}}
 
 
 # mesh, number in paint.part, and length in meters
@@ -385,8 +540,6 @@ def fish():
         for i in range(count):
             x, z = beside(first + 6.28318 * (i + rng.uniform(-0.3, 0.3)) / count, rng.choice((-1, 1)) * rng.uniform(1.5, 4.2))
             swimmer(species, x, z, rng.uniform(0.5, 1.6), **more)
-    lines = ",\n".join(f"    {n} = {{{', '.join(f'{k} = {v}' for k, v in q.items())}}}" for n, q in swimmers.items())
-    (ROOT / "scripts/fish.lua").write_text("-- Written by tools/make_scene.py: how large each fish is, and how it lives. scripts/swimmer.lua reads this.\nshared.swimmers = {\n" + lines + "}\n")
     entities["fish"] = {"script": {"source": "scripts/fish.lua"}}
     print(f"{sum(len(json.loads((ROOT / e['mesh']['copies']).read_text())['copies']) for n, e in entities.items() if n.startswith('shoal_'))} fish in {shoals} shoals, and {len(swimmers)} by themselves")
 
@@ -413,7 +566,7 @@ CREATURES = {
     "clam": (4, [((0.02, 0.10, 0.60), (0.10, 0.85, 0.90)), ((0.25, 0.05, 0.50), (0.30, 0.75, 1.0)), ((0.05, 0.30, 0.10), (0.85, 0.85, 0.15)), ((0.45, 0.18, 0.03), (0.15, 0.80, 0.70))]),
     "turtle": (5, [((0.3, 0.2, 0.1), (0.8, 0.7, 0.5))]), "manta": (6, [((0.02, 0.02, 0.03), (0.8, 0.8, 0.8))]),
     "stingray": (7, [((0.36, 0.26, 0.10), (0.05, 0.35, 1.0))]), "shark": (8, [((0.3, 0.3, 0.3), (0.8, 0.8, 0.8))]),
-    "jellyfish": (9, [((0.55, 0.45, 0.95), (0.95, 0.65, 1.0)), ((0.95, 0.55, 0.35), (1.0, 0.85, 0.65)), ((0.35, 0.75, 1.0), (0.85, 0.95, 1.0))]),
+    "jellyfish": (9, [((0.62, 0.70, 0.78), (0.80, 0.84, 0.90))]),
     "moray": (10, [((0.30, 0.20, 0.03), (0.85, 0.72, 0.25)), ((0.06, 0.04, 0.03), (0.88, 0.85, 0.75))]), "octopus": (11, [((0.45, 0.12, 0.05), (0.85, 0.62, 0.42))]),
     "eels": (12, [((0.8, 0.8, 0.6), (0.1, 0.1, 0.1))]), "cucumber": (13, [((0.28, 0.12, 0.05), (0.80, 0.45, 0.15)), ((0.05, 0.05, 0.06), (0.55, 0.10, 0.10))]),
     "slug": (14, [((0.03, 0.12, 0.75), (1.0, 0.85, 0.10)), ((0.85, 0.10, 0.45), (1.0, 0.95, 0.95)), ((0.95, 0.90, 0.80), (0.60, 0.05, 0.55))]),
@@ -452,40 +605,40 @@ def bottom_places():
             yield kind, a, x, z, dice.uniform(*sizes)
 
 
+def sit(kind, x, z, size, turn, a=0.0):
+    y = land.at(x, z)
+    slope_x, slope_z = (land.at(x + 0.1, z) - land.at(x - 0.1, z)) / 0.2, (land.at(x, z + 0.1) - land.at(x, z - 0.1)) / 0.2
+    t = math.radians(turn)
+    right, back = slope_x * math.cos(t) - slope_z * math.sin(t), slope_x * math.sin(t) + slope_z * math.cos(t)
+    lean = -math.degrees(math.atan(back)), math.degrees(math.atan(right))
+    script = {"clam": "anemone", "crab": "crab", "eels": "worms"}.get(kind)
+    if kind == "moray":  # out of the reef, toward the route
+        rx, rz = (float(q) for q in route(a))
+        turn, lean = math.degrees(math.atan2(-(rx - x), -(rz - z))), (4, 0)
+        y += 0.05  # its tail is inside of the rock
+    if kind in ("eels", "crab"):
+        lean = (0, 0)
+    creature(kind, (x, y + (0.05 if kind == "clam" else 0), z), size, turn, script=script, lean=lean, **({} if kind in ("clam", "octopus", "moray", "crab", "urchin") else {"casts_shadows": kind != "eels"}))
+
+
 def animals():
     """Everything that is not a fish. What lives on the ground sits on it, turned as it is."""
     for kind, a, x, z, size in bottom_places():
-        y = land.at(x, z)
-        turn = rng.uniform(0, 360)
-        slope_x, slope_z = (land.at(x + 0.1, z) - land.at(x - 0.1, z)) / 0.2, (land.at(x, z + 0.1) - land.at(x, z - 0.1)) / 0.2
-        t = math.radians(turn)
-        right, back = slope_x * math.cos(t) - slope_z * math.sin(t), slope_x * math.sin(t) + slope_z * math.cos(t)
-        lean = -math.degrees(math.atan(back)), math.degrees(math.atan(right))
-        script = {"clam": "anemone", "crab": "crab", "eels": "worms"}.get(kind)
-        if kind == "moray":  # out of the reef, toward the route
-            rx, rz = (float(q) for q in route(a))
-            turn, lean = math.degrees(math.atan2(-(rx - x), -(rz - z))), (4, 0)
-            y += 0.05  # its tail is inside of the rock
-        if kind in ("eels", "crab"):
-            lean = (0, 0)
-        creature(kind, (x, y + (0.05 if kind == "clam" else 0), z), size, turn, script=script, lean=lean, **({} if kind in ("clam", "octopus", "moray", "crab", "urchin") else {"casts_shadows": kind != "eels"}))
-    cruisers = {}
+        sit(kind, x, z, size, rng.uniform(0, 360), a)
     for kind, size, more in (("turtle", 1.0, dict(at=0.9, way=-1, speed=0.42, low=-6.6, high=-4.6, weave=0.9, beat=2.1, room=2.2, glides="true")), ("turtle", 0.8, dict(at=3.8, way=1, speed=0.62, low=-6.0, high=-3.6, weave=1.4, beat=2.6, room=2.0, glides="true")),
                              ("manta", 1.0, dict(at=2.3, way=-1, speed=0.95, low=-4.6, high=-3.0, weave=1.6, beat=1.5, room=3.6, over=1.6, bank=1.0, glides="true")),
                              ("shark", 1.0, dict(at=5.0, way=-1, speed=0.95, gap=1.5, low=-5.6, high=-3.6, weave=2.6, beat=3.4, room=3.2, over=1.2)), ("shark", 0.85, dict(at=1.6, way=1, speed=1.05, gap=-2.0, low=-5.4, high=-3.2, weave=2.6, beat=3.8, room=3.2, over=1.2)),
                              ("stingray", 1.3, dict(at=0.3, way=1, speed=0.45, low=-9.8, high=-9.3, weave=0.7, beat=7.0, over=0.14, room=1.2)), ("stingray", 1.6, dict(at=2.9, way=-1, speed=0.40, low=-9.8, high=-9.4, weave=0.8, beat=6.0, over=0.14, room=1.2)), ("stingray", 1.2, dict(at=4.7, way=1, speed=0.5, low=-9.8, high=-9.2, weave=0.6, beat=7.0, over=0.14, room=1.2))):
         x, z = beside(more["at"], 0)
         cruisers[creature(kind, (x, -6, z), size, script="cruiser")] = more
-    for i in range(14):
-        x, z = beside(rng.uniform(4.1, 5.6) if i < 8 else rng.uniform(0, 6.28), rng.uniform(-2.5, 3.5))
-        creature("jellyfish", (x, rng.uniform(-5.0, -2.6), z), rng.uniform(0.7, 1.5), look=i % 3, script="jellyfish", casts_shadows=False)
-    lines = ",\n".join(f"    {n} = {{{', '.join(f'{k} = {v}' for k, v in q.items())}}}" for n, q in cruisers.items())
-    (ROOT / "scripts/fish.lua").open("a").write("shared.cruisers = {\n" + lines + "}\n")
+    for i in range(4):
+        x, z = beside(rng.uniform(4.1, 5.6) if i < 2 else rng.uniform(0, 6.28), rng.uniform(-2.5, 3.5))
+        creature("jellyfish", (x, rng.uniform(-5.0, -2.6), z), rng.uniform(0.7, 1.5), look=0, script="jellyfish", casts_shadows=False)
 
 
 def anemones():
     """Large anemones with a family of clownfish each, and worms that hide. Both know how close the diver is."""
-    kinds = [("anemone_1", (0.30, 0.38, 0.10), (0.95, 0.35, 0.85)), ("anemone_1", (0.50, 0.30, 0.14), (0.55, 1.0, 0.55)), ("anemone_2", (0.45, 0.10, 0.40), (0.85, 0.75, 1.0)), ("anemone_1", (0.16, 0.34, 0.40), (0.50, 0.90, 1.0)), ("anemone_2", (0.60, 0.42, 0.20), (1.0, 0.92, 0.65))]
+    kinds = [("anemone_1", (0.32, 0.24, 0.12), (0.62, 0.50, 0.42)), ("anemone_1", (0.38, 0.27, 0.15), (0.60, 0.62, 0.42)), ("anemone_2", (0.36, 0.28, 0.20), (0.62, 0.50, 0.60)), ("anemone_1", (0.26, 0.25, 0.14), (0.58, 0.62, 0.52)), ("anemone_2", (0.44, 0.33, 0.18), (0.75, 0.68, 0.48))]
     paths = [write(f"materials/anemone_{i + 1}.material.json", {"base_color": [1, 1, 1], "roughness": 0.4, "shader": "shaders/anemone.glsl", "reach": 0.4, **LEAF,
                    "parameters": dict(red=c[0], green=c[1], blue=c[2], tip_red=t[0], tip_green=t[1], tip_blue=t[2])}) for i, (_, c, t) in enumerate(kinds)]
     for i, (x, z, size) in enumerate(anemone_places()):
@@ -501,8 +654,6 @@ def anemones():
                                    "mesh": {"source": "meshes/clown.glb", "material": "materials/clownfish.material.json", "parameters": {"size": long}}, "script": {"source": "scripts/clownfish.lua"}}
             guests[fish_name] = {"home": f'"{name}"', "size": long, "around": round(0.30 * size, 2), "above": round(0.30 * size, 2)}
     write("materials/clownfish.material.json", {"base_color": [1, 1, 1], "roughness": 0.35, "transparency": "cutout", "shader": "shaders/swimmer.glsl", "parameters": {"species": 0}, "reach": 0.1})
-    lines = ",\n".join(f"    {n} = {{{', '.join(f'{k} = {v}' for k, v in q.items())}}}" for n, q in guests.items())
-    (ROOT / "scripts/fish.lua").open("a").write("shared.guests = {\n" + lines + "}\n")
     worm = [write(f"materials/worms_{i + 1}.material.json", {"base_color": [1, 1, 1], "roughness": 0.5, "shader": "shaders/worm.glsl", "reach": 0.2, "double_sided": True, "parameters": dict(red=c[0], green=c[1], blue=c[2])})
             for i, c in enumerate(((0.95, 0.12, 0.05), (0.05, 0.25, 0.95), (1.0, 0.62, 0.05), (0.75, 0.10, 0.75), (0.95, 0.90, 0.85)))]
     for i in range(60):
@@ -512,7 +663,52 @@ def anemones():
                                       "mesh": {"source": f"meshes/{rng.choice(('worms', 'feathers'))}.glb", "material": worm[i % 5], "casts_shadows": False}, "script": {"source": "scripts/worms.lua"}}
 
 
-guests = {}
+guests, cruisers = {}, {}
+
+
+def animals_deep():
+    """What lives on the slope. Fewer kinds than above, and larger ones."""
+    global land
+    land = whole  # everything from here on is about the whole ground
+    dice = np.random.default_rng(17)
+    x, z = out_there(60000, dice, 4.0)
+    y, steep, _ = land.many(x, z)
+    inside = np.hypot(x, z) < 98
+    x, y, z, steep = (q[inside] for q in (x, y, z, steep))
+    used = []
+
+    def find(low, high, flat, apart=6.0):
+        """A place at this depth, on sand or at a wall, that is not close to the last ones."""
+        for k in dice.permutation(len(x)):
+            if low < -y[k] < high and (steep[k] < 0.2 if flat else 0.7 < steep[k] < 1.6) and all(math.hypot(x[k] - a, z[k] - b) > apart for a, b in used):
+                used.append((x[k], z[k]))
+                return float(x[k]), float(z[k])
+        raise SystemExit(f"no place between {low} and {high} m")
+
+    before = len(entities)
+    # Schools: how many, of which kind, how many fish, how high above the ground, width of the way, and the depth
+    for count, kind, many, above, wide, long, speed, depths, flat in ((7, "anthias", 130, 0.9, 1.6, 1.0, 0.32, (12, 24), False), (3, "chromis", 100, 0.9, 1.6, 1.0, 0.28, (11, 17), False), (4, "snapper", 65, 1.6, 4.0, 3.4, 0.32, (22, 36), True),
+                                                                      (3, "fusilier", 150, 4.5, 11.0, 9.0, 0.95, (18, 32), True), (3, "powder_tang", 20, 1.4, 3.5, 3.0, 0.35, (12, 20), False), (2, "sprat", 1500, 5.0, 3.0, 9.0, 0.75, (22, 32), True), (3, "sergeant", 26, 1.4, 3.0, 2.8, 0.35, (12, 20), False)):
+        for _ in range(count):
+            px, pz = find(*depths, flat)
+            top = max(land.at(px + q[0], pz + q[2]) for q in (way(b * 0.2, wide, wide, 0) for b in range(32)))
+            shoal(kind, many, (px, top + above, pz, wide * float(dice.uniform(0.8, 1.2)), wide * float(dice.uniform(0.8, 1.2))), 0.3 * wide ** 0.6, 0.6, long, speed * float(dice.choice((-1, 1))), 0.8 if long < 2 else 0.1, 0.4, 0.2)
+    for species, count, depths, flat, more in (("hind", 7, (14, 38), False, dict(pace=0.16, reach=2.5, still=0.7, high=0.8, shy=0.8)), ("emperor", 6, (13, 30), False, dict(pace=0.28)), ("lionfish", 6, (16, 36), False, dict(pace=0.10, reach=1.5, still=0.8, high=1.0, shy=0.4)),
+                                               ("triggerfish", 4, (14, 30), True, dict(pace=0.3, reach=4)), ("moorish_idol", 6, (12, 26), False, {}), ("butterfly", 6, (12, 28), False, {}), ("parrotfish", 3, (11, 18), False, dict(pace=0.42, reach=5))):
+        for _ in range(count):
+            swimmer(species, *find(*depths, flat, 3.0), float(dice.uniform(0.6, 1.6)), sizes=(1.1, 1.7) if species in ("hind", "triggerfish", "parrotfish") else (0.9, 1.25), **more)
+    for kind, count, depths, flat, sizes in (("eels", 4, (14, 34), True, (1.0, 1.3)), ("clam", 5, (11, 18), True, (1.3, 2.2)), ("starfish_1", 8, (12, 38), True, (1.0, 1.8)), ("starfish_2", 6, (12, 36), True, (1.0, 1.6)), ("urchin", 10, (12, 34), True, (0.9, 1.6)),
+                                             ("cucumber", 6, (13, 38), True, (1.1, 1.7)), ("octopus", 2, (13, 30), True, (1.1, 1.5))):
+        for _ in range(count):
+            px, pz = find(*depths, flat, 3.0)
+            sit(kind, px, pz, float(dice.uniform(*sizes)), float(dice.uniform(0, 360)))
+    # Closed ways of the large ones: the middle, how wide, and how deep
+    middle = (56 * math.cos(BLUE), 56 * math.sin(BLUE))
+    for kind, size, more in (("shark", 1.35, dict(at=0.5, way=1, speed=1.15, x=middle[0], z=middle[1], wide=26, low=-30, high=-19, weave=5, turns=3, beat=3.2, room=3.6, over=2.0)), ("shark", 1.1, dict(at=3.0, way=-1, speed=1.0, x=middle[0], z=middle[1], wide=17, low=-24, high=-14, weave=4, turns=2, beat=3.5, room=3.4, over=1.8)),
+                             ("shark", 1.5, dict(at=4.4, way=1, speed=1.25, x=1.25 * middle[0], z=1.25 * middle[1], wide=22, low=-38, high=-30, weave=4, turns=3, beat=3.0, room=3.6, over=2.0)), ("manta", 1.5, dict(at=1.2, way=-1, speed=1.0, x=middle[0], z=middle[1], wide=21, low=-17, high=-9, weave=4, turns=2, beat=1.4, room=4.0, over=3.0, bank=1.0, glides="true")),
+                             ("turtle", 1.1, dict(at=2.0, way=1, speed=0.5, x=0.8 * middle[0], z=0.8 * middle[1], wide=13, low=-15, high=-9, weave=2, turns=3, beat=2.2, room=2.2, over=1.4, glides="true")), ("stingray", 1.9, dict(at=5.5, way=-1, speed=0.42, x=middle[0], z=middle[1], wide=18, low=-45, high=-44, weave=3, turns=2, beat=6.0, over=0.16, room=1.2))):
+        cruisers[creature(kind, (more["x"] + more["wide"], -12, more["z"]), size, script="cruiser")] = {k: round(v, 2) if isinstance(v, float) else v for k, v in more.items()}
+    print(f"{len(entities) - before} entities live in the deep part")
 
 
 def plankton():
@@ -521,17 +717,18 @@ def plankton():
 
 def sights():
     """Where the tour dives down, one after another: how far away from it the diver stays, and how high above."""
-    kinds = {"anemone": (1.05, 0.62, 0.30), "clam": (1.0, 0.75, 0.22), "eels": (2.1, 0.75, 0.25), "octopus": (1.1, 0.65, 0.10), "moray": (1.1, 0.35, 0.12), "urchin": (1.0, 0.7, 0.1)}
     order = ("anemone", "clam", "anemone", "moray", "eels", "anemone", "octopus", "anemone", "clam", "anemone", "eels", "moray")
     found = []
     for i, kind in enumerate(order):
         middle = 0.30 + 6.28318 * i / len(order)
-        near = [(abs((math.atan2(e["transform"]["position"][2], e["transform"]["position"][0]) - middle + math.pi) % 6.28318 - math.pi), n, e["transform"]["position"]) for n, e in entities.items() if n.rsplit("_", 1)[0] == kind and n not in (q[0] for q in found)]
+        near = [(abs((math.atan2(e["transform"]["position"][2], e["transform"]["position"][0]) - middle + math.pi) % 6.28318 - math.pi), n, e["transform"]["position"]) for n, e in entities.items() if n.rsplit("_", 1)[0] == kind and e["transform"]["position"][1] > -12 and math.hypot(e["transform"]["position"][0], e["transform"]["position"][2]) < 34 and n not in (q[0] for q in found)]
         gap, name, (x, y, z) = min(near)
         if gap < 0.22:
             found.append((name, kind, x, y, z))
-    lines = [f'    {{name = "{n}", at = {math.atan2(z, x) % 6.28318:.3f}, position = vec3({x}, {y}, {z}), far = {kinds[k][0]}, above = {kinds[k][1]}, height = {kinds[k][2]}}}' for n, k, x, y, z in found]
-    (ROOT / "scripts/fish.lua").open("a").write("shared.sights = {\n" + ",\n".join(lines) + "}\n")
+    rows = [f'    {{name = "{n}", at = {math.atan2(z, x) % 6.28318:.3f}, position = vec3({x}, {y}, {z}), far = {SIGHTS[k][0]}, above = {SIGHTS[k][1]}, height = {SIGHTS[k][2]}}}' for n, k, x, y, z in found]
+    table = lambda name, of: f"shared.{name} = {{\n" + ",\n".join(f"    {n} = {{{', '.join(f'{k} = {v}' for k, v in q.items())}}}" for n, q in of.items()) + "}\n"
+    (ROOT / "scripts/fish.lua").write_text("-- Written by tools/make_scene.py: how large each fish is, and how it lives. scripts/swimmer.lua and others read this.\n"
+                                           + table("swimmers", swimmers) + table("guests", guests) + table("cruisers", cruisers) + "shared.sights = {\n" + ",\n".join(rows) + "}\n")
     print(f"{len(found)} sights")
 
 
@@ -539,8 +736,9 @@ def diver():
     sights()
     x, z = route(0.0)
     entities["diver"] = {"transform": {"position": [round(float(x), 2), round(float(eye_height(0.0)), 2), round(float(z), 2)]}, "script": {"source": "scripts/diver.lua"}}
-    entities["camera"] = {"parent": "diver", "camera": {"fov": 64, "near": 0.05, "far": 300, "bloom": 0.07, "exposure": 0.3},
-                          "auto_exposure": {"strength": 0.45, "min": -2, "max": 2}, "film": {"look": "film", "contrast": 1.2, "saturation": 1.28, "vignette": 0.25}, "audio_listener": {}}
+    entities["camera"] = {"parent": "diver", "camera": {"fov": 64, "near": 0.05, "far": 300, "bloom": 0.04, "exposure": 0.3},
+                          "auto_exposure": {"strength": 0.45, "min": -2, "max": 2}, "film": {"look": "film", "contrast": 1.08, "saturation": 1.0, "shadows": [1.20, 1.0, 0.92], "highlights": [1.12, 1.0, 0.95], "vignette": 0.2}, "audio_listener": {}}
+    entities["torch"] = {"parent": "camera", "transform": {"position": [0.22, -0.16, 0.0], "rotation": [1.5, 2.0, 0]}, "light": {"type": "spot", "color": [1.0, 0.95, 0.86], "intensity": 0, "range": 16, "inner_angle": 9, "outer_angle": 30, "shadows": False}}
     for side, x in (("left", -0.20), ("right", 0.20)):
         # Up is -Z of the emitter
         entities[f"bubbles_{side}"] = {"parent": "diver", "transform": {"position": [x, -0.24, -0.34], "rotation": [90, 0, 0]},
@@ -556,8 +754,11 @@ if __name__ == "__main__":
     fish()
     anemones()
     animals()
+    plant_deep()
+    rubble_deep()
+    animals_deep()
     plankton()
     diver()
     write("scenes/main.scene.json", {"entities": entities})
     write("project.json", {"name": "Reef", "main_scene": "scenes/main.scene.json", "width": 1920, "height": 1080, "capture_mouse": True, "mouse_smoothing": 40, "audio_groups": {"diver": 1, "reef": 1},
-                           "actions": {"ahead": ["w", "-s", "up", "-down", "pad1_left_y"], "side": ["d", "-a", "right", "-left", "pad1_left_x"], "rise": ["space", "-ctrl", "e", "-q", "pad1_right_trigger", "-pad1_left_trigger"], "look_x": ["pad1_right_x"], "look_y": ["pad1_right_y"]}})
+                           "actions": {"ahead": ["w", "-s", "up", "-down", "pad1_left_y"], "side": ["d", "-a", "right", "-left", "pad1_left_x"], "rise": ["space", "-ctrl", "e", "-q", "pad1_right_trigger", "-pad1_left_trigger"], "fast": ["shift", "pad1_left_stick"], "torch": ["f", "pad1_y"], "look_x": ["pad1_right_x"], "look_y": ["pad1_right_y"]}})

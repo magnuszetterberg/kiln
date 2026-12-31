@@ -10,11 +10,11 @@
  "finish": "leaf",
  "finish_strength": 0.55,
  "parameters": {
-  "red": 0.45,
-  "green": 0.1,
-  "blue": 0.4,
-  "tip_red": 0.85,
-  "tip_green": 0.75,
-  "tip_blue": 1.0
+  "red": 0.36,
+  "green": 0.28,
+  "blue": 0.2,
+  "tip_red": 0.62,
+  "tip_green": 0.5,
+  "tip_blue": 0.6
  }
 }

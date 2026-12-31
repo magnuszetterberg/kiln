@@ -32,6 +32,14 @@
    "pad1_right_trigger",
    "-pad1_left_trigger"
   ],
+  "fast": [
+   "shift",
+   "pad1_left_stick"
+  ],
+  "torch": [
+   "f",
+   "pad1_y"
+  ],
   "look_x": [
    "pad1_right_x"
   ],

@@ -36,9 +36,9 @@ float cells(vec3 p, out vec3 slope) {
 
 float valleys(vec3 p, out vec3 slope) {
     vec3 bend, large, small;
-    float warp = noise(p * 0.35, bend) * 5.0;
+    float warp = noise(p * 0.35, bend) * 2.0;
     float a = 9.6 * (noise(p * 0.8 + warp, large) + 0.5 * noise(p * 1.7 + 9.0, small));
-    slope = 9.6 * (0.8 * large + 1.75 * (large.x + large.y + large.z) * bend + 0.85 * small) * cos(a) * sign(sin(a));
+    slope = 9.6 * (0.8 * large + 0.70 * (large.x + large.y + large.z) * bend + 0.85 * small) * cos(a) * sign(sin(a));
     return abs(sin(a));
 }
 
@@ -49,7 +49,7 @@ float height(vec3 p, out vec3 slope) {
         h = 1.0 - step_up(0.05, 0.55, cells(p, slope), s);
         slope *= -s;
     } else if (look < 1.5) {
-        h = step_up(0.05, 0.75, valleys(p, slope), s);
+        h = step_up(0.0, 1.0, valleys(p, slope), s);
         slope *= s;
     } else if (look < 2.5) {
         vec3 grain;
@@ -99,10 +99,10 @@ void surface(inout Surface s, Place at) {
     float grain_near = 1.0 - smoothstep(0.1, 0.4, length(fwidth(p)) * fine * 4.0);
     float grain = grain_near > 0.0 ? noise(p * fine * 4.0) - 0.5 : 0.0;
 
-    float end = smoothstep(0.55, 1.0, at.uv.x);
+    float end = smoothstep(0.66, 0.97, at.uv.x);  // only the growing ends are pale
     if (kind >= 2.0) end = 0.85;  // polyps
     vec3 color = mix(base, tip, end * 0.9);
-    if (look < 0.5) color = mix(color * 0.72, mix(color, tip, 0.35), h);
+    if (look < 0.5) color = mix(color * 0.72, mix(color, tip, 0.22), h);
     else if (look < 1.5) color = mix(tip * 0.8, base, smoothstep(0.25, 0.7, h));
     else if (look < 2.5) color *= 0.55 + 0.7 * h;
     else color *= 0.8 + 0.4 * h;
@@ -110,9 +110,13 @@ void surface(inout Surface s, Place at) {
     color *= mix(0.45, 1.0, smoothstep(-0.05, 0.35, at.uv.x + (kind >= 1.0 ? 1.0 : 0.25)));
     color *= 0.85 + 0.3 * noise(at.position * 1.7);
 
+    // Old colonies are dead in places, mostly low down, and short algae grow there
+    float old = smoothstep(0.60, 0.72, noise(p * 5.5 + copy * 50.0) + 0.22 * (0.45 - at.uv.x) + 0.25 * (copy - 0.6));
+    if (look < 1.5) color = mix(color, mix(vec3(0.10, 0.085, 0.045), vec3(0.24, 0.21, 0.15), worn), 0.85 * old);
+
     s.base_color.rgb = clamp(color, 0.0, 1.0);
     // Living tissue is slimy on top of the polyps, and the pits between them and old scars are dull
-    float rough = look > 3.5 ? 0.12 + 0.12 * worn : look > 2.5 ? 0.50 : mix(0.82, 0.38, h);
+    float rough = look > 3.5 ? 0.12 + 0.12 * worn : look > 2.5 ? 0.55 : mix(0.88, 0.55, h);
     s.roughness = clamp(rough + 0.30 * (worn - 0.5) + 0.25 * grain * grain_near - 0.10 * end, 0.10, 0.95);
     s.base_color.rgb *= (1.0 + 0.25 * grain * grain_near) * mix(0.80, 1.12, worn);
     float rim = pow(1.0 - clamp(dot(at.view, at.normal), 0.0, 1.0), 2.0);

@@ -4353,6 +4353,133 @@ TEST_CASE_FIXTURE(Fixture, "deep water hides the ground, and clear water does no
     CHECK(inside.at(kCenter, kSize - 4, 2) > 0.1f);
 }
 
+TEST_CASE_FIXTURE(Fixture,
+                  "water shines on what is in it, and light loses its red on the way down") {
+    kiln::Water water;
+    water.width = water.length = 60.0f;
+    water.wind = 0.0f;
+    water.foam = 0.0f;
+    water.color = {0.0f, 0.2f, 0.4f};
+    water.clarity = 20.0f;
+    scene.waters = {{glm::mat4(1.0f), water}};
+    scene.lights = {{kiln::Light{}, glm::vec3(0), glm::vec3(0, -1, 0)}};
+    // A wall in front of the camera, with a roof that keeps the sun away, or without.
+    const auto wall_at = [&](float height, bool has_roof) {
+        const auto box = [&](glm::vec3 center, glm::vec3 size) {
+            return glm::scale(glm::translate(glm::mat4(1.0f), center + glm::vec3(0, height, 0)),
+                              size);
+        };
+        scene.instances = {{box({0, -1, -2}, {8, 0.1f, 8}), kCube, 0}};
+        if (has_roof) scene.instances.push_back({box({0, 1.5f, -2}, {30, 0.1f, 30}), kCube, 0});
+        scene.camera_world = glm::translate(glm::mat4(1.0f), glm::vec3(0, height, 1));
+        const kiln::FloatImage image = draw("hdr");
+        const uint32_t y = kCenter + 16;
+        return glm::vec3(image.at(kCenter, y, 0), image.at(kCenter, y, 1), image.at(kCenter, y, 2));
+    };
+    const glm::vec3 shade = wall_at(-3.0f, true);
+    CHECK(shade.b > 0.05f);
+    CHECK(shade.b > 2.0f * shade.r);
+    const glm::vec3 high = wall_at(-3.0f, false);
+    const glm::vec3 low = wall_at(-15.0f, false);
+    CHECK(low.r / low.b < 0.7f * high.r / high.b);
+    // The surface from below, and the sky behind it, are not things in the water.
+    scene.instances.clear();
+    scene.camera_world = glm::rotate(glm::translate(glm::mat4(1.0f), glm::vec3(0, -3, 0)),
+                                     glm::radians(60.0f), glm::vec3(1, 0, 0));
+    const kiln::FloatImage up = draw("hdr");
+    for (uint32_t y = 0; y < kSize; ++y) {
+        for (uint32_t x = 0; x < kSize; ++x) CHECK(std::isfinite(up.at(x, y, 1)));
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "see-through things in water look like solid ones") {
+    kiln::Water water;
+    water.width = water.length = 60.0f;
+    water.wind = 0.0f;
+    water.foam = 0.0f;
+    water.color = {0.0f, 0.2f, 0.4f};
+    water.clarity = 20.0f;
+    scene.waters = {{glm::mat4(1.0f), water}};
+    scene.environment = glm::vec3(1.0f);
+    scene.camera_world = glm::translate(glm::mat4(1.0f), glm::vec3(0, -4, 0));
+    const auto look = [&](float away, bool see_through) {
+        scene.materials[0].transparency =
+            see_through ? kiln::Transparency::kFade : kiln::Transparency::kNone;
+        scene.instances = {{glm::scale(glm::translate(glm::mat4(1.0f), glm::vec3(0, -4, -away)),
+                                       glm::vec3(away, away, 0.1f)),
+                            kCube, 0}};
+        const kiln::FloatImage image = draw("hdr");
+        return glm::vec3(image.at(kCenter, kCenter, 0), image.at(kCenter, kCenter, 1),
+                         image.at(kCenter, kCenter, 2));
+    };
+    for (const float away : {2.0f, 6.0f, 15.0f}) {
+        const glm::vec3 solid = look(away, false);
+        const glm::vec3 clear = look(away, true);
+        for (int i = 0; i < 3; ++i) CHECK(clear[i] == doctest::Approx(solid[i]).epsilon(0.1));
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "what water hides is not drawn, and its picture is the same") {
+    kiln::Water water;
+    water.width = water.length = 400.0f;
+    water.wind = 0.0f;
+    water.foam = 0.0f;
+    water.color = {0.0f, 0.2f, 0.4f};
+    water.clarity = 10.0f;  // so everything is hidden after 31 meters
+    scene.waters = {{glm::mat4(1.0f), water}};
+    scene.environment = glm::vec3(1.0f);
+    scene.camera_world = glm::translate(glm::mat4(1.0f), glm::vec3(0, -5, 0));
+    const auto look = [&](float away) {
+        scene.instances = {
+            {glm::scale(glm::translate(glm::mat4(1.0f), glm::vec3(0, -5, -away)), glm::vec3(4.0f)),
+             kCube, 0}};
+        draw("hdr");  // the waves are known after the first picture
+        const kiln::FloatImage image = draw("hdr");
+        return std::pair(renderer->shown_triangles(),
+                         glm::vec3(image.at(kCenter, kCenter, 0), image.at(kCenter, kCenter, 1),
+                                   image.at(kCenter, kCenter, 2)));
+    };
+    const auto [near_count, near_color] = look(20.0f);
+    CHECK(near_count > 0);
+    const auto [edge_count, edge_color] = look(30.0f);
+    CHECK(edge_count > 0);
+    const auto [far_count, far_color] = look(40.0f);
+    CHECK(far_count == 0);
+    for (int i = 0; i < 3; ++i) CHECK(std::abs(far_color[i] - edge_color[i]) < 0.01f);
+    // Above the water, it is only a thing in the distance.
+    scene.camera_world = glm::translate(glm::mat4(1.0f), glm::vec3(0, 3, 0));
+    CHECK(look(40.0f).first > 0);
+}
+
+TEST_CASE_FIXTURE(Fixture, "a lamp deep in water shows colors that the sun does not") {
+    kiln::Water water;
+    water.width = water.length = 400.0f;
+    water.wind = 0.0f;
+    water.foam = 0.0f;
+    water.color = {0.0f, 0.02f, 0.04f};
+    water.clarity = 25.0f;
+    scene.waters = {{glm::mat4(1.0f), water}};
+    scene.instances = {
+        {glm::scale(glm::translate(glm::mat4(1.0f), glm::vec3(0, -30, -2)), glm::vec3(8, 8, 0.1f)),
+         kCube, 0}};
+    scene.camera_world = glm::translate(glm::mat4(1.0f), glm::vec3(0, -30, 0));
+    const auto red_share = [&](const kiln::Light& light, glm::vec3 position, glm::vec3 direction) {
+        scene.lights = {{light, position, direction}};
+        const kiln::FloatImage image = draw("hdr");
+        return image.at(kCenter, kCenter, 0) / image.at(kCenter, kCenter, 2);
+    };
+    kiln::Light sun;
+    sun.intensity = 50.0f;
+    kiln::Light torch;
+    torch.type = kiln::LightType::kSpot;
+    torch.intensity = 50.0f;
+    torch.range = 10.0f;
+    const float by_day = red_share(sun, glm::vec3(0), glm::normalize(glm::vec3(0, -1, -1)));
+    const float by_torch = red_share(torch, glm::vec3(0, -30, 0), glm::vec3(0, 0, -1));
+    CHECK(by_day < 0.4f);
+    CHECK(by_torch > 0.6f);
+}
+
 TEST_CASE_FIXTURE(Fixture, "shadows on water fall on its surface, not on the ground below") {
     // A roof above the camera ends in the middle of its picture, as far as the sun is concerned. On
     // the ground, its shadow would end 3 meters to the left, which is out of the picture.

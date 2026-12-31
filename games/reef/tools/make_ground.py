@@ -25,10 +25,11 @@ def png(path, pixels):
 
 if __name__ == "__main__":
     IMAGES.mkdir(exist_ok=True)
-    y, grass = ground(*grid())
+    y, grass, rock = ground(*grid())
     png(IMAGES / "heights.png", np.round((y / DEEP + 1) * 65535).astype("u2"))
     weights = np.zeros((*y.shape, 3), "u1")
     weights[..., 1] = np.round(grass * 255)
-    weights[..., 0] = 255 - weights[..., 1]
+    weights[..., 2] = np.round(rock * (1 - grass) * 255)
+    weights[..., 0] = 255 - weights[..., 1] - weights[..., 2]
     png(IMAGES / "weights.png", weights[::2, ::2])
     print(f"from {y.min():.1f} to {y.max():.1f} m")

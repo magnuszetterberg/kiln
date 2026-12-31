@@ -2,6 +2,9 @@
 #include "frame.glsl"
 #include "fog_share.glsl"
 #include "swarm.glsl"
+#ifndef SOLID
+#include "under_water.glsl"
+#endif
 
 layout(location = 0) out vec2 out_corner;
 layout(location = 1) flat out vec3 out_color;
@@ -38,6 +41,9 @@ void main() {
                         smoothstep(0.0, 0.05, 1.0 - p.share);
 #endif
     out_color = mix(swarm.color.rgb, swarm.end_color.rgb, p.share) * light;
+#ifndef SOLID
+    out_color *= under_water(position, vec3(0.0)).left;
+#endif
     out_moved = vec3(0.0, 0.0, smoothstep(1.0, 3.0, radius));
 
     const vec2 to_place = 2.0 * radius / frame.target_size;

@@ -9,12 +9,12 @@
  "reach": 0.25,
  "parameters": {
   "creature": 9,
-  "red": 0.55,
-  "green": 0.45,
-  "blue": 0.95,
-  "mark_red": 0.95,
-  "mark_green": 0.65,
-  "mark_blue": 1.0
+  "red": 0.62,
+  "green": 0.7,
+  "blue": 0.78,
+  "mark_red": 0.8,
+  "mark_green": 0.84,
+  "mark_blue": 0.9
  },
  "transparency": "fade",
  "double_sided": true

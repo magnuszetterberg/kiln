@@ -256,7 +256,8 @@ One image cannot be sharp up close on a large landscape. Blend up to 4 materials
 * `color` and `clarity` decide what one sees below. The ground shows through where it is shallow, and foam gathers at the shore and on breaking waves
 * Everything with a dynamic `rigid_body` floats if it is lighter than the water that its colliders push away: a box of 1 cubic meter floats below 1000 kg. `buoyancy` changes that for one body
 * `water.height(position)` and `water.normal(position)` tell scripts where the surface is, for boats, swimmers, and splashes. It is the surface that players see, without ripples of a few centimeters
-* The camera can go below the surface
+* The camera can go below the surface. There, the sun and the sky lose their colors with depth, red first, and everything far away takes the color of the water. Give a diver a spot light: lamps show the real colors, also far down
+* Nothing is drawn that is farther below the surface than about three times the `clarity`, because the water hides it. So less clear water can also be faster
 * Mirrors, light probes, and shadows do not see water. Up to 4 are drawn
 * Water that fills the screen takes about 4 ms at 1920x1080 on a GTX 1080. For small or distant water, a `plane` with a dark `base_color`, a `roughness` of about 0.08, and `waves` in its material is much faster, but stays flat
 

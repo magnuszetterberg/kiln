@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "kiln/assets/waves.h"
@@ -25,16 +26,28 @@ public:
     // frame before this one, nothing moved.
     bool update(nvrhi::ICommandList* commands, const RenderScene& scene, const CullView& eye,
                 bool has_past);
+    // How far one can see from this camera before water hides everything. Infinite above it.
+    float reach(const RenderScene& scene) const;
     // For this many lights with shadows. Returns true if textures were replaced.
     bool make_room(uint32_t lights) { return shadow_tiles_.make_room(lights); }
     // Whether any water can be seen.
     bool shown() const { return part_count_ > 0 || inside_ >= 0; }
+
+    struct Around {
+        glm::vec4 color_clarity;
+        glm::vec4 light_height;  // onto the surface, and how high that is
+    };
+    // The water that the camera is below, for everything that is drawn after it.
+    std::optional<Around> around_camera() const { return around_; }
 
     struct Resources {
         nvrhi::IBuffer* light_sets;
         nvrhi::IBuffer* area_light_table;
         nvrhi::ITexture* mirror;
         nvrhi::ITexture* behind;  // the picture without water
+        nvrhi::ITexture* albedo;  // and how metallic
+        nvrhi::ITexture* occlusion;
+        nvrhi::ITexture* normal;  // and how rough
     };
     void bind(const ProbeField& probes, const ProbeField::Resources& around, const Resources& r);
     // Only draws what is in the area.
@@ -42,6 +55,7 @@ public:
     bool ready() const;
 
 private:
+    static constexpr float kHighestWave = 5.0f;  // times the usual height of waves
     struct Known {
         Water water;
         WaveSet waves;
@@ -99,6 +113,8 @@ private:
     uint32_t count_ = 0;
     uint32_t part_count_ = 0;
     int inside_ = -1;  // the water that the camera is in, or almost
+    std::optional<Around> around_;
+    bool far_below_ = false;  // deeper than any wave of the only water
     uint32_t turn_ = 0;
     bool has_past_ = false;
 };

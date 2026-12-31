@@ -45,6 +45,8 @@ layout(set = 0, binding = 256, std140) uniform Frame {
     vec4 seen;    // which part of the width is seen, from and to. z: where the line is that splits
                   // the picture, or below 0. w: how far it goes to the side for each pixel down
     vec4 compare_line;  // color and half of the width of that line
+    vec4 water_color;  // of the water around the camera. w: its clarity, or 0 if there is none
+    vec4 water_light;  // from the sun onto its surface. w: height of the surface
     vec4 levels;  // x: how large the errors of meshes may be for each meter of distance
 } frame;
 

@@ -272,8 +272,12 @@ void main() {
     if (dot(normal, view) < 0.75) {
         on_picture = reflected_on_screen(position, mirrored, roughness, noise);
     }
-    const Lit lit = light_surface(surface, vec3(0.0, from_below ? -1.0 : 1.0, 0.0), position, 1.0,
-                                  on_picture, gl_FragCoord.xy);
+    // From below, there is only the sky and the mirror.
+    Lit lit;
+    if (!from_below) {
+        lit = light_surface(surface, vec3(0.0, 1.0, 0.0), position, 1.0, on_picture,
+                            gl_FragCoord.xy);
+    }
 
     const vec3 color = waters[in_water].color_clarity.rgb;
     vec3 result;

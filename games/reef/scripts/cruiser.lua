@@ -10,6 +10,10 @@ function start()
 end
 
 local function spot(a)
+    if mine.x then  -- not around the ring, but in the deep part
+        local r = mine.wide + mine.weave * math.sin(a * mine.turns + phase)
+        return mine.x + r * math.cos(a), mine.z + r * math.sin(a), r
+    end
     local r = radius(a) + (mine.gap or 0) + (mine.weave or 1) * math.sin(a * (mine.turns or 5) + phase)
     return r * math.cos(a), r * math.sin(a), r
 end
@@ -22,8 +26,8 @@ function update(dt)
     if look_again <= 0 then
         look_again = 10
         local ax, az = spot(at + way * 1.6 / r)
-        local a = physics.raycast(vec3(ax, -0.3, az), vec3(0, -1, 0), 30)
-        local b = physics.raycast(vec3(x, -0.3, z), vec3(0, -1, 0), 30)
+        local a = physics.raycast(vec3(ax, -0.3, az), vec3(0, -1, 0), 60)
+        local b = physics.raycast(vec3(x, -0.3, z), vec3(0, -1, 0), 60)
         floor_ = math.max(a and a.point.y or -10, b and b.point.y or -10)
     end
     local wave = 0.5 + 0.5 * math.sin(at * 7 + phase)

@@ -14,6 +14,7 @@ layout(location = 2) in vec4 in_light;
 layout(location = 3) in vec3 in_sun;
 layout(location = 4) flat in vec2 in_sun_side;
 layout(location = 5) in vec4 in_fog;
+layout(location = 6) in vec3 in_left;
 layout(location = 0) out vec4 out_color;  // multiplied by its opacity
 
 float hash(vec2 p) {
@@ -72,6 +73,6 @@ void main() {
     const vec3 lit = color * (in_light.rgb + in_sun * shade);
     // Things that glow add light, and hide little of what is behind them.
     const float hides = share / (1.0 + glow);
-    out_color.rgb = (lit * hides + color * glow * share) * in_fog.a + in_fog.rgb * hides;
+    out_color.rgb = (lit * hides + color * glow * share) * in_fog.a * in_left + in_fog.rgb * hides;
     out_color.a = hides;
 }

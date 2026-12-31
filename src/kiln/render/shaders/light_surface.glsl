@@ -156,13 +156,15 @@ Lit light_surface(Surface surface, vec3 surface_normal, vec3 position, float vis
     // The reflections of light probes are too sharp for rough surfaces, which see as much of their
     // surroundings as light that enters them does. Between walls, all that is up would be sky.
     const float wide = nearby.confidence * smoothstep(kSharpest, kWidest, surface.roughness);
+    const vec3 in_water = light_through_water(position);
     const vec3 reflected =
-        mix(sky_light(sky_reflection, mirrored, surface.roughness * (frame.sky.z - 1.0)) *
+        mix(in_water * sky_light(sky_reflection, mirrored, surface.roughness * (frame.sky.z - 1.0)) *
                     mix(1.0, nearby.sky, nearby.confidence) +
                 nearby.reflected * nearby.confidence,
             nearby.diffuse, wide);
     const vec3 ambient =
-        mix(sky_light(sky_diffuse, surface.normal, 0.0), nearby.diffuse, nearby.confidence);
+        mix(in_water * sky_light(sky_diffuse, surface.normal, 0.0), nearby.diffuse,
+            nearby.confidence);
 #ifdef RICH
     // How much light gets through the layer on top. What it reflects is missing below.
     float below = 1.0;

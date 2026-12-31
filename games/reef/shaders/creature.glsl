@@ -222,7 +222,7 @@ void surface(inout Surface f, Place at) {
             c = mix(c, vec3(1.0, 0.75, 0.9), 0.8 * inside);
             clear = clamp(0.16 + 0.60 * rim + 0.35 * inside + 0.35 * smoothstep(0.85, 1.0, u), 0.0, 0.92);
         } else clear = part == 1.0 ? 0.50 * (1.0 - 0.6 * u) : 0.62 * (1.0 - 0.5 * u);
-        glow = 0.65; rough = 0.12; h = noise(l * 90.0);
+        glow = 0.02; rough = 0.25; h = noise(l * 90.0);
     } else if (creature == MORAY) {
         float net = cells(l * vec3(26.0, 22.0, 26.0) + 0.6 * noise(l * 30.0), who);
         c = mix(mark, main_ * (0.7 + 0.7 * who), smoothstep(0.05, 0.22, net));

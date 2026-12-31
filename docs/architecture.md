@@ -44,7 +44,7 @@ Nothing here reads a clock or an unseeded random number, so the same input gives
 8. `light shafts`: beams in the fog
 9. `shadow tiles`: `ShadowTiles` finds out for small tiles which lamps light all of a tile and which nothing of it, and looks closely at the pixels of all others. `WaterPass` has another one for its surface
 10. `lighting`: all light on solid surfaces, and fog. `skin` then spreads the light that enters skin
-11. `picture copy`, in smaller and smaller sizes, if something bends or blurs what is behind it. `water` draws lakes and seas over it: `make_waves` gives the same waves to `WaterPass`, to scripts, and to what floats. See-through surfaces, first drawn into lists for each pixel, then combined
+11. `picture copy`, in smaller and smaller sizes, if something bends or blurs what is behind it. `water` draws lakes and seas over it: `make_waves` gives the same waves to `WaterPass`, to scripts, and to what floats. For a camera below the surface, `water` also adds the light of the water to everything in it, and `under_water.glsl` does the same for what is drawn later. See-through surfaces, first drawn into lists for each pixel, then combined
 12. `particles`
 13. `antialiasing`, which also enlarges the picture if `render_scale` is below 1
 14. `exposure`: counts how bright the picture is, for a camera with `auto_exposure`

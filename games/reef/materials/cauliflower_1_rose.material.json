@@ -8,15 +8,15 @@
  "shader": "shaders/coral.glsl",
  "parameters": {
   "look": 0,
-  "red": 0.62,
-  "green": 0.12,
-  "blue": 0.28,
-  "tip_red": 1.0,
-  "tip_green": 0.72,
-  "tip_blue": 0.8,
-  "fine": 95,
-  "deep": 0.7,
-  "vary": 0.5,
-  "glow": 0.06
+  "red": 0.6,
+  "green": 0.235,
+  "blue": 0.22,
+  "tip_red": 0.82,
+  "tip_green": 0.56,
+  "tip_blue": 0.54,
+  "fine": 280,
+  "deep": 0.4,
+  "vary": 0.22,
+  "glow": 0.012
  }
 }

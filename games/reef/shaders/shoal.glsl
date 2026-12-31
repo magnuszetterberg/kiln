@@ -230,10 +230,11 @@ void paint(inout Surface f, Place at, float kind_of_fish, float whose) {
         shine = 0.04;
     }
     c = clamp(c, 0.0, 1.0);
+    c = mix(vec3(dot(c, vec3(0.25, 0.60, 0.15))), c, 0.78);  // skin is never as pure as paint
     f.base_color.rgb = c;
     f.roughness = shine;
-    // Bright colors of the reef glow a little by themselves, and light shines through fins
-    f.emissive = c * c * (part == 4.0 ? 0.0 : 0.06 + 0.10 * fin);
+    // Light shines through fins
+    f.emissive = c * c * (part == 4.0 ? 0.0 : 0.01 + 0.06 * fin);
 }
 
 vec3 way(float a, vec3 slot, float own, float time) {

@@ -78,6 +78,8 @@ struct FrameConstants {
     glm::vec4 mirror;
     glm::vec4 seen;
     glm::vec4 compare_line;
+    glm::vec4 water_color;
+    glm::vec4 water_light;
     glm::vec4 levels;
 };
 struct DeformJob {
@@ -1630,7 +1632,8 @@ void Renderer::Impl::bind() {
     mirror->bind(*probes, around);
     if (water) {
         water->bind(*probes, around,
-                    {light_sets.handle, area_light_table.handle, mirror->result(), behind});
+                    {light_sets.handle, area_light_table.handle, mirror->result(), behind, albedo,
+                     occlusion, normal});
     }
     shafts->bind({frame_buffer, depth, lights.handle, shadow_maps, shadow_views.handle,
                   shadow_sampler, sky_painter.shade(), sky_maps.sampler()});
@@ -1716,6 +1719,12 @@ FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
         frame.compare_line = glm::vec4(compare.line_color, 0.5f * compare.line);
     }
     frame.camera_position = scene.camera_world[3];
+    if (water) {
+        if (const std::optional<WaterPass::Around> around = water->around_camera()) {
+            frame.water_color = around->color_clarity;
+            frame.water_light = around->light_height;
+        }
+    }
     if (!scene.draws_all) {
         frame.levels.x = options.level_error * 2.0f *
                          std::tan(glm::radians(scene.camera.fov) * 0.5f) /
@@ -2387,9 +2396,15 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     const float aspect = static_cast<float>(width) / static_cast<float>(height);
     const glm::mat4 projection = glm::perspectiveRH_ZO(
         glm::radians(scene.camera.fov), aspect, scene.camera.far_plane, scene.camera.near_plane);
-    const CullView eye =
+    CullView eye =
         camera_cull_view(projection * glm::inverse(scene.camera_world), scene.camera_world[3],
                          0.5f * static_cast<float>(height) * projection[1][1]);
+    // Below water, everything far away has the color of the water, so it need not be drawn.
+    if (const float reach = water ? water->reach(scene) : INFINITY;
+        reach < scene.camera.far_plane) {
+        const glm::vec3 back = glm::normalize(glm::vec3(scene.camera_world[2]));
+        eye.planes[4] = glm::vec4(back, reach - glm::dot(back, eye.eye));
+    }
     const auto add_batch = [&](std::vector<DrawBatch>& batches, const Group& group, size_t which,
                                uint32_t first, uint32_t count) {
         if (count == 0) return;

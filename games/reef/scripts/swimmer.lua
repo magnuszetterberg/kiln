@@ -16,7 +16,7 @@ end
 function choose()
     local a, r = math.random() * 6.283, reach * math.sqrt(math.random())
     local x, z = home.x + r * math.cos(a), home.z + r * math.sin(a)
-    local hit = physics.raycast(vec3(x, -0.5, z), vec3(0, -1, 0), 40)
+    local hit = physics.raycast(vec3(x, -0.5, z), vec3(0, -1, 0), 60)
     local ground = hit and hit.point.y or home.y - 1
     target = vec3(x, math.min(ground + low + (high - low) * math.random(), -0.7), z)
     patience = 4 + math.random() * 8

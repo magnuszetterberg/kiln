@@ -55,7 +55,7 @@ void surface(inout Surface s, Place at) {
     float own = fract(at.uv.y) / 0.9;
     float u = at.uv.x;
     vec3 base = vec3(red, green, blue), tip = vec3(tip_red, tip_green, tip_blue);
-    vec3 c = kind < 0.5 ? mix(base * 1.1, vec3(0.75, 0.25, 0.20), 0.45 + 0.3 * noise(at.local * 26.0)) : mix(base * (0.55 + 0.5 * u), tip, smoothstep(0.80, 0.95, u));
+    vec3 c = kind < 0.5 ? mix(base * 0.9, vec3(0.42, 0.30, 0.22), 0.35 + 0.3 * noise(at.local * 26.0)) : mix(base * (0.55 + 0.5 * u), tip, smoothstep(0.80, 0.95, u));
     c *= 0.85 + 0.3 * own;
     // Something small and bright sticks to an arm that eats
     s.base_color.rgb = c;
@@ -73,5 +73,5 @@ void surface(inout Surface s, Place at) {
     }
     s.roughness = clamp((kind < 0.5 ? 0.60 : 0.42) - 0.28 * (h - 0.5) - 0.14 * smoothstep(0.80, 0.95, u) * kind, 0.12, 0.9);
     float rim = pow(1.0 - clamp(dot(at.view, at.normal), 0.0, 1.0), 2.0);
-    s.emissive = c * (0.10 + 0.35 * rim * u + 0.30 * smoothstep(0.80, 0.95, u) * kind);
+    s.emissive = c * (0.02 + 0.08 * rim * u);
 }
