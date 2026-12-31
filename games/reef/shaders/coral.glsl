@@ -1,5 +1,6 @@
 // Corals, sponges, and everything else that grows. U is how far along its shape a place is, and V its kind plus a random
 // share, see tools/kit.py. Every copy gets a slightly different color.
+// Nothing moves here, so the shadows are only drawn once. Soft corals have coral_soft.glsl, which tools/make_scene.py writes.
 uniform float look = 0.0;   // 0 small polyps, 1 the valleys of a brain coral, 2 pores of a sponge, 3 smooth, 4 clear bubbles
 uniform float red = 0.6;
 uniform float green = 0.3;
@@ -11,46 +12,58 @@ uniform float fine = 60.0;  // details for each meter
 uniform float deep = 0.5;   // how much they stand out
 uniform float vary = 0.5;   // how different the colors of copies are
 uniform float glow = 0.06;  // many corals turn blue light into light of their own color
-uniform float sway = 0.0;   // meters that the end of a shape moves with the current
 
-float cells(vec3 p) {
+// Every shape comes with its slope, how much it rises in each direction, so that bumps only need one look at it.
+float step_up(float low, float high, float x, out float slope) {
+    float t = clamp((x - low) / (high - low), 0.0, 1.0);
+    slope = 6.0 * t * (1.0 - t) / (high - low);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+float cells(vec3 p, out vec3 slope) {
     vec3 cell = floor(p - 0.5);
     float best = 9.0;
     for (int i = 0; i < 8; ++i) {
         vec3 c = cell + vec3(i & 1, (i >> 1) & 1, i >> 2);
-        vec3 at = c + 0.25 + 0.5 * vec3(random(c), random(c + 31.7), random(c + 77.1));
-        vec3 gap = at - p;
-        best = min(best, dot(gap, gap));
+        vec3 gap = p - (c + 0.25 + 0.5 * random3(c));
+        float d = dot(gap, gap);
+        if (d < best) { best = d; slope = gap; }
     }
-    return sqrt(best);
+    best = sqrt(best);
+    slope /= max(best, 1e-4);
+    return best;
 }
 
-float valleys(vec3 p) {
-    float warp = noise(p * 0.35) * 5.0;
-    return abs(sin(3.2 * (noise(p * 0.8 + warp) + 0.5 * noise(p * 1.7 + 9.0)) * 3.0));
+float valleys(vec3 p, out vec3 slope) {
+    vec3 bend, large, small;
+    float warp = noise(p * 0.35, bend) * 5.0;
+    float a = 9.6 * (noise(p * 0.8 + warp, large) + 0.5 * noise(p * 1.7 + 9.0, small));
+    slope = 9.6 * (0.8 * large + 1.75 * (large.x + large.y + large.z) * bend + 0.85 * small) * cos(a) * sign(sin(a));
+    return abs(sin(a));
 }
 
-float height(vec3 p) {
-    if (look < 0.5) return 1.0 - smoothstep(0.05, 0.55, cells(p * fine));
-    if (look < 1.5) return smoothstep(0.05, 0.75, valleys(p * fine));
-    if (look < 2.5) return 0.6 * smoothstep(0.10, 0.45, cells(p * fine)) + 0.4 * noise(p * fine * 0.5);
-    return noise(p * fine);
+// P is in details, not in meters
+float height(vec3 p, out vec3 slope) {
+    float s, h;
+    if (look < 0.5) {
+        h = 1.0 - step_up(0.05, 0.55, cells(p, slope), s);
+        slope *= -s;
+    } else if (look < 1.5) {
+        h = step_up(0.05, 0.75, valleys(p, slope), s);
+        slope *= s;
+    } else if (look < 2.5) {
+        vec3 grain;
+        h = 0.6 * step_up(0.10, 0.45, cells(p, slope), s) + 0.4 * noise(p * 0.5, grain);
+        slope = 0.6 * s * slope + 0.2 * grain;
+    } else {
+        h = noise(p, slope);
+    }
+    return h;
 }
 
 vec3 turn_hue(vec3 color, float angle) {
     const vec3 axis = vec3(0.57735);
     return max(color * cos(angle) + cross(axis, color) * sin(angle) + axis * dot(axis, color) * (1.0 - cos(angle)), 0.0);
-}
-
-void vertex(inout vec3 position, inout vec3 normal, Place at) {
-    if (sway <= 0.0) return;
-    // The current goes back and forth, as waves pass above.
-    float t = at.time * 0.9 + dot(at.middle.xz, vec2(0.21, 0.17));
-    float bend = at.uv.x * at.uv.x;
-    float gust = 0.6 + 0.4 * sin(at.time * 0.23 + at.middle.x * 0.1);
-    vec2 push = vec2(sin(t), 0.55 * sin(t * 0.83 + 1.3)) + 0.25 * vec2(sin(2.7 * t + 5.0 * at.uv.x + 6.0 * fract(at.uv.y)), cos(2.3 * t + 6.0 * fract(at.uv.y)));
-    position.xz += sway * bend * gust * push;
-    position.y -= sway * 0.35 * bend * gust * dot(push, push) * 0.5;
 }
 
 void surface(inout Surface s, Place at) {
@@ -67,24 +80,24 @@ void surface(inout Surface s, Place at) {
     float detail = 1.0 - smoothstep(3.0, 9.0, length(fwidth(p)) * fine * 6.0);
     float h = 0.5;
     if (detail > 0.01) {
-        float e = 0.12 / fine;
-        h = height(p);
-        vec3 change = vec3(height(p + vec3(e, 0, 0)), height(p + vec3(0, e, 0)), height(p + vec3(0, 0, e))) - h;
+        vec3 change;
+        h = height(p * fine, change);
+        change *= 0.12;
         change -= dot(change, s.normal) * s.normal;
         s.normal = normalize(s.normal - change * deep * 1.6 * detail);
         h = mix(0.5, h, detail);
     }
     // Lumps and scars of many years, larger than the polyps, and grain that is finer
     float coarse = fine * 0.17, near_ = 1.0 - smoothstep(3.0, 9.0, length(fwidth(p)) * coarse * 6.0);
-    float worn = noise(p * coarse + copy * 30.0);
+    vec3 change;
+    float worn = noise(p * coarse + copy * 30.0, change);
     if (near_ > 0.01) {
-        vec3 q = p * coarse + copy * 30.0;
-        vec3 change = vec3(noise(q + vec3(0.15, 0, 0)), noise(q + vec3(0, 0.15, 0)), noise(q + vec3(0, 0, 0.15))) - worn;
+        change *= 0.15;
         change -= dot(change, s.normal) * s.normal;
         s.normal = normalize(s.normal - change * 1.3 * near_);
     }
-    float grain = noise(p * fine * 4.0) - 0.5;
     float grain_near = 1.0 - smoothstep(0.1, 0.4, length(fwidth(p)) * fine * 4.0);
+    float grain = grain_near > 0.0 ? noise(p * fine * 4.0) - 0.5 : 0.0;
 
     float end = smoothstep(0.55, 1.0, at.uv.x);
     if (kind >= 2.0) end = 0.85;  // polyps

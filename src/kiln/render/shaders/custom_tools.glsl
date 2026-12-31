@@ -26,6 +26,20 @@ float random(vec3 p) {
 float random(vec2 p) {
     return random(vec3(p, 0.0));
 }
+// Three of them, for much less than calling random three times (PCG3D, Jarzynski and Olano 2020).
+vec3 random3(vec3 p) {
+    uvec3 q = floatBitsToUint(p + 0.0);
+    // Other factors for each, or places on a diagonal would get the same number twice.
+    q = (q ^ (q >> 16)) * uvec3(1597334673u, 3812015801u, 2798796415u) + 1013904223u;
+    q.x += q.y * q.z;
+    q.y += q.z * q.x;
+    q.z += q.x * q.y;
+    q ^= q >> 16;
+    q.x += q.y * q.z;
+    q.y += q.z * q.x;
+    q.z += q.x * q.y;
+    return vec3(q >> 8) / 16777216.0;
+}
 
 // Smooth hills and valleys that are about 1 wide, from 0 to 1.
 float noise(vec3 p) {
@@ -40,6 +54,26 @@ float noise(vec3 p) {
 }
 float noise(vec2 p) {
     return noise(vec3(p, 0.5));
+}
+// The same noise, and how much it rises in each direction. For bumps, this is four times as fast as
+// comparing the noise with that of three places next to it.
+float noise(vec3 p, out vec3 slope) {
+    const vec3 cell = floor(p);
+    const vec3 f = p - cell;
+    const vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    const vec2 e = vec2(0.0, 1.0);
+    // The corners at the lower end of X, and at the upper one.
+    const vec4 low = vec4(random(cell), random(cell + e.xyx), random(cell + e.xxy),
+                          random(cell + e.xyy));
+    const vec4 high = vec4(random(cell + e.yxx), random(cell + e.yyx), random(cell + e.yxy),
+                           random(cell + e.yyy));
+    const vec4 along_x = mix(low, high, t.x);
+    const vec2 along_y = mix(along_x.xz, along_x.yw, t.y);
+    const vec2 rise_x = mix((high - low).xz, (high - low).yw, t.y);
+    slope = 30.0 * f * f * (f - 1.0) * (f - 1.0) *
+            vec3(mix(rise_x.x, rise_x.y, t.z),
+                 mix(along_x.y - along_x.x, along_x.w - along_x.z, t.z), along_y.y - along_y.x);
+    return mix(along_y.x, along_y.y, t.z);
 }
 
 // Noise with smaller noise on top, like clouds. From 0 to 1.

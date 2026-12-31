@@ -653,6 +653,7 @@ struct Renderer::Impl {
     bool shows_wires = false;
     // Null if turned off.
     std::unique_ptr<TemporalFilter> temporal;
+    std::unique_ptr<SmallDepth> small_depth;
     std::unique_ptr<ScreenReflections> reflections;
     nvrhi::TextureHandle no_reflections;  // black
     Bloom bloom;
@@ -756,7 +757,8 @@ struct Renderer::Impl {
     struct ShadowDraw {
         uint32_t view;
         std::vector<DrawBatch> batches;
-        std::vector<DrawBatch> moving = {};  // these come after a copy of the others is made
+        std::vector<DrawBatch> moving = {};   // these come after a copy of the others is made
+        std::vector<DrawBatch> swaying = {};  // copies of meshes, between the two
         ShadowAtlas::Refresh refresh = {};
     };
     std::vector<ShadowDraw> shadow_draws;
@@ -764,8 +766,11 @@ struct Renderer::Impl {
     // For each layer of the shadow maps, a copy without what moves, or null as long as none is
     // needed.
     std::vector<nvrhi::TextureHandle> kept_shadows;
+    // The same with copies of meshes that sway, if other things move too.
+    std::vector<nvrhi::TextureHandle> kept_swaying_shadows;
     struct Caster {
         uint64_t look = 0;
+        glm::mat4 world{1.0f};
         std::optional<uint64_t> moved;  // in which frame
         uint64_t seen = 0;
     };
@@ -854,6 +859,7 @@ void Renderer::Impl::make_shadow_maps(uint32_t count) {
     desc.keepInitialState = true;
     shadow_maps = create_texture(rhi, desc);
     kept_shadows.assign(count, nullptr);
+    kept_swaying_shadows.assign(count, nullptr);
     shadow_framebuffers.clear();
     for (uint32_t layer = 0; layer < count; ++layer) {
         shadow_framebuffers.push_back(
@@ -889,6 +895,7 @@ void Renderer::Impl::make_targets() {
     velocity = make_target("velocity", nvrhi::Format::RG16_FLOAT);
     hdr = make_target("hdr", nvrhi::Format::RGBA16_FLOAT);
     final = make_target("final", nvrhi::Format::SRGBA8_UNORM, screen.x, screen.y);
+    small_depth = std::make_unique<SmallDepth>(rhi, width, height);
     no_reflections = make_storage_texture(rhi, "no reflections", nvrhi::Format::RGBA16_FLOAT, 1, 1);
     if (!options.antialiasing) return;
     temporal = std::make_unique<TemporalFilter>(rhi, output_width, output_height);
@@ -1056,7 +1063,8 @@ void Renderer::Impl::make_passes() {
         {},
         {},
         {},
-        {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1)},
+        {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1),
+         Item::Texture_SRV(2)},
         {Item::VolatileConstantBuffer(0), Item::Texture_SRV(0), Item::Texture_SRV(1),
          Item::Texture_SRV(2), Item::Texture_SRV(3), Item::Texture_SRV(4)},
         {},
@@ -1498,7 +1506,7 @@ void Renderer::Impl::bind() {
         {},
         {},
         {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, surface_normal),
-         Item::Texture_SRV(1, depth)},
+         Item::Texture_SRV(1, depth), Item::Texture_SRV(2, small_depth->result())},
         {Item::ConstantBuffer(0, frame_buffer), Item::Texture_SRV(0, surface_normal),
          Item::Texture_SRV(1, depth), Item::Texture_SRV(2, raw_occlusion),
          Item::Texture_SRV(3, velocity), Item::Texture_SRV(4, old_occlusion_history)},
@@ -1606,7 +1614,10 @@ void Renderer::Impl::bind() {
     sky_painter.bind(frame_buffer, depth);
     if (swarms) swarms->bind(frame_buffer);
     if (temporal) temporal->bind(frame_buffer, hdr, depth, velocity, sky_painter.cloud_distance());
-    if (reflections) reflections->bind({frame_buffer, normal, depth, velocity, picture});
+    small_depth->bind(frame_buffer, depth);
+    if (reflections) {
+        reflections->bind({frame_buffer, normal, depth, small_depth->result(), velocity, picture});
+    }
     const ProbeField::Resources around{
         frame_buffer,          meshes.vertices(),     heights,
         meshes.indices(),      instances.handle,      copies.copies(),
@@ -2589,6 +2600,19 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     looks.assign(known.size(), 0);
     // Without the wind. The light around probes does not follow it, or they would never rest.
     std::vector<uint64_t> calm_looks(known.size(), 0);
+    // Without where things are, and without what only moves their vertices.
+    std::vector<uint64_t> resting_looks(known.size(), 0);
+    // How far each thing can have moved since the last frame, in meters.
+    std::vector<float> motions(known.size(), 0.0f);
+    // Shaders do not say how fast they move vertices. Most sway back and forth over seconds, and
+    // for those that are faster, no map waits for long.
+    const auto motion_by_shader = [&](uint32_t material) {
+        if (!sways(material)) return 0.0f;
+        const float reach = scene.materials[material].reach;
+        // It should have been set.
+        if (reach <= 0.0f) return INFINITY;
+        return reach * std::abs(static_cast<float>(scene.time) - last_time);  // in a second
+    };
     // Shadow maps keep a copy of what stands still. What has moved lately will do so again.
     std::vector<bool> moves(known.size(), false);
     constexpr uint64_t kLately = 30;  // in frames
@@ -2607,13 +2631,41 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         }
         calm_looks[i] = look;
         looks[i] = look_in_wind(look, instance.material);
+        resting_looks[i] = looks[i];
         if (instance.id == 0) continue;
         const uint64_t parts[] = {instance.id, instance.mesh, instance.material};
         Caster& caster = casters_before[hash_bytes(0, parts, sizeof(parts))];
-        if (caster.look != 0 && caster.look != looks[i]) caster.moved = frame_number;
+        const bool is_new = caster.look == 0;
+        const glm::mat4 world_then = is_new ? instance.world : caster.world;
+        if (!is_new && caster.look != looks[i]) caster.moved = frame_number;
         caster.look = looks[i];
+        caster.world = instance.world;
         caster.seen = frame_number;
         moves[i] = caster.moved && frame_number - *caster.moved < kLately;
+        const Sphere& sphere = known.spheres()[i];
+        motions[i] = motion_by_shader(instance.material);
+        // Rounding must not look like motion, or a map would wait forever.
+        if (world_then != instance.world) {
+            const glm::mat4 change = world_then * glm::inverse(instance.world);
+            const glm::vec3 before(change * glm::vec4(sphere.center, 1.0f));
+            float turned = 0.0f;  // at most, for each meter from the middle
+            for (int axis = 0; axis < 3; ++axis) {
+                glm::vec3 side(change[axis]);
+                side[axis] -= 1.0f;
+                turned += glm::dot(side, side);
+            }
+            // The sphere also has room for what the shader does, which already counts.
+            const float radius = sphere.radius - scene.materials[instance.material].reach;
+            motions[i] += glm::distance(before, sphere.center) + radius * std::sqrt(turned);
+        }
+        GpuMaterial resting = lasting_materials[instance.material];
+        if (sways(instance.material)) resting.parameters = {};
+        resting_looks[i] =
+            hash_bytes(hash_bytes(0, parts, sizeof(parts)), &resting, sizeof(resting));
+        // How far a pose or a shape moves something is not known.
+        if (is_new || instance.pose != nullptr || instance.shapes != nullptr) {
+            motions[i] = INFINITY;
+        }
     }
     std::erase_if(casters_before,
                   [&](const auto& entry) { return entry.second.seen != frame_number; });
@@ -2631,6 +2683,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
             calm_looks[index] = hash_bytes(hash_bytes(0, parts, sizeof(parts)), &instance.world,
                                            sizeof(instance.world));
             looks[index] = look_in_wind(calm_looks[index], instance.material.x);
+            resting_looks[index] = looks[index];
         }
     }
     const ProbeMaps probe_maps = share_probe_maps(probe_volumes);
@@ -2654,6 +2707,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     constexpr int kPatience = 8;     // in frames
     constexpr int kMostDetails = 4;  // in one frame
     int drawn_details = 0;
+    bool draws_swaying = false;  // whether copies that sway are drawn in this frame
     const bool can_any_wait = !hurry && !copies.many_are_new();
     shown_mirror = nearest_mirror(scene, eye);
     // Whether something that a lamp lights can be in the picture.
@@ -2695,13 +2749,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         ShadowAtlas::Area area;
         for (const Group& group : groups) {
             if (!(group.*casts)) continue;
-            if (group.field) {
-                // Bounced light does not follow the wind.
-                if (casts == &Group::casts_shadows && sways(group.copies->material)) {
-                    area = {glm::uvec2(0), glm::uvec2(size)};
-                }
-                continue;
-            }
+            if (group.field) continue;
             const uint32_t first = group.draw.startInstanceLocation;
             for (uint32_t i = first; i < first + group.draw.instanceCount; ++i) {
                 const Sphere& sphere = known.spheres()[i];
@@ -2724,8 +2772,9 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         // Quick to find out, but it can change without a change in what the light shows. The levels
         // of meshes follow from the accuracy and from the eye of each view.
         const float accuracy[] = {meshes.error_scale(), allowed_error, pixels_at_one_meter};
-        ShadowAtlas::Nearby nearby{hash_bytes(0, accuracy, sizeof(accuracy)),
-                                   copies.scene_version()};
+        const uint64_t accuracy_look = hash_bytes(0, accuracy, sizeof(accuracy));
+        ShadowAtlas::Nearby nearby{accuracy_look, copies.scene_version(),
+                                   mix_hash(accuracy_look, copies.scene_version())};
         const RenderScene::Ground* ground = nullptr;
         for (const Group& group : groups) {
             if (!group.casts_shadows || group.field) continue;
@@ -2734,6 +2783,8 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
             for (uint32_t i = first; i < first + group.draw.instanceCount; ++i) {
                 if (!reaches(known.spheres()[i], 0.0f)) continue;
                 nearby.all = mix_hash(nearby.all, look_now(i, group.missing));
+                nearby.resting =
+                    mix_hash(mix_hash(nearby.resting, resting_looks[i]), group.missing);
                 if (group.ground == nullptr) nearby.things = mix_hash(nearby.things, looks[i]);
             }
             // The camera decides which patches there are, but the landscape is the same.
@@ -2746,7 +2797,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         }
         // The light around probes must not depend on where the camera is, and they would never
         // rest. So their maps have the land that they see, and the same detail from anywhere.
-        ShadowAtlas::Nearby around_probes{0, copies.scene_version()};
+        ShadowAtlas::Nearby around_probes{0, copies.scene_version(), 0};
         for (const Group& group : groups) {
             if (views.probe_count == 0) break;
             if (!group.shades_probes || group.field) continue;
@@ -2867,21 +2918,55 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
             }
             if (can_all_stay) continue;
         }
+        float motion_of_copies = 0.0f;
         for (const Group& group : groups) {
             if (!group.casts_shadows || !group.field) continue;
             // Each view of a light has the same eye, apart from those of the sun.
             const CullView from = shadow_cull_view(shadows.views[static_cast<size_t>(views.first)],
                                                    eye_place, source.position);
             const uint64_t look = copies.shadow_look(*group.field, from);
-            if (look != 0) nearby.all = mix_hash(mix_hash(nearby.all, group.look), look);
+            if (look == 0) continue;
+            nearby.all = mix_hash(mix_hash(nearby.all, group.look), look);
+            nearby.resting = mix_hash(mix_hash(nearby.resting, group.calm_look), look);
+            motion_of_copies = std::max(motion_of_copies, motion_by_shader(group.copies->material));
         }
         for (size_t view = static_cast<size_t>(views.first); view < static_cast<size_t>(end);
              ++view) {
-            const CullView seen = shadow_cull_view(shadows.views[view], eye_place, source.position);
+            CullView seen = shadow_cull_view(shadows.views[view], eye_place, source.position);
+            const float texel = shadows.views[view].scale.x;
+            const float error_of_maps = error_per_meter * meshes.error_scale();
+            // Half a texel does not show either. Lamps have no single size for their texels.
+            if (directional && error_of_maps > 0.0f) {
+                seen.eye_error += 0.5f * texel / error_of_maps;
+            }
             shadows.views[view].eye = glm::vec4(seen.eye, seen.eye_error);
-            shadows.views[view].scale.w = error_per_meter * meshes.error_scale();
+            shadows.views[view].scale.w = error_of_maps;
             const uint64_t nearby_view = hash_bytes(nearby.all, &seen.eye, sizeof(seen.eye));
             if (shadow_atlas->same_nearby(view, nearby_view)) continue;
+            const uint64_t resting_view = hash_bytes(nearby.resting, &seen.eye, sizeof(seen.eye));
+            bool sways_later = false;
+            if (directional && can_any_wait) {
+                float motion = 0.0f;
+                for (size_t i = 0; i < known.size(); ++i) {
+                    if (motions[i] > motion && can_see(seen, known.spheres()[i])) {
+                        motion = motions[i];
+                    }
+                }
+                // Even slow things should not move in steps that can be seen.
+                constexpr float kLongest = 0.06f;  // in seconds
+                const float passed = std::abs(static_cast<float>(scene.time) - last_time);
+                const auto at_least = [&](float moved) {
+                    return moved > 0.0f ? std::max(moved, texel * passed / kLongest) : 0.0f;
+                };
+                // There are many copies, so not in all maps in the same frame. Those that are a
+                // frame late do not meet again.
+                const ShadowAtlas::Due due = shadow_atlas->follow(
+                    view, resting_view, {at_least(motion), at_least(motion_of_copies)},
+                    {texel, draws_swaying ? 1.25f * texel : texel});
+                shadows_wait = shadows_wait || due != ShadowAtlas::Due::kAll;
+                if (due == ShadowAtlas::Due::kNothing) continue;
+                sways_later = due == ShadowAtlas::Due::kThings && motion_of_copies > 0.0f;
+            }
             const int most = shadow_atlas->waited(view) < kPatience ? 1 : kMostDetails;
             const bool can_wait = can_any_wait && drawn_details >= most;
             if (can_wait && shadow_atlas->waits_again(view, nearby_view)) {
@@ -2893,13 +2978,16 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
             copy_work.seers.emplace_back(seen);
             ShadowDraw draw{static_cast<uint32_t>(view), {}};
             // Copies that come or go because the camera moves only change the detail.
-            const auto add_casters = [&](bool moving, std::vector<DrawBatch>& batches) {
-                const Only only{moves, moving};
+            enum class Casters { kMoving, kSwaying, kStill };
+            const auto add_casters = [&](Casters which, std::vector<DrawBatch>& batches) {
+                const Only only{moves, which == Casters::kMoving};
                 ShadowAtlas::Look contents;
                 for (const bool solid : {true, false}) {
                     for (const Group& group : groups) {
                         if (!group.casts_shadows || (group.kind.layer == kSolid) != solid) continue;
-                        if (group.field && sways(group.copies->material) != moving) continue;
+                        const bool is_swaying = group.field && sways(group.copies->material);
+                        if (is_swaying != (which == Casters::kSwaying)) continue;
+                        if (group.field && which == Casters::kMoving) continue;
                         // Most of a large world is nowhere near.
                         if (!group.field && !can_see(seen, sphere_of(group.around))) continue;
                         const uint32_t first = static_cast<uint32_t>(arguments.size());
@@ -2935,15 +3023,18 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                 return contents;
             };
             // What moves comes first, so that the rest can be taken back if there is a copy of it.
-            const ShadowAtlas::Look moving = add_casters(true, draw.moving);
+            const ShadowAtlas::Look moving = add_casters(Casters::kMoving, draw.moving);
             const Mark after_moving = mark();
-            const ShadowAtlas::Look still = add_casters(false, draw.batches);
+            const ShadowAtlas::Look swaying = add_casters(Casters::kSwaying, draw.swaying);
+            const Mark after_swaying = mark();
+            sways_later = sways_later && !draw.swaying.empty();
+            const ShadowAtlas::Look still = add_casters(Casters::kStill, draw.batches);
             // The same whether or not something still counts as moving.
             const ShadowAtlas::Look contents{
-                mix_hash(copies.scene_version(), still.things + moving.things),
-                still.detail + moving.detail};
-            const ShadowAtlas::Change change =
-                shadow_atlas->look_at(view, {nearby_view, nearby.things}, contents, can_wait);
+                mix_hash(copies.scene_version(), still.things + swaying.things + moving.things),
+                still.detail + swaying.detail + moving.detail};
+            const ShadowAtlas::Change change = shadow_atlas->look_at(
+                view, {nearby_view, nearby.things, resting_view, sways_later}, contents, can_wait);
             drawn_details += change == ShadowAtlas::Change::kDetail ? 1 : 0;
             shadows_wait = shadows_wait || change == ShadowAtlas::Change::kWaits;
             if (change == ShadowAtlas::Change::kNone || change == ShadowAtlas::Change::kWaits) {
@@ -2955,11 +3046,16 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
             const ShadowAtlas::Area area = draw.moving.empty()
                                                ? ShadowAtlas::Area{}
                                                : area_of_moving(view, seen, &Group::casts_shadows);
-            draw.refresh = shadow_atlas->refresh(view, rest, area);
-            if (draw.refresh.start == ShadowAtlas::Start::kKept) {
+            draw.refresh = shadow_atlas->refresh(view, rest, area, !draw.swaying.empty());
+            if (draw.refresh.start == ShadowAtlas::Start::kKeptSwaying) {
                 take_back(after_moving);
                 draw.batches.clear();
+                draw.swaying.clear();
+            } else if (draw.refresh.start == ShadowAtlas::Start::kKept) {
+                take_back(after_swaying);
+                draw.batches.clear();
             }
+            draws_swaying = draws_swaying || !draw.swaying.empty();
             shadow_draws.push_back(std::move(draw));
         }
     }
@@ -3304,7 +3400,7 @@ void Renderer::Impl::draw_range(DrawRange range) {
 
 void Renderer::Impl::draw_shadows() {
     nvrhi::GraphicsState state = pass_state(kShadows);
-    for (const auto& [view, batches, moving, refresh] : shadow_draws) {
+    for (const auto& [view, batches, moving, swaying, refresh] : shadow_draws) {
         const ShadowAtlas::Tile& tile = shown_shadow_tiles[view];
         // A part of the tile, in the maps or in the copies.
         const auto copy = [&](nvrhi::ITexture* to, uint32_t to_layer, nvrhi::ITexture* from,
@@ -3328,19 +3424,37 @@ void Renderer::Impl::draw_shadows() {
             }
         };
         nvrhi::TextureHandle& kept = kept_shadows[tile.layer];
+        nvrhi::TextureHandle& kept_with_swaying = kept_swaying_shadows[tile.layer];
+        const auto keep = [&](nvrhi::TextureHandle& to, const char* name) {
+            if (!to) {
+                nvrhi::TextureDesc desc = shadow_maps->getDesc();
+                desc.dimension = nvrhi::TextureDimension::Texture2D;
+                desc.arraySize = 1;
+                desc.debugName = name;
+                to = create_texture(rhi, desc);
+            }
+            copy(to, 0, shadow_maps, tile.layer, {glm::uvec2(0), glm::uvec2(tile.size)});
+        };
+        const auto draw_rest = [&] {
+            draw_all(swaying);
+            if (refresh.keeps_swaying) keep(kept_with_swaying, "shadow maps without what moves");
+            draw_all(moving);
+        };
         state.framebuffer = shadow_framebuffers[tile.layer];
         const nvrhi::Viewport area(
             static_cast<float>(tile.x), static_cast<float>(tile.x + tile.size),
             static_cast<float>(tile.y), static_cast<float>(tile.y + tile.size), 0.0f, 1.0f);
         state.viewport = {};
         state.viewport.addViewportAndScissorRect(area);
-        if (refresh.start == ShadowAtlas::Start::kKept) {
+        if (refresh.start == ShadowAtlas::Start::kKept ||
+            refresh.start == ShadowAtlas::Start::kKeptSwaying) {
             if (refresh.area.empty()) continue;
-            copy(shadow_maps, tile.layer, kept, 0, refresh.area);
+            const bool is_first = refresh.start == ShadowAtlas::Start::kKept;
+            copy(shadow_maps, tile.layer, is_first ? kept : kept_with_swaying, 0, refresh.area);
             const glm::ivec2 low = glm::uvec2(tile.x, tile.y) + refresh.area.low;
             const glm::ivec2 high = glm::uvec2(tile.x, tile.y) + refresh.area.high;
             state.viewport.scissorRects[0] = nvrhi::Rect(low.x, high.x, low.y, high.y);
-            draw_all(moving);
+            draw_rest();
             continue;
         }
         if (tile.size == static_cast<uint32_t>(options.shadow_resolution)) {
@@ -3357,16 +3471,9 @@ void Renderer::Impl::draw_shadows() {
         }
         draw_all(batches);
         if (refresh.start == ShadowAtlas::Start::kEmptyAndKeep) {
-            if (!kept) {
-                nvrhi::TextureDesc desc = shadow_maps->getDesc();
-                desc.dimension = nvrhi::TextureDimension::Texture2D;
-                desc.arraySize = 1;
-                desc.debugName = "shadow maps of what stands still";
-                kept = create_texture(rhi, desc);
-            }
-            copy(kept, 0, shadow_maps, tile.layer, {glm::uvec2(0), glm::uvec2(tile.size)});
+            keep(kept, "shadow maps of what stands still");
         }
-        draw_all(moving);
+        draw_rest();
     }
 }
 
@@ -3518,7 +3625,7 @@ Result<std::unique_ptr<Renderer>> Renderer::create(GpuDevice& device, uint32_t w
         impl->hidden_culling->ready() && impl->probes->ready() && impl->mirror->ready() &&
         impl->shafts->ready() && impl->shadow_tiles->ready() && impl->sky_painter.ready() &&
         impl->lens.ready() && impl->meter.ready() && impl->bloom.ready() &&
-        (!impl->temporal || impl->temporal->ready()) &&
+        (!impl->temporal || impl->temporal->ready()) && impl->small_depth->ready() &&
         (!impl->reflections || impl->reflections->ready()) &&
         std::all_of(std::begin(impl->passes), std::end(impl->passes),
                     [](const Pass& pass) { return !pass.layout || pass.pipeline != nullptr; }) &&
@@ -3629,6 +3736,12 @@ void Renderer::draw(const RenderScene& scene) {
     for (int i = kPrepare + 1; i < kSubmit; ++i) {
         const PassIndex index = static_cast<PassIndex>(i);
         const auto start = open_pass(index);
+        // The first of those that need it.
+        const bool traces = r.reflections && scene.screen_reflections;
+        if (index == kOcclusion ? r.options.occlusion
+                                : index == kReflections && traces && !r.options.occlusion) {
+            r.small_depth->run(r.commands);
+        }
         if (index == kGbuffer) {
             r.draw_meshes();
             if (r.swarms)
@@ -3642,7 +3755,7 @@ void Renderer::draw(const RenderScene& scene) {
         } else if (index == kMirror) {
             r.mirror->render(r.commands, r.textures->table(), r.draws.handle);
         } else if (index == kReflections) {
-            if (r.reflections && scene.screen_reflections) {
+            if (traces) {
                 r.reflections->run(r.commands);
             } else if (r.reflections) {
                 r.reflections->clear(r.commands);

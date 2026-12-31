@@ -10,9 +10,6 @@ bool has_reflection_ray(ivec2 pixel) {
     return ((pixel.x + pixel.y + int(frame.jitter.z)) & 1) == 0;
 }
 
-// Pixels of the depth buffer for one of its small copy, along each side.
-const int kDepthTile = 4;
-
 // The pixels with a ray, without gaps between them. The GPU works on many at once, and those without
 // a ray would only take up room.
 ivec2 pixel_with_ray(ivec2 place) {

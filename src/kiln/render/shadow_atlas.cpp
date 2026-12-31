@@ -61,9 +61,11 @@ void ShadowAtlas::clear() {
 void ShadowAtlas::forget_contents() {
     for (Entry& entry : entries_) {
         entry.nearby.reset();
+        entry.resting.reset();
         entry.look.reset();
         entry.kept.reset();
         entry.drawn_still.reset();
+        entry.keeps_swaying = false;
     }
 }
 
@@ -149,6 +151,18 @@ bool ShadowAtlas::same_nearby(size_t view, uint64_t nearby) const {
     return entries_[used_[view]].nearby == nearby;
 }
 
+ShadowAtlas::Due ShadowAtlas::follow(size_t view, uint64_t resting, const Motion& motion,
+                                     const Motion& limit) {
+    Entry& entry = entries_[used_[view]];
+    entry.moved.things += motion.things;
+    entry.moved.swaying += motion.swaying;
+    if (!entry.look || entry.resting != resting) return Due::kAll;
+    // When everything has stopped, it gets its exact shadow at once.
+    if (motion.things == 0.0f && motion.swaying == 0.0f) return Due::kAll;
+    if (entry.moved.swaying >= limit.swaying) return Due::kAll;
+    return entry.moved.things >= limit.things ? Due::kThings : Due::kNothing;
+}
+
 ShadowAtlas::Change ShadowAtlas::look_at(size_t view, const Nearby& nearby, const Look& look,
                                          bool can_wait) {
     Entry& entry = entries_[used_[view]];
@@ -165,26 +179,47 @@ ShadowAtlas::Change ShadowAtlas::look_at(size_t view, const Nearby& nearby, cons
         change = Change::kDetail;
     }
     entry.nearby = nearby.all;
+    entry.resting = nearby.resting;
+    entry.moved.things = 0.0f;
     entry.look = look;
+    entry.sways_later = nearby.sways_later;
+    if (nearby.sways_later) {
+        // Nothing may look like this, or the rest would never follow.
+        entry.nearby.reset();
+        entry.look->things = ~look.things;
+    } else {
+        entry.moved.swaying = 0.0f;
+    }
     entry.waited = 0;
     entry.waits_at.reset();
     return change;
 }
 
-ShadowAtlas::Refresh ShadowAtlas::refresh(size_t view, const Look& still, const Area& moving) {
+ShadowAtlas::Refresh ShadowAtlas::refresh(size_t view, const Look& still, const Area& moving,
+                                          bool sways) {
     Entry& entry = entries_[used_[view]];
     const bool same_still = entry.drawn_still == still;
     Refresh result;
+    result.area = moving;
+    if (entry.sways_later && entry.keeps_swaying && same_still) {
+        result.start = Start::kKeptSwaying;
+        result.area.add(entry.drawn_moving);
+        entry.drawn_moving = moving;
+        return result;
+    }
     if (entry.kept == still) {
         result.start = Start::kKept;
-        result.area = moving;
-        result.area.add(same_still ? entry.drawn_moving
-                                   : Area{glm::uvec2(0), glm::uvec2(entry.tile.size)});
-    } else if (same_still && !moving.empty()) {
+        const bool is_anywhere = sways || entry.has_swaying || !same_still;
+        result.area.add(is_anywhere ? Area{glm::uvec2(0), glm::uvec2(entry.tile.size)}
+                                    : entry.drawn_moving);
+    } else if (same_still && (sways || !moving.empty())) {
         // Not at once, because the maps of a lamp that moves are new in every frame.
         result.start = Start::kEmptyAndKeep;
         entry.kept = still;
     }
+    result.keeps_swaying = sways && !moving.empty() && result.start != Start::kEmpty;
+    entry.keeps_swaying = result.keeps_swaying;
+    entry.has_swaying = sways;
     entry.drawn_still = still;
     entry.drawn_moving = moving;
     return result;

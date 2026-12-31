@@ -4,6 +4,7 @@
 #include "frame.glsl"
 #include "noise.glsl"
 #include "reflections.glsl"
+#include "small_depth.glsl"
 #include "roughness.glsl"
 
 // Follows a ray from every second smooth pixel through the depth buffer, and returns the light that the

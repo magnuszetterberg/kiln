@@ -60,7 +60,7 @@ find_program(KILN_GLSLANG NAMES glslangValidator glslang REQUIRED
 set(KILN_SHADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src/kiln/render/shaders)
 set(KILN_SHADER_HEADERS)
 foreach(shader gbuffer.vert gbuffer.frag gbuffer_cutout.frag fullscreen.vert lighting.frag lighting_area.frag occlusion.frag
-        occlusion_blur.frag present.frag temporal.comp reflection_depth.comp reflection_trace.comp reflection_filter.comp
+        occlusion_blur.frag present.frag temporal.comp small_depth.comp reflection_trace.comp reflection_filter.comp
         bloom_shrink.comp lens_blur.comp lens_combine.comp lens_motion.comp lens_shrink.comp lens_tiles.comp mirror.vert mirror.frag mirror_finish.comp
         shadow_tiles.comp shadow_tiles_agree.comp shadow_edges.comp shadow_tiles_water.comp shadow_edges_water.comp shafts.comp swarm_glow.frag swarm_solid_rich.frag swarm_solid.frag swarm_glow.vert swarm_solid.vert exposure.comp sky_paint.comp cloud_shade.comp clouds.comp cloud_blend.comp cloud_noise.comp air_view.comp air_bounce.comp air_through.comp water_inside.frag water.frag water.vert foam_lace.comp waves_foam.comp waves_rows.comp waves_columns.comp waves_shrink.comp probe_move.comp gbuffer_rich.frag gbuffer_rich_cutout.frag glass_back.frag skin.frag lighting_rich.frag cull.comp cull_copies.comp grow_copies.comp pyramid.comp deform.comp particle.vert particle.frag bloom_grow.comp probe_blend.comp probe_capture.frag probe_capture.vert
         probe_clear.frag probe_clear.vert probe_relight.comp shadow.vert shadow_cutout.vert shadow_cutout.frag sky_blend.comp sky_filter.comp sky_project.comp tonemap.frag transparent.frag transparent_resolve.frag ui.vert ui.frag)

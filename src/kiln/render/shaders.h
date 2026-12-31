@@ -37,7 +37,7 @@ ShaderCode probe_clear_frag();
 ShaderCode probe_clear_vert();
 ShaderCode probe_relight_comp();
 ShaderCode temporal_comp();
-ShaderCode reflection_depth_comp();
+ShaderCode small_depth_comp();
 ShaderCode reflection_trace_comp();
 ShaderCode reflection_filter_comp();
 ShaderCode bloom_shrink_comp();

@@ -28,6 +28,23 @@ private:
     nvrhi::TextureHandle result_;
 };
 
+// A small copy of the depth buffer, with one pixel of each tile. Searches jump all over the screen,
+// and the whole depth buffer does not fit into the caches of a GPU.
+class SmallDepth {
+public:
+    SmallDepth(nvrhi::IDevice* device, uint32_t width, uint32_t height);
+
+    void bind(nvrhi::IBuffer* frame, nvrhi::ITexture* depth);
+    void run(nvrhi::ICommandList* commands);
+    nvrhi::ITexture* result() const { return result_; }
+    bool ready() const { return pass_.ready(); }
+
+private:
+    ComputePass pass_;
+    nvrhi::BindingSetHandle bindings_;
+    nvrhi::TextureHandle result_;
+};
+
 // Reflections of what is on the screen, found by following rays through the depth buffer.
 class ScreenReflections {
 public:
@@ -37,6 +54,7 @@ public:
         nvrhi::IBuffer* frame;
         nvrhi::ITexture* normal;
         nvrhi::ITexture* depth;
+        nvrhi::ITexture* small_depth;
         nvrhi::ITexture* velocity;
         nvrhi::ITexture* last_picture;
     };
@@ -46,17 +64,14 @@ public:
     void clear(nvrhi::ICommandList* commands);
     // Light, multiplied by alpha, which says how much of the reflection was found.
     nvrhi::ITexture* result() const { return result_; }
-    bool ready() const { return shrink_depth_.ready() && trace_.ready() && filter_.ready(); }
+    bool ready() const { return trace_.ready() && filter_.ready(); }
 
 private:
-    ComputePass shrink_depth_;
     ComputePass trace_;
     ComputePass filter_;
     nvrhi::SamplerHandle sampler_;
-    nvrhi::BindingSetHandle depth_bindings_;
     nvrhi::BindingSetHandle trace_bindings_;
     nvrhi::BindingSetHandle filter_bindings_;
-    nvrhi::TextureHandle small_depth_;
     nvrhi::TextureHandle raw_;
     nvrhi::TextureHandle history_;
     nvrhi::TextureHandle result_;

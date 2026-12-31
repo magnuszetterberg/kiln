@@ -649,6 +649,28 @@ TEST_CASE("a shadow map is only drawn again when it would change") {
     CHECK_FALSE(atlas.can_stay(0, 2));
     CHECK(atlas.look_at(0, {4, 2}, {8, 2}, true) == Change::kNone);
     CHECK(atlas.can_stay(0, 2));
+    // What moves slowly only matters once it has come this far, or stops, or if something else
+    // changes too.
+    using Due = kiln::ShadowAtlas::Due;
+    const auto due = [&](uint64_t resting, float things, float swaying) {
+        return atlas.follow(0, resting, {things, swaying}, {1.0f, 1.0f});
+    };
+    CHECK(atlas.look_at(0, {6, 2, 9}, {8, 2}, false) == Change::kNone);
+    CHECK(due(9, 0.4f, 0.1f) == Due::kNothing);
+    CHECK(due(9, 0.4f, 0.1f) == Due::kNothing);
+    CHECK(due(9, 0.4f, 0.1f) == Due::kThings);
+    // What sways follows later, even if nothing else changes until then.
+    CHECK(atlas.look_at(0, {7, 2, 9, true}, {9, 2}, false) == Change::kThings);
+    CHECK_FALSE(atlas.same_nearby(0, 7));
+    CHECK(due(9, 0.4f, 0.4f) == Due::kNothing);
+    CHECK(due(9, 0.0f, 0.4f) == Due::kAll);
+    CHECK(atlas.look_at(0, {7, 2, 9}, {9, 2}, false) == Change::kThings);
+    CHECK(atlas.same_nearby(0, 7));
+    CHECK(due(9, 0.4f, 0.0f) == Due::kNothing);
+    CHECK(due(9, 0.0f, 0.0f) == Due::kAll);
+    CHECK(due(8, 0.1f, 0.0f) == Due::kAll);
+    CHECK(due(9, INFINITY, 0.0f) == Due::kThings);
+    CHECK(atlas.look_at(0, {4, 2}, {8, 2}, false) == Change::kThings);
     // Only the second light moves.
     scene.lights[1].position.x = 4.0f;
     place();
@@ -822,6 +844,31 @@ TEST_CASE_FIXTURE(Fixture, "occlusion is one half in a corner, and nothing on an
     CHECK(corner.at(kCenter + 12, kCenter, 0) > corner.at(kCenter + 1, kCenter, 0) + 0.1f);
     scene.occlusion_radius = 0.0f;
     CHECK(draw("occlusion").at(kCenter, kCenter, 0) == 1.0f);
+}
+
+// Large enough that most samples come from the small copy of the depth buffer.
+TEST_CASE_FIXTURE(Fixture, "occlusion is right in a large picture too") {
+    auto large = kiln::Renderer::create(*device, 512, 512, {.antialiasing = true});
+    REQUIRE(large.ok());
+    renderer = std::move(large.value());
+    scene.environment = glm::vec3(1.0f);
+    scene.occlusion_radius = 4.0f;
+    const auto wall = [](float angle) {
+        const glm::mat4 turn =
+            glm::rotate(glm::mat4(1.0f), glm::radians(angle), glm::vec3(0, 1, 0));
+        return glm::scale(glm::translate(turn, glm::vec3(5, 0, -0.05f)), glm::vec3(10, 10, 0.1f));
+    };
+    scene.instances = {{wall(-45.0f), kCube, 0}};
+    const kiln::FloatImage open = still("occlusion");
+    for (const uint32_t x : {260u, 300u, 380u}) CHECK(open.at(x, 256, 0) > 0.98f);
+    scene.instances.push_back(
+        {glm::scale(glm::mat4(1.0f), glm::vec3(-1, 1, 1)) * wall(-45.0f), kCube, 0});
+    const kiln::FloatImage corner = still("occlusion");
+    for (const uint32_t x : {250u, 261u}) {
+        CAPTURE(x);
+        CHECK(corner.at(x, 256, 0) == doctest::Approx(0.5).epsilon(0.1));
+    }
+    CHECK(corner.at(380, 256, 0) > corner.at(261, 256, 0) + 0.1f);
 }
 
 // Along a wall that meets a floor, every place at the same height is equally dark.
@@ -5138,6 +5185,133 @@ TEST_CASE_FIXTURE(Fixture, "shadow maps in which only some things move are right
             CAPTURE(map);
             CHECK(seen[i][map] == fresh[map]);
         }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "shadow maps of the sun wait for slow things to move by a texel") {
+    scene.lights = {{kiln::Light{}, glm::vec3(0), glm::normalize(glm::vec3(-0.5f, -1, -0.4f))}};
+    scene.materials.resize(2);
+    scene.materials[1].custom = shader_from(
+        "void vertex(inout vec3 position, inout vec3 normal, Place at) {\n"
+        "    position.x += 0.1 * sin(at.time);\n}\n");
+    scene.materials[1].reach = 0.1f;
+    scene.instances = {
+        {glm::scale(glm::translate(glm::mat4(1.0f), {0, -1, 0}), glm::vec3(30, 0.1f, 30)), kCube,
+         0},
+        {glm::scale(glm::mat4(1.0f), glm::vec3(0.4f)), kCube, 1}};
+    for (size_t i = 0; i < scene.instances.size(); ++i) scene.instances[i].id = i + 1;
+    recreate({.shadow_resolution = 256});
+    const auto drawn_in = [&](int frames, float step) {
+        uint32_t drawn = 0;
+        for (int i = 0; i < frames; ++i) {
+            scene.time += 1.0f / 60.0f;
+            scene.instances[1].world[3].x += step;
+            renderer->render(scene);
+            drawn += renderer->drawn_shadow_maps();
+        }
+        return drawn;
+    };
+    drawn_in(10, 0.0f);
+    constexpr uint32_t kAll = 60 * kiln::kShadowCascades;
+    // About 15 times in a second, and not in every frame. The nearest map does not show it.
+    const uint32_t swaying = drawn_in(60, 0.0f);
+    CHECK(swaying >= 14 * (kiln::kShadowCascades - 1));
+    CHECK(swaying < kAll / 2);
+    CHECK(drawn_in(60, 0.001f) < kAll / 2);
+    // Fast things are never late.
+    for (int i = 0; i < 20; ++i) CHECK(drawn_in(1, i % 2 == 0 ? 2.0f : -2.0f) >= 3);
+    CHECK(drawn_in(1, -30.0f) > 0);
+    // What has stopped has its exact shadow. Time stands still for this.
+    while (!renderer->settled()) renderer->render(scene);
+    const auto map = [&] {
+        return kiln::to_float(renderer->capture("shadow_3").value()).value().values;
+    };
+    const std::vector<float> kept = map();
+    recreate({.shadow_resolution = 256});
+    draw("hdr");
+    CHECK(kept == map());
+}
+
+TEST_CASE_FIXTURE(Fixture, "shadow maps are right while things move among copies that sway") {
+    scene.lights = {{kiln::Light{}, glm::vec3(0), glm::normalize(glm::vec3(-0.5f, -1, -0.4f))}};
+    // It counts as swaying, but stays in place. So all maps must be right, and not only later.
+    scene.materials.resize(2);
+    scene.materials[1].custom = shader_from(
+        "void vertex(inout vec3 position, inout vec3 normal, Place at) {\n"
+        "    position.x += 0.0 * at.time;\n}\n");
+    scene.materials[1].reach = 0.05f;
+    std::vector<kiln::Copy> places;
+    for (int i = 0; i < 400; ++i) {
+        places.push_back({glm::vec3(i % 20 - 10, -1, i / 20 - 14), 0.0f, 0.3f});
+    }
+    kiln::RenderScene::CopiedMesh copies;
+    copies.places = std::make_shared<const kiln::CopyTiles>(places);
+    copies.mesh = kSphere;
+    copies.material = 1;
+    scene.copies.push_back(copies);
+    scene.instances = {
+        {glm::scale(glm::translate(glm::mat4(1.0f), {0, -1, 0}), glm::vec3(30, 0.1f, 30)), kCube,
+         0},
+        {glm::scale(glm::mat4(1.0f), glm::vec3(0.4f)), kCube, 0}};
+    for (size_t i = 0; i < scene.instances.size(); ++i) scene.instances[i].id = i + 1;
+    const auto maps = [&] {
+        std::vector<std::vector<float>> all;
+        for (int i = 0; i < kiln::kShadowCascades; ++i) {
+            const auto map = renderer->capture("shadow_" + std::to_string(i));
+            REQUIRE(map.ok());
+            all.push_back(kiln::to_float(map.value()).value().values);
+        }
+        return all;
+    };
+    // Chosen by the CPU, and by the GPU.
+    for (const uint32_t from : {UINT32_MAX, 0u}) {
+        const kiln::RendererOptions options{.shadow_resolution = 256, .hidden_culling_from = from};
+        recreate(options);
+        std::vector<kiln::RenderScene> scenes;
+        std::vector<std::vector<std::vector<float>>> seen;
+        for (int step = 0; step < 60; ++step) {
+            scene.time += 1.0f / 60.0f;
+            // Far in each frame, so that it is never late. It rests for a while, and goes on.
+            if (step < 30 || step > 40) {
+                scene.instances[1].world[3].x = 3.0f * std::sin(static_cast<float>(step));
+            }
+            renderer->render(scene);
+            if (step < 12 || step % 5 != 0) continue;
+            seen.push_back(maps());
+            scenes.push_back(scene);
+        }
+        for (size_t i = 0; i < scenes.size(); ++i) {
+            CAPTURE(from);
+            CAPTURE(i);
+            recreate(options);
+            scene = scenes[i];
+            while (!renderer->settled()) renderer->render(scene);
+            CHECK(seen[i] == maps());
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "noise for the shaders of games knows its slope") {
+    scene.materials[0].custom = shader_from(R"(
+void surface(inout Surface surface, Place at) {
+    vec3 p = at.position * 3.0 + 7.3;
+    vec3 slope;
+    float here = noise(p, slope);
+    const float e = 0.01;
+    vec3 change = vec3(noise(p + vec3(e, 0, 0)) - noise(p - vec3(e, 0, 0)),
+                       noise(p + vec3(0, e, 0)) - noise(p - vec3(0, e, 0)),
+                       noise(p + vec3(0, 0, e)) - noise(p - vec3(0, 0, e))) / (2.0 * e);
+    vec3 three = random3(floor(p));
+    bool fits = abs(here - noise(p)) < 1e-5 && distance(change, slope) < 0.01 && length(slope) > 0.0;
+    bool differs = three.x != three.y && three.y != three.z && all(lessThan(three, vec3(1.0)));
+    surface.base_color.rgb = vec3(0.0);
+    surface.emissive = vec3(fits ? 1.0 : 0.0, differs ? 1.0 : 0.0, 0.0);
+})");
+    scene.instances.push_back({glm::mat4(1.0f), kCube, 0});
+    const kiln::FloatImage hdr = draw("hdr");
+    for (const uint32_t x : {kCenter - 6, kCenter, kCenter + 5}) {
+        CHECK(hdr.at(x, kCenter + 3, 0) == doctest::Approx(1.0).epsilon(0.01));
+        CHECK(hdr.at(x, kCenter + 3, 1) == doctest::Approx(1.0).epsilon(0.01));
     }
 }
 
