@@ -221,6 +221,7 @@ kiln inspect meshes/lamp.glb
 * `kiln inspect` prints the size, triangle count, and materials of a mesh file
 * `.gltf`, `.fbx`, `.obj`, and `.stl` files also load. Prefer `.glb`, because `.obj` and `.stl` files do not say which way is up
 * Meshes and materials reload while the game runs in a window. If a changed file is broken, the last working version stays
+* For trees and other plants, [TreeGen Studio](https://github.com/SamG-Coder/ProcThreeTree) is an alternative to Sculta that looks better. Its trees have up to several hundred thousand triangles, so a forest also needs simpler ones and billboards for the distance. The [tree road](https://github.com/magnuszetterberg/kiln/tree/master/benchmarks/tree_road) shows how to make all of it. Keep TreeGen's MIT license next to the trees
 
 ## Landscapes and forests
 

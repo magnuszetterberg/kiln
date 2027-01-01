@@ -58,6 +58,8 @@ Test settings: `KILN_TEST_DEVICE=<part of name>` picks the GPU, and `KILN_TEST_V
 
 Always use [Sculta](https://github.com/wrong-nebula/sculta) 0.5.1, never Blender or another modeling tool, and never write mesh files by hand. Export `.glb`, and keep the Sculta script next to it. Sculta 0.5.1 is GPL-licensed (later versions are MIT), so it stays an external tool: do not vendor, link, or ship it.
 
+Trees and other plants are the exception: [TreeGen Studio](https://github.com/SamG-Coder/ProcThreeTree) may make them, and its trees look better. `benchmarks/tree_road` shows how, with scripts to adapt. They need its simpler levels and billboards, or a forest is far too slow. TreeGen is MIT-licensed: keep its license next to the trees, and do not vendor it.
+
 ## Before every commit
 
 1. Review the diff for correctness, style, and leftovers
