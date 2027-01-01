@@ -117,3 +117,15 @@ function test_keys_lead_to_every_chapter()
     step(30)
     expect(shared.time == t, "space did not pause")
 end
+
+function test_it_closes_ten_seconds_after_the_end()
+    step(1)
+    at(shared.long - 0.5)
+    step(20)
+    expect(not shared.closes, "it wants to close before the end")
+    step(60 * 5)
+    expect(shared.closes and shared.closes > 4 and shared.closes < 6, "it does not count down")
+    tap("r")
+    step(2)
+    expect(not shared.closes and shared.chapter == 1, "R does not stop it from closing")
+end

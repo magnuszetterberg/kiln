@@ -20,6 +20,7 @@ SECONDS = {
 -- Chapter, share of it that has gone by, and hour of the day. The sun rises while the car drives. Before that, time stands
 -- still: when the moon moves, all its shadows have to be drawn again in every frame.
 HOURS = {{1, 0, 2.6}, {3, 0, 2.6}, {3, 0.12, 3.4}, {3, 1, 11}, {15, 1, 11.4}}
+CLOSES = 10 -- seconds after the end until the program closes itself
 SPEEDS = {0.25, 0.5, 1, 2, 4, 8}
 
 -- What is only there while the camera is close: chapter and share of it, from and to
@@ -416,4 +417,11 @@ function update(dt)
     clock = math.min(shared.long, clock + gone)
     show(clock, gone)
     leap = false
+    -- Whoever goes back or starts again in this time stays
+    over = clock >= shared.long and not paused and (over or 0) + dt or 0
+    shared.closes = over > 0 and math.max(0, CLOSES - over) or nil
+    if over > 0 and words then
+        world.find("keys").text.value = string.format("The end. Closes in %d s     R: again", math.ceil(shared.closes))
+    end
+    if over >= CLOSES then world.quit() end
 end

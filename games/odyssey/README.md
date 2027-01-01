@@ -18,7 +18,7 @@ kiln test
 | H | Words on or off |
 | Escape | Leave |
 
-F4 lets you fly around while the film goes on.
+F4 lets you fly around while the film goes on. Ten seconds after the end, the program closes itself.
 
 ## Chapters
 

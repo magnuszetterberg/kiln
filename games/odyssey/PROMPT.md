@@ -26,3 +26,11 @@ The agent suggested:
 After watching the whole rough version:
 
 > tempo is good, start with the real forest and stream, but commit first
+
+## The drive, 2027-01-01
+
+After the woods were done:
+
+> when the demo is over, it needs to shutdown itself after 10seconds..
+>
+> commit and continue
