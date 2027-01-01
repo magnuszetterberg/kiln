@@ -20,3 +20,9 @@ The agent suggested:
 > yeah, build the tempo of this without effects or high detail assets first, to get the tempo of it..make sure to write down the prompt we are using to build this large demo, so its documentet into its folder
 
 > it would be cool if you could commit each 'milestone' of this demo we are doing, so we can record the progress as we expand up it
+
+## The woods, 2027-01-01
+
+After watching the whole rough version:
+
+> tempo is good, start with the real forest and stream, but commit first
