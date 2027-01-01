@@ -5190,6 +5190,44 @@ TEST_CASE_FIXTURE(Fixture, "clouds have no stripes from the steps through them")
     CHECK(noise / light < 0.004);
 }
 
+// Clouds that rush past change their shape, so few frames are added up for them. The steps through
+// them showed as stripes then.
+TEST_CASE_FIXTURE(Fixture, "clouds have no stripes while the camera flies past them") {
+    auto large = kiln::Renderer::create(*device, 512, 256, {.antialiasing = true});
+    REQUIRE(large.ok());
+    renderer = std::move(large.value());
+    kiln::Atmosphere sky;
+    sky.clouds = 0.4f;
+    sky.wind = 0.0f;
+    show_sky(scene, sky);
+    scene.camera.fov = 30.0f;
+    scene.camera_world = looking(glm::normalize(glm::vec3(0, 0.1f, -1)));
+    scene.camera_world[3] = glm::vec4(0, 700, 0, 1);
+    const auto next = [&] {
+        scene.camera_world[3].y += 500.0f / 60.0f;  // meters in a frame
+        renderer->render(scene);
+        return kiln::to_float(renderer->capture("hdr").value()).value();
+    };
+    for (int i = 0; i < 40; ++i) next();
+    const kiln::FloatImage before = next();
+    const kiln::FloatImage seen = next();
+    // Stripes are somewhere else in each frame, and change from one pixel to the next.
+    double stripes = 0.0;
+    double light = 0.0;
+    for (uint32_t y = 1; y + 1 < seen.height; ++y) {
+        for (uint32_t x = 1; x + 1 < seen.width; ++x) {
+            const auto change = [&](uint32_t i, uint32_t j) {
+                return static_cast<double>(seen.at(i, j, 0) - before.at(i, j, 0));
+            };
+            stripes += std::abs(change(x, y) - 0.25 * (change(x - 1, y) + change(x + 1, y) +
+                                                       change(x, y - 1) + change(x, y + 1)));
+            light += static_cast<double>(seen.at(x, y, 0));
+        }
+    }
+    CAPTURE(stripes / light);
+    CHECK(stripes / light < 0.004);
+}
+
 TEST_CASE_FIXTURE(Fixture, "clouds in a reflection move in every picture") {
     kiln::Atmosphere sky;
     sky.clouds = 0.5f;
