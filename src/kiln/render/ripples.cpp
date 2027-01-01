@@ -101,8 +101,7 @@ void Ripples::place(const RenderScene& scene) {
             const float free = std::max(0.5f * (side + 1.0f - width), 0.0f);
             return std::round(std::clamp(camera, -free, free) / texel) * texel;
         };
-        map.low =
-            glm::vec2(middle(eye.x, water.width), middle(eye.z, water.length)) - 0.5f * width;
+        map.low = glm::vec2(middle(eye.x, water.width), middle(eye.z, water.length)) - 0.5f * width;
         if (map.is_new) map.past_low = map.low;
     }
 }

@@ -165,8 +165,8 @@ WaterPass::WaterPass(nvrhi::IDevice* device, nvrhi::ITexture* picture, nvrhi::IT
     for (const uint32_t slot : {15u, 16u, 30u, 31u}) {
         layout.bindings.push_back(Item::StructuredBuffer_SRV(slot));
     }
-    for (const uint32_t slot : {17u, 20u, 21u, 22u, 23u, 24u, 29u, 32u, 33u, 34u, 35u, 36u,
-                                37u, 38u}) {
+    for (const uint32_t slot :
+         {17u, 20u, 21u, 22u, 23u, 24u, 29u, 32u, 33u, 34u, 35u, 36u, 37u, 38u}) {
         layout.bindings.push_back(Item::Texture_SRV(slot));
     }
     for (uint32_t slot = 1; slot <= 3; ++slot) layout.bindings.push_back(Item::Sampler(slot));
@@ -227,8 +227,8 @@ WaterPass::WaterPass(nvrhi::IDevice* device, nvrhi::ITexture* picture, nvrhi::IT
 
 bool WaterPass::ready() const {
     return add_rows_.ready() && add_columns_.ready() && find_foam_.ready() && shrink_.ready() &&
-           draw_lace_.ready() && ripples_.ready() && shadow_tiles_.ready() && depth_pipeline_ && surface_pipeline_ &&
-           inside_pipelines_[0] && inside_pipelines_[1];
+           draw_lace_.ready() && ripples_.ready() && shadow_tiles_.ready() && depth_pipeline_ &&
+           surface_pipeline_ && inside_pipelines_[0] && inside_pipelines_[1];
 }
 
 void WaterPass::make_images(uint32_t waters) {

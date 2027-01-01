@@ -10,9 +10,9 @@
 
 namespace kiln {
 
-// Rings on lakes where flowing water falls into them. Each drop that goes through the surface pushes
-// it down, and the waves of that spread in a map that lies on the water. It follows the camera if
-// the water is larger.
+// Rings on lakes where flowing water falls into them. Each drop that goes through the surface
+// pushes it down, and the waves of that spread in a map that lies on the water. It follows the
+// camera if the water is larger.
 class Ripples {
 public:
     static constexpr uint32_t kMaxWaters = 4;
@@ -28,8 +28,8 @@ public:
 
     // Decides where the maps are. Call it before those that draw the water ask for them.
     void place(const RenderScene& scene);
-    // The lowest corner of the map along X and Z, relative to the middle of the water, and 1 divided
-    // by its width. That is 0 without ripples.
+    // The lowest corner of the map along X and Z, relative to the middle of the water, and 1
+    // divided by its width. That is 0 without ripples.
     glm::vec4 map(size_t water) const;
     // Moves the ripples on to the time of the scene. Call it after the step of the fluids.
     void step(nvrhi::ICommandList* commands, const RenderScene& scene, const Fluids& fluids);

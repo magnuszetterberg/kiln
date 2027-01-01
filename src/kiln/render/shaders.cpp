@@ -67,6 +67,8 @@
 #include "shaders/pyramid.comp.h"
 #include "shaders/reflection_filter.comp.h"
 #include "shaders/reflection_trace.comp.h"
+#include "shaders/ripples_move.comp.h"
+#include "shaders/ripples_push.comp.h"
 #include "shaders/shadow.vert.h"
 #include "shaders/shadow_cutout.frag.h"
 #include "shaders/shadow_cutout.vert.h"
@@ -99,8 +101,6 @@
 #include "shaders/waves_columns.comp.h"
 #include "shaders/waves_foam.comp.h"
 #include "shaders/waves_rows.comp.h"
-#include "shaders/ripples_move.comp.h"
-#include "shaders/ripples_push.comp.h"
 #include "shaders/waves_shrink.comp.h"
 
 namespace kiln::shaders {
