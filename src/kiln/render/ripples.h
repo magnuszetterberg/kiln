@@ -48,7 +48,6 @@ private:
         bool is_new = true;
     };
 
-    nvrhi::IDevice* device_;
     ComputePass push_;
     ComputePass move_;
     nvrhi::BufferHandle cells_;

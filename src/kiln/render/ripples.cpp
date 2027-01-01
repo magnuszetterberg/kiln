@@ -53,7 +53,7 @@ bool touches(const RenderScene::FluidPlace& fluid, const RenderScene::WaterPlace
 
 }  // namespace
 
-Ripples::Ripples(nvrhi::IDevice* device) : device_(device) {
+Ripples::Ripples(nvrhi::IDevice* device) {
     using Item = nvrhi::BindingLayoutItem;
     using Resource = nvrhi::BindingSetItem;
     push_ = ComputePass(device, shaders::ripples_push_comp(),
