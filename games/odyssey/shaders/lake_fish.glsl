@@ -60,7 +60,7 @@ void paint(inout Surface f, Place at, float whose) {
         vec2 id = floor(cell), gap = (fract(cell) - 0.5 - 0.3 * (vec2(random(id + who.xy), random(id + 9.0)) - 0.5)) * vec2(0.62, 1.0);
         c = mix(c, vec3(0.30, 0.30, 0.14), 0.75 * (1.0 - smoothstep(0.16, 0.30, length(gap))) * smoothstep(0.24, 0.30, s) * step(0.15, random(id + 4.0)));
         c = mix(c, vec3(0.34, 0.33, 0.24), smoothstep(0.030, 0.055, -h));
-        if (fin) c = mix(vec3(0.15, 0.095, 0.035), vec3(0.03, 0.03, 0.015), smoothstep(0.45, 0.65, noise(vec3(s * 26.0, h * 30.0, whose * 9.0))));
+        if (fin) c = mix(vec3(0.20, 0.135, 0.055), vec3(0.040, 0.040, 0.019), 0.85 * smoothstep(0.42, 0.66, noise(vec3(s * 44.0, h * 52.0, whose * 9.0))));
     }
     // What makes it a living thing: blotches, scales one by one, and a shimmer that changes with the view
     c *= (0.62 + 0.76 * clouds(q * vec3(7.0, 9.0, 1.0) + who, 3)) * (1.0 + 0.5 * small_ + 0.5 * tiny);
@@ -77,12 +77,12 @@ void paint(inout Surface f, Place at, float whose) {
         c = mix(c, c * 1.35 + 0.04, 0.4 * lit_ * lit_ * (1.0 - rim) * body_);
         vec3 side_ = normalize(cross(f.normal, vec3(0, 1, 0)) + 1e-4);
         f.normal = normalize(f.normal + (side_ * at_.x + vec3(0, 1, 0) * at_.y) * 0.16 * body_ + 0.10 * (vec3(lit_, random(id + 5.0), random(id + 9.0)) - 0.5) * body_);
-        c *= 1.0 - 0.5 * bar(s - 0.9 * h * h + 0.01 * small_, 0.235, 0.004, 0.008) * (1.0 - smoothstep(0.05, 0.11, abs(h)));
+        c *= 1.0 - 0.5 * bar(s - 0.9 * h * h + 0.01 * small_, 0.235, 0.004, 0.008) * (species > 1.5 ? 0.7 * (1.0 - smoothstep(0.005, 0.032, abs(h + 0.008))) : 1.0 - smoothstep(0.05, 0.11, abs(h)));
         c += (0.5 + 0.5 * cos(6.28318 * (vec3(0.0, 0.33, 0.67) + 1.3 * facing + 0.25 * lit_))) * 0.06 * pow(1.0 - facing, 1.5) * body_;
         // From further away, patches of scales that lie a bit differently are all that is left of them
         f.normal = normalize(f.normal + (side_ * small_ + vec3(0, 1, 0) * (noise(q * 24.0 + who + 7.0) - 0.5)) * 0.30 + (side_ * tiny + vec3(0, 1, 0) * (noise(q * 70.0 + who + 7.0) - 0.5)) * 0.24);
         c *= 1.0 - 0.6 * bar(h + 0.022 + 0.35 * max(s - 0.02, 0.0), 0.0, 0.0025, 0.004) * (1.0 - smoothstep(0.075, 0.095, s));  // the mouth
-        c *= 1.0 - 0.35 * smoothstep(0.25, 0.235, s) * smoothstep(0.205, 0.235, s);  // the edge of the gills
+        c *= 1.0 - (species > 1.5 ? 0.12 : 0.35) * smoothstep(0.25, 0.235, s) * smoothstep(0.205, 0.235, s);  // the edge of the gills
         shine = clamp(shine + 0.25 * (lit_ - 0.4) * body_ + 0.30 * small_ + 0.25 * tiny, 0.16, 0.8);
         f.metallic = (species < 0.5 ? 0.40 : species < 1.5 ? 0.50 : 0.15) * (1.0 - 0.8 * back) * (1.0 - belly) * smoothstep(0.16, 0.28, s);  // scales are mirrors
     } else if (fin) {

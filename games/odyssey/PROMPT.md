@@ -74,3 +74,7 @@ About the first fish in the lake:
 > the perch fish does look very plastic.. are you using pbr materials for this demo in general??
 
 > and also.. they seems to not be affected by the murky water at all? they stick out
+
+After the lake was done:
+
+> the pike looks incorrect on the tail of it

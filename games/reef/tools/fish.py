@@ -25,9 +25,9 @@ def ragged(rng, n):
     return [0.07 * math.sin(7 * i / n + a) + 0.05 * math.sin(13 * i / n + b) + 0.03 * math.sin(19 * i / n + c) for i in range(n)]
 
 
-def fish(name, note, top, low, wide, back=(), under=(), tail=(0.17, 0.16, 0.45), side=0.13, eye=(0.10, 0.045, 0.020), belly=0.10, end=0.84, streamer=0.0, spikes=False, blunt=0.75, fine=True):
+def fish(name, note, top, low, wide, back=(), under=(), tail=(0.17, 0.16, 0.45), side=0.13, eye=(0.10, 0.045, 0.020), belly=0.10, end=0.84, streamer=0.0, spikes=False, blunt=0.75, fine=True, sweep=0.10):
     """Top and low are the outline of the body as (share of its length, height). Back and under are fins: start, end, and
-    heights along them. Tail: length, half of its height, and how deep it is cut. Without fine, it is for shoals."""
+    heights along them, and sweep is how far these lean back. Tail: length, half of its height, and how deep it is cut. Without fine, it is for shoals."""
     p = Piece(name if fine else f"{name}_shoal", note, smooth=80, seed=name)
     rng = p.rng
     lip_up, lip_low, half_ = curve(top, 0), curve(low, 0), curve(wide, 0)
@@ -74,7 +74,7 @@ def fish(name, note, top, low, wide, back=(), under=(), tail=(0.17, 0.16, 0.45),
             w = half(0.045) * 0.95
             p.tube([(-w, y_at(0.055), z - 0.012 - drop * 0.3), (-w * 0.72, y_at(0.016), z - 0.003), (0, 0.5 + 0.003 - drop * 0.6, z), (w * 0.72, y_at(0.016), z - 0.003), (w, y_at(0.055), z - 0.012 - drop * 0.3)], r * (0.5 + 8 * half(0.06)), r * (0.5 + 8 * half(0.06)) * 0.97, BODY, 8)
 
-    def fin(s0, s1, heights, line, sign, sweep=0.10):
+    def fin(s0, s1, heights, line, sign):
         tall = curve([(i / (len(heights) - 1), h) for i, h in enumerate(heights)], 0)
         columns, rows = (29, 6) if fine else (9, 3)
         wave, wave2, torn = rng.uniform(0, 6), rng.uniform(0, 6), ragged(rng, columns)
