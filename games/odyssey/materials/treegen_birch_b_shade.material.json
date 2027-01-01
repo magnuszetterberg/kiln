@@ -1,1 +1,1 @@
-{"base_color": [1, 1, 1], "base_color_texture": "images/treegen_birch_b_far_color.png", "shader": "shaders/tree_shade.glsl", "cutoff": 0.5, "reach": 16.7, "parameters": {"wide": 0.55735, "base": -0.005, "from": 40, "to": 50}, "transparency": "cutout", "double_sided": true, "finish": "leaf"}
+{"base_color": [1, 1, 1], "base_color_texture": "images/treegen_birch_b_far_color.png", "shader": "shaders/tree_shade.glsl", "cutoff": 0.5, "reach": 16.7, "parameters": {"wide": 0.55735, "base": -0.005}, "transparency": "cutout", "double_sided": true, "finish": "leaf"}

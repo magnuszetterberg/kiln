@@ -769,6 +769,13 @@ struct Renderer::Impl {
         uint64_t seen = 0;
     };
     std::unordered_map<uint64_t, Caster> casters_before;
+    // What the shaders of games can follow.
+    struct Followed {
+        glm::vec3 place{0.0f};
+        uint64_t moved = 0;  // in which frame
+    };
+    Followed followed_sun;
+    Followed followed_camera;
     bool shadows_wait = false;  // whether some map is not up to date
     Camera camera;
 };
@@ -2620,9 +2627,38 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         }
         return look;
     };
+    // What can move vertices, or holes, although nothing in the scene changes. Only together with
+    // a function for vertices: without one, holes that change never had new shadows.
+    const auto follows_of = [&](uint32_t material) {
+        CustomShader::Follows follows = scene.materials[material].custom->vertex_follows();
+        if (scene.materials[material].transparency != Transparency::kNone) {
+            const CustomShader::Follows& holes =
+                scene.materials[material].custom->surface_follows();
+            follows.time |= holes.time;
+            follows.sun |= holes.sun;
+            follows.camera |= holes.camera;
+        }
+        return follows;
+    };
+    const glm::vec3 sun_now(SkyPainter::constants(scene).sun);
+    const glm::vec3 camera_now(scene.camera_world[3]);
+    if (sun_now != followed_sun.place) followed_sun = {sun_now, frame_number};
+    if (camera_now != followed_camera.place) followed_camera = {camera_now, frame_number};
+    // Whether a shader has moved something within so many frames.
+    const auto stirs = [&](uint32_t material, uint64_t frames) {
+        if (!sways(material)) return false;
+        const CustomShader::Follows follows = follows_of(material);
+        return follows.time || (follows.sun && frame_number - followed_sun.moved < frames) ||
+               (follows.camera && frame_number - followed_camera.moved < frames);
+    };
     // Such as leaves in the wind.
     const auto look_in_wind = [&](uint64_t look, uint32_t material) {
-        return sways(material) ? hash_bytes(look, &scene.time, sizeof(scene.time)) : look;
+        if (!sways(material)) return look;
+        const CustomShader::Follows follows = follows_of(material);
+        if (follows.time) look = hash_bytes(look, &scene.time, sizeof(scene.time));
+        if (follows.sun) look = hash_bytes(look, &sun_now, sizeof(sun_now));
+        if (follows.camera) look = hash_bytes(look, &camera_now, sizeof(camera_now));
+        return look;
     };
     looks.assign(known.size(), 0);
     // Without the wind. The light around probes does not follow it, or they would never rest.
@@ -2663,6 +2699,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         const uint64_t parts[] = {instance.id, instance.mesh, instance.material};
         Caster& caster = casters_before[hash_bytes(0, parts, sizeof(parts))];
         const bool is_new = caster.look == 0;
+        const bool is_same = caster.look == looks[i];
         const glm::mat4 world_then = is_new ? instance.world : caster.world;
         if (!is_new && caster.look != looks[i]) caster.moved = frame_number;
         caster.look = looks[i];
@@ -2670,7 +2707,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         caster.seen = frame_number;
         moves[i] = caster.moved && frame_number - *caster.moved < kLately;
         const Sphere& sphere = known.spheres()[i];
-        motions[i] = motion_by_shader(instance.material);
+        if (!is_same) motions[i] = motion_by_shader(instance.material);
         // Rounding must not look like motion, or a map would wait forever.
         if (world_then != instance.world) {
             const glm::mat4 change = world_then * glm::inverse(instance.world);
@@ -2955,6 +2992,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
             if (look == 0) continue;
             nearby.all = mix_hash(mix_hash(nearby.all, group.look), look);
             nearby.resting = mix_hash(mix_hash(nearby.resting, group.calm_look), look);
+            if (!stirs(group.copies->material, 1)) continue;
             motion_of_copies = std::max(motion_of_copies, motion_by_shader(group.copies->material));
         }
         for (size_t view = static_cast<size_t>(views.first); view < static_cast<size_t>(end);
@@ -3012,7 +3050,8 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                 for (const bool solid : {true, false}) {
                     for (const Group& group : groups) {
                         if (!group.casts_shadows || (group.kind.layer == kSolid) != solid) continue;
-                        const bool is_swaying = group.field && sways(group.copies->material);
+                        const bool is_swaying =
+                            group.field && stirs(group.copies->material, kLately);
                         if (is_swaying != (which == Casters::kSwaying)) continue;
                         if (group.field && which == Casters::kMoving) continue;
                         // Most of a large world is nowhere near.

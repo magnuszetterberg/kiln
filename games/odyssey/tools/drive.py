@@ -22,7 +22,7 @@ NEAR, MID, FAR, DISSOLVE = 12, 32, 85, 0.3  # meters where the levels change, an
 SHADOWS = 450
 FAR_COLORS = ("red", "green", "blue", "always", "toward", "across", "above", "low")  # of the billboards, see shaders/tree_billboard.glsl
 # While the sun moves, all shadows are drawn again in every frame. With meshes, those of a forest under a low sun take 23 ms.
-# So trees farther away than this cast the shadow of a picture of them, see tree_shade.glsl. It takes over along the last 10 m.
+# So by day, trees cast the shadow of a picture of them, see tree_shade.glsl. Before sunrise, they only have shadows up to this distance.
 SHADE = 50
 CLOSE = ("spruce_b", "spruce_c", "birch_b")  # kinds that also have a level for less than NEAR, for the walk at the start
 PLANE = 20.0  # a billboard is a plane this large, see benchmarks/tree_road/make.py
@@ -162,7 +162,7 @@ def tree_materials(write, looks):
         write(f"materials/treegen_{tree}_far.material.json", {"base_color": [1, 1, 1], "roughness": 1.0, "base_color_texture": f"images/treegen_{tree}_far_color.png", "shader": "shaders/tree_billboard.glsl", "cutoff": 0.5,
               "reach": round(1.5 * wide, 1), "parameters": {"wide": round(wide / PLANE, 5), "base": round(base / PLANE, 5), "ahead": round(0.3 * wide / PLANE, 5), "shadows": SHADOWS} | crown | colors} | CUT)
         write(f"materials/treegen_{tree}_shade.material.json", {"base_color": [1, 1, 1], "base_color_texture": f"images/treegen_{tree}_far_color.png", "shader": "shaders/tree_shade.glsl", "cutoff": 0.5,
-              "reach": round(1.5 * wide, 1), "parameters": {"wide": round(wide / PLANE, 5), "base": round(base / PLANE, 5), "from": SHADE - 10, "to": SHADE}} | CUT)
+              "reach": round(1.5 * wide, 1), "parameters": {"wide": round(wide / PLANE, 5), "base": round(base / PLANE, 5)}} | CUT)
 
 
 def make_trees(w, places, woods):

@@ -477,7 +477,7 @@ Use it with `"shader": "shaders/lava.glsl"` and `"parameters": {"speed": 2}`, in
 | `seen(uv)`, `distance_at(uv)` | Only in `picture`: the finished picture, and the meters to what is there. Uv goes from the top left to the bottom right |
 
 * If vertices move, set `reach` in the material to the largest distance in meters. Otherwise, things vanish at the edge of the picture. Correct `normal` too, or the light stays as if nothing had moved
-* Only give a shader a `vertex` function if it moves something. With one, everything that uses it gets new shadows several times in a second, or in every frame if `reach` is missing, even if a parameter keeps it still. If some things move and others do not, use two files
+* A `vertex` function that uses `at.time` makes new shadows several times in a second for everything that has the shader, or in every frame if `reach` is missing, even if a parameter keeps it still. With `at.view`, it does so while the camera moves. In a `cutout` material, the same goes for `surface`. If some things move and others do not, use two files
 * For bumps, use the slope: `surface.normal = normalize(surface.normal - amount * (slope - dot(slope, surface.normal) * surface.normal))`. Comparing the noise of four places takes four times as long. Skip details that are smaller than a pixel, which `length(fwidth(at.position))` meters tells you, and what is hidden by another layer
 * The mesh needs enough vertices to bend. The built-in `plane` and `cube` have too few
 * To make holes, set `transparency` to `cutout` and change `base_color.a`

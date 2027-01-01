@@ -41,6 +41,12 @@ public:
         std::string name;
         float value = 0.0f;  // unless a material sets another
     };
+    // What a function can follow without any change in the scene. True if that is not certain.
+    struct Follows {
+        bool time = false;
+        bool sun = false;
+        bool camera = false;
+    };
     static constexpr size_t kMaxParameters = 16;
     using Values = std::array<float, kMaxParameters>;
 
@@ -56,6 +62,8 @@ public:
     bool has_surface() const { return has_surface_; }
     bool has_vertex() const { return has_vertex_; }
     bool has_picture() const { return has_picture_; }
+    const Follows& vertex_follows() const { return vertex_follows_; }
+    const Follows& surface_follows() const { return surface_follows_; }
     const std::vector<Parameter>& parameters() const { return parameters_; }
     // The defaults, changed by those of the given names that exist.
     Values values(const std::map<std::string, float>& changes) const;
@@ -76,6 +84,8 @@ private:
     bool has_surface_ = false;
     bool has_vertex_ = false;
     bool has_picture_ = false;
+    Follows vertex_follows_;
+    Follows surface_follows_;
     std::vector<Parameter> parameters_;
     mutable std::array<std::unique_ptr<std::vector<uint32_t>>, static_cast<size_t>(Stage::kCount)>
         code_;

@@ -45,6 +45,39 @@ TEST_CASE("a shader tells its functions and its parameters") {
     CHECK(values[1] == 3.0f);
 }
 
+TEST_CASE("a shader tells what moves its vertices") {
+    const ShaderFolder folder;
+    const auto told = [&](const std::string& more, const std::string& vertex) {
+        const Loaded shader = folder.load(
+            more + "\nvoid vertex(inout vec3 position, inout vec3 normal, Place at) {" + vertex +
+            "}\nvoid surface(inout Surface s, Place at) { s.roughness = at.time * at.view.x; }\n");
+        REQUIRE(shader.ok());
+        CHECK(shader.value()->surface_follows().time);
+        CHECK(shader.value()->surface_follows().camera);
+        const kiln::CustomShader::Follows follows = shader.value()->vertex_follows();
+        return std::string(follows.time ? "t" : "") + (follows.sun ? "s" : "") +
+               (follows.camera ? "c" : "");
+    };
+    CHECK(told("", "position += at.normal;  // not at.time\n") == "");
+    CHECK(told("/* frame.clock */", "{ float view = 1.0; position.y += view; }") == "");
+    CHECK(told("", "position.y += sin(at . time);") == "t");
+    CHECK(told("", "position += at.view;") == "c");
+    CHECK(told("", "position += frame.air_sun.xyz;") == "s");
+    CHECK(told("", "position += frame.air_sun.xyz + frame.camera_position.xyz;") == "sc");
+    // Anything else from inside of Kiln can change at any time.
+    CHECK(told("", "position += frame.air_sunlight.xyz;") == "tsc");
+    CHECK(told("", "position.x += frame.clock.x;") == "tsc");
+    // Through other functions, and macros, but not in those that nobody calls.
+    const std::string wind =
+        "float wind(Place p) { if (p.uv.x > 0.0) { return p.time; } return 0.0; }\n"
+        "float gust(Place p)\n{ return 2.0 * wind(p); }";
+    CHECK(told(wind, "position.x += 1.0;") == "");
+    CHECK(told(wind, "position.x += gust(at);") == "t");
+    CHECK(told(wind + "\n#define WIND gust(at)", "position.x += WIND;") == "t");
+    CHECK(told("const float kSizes[2] = {1.0, 2.0};\nstruct Two { float a; };",
+               "position.x += kSizes[1];") == "");
+}
+
 TEST_CASE("every stage of a shader compiles, whatever functions it has") {
     using Stage = kiln::CustomShader::Stage;
     const std::string surface = "uniform float size = 1.0;\n" + kSurface +

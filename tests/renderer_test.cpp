@@ -5670,6 +5670,76 @@ TEST_CASE_FIXTURE(Fixture, "shadow maps of the sun wait for slow things to move 
     CHECK(kept == map());
 }
 
+// A shader that moves vertices does not always move them over time. Those that it only puts
+// somewhere else had new shadows in every frame.
+TEST_CASE_FIXTURE(Fixture, "a shader that does not follow the time keeps its shadows") {
+    scene.lights = {{kiln::Light{}, glm::vec3(0), glm::normalize(glm::vec3(-0.5f, -1, -0.4f))}};
+    scene.materials.resize(2);
+    scene.materials[1].reach = 0.5f;
+    kiln::RenderScene::CopiedMesh copies;
+    copies.places = std::make_shared<const kiln::CopyTiles>(
+        std::vector<kiln::Copy>{{glm::vec3(-1, 0, -1), 0.0f, 0.4f}});
+    copies.mesh = kSphere;
+    copies.material = 1;
+    scene.copies.push_back(copies);
+    scene.instances = {
+        {glm::scale(glm::translate(glm::mat4(1.0f), {0, -1, 0}), glm::vec3(30, 0.1f, 30)), kCube,
+         0},
+        {glm::scale(glm::mat4(1.0f), glm::vec3(0.4f)), kCube, 1}};
+    for (size_t i = 0; i < scene.instances.size(); ++i) scene.instances[i].id = i + 1;
+    const auto drawn_in = [&](int frames, float camera_step) {
+        uint32_t drawn = 0;
+        for (int i = 0; i < frames; ++i) {
+            scene.time += 1.0f / 60.0f;
+            scene.camera_world[3].x += camera_step;
+            renderer->render(scene);
+            drawn += renderer->drawn_shadow_maps();
+        }
+        return drawn;
+    };
+    const auto start = [&](const std::string& move) {
+        scene.materials[1].custom = shader_from(
+            "uniform float more = 0.0;\n"
+            "void vertex(inout vec3 position, inout vec3 normal, Place at) {\n    " +
+            move + "\n}\n");
+        scene.materials[1].custom_values = {};
+        recreate({.shadow_resolution = 256});
+        drawn_in(50, 0.0f);
+    };
+    // Steps of the camera that are too small to move the maps of the sun.
+    constexpr float kStep = 1e-4f;
+    start("position.x += 0.2 + more;");
+    CHECK(drawn_in(30, 0.0f) == 0);
+    CHECK(drawn_in(30, kStep) == 0);
+    // Parameters still count, and the shadow is exact as soon as they stay the same.
+    scene.materials[1].custom_values[0] = 0.2f;
+    CHECK(drawn_in(3, 0.0f) > 0);
+    const auto map = [&] {
+        return kiln::to_float(renderer->capture("shadow_0").value()).value().values;
+    };
+    const std::vector<float> kept = map();
+    recreate({.shadow_resolution = 256});
+    draw("hdr");
+    CHECK(kept == map());
+
+    start("position += 0.2 * at.view;");
+    CHECK(drawn_in(30, 0.0f) == 0);
+    CHECK(drawn_in(30, kStep) > 0);
+    CHECK(drawn_in(50, 0.0f) < 30);
+    CHECK(drawn_in(30, 0.0f) == 0);
+
+    start("position.x += 0.2 * sin(at.time);");
+    CHECK(drawn_in(30, 0.0f) > 0);
+
+    kiln::Atmosphere sky;
+    show_sky(scene, sky);
+    start("position += 0.2 * frame.air_sun.xyz;");
+    CHECK(drawn_in(30, 0.0f) == 0);
+    sky.time += 0.01f;
+    show_sky(scene, sky);
+    CHECK(drawn_in(3, 0.0f) > 0);
+}
+
 TEST_CASE_FIXTURE(Fixture, "shadow maps are right while things move among copies that sway") {
     scene.lights = {{kiln::Light{}, glm::vec3(0), glm::normalize(glm::vec3(-0.5f, -1, -0.4f))}};
     // It counts as swaying, but stays in place. So all maps must be right, and not only later.
