@@ -1,6 +1,8 @@
 """The base on the moon: a hangar that is open to the south, a passage to the west, and a room with a window to the Earth.
 
 Its meshes are in meshes/base_*.sculta, and its furniture comes from tools/space_pictures.py. The ship lands at 0, 0, 0."""
+import math
+
 import numpy as np
 
 COLD, WARM = [0.82, 0.92, 1.0], [1.0, 0.80, 0.58]
@@ -117,3 +119,33 @@ def make_base(w):
     # Bounced light. Every room has its own, and none reaches through a wall
     for name, at, size, spacing in (("hangar", (0, 4.45, 0), (22.6, 8.2, 31), 2.0), ("way", (-19.2, 1.5, 0), (13, 2.5, 3.4), 0.9), ("room", (-31.6, 2.45, 0), (10.3, 4.5, 13.3), 1.1)):
         w.add(f"base_probes_{name}", "moon", at, light_probes={"size": list(size), "spacing": spacing})
+
+    # It looks at the Earth, and somebody will look through it
+    x, y = TELESCOPE
+    w.add("base_telescope", "moon", (x, 0, 0), [0, 90, 0], mesh={"source": "meshes/telescope_stand.glb"})
+    w.add("base_telescope_tube", "base_telescope", (0, 1.62, 0), [math.degrees(math.atan2(*TO_EARTH[::-1])), 0, 0], mesh={"source": "meshes/telescope_tube.glb"})
+    make_aliens(w)
+
+
+TELESCOPE, TO_EARTH = (-35.75, 1.62), (0.9, 0.40)  # X and height where it turns, and how far west and up the Earth is
+
+
+def make_aliens(w):
+    """Three of them outside of the window. They are only there while somebody looks at them from the Earth. scripts/aliens.lua moves them."""
+    ground = -0.15
+    all_ = {"aliens": {"transform": {}, "script": {"source": "scripts/aliens.lua"}},
+            "alien_probe": {"parent": "aliens", "transform": {"position": [-43.6, ground, 4.1], "rotation": [0, 70, 0]}, "mesh": {"source": "meshes/alien_probe.glb"}},
+            "alien_glow": {"parent": "alien_probe", "transform": {"position": [0, 1.80, 0]}, "light": {"type": "point", "color": [0.15, 0.85, 1.0], "intensity": 9, "range": 7, "shadows": False}}}
+    part = lambda name, parent, at, mesh: all_.update({name: {"parent": parent, "transform": {"position": at}, "mesh": {"source": f"meshes/alien_{mesh}.glb"}}})
+    for i in range(1, 4):
+        me = f"alien_{i}"
+        all_[me] = {"parent": "aliens", "transform": {"position": [-48.0, ground, 3.0 * i]}}
+        part(f"{me}_body", me, [0, 1.19, 0], "body")
+        part(f"{me}_head", f"{me}_body", [0, 0.78, 0], "head")
+        for side, name in ((-1, "left"), (1, "right")):
+            part(f"{me}_arm_{name}", f"{me}_body", [0.165 * side, 0.54, 0], "arm")
+            part(f"{me}_forearm_{name}", f"{me}_arm_{name}", [0, -0.42, 0], "forearm")
+            part(f"{me}_thigh_{name}", f"{me}_body", [0.062 * side, 0, 0], "thigh")
+            part(f"{me}_shin_{name}", f"{me}_thigh_{name}", [0, -0.58, 0], "shin")
+    part("alien_recorder", "alien_1_forearm_right", [-0.06, -0.50, -0.02], "recorder")
+    w.write("zones/aliens.prefab.json", {"entities": all_})

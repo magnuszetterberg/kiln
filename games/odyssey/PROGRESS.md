@@ -170,3 +170,15 @@ Real to the last second. Now no place is made of simple shapes any more.
 * Needles lie below the trees, with moss and ferns around them, and grass grows where it is open
 * About 1 ms more for a frame by day: 13 to 16 ms at 1920x1080 on an RTX 4070 Laptop
 * The ship flickered around its windows and its door, because the seals were in exactly the same place as the walls behind them
+
+## 12. Two telescopes, 2027-01-01
+
+![Nine pictures: a red cabin with a telescope in front of it, the moon over its roof, the moon in the lens, two dances in front of the base while somebody films them, the moment when they notice, the telescope at the window of the base, the Earth in the lens, and the cabin from above](progress/12_telescope.jpg)
+
+* The film starts at a cabin by the spring. Somebody looks through a telescope, finds the moon, and goes closer until the base is there. Its air shimmers, the more the closer one looks, and the glass has colored edges and a dark one
+* Outside of the base, one of three does the robot, and then twerks. The first one films it. Then they notice who is looking, and the one at the telescope has only one word for it
+* At the end, it goes the other way: from the window of the base to the Earth, over towns at night, and down to the cabin and the stream. From the globe to the moss, it is one way without a cut
+* The eye really goes there. It starts hundreds of thousands of kilometers away and gets closer by the same share in every moment, which looks the same as a stronger lens. The place only changes while the eyepiece is black
+* The film is still just below 8 minutes, because most chapters are a bit shorter now
+* At 1920x1080 on an RTX 4070 Laptop: 15 to 19 ms at the cabin, 8 to 11 ms at the moon and the Earth, and 21 ms for the last look at the woods. The walk along the stream is as before, 15 to 27 ms. Trees at night are what costs the most
+* Three new sounds: the knob of the telescope, the way through the lens, and a greeting. Nobody has listened to them yet

@@ -34,7 +34,7 @@ end
 
 function test_feet_stay_on_the_ground()
     step(1)
-    for _, name in ipairs({"The woods", "Into the car", "To the house", "The house"}) do
+    for _, name in ipairs({"The telescope", "The woods", "Into the car", "To the house", "The house"}) do
         along(name, function(p, before, where)
             -- Feet stand beside a gap between boards, and the porch of the house has lost one
             local hit
@@ -54,7 +54,7 @@ end
 
 function test_it_goes_through_doors_and_not_through_walls()
     step(1)
-    for _, name in ipairs({"To the house", "The house", "Down to the base", "The moon base"}) do
+    for _, name in ipairs({"The telescope", "To the house", "The house", "Down to the base", "The moon base", "Home"}) do
         along(name, function(p, before, where)
             if before and p.y < 200 and (p - before):length() > 0.01 then
                 local hit = physics.raycast(before, (p - before):normalized(), (p - before):length() + 0.15)
@@ -98,7 +98,7 @@ end
 -- A head that turns faster than this looks like a cut. Keys that jump to a chapter are the only thing that may do that
 function test_the_camera_pans_and_never_snaps()
     step(1)
-    local camera, wide, fastest, where, before, seen = world.find("camera"), 0.1, {}, {}, nil, nil
+    local camera, wide, fastest, where, before, seen, through = world.find("camera"), 0.1, {}, {}, nil, nil, nil
     for t = 0, shared.long, wide do
         at(t)
         local r = camera.transform.rotation
@@ -107,11 +107,13 @@ function test_the_camera_pans_and_never_snaps()
         local i = 1
         while i < #shared.chapters and t >= shared.begin[i + 1] do i = i + 1 end
         local name = shared.chapters[i].name
-        if before and not (name == "Down to the base" and seen ~= name) then
+        -- It is dark when the eye comes to a telescope and leaves it. Through one, a small turn is a long way, and the circle stays
+        local change = name == "Down to the base" and seen ~= name or shared.lens ~= through
+        if before and not change then
             local turned = math.deg(math.acos(math.max(-1, math.min(1, look:dot(before))))) / wide
             if turned > (fastest[name] or 0) then fastest[name], where[name] = turned, t end
         end
-        before, seen = look, name
+        before, seen, through = look, name, shared.lens
     end
     for _, c in ipairs(shared.chapters) do
         log(string.format("%s: at most %.0f degrees a second, at %.1f s", c.name, fastest[c.name], where[c.name]))
@@ -180,4 +182,80 @@ function test_one_hears_something_everywhere_and_nothing_after_the_end()
         end
     end
     expect(loudest(shared.long) < 0.02, "a sound goes on after the end")
+end
+
+-- Through the telescope, one sees the base from the Earth, and at the end the cabin from the moon
+function test_both_telescopes_show_what_is_at_the_other_end()
+    step(1)
+    local camera, from = world.find("camera"), chapter("The telescope")
+    local function sees(name)
+        local r, p = camera.transform.rotation, camera.world_position
+        local pitch, yaw = math.rad(r.x), math.rad(r.y)
+        local look = vec3(-math.sin(yaw) * math.cos(pitch), math.sin(pitch), -math.cos(yaw) * math.cos(pitch))
+        local to = world.find(name).world_position - p
+        return math.deg(math.acos(math.min(1, look:dot(to:normalized())))) < 0.5 * camera.camera.fov, to:length()
+    end
+    local on, off = from + shared.eye.moon_on * (shared.begin[2] - from), from + shared.eye.moon_off * (shared.begin[2] - from)
+    at(on - 1)
+    expect(not shared.lens and world.find("sky"), "it looks through the telescope too early")
+    at(off - 1)
+    step(5)
+    expect(shared.lens == "moon", "nobody looks at the moon")
+    for _, name in ipairs({"aliens/alien_1", "aliens/alien_3"}) do
+        local seen, far = sees(name)
+        expect(seen and far < 250, string.format("%s is not in the lens, or %.0f m away", name, far))
+    end
+    at(off + 1.5)
+    expect(not shared.lens and world.find("sky") and not world.find("aliens"), "the moon is still there after the look")
+    at(shared.long - 3)
+    step(5)
+    expect(shared.lens == "earth" and world.find("woods_near"), "the woods are not there at the end")
+    for _, name in ipairs({"cottage", "telescope"}) do
+        local seen, far = sees(name)
+        expect(seen and far < 150, string.format("%s is not in the lens, or %.0f m away", name, far))
+    end
+    tap("r")
+    step(3)
+    expect(shared.chapter == 1 and not shared.lens, "R does not lead back from the lens")
+end
+
+function test_the_first_alien_films_the_one_that_dances()
+    step(1)
+    local on = shared.eye.moon_on * shared.begin[2]
+    local lens, dancer = "aliens/alien_recorder", "aliens/alien_2_body"
+    local function to_dancer()
+        local way = world.find(lens):to_local(world.find(dancer).world_position)
+        return -way.z / way:length()
+    end
+    local lowest = {}
+    for name, s in pairs({robot = {10, 13.5}, twerk = {14.8, 17.5}}) do
+        lowest[name] = 9
+        local first, moved = nil, 0
+        for t = on + s[1], on + s[2], 0.1 do
+            at(t)
+            step(1)
+            expect(to_dancer() > 0.9, string.format("the camera looks past the dancer at %.1f s", t))
+            local arm, body = world.find("aliens/alien_2_forearm_left").world_position, world.find(dancer)
+            lowest[name] = math.min(lowest[name], body.transform.position.y)
+            local place = arm + vec3(0, body.transform.position.y, 0)
+            first = first or place
+            moved = math.max(moved, (place - first):length())
+        end
+        expect(moved > 0.1, "nobody dances the " .. name)
+    end
+    expect(lowest.robot > 1.1 and lowest.twerk < 0.95, "the two dances look the same")
+end
+
+function test_somebody_says_something_and_leaves_five_seconds_later()
+    step(1)
+    local off = shared.eye.moon_off * shared.begin[2]
+    local text = world.find("subtitle").text
+    at(off - 5.2)
+    expect(text.value == "", "it is said too early")
+    at(off - 4)
+    expect(text.value == "...wtf" and text.opacity > 0.9 and shared.lens == "moon", "nobody says it")
+    at(off - 0.1)
+    expect(text.value == "" and shared.lens == "moon", "the eye leaves too early")
+    at(off + 0.1)
+    expect(not shared.lens, "the eye does not leave after five seconds")
 end

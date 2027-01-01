@@ -1,0 +1,6 @@
+# What they came to put up: a mast on three thin legs, with a ring and a light
+units("m")
+mast = cyl(0.018, 1.25, segs=20, at=(0, 0, 0.925)) | mat("dark", color=(0.10, 0.10, 0.11), metallic=1, roughness=0.35) | smooth(50)
+legs = [sweep(circle2d(0.014, segs=10), [(0, 0, 0.62), (0.28 * cos(a * pi / 180), 0.28 * sin(a * pi / 180), 0.42), (0.52 * cos(a * pi / 180), 0.52 * sin(a * pi / 180), 0.0)]) for a in [30, 150, 270]] | mat("dark", color=(0.10, 0.10, 0.11), metallic=1, roughness=0.35) | smooth(50)
+ring = torus(0.27, 0.022, segs=56, rings=14) | rot(90, 0, 0) | translate((0, 0, 1.80)) | mat("dark", color=(0.10, 0.10, 0.11), metallic=1, roughness=0.35) | smooth(60)
+core = sphere(0.085, segs=28, rings=14, at=(0, 0, 1.80)) | mat("glow", color=(0.1, 0.9, 1.0), emissive=(0.08, 0.8, 1.0), emissive_strength=5) | smooth(60)

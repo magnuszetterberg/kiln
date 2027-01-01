@@ -214,5 +214,35 @@ def base():
     kit.save("base_air", x + 0.5 * far, -12)
 
 
+def lens():
+    """At the telescope: brass that turns with small clicks, and a long breath of air while the eye goes to the moon or back."""
+    n = int(1.7 * RATE)
+    x = np.zeros((n, 2))
+    for i in range(13):
+        at = int((0.06 + 1.35 * (i / 13) ** 0.85 + rng.uniform(0, 0.02)) * RATE)
+        kit.add(x, at, ring(rng.uniform(2300, 2700), 0.05, 130) + 0.5 * ring(5200, 0.05, 200), rng.uniform(-0.2, 0.2), 0.35 * rng.uniform(0.6, 1))
+    x[:, 0] += 0.10 * kit.noise(n, 400, 1500, 0.6) * np.sin(np.pi * np.arange(n) / n)
+    kit.save("lens_turn", still(room(x, 0.3, 0.15), 0.2), -15)
+    n = int(9.0 * RATE)
+    share = np.arange(n) / n
+    loud = np.sin(np.pi * share ** 0.8) ** 2
+    x = np.stack([loud * (0.7 * kit.noise(n, 220, 1400, 0.7) * (1 - 0.6 * share) + 0.5 * kit.noise(n, 1400, 5200, 0.5) * share ** 2) for _ in range(2)], 1)
+    for pitch, pan in ((55, 0), (82.5, -0.4), (110.4, 0.4)):
+        kit.add(x, 0, tone(pitch * (1 + 1.0 * share ** 2), 0.28) * loud, pan, 1.0)
+    kit.save("lens_way", still(x, 0.5), -13)
+
+
+def hello():
+    """What the air would carry from the moon, if there were any: three soft notes that bend, as from a glass."""
+    n = int(3.2 * RATE)
+    x = np.zeros((n, 2))
+    for at, pitch, bend, pan in ((0.0, 620, 0.35, -0.3), (0.55, 830, -0.25, 0.3), (1.15, 700, 0.5, 0.0)):
+        m = int(0.9 * RATE)
+        u = np.arange(m) / m
+        way = pitch * (1 + bend * u ** 2 + 0.02 * np.sin(TURN * 7 * u))
+        kit.add(x, int(at * RATE), (tone(way) + 0.3 * tone(way * 2.01) + 0.12 * tone(way * 3.03)) * np.sin(np.pi * u) ** 1.5, pan, 0.4)
+    kit.save("lens_hello", still(room(x, 1.8, 0.6), 0.5), -15)
+
+
 if __name__ == "__main__":
-    meadow(), steps(), cabin(), engines(), ramp(), land(), start(), field(), radio(), music(), base()
+    meadow(), steps(), cabin(), engines(), ramp(), land(), start(), field(), radio(), music(), base(), lens(), hello()

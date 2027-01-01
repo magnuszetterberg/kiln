@@ -104,3 +104,9 @@ When the base on the moon and all sounds were done:
 > also, there are a lot of flickering on the spaceship model, and the forrest during the driving and at the horror house, th woods are completely flat, no shade, not depth, just plain ugly trees..
 
 > the flicker on the spaceship is primarly around in the cockpit and on the windshield in the spaceship
+
+When the telescope and the aliens were there:
+
+> The first alien should record the other alien when it twearking and doing the robot dance
+
+> And when the guy looking the Telescope, a subtitles saying ...wtf should show... Then wait 5seconds, and then he leaves the Telescope and walk like previous along the water streams to the car

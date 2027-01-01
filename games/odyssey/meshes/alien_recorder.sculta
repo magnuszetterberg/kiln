@@ -1,0 +1,7 @@
+# What the first one films with: a small camera that looks toward +Y, with a screen at its side and a red light
+units("m")
+body = box(0.085, 0.190, 0.105) | bevel("sharp", 0.012, segs=3) | mat("case", color=(0.045, 0.045, 0.052), roughness=0.4) | smooth(50)
+lens = cyl(0.040, 0.085, segs=36) | rot(90, 0, 0) | translate((0, 0.130, 0.006)) | mat("rim", color=(0.25, 0.26, 0.28), metallic=1, roughness=0.3) | smooth(50)
+glass = cyl(0.032, 0.006, segs=36) | rot(90, 0, 0) | translate((0, 0.174, 0.006)) | mat("glass", color=(0.01, 0.01, 0.03), roughness=0.05) | smooth(50)
+screen = box(0.130, 0.010, 0.085, at=(-0.112, -0.070, 0.004)) | mat("screen", color=(0.1, 0.5, 0.6), emissive=(0.15, 0.75, 0.9), emissive_strength=3)
+light = sphere(0.020, segs=20, rings=10, at=(0, 0.060, 0.062)) | mat("red", color=(1, 0.02, 0.02), emissive=(1, 0.03, 0.02), emissive_strength=9)

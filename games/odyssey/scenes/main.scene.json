@@ -31,7 +31,8 @@
     "contrast": 1.05,
     "saturation": 0.96,
     "vignette": 0.22,
-    "grain": 0.012
+    "grain": 0.012,
+    "shader": "shaders/lens.glsl"
    },
    "audio_listener": {},
    "script": {
@@ -127,6 +128,18 @@
    "text": {
     "value": "",
     "size": 20,
+    "shadow": 0.8,
+    "align": "center"
+   }
+  },
+  "subtitle": {
+   "ui": {
+    "anchor": "bottom",
+    "y": -118
+   },
+   "text": {
+    "value": "",
+    "size": 46,
     "shadow": 0.8,
     "align": "center"
    }
@@ -1675,6 +1688,220 @@
     "max_size": 0.048,
     "layer": 4,
     "max_slope": 75
+   }
+  },
+  "cottage": {
+   "transform": {
+    "position": [
+     -8.5,
+     5.92,
+     -15.5
+    ],
+    "rotation": [
+     0.0,
+     28.0,
+     0.0
+    ]
+   },
+   "collider": {
+    "size": [
+     9.2,
+     12,
+     6.2
+    ]
+   },
+   "parent": "woods"
+  },
+  "cottage_base": {
+   "parent": "cottage",
+   "mesh": {
+    "source": "meshes/cottage_base.glb",
+    "material": "materials/base.material.json"
+   }
+  },
+  "cottage_walls": {
+   "parent": "cottage",
+   "mesh": {
+    "source": "meshes/cottage_walls.glb",
+    "material": "materials/walls.material.json"
+   }
+  },
+  "cottage_roof": {
+   "parent": "cottage",
+   "mesh": {
+    "source": "meshes/cottage_roof.glb",
+    "material": "materials/roof.material.json"
+   }
+  },
+  "cottage_glass": {
+   "parent": "cottage",
+   "mesh": {
+    "source": "meshes/cottage_glass.glb",
+    "material": "materials/window.material.json"
+   }
+  },
+  "cottage_trim": {
+   "parent": "cottage",
+   "mesh": {
+    "source": "meshes/cottage_trim.glb",
+    "material": "materials/trim.material.json"
+   }
+  },
+  "window_light_0": {
+   "parent": "cottage",
+   "transform": {
+    "position": [
+     -2.7,
+     1.9,
+     3.2
+    ],
+    "rotation": [
+     0.0,
+     180.0,
+     0.0
+    ]
+   },
+   "light": {
+    "type": "area",
+    "color": [
+     1.0,
+     0.52,
+     0.2
+    ],
+    "intensity": 1.5,
+    "range": 13,
+    "shadows": false,
+    "width": 1.0,
+    "height": 1.1
+   }
+  },
+  "window_light_1": {
+   "parent": "cottage",
+   "transform": {
+    "position": [
+     2.7,
+     1.9,
+     3.2
+    ],
+    "rotation": [
+     0.0,
+     180.0,
+     0.0
+    ]
+   },
+   "light": {
+    "type": "area",
+    "color": [
+     1.0,
+     0.52,
+     0.2
+    ],
+    "intensity": 1.5,
+    "range": 13,
+    "shadows": false,
+    "width": 1.0,
+    "height": 1.1
+   }
+  },
+  "window_light_2": {
+   "parent": "cottage",
+   "transform": {
+    "position": [
+     4.7,
+     1.9,
+     0.0
+    ],
+    "rotation": [
+     0.0,
+     -90.0,
+     0.0
+    ]
+   },
+   "light": {
+    "type": "area",
+    "color": [
+     1.0,
+     0.52,
+     0.2
+    ],
+    "intensity": 1.5,
+    "range": 13,
+    "shadows": false,
+    "width": 1.0,
+    "height": 1.1
+   }
+  },
+  "chimney_smoke": {
+   "parent": "cottage",
+   "transform": {
+    "position": [
+     1.6,
+     5.95,
+     -0.4
+    ],
+    "rotation": [
+     80.0,
+     30.0,
+     0.0
+    ]
+   },
+   "particles": {
+    "rate": 6,
+    "life": 9,
+    "speed": 0.6,
+    "spread": 8,
+    "radius": 0.12,
+    "gravity": -0.01,
+    "drag": 0.1,
+    "size": 0.35,
+    "end_size": 3.0,
+    "color": [
+     0.7,
+     0.7,
+     0.74
+    ],
+    "end_color": [
+     0.6,
+     0.62,
+     0.68
+    ],
+    "opacity": 0.2
+   }
+  },
+  "telescope": {
+   "transform": {
+    "position": [
+     -3.4,
+     3.564,
+     -9.2
+    ],
+    "rotation": [
+     0.0,
+     39.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/telescope_stand.glb"
+   },
+   "parent": "woods"
+  },
+  "telescope_tube": {
+   "parent": "telescope",
+   "transform": {
+    "position": [
+     0.0,
+     1.62,
+     0.0
+    ],
+    "rotation": [
+     50.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/telescope_tube.glb"
    }
   },
   "lake": {
@@ -4550,6 +4777,26 @@
     "casts_shadows": false
    }
   },
+  "earth_below": {
+   "transform": {
+    "position": [
+     0.0,
+     -6376000.0,
+     0.0
+    ],
+    "scale": [
+     6371000.0,
+     6371000.0,
+     6371000.0
+    ]
+   },
+   "mesh": {
+    "visible": false,
+    "source": "meshes/globe.glb",
+    "material": "materials/earth_ball.material.json",
+    "casts_shadows": false
+   }
+  },
   "star_ball": {
    "transform": {
     "position": [
@@ -6696,6 +6943,42 @@
      13.3
     ],
     "spacing": 1.1
+   }
+  },
+  "base_telescope": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -35.75,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     0,
+     90,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/telescope_stand.glb"
+   }
+  },
+  "base_telescope_tube": {
+   "parent": "base_telescope",
+   "transform": {
+    "position": [
+     0.0,
+     1.62,
+     0.0
+    ],
+    "rotation": [
+     23.962488974578186,
+     0,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/telescope_tube.glb"
    }
   }
  }

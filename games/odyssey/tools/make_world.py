@@ -206,6 +206,9 @@ def box(name, parent, low, high, look, solid=False):
 
 
 # --- The land -----------------------------------------------------------------------------------------------------------
+FAR_TREES = []  # where they end in the mountains, as a height in that mesh. scripts/film.lua needs it too
+
+
 def make_land():
     png("terrain/land.png", np.round(np.clip(land / TALL, 0, 1) * 65535))
     write("terrain/land.terrain.json", {"heights": "terrain/land.png", "size": [WIDE, TALL, WIDE]})
@@ -222,6 +225,7 @@ def make_land():
     path = (abs(places[:, 1] + 41) < 9) & (places[:, 0] > 700) & (places[:, 0] < 900)
     places = places[(r > 1.14) & (yard > 1) & ~path & ((noise(places[:, 0], places[:, 1], 110, 12) > -0.62) | (r < 5))]  # no clearings around the lake
     places = places[~woods.inside(places[:, 0], places[:, 1], -1.0)]
+    places = places[~the_woods.hides_moon(places[:, 0] - the_woods.MIDDLE[0], places[:, 1] - the_woods.MIDDLE[1], 21)]
     the_drive.make_ground(sys.modules[__name__], np.concatenate([places, np.array([(t[1], t[3]) for t in woods.trees])]))
     the_drive.make_road(sys.modules[__name__], sys.argv[1])
 
@@ -244,7 +248,8 @@ def make_land():
             up += 2100 * np.clip(ridge, 0, 1) ** 2.2 * smooth(9e3, 2.2e4, r_) * (1 - smooth(3.3e4, 4.3e4, r_)) * smooth(0.25, 0.75, -x / np.maximum(r_, 1))
         low = float(up.min())
         if name == "country":
-            look = {"shader": "shaders/far_land.glsl", "parameters": {"trees": round(edge + 620 - low, 1)}}
+            FAR_TREES.append(round(edge + 620 - low, 1))
+            look = {"shader": "shaders/far_land.glsl", "parameters": {"trees": FAR_TREES[0]}}
         mesh = terrain(name, up - low, wide, float(up.max() - low), f"textures/earth_{name}.jpg", look, casts_shadows=False)
         add(name, "earth", (0, low, 0), mesh=mesh)
 
@@ -343,6 +348,8 @@ def make_space():
     add("moon_ball", None, (0, MOON_AWAY, 0), [180, 0, 0], [MOON_RADIUS] * 3, mesh=ball("moon_ball", "moon_map", shader="shaders/moon.glsl", parameters={"globe": 1}))
     add("earth_ball", "moon", (-0.9 * MOON_AWAY, 0.40 * MOON_AWAY, 0), [0, 0, -114], [EARTH_RADIUS] * 3,
         mesh=ball("earth_ball", "earth_globe", shader="shaders/earth.glsl", parameters={"globe": 1, "latitude": 46, "longitude": 4, "clouds_": 0.5}))
+    # The same where the film is, for the last look through the telescope. A bit lower than the land
+    add("earth_below", None, (0, -EARTH_RADIUS - 5000, 0), None, [EARTH_RADIUS] * 3, mesh={"visible": False, "source": "meshes/globe.glb", "material": "materials/earth_ball.material.json", "casts_shadows": False})
     # Around everything, for the time when there is no air
     write("materials/star_ball.material.json", {"base_color": [0, 0, 0], "roughness": 1, "shader": "shaders/stars.glsl", "double_sided": True, "transparency": "fade"})
     add("star_ball", None, scale=[9e8] * 3, mesh={"visible": False, "source": "meshes/globe.glb", "material": "materials/star_ball.material.json", "casts_shadows": False})
@@ -418,7 +425,14 @@ class Way:
         return f"    {{name = \"{self.name}\", natural = {end:.1f},\n     keys = {{{keys}}},\n     looks = {{{looks}}}}}"
 
 
-WOODS_WAY = [(the_woods.MIDDLE[0] + x, the_woods.MIDDLE[1] + z) for x, z in the_woods.WAY]
+WOODS_WAY, ARRIVE = ([(the_woods.MIDDLE[0] + x, the_woods.MIDDLE[1] + z) for x, z in way] for way in (the_woods.WAY, the_woods.ARRIVE))
+
+
+def eye_at(pivot, yaw, pitch):
+    """Where the eye is at a telescope that turns at this place, and the direction that it looks to."""
+    a, b = math.radians(yaw), math.radians(pitch)
+    way = np.array((-math.sin(a) * math.cos(b), math.sin(b), -math.cos(a) * math.cos(b)))
+    return np.array(pivot) - 0.70 * way, way
 
 
 def make_way():
@@ -441,9 +455,16 @@ def make_way():
     car_last = (lane[-5][0], lane_y[-5], lane[-5][1])
 
     spot = lambda x, y, z: (the_woods.MIDDLE[0] + x, woods.level + y, the_woods.MIDDLE[1] + z)
+    # Up to the cabin, a look at the moon, and then one through the telescope. The view through it is in scripts/film.lua
+    look = Way("The telescope", on_land(*ARRIVE[0], EYES))
+    eye, to_moon = eye_at(woods.telescope, *the_woods.MOON)
+    look.look("at", *spot(-6.6, 5.3, -13.2)).hold(1.2).walk(ARRIVE[1:4], 1.0)
+    look.look("turn", the_woods.MOON[0], the_woods.MOON[1] - 9, blend=1.8).hold(2.3).look("turn", *the_woods.MOON, blend=1.2).to(1.5, *eye)
+    look.mark("moon_on").hold(20).mark("moon_off").hold(0.5).look("turn", the_woods.MOON[0] - 20, 12, blend=1.5).to(1.6, *on_land(*ARRIVE[3], EYES))
+
     way = WOODS_WAY
-    walk = Way("The woods", on_land(*way[0], EYES))
-    walk.look("ahead").hold(1.5).walk(way[1:3], 1.05)
+    walk = Way("The woods", look.at)
+    walk.look("ahead").walk([*ARRIVE[4:], *way[1:3]], 1.1)
     walk.look("at", *spot(-0.7, 2.75, -5.0), blend=1.8).walk(way[3:4], 0.95).hold(2.2)  # The hollow trunk
     walk.look("at", *spot(-0.15, 1.35, -2.4), blend=2.2).walk(way[4:6], 0.9).hold(2.6)  # The fall
     walk.look("at", *spot(3.3, 1.15, 1.35), blend=2.0).walk(way[6:7], 1.0).hold(3.6)  # The fire, which is behind the camera
@@ -576,9 +597,13 @@ def make_way():
     base = Way("The moon base", down.at)
     base.look("turn", 0, -3).hold(1.2).look("ahead", blend=1.4).to(1.2, 0.0, 1.1 + EYES, -0.75).to(1.3, -0.7, 1.1 + EYES, 0.3).to(1.3, -2.0, 1.1 + EYES, 0.7).to(1.9, -4.6, EYES, 0.7)
     base.walk([(-8, EYES, 0.3), (-12, EYES, 0), (-26, EYES, 0)], 1.55, ground=False)
-    base.look("at", -0.9 * MOON_AWAY, 0.40 * MOON_AWAY, 0, blend=4.0).walk([(-31, EYES, 0), (-35.4, EYES, 0)], 1.15, ground=False).hold(9)
+    base.look("at", -0.9 * MOON_AWAY, 0.40 * MOON_AWAY, 0, blend=4.0).walk([(-31, EYES, 0), (-34.6, EYES, 0)], 1.15, ground=False).hold(0.8)
 
-    chapters = [walk, car, drive, park, lake, swim, shore, inside, board, fly, rise, station, away, down, base]
+    home = Way("Home", base.at)
+    eye, to_earth = eye_at((the_base.TELESCOPE[0], the_base.TELESCOPE[1], 0), 90, math.degrees(math.atan2(*the_base.TO_EARTH[::-1])))
+    home.look("at", -0.9 * MOON_AWAY, 0.40 * MOON_AWAY, 0).hold(0.8).to(1.5, *eye).mark("earth_on").hold(25)
+
+    chapters = [look, walk, car, drive, park, lake, swim, shore, inside, board, fly, rise, station, away, down, base, home]
     along = ", ".join(f"{{{x:.2f}, {y:.2f}, {z:.2f}}}" for (x, z), y in zip(lane[START:-4], lane_y[START:-4]))
     (HERE / "scripts" / "route.lua").write_text(
         "-- Written by tools/make_world.py. Where the camera goes in each chapter, with times from 0 to 1, and what it looks at.\n"
@@ -587,6 +612,10 @@ def make_way():
         f"    shared.pad, shared.seat = {{{PAD[0]}, {PAD[1]}, {PAD[2]}}}, {{{', '.join(map(str, seat))}}}\n"
         f"    shared.ship_seat = {{{', '.join(map(str, ship_seat))}}}\n"
         f"    shared.haunt = {{{', '.join(f'{k} = {v / inside.t:.5f}' for k, v in inside.marks.items())}}}\n"
+        f"    shared.eye = {{{', '.join(f'{k} = {v / c.t:.5f}' for c in (look, home) for k, v in c.marks.items())}}}\n"
+        f"    shared.far_trees = {FAR_TREES[0]}\n"
+        f"    shared.telescope = {{{', '.join(f'{v:.3f}' for v in woods.telescope)}}}\n"
+        f"    shared.to_moon, shared.to_earth = {{{', '.join(f'{v:.5f}' for v in to_moon)}}}, {{{', '.join(f'{v:.5f}' for v in to_earth)}}}\n"
         f"    shared.level, shared.moon_away, shared.moon_radius = {LEVEL}, {MOON_AWAY}, {MOON_RADIUS}\n    shared.moon_site = {{{MOON_SITE[0]}, {MOON_SITE[1]}}}\nend\n")
     for c in chapters:
         print(f"{c.name:24}{c.t:6.1f} s")
@@ -616,13 +645,13 @@ def main():
         "route": {"script": {"source": "scripts/route.lua"}},
         "camera": {"transform": {"position": [0, 100, 0]}, "camera": {"fov": 62, "near": 0.05, "far": 1_000_000_000, "bloom": 0.05},
                    "auto_exposure": {"strength": 0.75, "min": -3, "max": 4, "to_dark": 2.5, "to_bright": 1},
-                   "film": {"look": "film", "contrast": 1.05, "saturation": 0.96, "vignette": 0.22, "grain": 0.012}, "audio_listener": {}, "script": {"source": "scripts/film.lua"}},
+                   "film": {"look": "film", "contrast": 1.05, "saturation": 0.96, "vignette": 0.22, "grain": 0.012, "shader": "shaders/lens.glsl"}, "audio_listener": {}, "script": {"source": "scripts/film.lua"}},
         # A narrow beam, and a faint ring of light around it that casts no shadows
         "torch": {"transform": {}, "light": {"type": "spot", "color": [1, 0.93, 0.80], "intensity": 0, "range": 24, "inner_angle": 4, "outer_angle": 21, "radius": 0.02}},
         "torch_spill": {"parent": "torch", "light": {"type": "spot", "color": [1, 0.93, 0.80], "intensity": 0, "range": 14, "inner_angle": 10, "outer_angle": 52, "shadows": False}},
         "fog": {"transform": {"position": [0, round(woods.level, 2), 0]}, "fog": {"density": 0.03, "falloff": 0.16, "shafts": 0.35}},
         "sky": {"transform": {}, "atmosphere": {"time": 2.5, "clouds": 0.3, "haze": 0.9, "moonlight": 4, "shadow_distance": 45, "air_before_land": 1}},
-        "title": words("bottom", -60, 34), "clock": words("bottom", -28, 20), "keys": words("top", 24, 20), **things}
+        "title": words("bottom", -60, 34), "clock": words("bottom", -28, 20), "keys": words("top", 24, 20), "subtitle": words("bottom", -118, 46), **things}
     write("scenes/main.scene.json", {"entities": scene})
     write("project.json", {"name": "Odyssey", "main_scene": "scenes/main.scene.json", "width": 1920, "height": 1080, "render_scale": 0.85, "actions": {
         "pause": ["space", "pad1_start"], "next": ["right", "pad1_right"], "back": ["left", "pad1_left"], "faster": ["up", "pad1_up"], "slower": ["down", "pad1_down"], "words": ["h"], "again": ["r"], "quit": ["escape"]}})

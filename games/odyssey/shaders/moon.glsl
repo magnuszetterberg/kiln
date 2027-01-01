@@ -60,7 +60,10 @@ void surface(inout Surface s, Place at) {
     float lumps = noise(vec3(p.x, 0.0, p.y) * 0.9, s1);
     vec2 rough = s1.xz * 0.10 * (1.0 - smoothstep(0.1, 0.6, pixel));
     if (pixel < 0.05) {
-        float grains = noise(vec3(p.x, 0.0, p.y) * 14.0, s2);
+        // Turned, because in line with its grid, noise looks woven
+        const mat3 turn = mat3(0.36, 0.48, -0.80, -0.80, 0.60, 0.0, 0.48, 0.64, 0.60);
+        float grains = noise(turn * vec3(p.x, 0.0, p.y) * 14.0, s2);
+        s2 = s2 * turn;
         rough += s2.xz * 0.16 * (1.0 - smoothstep(0.006, 0.05, pixel));
         dust += 0.18 * (grains - 0.5) * (1.0 - smoothstep(0.006, 0.05, pixel));
     }

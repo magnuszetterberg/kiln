@@ -1,0 +1,3 @@
+# The upper half of an arm. It hangs from the shoulder at 0, and the elbow is at Z -0.42
+units("m")
+arm = sweep(circle2d(0.032, segs=20), [(0, 0, 0), (0, -0.012, -0.21), (0, 0, -0.42)], scale_end=0.80, cap="round") | mat("skin", color=(0.34, 0.40, 0.36), roughness=0.42) | smooth(70)

@@ -1,5 +1,20 @@
 // The land behind the last real tree, as far as one can see: forest from above, clearings, lakes, and bare rock up in the mountains
 uniform float trees = 0.0;     // the height in the mesh above which no trees grow
+uniform float towns = 0.0;     // how bright the lights of villages are at night, as in earth.glsl
+
+// Lights of towns in a grid, seen from far above. p: meters from where the film is, pixel: the size of one
+float lights_of(vec2 p, float size, float share, float pixel) {
+    vec2 cell = floor(p / size);
+    float sum = 0.0;
+    for (int i = -1; i <= 1; i++) for (int k = -1; k <= 1; k++) {
+        vec2 c = cell + vec2(i, k);
+        if (random(c + size) > share) continue;
+        vec2 to = p - (c + 0.15 + 0.7 * vec2(random(c + 3.7), random(c + 91.3))) * size;
+        float wide = size * (0.018 + 0.055 * pow(random(c + 17.1), 3.0)), seen_ = max(wide, pixel);
+        sum += exp(-length(to) / seen_ * (1.0 + 0.8 * noise(vec3(to / wide * 0.9, cell.x)))) * (wide * wide) / (seen_ * seen_);
+    }
+    return sum;
+}
 
 void surface(inout Surface s, Place at) {
     vec3 p = at.local;
@@ -41,4 +56,8 @@ void surface(inout Surface s, Place at) {
     color = mix(color, seen_, real);
     s.roughness = mix(s.roughness, 0.95, real);
     s.base_color.rgb = color;
+    if (towns > 0.0) {
+        float all = lights_of(p.xz, 11e3, 0.55, pixel) + 0.6 * lights_of(p.xz * mat2(0.8, 0.6, -0.6, 0.8), 3.1e3, 0.35, pixel);
+        s.emissive += vec3(1.0, 0.58, 0.24) * towns * all * (1.0 - lake) * smoothstep(3e3, 7e3, length(p.xz)) * (1.0 - smoothstep(-60.0, 60.0, above) * step(1.0, trees));
+    }
 }
