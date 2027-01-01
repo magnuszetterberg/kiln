@@ -40,6 +40,10 @@ end
 * **Only use extensions you trust.** They are programs, not scripts: they can do everything on your computer that you can. Their code already runs when a project is loaded, also by `kiln validate`. A mistake in one can crash the game, which Kiln cannot prevent
 * Changed libraries are loaded when Kiln starts again, not while it runs
 
+### Ask servers
+
+[extensions/net](../extensions/net) is an extension for games. With it, scripts ask servers over HTTPS, for example for a list of high scores. Its README says how to use it.
+
 ## Write an extension
 
 All you need is [include/kiln/extension.h](../include/kiln/extension.h). Nothing is linked: Kiln passes its functions to the extension.
