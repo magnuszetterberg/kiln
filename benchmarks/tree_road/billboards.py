@@ -154,6 +154,10 @@ def match(kiln, out, name, parts, billboard, scale, distance):
         return {"tree": {"transform": {"scale": [scale] * 3}, "mesh": mesh}}
 
     real, black, full = light("mesh", parts), light("black", flat(0.0)), light("full", flat(1.0))
-    gain = ((real - black) / np.maximum(full - black, 1e-6)).clip(0.05, 4)
+    gain = (real - black) / np.maximum(full - black, 1e-6)
+    # Dark needles mirror more blue than they have themselves. Then little is left to compare, and the result may not change the hue much.
+    weight = np.array([0.21, 0.72, 0.07])
+    middle = weight @ (real - black) / (weight @ (full - black))
+    gain = gain.clip(0.8 * middle, 1.25 * middle).clip(0.25, 4)
     print(f"{name}: light of the mesh {real.round(4)}, of the billboard {full.round(4)}, so its colors times {gain.round(2)}")
     return gain

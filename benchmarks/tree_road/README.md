@@ -18,16 +18,24 @@ It needs NumPy, Node.js 22.12 or later, Sculta 0.5.1, and a Kiln in `build/local
 |---|---|
 | 1, 2, 3 | Both kinds of trees, only Sculta, only TreeGen |
 | B | Billboards on and off |
+| M | Paints the billboards orange, to see where they are |
 | H | Lifts the drive 45 m, above the trees |
 | W A S D, E, Q, shift | Fly freely. C goes back to the drive |
 
 `measure.py` measures each of these at 1920x1080, in a bit more than a minute. Run nothing else on the GPU meanwhile.
 
+`film.py` films a flight that starts where everything is a billboard, and ends up among the needles and leaves of single trees. It needs ffmpeg:
+
+```
+python3 benchmarks/tree_road/film.py build/local/kiln build/tree_road flight.mp4
+```
+
 ## How trees get simpler
 
 | Distance | Sculta | TreeGen |
 |---|---|---|
-| Up to 32 m | 25,000 to 144,000 triangles | 42,000 to 65,000, which is 30% of what TreeGen makes |
+| Up to 12 m | 25,000 to 144,000 triangles | 200,000 to 370,000, with textures of 2048 pixels |
+| 12 to 32 m | The same | 42,000 to 65,000, which is 30% of what TreeGen makes |
 | 32 to 110 m | 11,000 to 24,000, and simpler versions from Kiln | 4,600 to 7,700, and simpler versions from Kiln |
 | Farther away | A billboard | A billboard |
 
@@ -39,10 +47,10 @@ On a GeForce RTX 4070 Laptop, in milliseconds of the GPU:
 
 | View | Trees | Meshes only: median | Slowest | With billboards: median | Slowest |
 |---|---|---|---|---|---|
-| Road | Sculta | 18.3 | 26.3 | 10.8 | 15.0 |
-| Road | TreeGen | 17.4 | 38.7 | 12.5 | 16.6 |
-| Above the trees | Sculta | 37.8 | 49.5 | 14.0 | 18.0 |
-| Above the trees | TreeGen | 95.1 | 119.5 | 14.0 | 23.9 |
+| Road | Sculta | 18.4 | 27.6 | 10.8 | 14.5 |
+| Road | TreeGen | 18.1 | 38.0 | 12.2 | 18.6 |
+| Above the trees | Sculta | 37.6 | 48.9 | 13.9 | 19.6 |
+| Above the trees | TreeGen | 98.7 | 123.2 | 14.7 | 22.1 |
 
 * **Triangles of far trees** were the bottleneck: up to 196 million in a frame. Kiln's simpler versions have fewer, but they cost too much when thousands of trees are in view
 * **Shadow maps** cause the slowest frames. Most frames draw none, and then one costs up to 15 ms. Billboards help, because far trees then cast no shadows
@@ -54,7 +62,6 @@ What is still wrong:
 * Billboards are a bit less green than the meshes, which shows from above. Seen from the road, the change is hard to find
 * They only have pictures from the side, so they are wrong from straight above
 * Trees do not move in the wind
-* It is very dark inside the forest
 
 What Kiln could do itself:
 

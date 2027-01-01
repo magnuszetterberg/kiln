@@ -86,16 +86,19 @@ function glb(path, geometry, uv) {
 
 const painted = new Set()
 for (const [name, species, height, seed] of TREES) {
-  const tree = createTree({ species, height, seed, resolution: 1024 })
+  const tree = createTree({ species, height, seed, resolution: 2048 })
+  // The same tree with every leaf and needle as a shape of its own, for a camera that is among its branches
+  const close = createTree({ species, height, seed, detail: 'closeup', resolution: 2048 })
   const kind = name.split('_')[0]
   if (!painted.has(kind)) {
     painted.add(kind)
-    for (const part of ['bark', 'leaf'])
-      for (const [map, file] of [['albedo', 'color'], ['normal', 'normal'], ['orm', 'rough']]) png(`${out}/textures/treegen_${kind}_${part}_${file}.png`, tree.maps[part][map].image)
+    // The images for leaves with a shape of their own are laid out differently
+    for (const [maps, part, file_] of [[tree.maps, 'bark', 'bark'], [tree.maps, 'leaf', 'leaf'], [close.maps, 'leaf', 'leaf_close']])
+      for (const [map, file] of [['albedo', 'color'], ['normal', 'normal'], ['orm', 'rough']]) png(`${out}/textures/treegen_${kind}_${file_}_${file}.png`, maps[part][map].image)
   }
   const counts = []
-  for (const [level, share] of Object.entries(LEVELS)) {
-    const less = createMeshLOD(tree, share)
+  for (const [level, share] of [['close'], ...Object.entries(LEVELS)]) {
+    const less = share ? createMeshLOD(tree, share) : close
     const [bark, leaf] = less.children.map((mesh) => mesh.geometry)
     glb(`${out}/meshes/treegen_${name}_${level}.glb`, bark, bark.attributes.uv.array)
     glb(`${out}/meshes/treegen_${name}_${level}_leaf.glb`, leaf, shaded(leaf))

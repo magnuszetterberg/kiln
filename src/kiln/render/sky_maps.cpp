@@ -158,9 +158,13 @@ bool SkyMaps::show_painted(nvrhi::ICommandList* commands) {
         painted_ = make_maps(kPaintedSize);
         next_ = make_maps(kPaintedSize);
         canvas_ = make_maps(kPaintedSize);
-        for (nvrhi::ITexture* map :
-             {painted_.background.Get(), painted_.reflection.Get(), painted_.diffuse.Get()}) {
-            commands->clearTextureFloat(map, nvrhi::AllSubresources, nvrhi::Color(0.0f));
+        // All of them, not only those that are shown: when new textures are written and read level
+        // by level within one frame, NVIDIA's driver 620.70 gives black, so the sky had no light.
+        for (const Maps* maps : {&painted_, &next_, &canvas_}) {
+            for (nvrhi::ITexture* map :
+                 {maps->background.Get(), maps->reflection.Get(), maps->diffuse.Get()}) {
+                commands->clearTextureFloat(map, nvrhi::AllSubresources, nvrhi::Color(0.0f));
+            }
         }
     }
     return true;

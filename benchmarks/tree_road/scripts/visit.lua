@@ -1,5 +1,6 @@
 -- The camera drives along the road. Whoever presses a key to move flies freely from there.
 -- 1, 2, and 3 choose which trees stand where, and B switches the billboards on and off. H lifts the drive above the trees.
+-- M shows in orange what is a billboard.
 local SPEED, EYES = 14, 1.9
 local KINDS = {"spruce_a", "spruce_b", "spruce_c", "birch_a", "birch_b"}
 local NAMES = {"Sculta on the left, TreeGen on the right", "Sculta on both sides", "TreeGen on both sides"}
@@ -14,7 +15,7 @@ end
 
 function start()
     flying, yaw, pitch, way = false, 0, 0, 900
-    high = 0
+    high, marked = 0, 0
     chosen, far = 1, world.find("left_sculta_spruce_a_far") ~= nil
     edge = far and world.find("left_sculta_spruce_a_far").mesh.min_distance or 0
     show()
@@ -28,10 +29,11 @@ function show()
             local seen = chosen == 2 and maker == "sculta" or chosen == 3 and maker == "treegen" or chosen == 1 and (maker == "sculta") == (side == "left")
             for _, kind in ipairs(KINDS) do
                 local name = side .. "_" .. maker .. "_" .. kind
-                for _, last in ipairs({"_near", "_near_leaf", "_mid", "_mid_leaf", "_far"}) do
+                for _, last in ipairs({"_close", "_close_leaf", "_near", "_near_leaf", "_mid", "_mid_leaf", "_far"}) do
                     local one = world.find(name .. last)
                     if one then
                         one.mesh.visible = seen and (last ~= "_far" or far)
+                        if last == "_far" then one.mesh.parameters = {marked = marked} end
                         if last:sub(1, 4) == "_mid" then one.mesh.max_distance = far and edge or 0 end
                     end
                 end
@@ -73,6 +75,7 @@ function update(dt)
         if input.pressed(name) then chosen = i; show() end
     end
     if input.pressed("lift") then high = 45 - high end
+    if input.pressed("mark") then marked = 1 - marked; show() end
     if input.pressed("billboards") and edge > 0 then far = not far; show() end
     if not flying and (math.abs(input.value("ahead")) > 0.3 or math.abs(input.value("side")) > 0.3) then
         flying = true

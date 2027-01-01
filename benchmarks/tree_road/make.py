@@ -31,7 +31,7 @@ PARTS = sys.argv[4:] or ["land", "trees", "billboards", "scene"]
 MAKERS = ("sculta", "treegen")
 TREES = {"spruce_a": 20, "spruce_b": 14, "spruce_c": 6, "birch_a": 13, "birch_b": 10.5}  # and their heights
 SHARES = {"spruce_a": 0.34, "spruce_b": 0.28, "spruce_c": 0.14, "birch_a": 0.14, "birch_b": 0.10}
-NEAR, FAR = 32, 110  # meters where the levels change
+CLOSE, NEAR, FAR = 12, 32, 110  # meters where the levels change
 # Kiln shows fewer and larger copies where they are small on the screen, and it judges that by the mesh. So the plane of a
 # billboard has to be about as large as the tree: the entity is this much larger, and its copies are that much closer together
 PLANE = 20.0
@@ -152,12 +152,13 @@ def materials():
         material(f"sculta_{tree}", **bark)
         material(f"treegen_{tree}", **photo(f"treegen_{kind}_bark", 1, end="png"))
         material(f"sculta_{tree}_leaf", base_color=[1, 1, 1], roughness=0.6, shader="shaders/foliage.glsl", parameters={"kind": 0 if kind == "spruce" else 2}, **CUT)
-        material(f"treegen_{tree}_leaf", **photo(f"treegen_{kind}_leaf", 1, (0.80, 0.62, 0.72) if kind == "spruce" else (0.85, 0.75, 0.80), end="png"), shader="shaders/leaf.glsl", **(CUT | {"cutoff": 0.43}))
+        for end in ("leaf", "leaf_close"):
+            material(f"treegen_{tree}_{end}", **photo(f"treegen_{kind}_{end}", 1, (0.80, 0.62, 0.72) if kind == "spruce" else (0.85, 0.75, 0.80), end="png"), shader="shaders/leaf.glsl", **(CUT | {"cutoff": 0.43}))
 
 
 def tree_parts(maker, tree, level_):
     """The entities of one tree, without their places."""
-    return {f"{maker}_{tree}_{level_}{end}": {"mesh": {"source": f"meshes/{maker}_{tree}_{level_}{end}.glb", "material": f"materials/{maker}_{tree}{end}.material.json"}} for end in ("", "_leaf")}
+    return {f"{maker}_{tree}_{level_}{end}": {"mesh": {"source": f"meshes/{maker}_{tree}_{level_}{end}.glb", "material": f"materials/{maker}_{tree}{end}{'_close' if end and level_ == 'close' else ''}.material.json"}} for end in ("", "_leaf")}
 
 
 def make_billboards():
@@ -214,7 +215,7 @@ def scene():
         "land": {"transform": at(0, LOW, 0), "mesh": {"source": "meshes/land.terrain.json", "material": "materials/ground.material.json"}, "collider": {"shape": "mesh"}},
         "grass": {"parent": "land", "grass": {"layer": 4, "density": 240, "distance": 55, "height": 0.34, "width": 0.006, "clumping": 0.7, "color": [0.022, 0.034, 0.008], "tip_color": [0.13, 0.17, 0.045], "dry": 0.2, "dry_color": [0.22, 0.17, 0.08], "wind": 2.5}},
         "ferns": {"parent": "land", "ground_cover": {"source": "meshes/fern.glb", "material": "materials/fern.material.json", "layer": 2, "density": 0.35, "distance": 55, "min_size": 0.7, "max_size": 1.4}},
-        "sky": {"atmosphere": {"time": 15.2, "day": 190, "latitude": 58, "north": 35, "clouds": 0.35, "haze": 1.6, "shadow_distance": 160}, "environment": {"occlusion_radius": 0.9}},
+        "sky": {"atmosphere": {"time": 15.2, "day": 190, "latitude": 58, "north": 35, "clouds": 0.35, "haze": 1.6, "shadow_distance": 160}, "environment": {"occlusion_radius": 0.6}},
         "fog": {"fog": {"color": [0.80, 0.90, 1.0], "density": 0.0009, "falloff": 0.012}},
     }
     for i in range(ROADS):
@@ -224,25 +225,29 @@ def scene():
             shown = (maker == "sculta") == (side == "left")
             for tree in TREES:
                 copies = f"meshes/{side}_{tree}.copies.json"
-                for level_, limits in (("near", {"max_distance": NEAR}), ("mid", {"min_distance": NEAR})):
+                far = (OUT / "images" / f"{maker}_{tree}_far_color.png").exists()
+                levels = [("near", {"max_distance": NEAR}), ("mid", {"min_distance": NEAR} | ({"max_distance": FAR} if far else {}))]
+                if maker == "treegen":  # those of Sculta have all they can show already
+                    levels = [("close", {"max_distance": CLOSE}), ("near", {"min_distance": CLOSE, "max_distance": NEAR}), levels[1]]
+                for level_, limits in levels:
                     for name, parts in tree_parts(maker, tree, level_).items():
                         parts["mesh"] |= {"copies": copies, "visible": shown} | limits
                         entities[f"{side}_{name}"] = parts
-                if (OUT / "images" / f"{maker}_{tree}_far_color.png").exists():
-                    entities[f"{side}_{maker}_{tree}_far"] = {"transform": at(0, 0, 0, size=PLANE), "mesh": {"source": "plane", "material": f"materials/{maker}_{tree}_far.material.json", "copies": f"meshes/{side}_{tree}_far.copies.json", "visible": False, "casts_shadows": False, "min_distance": FAR}}
+                if far:
+                    entities[f"{side}_{maker}_{tree}_far"] = {"transform": at(0, 0, 0, size=PLANE), "mesh": {"source": "plane", "material": f"materials/{maker}_{tree}_far.material.json", "copies": f"meshes/{side}_{tree}_far.copies.json", "visible": shown, "casts_shadows": False, "min_distance": FAR}}
     entities["camera"] = {"transform": at(0, 2, 0), "camera": {"fov": 60, "near": 0.1, "far": 2600, "sharpness": 0.35}, "auto_exposure": {"strength": 0.6, "min": -3, "max": 4},
                           "film": {"look": "film", "contrast": 1.04, "vignette": 0.15}, "script": {"source": "scripts/visit.lua"}}
     entities["words"] = {"ui": {"anchor": "bottom", "y": -36}, "text": {"value": "", "size": 24, "color": [1, 1, 1], "shadow": 0.7, "align": "center"}}
     write("scenes/main.scene.json", {"entities": entities})
     write("project.json", {"name": "Tree road", "main_scene": "scenes/main.scene.json", "width": 1920, "height": 1080, "capture_mouse": True, "mouse_smoothing": 25, "show_statistics": True,
                            "actions": {"ahead": ["w", "-s", "up", "-down", "pad1_left_y"], "side": ["d", "-a", "right", "-left", "pad1_left_x"], "rise": ["e", "-q"], "fast": ["shift", "pad1_left_stick"],
-                                       "film": ["c", "pad1_b"], "both": ["1"], "only_sculta": ["2"], "only_treegen": ["3"], "billboards": ["b", "pad1_y"], "lift": ["h"], "look_x": ["pad1_right_x"], "look_y": ["pad1_right_y"]}})
+                                       "film": ["c", "pad1_b"], "both": ["1"], "only_sculta": ["2"], "only_treegen": ["3"], "billboards": ["b", "pad1_y"], "lift": ["h"], "mark": ["m"], "look_x": ["pad1_right_x"], "look_y": ["pad1_right_y"]}})
     # One of each, next to each other, to look at them
     line = {"land": {"mesh": {"source": "plane", "material": "materials/ground_floor.material.json"}, "transform": at(0, 0, 0, size=200)}, "sky": entities["sky"],
             "camera": {"transform": at(0, 9, 46, (-1, 0, 0)), "camera": {"fov": 46}}}
     for m, maker in enumerate(MAKERS):
         for k, tree in enumerate(TREES):
-            for name, parts in tree_parts(maker, tree, "near").items():
+            for name, parts in tree_parts(maker, tree, "close" if maker == "treegen" else "near").items():
                 line[name] = parts | {"transform": at((m * 5 + k - 4.5) * 7, 0, 0)}
     write("scenes/line.scene.json", {"entities": line})
     # The same from where the billboards begin, with the billboards in front or the meshes

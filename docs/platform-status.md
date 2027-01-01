@@ -96,7 +96,7 @@ macOS is a secondary target. Results from macOS 26.6 on an Apple M1, with Apple 
 | Millions of copies in tiles, `ground_cover`, and choosing them on the GPU | passes (GTX 1080, RTX 4070 Laptop) | unverified |
 | Loading in the background, large images in pieces, and less detail when graphics memory runs out | passes (GCC 13, Clang 18; GTX 1080, llvmpipe) | unverified |
 | Statistics in the picture (`show_statistics`), and `kiln benchmark --timeline` | passes (GTX 1080) | unverified |
-| Calculated sky, time of day, and clouds | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
+| Calculated sky, time of day, and clouds | passes (GCC 13, Clang 18; GTX 1080, RTX 4070 Laptop, UHD 770, llvmpipe) | unverified on Windows |
 | Exposure that adapts | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
 | Swarms of particles on the GPU | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
 | Water with waves, and things that float | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |

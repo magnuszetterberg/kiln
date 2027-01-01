@@ -7,6 +7,7 @@ uniform float base = -0.5;  // the height of its lower edge
 uniform float red = 1.0;
 uniform float green = 1.0;
 uniform float blue = 1.0;
+uniform float marked = 0.0;   // 1 shows in orange what is a billboard
 uniform float crowded = 0.0;  // how much darker it is at the ground, where other trees stand in the light
 
 const float VIEWS = 16.0, TURN = 6.2831853;
@@ -48,6 +49,7 @@ void surface(inout Surface s, Place at) {
     // Smaller images have thinner branches, so they need less to be solid
     float small = log2(max(1.0, 256.0 * max(length(dFdx(at.uv)), length(dFdy(at.uv)))));
     s.base_color = vec4(color.rgb * vec3(red, green, blue) * (1.0 - crowded * smoothstep(0.25, 1.0, at.uv.y)), color.a * (1.0 + 0.3 * small));
+    s.base_color.rgb = mix(s.base_color.rgb, vec3(0.9, 0.22, 0.02) * (0.25 + 4.0 * color.g), marked);
     s.normal = normalize(vec3(cos(c) * n.x + sin(c) * n.z, n.y, cos(c) * n.z - sin(c) * n.x) + vec3(0.0, 1e-4, 0.0));
     s.roughness = 0.75;
 }
