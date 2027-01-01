@@ -130,6 +130,23 @@ TEST_CASE("script mistakes explain themselves") {
           std::string::npos);
 }
 
+// The names of all entities move in memory when there are many new ones.
+TEST_CASE(
+    "a mistake is reported with the right name after a script created or destroyed entities") {
+    const std::string many = "for i = 1, 500 do world.spawn('new' .. i, {transform = {}}) end ";
+    for (const std::string& script :
+         {"function update() " + many + "nothing() end", many + "nothing()",
+          "function start() " + many + "nothing() end",
+          std::string("function update() entity:destroy(); nothing() end"),
+          "function update() entity:destroy(); " + many + "nothing() end"}) {
+        Game game(kOneScript, {{"a.lua", script}});
+        game.run(1);
+        REQUIRE(game.errors.size() == 1);
+        CHECK(game.errors[0].message.find("nothing") != std::string::npos);
+        CHECK(game.errors[0].hint == "while running the script of \"a\"");
+    }
+}
+
 TEST_CASE("key presses reach scripts for exactly one tick") {
     Game game(kOneScript, {{"a.lua", R"(
         function update()

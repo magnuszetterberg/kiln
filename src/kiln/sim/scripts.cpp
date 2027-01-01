@@ -1366,7 +1366,9 @@ struct Scripts::Impl {
         bool failed = false;
     };
 
-    bool protected_call(int arguments, const std::string& entity, Errors& errors);
+    // The name is a copy, because a script can move the names of all entities in memory when it
+    // creates some, and can destroy its own.
+    bool protected_call(int arguments, std::string entity, Errors& errors);
     void call(Entity entity, const char* function, int arguments, Errors& errors);
     void start(Entity entity, const std::string& source, Errors& errors);
     void stop_removed();
@@ -1378,7 +1380,7 @@ struct Scripts::Impl {
     int console = LUA_NOREF;  // the environment of evaluate()
 };
 
-bool Scripts::Impl::protected_call(int arguments, const std::string& entity, Errors& errors) {
+bool Scripts::Impl::protected_call(int arguments, std::string entity, Errors& errors) {
     lua_sethook(lua, stop_long_script, LUA_MASKCOUNT, kMaxInstructions);
     const int status = lua_pcall(lua, arguments, 0, 0);
     if (status == LUA_OK) return true;
