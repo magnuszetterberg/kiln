@@ -42,3 +42,27 @@ After the drive was done:
 > Also the fade between the billboards and the meshes must work with the viewer can detect the difference during the switch... Check the last demo we did, it has a a good setup for this
 
 The agent understood this as: without the viewer noticing the switch.
+
+## After watching the drive, 2027-01-01
+
+> at 22seconds in, you snap the camera to look at the fire... that snap in to fast, OR incorrect.. you should pan to it
+>
+> The fluid simulation from the stream coming into the small pond should have ripples from the watersim
+>
+> When just starting to drive the car, the fog infront of you shakes and flickers between white and grey(before the sun rises)
+>
+> When driving the car, the clouds which the sun shines on turns from white to orange in 1 frame, instead of gradually  beeing lit up by the sun (at 1:15m into the demo)
+>
+> When the sun comes up during the drive, the shading of the tress changes their shaded color on and off all the time(1:30)
+>
+> During the drive, the shadowmaps on the trees are terrible
+>
+> at 5:40'ish, when traveling through the clouds, when you are inside them you see straight through the cloudes, when they should actually have 'fog' inside them so to speak
+
+> please note, that if you find any engine bugs when building the demo, please add them as tickets into the repo, so we can address them one by one
+
+After watching the next version:
+
+> the trees during the driving session still changes from dark to light foliege, look at 1:30 into the demo when driving...
+
+> the performance has gone to shit now.. im not sure if my laptop and the power cap, if I should restart the computer or you fixing effects in the demo, which brought the performance down to a standstill.. maybe 15fps

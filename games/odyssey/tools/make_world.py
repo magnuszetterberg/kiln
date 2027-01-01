@@ -556,10 +556,10 @@ def make_way():
     walk = Way("The woods", on_land(*way[0], EYES))
     walk.look("ahead").hold(1.5).walk(way[1:3], 1.05)
     walk.look("at", *spot(-0.7, 2.75, -5.0), blend=1.8).walk(way[3:4], 0.95).hold(2.2)  # The hollow trunk
-    walk.look("at", *spot(-0.9, 1.75, -1.6), blend=2.2).walk(way[4:6], 0.9).hold(3.2)  # The fall
-    walk.look("at", *spot(3.3, 1.15, 1.35), blend=2.0).walk(way[6:7], 1.0).hold(1.2)  # The fire
+    walk.look("at", *spot(-0.15, 1.35, -2.4), blend=2.2).walk(way[4:6], 0.9).hold(2.6)  # The fall
+    walk.look("at", *spot(3.3, 1.15, 1.35), blend=2.0).walk(way[6:7], 1.0).hold(3.6)  # The fire, which is behind the camera
     walk.look("ahead", blend=1.8).walk(way[7:10], 1.05)
-    walk.look("at", *spot(0.35, 1.0, -0.6), blend=1.6).hold(1.6).look("at", *spot(2.2, 0.7, 8.5), blend=2.4).walk(way[10:13], 1.05)
+    walk.look("at", *spot(0.35, 1.0, -0.6), blend=1.6).hold(1.8).look("at", *spot(2.2, 0.7, 8.5), blend=2.4).walk(way[10:13], 1.05)
     walk.look("ahead", blend=2.2).walk(way[13:16], 1.35)
     walk.look("at", *(np.array(car_first) + (0, 0.9, 0)), blend=3.0).walk(way[16:], 1.4)
 
@@ -646,7 +646,8 @@ def make_way():
 
     rise = Way("Up into space", fly.at)
     rise.look("turn", 90, 14, blend=4.0)
-    for seconds, px, py, pz in ((3.0, -1750, 1000, 60), (3.5, -2700, 4200, 0), (3.5, -4200, 16000, -20), (3.5, -6500, 62000, -30), (3.5, -9000, 200000, -20), (3.0, -11500, 360000, 0)):
+    # Right through a cloud, which is to the right of the forest at this hour
+    for seconds, px, py, pz in ((3.0, -1800, 1000, -500), (3.5, -3000, 4200, -1700), (3.5, -4200, 16000, -1700), (3.5, -6500, 62000, -30), (3.5, -9000, 200000, -20), (3.0, -11500, 360000, 0)):
         if py == 16000:
             rise.look("turn", 90, -14, blend=5.0)
         rise.to(seconds, px, py, pz)
@@ -722,7 +723,7 @@ def main():
         "torch": {"transform": {}, "light": {"type": "spot", "color": [1, 0.93, 0.80], "intensity": 0, "range": 24, "inner_angle": 4, "outer_angle": 21, "radius": 0.02}},
         "torch_spill": {"parent": "torch", "light": {"type": "spot", "color": [1, 0.93, 0.80], "intensity": 0, "range": 14, "inner_angle": 10, "outer_angle": 52, "shadows": False}},
         "fog": {"transform": {"position": [0, round(woods.level, 2), 0]}, "fog": {"density": 0.03, "falloff": 0.16, "shafts": 0.35}},
-        "sky": {"transform": {}, "atmosphere": {"time": 2.5, "clouds": 0.3, "haze": 0.9, "moonlight": 4, "shadow_distance": 110, "air_before_land": 1}},
+        "sky": {"transform": {}, "atmosphere": {"time": 2.5, "clouds": 0.3, "haze": 0.9, "moonlight": 4, "shadow_distance": 45, "air_before_land": 1}},
         "title": words("bottom", -60, 34), "clock": words("bottom", -28, 20), "keys": words("top", 24, 20), **things}
     write("scenes/main.scene.json", {"entities": scene})
     write("project.json", {"name": "Odyssey", "main_scene": "scenes/main.scene.json", "width": 1920, "height": 1080, "render_scale": 0.85, "actions": {

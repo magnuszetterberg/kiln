@@ -56,3 +56,15 @@ Real from the moment the flashlight finds the car until it stops at the lake. Th
 
 * 12 to 22 ms for a frame, and 26 ms during the first seconds, where the most trees are close
 * Not perfect yet: seen from above, birches change a little in brightness, because the levels are compared from the side
+
+## 4. Seven fixes after watching the drive, 2027-01-01
+
+![Twelve pictures: a campfire and a pond at night, a drive from starlight into an orange sunrise and a green forest, and a cloud from the inside of a ship](progress/4_fixes.jpg)
+
+* **The camera** pans. The way that the head turns is planned for the whole film, at most 47 degrees in a second where it was 634. A test checks it
+* **Rings** spread over the pond where the stream runs into it. This is new in Kiln, and every `fluid` that reaches a `water` has them
+* **The fog** in front of the headlights no longer flickers
+* **Clouds** get their sunlight little by little when the sun rises, and are thick from the inside
+* **Shadows of trees** reach 450 m, where it was 110 m. By day, each tree casts the shadow of a picture of it that turns to the sun
+* **Trees keep their color** when the car comes closer. Billboards were only half as bright as real trees with the sun in front of the car, because they were matched for the average of three places of the sun. Now there is a curve for where the sun is, and both are within about 5% at 12 places of it. Trees have no shadow of their own on their leaves by day, because it looked different at each distance. A formula darkens the side away from the sun in place of it
+* 21.6 ms for a frame in the woods, and 16.2 ms in the drive at 1:32, at 1920x1080 on an RTX 4070 Laptop. On the same day, the version before had 24.0 and 19.1. The pictures that cast shadows took 25 ms more in the woods at first: a shader moves them, so Kiln drew all shadows again in every frame. Now they are only there after sunrise

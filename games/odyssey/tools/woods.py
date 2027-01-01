@@ -41,6 +41,8 @@ smooth = plan.smooth
 WAY = [(0.9, -11.0), (2.1, -8.6), (2.3, -6.6), (2.55, -4.4), (2.3, -2.6), (1.75, -1.0), (1.75, 0.6), (1.95, 2.0), (1.45, 2.72), (0.3, plan.BRIDGE), (-1.3, plan.BRIDGE + 0.05), (-2.7, 3.7),
        (-3.1, 6.0), (-3.4, 9.0), (-3.1, 12.5), (-1.9, 16.5), (-0.6, 20.5), (1.2, 24.5), (3.4, 28.6)]
 
+FILLS = [(-0.33, 1.22, -1.75), (0.38, 0.86, 0.5), (0.29, 0.44, 2.3), (0.24, 0.50, 3.45)]  # just above the pools of the stream
+
 
 def to_way(x, z, way=WAY):
     best = np.full(np.shape(x), 1e9)
@@ -155,6 +157,9 @@ class Woods:
         comes["low_lantern_light"]["light"] |= {"intensity": 1.3}
         # The torch would show its single clouds as balls
         del comes["mist"]
+        # The stream would only reach the pond when the camera does. So each pool also fills by itself at first, see film.lua
+        for i, (x, y, z) in enumerate(FILLS):
+            comes[f"fill_{i}"] = {"transform": {"position": [x, y, z], "rotation": [-90.0, 0.0, 0.0]}, "fluid_source": {"flow": 45, "radius": 0.16}, "parent": "woods_near"}
         comes["pond"]["water"] |= {"color": [0.006, 0.010, 0.008], "clarity": 0.9}
         comes["fireflies"]["swarm"] |= {"count": 160, "box": [13, 3.4, 20]}
         comes["fireflies"]["transform"]["position"][2] = 1.5

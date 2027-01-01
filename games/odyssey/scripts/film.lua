@@ -30,9 +30,15 @@ ZONES = {
 -- How thick the mist is, by chapter and share of it
 MIST = {{1, 0, 0.034}, {2, 0, 0.022}, {3, 0.12, 0.010}, {3, 0.34, 0.0016}, {3, 0.6, 0.00012}, {9, 1, 0.00012}, {10, 0.5, 0}}
 
--- How far from the camera there are shadows of the sun, the moon, and the trees. By moonlight, nobody sees those far away, and
--- they cost 10 ms. It grows slowly, because shadows that appear all at once would be seen. By day, it is as SHADOWS in tools/drive.py
-SHADOWS = {{1, 0, 45}, {3, 0.09, 45}, {3, 0.22, 110}}
+-- How far from the camera there are shadows of the sun and the moon. By moonlight, nobody sees those far away. It grows slowly,
+-- because shadows that appear all at once would be seen. By day, it is as SHADOWS in tools/drive.py
+SHADOWS = {{1, 0, 45}, {3, 0.09, 45}, {3, 0.22, 450}}
+
+-- When the sun rises. Until then, trees have the shadows of their meshes, because lamps need them, and after it only those of
+-- tools/drive.py for the sun. Kiln takes things that a shader moves for things that always move, and draws all shadows again in
+-- each frame for them. In the woods at night, that took 25 ms
+SUNRISE = 3.93
+TREES = {"spruce_a", "spruce_b", "spruce_c", "birch_a", "birch_b"}
 
 local function clamp(x, a, b) return math.max(a, math.min(b, x)) end
 local function ease(u) u = clamp(u, 0, 1) return u * u * (3 - 2 * u) end
@@ -44,17 +50,17 @@ function start()
     for i = 0, 74 do fish[i + 1] = world.find("fish_" .. i) end
     earth, moon, ball, car, ship = world.find("earth"), world.find("moon"), world.find("moon_ball"), world.find("car"), world.find("ship")
     torch, spill, sun = world.find("torch"), world.find("torch_spill"), world.find("moon_sun")
+    day, by_night, by_day = nil, {}, {}
+    for _, tree in ipairs(TREES) do
+        table.insert(by_night, world.find(tree .. "_shadow_leaf"))
+        table.insert(by_day, world.find(tree .. "_shade"))
+    end
     lamps = {world.find("car_lamp_left"), world.find("car_lamp_right")}
     door, ramp = world.find("car_door"), world.find("ship_ramp")
     body, steering, gauges, glass = world.find("car_body"), world.find("car_steering"), world.find("car_gauges"), world.find("car_lamps")
     wheels = {}
     for i, name in ipairs({"left_front", "right_front", "left_rear", "right_rear"}) do wheels[i] = {world.find("car_hub_" .. name), world.find("car_wheel_" .. name)} end
     frame = "ground"
-    shadows = {}
-    for _, tree in ipairs({"spruce_a", "spruce_b", "spruce_c", "birch_a", "birch_b"}) do
-        shadows[#shadows + 1] = world.find(tree .. "_shadow")
-        shadows[#shadows + 1] = world.find(tree .. "_shadow_leaf")
-    end
 end
 
 -- When each chapter starts, by the table above
@@ -240,7 +246,8 @@ local function direction(look, c, u, t, x, y, z)
     return ahead(t, 0.9, kind == "fly" and 0.8 or 0.35)
 end
 
-local function view(c, u, t, x, y, z)
+-- Where the eyes want to look
+local function wish(c, u, t, x, y, z)
     local looks = shared.chapters[c].looks
     local i = 1
     while i < #looks and u >= looks[i + 1][1] do i = i + 1 end
@@ -261,6 +268,54 @@ local function view(c, u, t, x, y, z)
     return yaw, pitch
 end
 
+-- Where the head is turned. What the eyes want to see can change at once, for example when the camera walks past it, and a head
+-- that follows at once looks like a cut. So it has a top speed, and it starts and stops softly. It is planned for the whole
+-- film, so that the head starts before its time and is the same wherever somebody jumps to.
+local TICK, FASTEST, SOFT = 0.05, {42, 26}, 7 -- seconds, degrees in a second around and up, and ticks
+
+local function soft(list, most)
+    local n = #list
+    local late, early = {list[1]}, {[n] = list[n]}
+    for i = 2, n do late[i] = late[i - 1] + clamp(list[i] - late[i - 1], -most, most) end
+    for i = n - 1, 1, -1 do early[i] = early[i + 1] + clamp(list[i] - early[i + 1], -most, most) end
+    for _ = 1, 2 do
+        local sums = {[0] = 0}
+        for i = 1, n do sums[i] = sums[i - 1] + 0.5 * (late[i] + early[i]) end
+        for i = 1, n do
+            local d = math.min(SOFT, i - 1, n - i)
+            late[i] = (sums[i + d] - sums[i - d - 1]) / (2 * d + 1)
+            early[i] = late[i]
+        end
+    end
+    return late
+end
+
+local function plan_head()
+    heads = {}
+    local moon = begin[number["Down to the base"]]
+    for _, part in ipairs({{0, moon - 1e-3}, {moon, shared.long}}) do
+        local yaws, pitches = {}, {}
+        for i = 0, math.ceil((part[2] - part[1]) / TICK) do
+            local t = math.min(part[1] + i * TICK, part[2])
+            local c, u = chapter_at(t)
+            local yaw, pitch = wish(c, u, t, place(t))
+            last_yaw = yaw
+            yaws[i + 1] = i == 0 and yaw or yaws[i] + around(yaw - yaws[i])
+            pitches[i + 1] = pitch
+        end
+        heads[#heads + 1] = {from = part[1], yaws = soft(yaws, FASTEST[1] * TICK), pitches = soft(pitches, FASTEST[2] * TICK)}
+    end
+end
+
+local function view(t)
+    if not heads then plan_head() end
+    local head = t >= heads[2].from and heads[2] or heads[1]
+    local at = clamp((t - head.from) / TICK, 0, #head.yaws - 1.001)
+    local i = math.floor(at)
+    local f = at - i
+    return around(head.yaws[i + 1] * (1 - f) + head.yaws[i + 2] * f), head.pitches[i + 1] * (1 - f) + head.pitches[i + 2] * f
+end
+
 -- Positions have 32 bits. So for the space station, everything on Earth moves down until the station is at a height of 0,
 -- and for the moon, its base is in the middle of the world
 local LIFT = {ground = 0, orbit = 400000, moon = 0}
@@ -278,7 +333,7 @@ local function change_frame(to)
         world.spawn("stars", {environment = {image = "terrain/stars.hdr", intensity = 0.015, sun = false}})
     elseif was == "moon" then
         world.find("stars"):destroy()
-        world.spawn("sky", {transform = {}, atmosphere = {time = 11, clouds = 0.3, haze = 0.9, moonlight = 4, shadow_distance = 110, air_before_land = 1}})
+        world.spawn("sky", {transform = {}, atmosphere = {time = 11, clouds = 0.3, haze = 0.9, moonlight = 4, shadow_distance = 450, air_before_land = 1}})
     end
     local sky = world.find("sky")
     if sky then sky.transform.position = vec3(0, -LIFT[to], 0) end
@@ -331,6 +386,13 @@ local function stream(t)
     -- The pools are dry at first, so more water comes until they are full
     local spring = world.find("woods_near/spring")
     if spring then spring.fluid_source.flow = time.seconds - ZONES[1].since < 10 and 84 or 30 end
+    for i = 0, 3 do
+        local fill = world.find("woods_near/fill_" .. i)
+        if fill and time.seconds - ZONES[1].since > 5 then
+            -- Some water seeps into the last pool all the time, so that what runs into the pond is not too thin to make ripples
+            if i == 3 then fill.fluid_source.flow = 22 else fill:destroy() end
+        end
+    end
     -- The sounds of the night stay behind when the car drives off
     local quiet = clamp((t - begin[2] - 9) / 8, 0, 1)
     local night = world.find("woods_near/sound_of_forest")
@@ -446,8 +508,7 @@ function show(t, dt)
     stream(t)
     change_frame(c >= number["Down to the base"] and "moon" or c >= number["The space station"] and "orbit" or c == number["Up into space"] and u > 0.75 and "orbit" or "ground")
     local x, y, z = place(t)
-    local yaw, pitch = view(c, u, t, x, y, z)
-    last_yaw = yaw
+    local yaw, pitch = view(t)
     local height = y
     y = far_out(y - LIFT[frame])
     -- Steps. They fade where the camera floats, swims, or sits
@@ -469,9 +530,11 @@ function show(t, dt)
         sky.atmosphere.time = between(HOURS, c, u)
         sky.atmosphere.shadow_distance = between(SHADOWS, c, u)
     end
-    local reach = between(SHADOWS, c, u)
-    if shadows[1].mesh.max_distance ~= reach then
-        for _, tree in ipairs(shadows) do tree.mesh.max_distance = reach end
+    local now = between(HOURS, c, u) > SUNRISE
+    if now ~= day then
+        day = now
+        for _, one in ipairs(by_night) do one.mesh.visible = not day end
+        for _, one in ipairs(by_day) do one.mesh.visible = day end
     end
     local lit = name == "The woods" and 1 or name == "Into the car" and (1 - 0.6 * ease(u / 0.25)) * (1 - ease((u - 0.55) / 0.15)) or name == "Under water" and 0.5 or name == "The house" and u < 0.94 and 0.5 or 0
     move_torch(x, y, z, yaw, pitch, feet, lit)

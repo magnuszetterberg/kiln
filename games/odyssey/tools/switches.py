@@ -23,7 +23,7 @@ import drive  # noqa: E402
 KILN = Path(sys.argv[1]).resolve()
 WIDE, HIGH, BLOCK, FRAMES = 960, 536, 8, 250
 # Place of the road, height above it, hour, mist, reach of the shadows, and exposure
-VIEWS = {"night": (40, 1.2, 2.6, 0.016, 45, 3.0), "sunrise": (200, 1.2, 4.6, 0.003, 110, 0.5), "day": (420, 1.2, 9.5, 0.00012, 110, -0.3), "above": (420, 45, 11, 0.00012, 110, -0.3)}
+VIEWS = {"night": (40, 1.2, 2.6, 0.016, 45, 3.0), "sunrise": (200, 1.2, 4.6, 0.003, 450, 0.5), "day": (420, 1.2, 9.5, 0.00012, 450, -0.3), "above": (420, 45, 11, 0.00012, 450, -0.3)}
 SCRIPT = """
 function start()
     tick, all = 0, {}
@@ -31,7 +31,6 @@ function start()
         local one = world.find(name)
         table.insert(all, {one, one.mesh.min_distance, one.mesh.max_distance})
     end
-    for _, name in ipairs(SHADOWS) do world.find(name).mesh.max_distance = REACH end
     entity.transform.position = PLACE
     entity:look_at(AIM)
 end
@@ -74,8 +73,7 @@ def film(view):
             shutil.copytree(HERE / part, folder / part)
         (folder / "project.json").write_text((HERE / "project.json").read_text())
         (folder / "scenes" / "main.scene.json").write_text(json.dumps(scene))
-        (folder / "scripts" / "still.lua").write_text(f"local PLACE, AIM, REACH = vec3({x}, {y + up}, {z}), vec3({a}, {b + up * 0.6 + 1}, {c}), {reach}\nlocal NAMES = {lua(names)}\n"
-                                                      f"local SHADOWS = {lua(f'{tree}_shadow{end}' for tree in drive.SHARES for end in ('', '_leaf'))}\n" + SCRIPT)
+        (folder / "scripts" / "still.lua").write_text(f"local PLACE, AIM = vec3({x}, {y + up}, {z}), vec3({a}, {b + up * 0.6 + 1}, {c})\nlocal NAMES = {lua(names)}\n" + SCRIPT)
         file = Path(temporary) / "still.y4m"
         subprocess.run([KILN, "run", "--headless", "--frames", str(FRAMES), "--film", file, "--size", f"{WIDE}x{HIGH}", "--project", folder], check=True, capture_output=True)
         data = np.fromfile(file, "u1")

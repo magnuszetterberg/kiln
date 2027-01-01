@@ -1,5 +1,6 @@
 -- The film is one shot, so the camera must never jump, leave the ground, or go through a wall.
 local EVERY = 0.25 -- seconds between the places that are checked
+local MOST_TURNED = 60 -- degrees that the camera turns in a second
 
 local function at(t)
     world.find("camera"):call("go", t)
@@ -86,6 +87,32 @@ function test_chapters_join_without_a_jump()
             local far = math.max(0.4, 0.06 * math.abs(a.y))
             expect((a - b):length() < far, string.format("jumps %.2f m into %s", (a - b):length(), shared.chapters[i].name))
         end
+    end
+end
+
+-- A head that turns faster than this looks like a cut. Keys that jump to a chapter are the only thing that may do that
+function test_the_camera_pans_and_never_snaps()
+    step(1)
+    local camera, wide, fastest, where, before, seen = world.find("camera"), 0.1, {}, {}, nil, nil
+    for t = 0, shared.long, wide do
+        at(t)
+        local r = camera.transform.rotation
+        local pitch, yaw = math.rad(r.x), math.rad(r.y)
+        local look = vec3(-math.sin(yaw) * math.cos(pitch), math.sin(pitch), -math.cos(yaw) * math.cos(pitch))
+        local i = 1
+        while i < #shared.chapters and t >= shared.begin[i + 1] do i = i + 1 end
+        local name = shared.chapters[i].name
+        if before and not (name == "Down to the base" and seen ~= name) then
+            local turned = math.deg(math.acos(math.max(-1, math.min(1, look:dot(before))))) / wide
+            if turned > (fastest[name] or 0) then fastest[name], where[name] = turned, t end
+        end
+        before, seen = look, name
+    end
+    for _, c in ipairs(shared.chapters) do
+        log(string.format("%s: at most %.0f degrees a second, at %.1f s", c.name, fastest[c.name], where[c.name]))
+    end
+    for _, c in ipairs(shared.chapters) do
+        expect(fastest[c.name] < MOST_TURNED, string.format("%.0f degrees a second in %s at %.1f s", fastest[c.name], c.name, where[c.name]))
     end
 end
 
