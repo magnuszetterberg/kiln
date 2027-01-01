@@ -85,6 +85,8 @@ struct Mesh {
     std::string copies;
     float min_distance = 0.0f;
     float max_distance = 0.0f;
+    float dissolve = 0.0f;
+    bool only_shadow = false;
     NumbersByName parameters;
     bool decals = true;
     NumbersByName blend_shapes;

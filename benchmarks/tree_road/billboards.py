@@ -124,40 +124,60 @@ def bake(kiln, out, png, name, parts):
     return wide, base
 
 
-def match(kiln, out, name, parts, billboard, scale, distance):
-    """What to multiply the colors with, so that the tree looks the same as its mesh on average, with the sun from three sides.
+PIXELS = 1080 / 2 / math.tan(math.radians(30))  # that a meter has at a distance of 1 m, in the benchmark
 
-    What a surface mirrors does not depend on its color. So a black billboard tells how much that is, and the rest grows with the color.
+
+def match(kiln, out, name, tall, shadow, levels):
+    """What to multiply the colors of each level with, so that on average it looks the same as the one that it takes over from.
+
+    Each of the levels is its name, the distance at which it takes over, whether the shadow falls on it, and a function that returns its entities for a color.
+    Both are seen from that distance, as large as in the benchmark, with the sun from three sides.
+
+    What a surface mirrors does not depend on its color. So a black level tells how much that is, and the rest grows with the color.
     """
-    def look(kind, entities, north, target):
-        scene = entities | {"sky": {"atmosphere": {"time": 15.2, "day": 190, "latitude": 58, "north": north, "clouds": 0}},
-                            "camera": {"transform": {"position": [0, 9, distance]}, "camera": {"fov": 14, "near": 1, "far": 1000}}}
+    def look(entities, distance, north, target):
+        wide = 1.25 * tall / distance
+        scene = entities | {"sky": {"atmosphere": {"time": 15.2, "day": 190, "latitude": 58, "north": north, "clouds": 0, "shadow_distance": 400}, "environment": {"occlusion_radius": 0.6}},
+                            "camera": {"transform": {"position": [0, 0.52 * tall, distance]}, "camera": {"fov": math.degrees(2 * math.atan(wide / 2)), "near": 0.5, "far": 1000}}}
         path, file = out / "scenes" / f"match_{name}.scene.json", out / f"match_{name}.exr"
         path.write_text(json.dumps({"entities": scene}))
-        subprocess.run([kiln, "capture", file, f"scenes/{path.name}", "--target", target, "--size", "1024x1024", "--project", out], check=True, capture_output=True)
+        pixels = max(round(wide * PIXELS / 8) * 8, 192)  # enough to measure the smallest trees
+        subprocess.run([kiln, "capture", file, f"scenes/{path.name}", "--target", target, "--size", f"{pixels}x{pixels}", "--project", out], check=True, capture_output=True)
         found = read_exr(file)
         file.unlink()
         path.unlink()
         return found
 
-    def light(kind, entities):
-        """The average of all pixels that show the tree, with the sun from three sides."""
-        depth = next(iter(look(kind, entities, 35, "depth").values()))
-        tree = (depth > distance / 2) & (depth < distance * 2)
+    def pixels_of(entities, distance):
+        """Which pixels show the tree, and how many these are."""
+        depth = next(iter(look(entities, distance, 35, "depth").values()))
+        # Where there is nothing, the distance is very small
+        tree = (depth > distance * 0.1) & (depth < distance * 3)
+        share = tree.mean()
         # At the edges, antialiasing mixes the color of the sky in
         tree[1:-1, 1:-1] &= np.all([tree[1 + y:tree.shape[0] - 1 + y, 1 + x:tree.shape[1] - 1 + x] for y in (-1, 0, 1) for x in (-1, 0, 1)], 0)
-        assert 0.002 < tree.mean() < 0.6, f"{name}: {tree.mean():.1%} of the picture is tree"
-        return np.mean([[found[c][tree].mean() for c in "RGB"] for found in (look(kind, entities, north, "hdr") for north in (35, 155, 275))], 0)
+        assert tree.sum() > 60 and share < 0.7, f"{name}: {tree.sum()} pixels are tree, {share:.0%} of the picture"
+        return tree, share
 
-    def flat(color):
-        mesh = {"source": "plane", "material": billboard, "casts_shadows": False, "parameters": dict.fromkeys(("red", "green", "blue"), color)}
-        return {"tree": {"transform": {"scale": [scale] * 3}, "mesh": mesh}}
+    def light(entities, distance, tree):
+        return np.mean([[found[c][tree].mean() for c in "RGB"] for found in (look(entities, distance, north, "hdr") for north in (35, 155, 275))], 0)
 
-    real, black, full = light("mesh", parts), light("black", flat(0.0)), light("full", flat(1.0))
-    gain = (real - black) / np.maximum(full - black, 1e-6)
-    # Dark needles mirror more blue than they have themselves. Then little is left to compare, and the result may not change the hue much.
     weight = np.array([0.21, 0.72, 0.07])
-    middle = weight @ (real - black) / (weight @ (full - black))
-    gain = gain.clip(0.8 * middle, 1.25 * middle).clip(0.25, 4)
-    print(f"{name}: light of the mesh {real.round(4)}, of the billboard {full.round(4)}, so its colors times {gain.round(2)}")
-    return gain
+    gains = {levels[0][0]: np.ones(3)}
+    better, before = levels[0][3](np.ones(3)) | shadow, None
+    for level, distance, is_shaded, painted in levels[1:]:
+        own = lambda color: painted(color) | (shadow if is_shaded else {})
+        if distance != before:
+            tree, seen = pixels_of(better, distance)
+            real, before = light(better, distance, tree), distance
+        tree, share = pixels_of(own(np.ones(3)), distance)
+        black, full = light(own(np.zeros(3)), distance, tree), light(own(np.ones(3)), distance, tree)
+        gain = (real - black) / np.maximum(full - black, 1e-6)
+        # Dark needles mirror more blue than they have themselves. Then little is left to compare, and the result may not change the hue much
+        middle = weight @ (real - black) / (weight @ (full - black))
+        gains[level] = gain.clip(0.8 * middle, 1.25 * middle).clip(0.25, 4)
+        found = light(own(gains[level]), distance, tree)
+        print(f"{name} {level} at {distance} m: was {weight @ full / (weight @ real):.0%} as bright, now {weight @ found / (weight @ real):.0%}. It covers {share / seen:.0%} as much. Colors times {gains[level].round(2)}", flush=True)
+        if is_shaded:
+            better = own(gains[level])
+    return gains

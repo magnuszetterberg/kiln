@@ -29,12 +29,12 @@ function show()
             local seen = chosen == 2 and maker == "sculta" or chosen == 3 and maker == "treegen" or chosen == 1 and (maker == "sculta") == (side == "left")
             for _, kind in ipairs(KINDS) do
                 local name = side .. "_" .. maker .. "_" .. kind
-                for _, last in ipairs({"_close", "_close_leaf", "_near", "_near_leaf", "_mid", "_mid_leaf", "_far"}) do
+                for _, last in ipairs({"_close", "_close_leaf", "_near", "_near_leaf", "_mid", "_mid_leaf", "_mid_shadow", "_mid_leaf_shadow", "_far"}) do
                     local one = world.find(name .. last)
                     if one then
                         one.mesh.visible = seen and (last ~= "_far" or far)
                         if last == "_far" then one.mesh.parameters = {marked = marked} end
-                        if last:sub(1, 4) == "_mid" then one.mesh.max_distance = far and edge or 0 end
+                        if last == "_mid" or last == "_mid_leaf" then one.mesh.max_distance = far and edge or 0 end
                     end
                 end
             end

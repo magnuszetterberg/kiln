@@ -41,6 +41,9 @@ public:
         float most = 0.0f;    // or 0
         float fades = 0.0f;   // over so many meters before that they get smaller
         uint32_t ground = 0;  // for a cover: where its landscape starts in the heights
+        // The camera also sees them this far outside of the limits, as a share of these, where
+        // gbuffer.vert dissolves them. Everything else has one mesh in each place.
+        float margin = 0.0f;
     };
     struct Eye {
         glm::vec3 place{0.0f};

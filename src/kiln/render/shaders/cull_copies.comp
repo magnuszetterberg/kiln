@@ -113,8 +113,11 @@ void main() {
     const vec3 origin = (field.world * vec4(copy.position, 1.0)).xyz;
     const bool is_camera = seer == 0;
     const float away = distance(origin, is_camera ? push.eye.xyz : field.most_eye.xyz);
-    if (distance(origin, is_camera ? push.eye.xyz : field.least_eye.xyz) < field.least) return;
-    if (away >= field.most) return;
+    const float margin = is_camera ? field.least_eye.w : 0.0;
+    if (distance(origin, is_camera ? push.eye.xyz : field.least_eye.xyz) <
+        field.least * (1.0 - margin))
+        return;
+    if (away >= field.most * (1.0 + margin)) return;
     const float limit = thinning_limit(distance(origin, seers[seer].eye.xyz), field.full);
     const float share =
         float(((work.first_in_layer + number) * 2654435769u) >> 8) / 16777216.0;

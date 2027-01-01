@@ -12,7 +12,7 @@ python3 benchmarks/tree_road/make.py path/to/sculta build/treegen build/tree_roa
 build/local/kiln run --project build/tree_road
 ```
 
-It needs NumPy, Node.js 22.12 or later, Sculta 0.5.1, and a Kiln in `build/local`. It takes about a minute, and downloads photos of asphalt and ground from Poly Haven the first time. To make only some of it again, add `land`, `trees`, `billboards`, or `scene` at the end.
+It needs NumPy, Node.js 22.12 or later, Sculta 0.5.1, and a Kiln in `build/local`. It takes about three minutes, and downloads photos of asphalt and ground from Poly Haven the first time. To make only some of it again, add `land`, `trees`, `billboards`, `colors`, or `scene` at the end.
 
 | Key | What it does |
 |---|---|
@@ -39,7 +39,24 @@ python3 benchmarks/tree_road/film.py build/local/kiln build/tree_road flight.mp4
 | 32 to 110 m | 11,000 to 24,000, and simpler versions from Kiln | 4,600 to 7,700, and simpler versions from Kiln |
 | Farther away | A billboard | A billboard |
 
-A billboard is one of 16 pictures from all around the tree, on a surface that turns to the camera. `billboards.py` takes them with `kiln capture`: the color, the normals, and how deep inside the crown something is. So the sun and the sky light billboards like meshes, and it works for leaves that only exist in a shader. It then compares each billboard with its mesh, with the sun from three sides, and corrects the color.
+A billboard is one of 16 pictures from all around the tree, on a surface that turns to the camera. `billboards.py` takes them with `kiln capture`: the color, the normals, and how deep inside the crown something is. So the sun and the sky light billboards like meshes, and it works for leaves that only exist in a shader. They stand a bit in front of the trunk, so that the shadow of the tree falls on them as it does on the branches.
+
+Nobody should see how trees change. Three things are needed for that:
+
+* **Each pixel changes by itself:** with `dissolve`, both levels are drawn for a while, and share the pixels
+* **One shadow for all levels:** the mesh for 32 to 110 m casts it, with `only_shadow`. Before, whole groups of trees got another shadow at once
+* **The same brightness:** the step `colors` looks at each level and the one before from where they change, with the sun from three sides, and corrects the color. Without this, a level was between 50% and 136% as bright as the one before
+
+`switches.py` measures what is left. The camera stands still, and the distances grow by half in 3 seconds, so nothing else changes:
+
+| Average of 8 by 8 pixels | Largest change in a frame, of 255 | Worst frame: blocks that change by more than 2 |
+|---|---|---|
+| On the road, before | 25 | 1.89% |
+| On the road | 8 | 0.30% |
+| Above the trees, before | 63 | 4.00% |
+| Above the trees | 5 | 0.10% |
+
+What is left is as much as before the distances begin to grow: 8 and 0.27%, and 5 and 0.06%.
 
 ## What it found
 
@@ -47,19 +64,19 @@ On a GeForce RTX 4070 Laptop, in milliseconds of the GPU:
 
 | View | Trees | Meshes only: median | Slowest | With billboards: median | Slowest |
 |---|---|---|---|---|---|
-| Road | Sculta | 18.4 | 27.6 | 10.8 | 14.5 |
-| Road | TreeGen | 18.1 | 38.0 | 12.2 | 18.6 |
-| Above the trees | Sculta | 37.6 | 48.9 | 13.9 | 19.6 |
-| Above the trees | TreeGen | 98.7 | 123.2 | 14.7 | 22.1 |
+| Road | Sculta | 18.3 | 26.3 | 11.6 | 17.4 |
+| Road | TreeGen | 18.4 | 35.9 | 12.2 | 25.8 |
+| Above the trees | Sculta | 39.1 | 48.9 | 15.1 | 23.7 |
+| Above the trees | TreeGen | 98.5 | 117.7 | 15.7 | 38.9 |
 
 * **Triangles of far trees** were the bottleneck: up to 196 million in a frame. Kiln's simpler versions have fewer, but they cost too much when thousands of trees are in view
-* **Shadow maps** cause the slowest frames. Most frames draw none, and then one costs up to 15 ms. Billboards help, because far trees then cast no shadows
+* **Shadow maps** cause the slowest frames. Most frames draw none, and then a few draw several. They got cheaper when only the simple meshes cast shadows
+* **Smooth changes** cost up to 1 ms, because trees are drawn twice where they change
 * **The CPU** is not a limit: it takes less than 2 ms in all cases
 
 What is still wrong:
 
-* Trees farther away than 110 m cast no shadows
-* Billboards are a bit less green than the meshes, which shows from above. Seen from the road, the change is hard to find
+* Trees farther away than 160 m cast no shadows
 * They only have pictures from the side, so they are wrong from straight above
 * Trees do not move in the wind
 

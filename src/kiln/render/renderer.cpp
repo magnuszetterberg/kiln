@@ -1855,14 +1855,14 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         replaced = true;
     }
     // Group by kind, shader, mesh, and shadows, so each group becomes one indirect draw.
-    using GroupKey = std::tuple<size_t, uint32_t, uint32_t, bool, uint64_t>;
+    using GroupKey = std::tuple<size_t, uint32_t, uint32_t, bool, bool, uint64_t>;
     std::vector<std::pair<GroupKey, uint32_t>> order;
     order.reserve(scene.instances.size());
     for (const RenderScene::Instance& instance : scene.instances) {
         order.emplace_back(
             GroupKey(kind(instance.material, instance.world).index(),
                      material_shaders[instance.material], instance.mesh, instance.casts_shadows,
-                     is_deformed(instance) ? instance.id : 0),
+                     instance.only_shadow, is_deformed(instance) ? instance.id : 0),
             static_cast<uint32_t>(order.size()));
     }
     std::sort(order.begin(), order.end());
@@ -1896,6 +1896,8 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         field.reach = scene.materials[entry.material].reach;
         field.least = entry.min_distance;
         field.most = entry.max_distance;
+        // See-through things have an order, and no single pixels.
+        if (!field.see_through) field.margin = 0.5f * entry.dissolve;
         if (const Cover* cover = entry.places->cover()) {
             field.fades = 0.3f * entry.max_distance;
             const auto found =
@@ -1923,6 +1925,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         const RenderScene::CopiedMesh* copies = nullptr;
         const RenderScene::Ground* ground = nullptr;
         bool only_probes = false;
+        bool only_shadow = false;
         bool shades_probes = false;  // has a shadow in the maps that only probes use
         int first_mirror = -1;       // that all of it is a part of, for copies and landscapes
         float distance = 0.0f;       // from the camera to the nearest one
@@ -2027,6 +2030,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                         mesh.levels};
             if (!group.animated) group.range = instance.mesh;
             group.mesh = mesh.id;
+            group.only_shadow = instance.only_shadow;
             group.missing = mesh.missing;
             // Those that are animated do not affect probes.
             group.shades_probes = instance.casts_shadows && !group.animated;
@@ -2072,7 +2076,10 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                     entry.casts_shadows && is_near,
                     false,
                     levels_of(entry.mesh, entry.material)};
+        // Only that shader can leave out pixels.
+        if (entry.dissolve > 0.0f && group.kind.layer == kSolid) group.kind.layer = kCutout;
         group.only_probes = !is_near;
+        group.only_shadow = entry.only_shadow;
         group.shades_probes = entry.casts_shadows;
         group.field = i;
         group.mesh = ranges[entry.mesh].id;
@@ -2206,7 +2213,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     // For the camera, near things come first, because the GPU can skip what is behind them.
     std::vector<const Group*> near_first;
     for (const Group& group : groups) {
-        if (!group.only_probes) near_first.push_back(&group);
+        if (!group.only_probes && !group.only_shadow) near_first.push_back(&group);
     }
     std::stable_sort(near_first.begin(), near_first.end(), [&](const Group* a, const Group* b) {
         return std::pair(pipeline_order(*a), a->distance) <
@@ -3136,7 +3143,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
             near_probes->fields.resize(copies.field_count());
             auto all = std::make_shared<ProbeField::Things>();
             for (const Group& group : groups) {
-                if (!group.field || group.kind.layer == kSeeThrough) continue;
+                if (!group.field || group.kind.layer == kSeeThrough || group.only_shadow) continue;
                 // Too small to matter for light that comes from everywhere.
                 if (group.copies->places->cover() != nullptr) continue;
                 NearProbes::Field& near = near_probes->fields[*group.field];
@@ -3155,7 +3162,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
             }
         }
         for (const Group& group : groups) {
-            if (group.animated || group.kind.layer == kSeeThrough) continue;
+            if (group.animated || group.kind.layer == kSeeThrough || group.only_shadow) continue;
             if (group.ground != nullptr && !group.only_probes) continue;
             if (group.field) {
                 const NearProbes::Field& near = near_probes->fields[*group.field];
@@ -3214,7 +3221,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         std::deque<SurroundingDraws::Copies> near_mirror;
         for (const Group& group : groups) {
             // The mirror itself is all around the middle, so it would hide everything else.
-            if (group.kind.layer == kSeeThrough || group.only_probes) continue;
+            if (group.kind.layer == kSeeThrough || group.only_probes || group.only_shadow) continue;
             if (group.first_mirror == shown_mirror) continue;
             const SurroundingDraws::Copies* near = nullptr;
             if (group.field) {

@@ -15,6 +15,8 @@ layout(location = 3) in vec3 in_position;
 
 void main() {
     const Material material = materials[in_material];
+    // Solid things only come here if they dissolve, and they do that for the camera alone.
+    if (uint(material.transparency.z) == 0) return;
     vec4 color = sample_base_color(material, in_uv);
 #ifdef CUSTOM_SURFACE
     const vec3 normal = normalize(in_normal);

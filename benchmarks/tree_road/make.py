@@ -1,6 +1,6 @@
 """Makes the tree road benchmark: a road through a forest, with trees from Sculta on its left and trees from TreeGen Studio on its right.
 
-    python3 make.py <sculta program> <folder with TreeGen> <output folder> [land] [trees] [billboards] [scene]
+    python3 make.py <sculta program> <folder with TreeGen> <output folder> [land] [trees] [billboards] [colors] [scene]
 
 See README.md for what it needs. Without the last words, it makes everything.
 """
@@ -27,11 +27,13 @@ from layout import END, HIGH, LOW, POINTS, SIZE, WIDE, beside, ground, level, ro
 GAMES = HERE.parents[1] / "games"
 SCULTA, TREEGEN, OUT = (pathlib.Path(a).resolve() for a in sys.argv[1:4])
 KILN = HERE.parents[1] / "build" / "local" / "kiln"
-PARTS = sys.argv[4:] or ["land", "trees", "billboards", "scene"]
+PARTS = sys.argv[4:] or ["land", "trees", "billboards", "colors", "scene"]
 MAKERS = ("sculta", "treegen")
 TREES = {"spruce_a": 20, "spruce_b": 14, "spruce_c": 6, "birch_a": 13, "birch_b": 10.5}  # and their heights
 SHARES = {"spruce_a": 0.34, "spruce_b": 0.28, "spruce_c": 0.14, "birch_a": 0.14, "birch_b": 0.10}
 CLOSE, NEAR, FAR = 12, 32, 110  # meters where the levels change
+DISSOLVE = 0.3  # the share of these over which they do
+SHADOWS = 160
 # Kiln shows fewer and larger copies where they are small on the screen, and it judges that by the mesh. So the plane of a
 # billboard has to be about as large as the tree: the entity is this much larger, and its copies are that much closer together
 PLANE = 20.0
@@ -137,6 +139,10 @@ def materials():
     for autumn, summer in (("vec3(0.050, 0.050, 0.006)", "vec3(0.022, 0.045, 0.008)"), ("vec3(0.330, 0.200, 0.022)", "vec3(0.150, 0.230, 0.040)"), ("vec3(0.170, 0.190, 0.030)", "vec3(0.105, 0.185, 0.030)")):
         assert autumn in leaves
         leaves = leaves.replace(autumn, summer)
+    # As in leaf.glsl
+    end = "s.base_color = vec4(mix(dark, bright,"
+    assert end in leaves
+    leaves = leaves.replace(end, "s.base_color = vec4(vec3(red, green, blue) * mix(dark, bright,").replace("uniform float wind", "uniform float red = 1.0;\nuniform float green = 1.0;\nuniform float blue = 1.0;\nuniform float wind")
     (OUT / "shaders" / "foliage.glsl").write_text(leaves)
     for file in HERE.glob("scripts/*.lua"):
         shutil.copy(file, OUT / "scripts")
@@ -161,23 +167,67 @@ def tree_parts(maker, tree, level_):
     return {f"{maker}_{tree}_{level_}{end}": {"mesh": {"source": f"meshes/{maker}_{tree}_{level_}{end}.glb", "material": f"materials/{maker}_{tree}{end}{'_close' if end and level_ == 'close' else ''}.material.json"}} for end in ("", "_leaf")}
 
 
+def levels_of(maker):
+    """Each level, and where it takes over from the one before."""
+    # Those of Sculta have all they can show already
+    return ([("close", 0), ("near", CLOSE)] if maker == "treegen" else [("near", 0)]) + [("mid", NEAR), ("far", FAR)]
+
+
+def painted(parts, color):
+    """The same with leaves of other colors."""
+    color = {c: round(float(v), 3) for c, v in zip(("red", "green", "blue"), color)}
+    return {name: part | {"mesh": part["mesh"] | {"parameters": color}} if name.endswith("_leaf") else part for name, part in parts.items()}
+
+
+def shadow_of(maker, tree):
+    """One mesh casts the shadow of all levels, so that it stays the same when they change."""
+    return {f"{name}_shadow": {"mesh": part["mesh"] | {"only_shadow": True}} for name, part in tree_parts(maker, tree, "mid").items()}
+
+
+def far_material(one, size, gain=(1, 1, 1), lit=(1, 1, 1)):
+    """A billboard. The second colors are for where there are no shadows any more."""
+    name, (wide, base) = "_".join(one) + "_far", size
+    colors = {c: round(float(g), 3) for c, g in zip(("red", "green", "blue", "lit_red", "lit_green", "lit_blue"), (*gain, *lit))}
+    material(name, base_color=[1, 1, 1], roughness=0.75, base_color_texture=f"images/{name}_color.png", shader="shaders/billboard.glsl", reach=round(1.5 * wide, 1),
+             parameters={"wide": round(wide / PLANE, 5), "base": round(base / PLANE, 5), "ahead": round(0.3 * wide / PLANE, 5), "shadows": SHADOWS} | colors, **CUT)
+    return f"materials/{name}.material.json"
+
+
+def make_level_colors(one, size):
+    maker, tree = one
+    name = "_".join(one)
+    path = far_material(one, size)
+    flat = lambda end: lambda color: {"tree": {"transform": {"scale": [PLANE] * 3}, "mesh": {"source": "plane", "material": path, "casts_shadows": False,
+                                                                                         "parameters": {end + c: float(v) for c, v in zip(("red", "green", "blue"), color)} | {"shadows": 1e6 if end == "" else 1}}}}
+    levels = []
+    for level_, distance in levels_of(maker)[:-1]:
+        parts = {key: part | {"mesh": part["mesh"] | {"casts_shadows": False}} for key, part in tree_parts(maker, tree, level_).items()}
+        levels.append((level_, distance, True, lambda color, parts=parts: painted(parts, color)))
+    levels += [("far", FAR, True, flat("")), ("far_lit", FAR, False, flat("lit_"))]
+    gains = billboards.match(KILN, OUT, name, TREES[tree], shadow_of(maker, tree), levels)
+    far_material(one, size, gains["far"], gains["far_lit"])
+    return {f"{name}_{level_}": [round(float(v), 3) for v in gain] for level_, gain in gains.items()}
+
+
 def make_billboards():
     materials()
     write("project.json", {"name": "Tree road", "main_scene": "scenes/bake.scene.json"})
     write("scenes/bake.scene.json", {"entities": {}})
     names = [(maker, tree) for maker in MAKERS for tree in TREES]
-    with concurrent.futures.ThreadPoolExecutor(3) as pool:  # more would only wait for the GPU
-        sizes = list(pool.map(lambda one: billboards.bake(KILN, OUT, png, "_".join(one), tree_parts(*one, "mid")), names))
-        def far_material(one, size, gain=(1, 1, 1), crowded=0.0):
-            name, (wide, base) = "_".join(one) + "_far", size
-            material(name, base_color=[1, 1, 1], roughness=0.75, base_color_texture=f"images/{name}_color.png", shader="shaders/billboard.glsl", reach=round(1.5 * wide, 1),
-                     parameters={"wide": round(wide / PLANE, 5), "base": round(base / PLANE, 5), "crowded": crowded} | {c: round(float(g), 3) for c, g in zip(("red", "green", "blue"), gain)}, **CUT)
-            return f"materials/{name}.material.json"
+    with concurrent.futures.ThreadPoolExecutor(6) as pool:  # more would only wait for the GPU
+        write("images/sizes.json", list(pool.map(lambda one: billboards.bake(KILN, OUT, png, "_".join(one), tree_parts(*one, "mid")), names)))
 
-        paths = [far_material(*one) for one in zip(names, sizes)]
-        gains = list(pool.map(lambda one: billboards.match(KILN, OUT, "_".join(one[0]), tree_parts(*one[0], "mid"), one[1], PLANE, FAR), zip(names, paths)))
-        for one in zip(names, sizes, gains):
-            far_material(*one, crowded=0.75)
+
+def make_colors():
+    """How bright each level has to be to look like the others."""
+    materials()
+    names = [(maker, tree) for maker in MAKERS for tree in TREES]
+    sizes = json.loads((OUT / "images" / "sizes.json").read_text())
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+        colors = {}
+        for found in pool.map(make_level_colors, names, sizes):
+            colors |= found
+    write("images/colors.json", colors)
 
 
 def places():
@@ -215,9 +265,10 @@ def scene():
         "land": {"transform": at(0, LOW, 0), "mesh": {"source": "meshes/land.terrain.json", "material": "materials/ground.material.json"}, "collider": {"shape": "mesh"}},
         "grass": {"parent": "land", "grass": {"layer": 4, "density": 240, "distance": 55, "height": 0.34, "width": 0.006, "clumping": 0.7, "color": [0.022, 0.034, 0.008], "tip_color": [0.13, 0.17, 0.045], "dry": 0.2, "dry_color": [0.22, 0.17, 0.08], "wind": 2.5}},
         "ferns": {"parent": "land", "ground_cover": {"source": "meshes/fern.glb", "material": "materials/fern.material.json", "layer": 2, "density": 0.35, "distance": 55, "min_size": 0.7, "max_size": 1.4}},
-        "sky": {"atmosphere": {"time": 15.2, "day": 190, "latitude": 58, "north": 35, "clouds": 0.35, "haze": 1.6, "shadow_distance": 160}, "environment": {"occlusion_radius": 0.6}},
+        "sky": {"atmosphere": {"time": 15.2, "day": 190, "latitude": 58, "north": 35, "clouds": 0.35, "haze": 1.6, "shadow_distance": SHADOWS}, "environment": {"occlusion_radius": 0.6}},
         "fog": {"fog": {"color": [0.80, 0.90, 1.0], "density": 0.0009, "falloff": 0.012}},
     }
+    colors = json.loads((OUT / "images" / "colors.json").read_text())
     for i in range(ROADS):
         entities[f"road_{i}"] = {"mesh": {"source": f"meshes/road_{i}.glb", "material": "materials/road.material.json"}}
     for maker in MAKERS:
@@ -225,16 +276,16 @@ def scene():
             shown = (maker == "sculta") == (side == "left")
             for tree in TREES:
                 copies = f"meshes/{side}_{tree}.copies.json"
-                far = (OUT / "images" / f"{maker}_{tree}_far_color.png").exists()
-                levels = [("near", {"max_distance": NEAR}), ("mid", {"min_distance": NEAR} | ({"max_distance": FAR} if far else {}))]
-                if maker == "treegen":  # those of Sculta have all they can show already
-                    levels = [("close", {"max_distance": CLOSE}), ("near", {"min_distance": CLOSE, "max_distance": NEAR}), levels[1]]
-                for level_, limits in levels:
-                    for name, parts in tree_parts(maker, tree, level_).items():
-                        parts["mesh"] |= {"copies": copies, "visible": shown} | limits
-                        entities[f"{side}_{name}"] = parts
-                if far:
-                    entities[f"{side}_{maker}_{tree}_far"] = {"transform": at(0, 0, 0, size=PLANE), "mesh": {"source": "plane", "material": f"materials/{maker}_{tree}_far.material.json", "copies": f"meshes/{side}_{tree}_far.copies.json", "visible": shown, "casts_shadows": False, "min_distance": FAR}}
+                levels = levels_of(maker)
+                for (level_, least), (_, most) in zip(levels, [*levels[1:], ("", 0)]):
+                    mesh = {"visible": shown, "casts_shadows": False, "dissolve": DISSOLVE} | ({"min_distance": least} if least else {}) | ({"max_distance": most} if most else {})
+                    if level_ == "far":
+                        entities[f"{side}_{maker}_{tree}_far"] = {"transform": at(0, 0, 0, size=PLANE), "mesh": {"source": "plane", "material": f"materials/{maker}_{tree}_far.material.json", "copies": f"meshes/{side}_{tree}_far.copies.json"} | mesh}
+                        continue
+                    for name, parts in painted(tree_parts(maker, tree, level_), colors[f"{maker}_{tree}_{level_}"]).items():
+                        entities[f"{side}_{name}"] = {"mesh": parts["mesh"] | {"copies": copies} | mesh}
+                for name, parts in shadow_of(maker, tree).items():
+                    entities[f"{side}_{name}"] = {"mesh": parts["mesh"] | {"copies": copies, "visible": shown}}
     entities["camera"] = {"transform": at(0, 2, 0), "camera": {"fov": 60, "near": 0.1, "far": 2600, "sharpness": 0.35}, "auto_exposure": {"strength": 0.6, "min": -3, "max": 4},
                           "film": {"look": "film", "contrast": 1.04, "vignette": 0.15}, "script": {"source": "scripts/visit.lua"}}
     entities["words"] = {"ui": {"anchor": "bottom", "y": -36}, "text": {"value": "", "size": 24, "color": [1, 1, 1], "shadow": 0.7, "align": "center"}}
@@ -250,19 +301,8 @@ def scene():
             for name, parts in tree_parts(maker, tree, "close" if maker == "treegen" else "near").items():
                 line[name] = parts | {"transform": at((m * 5 + k - 4.5) * 7, 0, 0)}
     write("scenes/line.scene.json", {"entities": line})
-    # The same from where the billboards begin, with the billboards in front or the meshes
-    for kind in ("mesh", "billboard"):
-        row = {"land": line["land"], "sky": entities["sky"], "camera": {"transform": at(0, 9, FAR, (-1, 0, 0)), "camera": {"fov": 14}}}
-        for m, maker in enumerate(MAKERS):
-            for k, tree in enumerate(TREES):
-                place = {"transform": at((m * 5 + k - 4.5) * 7.5, 0, 0, (0, 77 * k, 0))}
-                if kind == "mesh":
-                    row |= {name: parts | place for name, parts in tree_parts(maker, tree, "mid").items()}
-                else:
-                    row[f"{maker}_{tree}"] = {"transform": place["transform"] | {"scale": [PLANE] * 3}, "mesh": {"source": "plane", "material": f"materials/{maker}_{tree}_far.material.json", "casts_shadows": False}}
-        write(f"scenes/compare_{kind}.scene.json", {"entities": row})
 
 
 if __name__ == "__main__":
     for part in PARTS:
-        {"land": land, "trees": make_trees, "billboards": make_billboards, "scene": scene}[part]()
+        {"land": land, "trees": make_trees, "billboards": make_billboards, "colors": make_colors, "scene": scene}[part]()

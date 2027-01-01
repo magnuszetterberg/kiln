@@ -36,6 +36,7 @@ struct RenderScene {
         Entity entity = {};
         bool decals = true;  // whether they can be on it
         int mirror = -1;     // index into mirrors of the one that this is a part of
+        bool only_shadow = false;
     };
     // A mesh at many places that stand still.
     struct CopiedMesh {
@@ -50,6 +51,8 @@ struct RenderScene {
         Entity entity = {};
         bool decals = true;
         int mirror = -1;
+        float dissolve = 0.0f;  // around both limits, as a share of them
+        bool only_shadow = false;
 
         bool in_range(glm::vec3 place, glm::vec3 eye) const {
             const float distance = glm::distance(place, eye);

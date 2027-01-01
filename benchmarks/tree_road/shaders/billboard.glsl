@@ -7,8 +7,13 @@ uniform float base = -0.5;  // the height of its lower edge
 uniform float red = 1.0;
 uniform float green = 1.0;
 uniform float blue = 1.0;
-uniform float marked = 0.0;   // 1 shows in orange what is a billboard
-uniform float crowded = 0.0;  // how much darker it is at the ground, where other trees stand in the light
+// The same for where the sun has no shadows any more
+uniform float lit_red = 1.0;
+uniform float lit_green = 1.0;
+uniform float lit_blue = 1.0;
+uniform float shadows = 160.0;  // meters to there
+uniform float ahead = 0.0;      // how far it is in front of the trunk, so that the shadow of the tree falls on it as on the branches
+uniform float marked = 0.0;     // 1 shows in orange what is a billboard
 
 const float VIEWS = 16.0, TURN = 6.2831853;
 
@@ -26,6 +31,9 @@ void vertex(inout vec3 position, inout vec3 normal, Place at) {
     float c = to_camera(at.middle);
     position = at.middle + size * wide * vec3(cos(c), 0.0, -sin(c)) * at.local.x;
     position.y += size * (base + wide * (0.5 - at.local.z));
+    // Toward the camera, and as much smaller, so that it covers the same part of the picture
+    vec3 eye = frame.camera_position.xyz;
+    position = mix(position, eye, min(size * ahead / max(distance(at.middle, eye), 1e-3), 0.9));
     // Light from behind this is left out completely, so it also looks up. How far up tells the pixels how the tree is
     // turned, which they cannot know otherwise
     normal = normalize(vec3(sin(c), 1.0 + 0.4 * fract(turn / TURN), cos(c)));
@@ -48,7 +56,10 @@ void surface(inout Surface s, Place at) {
     vec3 n = (next ? bumps_b : bumps_a) * 2.0 - 1.0;
     // Smaller images have thinner branches, so they need less to be solid
     float small = log2(max(1.0, 256.0 * max(length(dFdx(at.uv)), length(dFdy(at.uv)))));
-    s.base_color = vec4(color.rgb * vec3(red, green, blue) * (1.0 - crowded * smoothstep(0.25, 1.0, at.uv.y)), color.a * (1.0 + 0.3 * small));
+    // Without shadows, it has to be darker at the ground by itself, where other trees stand in the light
+    float without = smoothstep(0.9, 1.0, distance(at.middle, frame.camera_position.xyz) / shadows);
+    vec3 own = mix(vec3(red, green, blue), vec3(lit_red, lit_green, lit_blue) * (1.0 - 0.75 * smoothstep(0.25, 1.0, at.uv.y)), without);
+    s.base_color = vec4(color.rgb * own, color.a * (1.0 + 0.3 * small));
     s.base_color.rgb = mix(s.base_color.rgb, vec3(0.9, 0.22, 0.02) * (0.25 + 4.0 * color.g), marked);
     s.normal = normalize(vec3(cos(c) * n.x + sin(c) * n.z, n.y, cos(c) * n.z - sin(c) * n.x) + vec3(0.0, 1e-4, 0.0));
     s.roughness = 0.75;

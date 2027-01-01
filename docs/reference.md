@@ -201,6 +201,8 @@ Draws a mesh at the entity's transform
 | `copies` | string | `""` | Path of a .copies.json file. Shows the mesh at each of its places instead, relative to the entity. A collider is repeated too. Much faster than an entity for each |
 | `min_distance` | number, at least 0 | `0` | Hides it closer to the camera than this, in meters. With max_distance on another entity, a simpler mesh can take over far away |
 | `max_distance` | number, at least 0 | `0` | Hides it farther from the camera than this. 0 always shows it |
+| `dissolve` | number, 0 to 1 | `0` | With copies: around min_distance and max_distance, each one comes and goes pixel by pixel. This is how far it takes, as a share of that distance: 0.3 is 15% to both sides. With the same number on the mesh that takes over, nobody sees the change. Not for materials that are see-through |
+| `only_shadow` | bool | `false` | Shows nothing but its shadow. So one simple mesh can cast the shadow for several that take turns, and it stays the same |
 | `parameters` | {name: number} | `{}` | Numbers for the shader of the material, instead of those in its file |
 | `decals` | bool | `true` | Whether decals can be on it |
 | `blend_shapes` | {name: number} | `{}` | How much of each blend shape (shape key, morph target) of the mesh file to show, such as {"smile": 0.5}. 0 is none and 1 is all of it. Those that are not here follow the animation, or stay as in the file |
