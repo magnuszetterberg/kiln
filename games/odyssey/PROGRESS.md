@@ -100,6 +100,14 @@ Real from the lake to the back door.
 
 * The cause was the base on the moon. The engine made one depth range for all shadows of the sun, from here to there, so that a roof and the floor below it had the same depth. Fixed in the engine
 * The same fault took nearly all shadows from the ground outside, during the whole film by day. Now trees, the house, and the ship have them
-* The light probes of the house reach 1.9 m out of its walls. Before, a corner of the front was black
 * The front door and the back door hang straight when they are shut. Before, daylight came in along their edges
 * As fast as before: 10 to 13 ms for a frame at 1920x1080 on an RTX 4070 Laptop
+
+### Dark corners
+
+![Four pictures, four times as bright as in the film, before on the left and after on the right: a kitchen and a hall, whose corners and edges shone and are now dark](progress/6c_corners.jpg)
+
+* The corners of all rooms shone, because some light probes stood in the open air behind the walls. Now those of the rooms are all inside, and the walls outside have probes of their own. So no corner of the front is black either
+* The mist inside is a third of what it was. It took its light from the sky, also in closed rooms, which looked like grey haze
+* The wide part of the torch has shadows in the house. Before, it went through walls
+* About 11 ms for a frame at 1920x1080 on an RTX 4070 Laptop, as before

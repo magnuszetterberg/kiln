@@ -38,7 +38,7 @@ ZONES = {
     {name = "house_near", prefab = "zones/house_near.prefab.json", from = {6, 0.60}, to = {10, 0.35}},
 }
 -- How thick the mist is, by chapter and share of it
-MIST = {{1, 0, 0.034}, {2, 0, 0.022}, {3, 0.12, 0.010}, {3, 0.34, 0.0016}, {3, 0.6, 0.00012}, {8, 0.02, 0.00012}, {8, 0.08, 0.001}, {8, 0.9, 0.001}, {8, 0.97, 0.00012}, {9, 1, 0.00012}, {10, 0.5, 0}}
+MIST = {{1, 0, 0.034}, {2, 0, 0.022}, {3, 0.12, 0.010}, {3, 0.34, 0.0016}, {3, 0.6, 0.00012}, {8, 0.02, 0.00012}, {8, 0.08, 0.0003}, {8, 0.9, 0.0003}, {8, 0.97, 0.00012}, {9, 1, 0.00012}, {10, 0.5, 0}}
 
 -- How far from the camera there are shadows of the sun and the moon. By moonlight, nobody sees those far away. It grows slowly,
 -- because shadows that appear all at once would be seen. By day, it is as SHADOWS in tools/drive.py
@@ -581,6 +581,8 @@ function show(t, dt)
     end
     local lit = name == "The woods" and 1 or name == "Into the car" and (1 - 0.6 * ease(u / 0.25)) * (1 - ease((u - 0.55) / 0.15)) or name == "Under water" and 0.5 or name == "The house" and u < 0.94 and 0.5 * (shared.flicker or 1) or 0
     move_torch(x, y, z, yaw, pitch, feet, lit)
+    -- In the house, it would shine through the walls. In the woods, nobody sees the difference, and it costs time
+    spill.light.shadows = name == "The house"
     world.find("fog").fog.density = between(MIST, c, u)
     -- Most of the picture is black in space, which would make the rest too bright. So would the dark inside of the car by day
     entity.auto_exposure.max = frame == "ground" and 4 - 3.9 * ease((shared.hour or 0) / 2.5 - 1.8) or name == "The moon base" and 1 or -0.5

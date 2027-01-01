@@ -560,11 +560,13 @@ Set `transparency` in a material:
 
 ## Bounced light
 
-Without help, the `environment` lights every surface, also inside closed rooms. Any scene with an indoor part needs `light_probes`: a box in which light bounces between surfaces, and the sky only reaches what it can see. If the building is also seen from outside, let the box reach three times the `spacing` out of its walls. Otherwise, the walls outside only find probes in the dark rooms, and turn black.
+Without help, the `environment` lights every surface, also inside closed rooms. Any scene with an indoor part needs `light_probes`: a box in which light bounces between surfaces, and the sky only reaches what it can see.
 
 `"probes": {"transform": {"position": [0, 1.5, 0]}, "light_probes": {"size": [8, 4, 8], "spacing": 1}}`
 
 * Make the box slightly larger than the room, and `spacing` small enough that a few probes fit between opposite walls. 0.5 to 1 suits rooms, 2 to 4 suits outdoor areas
+* In a building that stands in daylight, all probes of the rooms must be inside of its walls. The day is a thousand times brighter than a room, so one probe in the open air behind a wall makes the corners shine. Give the walls outside a second box, with a larger `spacing`, around the whole building. `games/odyssey/tools/old_house.py` does this
+* Light needs seconds to settle. Look for leaks in a film of the real way through the rooms, not in the first frames
 * Walls keep light out best if they are at least 0.1 meters thick and made of closed meshes, not single planes
 * There are at most 4096 probes. A larger box gets a larger spacing
 * A scene can have 4 boxes. Where they overlap, the one with the smallest `spacing` counts, and they blend at their edges. Put a small, fine box where light changes over short distances, such as between shelves, and a large one around everything. A fine box alone in a larger room shows hard edges where none of its probes has a clear view
