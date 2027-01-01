@@ -1,0 +1,12 @@
+{
+  "base_color": [
+    1,
+    1,
+    1
+  ],
+  "roughness": 0.9,
+  "transparency": "cutout",
+  "cutoff": 0.5,
+  "shader": "shaders/moss.glsl",
+  "reach": 0.08
+}

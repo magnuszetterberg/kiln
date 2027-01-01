@@ -1,6 +1,6 @@
-"""Writes the whole world of Odyssey in simple shapes, and the way of the camera through it.
+"""Writes the whole world of Odyssey, and the way of the camera through it. What is not finished yet is made of simple shapes.
 
-    python3 tools/make_blockout.py <sculta>
+    python3 tools/make_world.py <sculta>
 
 Needs numpy, and Sculta 0.5.1. How long each chapter takes is not here but at the top of scripts/film.lua, so the tempo
 can be changed while the film runs. This program only says where things are, and in which order the camera sees them.
@@ -19,14 +19,15 @@ import numpy as np
 HERE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE.parent / "house" / "tools"))
 import plan  # noqa: E402  The floor plan of the real house, so that it fits in here later
+sys.path.insert(0, str(HERE / "tools"))
+import woods as the_woods  # noqa: E402
 
 rng = np.random.default_rng(11)
 
 # --- Where things are ---------------------------------------------------------------------------------------------------
 WIDE, POINTS, TALL = 3000.0, 2049, 200.0
-ROAD = [(-880, 210), (-770, 190), (-610, 60), (-430, -60), (-250, -40), (-90, 100), (90, 185), (260, 120), (400, -30),
+ROAD = [(-1330, 60), (-1180, 170), (-1030, 226), (-955, 222), (-880, 209), (-770, 190), (-610, 60), (-430, -60), (-250, -40), (-90, 100), (90, 185), (260, 120), (400, -30),
         (530, -95), (640, -70), (718, -42)]
-STREAM = [(-931, 268), (-921, 258), (-917, 247), (-906, 240), (-899, 229), (-889, 222), (-880, 216)]
 LAKE, LAKE_SIZE, LEVEL = (800.0, -40.0), (48.0, 62.0), 60.0
 HOUSE = (884.0, LEVEL + 3.0, -46.0)  # its floor, and the corner at the front door's left
 PAD = (918.0, LEVEL + 2.4, -41.0)
@@ -84,7 +85,8 @@ def near(line, x0, x1, count, reach):
     return far, which
 
 
-road, stream = curve(ROAD, 3.0), curve(STREAM, 0.5)
+road = curve(ROAD, 3.0)
+START = int(np.argmin(np.hypot(road[:, 0] + 877, road[:, 1] - 209)))  # the place of the road where the car waits
 
 
 def make_heights():
@@ -100,30 +102,40 @@ def make_heights():
     level += (LEVEL + 2.2 - level) * smooth(along[-1] - 420, along[-1] - 40, along)
     far, which = near(road, -WIDE / 2, WIDE / 2, POINTS, 75)
     land = wild + (level[which] - wild) * (1 - smooth(5.5, 62, far))
-    # The woods at the start lie on a slope above the road, with the stream in a small valley
-    far, which = near(stream, -WIDE / 2, WIDE / 2, POINTS, 45)
-    down = level[0] + 0.4 + 8.0 * (1 - which / (len(stream) - 1)) ** 1.1
-    land = land + (down + 0.055 * np.minimum(far, 30) ** 1.25 - land) * (1 - smooth(9, 42, far)) * smooth(6, 14, near(road, -WIDE / 2, WIDE / 2, POINTS, 75)[0])
-    land -= 0.55 * (1 - smooth(0.6, 2.4, far))
+    # The woods at the start lie on a slope above the road
+    woods = the_woods.Woods(level[START] - 0.55)
+    land = woods.shape(x, z, land, far)
     # The lake in its hollow, and level ground for the house and the ship
     r = np.hypot((x - LAKE[0]) / LAKE_SIZE[0], (z - LAKE[1]) / LAKE_SIZE[1])
     land += (LEVEL + 2.0 - land) * (1 - smooth(1.25, 2.6, r)) * smooth(7, 22, near(road, -WIDE / 2, WIDE / 2, POINTS, 75)[0])
     yard = np.maximum(abs(x - 903) / 34, abs(z + 41) / 30)
     land += (LEVEL + 2.4 - land) * (1 - smooth(1.0, 1.7, yard)) * smooth(1.05, 1.3, r)
     land += np.where(r < 1.25, (LEVEL - 9.5 * (1 - np.minimum(r, 1) ** 2.2) + 2.0 * smooth(1.0, 1.25, r)) - land, 0)
-    return np.clip(land, 0, TALL), level
+    return np.clip(land, 0, TALL), level, woods
 
 
-land, road_level = make_heights()
+land, road_level, woods = make_heights()
+
+
+def off_road(x, z):
+    return np.min([np.hypot(x - a, z - b) for a, b in road[START - 30:START + 30]], 0)
 
 
 def height(x, z):
-    """Of the ground at a place."""
+    """Of the ground at a place. In the woods, feet know better: see Woods.feet"""
     size = WIDE / (POINTS - 1)
     u, v = np.clip((np.asarray(x) + WIDE / 2) / size, 0, POINTS - 1.001), np.clip((np.asarray(z) + WIDE / 2) / size, 0, POINTS - 1.001)
     i, j = u.astype(int), v.astype(int)
     a, b = u - i, v - j
     return (land[j, i] * (1 - a) + land[j, i + 1] * a) * (1 - b) + (land[j + 1, i] * (1 - a) + land[j + 1, i + 1] * a) * b
+
+
+woods.make_ground(height, off_road)
+land = woods.sink(*np.meshgrid(*[np.linspace(-WIDE / 2, WIDE / 2, POINTS)] * 2), land)
+
+
+def feet(x, z):
+    return woods.feet(x, z) if woods.inside(x, z, 0.5) else float(height(x, z))
 
 
 # --- Files --------------------------------------------------------------------------------------------------------------
@@ -193,7 +205,6 @@ DARK = material("dark", (0.03, 0.03, 0.035), 0.7)
 HULL = material("hull", (0.55, 0.57, 0.60), 0.45)
 PANEL = material("panel", (0.03, 0.05, 0.16), 0.35)
 FOIL = material("foil", (0.75, 0.75, 0.73), 0.5)
-BLUE = material("stream", (0.05, 0.16, 0.20), 0.1)
 FISH = material("fish", (0.55, 0.42, 0.16), 0.4)
 GLOW = material("glow", (0, 0, 0), 0.9, emissive=[3, 3.6, 4.2])
 MOON_GRAY = material("moon_ball", (0.17, 0.165, 0.16), 1)
@@ -233,15 +244,25 @@ def make_land():
 
     # Trees stand close together where the film goes through the woods, and wider apart where it only flies over them
     spread = []
-    for count, x0, x1, z0, z1 in ((95000, -1480, 1480, -1480, 1480), (1500, -985, -860, 185, 315)):
+    for count, x0, x1, z0, z1 in ((95000, -1480, 1480, -1480, 1480), (1500, -985, -785, 75, 290)):
         spread.append(np.stack([rng.uniform(x0, x1, count), rng.uniform(z0, z1, count)], 1))
     places = np.concatenate(spread)
-    for way, free in ((road[::2], 8.5), (stream[::4], 2.6), (np.array(WOODS_WAY), 2.2)):
+    for way, free in ((road[::2], 8.5), (np.array(WOODS_WAY), 2.2)):
         places = places[np.min([np.hypot(places[:, 0] - x, places[:, 1] - z) for x, z in way], 0) > free]
     r = np.hypot((places[:, 0] - LAKE[0]) / LAKE_SIZE[0], (places[:, 1] - LAKE[1]) / LAKE_SIZE[1])
     yard = np.maximum(abs(places[:, 0] - 903) / 34, abs(places[:, 1] + 41) / 24)
     path = (abs(places[:, 1] + 41) < 9) & (places[:, 0] > 700) & (places[:, 0] < 900)
     places = places[(r > 1.14) & (yard > 1) & ~path & (noise(places[:, 0], places[:, 1], 110, 12) > -0.62)]
+    places = places[~woods.inside(places[:, 0], places[:, 1], -1.0)]
+    # Real trees for as far as the torch and the moon show them, and simple ones behind
+    close = np.hypot(places[:, 0] - the_woods.MIDDLE[0], places[:, 1] - the_woods.MIDDLE[1]) < 95
+    for n, name in enumerate(("spruce_1", "spruce_2")):
+        x, z = places[close][n::2].T
+        rows = np.stack([x, height(x, z) - 0.05, z, rng.uniform(0, 360, len(x)), rng.uniform(0.8, 1.35, len(x))], 1)
+        write(f"terrain/around_{name}.copies.json", {"copies": [[round(float(v), 2) for v in row] for row in rows]})
+        add(f"around_{name}", "earth", mesh={"source": f"meshes/{name}.glb", "material": f"materials/{name}.material.json", "copies": f"terrain/around_{name}.copies.json"})
+        add(f"around_{name}_leaves", "earth", mesh={"source": f"meshes/{name}_leaf.glb", "material": "materials/spruce_leaf.material.json", "copies": f"terrain/around_{name}.copies.json"})
+    places = places[~close]
     birch = noise(places[:, 0], places[:, 1], 70, 14) + rng.uniform(-0.5, 0.5, len(places)) > 0.45
     for name, mine in (("birch", birch), ("spruce", ~birch)):
         x, z = places[mine].T
@@ -249,15 +270,7 @@ def make_land():
         rows = np.stack([x, height(x, z), z, turn, size], 1)
         write(f"terrain/{name}.copies.json", {"copies": [[round(float(v), 2) for v in row] for row in rows]})
         add(name, "earth", mesh={"source": f"meshes/{name}.glb", "copies": f"terrain/{name}.copies.json"})
-    print(f"{len(places)} trees, {len(road) * 3} m of road")
-
-    for i in range(0, len(stream) - 3, 3):
-        (x0, z0), (x1, z1) = stream[i], stream[i + 3]
-        y0, y1 = height(x0, z0) + 0.16, height(x1, z1) + 0.16
-        long = math.hypot(x1 - x0, z1 - z0)
-        add(f"stream_{i // 3}", "earth", ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2),
-            [round(math.degrees(math.atan2(y1 - y0, long)), 2), round(math.degrees(math.atan2(x0 - x1, z0 - z1)), 2), 0],
-            (1.7, 0.1, long * 1.15), mesh={"source": "cube", "material": BLUE})
+    print(f"{len(places)} trees, {(len(road) - START) * 3} m of road to drive on")
 
     # Dashes and posts show the speed
     dashes, posts = [], []
@@ -524,7 +537,7 @@ class Way:
             flat[:, 1] = 0
         flat = even(flat, 0.8)
         if ground:
-            flat[:, 1] = height(flat[:, 0], flat[:, 2]) + eyes
+            flat[:, 1] = [feet(x, z) + eyes for x, _, z in flat]
         for a, b in zip(flat[:-1], flat[1:]):
             self.t += max(0.02, float(np.linalg.norm(b - a))) / speed
             self.key(b)
@@ -552,12 +565,12 @@ class Way:
         return f"    {{name = \"{self.name}\", natural = {end:.1f},\n     keys = {{{keys}}},\n     looks = {{{looks}}}}}"
 
 
-WOODS_WAY = [(-933.5, 266), (-923.5, 255.5), (-919.5, 245.5), (-908, 237), (-901, 226.5), (-892, 218.5), (-886, 214), (-881.5, 208.2)]
+WOODS_WAY = [(the_woods.MIDDLE[0] + x, the_woods.MIDDLE[1] + z) for x, z in the_woods.WAY]
 
 
 def make_way():
     def on_land(x, z, up):
-        return float(x), float(height(x, z)) + up, float(z)
+        return float(x), feet(x, z) + up, float(z)
 
     def turned(origin, yaw, p):
         a = math.radians(yaw)
@@ -565,22 +578,29 @@ def make_way():
 
     heading = lambda a, b: math.degrees(math.atan2(a[0] - b[0], a[1] - b[1]))
     smooth_y = [float(v) for v in height(road[:, 0], road[:, 1])]
+    # The car keeps to the right
+    way = np.gradient(road, axis=0)
+    lane = road + 1.55 * np.stack([-way[:, 1], way[:, 0]], 1) / np.linalg.norm(way, axis=1)[:, None]
+    lane_y = [float(v) for v in height(lane[:, 0], lane[:, 1])]
     seat = (-0.4, 1.2, 0.12)
-    first, last = heading(road[1], road[3]), heading(road[-6], road[-4])
-    car_first = (road[1][0], smooth_y[1], road[1][1])
-    car_last = (road[-5][0], smooth_y[-5], road[-5][1])
+    first, last = heading(lane[START], lane[START + 2]), heading(lane[-6], lane[-4])
+    car_first = (lane[START][0], lane_y[START], lane[START][1])
+    car_last = (lane[-5][0], lane_y[-5], lane[-5][1])
 
-    woods = Way("The woods", on_land(*WOODS_WAY[0], EYES))
-    woods.look("at", -927, height(-927, 262.5) + 0.2, 262.5).hold(3.0)
-    woods.look("ahead").walk(WOODS_WAY[1:3], 1.25)
-    woods.look("at", -914, height(-914, 245) + 0.1, 245).hold(2.5)
-    woods.look("ahead").walk(WOODS_WAY[3:5], 1.35)
-    woods.look("at", -893, height(-893, 232) + 9, 232, blend=2.2).hold(2.2)
-    woods.look("ahead").walk(WOODS_WAY[5:6], 1.35)
-    woods.look("at", *(np.array(car_first) + (0, 0.9, 0))).walk(WOODS_WAY[6:7], 1.4)
+    spot = lambda x, y, z: (the_woods.MIDDLE[0] + x, woods.level + y, the_woods.MIDDLE[1] + z)
+    way = WOODS_WAY
+    walk = Way("The woods", on_land(*way[0], EYES))
+    walk.look("ahead").hold(1.5).walk(way[1:3], 1.05)
+    walk.look("at", *spot(-0.7, 2.75, -5.0), blend=1.8).walk(way[3:4], 0.95).hold(2.2)  # The hollow trunk
+    walk.look("at", *spot(-0.9, 1.75, -1.6), blend=2.2).walk(way[4:6], 0.9).hold(3.2)  # The fall
+    walk.look("at", *spot(3.3, 1.15, 1.35), blend=2.0).walk(way[6:7], 1.0).hold(1.2)  # The fire
+    walk.look("ahead", blend=1.8).walk(way[7:10], 1.05)
+    walk.look("at", *spot(0.35, 1.0, -0.6), blend=1.6).hold(1.6).look("at", *spot(2.2, 0.7, 8.5), blend=2.4).walk(way[10:13], 1.05)
+    walk.look("ahead", blend=2.2).walk(way[13:16], 1.35)
+    walk.look("at", *(np.array(car_first) + (0, 0.9, 0)), blend=3.0).walk(way[16:], 1.4)
 
     by_door = turned(car_first, first, (-1.9, 0, 0.1))
-    car = Way("Into the car", woods.at)
+    car = Way("Into the car", walk.at)
     car.look("at", *(np.array(car_first) + (0, 0.9, 0))).walk([(by_door[0], by_door[2])], 1.4).hold(1.4)
     car.to(1.8, *turned(car_first, first, (-0.75, 1.3, 0.12))).to(1.0, *turned(car_first, first, seat)).look("turn", first, -3, blend=1.5)
     car.hold(2.5)
@@ -650,14 +670,14 @@ def make_way():
     fly.look("at", 640, 62, -70, blend=3.0).to(4.5, 850, LEVEL + 72, -52)
     times = ((0.80, 0.44, 84, 5.2), (0.60, 0.24, 88, 5.0), (0.40, 0.06, 92, 5.0), (0.20, None, 98, 5.0), (0.03, None, 112, 4.6))
     for here, there, up, seconds in times:
-        i = int(here * (len(road) - 1))
+        i = START + int(here * (len(road) - 1 - START))
         px, pz = road[max(0, i - 25):i + 25].mean(0)
         fly.to(seconds, px, smooth_y[i] + up, pz + 10)
         if there is not None:
-            j = int(there * (len(road) - 1))
+            j = START + int(there * (len(road) - 1 - START))
             fly.look("at", road[j][0], smooth_y[j], road[j][1], blend=3.5)
         elif here > 0.1:
-            fly.look("at", -1500, smooth_y[0] + 60, 260, blend=4.0)
+            fly.look("at", -1500, smooth_y[START] + 60, 260, blend=4.0)
     fly.look("fly", blend=4.0).to(3.6, -1130, 330, 120)
 
     rise = Way("Up into space", fly.at)
@@ -697,10 +717,10 @@ def make_way():
     base.walk([(-8, EYES, 0.3), (-12, EYES, 0), (-26, EYES, 0)], 1.55, ground=False)
     base.look("at", -0.9 * MOON_AWAY, 0.40 * MOON_AWAY, 0, blend=4.0).walk([(-31, EYES, 0), (-35.4, EYES, 0)], 1.15, ground=False).hold(9)
 
-    chapters = [woods, car, drive, park, lake, swim, shore, inside, board, fly, rise, station, away, down, base]
-    along = ", ".join(f"{{{x:.2f}, {y:.2f}, {z:.2f}}}" for (x, z), y in zip(road[1:-4], smooth_y[1:-4]))
+    chapters = [walk, car, drive, park, lake, swim, shore, inside, board, fly, rise, station, away, down, base]
+    along = ", ".join(f"{{{x:.2f}, {y:.2f}, {z:.2f}}}" for (x, z), y in zip(lane[START:-4], lane_y[START:-4]))
     (HERE / "scripts" / "route.lua").write_text(
-        "-- Written by tools/make_blockout.py. Where the camera goes in each chapter, with times from 0 to 1, and what it looks at.\n"
+        "-- Written by tools/make_world.py. Where the camera goes in each chapter, with times from 0 to 1, and what it looks at.\n"
         "function start()\n    shared.chapters = {\n" + ",\n".join(c.lua() for c in chapters) + "}\n"
         f"    shared.road = {{{along}}}\n"
         f"    shared.pad, shared.seat = {{{PAD[0]}, {PAD[1]}, {PAD[2]}}}, {{{', '.join(map(str, seat))}}}\n"
@@ -714,7 +734,10 @@ def make_way():
 def main():
     for source in sorted((HERE / "meshes").glob("*.sculta")):
         subprocess.run([sys.argv[1], "eval", "--strict", "--scene", "--out", source.with_suffix(".glb"), source], check=True, capture_output=True)
+    stays, comes = woods.entities()
+    write("zones/woods.prefab.json", comes)
     make_land()
+    things.update(stays)
     make_lake()
     make_house()
     make_vehicles()
@@ -724,13 +747,17 @@ def main():
     words = lambda anchor, y, size: {"ui": {"anchor": anchor, "y": y}, "text": {"value": "", "size": size, "shadow": 0.8, "align": "center"}}
     scene = {
         "route": {"script": {"source": "scripts/route.lua"}},
-        "camera": {"transform": {"position": [0, 100, 0]}, "camera": {"fov": 62, "near": 0.1, "far": 1_000_000_000, "bloom": 0.05},
-                   "auto_exposure": {"strength": 0.75, "min": -3, "max": 4}, "script": {"source": "scripts/film.lua"}},
-        "torch": {"parent": "camera", "transform": {"position": [0.22, -0.22, 0]}, "light": {"type": "spot", "intensity": 60, "range": 45, "inner_angle": 6, "outer_angle": 30}},
+        "camera": {"transform": {"position": [0, 100, 0]}, "camera": {"fov": 62, "near": 0.05, "far": 1_000_000_000, "bloom": 0.05},
+                   "auto_exposure": {"strength": 0.75, "min": -3, "max": 4, "to_dark": 2.5, "to_bright": 1},
+                   "film": {"look": "film", "contrast": 1.05, "saturation": 0.96, "vignette": 0.22, "grain": 0.012}, "audio_listener": {}, "script": {"source": "scripts/film.lua"}},
+        # A narrow beam, and a faint ring of light around it that casts no shadows
+        "torch": {"transform": {}, "light": {"type": "spot", "color": [1, 0.93, 0.80], "intensity": 0, "range": 24, "inner_angle": 4, "outer_angle": 21, "radius": 0.02}},
+        "torch_spill": {"parent": "torch", "light": {"type": "spot", "color": [1, 0.93, 0.80], "intensity": 0, "range": 14, "inner_angle": 10, "outer_angle": 52, "shadows": False}},
+        "fog": {"transform": {"position": [0, round(woods.level, 2), 0]}, "fog": {"density": 0.03, "falloff": 0.16, "shafts": 0.35}},
         "sky": {"transform": {}, "atmosphere": {"time": 2.5, "clouds": 0.3, "haze": 0.9, "moonlight": 4, "shadow_distance": 160, "air_before_land": 1}},
         "title": words("bottom", -60, 34), "clock": words("bottom", -28, 20), "keys": words("top", 24, 20), **things}
     write("scenes/main.scene.json", {"entities": scene})
-    write("project.json", {"name": "Odyssey", "main_scene": "scenes/main.scene.json", "width": 1920, "height": 1080, "actions": {
+    write("project.json", {"name": "Odyssey", "main_scene": "scenes/main.scene.json", "width": 1920, "height": 1080, "render_scale": 0.85, "actions": {
         "pause": ["space", "pad1_start"], "next": ["right", "pad1_right"], "back": ["left", "pad1_left"], "faster": ["up", "pad1_up"], "slower": ["down", "pad1_down"], "words": ["h"], "again": ["r"], "quit": ["escape"]}})
 
 

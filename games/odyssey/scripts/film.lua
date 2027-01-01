@@ -17,9 +17,17 @@ SECONDS = {
     {"Down to the base", 30},
     {"The moon base", 36},
 }
--- Chapter, share of it that has gone by, and hour of the day. The sun rises while the car drives.
-HOURS = {{1, 0, 2.3}, {3, 0, 2.9}, {3, 0.12, 3.4}, {3, 1, 11}, {15, 1, 11.4}}
+-- Chapter, share of it that has gone by, and hour of the day. The sun rises while the car drives. Before that, time stands
+-- still: when the moon moves, all its shadows have to be drawn again in every frame.
+HOURS = {{1, 0, 2.6}, {3, 0, 2.6}, {3, 0.12, 3.4}, {3, 1, 11}, {15, 1, 11.4}}
 SPEEDS = {0.25, 0.5, 1, 2, 4, 8}
+
+-- What is only there while the camera is close: chapter and share of it, from and to
+ZONES = {
+    {name = "woods_near", prefab = "zones/woods.prefab.json", from = {1, 0}, to = {3, 0.14}},
+}
+-- How thick the mist is, by chapter and share of it
+MIST = {{1, 0, 0.034}, {2, 0, 0.022}, {3, 0.12, 0.010}, {3, 0.4, 0.0012}, {9, 1, 0.0012}, {10, 0.5, 0}}
 
 local function clamp(x, a, b) return math.max(a, math.min(b, x)) end
 local function ease(u) u = clamp(u, 0, 1) return u * u * (3 - 2 * u) end
@@ -30,7 +38,7 @@ function start()
     fish = {}
     for i = 0, 74 do fish[i + 1] = world.find("fish_" .. i) end
     earth, moon, ball, car, ship = world.find("earth"), world.find("moon"), world.find("moon_ball"), world.find("car"), world.find("ship")
-    torch, sun = world.find("torch"), world.find("moon_sun")
+    torch, spill, sun = world.find("torch"), world.find("torch_spill"), world.find("moon_sun")
     lamps = {world.find("car_lamp_left"), world.find("car_lamp_right")}
     door, ramp = world.find("car_door"), world.find("ship_ramp")
     frame = "ground"
@@ -246,14 +254,48 @@ function far_out(y)
     return y - over
 end
 
-local function hour(c, u)
-    for i = #HOURS - 1, 1, -1 do
-        local a, b = HOURS[i], HOURS[i + 1]
+-- From a table with numbers at some moments of the film
+local function between(list, c, u)
+    for i = #list - 1, 1, -1 do
+        local a, b = list[i], list[i + 1]
         local ta, tb = begin[a[1]] + a[2] * SECONDS[a[1]][2], begin[b[1]] + b[2] * SECONDS[b[1]][2]
         local t = begin[c] + u * SECONDS[c][2]
         if t >= ta then return a[3] + (b[3] - a[3]) * clamp((t - ta) / (tb - ta), 0, 1) end
     end
-    return HOURS[1][3]
+    return list[1][3]
+end
+
+-- Brings what is needed here, and takes away what nobody sees any more
+local function stream(t)
+    for _, zone in ipairs(ZONES) do
+        local from, to = begin[zone.from[1]] + zone.from[2] * SECONDS[zone.from[1]][2], begin[zone.to[1]] + zone.to[2] * SECONDS[zone.to[1]][2]
+        local here = world.find(zone.name)
+        if t >= from and t < to and not here then
+            world.spawn(zone.name, {prefab = zone.prefab, parent = "earth"})
+            zone.since = time.seconds
+        elseif here and (t < from or t >= to) then
+            here:destroy()
+        end
+    end
+    -- The pools are dry at first, so more water comes until they are full
+    local spring = world.find("woods_near/spring")
+    if spring then spring.fluid_source.flow = time.seconds - ZONES[1].since < 10 and 84 or 30 end
+    -- The sounds of the night stay behind when the car drives off
+    local quiet = clamp((t - begin[2] - 9) / 8, 0, 1)
+    local night = world.find("woods_near/sound_of_forest")
+    if night then night.audio_source.volume = 0.5 * (1 - quiet) end
+end
+
+-- A hand follows the eyes a little later, and shakes with the steps
+local function move_torch(x, y, z, yaw, pitch, feet, strong)
+    if leap or not hand_yaw then hand_yaw, hand_pitch = yaw, pitch end
+    hand_yaw = hand_yaw + around(yaw - hand_yaw) * 0.085
+    hand_pitch = hand_pitch + (pitch - 3 - hand_pitch) * 0.085
+    local t = time.seconds
+    torch.transform.rotation = vec3(hand_pitch + 0.9 * feet * math.sin(walked * 4.2 + 0.6) + 0.35 * math.sin(t * 1.9), hand_yaw + 1.3 * feet * math.sin(walked * 2.1) + 0.4 * math.sin(t * 1.3), 0)
+    local a = math.rad(yaw)
+    torch.transform.position = vec3(x + 0.24 * math.cos(a), y - 0.30, z - 0.24 * math.sin(a))
+    torch.light.intensity, spill.light.intensity = 48 * strong, 3 * strong
 end
 
 local function move_car(c, u)
@@ -309,6 +351,7 @@ end
 
 function show(t, dt)
     local c, u = chapter_at(t)
+    stream(t)
     change_frame(c >= number["Down to the base"] and "moon" or c >= number["The space station"] and "orbit" or c == number["Up into space"] and u > 0.75 and "orbit" or "ground")
     local x, y, z = place(t)
     local yaw, pitch = view(c, u, t, x, y, z)
@@ -330,13 +373,18 @@ function show(t, dt)
     move_ship(c, u, x, y, z, yaw, pitch)
     move_fish(t)
     local sky = world.find("sky")
-    if sky then sky.atmosphere.time = hour(c, u) end
-    torch.light.intensity = (name == "The woods" or name == "Into the car" and u < 0.75 or name == "Under water" or name == "The house" and u < 0.94) and 60 or 0
+    if sky then
+        sky.atmosphere.time = between(HOURS, c, u)
+        sky.atmosphere.shadow_distance = c <= 2 and 45 or 160
+    end
+    local lit = name == "The woods" and 1 or name == "Into the car" and 1 - ease((u - 0.55) / 0.15) or name == "Under water" and 0.5 or name == "The house" and u < 0.94 and 0.5 or 0
+    move_torch(x, y, z, yaw, pitch, feet, lit)
+    world.find("fog").fog.density = between(MIST, c, u)
     -- Most of the picture is black in space, which would make the rest too bright
     entity.auto_exposure.max = frame == "ground" and 4 or name == "The moon base" and 1 or -0.5
     -- It starts and ends in the dark
     entity.camera.exposure = math.max(-12, -12 * (1 - clamp(t / 2.5, 0, 1)) - 12 * clamp((t - shared.long + 2.5) / 2.5, 0, 1))
-    shared.chapter, shared.time, shared.hour, shared.frame, shared.place = c, t, hour(c, u), frame, {x, height, z}
+    shared.chapter, shared.time, shared.hour, shared.frame, shared.place = c, t, between(HOURS, c, u), frame, {x, height, z}
 
     local title, small, keys = world.find("title"), world.find("clock"), world.find("keys")
     local h = shared.hour

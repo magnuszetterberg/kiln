@@ -3,6 +3,7 @@
  "main_scene": "scenes/main.scene.json",
  "width": 1920,
  "height": 1080,
+ "render_scale": 0.85,
  "actions": {
   "pause": [
    "space",

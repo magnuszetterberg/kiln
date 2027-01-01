@@ -1,0 +1,225 @@
+"""The woods at the start: the forest of games/forest, put into this world beside the road.
+
+All numbers of the stream, the stones, and the trees come from there. This adds the night, a path down to the road, trees
+where the cottage was, and an edge that fits to the land around it. Files are copied, so that this game works on its own.
+"""
+import json
+import math
+import random
+import shutil
+import sys
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent.parent
+FOREST = HERE.parent / "forest"
+MIDDLE = (-884.0, 176.0)  # of the forest in this world. Its stream runs south, toward the road
+HALF = 28.0
+
+
+def forest_plan():
+    """The plan of the forest. The house has a file with the same name, so it must not stay in the list of modules."""
+    house = sys.modules.pop("plan", None)
+    sys.path.insert(0, str(FOREST / "tools"))
+    try:
+        import make_ground
+        import plan
+    finally:
+        sys.path.pop(0)
+        for name in ("plan", "make_ground"):
+            sys.modules.pop(name, None)
+        if house:
+            sys.modules["plan"] = house
+    return plan, make_ground.png
+
+
+plan, png = forest_plan()
+smooth = plan.smooth
+
+# The way on foot, in meters from the middle of the forest: past the spring and the fire, over the bridge, around the pond, and to the road
+WAY = [(0.9, -11.0), (2.1, -8.6), (2.3, -6.6), (2.55, -4.4), (2.3, -2.6), (1.75, -1.0), (1.75, 0.6), (1.95, 2.0), (1.45, 2.72), (0.3, plan.BRIDGE), (-1.3, plan.BRIDGE + 0.05), (-2.7, 3.7),
+       (-3.1, 6.0), (-3.4, 9.0), (-3.1, 12.5), (-1.9, 16.5), (-0.6, 20.5), (1.2, 24.5), (3.4, 28.6)]
+
+
+def to_way(x, z, way=WAY):
+    best = np.full(np.shape(x), 1e9)
+    for (x0, z0), (x1, z1) in zip(way, way[1:]):
+        t = np.clip(((x - x0) * (x1 - x0) + (z - z0) * (z1 - z0)) / ((x1 - x0) ** 2 + (z1 - z0) ** 2), 0, 1)
+        best = np.minimum(best, np.hypot(x - x0 - t * (x1 - x0), z - z0 - t * (z1 - z0)))
+    return best
+
+
+class Woods:
+    """level: the height of the pond in the world"""
+
+    def __init__(self, level):
+        self.level = level
+
+    def shape(self, x, z, land, off_road):
+        """The world around it takes the slope of the forest, without the stream."""
+        u, v = x - MIDDLE[0], z - MIDDLE[1]
+        share = (1 - smooth((np.hypot(u, v) - 42) / 60)) * smooth((off_road - 4.5) / 14)
+        near_ = np.hypot(u, v) < 110
+        out = land.copy()
+        out[near_] += (self.level + plan.land(u[near_], v[near_]) - land[near_]) * share[near_]
+        return out
+
+    def sink(self, x, z, land):
+        """Out of the way below the detailed ground, except at its edge."""
+        inside = HALF - np.maximum(abs(x - MIDDLE[0]), abs(z - MIDDLE[1]))
+        return land - 3.0 * smooth((inside - 3.2) / 1.5)
+
+    def make_ground(self, around, off_road):
+        """Heights and kinds of ground with 5 cm between points. around: the height of the world at a place"""
+        x, z = plan.grid()
+        edge = HALF - np.maximum(abs(x), abs(z))
+        inner = smooth((edge - 1.0) / 4.5) * smooth((off_road(x + MIDDLE[0], z + MIDDLE[1]) - 12) / 7)
+        beside = np.abs(x - plan.middle(z)) - plan.wide(z)
+        wet = (1 - smooth((beside - 0.10) / 0.22)) * smooth((z - plan.SPRING + 0.42) / 0.25) * (1 - smooth((z - plan.END) / 0.4))
+        pond = plan.POND
+        wet = np.maximum(wet, 1 - smooth((np.hypot((x - pond[0]) / pond[2], (z - pond[1]) / pond[3]) - 0.98) / 0.16))
+        rough = 0.5 + 0.5 * np.sin(x * 3.1 + 2 * np.sin(z * 2.3)) * np.cos(z * 2.7 + np.sin(x * 1.9))
+        path = (1 - smooth((to_way(x, z) - 0.26 - 0.14 * rough) / 0.30)) * (1 - wet)
+        moss = smooth((plan.waves(x * 1.7 + 5, z * 1.6) * 3 + 0.85 + 0.25 * rough - 0.03 * np.hypot(x, z)) / 0.7)
+        moss = np.maximum(moss, 1 - smooth((beside - 0.3) / 0.9)) * (1 - wet) * (1 - path)
+        # Gravel beside the road, with a ragged edge
+        verge = 1 - smooth((off_road(x + MIDDLE[0], z + MIDDLE[1]) + 1.1 * (rough - 0.5) + 0.7 * plan.waves(x * 2.3, z * 2.1) / 0.2 - 7.0) / 1.3)
+        wet = np.maximum(wet, verge)
+        path, moss = path * (1 - wet), moss * (1 - wet)
+        # Pillows of moss, as in games/forest/tools/make_ground.py
+        pillows = np.zeros_like(x)
+        for wide, deep, turn in ((0.42, 0.11, 0.4), (0.21, 0.05, 1.3)):
+            u, v = (x * np.cos(turn) + z * np.sin(turn)) / wide, (z * np.cos(turn) - x * np.sin(turn)) / wide
+            best = np.full_like(x, 9.0)
+            for i in (-1, 0, 1):
+                for k in (-1, 0, 1):
+                    a, b = np.floor(u) + i, np.floor(v) + k
+                    mix = lambda c: np.modf(np.abs(np.sin(a * 127.1 + b * 311.7 + c) * 43758.5453))[0]
+                    best = np.minimum(best, np.hypot(u - a - mix(0.0), v - b - mix(7.0)))
+            pillows += deep * (np.sqrt(np.maximum(0, 1 - best**2)) - 0.6)
+        own = plan.ground(x, z) + pillows * smooth((moss - 0.35) / 0.5)
+        outside = around(x + MIDDLE[0], z + MIDDLE[1]) - self.level + 0.03
+        self.heights = own * inner + outside * (1 - inner)
+        low, high = float(self.heights.min()), float(self.heights.max())
+        if low < plan.LOW or high > plan.HIGH:
+            raise SystemExit(f"the woods go from {low:.1f} to {high:.1f} m, which does not fit into the image")
+        (HERE / "images").mkdir(exist_ok=True)
+        weights = np.stack([(1 - wet) * (1 - path) * (1 - moss), moss, path, wet], 2).clip(0, 1)
+        weights /= weights.sum(2, keepdims=True)
+        gray = np.round((self.heights - plan.LOW) / (plan.HIGH - plan.LOW) * 65535).clip(0, 65535).astype("u2")
+        left, back, wide = plan.NEAR
+        part = (slice(back, back + wide), slice(left, left + wide))
+        for name, pixels in (("heights", gray), ("heights_near", gray[part]), ("weights", np.round(weights * 255).astype("u1")), ("weights_near", np.round(weights[part] * 255).astype("u1"))):
+            png(HERE / "images" / f"{name}.png", pixels)
+
+    def inside(self, x, z, margin=0.0):
+        return np.maximum(abs(np.asarray(x) - MIDDLE[0]), abs(np.asarray(z) - MIDDLE[1])) < HALF - margin
+
+    def height(self, x, z):
+        """Of the ground at a place of the world inside the woods."""
+        step = plan.SIZE / (plan.POINTS - 1)
+        u = np.clip((np.asarray(x) - MIDDLE[0] + HALF) / step, 0, plan.POINTS - 1.001)
+        v = np.clip((np.asarray(z) - MIDDLE[1] + HALF) / step, 0, plan.POINTS - 1.001)
+        i, j = np.asarray(u).astype(int), np.asarray(v).astype(int)
+        a, b = u - i, v - j
+        g = self.heights
+        return self.level + (g[j, i] * (1 - a) + g[j, i + 1] * a) * (1 - b) + (g[j + 1, i] * (1 - a) + g[j + 1, i + 1] * a) * b
+
+    def feet(self, x, z):
+        """Where feet stand, also on the bridge. Softer than the ground, because nobody feels every pillow of moss."""
+        u, v = x - MIDDLE[0], z - MIDDLE[1]
+        y = float(np.mean([self.height(x + dx, z + dz) for dx in (-0.25, 0, 0.25) for dz in (-0.25, 0, 0.25)]))
+        middle = float(plan.middle(plan.BRIDGE))
+        top = self.level + max(float(plan.ground(middle - 1.25, plan.BRIDGE)), float(plan.ground(middle + 1.25, plan.BRIDGE))) + 0.19
+        on = float((1 - smooth((abs(u - middle) - 1.1) / 0.5)) * (1 - smooth((abs(v - plan.BRIDGE) - 0.5) / 0.4)))
+        return max(y, y + (top - y) * on)
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def entities(self):
+        """What is always there, and what is only there while somebody is in the woods."""
+        scene = json.loads((FOREST / "scenes" / "main.scene.json").read_text())["entities"]
+        gone = ("cottage", "window_light", "chimney", "camera", "walker", "words", "sky", "fog", "stump", "moss_stump")
+        scene = {k: v for k, v in scene.items() if not k.startswith(gone)}
+        self.clear(scene)
+        stays, comes = {}, {}
+        for name, entity in scene.items():
+            trees = name.startswith(("spruce_1", "spruce_2", "spruce_3", "birch_1", "birch_2"))
+            into = stays if trees or name in ("land", "grass", "berries", "pebbles") else comes
+            into[name] = entity
+        stays = {("woods_land" if k == "land" else k): v | ({"parent": "woods_land"} if v.get("parent") == "land" else {}) for k, v in stays.items()}
+        # At night, colder and darker than the evening these were made for
+        comes["fire_light"]["light"] |= {"intensity": 5.5, "range": 13}
+        comes["lantern_light"]["light"] |= {"intensity": 1.3}
+        comes["low_lantern_light"]["light"] |= {"intensity": 1.3}
+        # The torch would show its single clouds as balls
+        del comes["mist"]
+        comes["pond"]["water"] |= {"color": [0.006, 0.010, 0.008], "clarity": 0.9}
+        comes["fireflies"]["swarm"] |= {"count": 160, "box": [13, 3.4, 20]}
+        comes["fireflies"]["transform"]["position"][2] = 1.5
+        self.copy_files({**stays, **comes})
+        # Roots of the forest move to their place. Those that have a parent move with it
+        for group in (stays, comes):
+            for name, entity in group.items():
+                if "parent" not in entity:
+                    entity["parent"] = "woods"
+        place = {"transform": {"position": [MIDDLE[0], round(self.level, 3), MIDDLE[1]]}}
+        return {"woods": {"parent": "earth", **place}, **stays}, {"entities": {"woods_near": place, **{k: v | ({"parent": "woods_near"} if v["parent"] == "woods" else {}) for k, v in comes.items()}}}
+
+    def clear(self, scene):
+        """Nothing large stands on the new way, and trees grow where the cottage and the view to the sun were."""
+        keep = {"stones_0", "stones_1", "dam_stones", "rim_stones", "fire_ring"}
+        self.copies, taken = {}, []
+        for entity in scene.values():
+            path = entity.get("mesh", {}).get("copies")
+            if not path or path in self.copies:
+                continue
+            name = Path(path).name.split(".")[0]
+            places = json.loads((FOREST / path).read_text())["copies"]
+            if name not in keep:
+                # Branches of spruces reach far out, and nobody wants to walk through them
+                room = 2.5 if name.startswith("spruce") else 1.2 if name.startswith("birch") else 0.45
+                places = [p for p in places if to_way(p[0], p[2]) > room + (p[4] if name.startswith("boulders") else 0) and p[2] < 24.5 - 0.0 * p[0]]
+            for p in places:
+                p[1] = p[1] if name in keep else round(p[1] + float(self.height(p[0] + MIDDLE[0], p[2] + MIDDLE[1])) - self.level - float(plan.ground(p[0], p[2])), 3)
+            self.copies[path] = places
+            if name.startswith(("spruce", "birch")):
+                taken += [(p[0], p[2]) for p in places]
+        rng = random.Random(5)
+        for _ in range(4000):
+            x, z = rng.uniform(-HALF + 1, HALF - 1), rng.uniform(-HALF + 1, 23.5)
+            clear_ = min(math.hypot(x - a, z - b) for a, b in taken)
+            if clear_ < 2.1 or to_way(x, z) < 2.9 or plan.near_stream(x, z) < 3.2 or plan.in_pond(x, z, 1.6) or math.hypot(x - plan.FIRE[0], z - plan.FIRE[1]) < 3.4:
+                continue
+            kind = rng.choice(("spruce_1", "spruce_1", "spruce_2", "spruce_2", "spruce_2", "birch_1"))
+            near_ = kind != "birch_1" and to_way(x, z) < 4.5
+            taken.append((x, z))
+            self.copies[f"meshes/{kind}{'_near' if near_ else ''}.copies.json"].append([round(x, 3), round(float(self.height(x + MIDDLE[0], z + MIDDLE[1])) - self.level - 0.05, 3), round(z, 3), round(rng.uniform(0, 360), 1), round(rng.uniform(0.8, 1.2), 3)])
+        self.trees = taken
+
+    def copy_files(self, entities):
+        """Everything that these entities use, and what those files use."""
+        done = set()
+
+        def need(value):
+            if isinstance(value, dict):
+                for v in value.values():
+                    need(v)
+            elif isinstance(value, list):
+                for v in value:
+                    need(v)
+            elif isinstance(value, str) and "/" in value and value not in done and (FOREST / value).is_file():
+                done.add(value)
+                target = HERE / value
+                target.parent.mkdir(exist_ok=True)
+                if value in self.copies:
+                    target.write_text('{"copies": ' + json.dumps(self.copies[value]) + "}\n")
+                elif not value.startswith("images/"):  # those are made here
+                    shutil.copyfile(FOREST / value, target)
+                    if value.endswith(".glb") and (FOREST / value).with_suffix(".sculta").is_file():
+                        shutil.copyfile((FOREST / value).with_suffix(".sculta"), target.with_suffix(".sculta"))
+                if value.endswith(".json") and value not in self.copies:
+                    need(json.loads((FOREST / value).read_text()))
+
+        need(entities)
+        print(f"woods: {len(done)} files, {len(self.trees)} trees")

@@ -1,0 +1,6 @@
+# A trunk that lies along X
+# Written by tools/make_meshes.py. Change that program, not this file.
+units("m")
+s0 = sweep(circle2d(0.0515,segs=20),[(-0.31,0,0),(-0.248,0,0),(-0.186,0,0),(-0.124,0,0),(-0.062,0,0),(0,0,0),(0.062,0,0),(0.124,0,0),(0.186,0,0),(0.248,0,0),(0.31,0,0)],scale_end=0.9126) | smooth(60)
+s1 = cyl(0.045,0.02,segs=20,axis=x)|move(-0.314,0,0) | smooth(60)
+s2 = cyl(0.042,0.02,segs=20,axis=x)|move(0.314,0,0) | smooth(60)
