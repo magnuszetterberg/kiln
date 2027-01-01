@@ -176,6 +176,8 @@ class Woods:
         foot = min(on_ground(x + 0.46 * math.cos(a), z + 0.46 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 7))
         stays["telescope"] = {"transform": {"position": [x, round(foot, 3), z], "rotation": [0.0, MOON[0], 0.0]}, "mesh": {"source": "meshes/telescope_stand.glb"}}
         stays["telescope_tube"] = {"parent": "telescope", "transform": {"position": [0.0, 1.62, 0.0], "rotation": [MOON[1], 0.0, 0.0]}, "mesh": {"source": "meshes/telescope_tube.glb"}}
+        stays["telescope_eye"] = {"parent": "telescope_tube", "transform": {"position": [0.0, 0.0, 0.640], "rotation": [90.0, 0.0, 0.0], "scale": [0.068, 0.068, 0.068]},
+                                  "mesh": {"source": "plane", "material": "materials/eyepiece_moon.material.json", "casts_shadows": False}}
         self.telescope = (x + MIDDLE[0], self.level + foot + 1.62, z + MIDDLE[1])
         # At night, colder and darker than the evening these were made for
         comes["fire_light"]["light"] |= {"intensity": 5.5, "range": 13}
@@ -189,6 +191,9 @@ class Woods:
         comes["pond"]["water"] |= {"color": [0.006, 0.010, 0.008], "clarity": 0.9}
         comes["fireflies"]["swarm"] |= {"count": 160, "box": [13, 3.4, 20]}
         comes["fireflies"]["transform"]["position"][2] = 1.5
+        # In games/forest, somebody stands beside the stream. Here one walks along it, and it must not drown everything else
+        for name, volume in (("brook", 0.14), ("fall", 0.13), ("spring", 0.08)):
+            comes[f"sound_of_{name}"]["audio_source"]["volume"] = volume
         self.copy_files({**stays, **comes})
         # Roots of the forest move to their place. Those that have a parent move with it
         for group in (stays, comes):

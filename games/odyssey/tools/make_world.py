@@ -350,6 +350,7 @@ def make_space():
         mesh=ball("earth_ball", "earth_globe", shader="shaders/earth.glsl", parameters={"globe": 1, "latitude": 46, "longitude": 4, "clouds_": 0.5}))
     # The same where the film is, for the last look through the telescope. A bit lower than the land
     add("earth_below", None, (0, -EARTH_RADIUS - 5000, 0), None, [EARTH_RADIUS] * 3, mesh={"visible": False, "source": "meshes/globe.glb", "material": "materials/earth_ball.material.json", "casts_shadows": False})
+    material("eyepiece_moon", (1, 1, 1), 1, base_color_texture="textures/moon_map.jpg", shader="shaders/eyepiece.glsl")
     # Around everything, for the time when there is no air
     write("materials/star_ball.material.json", {"base_color": [0, 0, 0], "roughness": 1, "shader": "shaders/stars.glsl", "double_sided": True, "transparency": "fade"})
     add("star_ball", None, scale=[9e8] * 3, mesh={"visible": False, "source": "meshes/globe.glb", "material": "materials/star_ball.material.json", "casts_shadows": False})
@@ -429,10 +430,12 @@ WOODS_WAY, ARRIVE = ([(the_woods.MIDDLE[0] + x, the_woods.MIDDLE[1] + z) for x, 
 
 
 def eye_at(pivot, yaw, pitch):
-    """Where the eye is at a telescope that turns at this place, and the direction that it looks to."""
+    """Where the eye is at a telescope that turns at this place, a place just behind that, and the direction that it looks to."""
     a, b = math.radians(yaw), math.radians(pitch)
     way = np.array((-math.sin(a) * math.cos(b), math.sin(b), -math.cos(a) * math.cos(b)))
-    return np.array(pivot) - 0.70 * way, way
+    # So close that the glass, 34 mm in radius, is as large as the view through it, which is 0.467 of the height of the picture
+    far = 0.640 + 0.034 / (0.467 * 2 * math.tan(math.radians(31)))
+    return [np.array(pivot) - d * way for d in (far, far + 0.20)] + [way]
 
 
 def make_way():
@@ -457,10 +460,10 @@ def make_way():
     spot = lambda x, y, z: (the_woods.MIDDLE[0] + x, woods.level + y, the_woods.MIDDLE[1] + z)
     # Up to the cabin, a look at the moon, and then one through the telescope. The view through it is in scripts/film.lua
     look = Way("The telescope", on_land(*ARRIVE[0], EYES))
-    eye, to_moon = eye_at(woods.telescope, *the_woods.MOON)
+    eye, behind, to_moon = eye_at(woods.telescope, *the_woods.MOON)
     look.look("at", *spot(-6.6, 5.3, -13.2)).hold(1.2).walk(ARRIVE[1:4], 1.0)
-    look.look("turn", the_woods.MOON[0], the_woods.MOON[1] - 9, blend=1.8).hold(2.3).look("turn", *the_woods.MOON, blend=1.2).to(1.5, *eye)
-    look.mark("moon_on").hold(20).mark("moon_off").hold(0.5).look("turn", the_woods.MOON[0] - 20, 12, blend=1.5).to(1.6, *on_land(*ARRIVE[3], EYES))
+    look.look("turn", the_woods.MOON[0], the_woods.MOON[1] - 9, blend=1.8).hold(2.3).look("turn", *the_woods.MOON, blend=1.1).to(1.3, *behind).to(0.9, *eye)
+    look.mark("moon_on").hold(20).mark("moon_off").to(0.8, *behind).look("turn", the_woods.MOON[0] - 20, 12, blend=1.4).to(1.3, *on_land(*ARRIVE[3], EYES))
 
     way = WOODS_WAY
     walk = Way("The woods", look.at)
@@ -600,8 +603,8 @@ def make_way():
     base.look("at", -0.9 * MOON_AWAY, 0.40 * MOON_AWAY, 0, blend=4.0).walk([(-31, EYES, 0), (-34.6, EYES, 0)], 1.15, ground=False).hold(0.8)
 
     home = Way("Home", base.at)
-    eye, to_earth = eye_at((the_base.TELESCOPE[0], the_base.TELESCOPE[1], 0), 90, math.degrees(math.atan2(*the_base.TO_EARTH[::-1])))
-    home.look("at", -0.9 * MOON_AWAY, 0.40 * MOON_AWAY, 0).hold(0.8).to(1.5, *eye).mark("earth_on").hold(25)
+    eye, behind, to_earth = eye_at((the_base.TELESCOPE[0], the_base.TELESCOPE[1], 0), 90, math.degrees(math.atan2(*the_base.TO_EARTH[::-1])))
+    home.look("at", -0.9 * MOON_AWAY, 0.40 * MOON_AWAY, 0).hold(0.6).to(1.1, *behind).to(0.9, *eye).mark("earth_on").hold(25)
 
     chapters = [look, walk, car, drive, park, lake, swim, shore, inside, board, fly, rise, station, away, down, base, home]
     along = ", ".join(f"{{{x:.2f}, {y:.2f}, {z:.2f}}}" for (x, z), y in zip(lane[START:-4], lane_y[START:-4]))

@@ -1,3 +1,4 @@
-# The upper half of an arm. It hangs from the shoulder at 0, and the elbow is at Z -0.42
+# The upper half of an arm. It starts at 0 and goes along +Y for 0.33 m. +Z is the side toward which the body looks
 units("m")
-arm = sweep(circle2d(0.032, segs=20), [(0, 0, 0), (0, -0.012, -0.21), (0, 0, -0.42)], scale_end=0.80, cap="round") | mat("skin", color=(0.34, 0.40, 0.36), roughness=0.42) | smooth(70)
+part = sweep(circle2d(0.043, segs=24), [(0, 0, 0), (0, 0.149, 0.006), (0, 0.33, 0)], scale_end=0.84, cap="round") | mat("skin", color=(0.36, 0.46, 0.38), roughness=0.40) | smooth(80)
+

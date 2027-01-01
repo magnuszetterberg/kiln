@@ -1,6 +1,0 @@
-# Somebody who lives outside of the base: 2.1 m tall and thin. The hips are at 0, and it looks toward +Y
-units("m")
-trunk = loft([(-0.07, ellipse(0.055, 0.05, segs=40)), (0.0, ellipse(0.105, 0.075, segs=40)), (0.14, ellipse(0.088, 0.066, segs=40)), (0.32, ellipse(0.110, 0.080, segs=40)), (0.48, ellipse(0.150, 0.088, segs=40)), (0.57, ellipse(0.130, 0.070, segs=40)), (0.63, ellipse(0.050, 0.044, segs=40)), (0.80, ellipse(0.034, 0.034, segs=40))]) | mat("skin", color=(0.34, 0.40, 0.36), roughness=0.42) | smooth(70)
-shoulders = [sphere(0.055, segs=28, rings=14, at=(0.145 * s, 0, 0.53)) for s in [-1, 1]] | mat("skin", color=(0.34, 0.40, 0.36), roughness=0.42) | smooth(70)
-belt = loft([(-0.005, ellipse(0.110, 0.080, segs=40)), (0.045, ellipse(0.104, 0.077, segs=40))]) | mat("belt", color=(0.03, 0.03, 0.035), metallic=1, roughness=0.4) | smooth(50)
-light = sphere(0.022, segs=20, rings=10, at=(0, 0.078, 0.36)) | mat("glow", color=(0.1, 0.9, 1.0), emissive=(0.08, 0.8, 1.0), emissive_strength=5)

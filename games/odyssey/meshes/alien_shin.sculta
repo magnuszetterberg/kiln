@@ -1,4 +1,4 @@
-# The lower half of a leg, from the knee at 0 to the ground at Z -0.62
+# The lower half of a leg. It starts at 0 and goes along +Y for 0.50 m. +Z is the side toward which the body looks
 units("m")
-shin = sweep(circle2d(0.033, segs=20), [(0, 0, 0), (0, -0.022, -0.28), (0, 0, -0.56)], scale_end=0.72, cap="round") | mat("skin", color=(0.34, 0.40, 0.36), roughness=0.42) | smooth(70)
-foot = sphere(1, segs=28, rings=14) | scale(0.050, 0.125, 0.030) | translate((0, 0.055, -0.588)) | mat("skin", color=(0.34, 0.40, 0.36), roughness=0.42) | smooth(70)
+part = sweep(circle2d(0.049, segs=24), [(0, 0, 0), (0, 0.225, -0.014), (0, 0.50, 0)], scale_end=0.70, cap="round") | mat("skin", color=(0.36, 0.46, 0.38), roughness=0.40) | smooth(80)
+

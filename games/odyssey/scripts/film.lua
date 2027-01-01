@@ -28,6 +28,9 @@ SAYS = {"...wtf", 5, 3.5}
 CLOSES = 10 -- seconds after the end until the program closes itself
 SPEEDS = {0.25, 0.5, 1, 2, 4, 8}
 
+-- How bright the moon is in the telescope, and the night beside it, in steps of two times
+MOONLIT, NIGHT = -0.5, 4
+
 -- What is only there while the camera is close: chapter and share of it, from and to
 ZONES = {
     -- It comes back when the film looks at it from the moon
@@ -413,56 +416,95 @@ local function looking(t)
     if t >= moment("earth_on") then return "earth", t - moment("earth_on") end
 end
 
--- The radius of what one sees, in heights of the picture. Close to the eyepiece it gets dark around it, and behind it a smaller
--- circle opens. In the dark between them, the film is at another place.
-local function hole_at(t)
-    for _, name in ipairs({"moon_on", "earth_on"}) do
-        local s = t - moment(name)
-        if s >= -0.7 and s < 0 then return 1.15 * ease(-s / 0.7) end
+-- How close the eye is to the glass, from 0 to 1 when it is there
+local function near_glass(t)
+    local most, which = 0, nil
+    for _, name in ipairs({"moon_on", "earth_on", "moon_off"}) do
+        local s = (t - moment(name)) * (name == "moon_off" and -1 or 1)
+        if s < 0 and s > -1.9 then most, which = 1 + s / 1.9, name end
     end
-    local s = t - moment("moon_off")
-    if s >= 0 and s < 1 then return 1.15 * ease((s - 0.1) / 0.9) end
-    local which, since = looking(t)
-    return which and 0.455 * ease((since - 0.3) / 0.7) * (which == "moon" and ease(-s / 0.5) or 1) or 2
+    return most, which
 end
 
 -- The way of the eye through a telescope: first it searches, then it goes there, by the same share of the way in every moment.
 -- Nobody sees that it goes instead of making things larger, because it starts hundreds of thousands of kilometers away.
 LENS = {
-    moon = {find = 3.4, arrive = 9.3, near = 170, wide = {2.0, 5.0}, closer = {9.0, 11.8, 2.9}, blur = 0.030},
-    earth = {find = 4.0, arrive = 15.0, near = 78, wide = {5.2, 17}, closer = {16, 27, 16}, blur = 0.022},
+    moon = {find = 3.4, arrive = 9.3, near = 170, wide = {1.0, 5.0}, closer = {7.4, 9.9, 2.0}, blur = 0.030},
+    earth = {find = 4.0, arrive = 15.0, near = 78, wide = {3.0, 17}, closer = {16, 27, 16}, blur = 0.022},
 }
 -- Up from the cabin, over the creek, to where the moon is then
 HOME = {0.2636, 0.7660, 0.5857}
+-- How far the eye has come after some seconds, what it sees at once, in degrees, where that is beside the goal, and how
+-- blurred. It also holds for the seconds before, when the picture is still small in the eyepiece
+local function sight(which, s)
+    local l = LENS[which]
+    local first, last = math.log(shared.moon_away), math.log(l.near)
+    local log_far = first + (last - first) * ease((s - l.find) / (l.arrive - l.find))
+    local close = ease((first - log_far) / (first - last))
+    local zoom = l.wide[1] * (l.wide[2] / l.wide[1]) ^ close
+    zoom = zoom * (l.closer[3] / l.wide[2]) ^ ease((s - l.closer[1]) / (l.closer[2] - l.closer[1]))
+    -- The hand has to bring it to the middle first, and is never quite still
+    local lost, still = 1 - ease(s / (l.find - 0.4)), 0.0035 + 0.008 * (1 - ease(s / l.find))
+    local yaw = zoom * (0.20 * lost * math.cos(s * 1.1) + still * math.sin(s * 2.3) + 0.5 * still * math.sin(s * 5.1))
+    local pitch = zoom * (0.15 * lost * math.sin(s * 1.5 + 0.9) + still * math.sin(s * 1.7 + 1) + 0.5 * still * math.sin(s * 4.3))
+    -- A turn of the knob makes it sharp, and when the eye leaves, everything melts
+    local sharp = math.max(1 - ease((s - 0.9) / 1.9), 0.35 * ease((s - l.find - 1) / 1.5) * (1 - ease((s - l.arrive + 0.6) / 1.3)))
+    local leaves = which == "moon" and ease((s - (moment("moon_off") - moment("moon_on")) + 0.9) / 0.85) or 0
+    return {log_far = log_far, zoom = zoom, yaw = yaw, pitch = pitch, close = close, blur = math.max(l.blur * sharp, 0.20 * leaves), veil = which == "moon" and 0.022 * (1 - close) or 0}
+end
+
 local function through(which, s)
-    local l, line = LENS[which], which == "moon" and shared.to_earth or HOME
+    local l, now, line = LENS[which], sight(which, s), which == "moon" and shared.to_earth or HOME
     local middle, goal, radius
     if which == "moon" then
         radius = shared.moon_radius
         middle = vec3(0, HIGH - radius - 1200, 0)
-        goal = vec3(-46.5 - 0.9 * ease((s - l.closer[1]) / 3), HIGH + 0.9, 2.2 + 3.4 * ease((s - l.closer[1]) / 3))
+        goal = vec3(-46.5 - 0.9 * ease((s - l.closer[1]) / 3), HIGH + 0.9, 2.2 + 3.15 * ease((s - l.closer[1]) / 3))
     else
         radius = 6371e3
         middle = vec3(0, -radius - 5000, 0)
         local at = shared.telescope
         goal = vec3(at[1] - 0.2, at[2] - 1.5, at[3] + 2.8)
     end
-    local first, last = math.log(shared.moon_away), math.log(l.near)
-    local log_far = first + (last - first) * ease((s - l.find) / (l.arrive - l.find))
-    local far = math.exp(log_far)
-    local aim = middle + (goal - middle) * ease((math.log(40 * radius) - log_far) / math.log(14))
+    local far = math.exp(now.log_far)
+    local aim = middle + (goal - middle) * ease((math.log(40 * radius) - now.log_far) / math.log(14))
     local p = aim + vec3(line[1], line[2], line[3]) * far
-    local yaw, pitch = math.deg(math.atan(line[1], line[3])), -math.deg(math.asin(line[2]))
-    local zoom = l.wide[1] * (l.wide[2] / l.wide[1]) ^ ease((first - log_far) / (first - last))
-    zoom = zoom * (l.closer[3] / l.wide[2]) ^ ease((s - l.closer[1]) / (l.closer[2] - l.closer[1]))
-    -- The hand has to find it first, and is never quite still
-    local lost, still = 1 - ease(s / (l.find - 0.6)), 0.0035 + 0.012 * (1 - ease(s / l.find))
-    yaw = yaw + zoom * (1.05 * lost * math.cos(s * 1.1) + still * math.sin(s * 2.3) + 0.5 * still * math.sin(s * 5.1))
-    pitch = pitch + zoom * (0.62 * lost * math.sin(s * 1.5 + 0.9) + still * math.sin(s * 1.7 + 1) + 0.5 * still * math.sin(s * 4.3))
-    -- The air shows more, the closer one looks, and a turn of the knob makes it sharp
-    local close = ease((first - log_far) / (first - last))
-    local sharp = math.max(1 - ease((s - 1.2) / 2.2), 0.35 * ease((s - l.find - 1) / 1.5) * (1 - ease((s - l.arrive + 0.6) / 1.3)))
-    return p, yaw, pitch, zoom, far, {on = 1, hole = hole, shake = 0.004 + 0.0055 * close, blur = l.blur * sharp, moment = s}
+    local yaw, pitch = math.deg(math.atan(line[1], line[3])) + now.yaw, -math.deg(math.asin(line[2])) + now.pitch
+    -- The air shows more, the closer one looks. It starts still, as the picture in the eyepiece is
+    local starts = ease(s / 0.9)
+    return p, yaw, pitch, now.zoom, far, {on = 1, hole = GLASS, soft = 0.012, glass = starts, shake = starts * (0.004 + 0.0055 * now.close), blur = now.blur, veil = now.veil, moment = s}
+end
+
+-- How long the light comes in, in steps of two times. The land on the night side needs more than the whole Earth
+local function light_in(which, far)
+    if which == "moon" then return MOONLIT end
+    local low = math.log(far) / math.log(10)
+    return -0.4 + 2.2 * ease((7.2 - low) / 1.2) + 1.4 * ease((5 - low) / 1) - 0.8 * ease((3 - low) / 1)
+end
+
+-- The picture in the eyepiece while the eye comes, and the light in it when it leaves
+GLASS = 0.455 -- with its soft edge, this is the 0.467 of eye_at in tools/make_world.py
+LEFT = 0.158 -- how bright the ground of the moon is when it is too blurred to see anything
+local function eyepieces(t)
+    local near, name = near_glass(t)
+    for _, one in ipairs({"telescope_eye", "base_telescope_eye"}) do
+        local glass = world.find(one)
+        local mine = name and (one == "telescope_eye") == (name ~= "earth_on")
+        if mine then
+            local which = name == "earth_on" and "earth" or "moon"
+            local now, line = sight(which, t - moment(name)), which == "moon" and shared.to_earth or HOME
+            local wide, radius = math.tan(math.rad(now.zoom / 2)), which == "moon" and shared.moon_radius or 6371e3
+            local change = 2 ^ (light_in(which, shared.moon_away) - (name == "earth_on" and 0.5 or NIGHT))
+            glass.mesh.parameters = {
+                bright = change * ease((near - 0.15) / (name == "moon_off" and 0.6 or 0.3)), wide = wide, size = radius / shared.moon_away, blur = now.blur, veil = now.veil, kind = name == "moon_off" and 2 or which == "moon" and 0 or 1, gray = LEFT,
+                across = math.tan(math.rad(now.yaw)) * math.cos(math.asin(line[2])), above = -math.tan(math.rad(now.pitch)), to_x = line[1], to_y = line[2], to_z = line[3],
+            }
+        elseif lit_glass then
+            glass.mesh.parameters = {bright = 0}
+        end
+    end
+    lit_glass = name ~= nil
+    return near, name
 end
 
 -- From a table with numbers at some moments of the film
@@ -742,17 +784,20 @@ function show(t, dt)
     local name = SECONDS[c][1]
     local feet = (name == "The telescope" or name == "The woods" or name == "To the house" and u > 0.3 or name == "The house" or name == "Into the lake" and u < 0.7 or name == "The moon base") and clamp(pace / 1.4, 0, 1.6) or 0
     walked = (walked or 0) + pace * dt
+    feet = feet * (1 - ease(near_glass(t) * 2))
     y = y + 0.022 * feet * math.sin(walked * 4.2)
     local body = {x, height, z} -- it stays at the telescope
-    hole = hole_at(t)
-    local zoom, far, lens = nil, nil, {on = 0, hole = hole}
+    local near_it, glass = eyepieces(t)
+    -- What is beside the glass gets dark while the eye comes close
+    local hole = which and 0 or glass and GLASS + 1.7 * (1 - ease((near_it - 0.55) / 0.45)) or 3
+    local zoom, far, lens = nil, nil, {on = 0, hole = hole, soft = 0.012 + 0.9 * (1 - ease((near_it - 0.55) / 0.45))}
     if which then
         local p
         p, yaw, pitch, zoom, far, lens = through(which, since)
         x, y, z = p.x, p.y, p.z
         height = y
     end
-    if hole < 2 or had_hole then entity.film.parameters, had_hole = lens, hole < 2 end
+    if hole < 3 or had_hole then entity.film.parameters, had_hole = lens, hole < 3 end
     entity.transform.position, entity.transform.rotation = vec3(x, y, z), vec3(pitch, yaw, 0)
     entity.camera.fov = zoom or name == "The drive" and 62 + 10 * ease(u / 0.5) * ease((1 - u) / 0.15) or 62
 
@@ -761,7 +806,7 @@ function show(t, dt)
     -- Earth ends with this chapter. The sun at the moon comes from the right, and the ball has its light already
     local leaving = name == "To the moon" and u or (frame == "moon" or frame == "lens") and 1 or 0
     stars.mesh.visible, stars.transform.position = leaving > 0.25, vec3(x, y, z)
-    stars.mesh.parameters = {bright = ease((leaving - 0.25) / 0.25) * (which and 2 or c >= number["The moon base"] and 0.4 or 0.7), turned = frame == "moon" and 0 or 1}
+    stars.mesh.parameters = {bright = ease((leaving - 0.25) / 0.25) * (which and 2 * ease(since / 1.5) or c >= number["The moon base"] and 0.4 or 0.7), turned = frame == "moon" and 0 or 1}
     local near = frame == "lens" and 1 or frame == "moon" and (c >= number["The moon base"] and 1 or ease(u * SECONDS[c][2] / 1.5)) or 0
     -- From the Earth, one looks at the base when the sun is on the side with the window
     sun.transform.rotation = frame == "lens" and vec3(-22, -29, 0) or vec3(-24, 60, 0)
@@ -821,14 +866,19 @@ function show(t, dt)
     world.find("fog").fog.density = which and (which == "earth" and 0.0012 * ease((700 - far) / 600) or 0) or between(MIST, c, u)
     -- Most of the picture is black in space, which would make the rest too bright. So would the dark inside of the car by day
     entity.auto_exposure.max = frame == "ground" and 4 - 3.9 * ease((shared.hour or 0) / 2.5 - 1.8) or c >= number["The moon base"] and 1 - 0.5 * (c == #SECONDS and 1 or ease((u - 0.72) / 0.28)) or 0.15
-    -- Through a telescope, somebody else has set the light. Nothing may get brighter and darker on the way down
-    entity.auto_exposure.min = -3
-    if which == "moon" then entity.auto_exposure.max = 0
-    elseif which then
-        local low = math.log(far) / math.log(10)
-        local light = -0.4 + 2.2 * ease((7.2 - low) / 1.2) + 1.4 * ease((5 - low) / 1) - 0.8 * ease((3 - low) / 1)
-        entity.auto_exposure.min, entity.auto_exposure.max = light, light
+    -- Through a telescope, somebody else has set the light. Nothing may get brighter and darker on the way down. While the eye
+    -- comes closer, the light stays as it was, and the glass is brighter or darker by what will change
+    local eyes, light = entity.auto_exposure, which and light_in(which, far) or nil
+    if glass then
+        local was = glass == "earth_on" and eyes.max or NIGHT
+        local set = ease(near_it / 0.4)
+        eyes.min, eyes.max = -3 + (was + 3) * set, eyes.max + (was - eyes.max) * set
+    elseif light then
+        eyes.min, eyes.max = light, light
+    else
+        eyes.min = -3
     end
+    eyes.to_dark, eyes.to_bright = light and 0 or 2.5, light and 0 or 1
     -- The rooms of the house are dark, but by day one can see in them
     if name == "The house" then entity.auto_exposure.max = 0.1 + GLOOM * ease(u / 0.06) * ease((1 - u) / 0.05) end
     -- It starts and ends in the dark

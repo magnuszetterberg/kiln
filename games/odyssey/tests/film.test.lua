@@ -222,13 +222,13 @@ end
 function test_the_first_alien_films_the_one_that_dances()
     step(1)
     local on = shared.eye.moon_on * shared.begin[2]
-    local lens, dancer = "aliens/alien_recorder", "aliens/alien_2_body"
+    local lens, dancer = "aliens/alien_recorder", "aliens/alien_2_pelvis"
     local function to_dancer()
         local way = world.find(lens):to_local(world.find(dancer).world_position)
         return -way.z / way:length()
     end
     local lowest = {}
-    for name, s in pairs({robot = {10, 13.5}, twerk = {14.8, 17.5}}) do
+    for name, s in pairs({robot = {10, 13.2}, twerk = {14.8, 17.5}}) do
         lowest[name] = 9
         local first, moved = nil, 0
         for t = on + s[1], on + s[2], 0.1 do
@@ -243,7 +243,38 @@ function test_the_first_alien_films_the_one_that_dances()
         end
         expect(moved > 0.1, "nobody dances the " .. name)
     end
-    expect(lowest.robot > 1.1 and lowest.twerk < 0.95, "the two dances look the same")
+    expect(lowest.robot > 1.0 and lowest.twerk < 0.75, "the two dances look the same")
+end
+
+function test_the_hips_go_up_and_down_and_the_shoulders_do_not()
+    step(1)
+    local on = shared.eye.moon_on * shared.begin[2]
+    local low, high = {}, {}
+    for t = on + 14.5, on + 16.4, 0.05 do
+        at(t)
+        step(1)
+        for _, name in ipairs({"pelvis", "head", "foot_left", "foot_right"}) do
+            local y = world.find("aliens/alien_2_" .. name).transform.position.y
+            low[name], high[name] = math.min(low[name] or 9, y), math.max(high[name] or -9, y)
+        end
+    end
+    local hips, head = high.pelvis - low.pelvis, high.head - low.head
+    expect(hips > 0.14 and head < 0.75 * hips, string.format("the hips move %.2f m, and the head %.2f m", hips, head))
+    expect(high.foot_left - low.foot_left < 0.01 and high.foot_right - low.foot_right < 0.01, "the feet do not stay on the ground")
+end
+
+function test_nothing_goes_black_on_the_way_into_a_telescope()
+    step(1)
+    for mark, name in pairs({moon_on = "telescope_eye", earth_on = "base_telescope_eye", moon_off = "telescope_eye"}) do
+        local now = (mark == "earth_on" and shared.begin[#shared.begin - 1] or 0)
+        local long = (mark == "earth_on" and shared.long or shared.begin[2]) - now
+        at(now + shared.eye[mark] * long + (mark == "moon_off" and 0.05 or -0.05))
+        local glass = world.find(name)
+        expect(not shared.lens and glass and glass.mesh.parameters.bright > 0, "there is no picture in the glass at " .. mark)
+        -- It fills the view exactly as the telescope does one moment later
+        local eye = world.find("camera") or entity
+        expect(glass:to_local(eye.world_position):length() * 0.068 < 0.075, "the eye is not at the glass at " .. mark)
+    end
 end
 
 function test_somebody_says_something_and_leaves_five_seconds_later()

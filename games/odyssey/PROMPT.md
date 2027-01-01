@@ -110,3 +110,9 @@ When the telescope and the aliens were there:
 > The first alien should record the other alien when it twearking and doing the robot dance
 
 > And when the guy looking the Telescope, a subtitles saying ...wtf should show... Then wait 5seconds, and then he leaves the Telescope and walk like previous along the water streams to the car
+
+When both telescopes and the dances had been there for the first time:
+
+> the phase when he looks into the telescope must be seemsless and not a black cut inbetween.. and the twerk and robot dance is terrible..
+
+> also, lower the audio for the water in the stream.. its super loud

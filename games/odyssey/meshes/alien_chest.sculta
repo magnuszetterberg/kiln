@@ -1,0 +1,5 @@
+# The chest, from the waist at 0 up to the neck at Z 0.44
+units("m")
+trunk = loft([(-0.075, ellipse(0.055, 0.050, segs=48)), (-0.03, ellipse(0.098, 0.080, segs=48)), (0.05, ellipse(0.106, 0.084, segs=48)), (0.16, ellipse(0.126, 0.092, segs=48)), (0.27, ellipse(0.152, 0.096, segs=48)), (0.34, ellipse(0.146, 0.084, segs=48)), (0.385, ellipse(0.095, 0.064, segs=48)), (0.41, ellipse(0.046, 0.044, segs=48)), (0.50, ellipse(0.038, 0.038, segs=48))]) | mat("skin", color=(0.36, 0.46, 0.38), roughness=0.40) | smooth(80)
+shoulders = [sphere(0.056, segs=32, rings=18, at=(0.165 * s, 0, 0.315)) for s in [-1, 1]] | mat("skin", color=(0.36, 0.46, 0.38), roughness=0.40) | smooth(80)
+light = sphere(0.026, segs=24, rings=12, at=(0, 0.090, 0.215)) | mat("glow", color=(0.1, 0.9, 1.0), emissive=(0.08, 0.8, 1.0), emissive_strength=5) | smooth(60)

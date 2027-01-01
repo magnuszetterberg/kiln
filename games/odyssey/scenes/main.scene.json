@@ -1904,6 +1904,31 @@
     "source": "meshes/telescope_tube.glb"
    }
   },
+  "telescope_eye": {
+   "parent": "telescope_tube",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.64
+    ],
+    "rotation": [
+     90.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.068,
+     0.068,
+     0.068
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/eyepiece_moon.material.json",
+    "casts_shadows": false
+   }
+  },
   "lake": {
    "parent": "earth",
    "transform": {
@@ -6979,6 +7004,31 @@
    },
    "mesh": {
     "source": "meshes/telescope_tube.glb"
+   }
+  },
+  "base_telescope_eye": {
+   "parent": "base_telescope_tube",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.64
+    ],
+    "rotation": [
+     90,
+     0,
+     0
+    ],
+    "scale": [
+     0.068,
+     0.068,
+     0.068
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/eyepiece_earth.material.json",
+    "casts_shadows": false
    }
   }
  }

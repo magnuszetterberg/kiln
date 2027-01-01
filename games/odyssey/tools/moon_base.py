@@ -124,28 +124,29 @@ def make_base(w):
     x, y = TELESCOPE
     w.add("base_telescope", "moon", (x, 0, 0), [0, 90, 0], mesh={"source": "meshes/telescope_stand.glb"})
     w.add("base_telescope_tube", "base_telescope", (0, 1.62, 0), [math.degrees(math.atan2(*TO_EARTH[::-1])), 0, 0], mesh={"source": "meshes/telescope_tube.glb"})
+    w.add("base_telescope_eye", "base_telescope_tube", EYEPIECE, [90, 0, 0], [0.068] * 3, mesh={"source": "plane", "material": w.material("eyepiece_earth", (1, 1, 1), 1, base_color_texture="textures/earth_globe.jpg", shader="shaders/eyepiece.glsl"), "casts_shadows": False})
     make_aliens(w)
 
 
 TELESCOPE, TO_EARTH = (-35.75, 1.62), (0.9, 0.40)  # X and height where it turns, and how far west and up the Earth is
+
+EYEPIECE = (0, 0, 0.640)  # from there, along the tube. The glass has a radius of 34 mm
 
 
 def make_aliens(w):
     """Three of them outside of the window. They are only there while somebody looks at them from the Earth. scripts/aliens.lua moves them."""
     ground = -0.15
     all_ = {"aliens": {"transform": {}, "script": {"source": "scripts/aliens.lua"}},
-            "alien_probe": {"parent": "aliens", "transform": {"position": [-43.6, ground, 4.1], "rotation": [0, 70, 0]}, "mesh": {"source": "meshes/alien_probe.glb"}},
+            "alien_probe": {"parent": "aliens", "transform": {"position": [-44.6, ground, 4.0], "rotation": [0, 70, 0]}, "mesh": {"source": "meshes/alien_probe.glb"}},
             "alien_glow": {"parent": "alien_probe", "transform": {"position": [0, 1.80, 0]}, "light": {"type": "point", "color": [0.15, 0.85, 1.0], "intensity": 9, "range": 7, "shadows": False}}}
     part = lambda name, parent, at, mesh: all_.update({name: {"parent": parent, "transform": {"position": at}, "mesh": {"source": f"meshes/alien_{mesh}.glb"}}})
     for i in range(1, 4):
         me = f"alien_{i}"
         all_[me] = {"parent": "aliens", "transform": {"position": [-48.0, ground, 3.0 * i]}}
-        part(f"{me}_body", me, [0, 1.19, 0], "body")
-        part(f"{me}_head", f"{me}_body", [0, 0.78, 0], "head")
-        for side, name in ((-1, "left"), (1, "right")):
-            part(f"{me}_arm_{name}", f"{me}_body", [0.165 * side, 0.54, 0], "arm")
-            part(f"{me}_forearm_{name}", f"{me}_arm_{name}", [0, -0.42, 0], "forearm")
-            part(f"{me}_thigh_{name}", f"{me}_body", [0.062 * side, 0, 0], "thigh")
-            part(f"{me}_shin_{name}", f"{me}_thigh_{name}", [0, -0.58, 0], "shin")
-    part("alien_recorder", "alien_1_forearm_right", [-0.06, -0.50, -0.02], "recorder")
+        for name in ("pelvis", "chest", "head"):
+            part(f"{me}_{name}", me, [0, 1, 0], name)
+        for name in ("thigh", "shin", "foot", "arm", "forearm", "hand"):
+            for side in ("left", "right"):
+                part(f"{me}_{name}_{side}", me, [0, 1, 0], name)
+    part("alien_recorder", "alien_1", [0, 1.3, -0.4], "recorder")
     w.write("zones/aliens.prefab.json", {"entities": all_})

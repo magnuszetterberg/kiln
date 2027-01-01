@@ -182,3 +182,13 @@ Real to the last second. Now no place is made of simple shapes any more.
 * The film is still just below 8 minutes, because most chapters are a bit shorter now
 * At 1920x1080 on an RTX 4070 Laptop: 15 to 19 ms at the cabin, 8 to 11 ms at the moon and the Earth, and 21 ms for the last look at the woods. The walk along the stream is as before, 15 to 27 ms. Trees at night are what costs the most
 * Three new sounds: the knob of the telescope, the way through the lens, and a greeting. Nobody has listened to them yet
+
+## 13. Into the telescope without a cut, and dances worth filming, 2027-01-01
+
+![Nine pictures: the moon in the eyepiece while the night is still around it, the eyepiece fills the view, the moon in the telescope, three poses of a robot dance, a twerk that is filmed from a crouch, all three look back, and the gray glass as the eye leaves](progress/13_telescope.jpg)
+
+* The view no longer goes black on the way into a telescope. The eyepiece has a glass now, and the moon is already in it while the night is around it. It grows until it is as large as the view through the telescope, and there the real one takes over, at the same place, size, light, and blur. On the way out, everything melts to gray, and the eye moves back from that. The telescope at the end does the same with the Earth
+* New bodies: hips and chest are two parts, and there are hands and feet. A pose only says where hips, chest, hands, and feet are, and knees and elbows follow, so that feet stay on the ground
+* The robot snaps from one right angle to the next, first the head, then the chest, then the arms, and stands still in between. The twerk moves the hips by 17 cm, and the shoulders stay where they are. The one with the camera goes down into a crouch for it, and the third claps until it sees us
+* The stream is much quieter: the loudest part of the walk was 8 dB louder than the rest of it
+* As fast as before: 7 to 13 ms at 1920x1080 on the way in and through the telescope. One picture takes 35 ms when the woods come back, as before
