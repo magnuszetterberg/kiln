@@ -161,3 +161,23 @@ function test_it_closes_ten_seconds_after_the_end()
     step(2)
     expect(not shared.closes and shared.chapter == 1, "R does not stop it from closing")
 end
+
+function test_one_hears_something_everywhere_and_nothing_after_the_end()
+    step(1)
+    local function loudest(t)
+        at(t)
+        step(60)
+        local most = 0
+        for _, name in ipairs({"meadow", "ship_cabin", "ship_engine", "ship_lift", "ship_air", "space_music", "base_air"}) do
+            most = math.max(most, world.find("sound_" .. name).audio_source.volume)
+        end
+        return most
+    end
+    for _, name in ipairs({"The ship", "Back over the forest", "Up into space", "The space station", "To the moon", "Down to the base", "The moon base"}) do
+        local from, to = chapter(name)
+        for _, u in ipairs({0.25, 0.5, 0.75}) do
+            expect(loudest(from + (to - from) * u) > 0.1, string.format("it is silent in %s at %.2f", name, u))
+        end
+    end
+    expect(loudest(shared.long) < 0.02, "a sound goes on after the end")
+end

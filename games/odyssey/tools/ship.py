@@ -47,3 +47,7 @@ def make_ship(w):
         w.add(f"ship_beam_{name}", "ship", (side * 0.62, 1.04, -4.95), [-12, 0, 0], light={"type": "spot", "color": [1, 0.95, 0.88], "intensity": 0, "range": 90, "inner_angle": 14, "outer_angle": 34, "radius": 0.08})
     # What the engines blow from the ground
     w.add("ship_dust", "ship", (0, 0.3, 0), particles={"look": "smoke", "emitting": False, "rate": 0, "life": 2.6, "speed": 7, "spread": 180, "radius": 2.6, "drag": 1.3, "gravity": -0.02, "size": 0.7, "end_size": 4.5, "color": [0.42, 0.34, 0.24], "end_color": [0.42, 0.36, 0.28], "opacity": 0.30})
+
+    # What is heard from the garden to the end. scripts/film.lua says when
+    for name in ("meadow", "ship_cabin", "ship_engine", "ship_lift", "ship_air", "space_music", "base_air"):
+        w.add(f"sound_{name}", None, audio_source={"clip": f"sounds/{name}.ogg", "loop": True, "volume": 0})

@@ -151,3 +151,12 @@ Real to the last second. Now no place is made of simple shapes any more.
 * The screens of the ship no longer mirror lamps, which hid their pictures in the hangar
 * 7 to 14.5 ms for a frame at 1920x1080 on an RTX 4070 Laptop. Single frames took up to 19 ms while the ship landed
 * Still without sounds
+
+## 10. Sounds from the garden to the end, 2027-01-01
+
+* The meadow has wind, birds, and steps in the grass. The ramp and the ship sound like metal, and the base like a large hall
+* The ship: switches and fans, the jets that lift it, the engines, and the air outside, which gets quieter with every kilometer until there is none
+* A radio with the two tones of the flights to the moon, a hum in the force field, and the legs as they take the weight
+* Quiet music in space. It stops for the landing, and comes back at the window
+* All of it is made from numbers by `tools/make_ship_sounds.py`
+* Loudness was only measured: nothing is cut off, and the engines are the loudest part of the film. Nobody has listened to it yet

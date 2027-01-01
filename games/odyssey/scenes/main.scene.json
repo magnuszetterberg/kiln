@@ -4331,6 +4331,104 @@
     "opacity": 0.3
    }
   },
+  "sound_meadow": {
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "audio_source": {
+    "clip": "sounds/meadow.ogg",
+    "loop": true,
+    "volume": 0
+   }
+  },
+  "sound_ship_cabin": {
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "audio_source": {
+    "clip": "sounds/ship_cabin.ogg",
+    "loop": true,
+    "volume": 0
+   }
+  },
+  "sound_ship_engine": {
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "audio_source": {
+    "clip": "sounds/ship_engine.ogg",
+    "loop": true,
+    "volume": 0
+   }
+  },
+  "sound_ship_lift": {
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "audio_source": {
+    "clip": "sounds/ship_lift.ogg",
+    "loop": true,
+    "volume": 0
+   }
+  },
+  "sound_ship_air": {
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "audio_source": {
+    "clip": "sounds/ship_air.ogg",
+    "loop": true,
+    "volume": 0
+   }
+  },
+  "sound_space_music": {
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "audio_source": {
+    "clip": "sounds/space_music.ogg",
+    "loop": true,
+    "volume": 0
+   }
+  },
+  "sound_base_air": {
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "audio_source": {
+    "clip": "sounds/base_air.ogg",
+    "loop": true,
+    "volume": 0
+   }
+  },
   "station": {
    "parent": "earth",
    "transform": {

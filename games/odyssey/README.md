@@ -2,7 +2,7 @@
 
 One shot of eight minutes, without a cut: a walk along a stream at night, a drive into the sunrise, a dive through a lake, an abandoned house, and a flight past the space station into a base on the moon. It shows what Kiln can do in one single world.
 
-**This is in the making.** Every place is there. The sounds from the ship to the end are still missing. [PROGRESS.md](PROGRESS.md) shows how far it is, and [PROMPT.md](PROMPT.md) has the words that it is built from.
+Every place and every sound is there. [PROGRESS.md](PROGRESS.md) shows how it was made, step by step, and [PROMPT.md](PROMPT.md) has the words that it is built from.
 
 ```
 kiln run
@@ -22,7 +22,7 @@ F4 lets you fly around while the film goes on. Ten seconds after the end, the pr
 
 ## Chapters
 
-| | Chapter | Seconds | What happens | The real parts could come from |
+| | Chapter | Seconds | What happens | State |
 |---|---|---|---|---|
 | 1 | The woods | 52 | Night. Down along a stream with a flashlight, past a campfire, and to the road | Done, from `games/forest` |
 | 2 | Into the car | 12 | A car waits at the road | Done. Wheels and sounds from `games/rally` |
@@ -32,13 +32,13 @@ F4 lets you fly around while the film goes on. Ten seconds after the end, the pr
 | 6 | Under water | 40 | Shoals of perch and roach, a pike, and trees that sank long ago | Done. Fish move as in `games/reef` |
 | 7 | To the house | 28 | Out on the other side, through an old garden, and up to the front door | Done |
 | 8 | The house | 56 | Hall, living room, dining room, kitchen, and the room upstairs where the roof failed. A door falls shut, a chair moves, and somebody stands in the corridor. A ship stands behind the house | Done, from `games/house` |
-| 9 | The ship | 20 | Out of the back door, and in | Done, without sounds |
-| 10 | Back over the forest | 38 | Over the house and the lake, and back along the road to the woods of the start | Done, without sounds |
-| 11 | Up into space | 20 | Through the clouds, until the Earth bends | Done, without sounds |
-| 12 | The space station | 32 | Slowly past it | Done, without sounds |
-| 13 | To the moon | 10 | | Done, without sounds |
-| 14 | Down to the base | 30 | Over the craters, through a force field, and into the hangar | Done, without sounds |
-| 15 | The moon base | 36 | Out of the ship, along a passage, and to a window with a view of the Earth | Done, without sounds |
+| 9 | The ship | 20 | Out of the back door, and in | Done |
+| 10 | Back over the forest | 38 | Over the house and the lake, and back along the road to the woods of the start | Done |
+| 11 | Up into space | 20 | Through the clouds, until the Earth bends | Done |
+| 12 | The space station | 32 | Slowly past it | Done |
+| 13 | To the moon | 10 | | Done |
+| 14 | Down to the base | 30 | Over the craters, through a force field, and into the hangar | Done |
+| 15 | The moon base | 36 | Out of the ship, along a passage, and to a window with a view of the Earth | Done |
 
 ## Change it
 
@@ -48,6 +48,7 @@ F4 lets you fly around while the film goes on. Ten seconds after the end, the pr
 * **The lake:** the color of the water and how far one sees through it are in `make_lake` in `tools/make_world.py`. Shoals, sunken trees, and the second at which the pike crosses the way are at the top of `tools/lake.py`. `tools/make_lake_meshes.py <sculta>` makes the fish, the plants, the jetty, and the boat, and `tools/make_lake_sounds.py` the sounds
 * **The house:** `scripts/haunt.lua` is what happens in it. The moments are marked along the way of the camera, in `make_way` in `tools/make_world.py`. `GLOOM` in `scripts/film.lua` is how well one sees in the dark rooms. `tools/make_house_sounds.py` makes the sounds, and `tools/make_ghost.py <sculta>` the figure. A change to the images needs those of `games/house`, which are not in git: run its `tools/make_images.py` first
 * **The ship, space, and the base:** `tools/ship.py` puts the ship together, and `tools/moon_base.py` the base with its lamps and furniture. `tools/space_pictures.py <folder>` made the images of the Earth and the moon, the station, and the furniture from downloaded files. Nobody has to run it again
+* **The sounds from the garden to the end:** the tables `HEARD` and `ONCE` in `scripts/film.lua` say when and how loud. `tools/make_ship_sounds.py` makes them
 * **The shadows of trees:** `shaders/tree_shade.glsl` by day, and the meshes before sunrise. `SUNRISE` in `scripts/film.lua` changes from one to the other
 * **To check that nobody sees trees change:** `python3 tools/switches.py <kiln>`. The camera stands still, and only the distances of the switches move
 * **What is only there for a while:** the table `ZONES` in `scripts/film.lua`

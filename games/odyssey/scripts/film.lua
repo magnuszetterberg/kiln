@@ -50,6 +50,19 @@ LIFT_UP = {{9, 0.93, 0}, {9, 1, 0.35}, {10, 0.03, 1}, {10, 0.3, 0.8}, {10, 0.45,
 -- How bright it is in the cabin: dark in the air and in space, so that one sees what is outside
 CABIN = {{9, 0.88, 1}, {9, 1, 0.12}, {11, 0.3, 0.12}, {11, 0.8, 0.05}, {14, 0.9, 0.05}, {15, 0.05, 1}}
 
+-- What is heard all the time, and how loud, by chapter and share of it. move_sounds adds the engines and the air outside
+HEARD = {
+    meadow = {{7, 0.12, 0}, {7, 0.35, 0.5}, {7, 0.97, 0.5}, {8, 0.03, 0}, {8, 0.97, 0}, {9, 0.03, 0.5}, {9, 0.60, 0.5}, {9, 0.70, 0.22}, {9, 0.88, 0.22}, {9, 1, 0}},
+    ship_cabin = {{9, 0.58, 0}, {9, 0.70, 0.35}, {15, 0.06, 0.35}, {15, 0.16, 0}},
+    space_music = {{11, 0.2, 0}, {11, 0.9, 0.35}, {12, 0.15, 0.6}, {13, 0.9, 0.6}, {14, 0.4, 0.30}, {14, 0.75, 0}, {15, 0.50, 0}, {15, 0.72, 0.6}, {15, 0.92, 0.6}, {15, 1, 0}},
+    base_air = {{14, 0.97, 0}, {15, 0.10, 0.45}, {15, 0.50, 0.45}, {15, 0.75, 0.15}, {15, 0.92, 0.10}, {15, 1, 0}},
+}
+-- What is heard once: chapter, share of it, sound, volume, and pitch. The ramp needs 2.4 seconds, as long as it moves
+ONCE = {
+    {9, 0.84, "ship_start", 0.6}, {9, 0.88, "ship_ramp", 0.6}, {10, 0.10, "ship_ramp", 0.16, 0.7}, {12, 0.30, "space_radio", 0.5}, {12, 0.78, "space_radio", 0.4, 0.97},
+    {14, 0.28, "space_radio", 0.5}, {14, 0.62, "ship_ramp", 0.16, 0.8}, {14, 0.965, "ship_land", 0.8}, {15, 0.003, "ship_ramp", 0.6},
+}
+
 -- When the sun rises. Until then, trees have the shadows of their meshes, because lamps need them, and after it only those of
 -- tools/drive.py for the sun. Kiln takes things that a shader moves for things that always move, and draws all shadows again in
 -- each frame for them. In the woods at night, that took 25 ms
@@ -539,7 +552,9 @@ local function run_ship(t, c, u, height, pitch, yaw, open)
     -- The ship goes through what keeps the air in the hangar
     local field = world.find("base_field")
     if field then
-        if frame == "moon" and a.z > 21 and b.z <= 21 then crossed = time.seconds end
+        local through = frame == "moon" and a.z > 21 and b.z <= 21
+        if through and not (crossed and time.seconds - crossed < 1) and not paused then audio.play_once("sounds/base_field.ogg", {volume = 0.6}) end
+        if through then crossed = time.seconds end
         field.mesh.parameters = {hit = crossed and clamp((time.seconds - crossed) / 2.2, 0, 1) or 0}
     end
     -- Dust on the ground, as long as the engines reach it
@@ -596,6 +611,43 @@ local function dive(c, x, z, height, pace, dt)
     if near then was_below = below else was_below = nil end
 end
 
+-- From the garden to the end. The sounds of the woods, the car, the lake, and the house are where those move
+local function move_sounds(t, dt, c, u, height, pace)
+    local loud, pitch = {}, {}
+    for name, list in pairs(HEARD) do loud[name] = between(list, c, u) end
+    local push, lift = between(PUSH, c, u), between(LIFT_UP, c, u)
+    loud.ship_engine, pitch.ship_engine = 0.6 * push ^ 0.7, 0.75 + 0.35 * push
+    loud.ship_lift, pitch.ship_lift = 0.55 * lift, 0.55 + 0.45 * lift
+    -- Air gets thinner by the same share with every kilometer, and with it what it does to the ship
+    local flying = c > number["The ship"] and frame ~= "moon"
+    local wind = flying and clamp(pace / 140, 0, 1) * math.exp(-math.max(height, 0) / 9000) or 0
+    loud.ship_air, pitch.ship_air = 0.6 * wind, 0.8 + 0.3 * wind
+    for name, volume in pairs(loud) do
+        local one = world.find("sound_" .. name).audio_source
+        volume = paused and 0 or volume
+        -- Softly also when the film jumps
+        one.volume, one.pitch = one.volume + clamp(volume - one.volume, -0.04, 0.04), pitch[name] or 1
+    end
+    if leap or dt <= 0 then return end
+    for _, one in ipairs(ONCE) do
+        local at = begin[one[1]] + one[2] * SECONDS[one[1]][2]
+        if t - dt < at and at <= t then audio.play_once("sounds/" .. one[3] .. ".ogg", {volume = one[4], pitch = one[5] or 1}) end
+    end
+    -- Steps in the garden, on the ramp and the floor of the ship, and in the base
+    local name, ground, strong = SECONDS[c][1], nil, 0.5
+    if name == "To the house" and u > 0.31 and u < 0.94 or name == "The ship" and u > 0.06 and u < 0.56 then ground = "grass"
+    elseif name == "The ship" and u < 0.86 or name == "The moon base" and u > 0.02 and u < 0.19 then ground = "ship"
+    elseif name == "The moon base" and u < 0.78 then
+        -- The echo of the hall is in them, and there is less of it on the carpet of the last room
+        ground, strong = "base", u < 0.57 and 0.5 or 0.25
+    end
+    local step = math.floor((walked or 0) * 4.2 / (2 * math.pi) * 2 + 0.25)
+    if ground and pace > 0.4 and step ~= last_foot then
+        audio.play_once("sounds/" .. ground .. "_step_" .. (step * 3 % 4 + 1) .. ".ogg", {volume = strong, pitch = 0.94 + 0.03 * (step * 3 % 5)})
+    end
+    last_foot = step
+end
+
 function show(t, dt)
     local c, u = chapter_at(t)
     stream(t)
@@ -628,6 +680,7 @@ function show(t, dt)
     local open = move_ship(c, u, x, y, z, yaw, pitch)
     run_ship(t, c, u, height, pitch, yaw, open)
     dive(c, x, z, height, pace, dt)
+    move_sounds(t, dt, c, u, height, pace)
     local sky = world.find("sky")
     if sky then
         sky.atmosphere.time = between(HOURS, c, u)
