@@ -44,6 +44,7 @@ macOS is a secondary target. Results from macOS 26.6 on an Apple M1, with Apple 
 | Gamepads in the window | builds, but not tried with a real gamepad | unverified on Windows |
 | Depth of field, motion blur, film looks, light shafts, mirrors, cuts, and pictures with bars | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
 | Extensions: components, functions, events, steps, threads, poses, animations, surfaces, sounds, bodies, joints, and walking of native libraries | passes (GCC 13, Clang 18), also with an extension in Rust | unverified |
+| The extension `net`: requests over HTTPS | passes (GCC 13; no warnings from Clang 18), and real servers with good and bad certificates were tried. Unverified on macOS | passes (MSVC 14.44), and the same servers were tried |
 | Slow motion | passes (GCC 13, Clang 18) | passes (MSVC 14.44) |
 | `kiln run --film` | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
 | `scripts/package`: the archive for people who make games | passes on a bare Ubuntu 24.04 (GCC 13; llvmpipe) | passes (MSVC 14.44; Arc 140V) |

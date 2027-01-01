@@ -310,6 +310,7 @@ add_executable(kiln_tests
     tests/cli_test.cpp
     tests/custom_shader_test.cpp
     tests/debug_overlay_test.cpp
+    tests/extension_net_test.cpp
     tests/extension_physics_test.cpp
     tests/fluids_test.cpp
     tests/extension_test.cpp
@@ -356,12 +357,28 @@ foreach(name meter echo sway parrot dangle)
     add_dependencies(kiln_tests extension_${name})
 endforeach()
 
+# An extension for games. It is built as its README says, and with the same warnings as Kiln.
+add_library(extension_net MODULE extensions/net/net.cpp
+    $<IF:$<BOOL:${WIN32}>,extensions/net/fetch_windows.cpp,extensions/net/fetch_curl.cpp>)
+set_target_properties(extension_net PROPERTIES PREFIX "" OUTPUT_NAME net
+    CXX_VISIBILITY_PRESET hidden LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/extensions)
+target_include_directories(extension_net PRIVATE include)
+target_link_libraries(extension_net PRIVATE kiln_warnings ${CMAKE_DL_LIBS})
+if(WIN32)
+    target_compile_definitions(extension_net PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+    target_link_libraries(extension_net PRIVATE winhttp)
+    # For the server of its test.
+    target_compile_definitions(kiln_tests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+    target_link_libraries(kiln_tests PRIVATE ws2_32)
+endif()
+add_dependencies(kiln_tests extension_net)
+
 target_compile_definitions(kiln_tests PRIVATE
     KILN_TEST_EXTENSIONS="${CMAKE_CURRENT_BINARY_DIR}/extensions"
     KILN_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data"
     KILN_TEST_GAMES="${CMAKE_CURRENT_SOURCE_DIR}/games")
 # One ctest entry per file, so they run in parallel.
-foreach(name animation assets audio benchmark blender cli debug_overlay extension extension_physics fluids gpu_device light_grid mesh_store mouse_path ros scene session showcase simulation texture_store ui)
+foreach(name animation assets audio benchmark blender cli debug_overlay extension extension_net extension_physics fluids gpu_device light_grid mesh_store mouse_path ros scene session showcase simulation texture_store ui)
     add_test(NAME ${name} COMMAND kiln_tests --source-file=*${name}_test.cpp)
     set_tests_properties(${name} PROPERTIES TIMEOUT 120 FAIL_REGULAR_EXPRESSION "test cases: +0 ")
 endforeach()

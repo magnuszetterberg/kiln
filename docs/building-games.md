@@ -820,6 +820,8 @@ Native libraries can add components, script functions, and events to a game, for
 
 In the project folder, `kiln schema` then also shows what the extension has. Extensions are programs that can do anything on your computer, and they already run when a project is loaded, so only use those you trust. [extensions.md](extensions.md) says more, also how to write one.
 
+For high scores on a server, and everything else that needs HTTPS, there is [extensions/net](../extensions/net).
+
 ## Give the game to players
 
 `kiln export ../mygame-linux` makes a folder with a program named after the game, and only the files that it needs. Players start the program. They need nothing else but a graphics driver with Vulkan 1.3.

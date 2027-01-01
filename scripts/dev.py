@@ -157,7 +157,7 @@ def performance(update):
 
 
 def sources():
-    return [str(p.relative_to(ROOT)) for d in ("include", "src", "tests")
+    return [str(p.relative_to(ROOT)) for d in ("extensions", "include", "src", "tests")
             for p in sorted((ROOT / d).rglob("*")) if p.suffix in (".h", ".c", ".cpp")]
 
 
@@ -378,7 +378,7 @@ def package_for(system):
     for file in ("README.md", "AGENTS.md", "CLAUDE.md"):
         (target / file).write_bytes(package_text(file, system, version).encode())
     paths = ["docs/building-games.md", "docs/reference.md", "docs/extensions.md", "include",
-             "tests/extensions", ".claude/skills/build-kiln-game",
+             "extensions", "tests/extensions", ".claude/skills/build-kiln-game",
              *(f"games/{game}" for game in PACKAGED_GAMES)]
     # Only what is in Git, so that nothing private slips in.
     listed = subprocess.run(["git", "ls-files", "-z", *paths], cwd=ROOT, capture_output=True, check=True)
