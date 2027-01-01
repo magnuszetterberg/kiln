@@ -155,6 +155,15 @@ std::vector<ComponentType> make_component_types() {
                    {.min = 0.0f})
             .field(&Mesh::max_distance, "max_distance",
                    "Hides it farther from the camera than this. 0 always shows it", {.min = 0.0f})
+            .field(&Mesh::dissolve, "dissolve",
+                   "With copies: around min_distance and max_distance, each one comes and goes "
+                   "pixel by pixel. This is how far it takes, as a share of that distance: 0.3 is "
+                   "15% to both sides. With the same number on the mesh that takes over, nobody "
+                   "sees the change. Not for materials that are see-through",
+                   {.min = 0.0f, .max = 1.0f})
+            .field(&Mesh::only_shadow, "only_shadow",
+                   "Shows nothing but its shadow. So one simple mesh can cast the shadow for "
+                   "several that take turns, and it stays the same")
             .field(&Mesh::parameters, "parameters",
                    "Numbers for the shader of the material, instead of those in its file")
             .field(&Mesh::decals, "decals", "Whether decals can be on it")

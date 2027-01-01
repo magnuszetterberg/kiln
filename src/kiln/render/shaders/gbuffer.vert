@@ -19,6 +19,20 @@ layout(location = 5) out vec3 out_previous;     // place in the last frame, befo
 layout(location = 6) out vec3 out_local;
 layout(location = 7) flat out vec3 out_middle;
 #endif
+layout(location = 8) flat out vec2 out_shown;  // pixels whose noise is from x to y are drawn
+
+// Where one mesh takes over from another, both are drawn, and each pixel has one of them. They
+// calculate the same number, so that no pixel has both or none.
+vec2 shown_part(uvec2 entry, vec3 place) {
+    if (entry.y == 0) return vec2(0.0, 2.0);
+    const CopyField field = copy_fields[(entry.y & 0xFFFF) - 1];
+    const float margin = field.least_eye.w;
+    if (margin <= 0.0) return vec2(0.0, 2.0);
+    const vec2 limits = max(vec2(field.most, field.least), 1e-6);
+    const vec2 passed = distance(place, frame.camera_position.xyz) / limits - 1.0;
+    const vec2 share = clamp(0.5 + 0.5 * passed / margin, 0.0, 1.0);
+    return vec2(share.x, share.y >= 1.0 ? 2.0 : share.y);
+}
 
 void main() {
     const uvec2 entry = visible[gl_InstanceIndex];
@@ -56,6 +70,7 @@ void main() {
     out_local = vertex.position_u.xyz;
     out_middle = instance.world[3].xyz;
 #endif
+    out_shown = shown_part(entry, instance.world[3].xyz);
     out_normal = normal;
     gl_Position = frame.view_projection * vec4(position, 1.0);
     out_previous = (frame.previous_view_projection * vec4(before, 1.0)).xyw;

@@ -3163,6 +3163,96 @@ TEST_CASE_FIXTURE(Fixture, "the GPU chooses the same copies as the CPU, also for
     CHECK(triangles[1] < triangles[0]);
 }
 
+TEST_CASE_FIXTURE(Fixture,
+                  "copies dissolve from one mesh into another, and no pixel has both or none") {
+    scene.environment = glm::vec3(1.0f);
+    scene.occlusion_radius = 0.0f;
+    // A wall of cubes, red when they are near and green when they are far.
+    std::vector<kiln::Copy> places;
+    for (int i = 0; i < 400; ++i) places.push_back({glm::vec3(i % 20 - 10, i / 20 - 10, 0)});
+    const auto tiles = std::make_shared<const kiln::CopyTiles>(places);
+    scene.materials.resize(3);
+    scene.materials[1].base_color = glm::vec3(1, 0, 0);
+    scene.materials[2].base_color = glm::vec3(0, 1, 0);
+    for (const uint32_t material : {1u, 2u}) {
+        kiln::RenderScene::CopiedMesh copies;
+        copies.places = tiles;
+        copies.mesh = kCube;
+        copies.material = material;
+        (material == 1 ? copies.max_distance : copies.min_distance) = 10.0f;
+        copies.dissolve = 0.4f;
+        scene.copies.push_back(copies);
+    }
+    // Chosen by the CPU, and by the GPU. Leaves have a shader of their own.
+    for (const auto& [from, finish] :
+         {std::pair(UINT32_MAX, kiln::Finish::kPlain), std::pair(0u, kiln::Finish::kPlain),
+          std::pair(0u, kiln::Finish::kLeaf)}) {
+        CAPTURE(from);
+        for (kiln::TexturedMaterial& material : scene.materials) material.finish = finish;
+        recreate({.antialiasing = false, .hidden_culling_from = from});
+        float before = -0.01f;
+        for (const float away : {7.0f, 9.0f, 10.0f, 11.0f, 14.0f}) {
+            CAPTURE(away);
+            scene.camera = {.fov = 10.0f};
+            scene.camera_world = glm::translate(glm::mat4(1.0f), {0, 0, away + 0.01f});
+            renderer->render(scene);
+            renderer->render(scene);
+            const kiln::FloatImage image =
+                kiln::to_float(renderer->capture("albedo").value()).value();
+            float green = 0.0f;
+            bool is_right = true;
+            for (uint32_t y = 0; y < kSize; ++y) {
+                for (uint32_t x = 0; x < kSize; ++x) {
+                    const glm::vec3 color = color_at(image, x, y);
+                    is_right = is_right && std::abs(color.r + color.g - 1.0f) < 0.01f &&
+                               color.r * color.g < 0.01f;
+                    green += color.g / static_cast<float>(kSize * kSize);
+                }
+            }
+            CHECK(is_right);
+            // More and more of the other one, as far as the camera has come through the 4 meters.
+            CHECK(green == doctest::Approx(glm::clamp((away - 8.0f) / 4.0f, 0.0f, 1.0f))
+                               .epsilon(0.05)
+                               .scale(1.0));
+            CHECK(green > before);
+            before = green;
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "of some meshes, only the shadow is seen") {
+    scene.environment = glm::vec3(0.1f);
+    scene.lights.push_back({kiln::Light(), glm::vec3(0), glm::vec3(0, -1, 0)});
+    scene.camera_world = glm::rotate(glm::translate(glm::mat4(1.0f), {0, 9, 0}),
+                                     -glm::half_pi<float>(), glm::vec3(1, 0, 0));
+    const glm::mat4 floor =
+        glm::scale(glm::translate(glm::mat4(1.0f), {0, -1, 0}), glm::vec3(50, 0.1f, 50));
+    const auto picture = [&](bool is_copy, bool only_shadow) {
+        scene.instances = {{floor, kCube, 0}};
+        scene.copies.clear();
+        if (is_copy) {
+            kiln::RenderScene::CopiedMesh copies;
+            copies.places =
+                std::make_shared<const kiln::CopyTiles>(std::vector<kiln::Copy>{{glm::vec3(0)}});
+            copies.mesh = kCube;
+            copies.only_shadow = only_shadow;
+            scene.copies = {copies};
+        } else {
+            scene.instances.push_back({glm::mat4(1.0f), kCube, 0});
+            scene.instances.back().only_shadow = only_shadow;
+        }
+        return std::pair(color_at(still("hdr"), kCenter, kCenter).g,
+                         color_at(still("depth"), kCenter, kCenter).r);
+    };
+    for (const bool is_copy : {false, true}) {
+        CAPTURE(is_copy);
+        const auto [lit, near] = picture(is_copy, false);
+        const auto [dark, far] = picture(is_copy, true);
+        CHECK(near != doctest::Approx(far).epsilon(0.01));
+        CHECK(dark < 0.5f * lit);
+    }
+}
+
 TEST_CASE("the shadow maps of a lamp stay the same while the camera walks a few steps") {
     kiln::ShadowView view;
     view.view_projection = glm::perspectiveRH_ZO(1.5f, 1.0f, 17.0f, 0.02f);

@@ -169,8 +169,9 @@ void CopyStore::add_distances(const Known& known, const CullView& view, Place& p
 }
 
 bool CopyStore::in_range(const Known& known, const Place& place, float more) const {
-    return place.farthest_to_least * more >= known.field.least &&
-           (known.field.most <= 0.0f || place.nearest < known.field.most * more);
+    const float margin = known.field.margin;
+    return place.farthest_to_least * more >= known.field.least * (1.0f - margin) &&
+           (known.field.most <= 0.0f || place.nearest < known.field.most * (1.0f + margin) * more);
 }
 
 // Pages in the order in which they matter: coarse layers first, and then what is near.
@@ -214,7 +215,8 @@ bool CopyStore::start_frame(nvrhi::ICommandList* commands, std::vector<Field> fi
             a.material != b.material || a.decals != b.decals || a.see_through != b.see_through ||
             // Where the triangles are makes no difference.
             !std::ranges::equal(a.levels, b.levels, {}, &MeshLevel::error, &MeshLevel::error) ||
-            a.reach != b.reach || a.least != b.least || a.most != b.most || a.fades != b.fades;
+            a.reach != b.reach || a.least != b.least || a.most != b.most || a.fades != b.fades ||
+            a.margin != b.margin;
     }
     if (changed) {
         ++version_;
@@ -318,7 +320,7 @@ bool CopyStore::start_frame(nvrhi::ICommandList* commands, std::vector<Field> fi
         gpu.reach = field.reach;
         gpu.scale = known.scale;
         gpu.allowed_error = known.allowed_error;
-        gpu.least_eye = glm::vec4(known.least_eye, 0.0f);
+        gpu.least_eye = glm::vec4(known.least_eye, field.margin);
         gpu.most_eye = glm::vec4(known.most_eye, 0.0f);
     }
     if (field_buffer_->getDesc().byteSize < data.size() * sizeof(GpuField)) {
@@ -483,8 +485,9 @@ bool CopyStore::bounds(size_t field, Bounds& bounds, float& nearest) const {
         const auto enter = [&](const CopyTiles::Node& node, int&) {
             const Place place = place_of(known, node);
             if (!in_range(known, place, 1.0f)) return false;
-            const bool all_in_range = place.nearest >= field_of.least &&
-                                      (field_of.most <= 0.0f || place.farthest < field_of.most);
+            const bool all_in_range = place.nearest >= field_of.least * (1.0f - field_of.margin) &&
+                                      (field_of.most <= 0.0f ||
+                                       place.farthest < field_of.most * (1.0f + field_of.margin));
             // Then only what is nearer than everything so far is still of interest.
             return !all_in_range || add(node, place) < nearest;
         };
@@ -568,8 +571,9 @@ CopyStore::Part CopyStore::part_of(size_t field, const CopyTiles::Layer& layer, 
     part.finest = static_cast<uint8_t>(level_for(known.field.levels, least * 0.999f));
     part.coarsest = static_cast<uint8_t>(level_for(known.field.levels, most * 1.001f));
     part.varies =
-        place.nearest_to_least < known.field.least ||
-        (known.field.most > 0.0f && place.farthest >= known.field.most - known.field.fades);
+        place.nearest_to_least < known.field.least * (1.0f + known.field.margin) ||
+        (known.field.most > 0.0f &&
+         place.farthest >= known.field.most * (1.0f - known.field.margin) - known.field.fades);
     const bool slides =
         known.field.slides && level_for(known.field.levels, most / kSlideStart) > part.finest;
     part.varies_with_eye = part.finest != part.coarsest || largest_growth > 1.0f || slides;
@@ -685,8 +689,9 @@ bool CopyStore::look_at(const Part& part, uint32_t number, const Distance* dista
         return glm::distance(place, view.is_shadow ? limit_eye : eye_.place);
     };
     const float away = away_from(known.most_eye);
-    if (away_from(known.least_eye) < field.least) return false;
-    if (field.most > 0.0f && away >= field.most) return false;
+    const float margin = distance == nullptr && !view.is_shadow ? field.margin : 0.0f;
+    if (away_from(known.least_eye) < field.least * (1.0f - margin)) return false;
+    if (field.most > 0.0f && away >= field.most * (1.0f + margin)) return false;
     const float limit =
         Thinning::limit(glm::distance(place, view.eye), distance == nullptr ? known.full : 0.0f);
     float fade =

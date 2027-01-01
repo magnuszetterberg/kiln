@@ -304,6 +304,7 @@ More about meshes:
 
 * Only what the camera or a light can see is drawn, so a large landscape is faster as several meshes than as one
 * `visible` hides a mesh from a script, for example a weapon that nobody holds. `max_distance` hides one that is far away, and `min_distance` one that is close. With both, a simple mesh can replace a detailed one
+* So that nobody sees trees change in the distance, do three things. Give both meshes the same `dissolve`, such as 0.3: around the distance, each pixel shows one or the other, and antialiasing blends them. Turn `casts_shadows` off for both, and add the simple mesh once more with `only_shadow`, so that one shadow stays the same for both. And make both equally bright: a mesh with fewer leaves is often lighter or darker. Compare them from the distance where they change, with `kiln capture --target hdr`. `benchmarks/tree_road` does all of this, also with pictures of trees instead of meshes
 
 ## Water that flows
 

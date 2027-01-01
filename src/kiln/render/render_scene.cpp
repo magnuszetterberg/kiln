@@ -285,13 +285,14 @@ RenderScene extract_side(const World& world, AssetCache& assets, PictureSide sid
             instance.entity = entity;
             instance.mirror = mirror;
             instance.decals = mesh.decals;
+            instance.only_shadow = mesh.only_shadow;
             if (copies == nullptr) {
                 scene.instances.push_back(std::move(instance));
                 return;
             }
             scene.copies.push_back({matrix, copies, instance.mesh, instance.material,
                                     mesh.casts_shadows, mesh.min_distance, mesh.max_distance,
-                                    entity, mesh.decals, mirror});
+                                    entity, mesh.decals, mirror, mesh.dissolve, mesh.only_shadow});
         };
         // Bits 0 to 15 count the parts of the mesh. Bit 63 keeps the first entity from being 0.
         uint64_t id = uint64_t{1} << 63 | uint64_t{entity.generation & 0x7FFF} << 48 |

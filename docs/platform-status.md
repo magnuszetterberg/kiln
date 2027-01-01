@@ -90,13 +90,14 @@ macOS is a secondary target. Results from macOS 26.6 on an Apple M1, with Apple 
 | Finished meshes, and their cache on disk | passes (GCC 13, Clang 18; GTX 1080, llvmpipe) | unverified |
 | Only the needed levels of detail in graphics memory | passes (GCC 13, Clang 18; GTX 1080, llvmpipe) | unverified |
 | Levels of detail for grass, landscapes that are drawn from their heights, and copies that stay on the GPU | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
+| Meshes that `dissolve` into each other, and `only_shadow` | passes (GCC 13, Clang 18; RTX 4070 Laptop, llvmpipe) | unverified |
 | `grass`, and light that shines through leaves | passes (GTX 1080, UHD 770) | unverified |
 | Clear coat, skin, cloth, and brushed metal | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
 | Air in front of distant land, and clouds and sky from space | passes (GTX 1080) | unverified |
 | Millions of copies in tiles, `ground_cover`, and choosing them on the GPU | passes (GTX 1080, RTX 4070 Laptop) | unverified |
 | Loading in the background, large images in pieces, and less detail when graphics memory runs out | passes (GCC 13, Clang 18; GTX 1080, llvmpipe) | unverified |
 | Statistics in the picture (`show_statistics`), and `kiln benchmark --timeline` | passes (GTX 1080) | unverified |
-| Calculated sky, time of day, and clouds | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
+| Calculated sky, time of day, and clouds | passes (GCC 13, Clang 18; GTX 1080, RTX 4070 Laptop, UHD 770, llvmpipe) | unverified on Windows |
 | Exposure that adapts | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
 | Swarms of particles on the GPU | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |
 | Water with waves, and things that float | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified on Windows |

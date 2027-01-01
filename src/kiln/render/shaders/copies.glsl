@@ -21,7 +21,8 @@ struct CopyField {
     float allowed_error;  // of simpler versions, for each meter of distance
     float fades;          // over so many meters before the end of most
     uint ground;          // where the landscape starts in the heights, plus 1, or 0
-    vec4 least_eye;  // where shadow maps measure these limits from
+    vec4 least_eye;  // where shadow maps measure these limits from. w: how far outside of them, as a
+                     // share of each, the camera still sees some pixels
     vec4 most_eye;
 };
 layout(set = 0, binding = 40, std430) readonly buffer Copies { PackedCopy packed_copies[]; };
