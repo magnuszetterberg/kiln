@@ -341,10 +341,11 @@ local function change_frame(to)
     earth.transform.position = vec3(0, to == "moon" and -4e8 or -LIFT[to], 0)
     moon.transform.position = vec3(0, to == "moon" and 0 or -4e8, 0)
     ball.transform.position = vec3(0, to == "moon" and -shared.moon_radius - 1200 or shared.moon_away + shared.moon_radius - LIFT[to], 0)
-    sun.light.intensity = to == "moon" and 5 or 0
+    -- Seen from the Earth, it shows the side that everybody knows. While it is still small, it turns to where the base is
+    ball.transform.rotation = vec3(to == "moon" and 0 or 180, 0, 0)
     if to == "moon" then
         world.find("sky"):destroy()
-        world.spawn("stars", {environment = {image = "terrain/stars.hdr", intensity = 0.015, sun = false}})
+        world.spawn("stars", {environment = {image = "terrain/black.hdr", intensity = 0, sun = false}})
     elseif was == "moon" then
         world.find("stars"):destroy()
         world.spawn("sky", {transform = {}, atmosphere = {time = 11, clouds = 0.3, haze = 0.9, moonlight = 4, shadow_distance = 450, air_before_land = 1}})
@@ -367,7 +368,8 @@ function far_out(y)
             world.find("sky").transform.position = vec3(0, -LIFT.orbit - over, 0)
         else
             ball.transform.position = vec3(0, -shared.moon_radius - 1200 - over, 0)
-            moon.transform.position = vec3(0, over > 0 and -4e8 or 0, 0)
+            -- The ground with craters comes along, as long as one could see them
+            moon.transform.position = vec3(0, over < 4e6 and -over or -4e8, 0)
         end
     end
     was_over = over > 0
@@ -491,7 +493,9 @@ local function move_ship(c, u, x, y, z, yaw, pitch)
         open = 0
         -- The ship turns to where the pilot looks, but slower. It starts and lands level
         local level = math.min(c == board + 1 and ease((u - 0.1) / 0.15) or 1, c == base - 1 and ease((0.93 - u) / 0.12) or 1)
-        if leap then ship_yaw, ship_pitch = yaw, pitch end
+        -- At the change from the Earth to the moon, up is suddenly down, and the ship must not notice
+        if leap or (frame == "moon") ~= ship_at_moon then ship_yaw, ship_pitch = yaw, pitch end
+        ship_at_moon = frame == "moon"
         local share = math.min(1, 0.03 * SPEEDS[speed])
         ship_yaw = ship_yaw + around(yaw - ship_yaw) * share
         ship_pitch = ship_pitch + (pitch - ship_pitch) * share
@@ -524,9 +528,11 @@ local function run_ship(t, c, u, height, pitch, yaw, open)
     local a, b = vec3(place(t - 0.1)), vec3(place(t + 0.1))
     local pace = (b - a):length() / 0.2
     local away = frame == "moon" and shared.moon_away - height or height
+    -- Halfway, down is where the moon is
+    local tilt = c == number["To the moon"] and pitch - 180 * ease((u - 0.4) / 0.55) or pitch
     for name, kind in pairs(SCREENS) do
         world.find("ship_" .. name).mesh.parameters = {
-            kind = kind, tilt = pitch, way = -yaw, height = math.max(0, kind == 4 and away or height) / 1000, speed = flying and pace / 1000 or 0,
+            kind = kind, tilt = tilt, way = -yaw, height = math.max(0, kind == 4 and away or height) / 1000, speed = flying and pace / 1000 or 0,
             east = a.x / 1000, south = a.z / 1000, push = push, lift = lift, bright = (kind == 5 and 1.6 or 1.1) * light, open = open,
         }
     end
@@ -603,6 +609,15 @@ function show(t, dt)
     entity.transform.position, entity.transform.rotation = vec3(x, y, z), vec3(pitch, yaw, 0)
     entity.camera.fov = name == "The moon base" and 62 - 46 * ease((u - 0.62) / 0.36) or name == "The drive" and 62 + 10 * ease(u / 0.5) * ease((1 - u) / 0.15) or 62
 
+    local stars = world.find("star_ball")
+    -- On the way to the moon, these stars take over from those of the sky, and its sun goes out of sight, because the sky of the
+    -- Earth ends with this chapter. The sun at the moon comes from the right, and the ball has its light already
+    local leaving = name == "To the moon" and u or frame == "moon" and 1 or 0
+    stars.mesh.visible, stars.transform.position = leaving > 0.25, vec3(x, y, z)
+    stars.mesh.parameters = {bright = ease((leaving - 0.25) / 0.25), turned = frame == "moon" and 0 or 1}
+    local near = frame == "moon" and (name == "The moon base" and 1 or ease(u * SECONDS[c][2] / 1.5)) or 0
+    sun.light.intensity = 11 * near
+    ball.mesh.parameters = {globe = 1, lit = near < 1 and 1 or 0, latitude = frame == "moon" and shared.moon_site[1] or 0, longitude = frame == "moon" and shared.moon_site[2] or 0}
     move_car(c, u, dt)
     local open = move_ship(c, u, x, y, z, yaw, pitch)
     run_ship(t, c, u, height, pitch, yaw, open)
@@ -611,6 +626,12 @@ function show(t, dt)
     if sky then
         sky.atmosphere.time = between(HOURS, c, u)
         sky.atmosphere.shadow_distance = between(SHADOWS, c, u)
+        -- From space, all the air of the Earth is in front of the land, which would hide it behind a blue veil
+        local out = ease((height - 8000) / 90000)
+        sky.atmosphere.haze, sky.atmosphere.air_before_land = 0.9 - 0.75 * out, 1 - 0.62 * out
+        local left = name == "To the moon" and u or 0
+        sky.atmosphere.stars, sky.atmosphere.moonlight = (1 + 5 * out) * (1 - ease((left - 0.25) / 0.25)), 4 * (1 - out)
+        sky.atmosphere.sunlight = 1 - ease((left - 0.5) / 0.45)
     end
     local now = between(HOURS, c, u) > SUNRISE
     if now ~= day then
@@ -624,7 +645,7 @@ function show(t, dt)
     spill.light.shadows = name == "The house"
     world.find("fog").fog.density = between(MIST, c, u)
     -- Most of the picture is black in space, which would make the rest too bright. So would the dark inside of the car by day
-    entity.auto_exposure.max = frame == "ground" and 4 - 3.9 * ease((shared.hour or 0) / 2.5 - 1.8) or name == "The moon base" and 1 or -0.5
+    entity.auto_exposure.max = frame == "ground" and 4 - 3.9 * ease((shared.hour or 0) / 2.5 - 1.8) or name == "The moon base" and 1 or 0.15
     -- The rooms of the house are dark, but by day one can see in them
     if name == "The house" then entity.auto_exposure.max = 0.1 + GLOOM * ease(u / 0.06) * ease((1 - u) / 0.05) end
     -- It starts and ends in the dark

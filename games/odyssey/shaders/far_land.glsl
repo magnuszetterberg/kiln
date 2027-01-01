@@ -1,6 +1,5 @@
 // The land behind the last real tree, as far as one can see: forest from above, clearings, lakes, and bare rock up in the mountains
 uniform float trees = 0.0;     // the height in the mesh above which no trees grow
-uniform float picture_ = 0.0;  // 1 takes the color of the picture where that is sea
 
 void surface(inout Surface s, Place at) {
     vec3 p = at.local;
@@ -35,9 +34,11 @@ void surface(inout Surface s, Place at) {
     float lake = smoothstep(0.668, 0.674, shore) * (trees > 0.0 ? 1.0 - smoothstep(0.010, 0.035, steep) : 1.0);
     color = mix(color, vec3(0.010, 0.026, 0.032), lake);
     s.roughness = mix(s.roughness, 0.12, lake);
-    if (picture_ > 0.0) {
-        float sea = smoothstep(0.02, 0.05, s.base_color.b - s.base_color.r);
-        color = mix(color, s.base_color.rgb, sea);
-    }
+    // From high up, and far from the film, it is the real land of a satellite picture. The mountains are not in that
+    float real = max(smoothstep(24e3, 41e3, length(p.xz)), smoothstep(25.0, 110.0, pixel));
+    vec3 seen_ = s.base_color.rgb * 1.25;
+    real *= 1.0 - smoothstep(-60.0, 60.0, above) * step(1.0, trees) * (1.0 - smoothstep(36e3, 42e3, length(p.xz)));
+    color = mix(color, seen_, real);
+    s.roughness = mix(s.roughness, 0.95, real);
     s.base_color.rgb = color;
 }

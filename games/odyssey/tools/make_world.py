@@ -37,6 +37,7 @@ HOUSE = (884.0, LEVEL + 3.0, -46.0)  # its floor, and the corner at the front do
 PAD = (918.0, LEVEL + 2.4, -41.0)
 STATION_X, STATION_Y = -24000.0, 400000.0
 MOON_AWAY, MOON_RADIUS, EARTH_RADIUS = 384.4e6, 1737.4e3, 6371e3
+MOON_SITE = (12.0, 62.0)  # at the edge of the Sea of Crises, from where the Earth stands low in the west
 EYES = 1.62
 
 
@@ -174,8 +175,10 @@ def material(name, color, roughness=0.85, **more):
 def terrain(name, heights, wide, tall, color, look={}, **more):
     png(f"terrain/{name}.png", np.round(np.clip(heights / tall, 0, 1) * 65535))
     write(f"terrain/{name}.terrain.json", {"heights": f"terrain/{name}.png", "size": [wide, tall, wide]})
-    png(f"terrain/{name}_color.png", srgb(color))
-    return {"source": f"terrain/{name}.terrain.json", "material": material(name, (1, 1, 1), 0.95, base_color_texture=f"terrain/{name}_color.png", **look), **more}
+    picture = color if isinstance(color, str) else f"terrain/{name}_color.png"
+    if picture is not color:
+        png(picture, srgb(color))
+    return {"source": f"terrain/{name}.terrain.json", "material": material(name, (1, 1, 1), 0.95, base_color_texture=picture, **look), **more}
 
 
 things = {"earth": {"transform": {}}, "moon": {"transform": {"position": [0, -4e8, 0]}}}
@@ -207,8 +210,6 @@ HULL = material("hull", (0.55, 0.57, 0.60), 0.45)
 PANEL = material("panel", (0.03, 0.05, 0.16), 0.35)
 FOIL = material("foil", (0.75, 0.75, 0.73), 0.5)
 GLOW = material("glow", (0, 0, 0), 0.9, emissive=[3, 3.6, 4.2])
-MOON_GRAY = material("moon_ball", (0.17, 0.165, 0.16), 1)
-EARTH_BLUE = material("earth_ball", (0.05, 0.14, 0.30), 0.8)
 
 
 # --- The land -----------------------------------------------------------------------------------------------------------
@@ -221,14 +222,14 @@ def make_land():
 
     # What lies around it, for the view from high up. It bends as the Earth does
     edge = float(np.median(np.concatenate([land[0], land[-1], land[:, 0], land[:, -1]])))
-    for name, wide, count, sunk in (("country", 90e3, 1025, 90), ("continent", 6000e3, 1025, 900)):
+    for name, wide, count, sunk in (("country", 90e3, 1025, 90), ("region", 800e3, 513, 260), ("continent", 5000e3, 1025, 1500)):
         at = np.linspace(-wide / 2, wide / 2, count)
         x, z = np.meshgrid(at, at)
         r = np.minimum(np.hypot(x, z), 4000e3)
         drop = EARTH_RADIUS - np.sqrt(EARTH_RADIUS**2 - r**2)
         hole = sunk * (1 - smooth(1300, 1900, np.maximum(abs(x), abs(z)))) if name == "country" else sunk
         up = edge - drop - hole
-        look = {"shader": "shaders/far_land.glsl", "parameters": {"picture_": 1}}
+        look = {"shader": "shaders/earth.glsl"}
         if name == "country":
             # As high as the trees at the edge of the real forest, with hills, and with mountains in the west, where the ship
             # flies to. In the east, they would hide the sunrise
@@ -236,15 +237,10 @@ def make_land():
             ridge = 1 - abs(noise(x, z, 9000, 23)) * 1.1 - abs(noise(x, z, 2600, 24)) * 0.35 - abs(noise(x, z, 800, 25)) * 0.12
             r_ = np.hypot(x, z)
             up += 2100 * np.clip(ridge, 0, 1) ** 2.2 * smooth(9e3, 2.2e4, r_) * (1 - smooth(3.3e4, 4.3e4, r_)) * smooth(0.25, 0.75, -x / np.maximum(r_, 1))
-        green = noise(x, z, wide / 30, 7)[..., None] * 0.6 + noise(x, z, wide / 90, 8)[..., None] * 0.4
-        color = np.array([0.055, 0.068, 0.030]) * (1 - 0.35 * green)
-        sea = smooth(0.05, 0.12, noise(x, z, wide / 9, 9) * 0.7 + 0.4 * green[..., 0])[..., None]
-        if name == "continent":
-            color = color + (np.array([0.01, 0.035, 0.075]) - color) * sea * smooth(150e3, 500e3, r)[..., None]
         low = float(up.min())
         if name == "country":
-            look["parameters"] = {"trees": round(edge + 620 - low, 1)}
-        mesh = terrain(name, up - low, wide, float(up.max() - low), color, look, casts_shadows=False)
+            look = {"shader": "shaders/far_land.glsl", "parameters": {"trees": round(edge + 620 - low, 1)}}
+        mesh = terrain(name, up - low, wide, float(up.max() - low), f"textures/earth_{name}.jpg", look, casts_shadows=False)
         add(name, "earth", (0, low, 0), mesh=mesh)
 
     # Trees stand close together where the film goes through the woods, and wider apart where it only flies over them
@@ -319,35 +315,45 @@ def crater(ground, wide, x, z, radius, deep):
 
 def make_space():
     add("station", "earth", (STATION_X, STATION_Y, -41), [0, 0, 0])
-    add("station_truss", "station", (0, 3.5, 0), None, (4, 4, 100), mesh={"source": "cube", "material": FOIL})
-    for i, (x, y, z, turn, wide, long) in enumerate(((0, 0, 0, 90, 4.3, 52), (-14, 0, 7, 0, 4.2, 12), (-14, 0, -8, 0, 4.2, 12), (12, -4, 0, None, 4, 9), (2, -3.5, 5, None, 3.5, 6))):
-        add(f"station_module_{i}", "station", (x, y, z), [0, 0, 0] if turn is None else [90, turn, 0], (wide, long, wide), mesh={"source": "cylinder", "material": HULL})
-    for i, z in enumerate((-47, -35, 35, 47)):
-        for side in (-1, 1):
-            add(f"station_wing_{i}_{'a' if side < 0 else 'b'}", "station", (side * 20, 3.5, z), [0, 0, 12], (33, 0.15, 10), mesh={"source": "cube", "material": PANEL})
+    add("station_all", "station", mesh={"source": "meshes/station.glb"})
 
-    # The near side of the moon. The base looks along -Z, like the ship when it comes down
-    for name, wide, count, seed in (("moon_land", 9000.0, 2049, 21), ("moon_far", 800e3, 1025, 22)):
+    # Three squares inside each other and the ball below them. All take their color from the same map, and each ends at the
+    # height of the next, so that nobody sees an edge
+    place = {"latitude": MOON_SITE[0], "longitude": MOON_SITE[1]}
+    below = lambda r: 60 + MOON_RADIUS - np.sqrt(MOON_RADIUS**2 - r**2)
+    for name, wide, count, seed, hole in (("moon_land", 9000.0, 2049, 21, 0), ("moon_middle", 90e3, 2049, 23, 3600), ("moon_far", 800e3, 1025, 22, 36e3)):
         at = np.linspace(-wide / 2, wide / 2, count)
         x, z = np.meshgrid(at, at)
+        edge, r = np.maximum(abs(x), abs(z)), np.hypot(x, z)
         ground = wide / 400 * noise(x, z, wide / 12, seed) + wide / 2500 * noise(x, z, wide / 60, seed + 1)
         dice = np.random.default_rng(seed)
-        for _ in range(900):
-            radius = wide * 0.0022 * (1 - dice.random()) ** -0.62
+        for _ in range({"moon_land": 900, "moon_middle": 1500, "moon_far": 9000}[name]):
+            radius = wide * (0.0014 if name == "moon_far" else 0.0022) * (1 - dice.random()) ** -0.62
             if radius < wide / 9:
-                crater(ground, wide, *dice.uniform(-wide / 2, wide / 2, 2), radius, radius * 0.22)
+                crater(ground, wide, *dice.uniform(-wide / 2, wide / 2, 2), radius, radius * min(0.22, 0.22 * (4000 / radius) ** 0.45))
+        ground *= 1 - smooth(wide * 0.36, wide * 0.5, edge)
+        # Never so deep that what lies below shows. The large craters of the real moon have flat floors too
+        floor = {"moon_land": 240, "moon_middle": 850, "moon_far": 1000}[name]
+        ground = np.where(ground < -0.6 * floor, -floor + 0.4 * floor * np.exp((ground + 0.6 * floor) / (0.4 * floor)), ground)
         if name == "moon_land":
             flat = 1 - smooth(70, 420, np.hypot(x, np.maximum(0, abs(z - 90) - 120)))
-            ground = ground * (1 - flat) + 0 * flat - 70 * smooth(wide * 0.42, wide / 2, np.maximum(abs(x), abs(z)))
-            ground -= 0.15 * flat
+            ground = (ground * (1 - flat) - 0.15 * flat) - (below(r) + 2) * smooth(wide * 0.30, wide * 0.5, edge)
         else:
-            ground = ground * smooth(0, 60e3, np.hypot(x, z)) * 0.6 - 60 - (MOON_RADIUS - np.sqrt(MOON_RADIUS**2 - x**2 - z**2))
-        gray = np.array([0.15, 0.145, 0.14]) * (1 + 0.35 * noise(x, z, wide / 14, seed + 2) + 0.2 * noise(x, z, wide / 70, seed + 3))[..., None]
+            ground = ground * smooth(hole, hole * 2, edge) - below(r) - (320 if name == "moon_middle" else 1080) * (1 - smooth(hole, hole * 1.15, edge))
+            if name == "moon_middle":
+                ground -= 250 * smooth(wide * 0.47, wide * 0.5, edge)
         low = float(ground.min())
-        add(name, "moon", (0, low, 0), mesh=terrain(name, ground - low, wide, float(ground.max() - low), gray, **({} if name == "moon_land" else {"casts_shadows": False})))
-    add("moon_ball", None, (0, MOON_AWAY, 0), None, [2 * MOON_RADIUS] * 3, mesh={"source": "sphere", "material": MOON_GRAY, "casts_shadows": False})
-    add("earth_ball", "moon", (-0.9 * MOON_AWAY, 0.40 * MOON_AWAY, 0), None, [2 * EARTH_RADIUS] * 3, mesh={"source": "sphere", "material": EARTH_BLUE, "casts_shadows": False})
-    add("moon_sun", "moon", (0, 0, 0), [-32, 60, 0], light={"type": "directional", "intensity": 0, "shadow_distance": 220})
+        look = {"shader": "shaders/moon.glsl", "parameters": place | ({"clean": 45} if name == "moon_land" else {})}
+        add(name, "moon", (0, low, 0), mesh=terrain(name, ground - low, wide, float(ground.max() - low), "textures/moon_map.jpg", look, **({} if name == "moon_land" else {"casts_shadows": False})))
+    ball = lambda name, picture, **more: {"source": "meshes/globe.glb", "material": material(name, (1, 1, 1), 1, base_color_texture=f"textures/{picture}.jpg", **more), "casts_shadows": False}
+    # scripts/film.lua turns it: seen from the Earth, it shows the side that everybody knows
+    add("moon_ball", None, (0, MOON_AWAY, 0), [180, 0, 0], [MOON_RADIUS] * 3, mesh=ball("moon_ball", "moon_map", shader="shaders/moon.glsl", parameters={"globe": 1}))
+    add("earth_ball", "moon", (-0.9 * MOON_AWAY, 0.40 * MOON_AWAY, 0), [0, 0, -114], [EARTH_RADIUS] * 3,
+        mesh=ball("earth_ball", "earth_globe", shader="shaders/earth.glsl", parameters={"globe": 1, "latitude": 24, "longitude": 12, "clouds_": 0.5}))
+    # Around everything, for the time when there is no air
+    write("materials/star_ball.material.json", {"base_color": [0, 0, 0], "roughness": 1, "shader": "shaders/stars.glsl", "double_sided": True, "transparency": "fade"})
+    add("star_ball", None, scale=[9e8] * 3, mesh={"visible": False, "source": "meshes/globe.glb", "material": "materials/star_ball.material.json", "casts_shadows": False})
+    add("moon_sun", "moon", (0, 0, 0), [-24, 60, 0], light={"type": "directional", "intensity": 0, "shadow_distance": 220})
 
     # A hangar that is open to the south, a passage to the west, and a round room with a wide window toward Earth
     def part(name, low, high, look=HULL):
@@ -382,18 +388,9 @@ def make_space():
     add("base_probes", "moon", (-13, 4, 0), light_probes={"size": [52, 10, 34], "spacing": 2})
 
 
-def make_stars():
-    """A sky without air, as a small .hdr panorama."""
-    picture = np.zeros((512, 1024, 3), np.float32)
-    count = 5000
-    row = (np.arccos(rng.uniform(-1, 1, count)) / math.pi * 511).astype(int)
-    picture[row, rng.integers(0, 1024, count)] = np.minimum(0.35 * (1 - rng.random(count)) ** -0.75, 30)[:, None]
-    top = picture.max(-1)
-    power = np.where(top > 1e-9, np.floor(np.log2(np.maximum(top, 1e-9))) + 1, 0)
-    pixels = np.zeros((512, 1024, 4), np.uint8)
-    pixels[..., :3] = np.clip(picture * (256 / 2.0**power)[..., None], 0, 255)
-    pixels[..., 3] = np.where(top > 1e-9, power + 128, 0)
-    (HERE / "terrain" / "stars.hdr").write_bytes(b"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 512 +X 1024\n" + pixels.tobytes())
+def make_black():
+    """The sky of a place without air gives no light. Its stars are in shaders/stars.glsl."""
+    (HERE / "terrain" / "black.hdr").write_bytes(b"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 8 +X 16\n" + bytes(8 * 16 * 4))
 
 
 # --- The way of the camera ------------------------------------------------------------------------------------------------
@@ -627,7 +624,7 @@ def make_way():
         f"    shared.pad, shared.seat = {{{PAD[0]}, {PAD[1]}, {PAD[2]}}}, {{{', '.join(map(str, seat))}}}\n"
         f"    shared.ship_seat = {{{', '.join(map(str, ship_seat))}}}\n"
         f"    shared.haunt = {{{', '.join(f'{k} = {v / inside.t:.5f}' for k, v in inside.marks.items())}}}\n"
-        f"    shared.level, shared.moon_away, shared.moon_radius = {LEVEL}, {MOON_AWAY}, {MOON_RADIUS}\nend\n")
+        f"    shared.level, shared.moon_away, shared.moon_radius = {LEVEL}, {MOON_AWAY}, {MOON_RADIUS}\n    shared.moon_site = {{{MOON_SITE[0]}, {MOON_SITE[1]}}}\nend\n")
     for c in chapters:
         print(f"{c.name:24}{c.t:6.1f} s")
     print(f"{'':24}{sum(c.t for c in chapters):6.1f} s without the drive, if nothing is stretched")
@@ -649,7 +646,7 @@ def main():
     make_house()
     make_vehicles()
     make_space()
-    make_stars()
+    make_black()
     make_way()
     words = lambda anchor, y, size: {"ui": {"anchor": anchor, "y": y}, "text": {"value": "", "size": size, "shadow": 0.8, "align": "center"}}
     scene = {

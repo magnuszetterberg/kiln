@@ -51,4 +51,5 @@ function start()
     shared.ship_seat = {0, 2.45, -1.45}
     shared.haunt = {slam = 0.09099, music = 0.13127, chair = 0.24886, above = 0.37695, ghost = 0.56129, back = 0.90363, out = 0.97306}
     shared.level, shared.moon_away, shared.moon_radius = 60.0, 384400000.0, 1737400.0
+    shared.moon_site = {12.0, 62.0}
 end

@@ -607,12 +607,27 @@
     "casts_shadows": false
    }
   },
+  "region": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     -25305.5479,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "terrain/region.terrain.json",
+    "material": "materials/region.material.json",
+    "casts_shadows": false
+   }
+  },
   "continent": {
    "parent": "earth",
    "transform": {
     "position": [
      0.0,
-     -1412987.7478,
+     -1072415.925,
      0.0
     ]
    },
@@ -4331,335 +4346,17 @@
     ]
    }
   },
-  "station_truss": {
-   "parent": "station",
-   "transform": {
-    "position": [
-     0.0,
-     3.5,
-     0.0
-    ],
-    "scale": [
-     4.0,
-     4.0,
-     100.0
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/foil.material.json"
-   }
-  },
-  "station_module_0": {
+  "station_all": {
    "parent": "station",
    "transform": {
     "position": [
      0.0,
      0.0,
      0.0
-    ],
-    "rotation": [
-     90,
-     90,
-     0
-    ],
-    "scale": [
-     4.3,
-     52.0,
-     4.3
     ]
    },
    "mesh": {
-    "source": "cylinder",
-    "material": "materials/hull.material.json"
-   }
-  },
-  "station_module_1": {
-   "parent": "station",
-   "transform": {
-    "position": [
-     -14.0,
-     0.0,
-     7.0
-    ],
-    "rotation": [
-     90,
-     0,
-     0
-    ],
-    "scale": [
-     4.2,
-     12.0,
-     4.2
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/hull.material.json"
-   }
-  },
-  "station_module_2": {
-   "parent": "station",
-   "transform": {
-    "position": [
-     -14.0,
-     0.0,
-     -8.0
-    ],
-    "rotation": [
-     90,
-     0,
-     0
-    ],
-    "scale": [
-     4.2,
-     12.0,
-     4.2
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/hull.material.json"
-   }
-  },
-  "station_module_3": {
-   "parent": "station",
-   "transform": {
-    "position": [
-     12.0,
-     -4.0,
-     0.0
-    ],
-    "rotation": [
-     0,
-     0,
-     0
-    ],
-    "scale": [
-     4.0,
-     9.0,
-     4.0
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/hull.material.json"
-   }
-  },
-  "station_module_4": {
-   "parent": "station",
-   "transform": {
-    "position": [
-     2.0,
-     -3.5,
-     5.0
-    ],
-    "rotation": [
-     0,
-     0,
-     0
-    ],
-    "scale": [
-     3.5,
-     6.0,
-     3.5
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/hull.material.json"
-   }
-  },
-  "station_wing_0_a": {
-   "parent": "station",
-   "transform": {
-    "position": [
-     -20.0,
-     3.5,
-     -47.0
-    ],
-    "rotation": [
-     0,
-     0,
-     12
-    ],
-    "scale": [
-     33.0,
-     0.15,
-     10.0
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/panel.material.json"
-   }
-  },
-  "station_wing_0_b": {
-   "parent": "station",
-   "transform": {
-    "position": [
-     20.0,
-     3.5,
-     -47.0
-    ],
-    "rotation": [
-     0,
-     0,
-     12
-    ],
-    "scale": [
-     33.0,
-     0.15,
-     10.0
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/panel.material.json"
-   }
-  },
-  "station_wing_1_a": {
-   "parent": "station",
-   "transform": {
-    "position": [
-     -20.0,
-     3.5,
-     -35.0
-    ],
-    "rotation": [
-     0,
-     0,
-     12
-    ],
-    "scale": [
-     33.0,
-     0.15,
-     10.0
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/panel.material.json"
-   }
-  },
-  "station_wing_1_b": {
-   "parent": "station",
-   "transform": {
-    "position": [
-     20.0,
-     3.5,
-     -35.0
-    ],
-    "rotation": [
-     0,
-     0,
-     12
-    ],
-    "scale": [
-     33.0,
-     0.15,
-     10.0
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/panel.material.json"
-   }
-  },
-  "station_wing_2_a": {
-   "parent": "station",
-   "transform": {
-    "position": [
-     -20.0,
-     3.5,
-     35.0
-    ],
-    "rotation": [
-     0,
-     0,
-     12
-    ],
-    "scale": [
-     33.0,
-     0.15,
-     10.0
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/panel.material.json"
-   }
-  },
-  "station_wing_2_b": {
-   "parent": "station",
-   "transform": {
-    "position": [
-     20.0,
-     3.5,
-     35.0
-    ],
-    "rotation": [
-     0,
-     0,
-     12
-    ],
-    "scale": [
-     33.0,
-     0.15,
-     10.0
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/panel.material.json"
-   }
-  },
-  "station_wing_3_a": {
-   "parent": "station",
-   "transform": {
-    "position": [
-     -20.0,
-     3.5,
-     47.0
-    ],
-    "rotation": [
-     0,
-     0,
-     12
-    ],
-    "scale": [
-     33.0,
-     0.15,
-     10.0
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/panel.material.json"
-   }
-  },
-  "station_wing_3_b": {
-   "parent": "station",
-   "transform": {
-    "position": [
-     20.0,
-     3.5,
-     47.0
-    ],
-    "rotation": [
-     0,
-     0,
-     12
-    ],
-    "scale": [
-     33.0,
-     0.15,
-     10.0
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/panel.material.json"
+    "source": "meshes/station.glb"
    }
   },
   "moon_land": {
@@ -4667,7 +4364,7 @@
    "transform": {
     "position": [
      0.0,
-     -228.6422,
+     -180.3046,
      0.0
     ]
    },
@@ -4676,12 +4373,27 @@
     "material": "materials/moon_land.material.json"
    }
   },
+  "moon_middle": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     -1475.9259,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "terrain/moon_middle.terrain.json",
+    "material": "materials/moon_middle.material.json",
+    "casts_shadows": false
+   }
+  },
   "moon_far": {
    "parent": "moon",
    "transform": {
     "position": [
      0.0,
-     -95644.2796,
+     -94730.9414,
      0.0
     ]
    },
@@ -4698,14 +4410,19 @@
      384400000.0,
      0.0
     ],
+    "rotation": [
+     180,
+     0,
+     0
+    ],
     "scale": [
-     3474800.0,
-     3474800.0,
-     3474800.0
+     1737400.0,
+     1737400.0,
+     1737400.0
     ]
    },
    "mesh": {
-    "source": "sphere",
+    "source": "meshes/globe.glb",
     "material": "materials/moon_ball.material.json",
     "casts_shadows": false
    }
@@ -4718,15 +4435,40 @@
      153760000.0,
      0.0
     ],
+    "rotation": [
+     0,
+     0,
+     -114
+    ],
     "scale": [
-     12742000.0,
-     12742000.0,
-     12742000.0
+     6371000.0,
+     6371000.0,
+     6371000.0
     ]
    },
    "mesh": {
-    "source": "sphere",
+    "source": "meshes/globe.glb",
     "material": "materials/earth_ball.material.json",
+    "casts_shadows": false
+   }
+  },
+  "star_ball": {
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     900000000.0,
+     900000000.0,
+     900000000.0
+    ]
+   },
+   "mesh": {
+    "visible": false,
+    "source": "meshes/globe.glb",
+    "material": "materials/star_ball.material.json",
     "casts_shadows": false
    }
   },
@@ -4739,7 +4481,7 @@
      0.0
     ],
     "rotation": [
-     -32,
+     -24,
      60,
      0
     ]

@@ -124,3 +124,16 @@ Real from the back door of the house until the ship is above the clouds.
 * Forest, lakes, and mountains with snow as far as one can see. Before, there was a flat green plain behind the last tree. The mountains are in the west, so that they do not hide the sunrise
 * 10 to 14 ms for a frame at 1920x1080 on an RTX 4070 Laptop
 * Still without sounds
+
+## 8. Space, the station, and the way to the moon, 2027-01-01
+
+![Twelve pictures: the Earth bends below the ship, Norway with snow, the space station from far away and close up, the moon as it gets larger, and craters](progress/8_space.jpg)
+
+Real from the clouds until just before the base on the moon.
+
+* The Earth below is the real one: satellite pictures of Dalarna in Sweden, and of Norway and the Atlantic when the ship is higher. The air gets thinner for the camera on the way up, or a blue veil would hide the land
+* The space station is the model of NASA. 43 MB became 16 MB with smaller images
+* The moon has NASA's map, and craters of many sizes down to 2 m. They are there from far away, so that nothing appears suddenly
+* The sky of the Earth ends between the Earth and the moon. Stars, sunlight, and the instruments go over softly there, so that it stays one shot
+* 7 to 9 ms for a frame at 1920x1080 on an RTX 4070 Laptop
+* Still without sounds

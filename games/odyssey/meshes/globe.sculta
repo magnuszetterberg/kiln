@@ -1,0 +1,2 @@
+# A planet with a radius of 1. The shader makes it exactly round.
+globe = icosphere(1, subdiv=5) | subsurf(levels=1) | smooth(80) | mat("ground", color=(0.5, 0.5, 0.5), roughness=0.95)

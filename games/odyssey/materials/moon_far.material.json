@@ -1,1 +1,1 @@
-{"base_color": [1.0, 1.0, 1.0], "roughness": 0.95, "base_color_texture": "terrain/moon_far_color.png"}
+{"base_color": [1.0, 1.0, 1.0], "roughness": 0.95, "base_color_texture": "textures/moon_map.jpg", "shader": "shaders/moon.glsl", "parameters": {"latitude": 12.0, "longitude": 62.0}}

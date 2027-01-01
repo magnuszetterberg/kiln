@@ -33,10 +33,10 @@ F4 lets you fly around while the film goes on. Ten seconds after the end, the pr
 | 7 | To the house | 28 | Out on the other side, through an old garden, and up to the front door | Done |
 | 8 | The house | 56 | Hall, living room, dining room, kitchen, and the room upstairs where the roof failed. A door falls shut, a chair moves, and somebody stands in the corridor. A ship stands behind the house | Done, from `games/house` |
 | 9 | The ship | 20 | Out of the back door, and in | Done, without sounds |
-| 10 | Back over the forest | 38 | Over the house and the lake, and back along the road to the woods of the start | The forest is done |
-| 11 | Up into space | 20 | Through the clouds, until the Earth bends | `benchmarks/journey` |
-| 12 | The space station | 32 | Slowly past it | `benchmarks/journey` |
-| 13 | To the moon | 10 | | `benchmarks/journey` |
+| 10 | Back over the forest | 38 | Over the house and the lake, and back along the road to the woods of the start | Done, without sounds |
+| 11 | Up into space | 20 | Through the clouds, until the Earth bends | Done, without sounds |
+| 12 | The space station | 32 | Slowly past it | Done, without sounds |
+| 13 | To the moon | 10 | | Done, without sounds |
 | 14 | Down to the base | 30 | Over the craters, and into the hangar | `benchmarks/journey` |
 | 15 | The moon base | 36 | To a window with a view of the Earth | `benchmarks/journey` |
 
@@ -61,4 +61,6 @@ F4 lets you fly around while the film goes on. Ten seconds after the end, the pr
 
 * Photos of bark, stone, soil, moss, gravel, asphalt, and wood: [Poly Haven](https://polyhaven.com), CC0. `games/forest/README.md` names them
 * All living trees: made with [TreeGen Studio](https://github.com/SamG-Coder/ProcThreeTree), MIT license, in `meshes/treegen_LICENSE.txt`
+* The space station in `meshes/station.glb`: [the model of NASA](https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/i/ISS_stationary.glb), with smaller images. The map of the moon in `textures/moon_map.jpg` is from [NASA's Scientific Visualization Studio](https://svs.gsfc.nasa.gov/4720). NASA has nothing to do with this demo
+* The Earth from above in `textures/earth_*.jpg`: [Sentinel-2 cloudless](https://s2maps.eu) by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016 and 2017), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cut out, and made brighter. `tools/space_pictures.py` makes them
 * Everything else is made by the programs here, in `games/forest`, and in `games/house`
