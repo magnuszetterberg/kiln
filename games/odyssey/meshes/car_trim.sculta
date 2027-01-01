@@ -1,0 +1,17 @@
+# Bumpers, grille, rubber, and chrome
+# A car for one film: an old station wagon that nobody has built. It drives toward +Y and stands on Z 0
+units("m")
+_black = (0.016, 0.016, 0.017)
+bumpers = [box(1.66, 0.16, 0.16, at=(0, 2.10, 0.42)), box(1.66, 0.14, 0.16, at=(0, -2.20, 0.46))] | bevel("sharp", 0.04, segs=3) | mat("rubber", color=_black, roughness=0.65) | smooth(40)
+strips = [box(0.016, 2.5, 0.05, at=(0.925 * s, -0.2, 0.60)) for s in [1]] | mat("rubber", color=_black, roughness=0.6)
+frame = box(1.06, 0.05, 0.20, at=(0, 2.06, 0.60)) | bevel("sharp", 0.012) | mat("chrome", color=(0.7, 0.7, 0.7), metallic=1, roughness=0.18)
+grille = box(1.00, 0.06, 0.15, at=(0, 2.065, 0.60)) | mat("rubber", color=_black, roughness=0.8)
+bars = [box(0.98, 0.012, 0.008, at=(0, 2.10, 0.545 + 0.022 * i)) for i in range(6)] | mat("chrome", color=(0.5, 0.5, 0.5), metallic=1, roughness=0.3)
+housing = [box(0.30, 0.10, 0.17, at=(0.69 * s, 2.01, 0.61)) for s in [-1, 1]] | bevel("sharp", 0.015) | mat("rubber", color=_black, roughness=0.5)
+tail = [box(0.14, 0.05, 0.34, at=(0.75 * s, -2.165, 0.72)) for s in [-1, 1]] | bevel("sharp", 0.012) | mat("tail", color=(0.28, 0.008, 0.006), roughness=0.15)
+plates = [box(0.50, 0.015, 0.11, at=(0, 2.19, 0.43)), box(0.50, 0.015, 0.11, at=(0, -2.275, 0.47))] | mat("plate", color=(0.75, 0.75, 0.72), roughness=0.4)
+text_front = text3d("KLN 093", height=0.065, depth=0.008) | rot(90, 0, 180) | align(x, center, 0) | align(y, center, 2.20) | align(z, center, 0.43) | mat("ink", color=(0.01, 0.01, 0.01))
+text_back = text3d("KLN 093", height=0.065, depth=0.008) | rot(90, 0, 0) | align(x, center, 0) | align(y, center, -2.285) | align(z, center, 0.47) | mat("ink", color=(0.01, 0.01, 0.01))
+wipers = [tube([(x, 0.90, 0.965), (x + 0.10, 0.84, 1.0), (x + 0.50, 0.855, 0.99)], r=0.006) for x in [-0.62, -0.02]] | mat("rubber", color=_black, roughness=0.6) | smooth(60)
+rails = [tube([(0.55 * s, -0.25, 1.435), (0.55 * s, -0.30, 1.475), (0.55 * s, -1.75, 1.475), (0.55 * s, -1.80, 1.435)], r=0.012) for s in [-1, 1]] | mat("rubber", color=_black, roughness=0.5) | smooth(60)
+under = box(1.3, 3.9, 0.06, at=(0, 0, 0.235)) | mat("rubber", color=_black, roughness=0.9)

@@ -1,0 +1,8 @@
+# The steering wheel. It turns around Z
+# A car for one film: an old station wagon that nobody has built. It drives toward +Y and stands on Z 0
+units("m")
+rim = torus(0.185, 0.0135, segs=72, rings=16) | mat("leather", color=(0.018, 0.016, 0.015), roughness=0.55) | smooth(80)
+hub = cyl(0.058, 0.035, segs=40, at=(0, 0, -0.012)) | bevel("sharp", 0.010, segs=3) | mat("leather", color=(0.022, 0.020, 0.019), roughness=0.6) | smooth(50)
+spokes = [box(0.15, 0.034, 0.012, at=(0.112, 0, -0.008)) | bevel("sharp", 0.004) | rot(0, 0, a) for a in [-12, 192, 270]] | mat("leather", color=(0.020, 0.018, 0.017), roughness=0.55) | smooth(50)
+column = cyl(0.030, 0.30, segs=24, at=(0, 0, -0.18)) | mat("plastic", color=(0.02, 0.02, 0.02), roughness=0.6) | smooth(50)
+stalks = [tube([(0, 0, -0.06), (0.15 * s, 0.03, -0.055)], r=0.006) for s in [-1, 1]] | mat("plastic", color=(0.02, 0.02, 0.02), roughness=0.5) | smooth(60)

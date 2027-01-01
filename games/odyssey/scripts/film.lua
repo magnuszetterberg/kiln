@@ -17,9 +17,9 @@ SECONDS = {
     {"Down to the base", 30},
     {"The moon base", 36},
 }
--- Chapter, share of it that has gone by, and hour of the day. The sun rises while the car drives. Before that, time stands
--- still: when the moon moves, all its shadows have to be drawn again in every frame.
-HOURS = {{1, 0, 2.6}, {3, 0, 2.6}, {3, 0.12, 3.4}, {3, 1, 11}, {15, 1, 11.4}}
+-- Chapter, share of it that has gone by, and hour of the day. The sun rises while the car drives. Before and after that,
+-- time stands still: when the sun or the moon moves, all their shadows have to be drawn again in every frame.
+HOURS = {{1, 0, 2.6}, {3, 0.09, 2.6}, {3, 0.17, 3.6}, {3, 1, 11}}
 CLOSES = 10 -- seconds after the end until the program closes itself
 SPEEDS = {0.25, 0.5, 1, 2, 4, 8}
 
@@ -28,7 +28,7 @@ ZONES = {
     {name = "woods_near", prefab = "zones/woods.prefab.json", from = {1, 0}, to = {3, 0.14}},
 }
 -- How thick the mist is, by chapter and share of it
-MIST = {{1, 0, 0.034}, {2, 0, 0.022}, {3, 0.12, 0.010}, {3, 0.4, 0.0012}, {9, 1, 0.0012}, {10, 0.5, 0}}
+MIST = {{1, 0, 0.034}, {2, 0, 0.022}, {3, 0.12, 0.010}, {3, 0.34, 0.0016}, {3, 0.6, 0.00012}, {9, 1, 0.00012}, {10, 0.5, 0}}
 
 local function clamp(x, a, b) return math.max(a, math.min(b, x)) end
 local function ease(u) u = clamp(u, 0, 1) return u * u * (3 - 2 * u) end
@@ -42,7 +42,15 @@ function start()
     torch, spill, sun = world.find("torch"), world.find("torch_spill"), world.find("moon_sun")
     lamps = {world.find("car_lamp_left"), world.find("car_lamp_right")}
     door, ramp = world.find("car_door"), world.find("ship_ramp")
+    body, steering, gauges, glass = world.find("car_body"), world.find("car_steering"), world.find("car_gauges"), world.find("car_lamps")
+    wheels = {}
+    for i, name in ipairs({"left_front", "right_front", "left_rear", "right_rear"}) do wheels[i] = {world.find("car_hub_" .. name), world.find("car_wheel_" .. name)} end
     frame = "ground"
+    shadows = {}
+    for _, tree in ipairs({"spruce_a", "spruce_b", "spruce_c", "birch_a", "birch_b"}) do
+        shadows[#shadows + 1] = world.find(tree .. "_shadow")
+        shadows[#shadows + 1] = world.find(tree .. "_shadow_leaf")
+    end
 end
 
 -- When each chapter starts, by the table above
@@ -143,17 +151,55 @@ local function car_at(u)
     local x0, y0, z0 = road(math.max(0, far - 2.5))
     local x1, y1, z1 = road(math.min(long, far + 2.5))
     local flat = math.sqrt((x1 - x0) ^ 2 + (z1 - z0) ^ 2)
-    return x, y, z, math.deg(math.atan(x0 - x1, z0 - z1)), math.deg(math.atan(y1 - y0, flat))
+    -- It stands level where the driver gets in and out
+    local level = ease(far / 12) * ease((long - far) / 12)
+    return x, y, z, math.deg(math.atan(x0 - x1, z0 - z1)), math.deg(math.atan(y1 - y0, flat)) * level
 end
 
-local function seated(x, y, z, yaw, seat)
-    local a = math.rad(yaw)
-    return x + seat[1] * math.cos(a) + seat[3] * math.sin(a), y + seat[2], z - seat[1] * math.sin(a) + seat[3] * math.cos(a)
+-- How fast the car is, in meters per second, how much it speeds up, and how much the road bends, in radians per meter
+local function motion(u)
+    local long = SECONDS[number["The drive"]][2]
+    local d = 0.25 / long
+    local a, b, c = distance(clamp(u - d, 0, 1)), distance(u), distance(clamp(u + d, 0, 1))
+    local pace = (c - a) / 0.5
+    -- Over 12 meters, as the hands of a driver are softer than the line of a road
+    local most = (#shared.road - 1) * STEP
+    local function way(far)
+        local x0, _, z0 = road(clamp(far - 2, 0, most))
+        local x1, _, z1 = road(clamp(far + 2, 0, most))
+        return math.atan(x0 - x1, z0 - z1)
+    end
+    local bend = math.rad(around(math.deg(way(b + 8) - way(b - 4)))) / 12
+    return pace, u > d and u < 1 - d and (c - 2 * b + a) / 0.0625 or 0, bend * ease(b / 15) * ease((most - b) / 15)
+end
+
+-- The body leans out of bends, nods when it brakes, and the road shakes it a little
+local function springs(u)
+    local far = distance(u)
+    local pace, push, bend = motion(u)
+    local rough = clamp(pace / 20, 0, 1)
+    local up = rough * (0.006 * math.sin(far * 0.9) + 0.004 * math.sin(far * 2.3 + 1))
+    return up, clamp(push * 0.35, -2, 2) + rough * 0.12 * math.sin(far * 0.7), clamp(-pace * pace * bend * 0.28, -2.5, 2.5) + rough * 0.15 * math.sin(far * 0.53 + 2)
+end
+
+-- From a place in the car to the world. Turns as Kiln does: first roll, then pitch, then yaw
+local function turned(p, pitch, yaw, roll)
+    local x, y, z = p[1], p[2], p[3]
+    local a = math.rad(roll or 0)
+    x, y = x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a)
+    a = math.rad(pitch)
+    y, z = y * math.cos(a) - z * math.sin(a), y * math.sin(a) + z * math.cos(a)
+    a = math.rad(yaw)
+    return {x * math.cos(a) + z * math.sin(a), y, z * math.cos(a) - x * math.sin(a)}
 end
 
 function on_road(u)
-    local x, y, z, yaw = car_at(u)
-    return seated(x, y, z, yaw, shared.seat)
+    local x, y, z, yaw, pitch = car_at(u)
+    local up, nod, lean = springs(u)
+    -- The head of the driver does not lean as much as the car
+    local p = turned(shared.seat, nod * 0.8, 0, lean * 0.6)
+    p = turned({p[1], p[2] + up * 0.6, p[3]}, pitch, yaw)
+    return x + p[1], y + p[2], z + p[3]
 end
 
 local function angles(dx, dy, dz)
@@ -180,7 +226,7 @@ local function direction(look, c, u, t, x, y, z)
     if kind == "drive" then
         -- The driver looks where the road goes, and the more so the faster the car is
         local far = distance(u)
-        local pace = (distance(math.min(1, u + 0.004)) - far) / (0.004 * SECONDS[c][2])
+        local pace = motion(u)
         local tx, ty, tz = road(math.min((#shared.road - 1) * STEP, far + 9 + pace * 0.9))
         local cx, cy, cz, yaw, pitch = car_at(u)
         local want = angles(tx - cx, 0, tz - cz)
@@ -228,7 +274,7 @@ local function change_frame(to)
         world.spawn("stars", {environment = {image = "terrain/stars.hdr", intensity = 0.015, sun = false}})
     elseif was == "moon" then
         world.find("stars"):destroy()
-        world.spawn("sky", {transform = {}, atmosphere = {time = 11, clouds = 0.3, haze = 0.9, moonlight = 4, shadow_distance = 160, air_before_land = 1}})
+        world.spawn("sky", {transform = {}, atmosphere = {time = 11, clouds = 0.3, haze = 0.9, moonlight = 4, shadow_distance = 90, air_before_land = 1}})
     end
     local sky = world.find("sky")
     if sky then sky.transform.position = vec3(0, -LIFT[to], 0) end
@@ -299,15 +345,56 @@ local function move_torch(x, y, z, yaw, pitch, feet, strong)
     torch.light.intensity, spill.light.intensity = 48 * strong, 3 * strong
 end
 
-local function move_car(c, u)
+-- An engine with five gears, by the speed in meters per second
+local GEARS = {7.5, 13, 19, 26, 60}
+local function engine(pace)
+    local gear = 1
+    while gear < 5 and pace > GEARS[gear] do gear = gear + 1 end
+    local least = gear == 1 and 0 or GEARS[gear - 1]
+    local low = gear == 1 and 900 or 2000
+    return low + (gear == 5 and 1800 or 3800 - low) * clamp((pace - least) / ((gear == 5 and 38 or GEARS[gear]) - least), 0, 1)
+end
+
+local function move_car(c, u, dt)
     local n = number["The drive"]
-    local x, y, z, yaw, pitch = car_at(c < n and 0 or c > n and 1 or u)
+    local v = c < n and 0 or c > n and 1 or u
+    local x, y, z, yaw, pitch = car_at(v)
     car.transform.position = vec3(x, y - LIFT[frame] - (frame == "moon" and 4e8 or 0), z)
     car.transform.rotation = vec3(pitch, yaw, 0)
+    local pace, push, bend = motion(v)
+    if c ~= n then pace, push, bend = 0, 0, 0 end
+    local up, nod, lean = springs(v)
+    body.transform.position, body.transform.rotation = vec3(0, up, 0), vec3(nod, 0, lean)
+    -- Hands are never quite still
+    local steer = math.deg(math.atan(2.55 * bend)) + clamp(pace / 20, 0, 1) * 0.12 * math.sin(time.seconds * 1.7)
+    steering.transform.rotation = vec3(0, steer * 15, 0)
+    for i, wheel in ipairs(wheels) do
+        if i < 3 then wheel[1].transform.rotation = vec3(0, steer, 0) end
+        wheel[2].transform.rotation = vec3(-math.deg(distance(v) / 0.335) % 360, 0, 0)
+    end
     local open = 0
     if c == n - 1 then open = ease(u / 0.2) * ease((1 - u) / 0.18) elseif c == n + 1 then open = ease(u / 0.2) end
     door.transform.rotation = vec3(0, -62 * open, 0)
-    for _, lamp in ipairs(lamps) do lamp.light.intensity = (c == n - 1 and u > 0.8 or c == n and u < 0.42) and 900 or 0 end
+    -- The lamp in the roof stays on for a moment after the door has closed
+    world.find("car_dome").light.intensity = c == n - 1 and 1.1 * ease(u / 0.08) * (1 - ease((u - 0.80) / 0.12)) or 0
+    -- The engine starts when the door is closed, and runs until the car stands
+    local runs = c == n - 1 and ease((u - 0.84) / 0.06) or c == n and 1 - ease((u - 0.995) / 0.005) or 0
+    local lit = (c == n - 1 or c == n) and runs * (c == n and 1 - ease((u - 0.44) / 0.02) or 1) or 0
+    for _, lamp in ipairs(lamps) do lamp.light.intensity = 380 * lit end
+    glass.mesh.parameters = {on = lit}
+    for _, name in ipairs({"side", "inside"}) do world.find("car_mirror_" .. name).mesh.parameters = {way = distance(v)} end
+    rpm = (rpm or 0) + (engine(pace) * runs - (rpm or 0)) * (leap and 1 or math.min(1, dt * 6))
+    gauges.mesh.parameters = {speed = pace * 3.6, rpm = rpm, night = runs * (c == n and 1 - 0.85 * ease((u - 0.3) / 0.25) or 1)}
+    local function sound(name, loud, pitch_)
+        local one = world.find("car_" .. name).audio_source
+        one.volume, one.pitch = paused and 0 or loud, pitch_
+    end
+    -- It pulls while it speeds up, and uphill
+    local pull = clamp(0.25 + push * 0.25 + pitch * 0.06, 0, 1)
+    sound("engine_load", runs * 0.34 * pull, clamp(rpm / 4500, 0.2, 2))
+    sound("engine_coast", runs * (0.20 - 0.10 * pull), clamp(rpm / 4500, 0.2, 2))
+    sound("gravel", 0.13 * clamp(pace / 25, 0, 1), 0.6 + pace / 60)
+    sound("wind", 0.30 * clamp(pace / 36, 0, 1) ^ 2, 0.8 + pace / 120)
 end
 
 local function move_ship(c, u, x, y, z, yaw, pitch)
@@ -370,19 +457,24 @@ function show(t, dt)
     entity.transform.position, entity.transform.rotation = vec3(x, y, z), vec3(pitch, yaw, 0)
     entity.camera.fov = name == "The moon base" and 62 - 46 * ease((u - 0.62) / 0.36) or name == "The drive" and 62 + 10 * ease(u / 0.5) * ease((1 - u) / 0.15) or 62
 
-    move_car(c, u)
+    move_car(c, u, dt)
     move_ship(c, u, x, y, z, yaw, pitch)
     move_fish(t)
     local sky = world.find("sky")
     if sky then
         sky.atmosphere.time = between(HOURS, c, u)
-        sky.atmosphere.shadow_distance = c <= 2 and 45 or 160
+        sky.atmosphere.shadow_distance = c <= 2 and 45 or 90
     end
-    local lit = name == "The woods" and 1 or name == "Into the car" and 1 - ease((u - 0.55) / 0.15) or name == "Under water" and 0.5 or name == "The house" and u < 0.94 and 0.5 or 0
+    -- By moonlight, nobody sees the shadows of trees far away, and they cost 10 ms
+    local reach = (c <= 2 or c == 3 and u < 0.15) and 40 or 90
+    if shadows[1].mesh.max_distance ~= reach then
+        for _, tree in ipairs(shadows) do tree.mesh.max_distance = reach end
+    end
+    local lit = name == "The woods" and 1 or name == "Into the car" and (1 - 0.6 * ease(u / 0.25)) * (1 - ease((u - 0.55) / 0.15)) or name == "Under water" and 0.5 or name == "The house" and u < 0.94 and 0.5 or 0
     move_torch(x, y, z, yaw, pitch, feet, lit)
     world.find("fog").fog.density = between(MIST, c, u)
-    -- Most of the picture is black in space, which would make the rest too bright
-    entity.auto_exposure.max = frame == "ground" and 4 or name == "The moon base" and 1 or -0.5
+    -- Most of the picture is black in space, which would make the rest too bright. So would the dark inside of the car by day
+    entity.auto_exposure.max = frame == "ground" and 4 - 3.9 * ease((shared.hour or 0) / 2.5 - 1.8) or name == "The moon base" and 1 or -0.5
     -- It starts and ends in the dark
     entity.camera.exposure = math.max(-12, -12 * (1 - clamp(t / 2.5, 0, 1)) - 12 * clamp((t - shared.long + 2.5) / 2.5, 0, 1))
     shared.chapter, shared.time, shared.hour, shared.frame, shared.place = c, t, between(HOURS, c, u), frame, {x, height, z}

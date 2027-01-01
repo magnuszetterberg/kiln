@@ -1,3 +1,5 @@
-# A post beside the road, which shows how fast one drives
+# A post beside the road, as they stand in the north: slim, with a black band and a reflector
 units("m")
-post = box(0.1, 0.1, 1.0, at=(0, 0, 0.45)) | mat("post", color=(0.75, 0.75, 0.72), roughness=0.7)
+post = box(0.10, 0.035, 1.15, at=(0, 0, 0.40)) | bevel("sharp", 0.008) | mat("white", color=(0.62, 0.62, 0.60), roughness=0.5)
+band = box(0.104, 0.039, 0.20, at=(0, 0, 0.80)) | mat("black", color=(0.015, 0.015, 0.015), roughness=0.5)
+reflector = [box(0.045, 0.006, 0.12, at=(0, 0.021 * s, 0.80)) for s in [-1, 1]] | mat("reflector", color=(0.9, 0.9, 0.85), emissive=(0.10, 0.10, 0.09), roughness=0.15)

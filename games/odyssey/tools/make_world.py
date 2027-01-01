@@ -20,6 +20,7 @@ HERE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE.parent / "house" / "tools"))
 import plan  # noqa: E402  The floor plan of the real house, so that it fits in here later
 sys.path.insert(0, str(HERE / "tools"))
+import drive as the_drive  # noqa: E402
 import woods as the_woods  # noqa: E402
 
 rng = np.random.default_rng(11)
@@ -86,6 +87,7 @@ def near(line, x0, x1, count, reach):
 
 
 road = curve(ROAD, 3.0)
+fine = even(road, 0.5)  # with more places, for the height of the land below it
 START = int(np.argmin(np.hypot(road[:, 0] + 877, road[:, 1] - 209)))  # the place of the road where the car waits
 
 
@@ -100,14 +102,14 @@ def make_heights():
     level = np.convolve(np.pad(level, 60, "edge"), wide / wide.sum(), "valid")
     along = np.arange(len(road)) * 3.0
     level += (LEVEL + 2.2 - level) * smooth(along[-1] - 420, along[-1] - 40, along)
-    far, which = near(road, -WIDE / 2, WIDE / 2, POINTS, 75)
-    land = wild + (level[which] - wild) * (1 - smooth(5.5, 62, far))
+    far, which = near(fine, -WIDE / 2, WIDE / 2, POINTS, 75)
+    land = wild + (np.interp(np.linspace(0, 1, len(fine)), np.linspace(0, 1, len(road)), level)[which] - wild) * (1 - smooth(5.5, 62, far))
     # The woods at the start lie on a slope above the road
     woods = the_woods.Woods(level[START] - 0.55)
     land = woods.shape(x, z, land, far)
     # The lake in its hollow, and level ground for the house and the ship
     r = np.hypot((x - LAKE[0]) / LAKE_SIZE[0], (z - LAKE[1]) / LAKE_SIZE[1])
-    land += (LEVEL + 2.0 - land) * (1 - smooth(1.25, 2.6, r)) * smooth(7, 22, near(road, -WIDE / 2, WIDE / 2, POINTS, 75)[0])
+    land += (LEVEL + 2.0 - land) * (1 - smooth(1.25, 2.6, r)) * smooth(7, 22, far)
     yard = np.maximum(abs(x - 903) / 34, abs(z + 41) / 30)
     land += (LEVEL + 2.4 - land) * (1 - smooth(1.0, 1.7, yard)) * smooth(1.05, 1.3, r)
     land += np.where(r < 1.25, (LEVEL - 9.5 * (1 - np.minimum(r, 1) ** 2.2) + 2.0 * smooth(1.0, 1.25, r)) - land, 0)
@@ -200,7 +202,6 @@ WALL = material("wall", (0.42, 0.40, 0.36))
 FLOOR = material("floor", (0.20, 0.14, 0.09))
 ROOF = material("roof", (0.10, 0.09, 0.09))
 GOODS = material("goods", (0.28, 0.20, 0.17))
-PAINT = material("car", (0.45, 0.05, 0.03), 0.4)
 DARK = material("dark", (0.03, 0.03, 0.035), 0.7)
 HULL = material("hull", (0.55, 0.57, 0.60), 0.45)
 PANEL = material("panel", (0.03, 0.05, 0.16), 0.35)
@@ -213,16 +214,11 @@ EARTH_BLUE = material("earth_ball", (0.05, 0.14, 0.30), 0.8)
 
 # --- The land -----------------------------------------------------------------------------------------------------------
 def make_land():
-    line = (np.arange(4096) + 0.5) / 4096 * WIDE - WIDE / 2
-    x, z = np.meshgrid(line, line)
-    patch = (0.5 + 0.5 * noise(x, z, 30, 5))[..., None]
-    color = np.array([0.050, 0.062, 0.024]) * (1 - patch) + np.array([0.085, 0.092, 0.035]) * patch
-    on_road = near(road, -WIDE / 2, WIDE / 2, 4096, 14)[0][..., None]
-    color = color + (np.array([0.19, 0.17, 0.14]) - color) * (1 - smooth(4.0, 6.0, on_road))
-    color = color + (np.array([0.065, 0.065, 0.07]) - color) * (1 - smooth(2.9, 3.6, on_road))
-    r = np.hypot((x - LAKE[0]) / LAKE_SIZE[0], (z - LAKE[1]) / LAKE_SIZE[1])[..., None]
-    color = color + (np.array([0.25, 0.21, 0.14]) - color) * (1 - smooth(1.05, 1.2, r))
-    add("land", "earth", mesh=terrain("land", land, WIDE, TALL, color), collider={"shape": "mesh"})
+    png("terrain/land.png", np.round(np.clip(land / TALL, 0, 1) * 65535))
+    write("terrain/land.terrain.json", {"heights": "terrain/land.png", "size": [WIDE, TALL, WIDE]})
+    add("land", "earth", mesh={"source": "terrain/land.terrain.json", "material": "materials/land.material.json"}, collider={"shape": "mesh"})
+    the_drive.make_ground(sys.modules[__name__])
+    the_drive.make_road(sys.modules[__name__], sys.argv[1])
 
     # What lies around it, for the view from high up. It bends as the Earth does
     edge = float(np.median(np.concatenate([land[0], land[-1], land[:, 0], land[:, -1]])))
@@ -244,7 +240,7 @@ def make_land():
 
     # Trees stand close together where the film goes through the woods, and wider apart where it only flies over them
     spread = []
-    for count, x0, x1, z0, z1 in ((95000, -1480, 1480, -1480, 1480), (1500, -985, -785, 75, 290)):
+    for count, x0, x1, z0, z1 in ((95000, -1480, 1480, -1480, 1480), (330, -985, -785, 75, 290)):
         spread.append(np.stack([rng.uniform(x0, x1, count), rng.uniform(z0, z1, count)], 1))
     places = np.concatenate(spread)
     for way, free in ((road[::2], 8.5), (np.array(WOODS_WAY), 2.2)):
@@ -254,38 +250,18 @@ def make_land():
     path = (abs(places[:, 1] + 41) < 9) & (places[:, 0] > 700) & (places[:, 0] < 900)
     places = places[(r > 1.14) & (yard > 1) & ~path & (noise(places[:, 0], places[:, 1], 110, 12) > -0.62)]
     places = places[~woods.inside(places[:, 0], places[:, 1], -1.0)]
-    # Real trees for as far as the torch and the moon show them, and simple ones behind
-    close = np.hypot(places[:, 0] - the_woods.MIDDLE[0], places[:, 1] - the_woods.MIDDLE[1]) < 95
-    for n, name in enumerate(("spruce_1", "spruce_2")):
-        x, z = places[close][n::2].T
-        rows = np.stack([x, height(x, z) - 0.05, z, rng.uniform(0, 360, len(x)), rng.uniform(0.8, 1.35, len(x))], 1)
-        write(f"terrain/around_{name}.copies.json", {"copies": [[round(float(v), 2) for v in row] for row in rows]})
-        add(f"around_{name}", "earth", mesh={"source": f"meshes/{name}.glb", "material": f"materials/{name}.material.json", "copies": f"terrain/around_{name}.copies.json"})
-        add(f"around_{name}_leaves", "earth", mesh={"source": f"meshes/{name}_leaf.glb", "material": "materials/spruce_leaf.material.json", "copies": f"terrain/around_{name}.copies.json"})
-    places = places[~close]
-    birch = noise(places[:, 0], places[:, 1], 70, 14) + rng.uniform(-0.5, 0.5, len(places)) > 0.45
-    for name, mine in (("birch", birch), ("spruce", ~birch)):
-        x, z = places[mine].T
-        size, turn = rng.uniform(0.7, 1.35, len(x)), rng.uniform(0, 360, len(x))
-        rows = np.stack([x, height(x, z), z, turn, size], 1)
-        write(f"terrain/{name}.copies.json", {"copies": [[round(float(v), 2) for v in row] for row in rows]})
-        add(name, "earth", mesh={"source": f"meshes/{name}.glb", "copies": f"terrain/{name}.copies.json"})
-    print(f"{len(places)} trees, {(len(road) - START) * 3} m of road to drive on")
+    the_drive.make_trees(sys.modules[__name__], places)
 
-    # Dashes and posts show the speed
-    dashes, posts = [], []
-    for i in range(4, len(road) - 2, 3):
+    # Posts show the speed
+    posts = []
+    for i in range(4, len(road) - 2, 6):
         x, z = road[i]
         dx, dz = road[i + 1] - road[i - 1]
         turn = math.degrees(math.atan2(-dx, -dz))
-        dashes.append([round(float(v), 2) for v in (x, height(x, z) + 0.02, z, turn)])
-        if i % 2:
-            for side in (-4.6, 4.6):
-                px, pz = x - dz / math.hypot(dx, dz) * side, z + dx / math.hypot(dx, dz) * side
-                posts.append([round(float(v), 2) for v in (px, height(px, pz), pz, turn)])
-    write("terrain/dashes.copies.json", {"copies": dashes})
+        for side in (-4.3, 4.3):
+            px, pz = x - dz / math.hypot(dx, dz) * side, z + dx / math.hypot(dx, dz) * side
+            posts.append([round(float(v), 2) for v in (px, height(px, pz), pz, turn)])
     write("terrain/posts.copies.json", {"copies": posts})
-    add("dashes", "earth", mesh={"source": "meshes/dash.glb", "copies": "terrain/dashes.copies.json"})
     add("posts", "earth", mesh={"source": "meshes/post.glb", "copies": "terrain/posts.copies.json"})
 
 
@@ -383,19 +359,7 @@ def make_house():
 
 # --- Car and ship, which scripts/film.lua moves ---------------------------------------------------------------------------
 def make_vehicles():
-    add("car", None)
-    for name, low, high, look in (("floor", (-0.85, 0.25, -2.1), (0.85, 0.42, 2.1), DARK), ("hood", (-0.85, 0.42, -2.1), (0.85, 0.88, -0.95), PAINT), ("dash", (-0.8, 0.6, -0.95), (0.8, 0.95, -0.65), DARK),
-                                  ("boot", (-0.85, 0.42, 1.3), (0.85, 0.95, 2.1), PAINT), ("roof", (-0.72, 1.42, -0.25), (0.72, 1.48, 1.3), PAINT), ("seat", (-0.68, 0.42, 0.05), (-0.12, 0.62, 0.6), GOODS),
-                                  ("seat_back", (-0.68, 0.6, 0.5), (-0.12, 1.15, 0.65), GOODS), ("right", (0.78, 0.42, -0.95), (0.85, 0.92, 1.3), PAINT), ("left", (-0.85, 0.42, 0.35), (-0.78, 0.92, 1.3), PAINT)):
-        box(f"car_{name}", "car", low, high, look)
-    for side in (-1, 1):
-        add(f"car_post_{'left' if side < 0 else 'right'}", "car", (side * 0.77, 1.18, -0.6), [38, 0, 0], (0.06, 0.7, 0.06), mesh={"source": "cube", "material": PAINT})
-        add(f"car_lamp_{'left' if side < 0 else 'right'}", "car", (side * 0.6, 0.68, -2.15), [-3, 0, 0], light={"type": "spot", "intensity": 900, "range": 110, "inner_angle": 14, "outer_angle": 34})
-        for z in (-1.3, 1.3):
-            add(f"car_wheel_{'left' if side < 0 else 'right'}_{'front' if z < 0 else 'rear'}", "car", (side * 0.78, 0.32, z), [0, 0, 90], (0.64, 0.22, 0.64), mesh={"source": "cylinder", "material": DARK})
-    add("car_door", "car", (-0.82, 0.67, -0.62), None, mesh=None)
-    del things["car_door"]["mesh"]
-    box("car_door_panel", "car_door", (-0.03, -0.25, 0), (0.04, 0.25, 0.97), PAINT)
+    the_drive.make_car(sys.modules[__name__])
 
     # The way in is on the left. Everything in front of the seat is open
     add("ship", None)
@@ -581,8 +545,8 @@ def make_way():
     # The car keeps to the right
     way = np.gradient(road, axis=0)
     lane = road + 1.55 * np.stack([-way[:, 1], way[:, 0]], 1) / np.linalg.norm(way, axis=1)[:, None]
-    lane_y = [float(v) for v in height(lane[:, 0], lane[:, 1])]
-    seat = (-0.4, 1.2, 0.12)
+    lane_y = [float(v) for v in road_level + the_drive.crown(1.55)]
+    seat = the_drive.SEAT
     first, last = heading(lane[START], lane[START + 2]), heading(lane[-6], lane[-4])
     car_first = (lane[START][0], lane_y[START], lane[START][1])
     car_last = (lane[-5][0], lane_y[-5], lane[-5][1])
@@ -733,6 +697,10 @@ def make_way():
 
 def main():
     for source in sorted((HERE / "meshes").glob("*.sculta")):
+        # Those of the forest are copied, and the road is made in tools/drive.py
+        made = source.with_suffix(".glb")
+        if source.name.startswith("road_") or (the_woods.FOREST / "meshes" / source.name).exists() or made.exists() and made.stat().st_mtime >= source.stat().st_mtime:
+            continue
         subprocess.run([sys.argv[1], "eval", "--strict", "--scene", "--out", source.with_suffix(".glb"), source], check=True, capture_output=True)
     stays, comes = woods.entities()
     write("zones/woods.prefab.json", comes)
@@ -754,7 +722,7 @@ def main():
         "torch": {"transform": {}, "light": {"type": "spot", "color": [1, 0.93, 0.80], "intensity": 0, "range": 24, "inner_angle": 4, "outer_angle": 21, "radius": 0.02}},
         "torch_spill": {"parent": "torch", "light": {"type": "spot", "color": [1, 0.93, 0.80], "intensity": 0, "range": 14, "inner_angle": 10, "outer_angle": 52, "shadows": False}},
         "fog": {"transform": {"position": [0, round(woods.level, 2), 0]}, "fog": {"density": 0.03, "falloff": 0.16, "shafts": 0.35}},
-        "sky": {"transform": {}, "atmosphere": {"time": 2.5, "clouds": 0.3, "haze": 0.9, "moonlight": 4, "shadow_distance": 160, "air_before_land": 1}},
+        "sky": {"transform": {}, "atmosphere": {"time": 2.5, "clouds": 0.3, "haze": 0.9, "moonlight": 4, "shadow_distance": 90, "air_before_land": 1}},
         "title": words("bottom", -60, 34), "clock": words("bottom", -28, 20), "keys": words("top", 24, 20), **things}
     write("scenes/main.scene.json", {"entities": scene})
     write("project.json", {"name": "Odyssey", "main_scene": "scenes/main.scene.json", "width": 1920, "height": 1080, "render_scale": 0.85, "actions": {

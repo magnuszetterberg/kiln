@@ -1,0 +1,7 @@
+# All windows but the one in the driver's door
+# A car for one film: an old station wagon that nobody has built. It drives toward +Y and stands on Z 0
+units("m")
+def pane(a, b, c, d) = sheet([[a, b], [d, c]], t=0.005)
+front = pane((-0.71, 0.895, 0.945), (0.71, 0.895, 0.945), (0.57, 0.14, 1.392), (-0.57, 0.14, 1.392)) | mat("glass", color=(0.6, 0.7, 0.68), roughness=0.03)
+sides = [pane((0.83 * s, b, 0.965), (0.83 * s, a, 0.965), (0.64 * s, a, 1.392), (0.64 * s, b, 1.392)) for (a, b, s) in [(-1.90, -1.27, 1), (-1.22, -0.48, 1), (-0.42, 0.10, 1), (-1.90, -1.27, -1), (-1.22, -0.48, -1)]] | mat("glass", color=(0.6, 0.7, 0.68), roughness=0.03)
+back = pane((-0.74, -2.06, 0.95), (0.74, -2.06, 0.95), (0.58, -1.95, 1.392), (-0.58, -1.95, 1.392)) | mat("glass", color=(0.6, 0.7, 0.68), roughness=0.03)

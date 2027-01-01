@@ -2,7 +2,7 @@
 
 One shot of eight minutes, without a cut: a walk along a stream at night, a drive into the sunrise, a dive through a lake, an abandoned house, and a flight past the space station into a base on the moon. It will show what Kiln can do in one single world.
 
-**This is in the making.** The woods at the start are finished, and everything after them is made of simple shapes, to find the right tempo first. [PROGRESS.md](PROGRESS.md) shows how far it is, and [PROMPT.md](PROMPT.md) has the words that it is built from.
+**This is in the making.** The woods and the drive are finished. Everything after them is still made of simple shapes, which were there first to find the right tempo. [PROGRESS.md](PROGRESS.md) shows how far it is, and [PROMPT.md](PROMPT.md) has the words that it is built from.
 
 ```
 kiln run
@@ -25,15 +25,15 @@ F4 lets you fly around while the film goes on. Ten seconds after the end, the pr
 | | Chapter | Seconds | What happens | The real parts could come from |
 |---|---|---|---|---|
 | 1 | The woods | 52 | Night. Down along a stream with a flashlight, past a campfire, and to the road | Done, from `games/forest` |
-| 2 | Into the car | 12 | A car waits at the road | `games/rally` |
-| 3 | The drive | 74 | The sun rises from 3:00 to 11:00, and the car gets faster | `games/rally`, `benchmarks/tree_road` |
+| 2 | Into the car | 12 | A car waits at the road | Done. Wheels and sounds from `games/rally` |
+| 3 | The drive | 74 | The sun rises from 3:00 to 11:00, and the car gets faster | Done. Trees from `benchmarks/tree_road` |
 | 4 | Out of the car | 5 | It stops at a lake | |
 | 5 | Into the lake | 15 | A run along the jetty, and a jump | |
 | 6 | Under water | 40 | Shoals of fish, and trees that sank long ago | `games/reef` |
 | 7 | To the house | 28 | Out on the other side, and up to the front door | |
 | 8 | The house | 56 | Hall, living room, dining room, kitchen, and the room upstairs where the roof failed. A ship stands behind the house | `games/house` |
 | 9 | The ship | 20 | Out of the back door, and in | |
-| 10 | Back over the forest | 38 | Over the house and the lake, and back along the road to the woods of the start | `benchmarks/tree_road` |
+| 10 | Back over the forest | 38 | Over the house and the lake, and back along the road to the woods of the start | The forest is done |
 | 11 | Up into space | 20 | Through the clouds, until the Earth bends | `benchmarks/journey` |
 | 12 | The space station | 32 | Slowly past it | `benchmarks/journey` |
 | 13 | To the moon | 10 | | `benchmarks/journey` |
@@ -43,8 +43,8 @@ F4 lets you fly around while the film goes on. Ten seconds after the end, the pr
 ## Change it
 
 * **The tempo:** the table `SECONDS` at the top of `scripts/film.lua`. Save it while the film runs, and it changes at once. All chapters together may take 8 minutes, which a test checks
-* **The way of the camera, and where things are:** `tools/make_world.py` writes the scene, the land, the materials, and `scripts/route.lua`. `tools/woods.py` puts the forest of `games/forest` into it. It needs Python with numpy, and [Sculta](https://github.com/wrong-nebula/sculta) 0.5.1: `python3 tools/make_world.py <sculta>`
-
+* **The way of the camera, and where things are:** `tools/make_world.py` writes the scene, the land, the materials, and `scripts/route.lua`. `tools/woods.py` puts the forest of `games/forest` into it, and `tools/drive.py` makes the road, the ground, the trees, and the car. It needs Python with numpy, and [Sculta](https://github.com/wrong-nebula/sculta) 0.5.1: `python3 tools/make_world.py <sculta>`
+* **The trees:** `tools/take_trees.py` took them from `benchmarks/tree_road`. Nobody has to run it again, because the result is here
 * **What is only there for a while:** the table `ZONES` in `scripts/film.lua`
 
 ## How it can be one shot
@@ -55,5 +55,6 @@ F4 lets you fly around while the film goes on. Ten seconds after the end, the pr
 
 ## Sources
 
-* Photos of bark, stone, soil, moss, gravel, and wood: [Poly Haven](https://polyhaven.com), CC0. `games/forest/README.md` names them
+* Photos of bark, stone, soil, moss, gravel, asphalt, and wood: [Poly Haven](https://polyhaven.com), CC0. `games/forest/README.md` names them
+* Spruces and birches along the road: made with [TreeGen Studio](https://github.com/SamG-Coder/ProcThreeTree), MIT license, in `meshes/treegen_LICENSE.txt`
 * Everything else is made by the programs here and in `games/forest`

@@ -24,3 +24,16 @@ The first minute is real: the stream of `games/forest` with its flowing water, a
 * Everything small is only there until the car has left. It comes from `zones/woods.prefab.json`
 * 18 ms for a frame at 1920x1080 on an RTX 4070 Laptop during the first 5 seconds. The forest itself takes 15 on the same day
 * Still simple shapes: the car, the road, and the trees farther away
+
+## 3. The drive, 2027-01-01
+
+![Twelve pictures: a red station wagon at night, its cabin, a drive with headlights into a red sunrise and on through a sunny forest, and the forest from above](progress/3_drive.jpg)
+
+Real from the moment the flashlight finds the car until it stops at the lake. The flight back over the forest got the same trees.
+
+* A car made for this film, with a cabin, because the camera sits in it for more than a minute. The speedometer and the rev counter show what the car does, the wheels and the steering wheel turn with the road, and the body leans in bends
+* The sun rises in front of the car, through mist that goes away in the morning
+* An asphalt road of 1.9 km, and 86,676 trees from TreeGen Studio, with pictures of trees in the distance
+* An engine with five gears, wind, and the sound of the tires
+* 13 to 21 ms for a frame at 1920x1080 on an RTX 4070 Laptop. The sun moves, so all shadows are drawn again in every frame. That took up to 76 ms at first. Trees farther away than 90 m cast none now, and 40 m while it is night
+* Not real yet: the mirrors. The sky in them is a reflection, but the road and the trees are painted

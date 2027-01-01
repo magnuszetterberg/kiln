@@ -1,0 +1,183 @@
+"""The drive: an asphalt road through a real forest, and the car. tools/make_world.py calls this.
+
+The trees come from TreeGen Studio, see tools/take_trees.py. How they get simpler far away is explained in
+benchmarks/tree_road/README.md.
+"""
+import concurrent.futures
+import json
+import math
+import os
+import sys
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(HERE.parent / "forest" / "tools"))
+import kit  # noqa: E402
+
+SHARES = {"spruce_a": 0.34, "spruce_b": 0.28, "spruce_c": 0.14, "birch_a": 0.14, "birch_b": 0.10}
+MID, FAR, DISSOLVE = 32, 110, 0.3  # meters where the levels change, and the share of them over which they do
+# Trees farther from the camera than this cast no shadow. While the sun moves, all shadows are drawn again in every frame,
+# and a low sun shines through the whole forest: without a limit, that takes 42 ms. Those that are closer hide it anyway.
+SHADOWS = 90
+PLANE = 20.0  # a billboard is a plane this large, see benchmarks/tree_road/make.py
+HALF = 3.4  # of the road, in meters
+SEAT = (-0.4, 1.2, 0.12)  # where the eyes of the driver are
+CUT = {"transparency": "cutout", "double_sided": True, "finish": "leaf"}
+
+
+def smooth(t):
+    t = np.clip(t, 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def crown(off):
+    """The road is higher in the middle, so that rain runs off, and a bit above the land."""
+    return 0.07 - 0.01 * np.abs(off) ** 1.3
+
+
+# --- The road -----------------------------------------------------------------------------------------------------------
+def road_part(job):
+    """A part of the road as a sheet, whose u and v are meters across and along it."""
+    number, sculta, line, level, way, first = job
+    kit.MESHES = HERE / "meshes"
+    p = kit.Piece(f"road_{number}", "A part of the road", smooth=60)
+    rows, places, ways = [], [], []
+    for n, ((x, z), y, (dx, dz)) in enumerate(zip(line, level, way)):
+        row = []
+        for off in (-HALF, -HALF + 0.5, -1.5, 0, 1.5, HALF - 0.5, HALF):
+            px, pz, py = x - dz * off, z + dx * off, y + float(crown(off)) - (0.12 if abs(off) == HALF else 0)
+            row.append(f"({px:.4f},{-pz:.4f},{py:.4f})")
+            places.append((px, -pz, py))
+            ways.append((off, (first + n) * 1.5))
+        rows.append("[" + ",".join(row) + "]")
+    p.shape("sheet([" + ",\n ".join(rows) + "],t=0.02)", "leaf", (np.array(places), np.array(ways)))
+    return p.build(sculta)
+
+
+def make_road(w, sculta):
+    line = w.even(w.road, 1.5)
+    level = np.interp(np.linspace(0, 1, len(line)), np.linspace(0, 1, len(w.road)), w.road_level)
+    way = np.gradient(line, axis=0)
+    way /= np.linalg.norm(way, axis=1)[:, None]
+    jobs = []
+    for number, first in enumerate(range(0, len(line) - 1, 60)):
+        part = slice(first, min(first + 61, len(line)))
+        # Numbers near 0, or Sculta would lose the fine steps of places far away
+        middle = line[part].mean(0).round()
+        jobs.append((number, sculta, line[part] - middle, level[part], way[part], first))
+        w.add(f"road_{number}", "earth", (middle[0], 0, middle[1]), mesh={"source": f"meshes/road_{number}.glb", "material": "materials/road.material.json"})
+    with concurrent.futures.ThreadPoolExecutor(max(1, os.cpu_count() // 2)) as pool:
+        for line_ in pool.map(road_part, jobs):
+            if "FAILED" in line_:
+                raise SystemExit(line_)
+    w.write("materials/road.material.json", photo("asphalt_02", 1 / 3, (0.85, 0.85, 0.88)) | {"shader": "shaders/road.glsl"})
+
+
+# --- The ground ---------------------------------------------------------------------------------------------------------
+def photo(name, tiling, color=(1, 1, 1), ends=("color", "normal", "rough"), end="jpg", **more):
+    value = {"base_color": list(color), "roughness": 1.0, "tiling": tiling, "base_color_texture": f"textures/{name}_{ends[0]}.{end}", "normal_texture": f"textures/{name}_{ends[1]}.jpg"}
+    return value | ({"metallic_roughness_texture": f"textures/{name}_{ends[2]}.jpg"} if ends[2] else {}) | more
+
+
+def make_ground(w):
+    """Needles and old leaves, moss, gravel beside the road and the lake, and a strip of grass between."""
+    count = 4096
+    side = (np.arange(count) + 0.5) / count * w.WIDE - w.WIDE / 2
+    x, z = np.meshgrid(side, side)
+    off = w.near(w.fine, -w.WIDE / 2, w.WIDE / 2, count, 16)[0]
+    off = np.minimum(off, 99) + 0.35 * np.sin(z * 0.9 + 2 * np.sin(x * 0.37)) * np.cos(x * 0.7)
+    r = np.hypot((x - w.LAKE[0]) / w.LAKE_SIZE[0], (z - w.LAKE[1]) / w.LAKE_SIZE[1])
+    gravel = np.maximum(1 - smooth((off - 4.6) / 1.1), 1 - smooth((r - 1.05) / 0.12))
+    verge = (1 - gravel) * np.maximum(1 - smooth((off - 9.5) / 3.5), 1 - smooth((r - 1.2) / 0.3))
+    patches = 0.5 + 0.5 * np.sin(x / 7.3 + 2 * np.sin(z / 11)) * np.cos(z / 6.1 + np.sin(x / 9))
+    moss = (1 - gravel - verge) * smooth((patches - 0.35) / 0.35)
+    weights = np.stack([1 - gravel - verge - moss, moss, gravel, verge], 2).clip(0, 1)
+    w.the_woods.png(HERE / "terrain" / "land_weights.png", np.round(weights * 255).astype("u1"))
+    long = w.WIDE / 3
+    diff = ("diff", "nor_gl", None)
+    for name, image, tiling, color, ends in (("floor", "forrest_ground_01", long, (0.52, 0.50, 0.38), diff), ("moss", "forest_leaves_02", long * 0.94, (0.55, 0.62, 0.40), ("color", "normal", "rough")),
+                                             ("gravel", "gravel_floor", long * 0.91, (0.50, 0.53, 0.56), diff), ("verge", "forrest_ground_01", long, (0.42, 0.44, 0.30), diff)):
+        w.write(f"materials/land_{name}.material.json", photo(image, tiling, color, ends))
+    w.write("materials/land.material.json", {"base_color": [1, 1, 1], "roughness": 1.0, "layers": [f"materials/land_{n}.material.json" for n in ("floor", "moss", "gravel", "verge")], "layer_weights": "terrain/land_weights.png"})
+    w.add("land_grass", "land", grass={"layer": 4, "density": 240, "distance": 55, "height": 0.34, "width": 0.006, "clumping": 0.7, "color": [0.022, 0.034, 0.008], "tip_color": [0.13, 0.17, 0.045],
+                                       "dry": 0.2, "dry_color": [0.22, 0.17, 0.08], "wind": 2.5})
+    w.add("land_ferns", "land", ground_cover={"source": "meshes/fern_1.glb", "material": "materials/fern.material.json", "layer": 2, "density": 0.35, "distance": 50, "min_size": 0.9, "max_size": 1.8})
+
+
+# --- The trees ----------------------------------------------------------------------------------------------------------
+def make_trees(w, places):
+    """places: X and Z of each tree"""
+    looks = json.loads((HERE / "tools" / "trees.json").read_text())
+    rng = np.random.default_rng(5)
+    x, z = places.T
+    off = np.min([np.hypot(x - a, z - b) for a, b in w.road[::3]], 0)
+    # Birches and young trees like light, so they stand at the road and where the forest is thin
+    light = np.maximum(1 - smooth((off - 12) / 16), smooth((w.noise(x, z, 70, 14) - 0.25) / 0.4))
+    names = list(SHARES)
+    chance = np.array(list(SHARES.values())) * np.where(np.array([n in ("spruce_a", "spruce_b") for n in names]), 1 - 0.55 * light[:, None], 1 + 1.9 * light[:, None])
+    which = (rng.random(len(x))[:, None] > np.cumsum(chance / chance.sum(1, keepdims=True), 1)).sum(1)
+    rows = np.stack([x, w.height(x, z) - 0.06, z, rng.uniform(0, 360, len(x)), rng.uniform(0.78, 1.18, len(x))], 1)
+    for n, tree in enumerate(names):
+        kind, look = tree.split("_")[0], looks[tree]
+        for end, shrink in (("", 1), ("_far", PLANE)):
+            mine = (rows[which == n] / (shrink, shrink, shrink, 1, 1)).round(4 if end else 2).tolist()
+            (HERE / "terrain" / f"{tree}{end}.copies.json").write_text('{"copies": [' + ",\n".join(json.dumps(row, separators=(",", ":")) for row in mine) + "]}\n")
+        w.write(f"materials/treegen_{tree}.material.json", photo(f"treegen_{kind}_bark", 1, ends=("color", "normal", "rough")))
+        leaf = photo(f"treegen_{kind}_leaf", 1, (0.80, 0.62, 0.72) if kind == "spruce" else (0.85, 0.75, 0.80), end="png")
+        w.write(f"materials/treegen_{tree}_leaf.material.json", leaf | {"shader": "shaders/tree_leaf.glsl", "cutoff": 0.43} | CUT)
+        wide, base = look["size"]
+        colors = dict(zip(("red", "green", "blue", "lit_red", "lit_green", "lit_blue"), look["far"] + look["far_lit"]))
+        w.write(f"materials/treegen_{tree}_far.material.json", {"base_color": [1, 1, 1], "roughness": 0.75, "base_color_texture": f"images/treegen_{tree}_far_color.png", "shader": "shaders/tree_billboard.glsl", "cutoff": 0.5,
+                "reach": round(1.5 * wide, 1), "parameters": {"wide": round(wide / PLANE, 5), "base": round(base / PLANE, 5), "ahead": round(0.3 * wide / PLANE, 5), "shadows": SHADOWS} | colors} | CUT)
+        copies = f"terrain/{tree}.copies.json"
+        for level, least, most in (("near", 0, MID), ("mid", MID, FAR)):
+            for end in ("", "_leaf"):
+                mesh = {"source": f"meshes/treegen_{tree}_{level}{end}.glb", "material": f"materials/treegen_{tree}{end}.material.json", "copies": copies}
+                more = {"casts_shadows": False, "dissolve": DISSOLVE, "max_distance": most} | ({"min_distance": least} if least else {})
+                if end:
+                    more["parameters"] = dict(zip(("red", "green", "blue"), look[level]))
+                w.add(f"{tree}_{level}{end}", "earth", mesh=mesh | more)
+                # One mesh casts the shadow of all levels, so that it stays the same when they change
+                if level == "mid":
+                    w.add(f"{tree}_shadow{end}", "earth", mesh=mesh | {"only_shadow": True, "max_distance": SHADOWS})
+        w.add(f"{tree}_far", "earth", scale=(PLANE,) * 3, mesh={"source": "plane", "material": f"materials/treegen_{tree}_far.material.json", "copies": f"terrain/{tree}_far.copies.json",
+                                                                 "casts_shadows": False, "dissolve": DISSOLVE, "min_distance": FAR})
+    print(f"{len(x)} trees of TreeGen")
+
+
+# --- The car ------------------------------------------------------------------------------------------------------------
+def make_car(w):
+    w.write("materials/car_paint.material.json", {"base_color": [0.30, 0.018, 0.012], "metallic": 0.35, "roughness": 0.5, "finish": "clear_coat"})
+    w.write("materials/car_glass.material.json", {"base_color": [0.01, 0.03, 0.025], "roughness": 0.03, "transparency": "fade", "opacity": 0.05})
+    w.write("materials/car_lamps.material.json", {"base_color": [0.8, 0.8, 0.8], "roughness": 0.1, "shader": "shaders/lamp.glsl"})
+    w.write("materials/car_gauges.material.json", {"base_color": [1, 1, 1], "shader": "shaders/gauges.glsl"})
+    part = lambda name, parent, at=(0, 0, 0), turn=None, **mesh: w.add(name, parent, at, turn, mesh={"source": f"meshes/{name}.glb"} | mesh)
+    paint = {"material": "materials/car_paint.material.json"}
+    w.add("car", None)
+    # It leans and nods on its springs, and the wheels do not
+    w.add("car_body", "car")
+    part("car_shell", "car_body", **paint)
+    for name in ("car_trim", "car_inside", "car_seats"):
+        part(name, "car_body")
+    part("car_glass", "car_body", material="materials/car_glass.material.json", casts_shadows=False)
+    part("car_lamps", "car_body", material="materials/car_lamps.material.json")
+    w.add("car_gauges", "car_body", (-0.40, 0.945, -0.428), [70, 0, 0], (0.40, 1, 0.108), mesh={"source": "plane", "material": "materials/car_gauges.material.json"})
+    w.add("car_column", "car_body", (-0.40, 0.915, -0.30), [64, 0, 0])
+    part("car_steering", "car_column")
+    w.add("car_dome", "car_body", (0, 1.34, 0.35), light={"type": "point", "color": [1, 0.80, 0.55], "intensity": 0, "range": 3.5, "radius": 0.04})
+    w.add("car_door", "car_body", (-0.90, 0, -0.55))
+    part("car_door_shell", "car_door", **paint)
+    part("car_door_trim", "car_door")
+    w.write("materials/car_mirror.material.json", {"base_color": [0.8, 0.8, 0.8], "shader": "shaders/mirror.glsl"})
+    mirror = {"source": "cube", "material": "materials/car_mirror.material.json"}
+    w.add("car_mirror_side", "car_door", (-0.07, 1.02, 0.067), [0, 4, 0], (0.135, 0.088, 0.004), mesh=mirror)
+    w.add("car_mirror_inside", "car_body", (0.02, 1.315, -0.139), [-3, 0, 0], (0.222, 0.048, 0.004), mesh=mirror)
+    for side, name in ((-1, "left"), (1, "right")):
+        w.add(f"car_lamp_{name}", "car_body", (side * 0.69, 0.61, -2.14), [-3, side * -2, 0], light={"type": "spot", "color": [1, 0.90, 0.74], "intensity": 380, "range": 110, "inner_angle": 12, "outer_angle": 36, "radius": 0.05})
+        for z, end in ((-1.275, "front"), (1.275, "rear")):
+            w.add(f"car_hub_{name}_{end}", "car", (side * 0.79, 0.335, z))
+            w.add(f"car_wheel_{name}_{end}", f"car_hub_{name}_{end}", mesh={"source": "meshes/car_wheel.glb"})
+    for name in ("engine_load", "engine_coast", "wind", "gravel"):
+        w.add(f"car_{name}", "car", (0, 0.7, -1.2), audio_source={"clip": f"sounds/car_{name}.wav", "loop": True, "volume": 0})

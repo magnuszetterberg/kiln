@@ -1,0 +1,1 @@
+{"base_color": [0.8, 0.62, 0.72], "roughness": 1.0, "tiling": 1, "base_color_texture": "textures/treegen_spruce_leaf_color.png", "normal_texture": "textures/treegen_spruce_leaf_normal.jpg", "metallic_roughness_texture": "textures/treegen_spruce_leaf_rough.jpg", "shader": "shaders/tree_leaf.glsl", "cutoff": 0.43, "transparency": "cutout", "double_sided": true, "finish": "leaf"}

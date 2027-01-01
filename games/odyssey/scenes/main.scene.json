@@ -91,7 +91,7 @@
     "clouds": 0.3,
     "haze": 0.9,
     "moonlight": 4,
-    "shadow_distance": 160,
+    "shadow_distance": 90,
     "air_before_land": 1
    }
   },
@@ -160,6 +160,438 @@
     "shape": "mesh"
    }
   },
+  "land_grass": {
+   "parent": "land",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "grass": {
+    "layer": 4,
+    "density": 240,
+    "distance": 55,
+    "height": 0.34,
+    "width": 0.006,
+    "clumping": 0.7,
+    "color": [
+     0.022,
+     0.034,
+     0.008
+    ],
+    "tip_color": [
+     0.13,
+     0.17,
+     0.045
+    ],
+    "dry": 0.2,
+    "dry_color": [
+     0.22,
+     0.17,
+     0.08
+    ],
+    "wind": 2.5
+   }
+  },
+  "land_ferns": {
+   "parent": "land",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "ground_cover": {
+    "source": "meshes/fern_1.glb",
+    "material": "materials/fern.material.json",
+    "layer": 2,
+    "density": 0.35,
+    "distance": 50,
+    "min_size": 0.9,
+    "max_size": 1.8
+   }
+  },
+  "road_0": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     -1295.0,
+     0.0,
+     88.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/road_0.glb",
+    "material": "materials/road.material.json"
+   }
+  },
+  "road_1": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     -1223.0,
+     0.0,
+     142.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/road_1.glb",
+    "material": "materials/road.material.json"
+   }
+  },
+  "road_2": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     -1145.0,
+     0.0,
+     187.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/road_2.glb",
+    "material": "materials/road.material.json"
+   }
+  },
+  "road_3": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     -1060.0,
+     0.0,
+     217.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/road_3.glb",
+    "material": "materials/road.material.json"
+   }
+  },
+  "road_4": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     -972.0,
+     0.0,
+     225.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/road_4.glb",
+    "material": "materials/road.material.json"
+   }
+  },
+  "road_5": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     -884.0,
+     0.0,
+     211.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/road_5.glb",
+    "material": "materials/road.material.json"
+   }
+  },
+  "road_6": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     -795.0,
+     0.0,
+     198.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/road_6.glb",
+    "material": "materials/road.material.json"
+   }
+  },
+  "road_7": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     -719.0,
+     0.0,
+     152.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/road_7.glb",
+    "material": "materials/road.material.json"
+   }
+  },
+  "road_8": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     -651.0,
+     0.0,
+     94.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/road_8.glb",
+    "material": "materials/road.material.json"
+   }
+  },
+  "road_9": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     -581.0,
+     0.0,
+     37.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/road_9.glb",
+    "material": "materials/road.material.json"
+   }
+  },
+  "road_10": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     -509.0,
+     0.0,
+     -17.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/road_10.glb",
+    "material": "materials/road.material.json"
+   }
+  },
+  "road_11": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     -430.0,
+     0.0,
+     -58.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/road_11.glb",
+    "material": "materials/road.material.json"
+   }
+  },
+  "road_12": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     -342.0,
+     0.0,
+     -65.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/road_12.glb",
+    "material": "materials/road.material.json"
+   }
+  },
+  "road_13": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     -256.0,
+     0.0,
+     -41.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/road_13.glb",
+    "material": "materials/road.material.json"
+   }
+  },
+  "road_14": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     -184.0,
+     0.0,
+     12.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/road_14.glb",
+    "material": "materials/road.material.json"
+   }
+  },
+  "road_15": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     -120.0,
+     0.0,
+     75.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/road_15.glb",
+    "material": "materials/road.material.json"
+   }
+  },
+  "road_16": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     -47.0,
+     0.0,
+     128.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/road_16.glb",
+    "material": "materials/road.material.json"
+   }
+  },
+  "road_17": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     32.0,
+     0.0,
+     169.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/road_17.glb",
+    "material": "materials/road.material.json"
+   }
+  },
+  "road_18": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     119.0,
+     0.0,
+     182.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/road_18.glb",
+    "material": "materials/road.material.json"
+   }
+  },
+  "road_19": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     204.0,
+     0.0,
+     154.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/road_19.glb",
+    "material": "materials/road.material.json"
+   }
+  },
+  "road_20": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     278.0,
+     0.0,
+     104.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/road_20.glb",
+    "material": "materials/road.material.json"
+   }
+  },
+  "road_21": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     339.0,
+     0.0,
+     37.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/road_21.glb",
+    "material": "materials/road.material.json"
+   }
+  },
+  "road_22": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     400.0,
+     0.0,
+     -28.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/road_22.glb",
+    "material": "materials/road.material.json"
+   }
+  },
+  "road_23": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     475.0,
+     0.0,
+     -76.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/road_23.glb",
+    "material": "materials/road.material.json"
+   }
+  },
+  "road_24": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     562.0,
+     0.0,
+     -92.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/road_24.glb",
+    "material": "materials/road.material.json"
+   }
+  },
+  "road_25": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     648.0,
+     0.0,
+     -68.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/road_25.glb",
+    "material": "materials/road.material.json"
+   }
+  },
+  "road_26": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     704.0,
+     0.0,
+     -47.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/road_26.glb",
+    "material": "materials/road.material.json"
+   }
+  },
   "country": {
    "parent": "earth",
    "transform": {
@@ -190,7 +622,7 @@
     "casts_shadows": false
    }
   },
-  "around_spruce_1": {
+  "spruce_a_near": {
    "parent": "earth",
    "transform": {
     "position": [
@@ -200,12 +632,15 @@
     ]
    },
    "mesh": {
-    "source": "meshes/spruce_1.glb",
-    "material": "materials/spruce_1.material.json",
-    "copies": "terrain/around_spruce_1.copies.json"
+    "source": "meshes/treegen_spruce_a_near.glb",
+    "material": "materials/treegen_spruce_a.material.json",
+    "copies": "terrain/spruce_a.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "max_distance": 32
    }
   },
-  "around_spruce_1_leaves": {
+  "spruce_a_near_leaf": {
    "parent": "earth",
    "transform": {
     "position": [
@@ -215,12 +650,20 @@
     ]
    },
    "mesh": {
-    "source": "meshes/spruce_1_leaf.glb",
-    "material": "materials/spruce_leaf.material.json",
-    "copies": "terrain/around_spruce_1.copies.json"
+    "source": "meshes/treegen_spruce_a_near_leaf.glb",
+    "material": "materials/treegen_spruce_a_leaf.material.json",
+    "copies": "terrain/spruce_a.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "max_distance": 32,
+    "parameters": {
+     "red": 1.005,
+     "green": 1.004,
+     "blue": 0.967
+    }
    }
   },
-  "around_spruce_2": {
+  "spruce_a_mid": {
    "parent": "earth",
    "transform": {
     "position": [
@@ -230,12 +673,16 @@
     ]
    },
    "mesh": {
-    "source": "meshes/spruce_2.glb",
-    "material": "materials/spruce_2.material.json",
-    "copies": "terrain/around_spruce_2.copies.json"
+    "source": "meshes/treegen_spruce_a_mid.glb",
+    "material": "materials/treegen_spruce_a.material.json",
+    "copies": "terrain/spruce_a.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "max_distance": 110,
+    "min_distance": 32
    }
   },
-  "around_spruce_2_leaves": {
+  "spruce_a_shadow": {
    "parent": "earth",
    "transform": {
     "position": [
@@ -245,12 +692,14 @@
     ]
    },
    "mesh": {
-    "source": "meshes/spruce_2_leaf.glb",
-    "material": "materials/spruce_leaf.material.json",
-    "copies": "terrain/around_spruce_2.copies.json"
+    "source": "meshes/treegen_spruce_a_mid.glb",
+    "material": "materials/treegen_spruce_a.material.json",
+    "copies": "terrain/spruce_a.copies.json",
+    "only_shadow": true,
+    "max_distance": 90
    }
   },
-  "birch": {
+  "spruce_a_mid_leaf": {
    "parent": "earth",
    "transform": {
     "position": [
@@ -260,11 +709,21 @@
     ]
    },
    "mesh": {
-    "source": "meshes/birch.glb",
-    "copies": "terrain/birch.copies.json"
+    "source": "meshes/treegen_spruce_a_mid_leaf.glb",
+    "material": "materials/treegen_spruce_a_leaf.material.json",
+    "copies": "terrain/spruce_a.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "max_distance": 110,
+    "min_distance": 32,
+    "parameters": {
+     "red": 0.669,
+     "green": 0.82,
+     "blue": 0.633
+    }
    }
   },
-  "spruce": {
+  "spruce_a_shadow_leaf": {
    "parent": "earth",
    "transform": {
     "position": [
@@ -274,11 +733,37 @@
     ]
    },
    "mesh": {
-    "source": "meshes/spruce.glb",
-    "copies": "terrain/spruce.copies.json"
+    "source": "meshes/treegen_spruce_a_mid_leaf.glb",
+    "material": "materials/treegen_spruce_a_leaf.material.json",
+    "copies": "terrain/spruce_a.copies.json",
+    "only_shadow": true,
+    "max_distance": 90
    }
   },
-  "dashes": {
+  "spruce_a_far": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     20.0,
+     20.0,
+     20.0
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/treegen_spruce_a_far.material.json",
+    "copies": "terrain/spruce_a_far.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "min_distance": 110
+   }
+  },
+  "spruce_b_near": {
    "parent": "earth",
    "transform": {
     "position": [
@@ -288,8 +773,558 @@
     ]
    },
    "mesh": {
-    "source": "meshes/dash.glb",
-    "copies": "terrain/dashes.copies.json"
+    "source": "meshes/treegen_spruce_b_near.glb",
+    "material": "materials/treegen_spruce_b.material.json",
+    "copies": "terrain/spruce_b.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "max_distance": 32
+   }
+  },
+  "spruce_b_near_leaf": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_spruce_b_near_leaf.glb",
+    "material": "materials/treegen_spruce_b_leaf.material.json",
+    "copies": "terrain/spruce_b.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "max_distance": 32,
+    "parameters": {
+     "red": 0.9,
+     "green": 0.931,
+     "blue": 0.874
+    }
+   }
+  },
+  "spruce_b_mid": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_spruce_b_mid.glb",
+    "material": "materials/treegen_spruce_b.material.json",
+    "copies": "terrain/spruce_b.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "max_distance": 110,
+    "min_distance": 32
+   }
+  },
+  "spruce_b_shadow": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_spruce_b_mid.glb",
+    "material": "materials/treegen_spruce_b.material.json",
+    "copies": "terrain/spruce_b.copies.json",
+    "only_shadow": true,
+    "max_distance": 90
+   }
+  },
+  "spruce_b_mid_leaf": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_spruce_b_mid_leaf.glb",
+    "material": "materials/treegen_spruce_b_leaf.material.json",
+    "copies": "terrain/spruce_b.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "max_distance": 110,
+    "min_distance": 32,
+    "parameters": {
+     "red": 0.678,
+     "green": 0.782,
+     "blue": 0.611
+    }
+   }
+  },
+  "spruce_b_shadow_leaf": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_spruce_b_mid_leaf.glb",
+    "material": "materials/treegen_spruce_b_leaf.material.json",
+    "copies": "terrain/spruce_b.copies.json",
+    "only_shadow": true,
+    "max_distance": 90
+   }
+  },
+  "spruce_b_far": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     20.0,
+     20.0,
+     20.0
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/treegen_spruce_b_far.material.json",
+    "copies": "terrain/spruce_b_far.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "min_distance": 110
+   }
+  },
+  "spruce_c_near": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_spruce_c_near.glb",
+    "material": "materials/treegen_spruce_c.material.json",
+    "copies": "terrain/spruce_c.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "max_distance": 32
+   }
+  },
+  "spruce_c_near_leaf": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_spruce_c_near_leaf.glb",
+    "material": "materials/treegen_spruce_c_leaf.material.json",
+    "copies": "terrain/spruce_c.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "max_distance": 32,
+    "parameters": {
+     "red": 0.995,
+     "green": 0.963,
+     "blue": 1.02
+    }
+   }
+  },
+  "spruce_c_mid": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_spruce_c_mid.glb",
+    "material": "materials/treegen_spruce_c.material.json",
+    "copies": "terrain/spruce_c.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "max_distance": 110,
+    "min_distance": 32
+   }
+  },
+  "spruce_c_shadow": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_spruce_c_mid.glb",
+    "material": "materials/treegen_spruce_c.material.json",
+    "copies": "terrain/spruce_c.copies.json",
+    "only_shadow": true,
+    "max_distance": 90
+   }
+  },
+  "spruce_c_mid_leaf": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_spruce_c_mid_leaf.glb",
+    "material": "materials/treegen_spruce_c_leaf.material.json",
+    "copies": "terrain/spruce_c.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "max_distance": 110,
+    "min_distance": 32,
+    "parameters": {
+     "red": 0.97,
+     "green": 0.911,
+     "blue": 0.943
+    }
+   }
+  },
+  "spruce_c_shadow_leaf": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_spruce_c_mid_leaf.glb",
+    "material": "materials/treegen_spruce_c_leaf.material.json",
+    "copies": "terrain/spruce_c.copies.json",
+    "only_shadow": true,
+    "max_distance": 90
+   }
+  },
+  "spruce_c_far": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     20.0,
+     20.0,
+     20.0
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/treegen_spruce_c_far.material.json",
+    "copies": "terrain/spruce_c_far.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "min_distance": 110
+   }
+  },
+  "birch_a_near": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_birch_a_near.glb",
+    "material": "materials/treegen_birch_a.material.json",
+    "copies": "terrain/birch_a.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "max_distance": 32
+   }
+  },
+  "birch_a_near_leaf": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_birch_a_near_leaf.glb",
+    "material": "materials/treegen_birch_a_leaf.material.json",
+    "copies": "terrain/birch_a.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "max_distance": 32,
+    "parameters": {
+     "red": 1.107,
+     "green": 1.067,
+     "blue": 1.005
+    }
+   }
+  },
+  "birch_a_mid": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_birch_a_mid.glb",
+    "material": "materials/treegen_birch_a.material.json",
+    "copies": "terrain/birch_a.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "max_distance": 110,
+    "min_distance": 32
+   }
+  },
+  "birch_a_shadow": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_birch_a_mid.glb",
+    "material": "materials/treegen_birch_a.material.json",
+    "copies": "terrain/birch_a.copies.json",
+    "only_shadow": true,
+    "max_distance": 90
+   }
+  },
+  "birch_a_mid_leaf": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_birch_a_mid_leaf.glb",
+    "material": "materials/treegen_birch_a_leaf.material.json",
+    "copies": "terrain/birch_a.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "max_distance": 110,
+    "min_distance": 32,
+    "parameters": {
+     "red": 1.062,
+     "green": 1.019,
+     "blue": 0.818
+    }
+   }
+  },
+  "birch_a_shadow_leaf": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_birch_a_mid_leaf.glb",
+    "material": "materials/treegen_birch_a_leaf.material.json",
+    "copies": "terrain/birch_a.copies.json",
+    "only_shadow": true,
+    "max_distance": 90
+   }
+  },
+  "birch_a_far": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     20.0,
+     20.0,
+     20.0
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/treegen_birch_a_far.material.json",
+    "copies": "terrain/birch_a_far.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "min_distance": 110
+   }
+  },
+  "birch_b_near": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_birch_b_near.glb",
+    "material": "materials/treegen_birch_b.material.json",
+    "copies": "terrain/birch_b.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "max_distance": 32
+   }
+  },
+  "birch_b_near_leaf": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_birch_b_near_leaf.glb",
+    "material": "materials/treegen_birch_b_leaf.material.json",
+    "copies": "terrain/birch_b.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "max_distance": 32,
+    "parameters": {
+     "red": 1.089,
+     "green": 1.051,
+     "blue": 0.957
+    }
+   }
+  },
+  "birch_b_mid": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_birch_b_mid.glb",
+    "material": "materials/treegen_birch_b.material.json",
+    "copies": "terrain/birch_b.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "max_distance": 110,
+    "min_distance": 32
+   }
+  },
+  "birch_b_shadow": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_birch_b_mid.glb",
+    "material": "materials/treegen_birch_b.material.json",
+    "copies": "terrain/birch_b.copies.json",
+    "only_shadow": true,
+    "max_distance": 90
+   }
+  },
+  "birch_b_mid_leaf": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_birch_b_mid_leaf.glb",
+    "material": "materials/treegen_birch_b_leaf.material.json",
+    "copies": "terrain/birch_b.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "max_distance": 110,
+    "min_distance": 32,
+    "parameters": {
+     "red": 1.157,
+     "green": 1.1,
+     "blue": 0.884
+    }
+   }
+  },
+  "birch_b_shadow_leaf": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_birch_b_mid_leaf.glb",
+    "material": "materials/treegen_birch_b_leaf.material.json",
+    "copies": "terrain/birch_b.copies.json",
+    "only_shadow": true,
+    "max_distance": 90
+   }
+  },
+  "birch_b_far": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     20.0,
+     20.0,
+     20.0
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/treegen_birch_b_far.material.json",
+    "copies": "terrain/birch_b_far.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "min_distance": 110
    }
   },
   "posts": {
@@ -5392,392 +6427,462 @@
     ]
    }
   },
-  "car_floor": {
+  "car_body": {
    "parent": "car",
    "transform": {
     "position": [
      0.0,
-     0.335,
+     0.0,
      0.0
-    ],
-    "scale": [
-     1.7,
-     0.17,
-     4.2
     ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/dark.material.json"
    }
   },
-  "car_hood": {
-   "parent": "car",
+  "car_shell": {
+   "parent": "car_body",
    "transform": {
     "position": [
      0.0,
-     0.65,
-     -1.525
-    ],
-    "scale": [
-     1.7,
-     0.46,
-     1.15
+     0.0,
+     0.0
     ]
    },
    "mesh": {
-    "source": "cube",
-    "material": "materials/car.material.json"
+    "source": "meshes/car_shell.glb",
+    "material": "materials/car_paint.material.json"
    }
   },
-  "car_dash": {
-   "parent": "car",
+  "car_trim": {
+   "parent": "car_body",
    "transform": {
     "position": [
      0.0,
-     0.775,
-     -0.8
-    ],
-    "scale": [
-     1.6,
-     0.35,
-     0.3
+     0.0,
+     0.0
     ]
    },
    "mesh": {
-    "source": "cube",
-    "material": "materials/dark.material.json"
+    "source": "meshes/car_trim.glb"
    }
   },
-  "car_boot": {
-   "parent": "car",
+  "car_inside": {
+   "parent": "car_body",
    "transform": {
     "position": [
      0.0,
-     0.685,
-     1.7
-    ],
-    "scale": [
-     1.7,
-     0.53,
-     0.8
+     0.0,
+     0.0
     ]
    },
    "mesh": {
-    "source": "cube",
-    "material": "materials/car.material.json"
+    "source": "meshes/car_inside.glb"
    }
   },
-  "car_roof": {
-   "parent": "car",
+  "car_seats": {
+   "parent": "car_body",
    "transform": {
     "position": [
      0.0,
-     1.45,
-     0.525
-    ],
-    "scale": [
-     1.44,
-     0.06,
-     1.55
+     0.0,
+     0.0
     ]
    },
    "mesh": {
-    "source": "cube",
-    "material": "materials/car.material.json"
+    "source": "meshes/car_seats.glb"
    }
   },
-  "car_seat": {
-   "parent": "car",
+  "car_glass": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_glass.glb",
+    "material": "materials/car_glass.material.json",
+    "casts_shadows": false
+   }
+  },
+  "car_lamps": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_lamps.glb",
+    "material": "materials/car_lamps.material.json"
+   }
+  },
+  "car_gauges": {
+   "parent": "car_body",
    "transform": {
     "position": [
      -0.4,
-     0.52,
-     0.325
+     0.945,
+     -0.428
+    ],
+    "rotation": [
+     70,
+     0,
+     0
     ],
     "scale": [
-     0.56,
-     0.2,
+     0.4,
+     1.0,
+     0.108
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/car_gauges.material.json"
+   }
+  },
+  "car_column": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     -0.4,
+     0.915,
+     -0.3
+    ],
+    "rotation": [
+     64,
+     0,
+     0
+    ]
+   }
+  },
+  "car_steering": {
+   "parent": "car_column",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_steering.glb"
+   }
+  },
+  "car_dome": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     0.0,
+     1.34,
+     0.35
+    ]
+   },
+   "light": {
+    "type": "point",
+    "color": [
+     1,
+     0.8,
      0.55
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/goods.material.json"
-   }
-  },
-  "car_seat_back": {
-   "parent": "car",
-   "transform": {
-    "position": [
-     -0.4,
-     0.875,
-     0.575
     ],
-    "scale": [
-     0.56,
-     0.55,
-     0.15
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/goods.material.json"
-   }
-  },
-  "car_right": {
-   "parent": "car",
-   "transform": {
-    "position": [
-     0.815,
-     0.67,
-     0.175
-    ],
-    "scale": [
-     0.07,
-     0.5,
-     2.25
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/car.material.json"
-   }
-  },
-  "car_left": {
-   "parent": "car",
-   "transform": {
-    "position": [
-     -0.815,
-     0.67,
-     0.825
-    ],
-    "scale": [
-     0.07,
-     0.5,
-     0.95
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/car.material.json"
-   }
-  },
-  "car_post_left": {
-   "parent": "car",
-   "transform": {
-    "position": [
-     -0.77,
-     1.18,
-     -0.6
-    ],
-    "rotation": [
-     38,
-     0,
-     0
-    ],
-    "scale": [
-     0.06,
-     0.7,
-     0.06
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/car.material.json"
-   }
-  },
-  "car_lamp_left": {
-   "parent": "car",
-   "transform": {
-    "position": [
-     -0.6,
-     0.68,
-     -2.15
-    ],
-    "rotation": [
-     -3,
-     0,
-     0
-    ]
-   },
-   "light": {
-    "type": "spot",
-    "intensity": 900,
-    "range": 110,
-    "inner_angle": 14,
-    "outer_angle": 34
-   }
-  },
-  "car_wheel_left_front": {
-   "parent": "car",
-   "transform": {
-    "position": [
-     -0.78,
-     0.32,
-     -1.3
-    ],
-    "rotation": [
-     0,
-     0,
-     90
-    ],
-    "scale": [
-     0.64,
-     0.22,
-     0.64
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/dark.material.json"
-   }
-  },
-  "car_wheel_left_rear": {
-   "parent": "car",
-   "transform": {
-    "position": [
-     -0.78,
-     0.32,
-     1.3
-    ],
-    "rotation": [
-     0,
-     0,
-     90
-    ],
-    "scale": [
-     0.64,
-     0.22,
-     0.64
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/dark.material.json"
-   }
-  },
-  "car_post_right": {
-   "parent": "car",
-   "transform": {
-    "position": [
-     0.77,
-     1.18,
-     -0.6
-    ],
-    "rotation": [
-     38,
-     0,
-     0
-    ],
-    "scale": [
-     0.06,
-     0.7,
-     0.06
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/car.material.json"
-   }
-  },
-  "car_lamp_right": {
-   "parent": "car",
-   "transform": {
-    "position": [
-     0.6,
-     0.68,
-     -2.15
-    ],
-    "rotation": [
-     -3,
-     0,
-     0
-    ]
-   },
-   "light": {
-    "type": "spot",
-    "intensity": 900,
-    "range": 110,
-    "inner_angle": 14,
-    "outer_angle": 34
-   }
-  },
-  "car_wheel_right_front": {
-   "parent": "car",
-   "transform": {
-    "position": [
-     0.78,
-     0.32,
-     -1.3
-    ],
-    "rotation": [
-     0,
-     0,
-     90
-    ],
-    "scale": [
-     0.64,
-     0.22,
-     0.64
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/dark.material.json"
-   }
-  },
-  "car_wheel_right_rear": {
-   "parent": "car",
-   "transform": {
-    "position": [
-     0.78,
-     0.32,
-     1.3
-    ],
-    "rotation": [
-     0,
-     0,
-     90
-    ],
-    "scale": [
-     0.64,
-     0.22,
-     0.64
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/dark.material.json"
+    "intensity": 0,
+    "range": 3.5,
+    "radius": 0.04
    }
   },
   "car_door": {
-   "parent": "car",
+   "parent": "car_body",
    "transform": {
     "position": [
-     -0.82,
-     0.67,
-     -0.62
+     -0.9,
+     0.0,
+     -0.55
     ]
    }
   },
-  "car_door_panel": {
+  "car_door_shell": {
    "parent": "car_door",
    "transform": {
     "position": [
-     0.005,
      0.0,
-     0.485
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_door_shell.glb",
+    "material": "materials/car_paint.material.json"
+   }
+  },
+  "car_door_trim": {
+   "parent": "car_door",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_door_trim.glb"
+   }
+  },
+  "car_mirror_side": {
+   "parent": "car_door",
+   "transform": {
+    "position": [
+     -0.07,
+     1.02,
+     0.067
+    ],
+    "rotation": [
+     0,
+     4,
+     0
     ],
     "scale": [
-     0.07,
-     0.5,
-     0.97
+     0.135,
+     0.088,
+     0.004
     ]
    },
    "mesh": {
     "source": "cube",
-    "material": "materials/car.material.json"
+    "material": "materials/car_mirror.material.json"
+   }
+  },
+  "car_mirror_inside": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     0.02,
+     1.315,
+     -0.139
+    ],
+    "rotation": [
+     -3,
+     0,
+     0
+    ],
+    "scale": [
+     0.222,
+     0.048,
+     0.004
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/car_mirror.material.json"
+   }
+  },
+  "car_lamp_left": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     -0.69,
+     0.61,
+     -2.14
+    ],
+    "rotation": [
+     -3,
+     2,
+     0
+    ]
+   },
+   "light": {
+    "type": "spot",
+    "color": [
+     1,
+     0.9,
+     0.74
+    ],
+    "intensity": 380,
+    "range": 110,
+    "inner_angle": 12,
+    "outer_angle": 36,
+    "radius": 0.05
+   }
+  },
+  "car_hub_left_front": {
+   "parent": "car",
+   "transform": {
+    "position": [
+     -0.79,
+     0.335,
+     -1.275
+    ]
+   }
+  },
+  "car_wheel_left_front": {
+   "parent": "car_hub_left_front",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_wheel.glb"
+   }
+  },
+  "car_hub_left_rear": {
+   "parent": "car",
+   "transform": {
+    "position": [
+     -0.79,
+     0.335,
+     1.275
+    ]
+   }
+  },
+  "car_wheel_left_rear": {
+   "parent": "car_hub_left_rear",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_wheel.glb"
+   }
+  },
+  "car_lamp_right": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     0.69,
+     0.61,
+     -2.14
+    ],
+    "rotation": [
+     -3,
+     -2,
+     0
+    ]
+   },
+   "light": {
+    "type": "spot",
+    "color": [
+     1,
+     0.9,
+     0.74
+    ],
+    "intensity": 380,
+    "range": 110,
+    "inner_angle": 12,
+    "outer_angle": 36,
+    "radius": 0.05
+   }
+  },
+  "car_hub_right_front": {
+   "parent": "car",
+   "transform": {
+    "position": [
+     0.79,
+     0.335,
+     -1.275
+    ]
+   }
+  },
+  "car_wheel_right_front": {
+   "parent": "car_hub_right_front",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_wheel.glb"
+   }
+  },
+  "car_hub_right_rear": {
+   "parent": "car",
+   "transform": {
+    "position": [
+     0.79,
+     0.335,
+     1.275
+    ]
+   }
+  },
+  "car_wheel_right_rear": {
+   "parent": "car_hub_right_rear",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_wheel.glb"
+   }
+  },
+  "car_engine_load": {
+   "parent": "car",
+   "transform": {
+    "position": [
+     0.0,
+     0.7,
+     -1.2
+    ]
+   },
+   "audio_source": {
+    "clip": "sounds/car_engine_load.wav",
+    "loop": true,
+    "volume": 0
+   }
+  },
+  "car_engine_coast": {
+   "parent": "car",
+   "transform": {
+    "position": [
+     0.0,
+     0.7,
+     -1.2
+    ]
+   },
+   "audio_source": {
+    "clip": "sounds/car_engine_coast.wav",
+    "loop": true,
+    "volume": 0
+   }
+  },
+  "car_wind": {
+   "parent": "car",
+   "transform": {
+    "position": [
+     0.0,
+     0.7,
+     -1.2
+    ]
+   },
+   "audio_source": {
+    "clip": "sounds/car_wind.wav",
+    "loop": true,
+    "volume": 0
+   }
+  },
+  "car_gravel": {
+   "parent": "car",
+   "transform": {
+    "position": [
+     0.0,
+     0.7,
+     -1.2
+    ]
+   },
+   "audio_source": {
+    "clip": "sounds/car_gravel.wav",
+    "loop": true,
+    "volume": 0
    }
   },
   "ship": {
