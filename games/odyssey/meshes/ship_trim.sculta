@@ -10,12 +10,20 @@ _door = box(1.0, 1.40, 1.95, at=(-2.0, -0.70, 2.075)) | bevel(between(sides, sid
 _outside = loft([(-5.15, sec(0.55, 0.92, 1.14, 0.6)), (-4.75, sec(1.10, 0.72, 1.31, 0.6)), (-3.95, sec(1.62, 0.60, 1.54, 0.6)), (-3.47, sec(1.88, 0.56, 1.70, 0.65)), (-2.20, sec(2.08, 0.55, 3.60, 0.80)), (2.70, sec(2.08, 0.55, 3.60, 0.80)), (4.10, sec(1.80, 0.75, 3.42, 0.78)), (5.00, sec(1.45, 1.05, 3.05, 0.75))]) | rot(90, 0, 0)
 _hollow = loft([(-3.36, room(1.76, 1.02, 1.64, 0.05)), (-2.12, room(1.93, 1.02, 3.43, 0.38)), (2.60, room(1.93, 1.02, 3.43, 0.38))]) | rot(90, 0, 0)
 _rubber = (0.018, 0.018, 0.02)
-_skin = cut(_outside | scale(1.005, 1.005, 1.003), _hollow)
+# The seals go through the whole wall and stand out on both sides, and they make the openings a centimeter narrower. If any side of
+# them were in the same place as a side of the wall, the picture would flicker between the two
+_room = loft([(-3.28, room(1.69, 1.10, 1.60, 0.04)), (-2.05, room(1.85, 1.10, 3.35, 0.35)), (2.52, room(1.85, 1.10, 3.35, 0.35))]) | rot(90, 0, 0)
+_skin = cut(_outside | scale(1.005, 1.005, 1.003), _room | scale(0.994, 0.994, 0.994))
+_pane_in = box(2.70, 1.3, 1.82) | bevel(between(top, sides), 0.10) | rot(33.6, 0, 0) | move(0, 2.92, 2.525)
+_side_in = extrude2d([(2.845, 1.93), (2.352, 2.89), (2.294, 2.95), (1.058, 2.95), (0.93, 2.854), (0.811, 2.016), (0.905, 1.93)], -2.7, 2.7, plane="yz")
+_middle = box(3.1, 9, 9, at=(0, 0, 2))  # the frames of the side windows must not cross the one in front
+_sky_in = box(1.28, 0.78, 1.3, at=(0, 1.35, 3.4)) | bevel(vertical, 0.10, segs=3)
+_door_in = box(1.1, 1.38, 1.93, at=(-2.0, -0.70, 2.075)) | bevel(between(sides, sides), 0.10)
 _pane_out = box(2.90, 1.1, 2.00) | bevel(between(top, sides), 0.14) | rot(33.6, 0, 0) | move(0, 2.92, 2.525)
 _side_out = extrude2d([(3.00, 1.84), (2.42, 2.97), (2.32, 3.04), (1.01, 3.04), (0.84, 2.90), (0.72, 1.98), (0.84, 1.84)], -2.6, 2.6, plane="yz")
 _sky_out = box(1.44, 0.94, 1.0, at=(0, 1.35, 3.4)) | bevel(vertical, 0.14, segs=3)
 _door_out = box(0.8, 1.54, 2.09, at=(-2.0, -0.70, 2.075)) | bevel(between(sides, sides), 0.14)
-seals = [intersect(_skin, cut(a, b)) for (a, b) in [(_pane_out, _pane), (_side_out, _side), (_sky_out, _sky), (_door_out, _door)]] | mat("rubber", color=_rubber, roughness=0.6) | smooth(30)
+seals = [intersect(_skin, cut(a, b)) for (a, b) in [(_pane_out, _pane_in), (cut(_side_out, _middle), _side_in), (_sky_out, _sky_in), (_door_out, _door_in)]] | mat("rubber", color=_rubber, roughness=0.6) | smooth(30)
 _bell = revolve([(0.16, 0.0), (0.24, 0.0), (0.33, -0.30), (0.37, -0.62), (0.33, -0.62), (0.29, -0.30)], segs=40)
 bells = [_bell | rot(-90, 0, 0) | move(2.95 * s, -4.62, 1.75) for s in [-1, 1]] | mat("burnt", color=(0.20, 0.16, 0.13), metallic=1, roughness=0.42) | smooth(40)
 rings = [torus(0.365, 0.018, segs=40) | rot(90, 0, 0) | move(2.95 * s, -5.0 - 0.10 * i, 1.75) for s in [-1, 1] for i in range(3)] | mat("steel", color=(0.42, 0.40, 0.38), metallic=1, roughness=0.35) | smooth(50)

@@ -60,8 +60,14 @@ float words(vec2 p, float size, float seed, float many) {
     float r = random(vec2(cell.x, seed));
     if (r < 0.16) return 0.0;
     vec2 in_ = vec2(fract(p.x / (size * 0.55)), p.y / size);
-    float a = step(0.2, in_.x) * step(in_.x, 0.8), middle = step(abs(in_.y - 0.5), 0.10), side = step(in_.x, 0.38) + step(0.62, in_.x) * step(0.45, r);
-    return a * clamp(side + middle * step(0.3, r) + step(0.82, in_.y) * step(0.5, r) + step(in_.y, 0.18) * step(r, 0.75), 0.0, 1.0) * 0.8;
+    // Soft edges, and where a letter is only a few pixels large, a bit of grey in its place. Otherwise the words flicker
+    vec2 soft = px / size * vec2(1.8, 1.0);
+    float a = smoothstep(0.2 - soft.x, 0.2 + soft.x, in_.x) * smoothstep(0.8 + soft.x, 0.8 - soft.x, in_.x);
+    float middle = smoothstep(0.10 + soft.y, 0.10 - soft.y, abs(in_.y - 0.5));
+    float side = smoothstep(0.38 + soft.x, 0.38 - soft.x, in_.x) + smoothstep(0.62 - soft.x, 0.62 + soft.x, in_.x) * step(0.45, r);
+    float top = smoothstep(0.82 - soft.y, 0.82 + soft.y, in_.y), low = smoothstep(0.18 + soft.y, 0.18 - soft.y, in_.y);
+    float letter = a * clamp(side + middle * step(0.3, r) + top * step(0.5, r) + low * step(r, 0.75), 0.0, 1.0);
+    return 0.8 * mix(letter, 0.32, smoothstep(0.10, 0.30, px / size));
 }
 
 vec3 horizon(vec2 p) {

@@ -94,3 +94,13 @@ After the first try to fix it:
 After the corners of the house were dark:
 
 > Ok, carry on with the flight and spaceship and moonbase
+
+When the base on the moon and all sounds were done:
+
+> ok, I want to start the demo, with a someone walking up to a telescope, and look through a telescope.. he should finds the moon through its lens, then zooms up against the moon, the air should vibrate like it does through the lense, and he should see the moonbase that you have designed(which we will fly to later in the demo.. and the person will se some small movement outside the base with aliens of some sort...
+
+> then at the end of the demo, he should do the same, but vice versa, from the moon, go to the telescope, and zoom into the earth, and zoom all the way into the cabin and creek he just left from during the night
+
+> also, there are a lot of flickering on the spaceship model, and the forrest during the driving and at the horror house, th woods are completely flat, no shade, not depth, just plain ugly trees..
+
+> the flicker on the spaceship is primarly around in the cockpit and on the windshield in the spaceship
