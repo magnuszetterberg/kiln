@@ -117,7 +117,8 @@ std::string code_behind(const std::string& source, const std::string& function) 
             std::smatch match;
             const bool is_function = std::regex_search(start, match, head);
             name = is_function ? match.str(1) : "";
-            outside += is_function ? before.substr(0, before.size() - match.length(0)) : before;
+            const size_t length = is_function ? static_cast<size_t>(match.length(0)) : 0;
+            outside += before.substr(0, before.size() - length);
             began = at + 1;
         } else if (code[at] == '}') {
             if (depth == 0) return code;

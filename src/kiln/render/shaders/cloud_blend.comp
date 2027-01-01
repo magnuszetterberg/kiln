@@ -92,7 +92,9 @@ void main() {
         }
         // Where there are few frames, the steps would show as stripes. They start in other places
         // for the pixels around, and the noise is such that any 3 by 3 of them have all kinds.
-        const float missing = clamp((kFewFrames - frames) / (kFewFrames - 1.0), 0.0, 1.0);
+        // Clouds that are close have short steps, which do not show.
+        const float missing = clamp((kFewFrames - frames) / (kFewFrames - 1.0), 0.0, 1.0) *
+                              smoothstep(3.0, 6.0, away);
         clouds = mix(clouds, sum / found, missing);
         if (frames > 1.0) {
             const vec4 old = clamp(sharp_texture(history, smooth_sampler, uv), least, most);

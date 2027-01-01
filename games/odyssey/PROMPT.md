@@ -130,3 +130,7 @@ After the visitors:
 > when I run it on my 1080 nvidia card, and Im landing on the moon and stepping outside, the performance is really really poor...  on my 4070(this laptop) there is no problem.. I dont understand why the low resolution scenen is so broken on the moon
 >
 > please note that any engine bugs you identify, report them as tickets in the repo please
+
+After the base for older graphics cards:
+
+> When that is done, then you need to focus on gfx fidelity of the demo...  Right its fairly ok... The tempo works, the effects are working, but gfx quality is not at the level we need it to be. Hyperrealism is what we are striving for.  Im going to bed, keep at it. The lighting, texture and detail/polygon work on all the assets are super important. Work autonmously on this. You decide when its good enough(remember hyperrealism), break it down in sections. Good luck, and perform well!
