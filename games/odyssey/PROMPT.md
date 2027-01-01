@@ -66,3 +66,11 @@ After watching the next version:
 > the trees during the driving session still changes from dark to light foliege, look at 1:30 into the demo when driving...
 
 > the performance has gone to shit now.. im not sure if my laptop and the power cap, if I should restart the computer or you fixing effects in the demo, which brought the performance down to a standstill.. maybe 15fps
+
+> carry on with the building of the demo
+
+About the first fish in the lake:
+
+> the perch fish does look very plastic.. are you using pbr materials for this demo in general??
+
+> and also.. they seems to not be affected by the murky water at all? they stick out

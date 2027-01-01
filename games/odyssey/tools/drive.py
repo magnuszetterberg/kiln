@@ -93,10 +93,11 @@ def make_ground(w):
     off = w.near(w.fine, -w.WIDE / 2, w.WIDE / 2, count, 16)[0]
     off = np.minimum(off, 99) + 0.35 * np.sin(z * 0.9 + 2 * np.sin(x * 0.37)) * np.cos(x * 0.7)
     r = np.hypot((x - w.LAKE[0]) / w.LAKE_SIZE[0], (z - w.LAKE[1]) / w.LAKE_SIZE[1])
-    gravel = np.maximum(1 - smooth((off - 4.6) / 1.1), 1 - smooth((r - 1.05) / 0.12))
-    verge = (1 - gravel) * np.maximum(1 - smooth((off - 9.5) / 3.5), 1 - smooth((r - 1.2) / 0.3))
+    gravel = np.maximum(1 - smooth((off - 4.6) / 1.1), (1 - smooth((r - 1.05) / 0.12)) * smooth((r - 0.82 - 0.1 * np.sin(x * 0.8 + 2 * np.sin(z * 0.5))) / 0.12))
+    verge = (1 - gravel) * np.maximum(1 - smooth((off - 9.5) / 3.5), (1 - smooth((r - 1.2) / 0.3)) * smooth((r - 1.0) / 0.08))
     patches = 0.5 + 0.5 * np.sin(x / 7.3 + 2 * np.sin(z / 11)) * np.cos(z / 6.1 + np.sin(x / 9))
-    moss = (1 - gravel - verge) * smooth((patches - 0.35) / 0.35)
+    # Old leaves lie in the lake, but ferns grow where there is moss
+    moss = (1 - gravel - verge) * smooth((patches - 0.35) / 0.35) * smooth((r - 1.0) / 0.08)
     weights = np.stack([1 - gravel - verge - moss, moss, gravel, verge], 2).clip(0, 1)
     w.the_woods.png(HERE / "terrain" / "land_weights.png", np.round(weights * 255).astype("u1"))
     long = w.WIDE / 3

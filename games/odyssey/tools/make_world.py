@@ -21,6 +21,7 @@ sys.path.insert(0, str(HERE.parent / "house" / "tools"))
 import plan  # noqa: E402  The floor plan of the real house, so that it fits in here later
 sys.path.insert(0, str(HERE / "tools"))
 import drive as the_drive  # noqa: E402
+import lake as the_lake  # noqa: E402
 import woods as the_woods  # noqa: E402
 
 rng = np.random.default_rng(11)
@@ -113,6 +114,7 @@ def make_heights():
     yard = np.maximum(abs(x - 903) / 34, abs(z + 41) / 30)
     land += (LEVEL + 2.4 - land) * (1 - smooth(1.0, 1.7, yard)) * smooth(1.05, 1.3, r)
     land += np.where(r < 1.25, (LEVEL - 9.5 * (1 - np.minimum(r, 1) ** 2.2) + 2.0 * smooth(1.0, 1.25, r)) - land, 0)
+    land += the_lake.ground(x, z, r, noise)
     return np.clip(land, 0, TALL), level, woods
 
 
@@ -206,7 +208,6 @@ DARK = material("dark", (0.03, 0.03, 0.035), 0.7)
 HULL = material("hull", (0.55, 0.57, 0.60), 0.45)
 PANEL = material("panel", (0.03, 0.05, 0.16), 0.35)
 FOIL = material("foil", (0.75, 0.75, 0.73), 0.5)
-FISH = material("fish", (0.55, 0.42, 0.16), 0.4)
 GLOW = material("glow", (0, 0, 0), 0.9, emissive=[3, 3.6, 4.2])
 MOON_GRAY = material("moon_ball", (0.17, 0.165, 0.16), 1)
 EARTH_BLUE = material("earth_ball", (0.05, 0.14, 0.30), 0.8)
@@ -248,7 +249,7 @@ def make_land():
     r = np.hypot((places[:, 0] - LAKE[0]) / LAKE_SIZE[0], (places[:, 1] - LAKE[1]) / LAKE_SIZE[1])
     yard = np.maximum(abs(places[:, 0] - 903) / 34, abs(places[:, 1] + 41) / 24)
     path = (abs(places[:, 1] + 41) < 9) & (places[:, 0] > 700) & (places[:, 0] < 900)
-    places = places[(r > 1.14) & (yard > 1) & ~path & (noise(places[:, 0], places[:, 1], 110, 12) > -0.62)]
+    places = places[(r > 1.14) & (yard > 1) & ~path & ((noise(places[:, 0], places[:, 1], 110, 12) > -0.62) | (r < 5))]  # no clearings around the lake
     places = places[~woods.inside(places[:, 0], places[:, 1], -1.0)]
     the_drive.make_trees(sys.modules[__name__], places, woods.trees)
 
@@ -267,24 +268,13 @@ def make_land():
 
 # --- The lake -----------------------------------------------------------------------------------------------------------
 JETTY_END = 766.0
+# Where the camera swims, so that nothing grows there
+SWIM = [(768, -40), (773.5, -40.2), (779, -42), (786, -41), (791, -39.5), (797, -40.5), (806, -42.5), (815, -42), (821, -40), (829, -40), (835, -40), (847, -40)]
 
 
 def make_lake():
-    add("lake", "earth", (LAKE[0], LEVEL, LAKE[1]), water={"width": 2.5 * LAKE_SIZE[0], "length": 2.5 * LAKE_SIZE[1], "wind": 3, "clarity": 15, "color": [0.02, 0.10, 0.10]})
-    box("jetty", "earth", (745, LEVEL + 0.85, -41.2), (JETTY_END, LEVEL + 1.0, -38.8), WOOD)
-    for i, x in enumerate((751, 758, 765)):
-        for side in (-1.1, 1.1):
-            add(f"jetty_{i}_{'left' if side < 0 else 'right'}", "earth", (x, LEVEL - 1, -40 + side), None, (0.2, 4.2, 0.2), mesh={"source": "cylinder", "material": WOOD})
-    # Trees that fell into the lake long ago
-    for i, (x, z, turn, tilt, long) in enumerate(((783, -45, 30, 12, 15), (796, -35.5, -50, 20, 17), (806, -47, 80, 6, 14), (818, -36, 15, 28, 16), (826, -45, -35, 10, 12))):
-        add(f"sunken_{i}", "earth", (x, height(x, z) + 1.0 + long * 0.5 * math.sin(math.radians(tilt)), z), [90 - tilt, turn, 0], (0.65, long, 0.65), mesh={"source": "cylinder", "material": WOOD})
-        for k in range(4):
-            a = math.radians(turn)
-            s = (k - 1.2) * long * 0.2
-            add(f"branch_{i}_{k}", "earth", (x + math.sin(a) * s, height(x, z) + 1.6 + long * 0.5 * math.sin(math.radians(tilt)), z + math.cos(a) * s), [25 * (-1) ** k, turn + 40 * k, 30], (0.16, 2.6, 0.16), mesh={"source": "cylinder", "material": WOOD})
-    # Three shoals. scripts/film.lua moves them
-    for i in range(75):
-        add(f"fish_{i}", "earth", (790, LEVEL - 4, -40), None, (0.07, 0.17, 0.5), mesh={"source": "sphere", "material": FISH})
+    add("lake", "earth", (LAKE[0], LEVEL, LAKE[1]), water={"width": 2.5 * LAKE_SIZE[0], "length": 2.5 * LAKE_SIZE[1], "wind": 3, "clarity": 21, "color": [0.021, 0.038, 0.030]})
+    the_lake.Lake(sys.modules[__name__]).make(even(np.array(SWIM, float), 0.5))
 
 
 # --- The house ----------------------------------------------------------------------------------------------------------
@@ -698,9 +688,10 @@ def make_way():
 
 def main():
     for source in sorted((HERE / "meshes").glob("*.sculta")):
-        # Those of the forest are copied, and the road is made in tools/drive.py
+        # Those of the forest are copied, the road is made in tools/drive.py, and the lake in
+        # tools/make_lake_meshes.py
         made = source.with_suffix(".glb")
-        if source.name.startswith("road_") or (the_woods.FOREST / "meshes" / source.name).exists() or made.exists() and made.stat().st_mtime >= source.stat().st_mtime:
+        if source.name.startswith(("road_", "lake_")) or (the_woods.FOREST / "meshes" / source.name).exists() or made.exists() and made.stat().st_mtime >= source.stat().st_mtime:
             continue
         subprocess.run([sys.argv[1], "eval", "--strict", "--scene", "--out", source.with_suffix(".glb"), source], check=True, capture_output=True)
     stays, comes = woods.entities()

@@ -1,0 +1,1 @@
+{"base_color": [1, 1, 1], "roughness": 0.35, "shader": "shaders/lake_fish.glsl", "double_sided": true, "transparency": "cutout", "reach": 21.3, "parameters": {"species": 0, "middle_x": 806.0, "middle_y": 54.0, "middle_z": -46.2, "wide_x": 3.2, "wide_z": 2.0, "hills": 0.35, "speed": -0.24, "chaos": 0.8, "phase": 1.7, "dart": 0.14, "wag": 8.0}}

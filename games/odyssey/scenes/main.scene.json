@@ -1675,11 +1675,11 @@
     "width": 120.0,
     "length": 155.0,
     "wind": 3,
-    "clarity": 15,
+    "clarity": 21,
     "color": [
-     0.02,
-     0.1,
-     0.1
+     0.021,
+     0.038,
+     0.03
     ]
    }
   },
@@ -1687,2158 +1687,267 @@
    "parent": "earth",
    "transform": {
     "position": [
-     755.5,
-     60.925,
+     745.0,
+     61.0,
      -40.0
-    ],
-    "scale": [
-     21.0,
-     0.15,
+    ]
+   },
+   "mesh": {
+    "source": "meshes/lake_jetty.glb",
+    "material": "materials/lake_wood.material.json"
+   }
+  },
+  "jetty_floor": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     755.5,
+     60.92,
+     -40.0
+    ]
+   },
+   "collider": {
+    "size": [
+     21,
+     0.16,
      2.4
     ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wood.material.json"
    }
   },
-  "jetty_0_left": {
+  "boat": {
    "parent": "earth",
    "transform": {
     "position": [
-     751.0,
-     59.0,
-     -41.1
-    ],
-    "scale": [
-     0.2,
-     4.2,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/wood.material.json"
-   }
-  },
-  "jetty_0_right": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     751.0,
-     59.0,
-     -38.9
-    ],
-    "scale": [
-     0.2,
-     4.2,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/wood.material.json"
-   }
-  },
-  "jetty_1_left": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     758.0,
-     59.0,
-     -41.1
-    ],
-    "scale": [
-     0.2,
-     4.2,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/wood.material.json"
-   }
-  },
-  "jetty_1_right": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     758.0,
-     59.0,
-     -38.9
-    ],
-    "scale": [
-     0.2,
-     4.2,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/wood.material.json"
-   }
-  },
-  "jetty_2_left": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     765.0,
-     59.0,
-     -41.1
-    ],
-    "scale": [
-     0.2,
-     4.2,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/wood.material.json"
-   }
-  },
-  "jetty_2_right": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     765.0,
-     59.0,
-     -38.9
-    ],
-    "scale": [
-     0.2,
-     4.2,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/wood.material.json"
-   }
-  },
-  "sunken_0": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     783.0,
-     54.0863,
-     -45.0
+     750.6,
+     60.137,
+     -46.2
     ],
     "rotation": [
-     78,
-     30,
-     0
-    ],
-    "scale": [
-     0.65,
-     15.0,
-     0.65
+     -7.0,
+     24.0,
+     4.0
     ]
    },
    "mesh": {
-    "source": "cylinder",
-    "material": "materials/wood.material.json"
+    "source": "meshes/lake_boat.glb",
+    "material": "materials/lake_boat.material.json"
    }
   },
-  "branch_0_0": {
+  "dead_6": {
    "parent": "earth",
    "transform": {
     "position": [
-     781.2,
-     54.6863,
-     -48.1177
+     801.5,
+     50.572,
+     -54.0
     ],
     "rotation": [
-     25,
-     30,
-     30
+     5.0,
+     20.0,
+     0.0
     ],
     "scale": [
-     0.16,
-     2.6,
-     0.16
+     0.95,
+     0.95,
+     0.95
     ]
    },
    "mesh": {
-    "source": "cylinder",
-    "material": "materials/wood.material.json"
+    "source": "meshes/treegen_spruce_b_near.glb",
+    "material": "materials/lake_dead_spruce.material.json"
    }
   },
-  "branch_0_1": {
+  "dead_7": {
    "parent": "earth",
    "transform": {
     "position": [
-     782.7,
-     54.6863,
-     -45.5196
+     792.0,
+     50.633,
+     -25.5
     ],
     "rotation": [
-     -25,
-     70,
-     30
+     10.0,
+     200.0,
+     0.0
     ],
     "scale": [
-     0.16,
-     2.6,
-     0.16
+     1.12,
+     1.12,
+     1.12
     ]
    },
    "mesh": {
-    "source": "cylinder",
-    "material": "materials/wood.material.json"
+    "source": "meshes/treegen_birch_b_near.glb",
+    "material": "materials/lake_dead_birch.material.json"
    }
   },
-  "branch_0_2": {
+  "dead_8": {
    "parent": "earth",
    "transform": {
     "position": [
-     784.2,
-     54.6863,
-     -42.9215
+     824.5,
+     52.595,
+     -27.0
     ],
     "rotation": [
-     25,
-     110,
-     30
+     7.0,
+     75.0,
+     0.0
     ],
     "scale": [
-     0.16,
-     2.6,
-     0.16
+     0.88,
+     0.88,
+     0.88
     ]
    },
    "mesh": {
-    "source": "cylinder",
-    "material": "materials/wood.material.json"
+    "source": "meshes/treegen_spruce_b_near.glb",
+    "material": "materials/lake_dead_spruce.material.json"
    }
   },
-  "branch_0_3": {
+  "dead_9": {
    "parent": "earth",
    "transform": {
     "position": [
-     785.7,
-     54.6863,
-     -40.3235
+     820.0,
+     52.792,
+     -58.0
     ],
     "rotation": [
-     -25,
-     150,
-     30
+     3.0,
+     300.0,
+     0.0
     ],
     "scale": [
-     0.16,
-     2.6,
-     0.16
+     0.8,
+     0.8,
+     0.8
     ]
    },
    "mesh": {
-    "source": "cylinder",
-    "material": "materials/wood.material.json"
+    "source": "meshes/treegen_spruce_b_near.glb",
+    "material": "materials/lake_dead_spruce.material.json"
    }
   },
-  "sunken_1": {
+  "dead_10": {
    "parent": "earth",
    "transform": {
     "position": [
-     796.0,
-     54.4842,
-     -35.5
+     779.0,
+     53.141,
+     -60.5
     ],
     "rotation": [
-     70,
-     -50,
-     0
-    ],
-    "scale": [
-     0.65,
-     17.0,
-     0.65
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/wood.material.json"
-   }
-  },
-  "branch_1_0": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     799.1255,
-     55.0842,
-     -38.1226
-    ],
-    "rotation": [
-     25,
-     -50,
-     30
-    ],
-    "scale": [
-     0.16,
-     2.6,
-     0.16
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/wood.material.json"
-   }
-  },
-  "branch_1_1": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     796.5209,
-     55.0842,
-     -35.9371
-    ],
-    "rotation": [
-     -25,
-     -10,
-     30
-    ],
-    "scale": [
-     0.16,
-     2.6,
-     0.16
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/wood.material.json"
-   }
-  },
-  "branch_1_2": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     793.9164,
-     55.0842,
-     -33.7516
-    ],
-    "rotation": [
-     25,
-     30,
-     30
-    ],
-    "scale": [
-     0.16,
-     2.6,
-     0.16
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/wood.material.json"
-   }
-  },
-  "branch_1_3": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     791.3118,
-     55.0842,
-     -31.5661
-    ],
-    "rotation": [
-     -25,
-     70,
-     30
-    ],
-    "scale": [
-     0.16,
-     2.6,
-     0.16
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/wood.material.json"
-   }
-  },
-  "sunken_2": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     806.0,
-     52.4222,
-     -47.0
-    ],
-    "rotation": [
-     84,
-     80,
-     0
-    ],
-    "scale": [
-     0.65,
-     14.0,
-     0.65
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/wood.material.json"
-   }
-  },
-  "branch_2_0": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     802.691,
-     53.0222,
-     -47.5835
-    ],
-    "rotation": [
-     25,
-     80,
-     30
-    ],
-    "scale": [
-     0.16,
-     2.6,
-     0.16
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/wood.material.json"
-   }
-  },
-  "branch_2_1": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     805.4485,
-     53.0222,
-     -47.0972
-    ],
-    "rotation": [
-     -25,
-     120,
-     30
-    ],
-    "scale": [
-     0.16,
-     2.6,
-     0.16
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/wood.material.json"
-   }
-  },
-  "branch_2_2": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     808.206,
-     53.0222,
-     -46.611
-    ],
-    "rotation": [
-     25,
-     160,
-     30
-    ],
-    "scale": [
-     0.16,
-     2.6,
-     0.16
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/wood.material.json"
-   }
-  },
-  "branch_2_3": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     810.9634,
-     53.0222,
-     -46.1248
-    ],
-    "rotation": [
-     -25,
-     200,
-     30
-    ],
-    "scale": [
-     0.16,
-     2.6,
-     0.16
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/wood.material.json"
-   }
-  },
-  "sunken_3": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     818.0,
-     56.3931,
-     -36.0
-    ],
-    "rotation": [
-     62,
-     15,
-     0
-    ],
-    "scale": [
-     0.65,
-     16.0,
-     0.65
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/wood.material.json"
-   }
-  },
-  "branch_3_0": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     817.0061,
-     56.9931,
-     -39.7092
-    ],
-    "rotation": [
-     25,
-     15,
-     30
-    ],
-    "scale": [
-     0.16,
-     2.6,
-     0.16
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/wood.material.json"
-   }
-  },
-  "branch_3_1": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     817.8344,
-     56.9931,
-     -36.6182
-    ],
-    "rotation": [
-     -25,
-     55,
-     30
-    ],
-    "scale": [
-     0.16,
-     2.6,
-     0.16
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/wood.material.json"
-   }
-  },
-  "branch_3_2": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     818.6626,
-     56.9931,
-     -33.5272
-    ],
-    "rotation": [
-     25,
-     95,
-     30
-    ],
-    "scale": [
-     0.16,
-     2.6,
-     0.16
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/wood.material.json"
-   }
-  },
-  "branch_3_3": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     819.4908,
-     56.9931,
-     -30.4363
-    ],
-    "rotation": [
-     -25,
-     135,
-     30
-    ],
-    "scale": [
-     0.16,
-     2.6,
-     0.16
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/wood.material.json"
-   }
-  },
-  "sunken_4": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     826.0,
-     55.0699,
-     -45.0
-    ],
-    "rotation": [
-     80,
-     -35,
-     0
-    ],
-    "scale": [
-     0.65,
      12.0,
-     0.65
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/wood.material.json"
-   }
-  },
-  "branch_4_0": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     827.6519,
-     55.6699,
-     -47.3592
-    ],
-    "rotation": [
-     25,
-     -35,
-     30
-    ],
-    "scale": [
-     0.16,
-     2.6,
-     0.16
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/wood.material.json"
-   }
-  },
-  "branch_4_1": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     826.2753,
-     55.6699,
-     -45.3932
-    ],
-    "rotation": [
-     -25,
-     5,
-     30
-    ],
-    "scale": [
-     0.16,
-     2.6,
-     0.16
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/wood.material.json"
-   }
-  },
-  "branch_4_2": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     824.8987,
-     55.6699,
-     -43.4272
-    ],
-    "rotation": [
-     25,
-     45,
-     30
-    ],
-    "scale": [
-     0.16,
-     2.6,
-     0.16
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/wood.material.json"
-   }
-  },
-  "branch_4_3": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     823.5221,
-     55.6699,
-     -41.4613
-    ],
-    "rotation": [
-     -25,
-     85,
-     30
-    ],
-    "scale": [
-     0.16,
-     2.6,
-     0.16
-    ]
-   },
-   "mesh": {
-    "source": "cylinder",
-    "material": "materials/wood.material.json"
-   }
-  },
-  "fish_0": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_1": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_2": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_3": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_4": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_5": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_6": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_7": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_8": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_9": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_10": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_11": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_12": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_13": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_14": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_15": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_16": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_17": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_18": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_19": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_20": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_21": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_22": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_23": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_24": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_25": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_26": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_27": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_28": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_29": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_30": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_31": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_32": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_33": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_34": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_35": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_36": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_37": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_38": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_39": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_40": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_41": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_42": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_43": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_44": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_45": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_46": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_47": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_48": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_49": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_50": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_51": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_52": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_53": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_54": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_55": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_56": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_57": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_58": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_59": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_60": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_61": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_62": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_63": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_64": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_65": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_66": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_67": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
-    ]
-   },
-   "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
-   }
-  },
-  "fish_68": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     790.0,
-     56.0,
-     -40.0
+     100.0,
+     0.0
     ],
     "scale": [
-     0.07,
-     0.17,
-     0.5
+     0.95,
+     0.95,
+     0.95
     ]
    },
    "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
+    "source": "meshes/treegen_birch_b_near.glb",
+    "material": "materials/lake_dead_birch.material.json"
    }
   },
-  "fish_69": {
+  "lilies_1": {
    "parent": "earth",
    "transform": {
     "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
+     0.0,
+     0.0,
+     0.0
     ]
    },
    "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
+    "source": "meshes/lake_lilies_1.glb",
+    "material": "materials/lake_lilies.material.json",
+    "copies": "terrain/lake_lilies_1.copies.json",
+    "max_distance": 160
    }
   },
-  "fish_70": {
+  "lilies_2": {
    "parent": "earth",
    "transform": {
     "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
+     0.0,
+     0.0,
+     0.0
     ]
    },
    "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
+    "source": "meshes/lake_lilies_2.glb",
+    "material": "materials/lake_lilies.material.json",
+    "copies": "terrain/lake_lilies_2.copies.json",
+    "max_distance": 160
    }
   },
-  "fish_71": {
+  "reeds": {
    "parent": "earth",
    "transform": {
     "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
+     0.0,
+     0.0,
+     0.0
     ]
    },
    "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
+    "source": "meshes/lake_reeds.glb",
+    "material": "materials/lake_reeds.material.json",
+    "copies": "terrain/lake_reeds.copies.json",
+    "casts_shadows": false,
+    "max_distance": 200
    }
   },
-  "fish_72": {
+  "lake_stones_1": {
    "parent": "earth",
    "transform": {
     "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
+     0.0,
+     0.0,
+     0.0
     ]
    },
    "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
+    "source": "meshes/rock_1.glb",
+    "material": "materials/stone_wet.material.json",
+    "copies": "terrain/lake_stones_1.copies.json",
+    "max_distance": 90
    }
   },
-  "fish_73": {
+  "lake_stones_2": {
    "parent": "earth",
    "transform": {
     "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
+     0.0,
+     0.0,
+     0.0
     ]
    },
    "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
+    "source": "meshes/rock_2.glb",
+    "material": "materials/stone.material.json",
+    "copies": "terrain/lake_stones_2.copies.json",
+    "max_distance": 90
    }
   },
-  "fish_74": {
+  "lake_stones_3": {
    "parent": "earth",
    "transform": {
     "position": [
-     790.0,
-     56.0,
-     -40.0
-    ],
-    "scale": [
-     0.07,
-     0.17,
-     0.5
+     0.0,
+     0.0,
+     0.0
     ]
    },
    "mesh": {
-    "source": "sphere",
-    "material": "materials/fish.material.json"
+    "source": "meshes/rock_3.glb",
+    "material": "materials/stone.material.json",
+    "copies": "terrain/lake_stones_3.copies.json",
+    "max_distance": 90
    }
   },
   "house": {

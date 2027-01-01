@@ -26,6 +26,8 @@ SPEEDS = {0.25, 0.5, 1, 2, 4, 8}
 -- What is only there while the camera is close: chapter and share of it, from and to
 ZONES = {
     {name = "woods_near", prefab = "zones/woods.prefab.json", from = {1, 0}, to = {3, 0.14}},
+    -- It is there before the car stops, so that there is time to load it
+    {name = "lake_near", prefab = "zones/lake.prefab.json", from = {3, 0.72}, to = {7, 0.45}},
 }
 -- How thick the mist is, by chapter and share of it
 MIST = {{1, 0, 0.034}, {2, 0, 0.022}, {3, 0.12, 0.010}, {3, 0.34, 0.0016}, {3, 0.6, 0.00012}, {9, 1, 0.00012}, {10, 0.5, 0}}
@@ -46,8 +48,6 @@ local function around(a) return (a + 180) % 360 - 180 end
 
 function start()
     clock, speed, paused, words, leap = 0, 3, false, true, true
-    fish = {}
-    for i = 0, 74 do fish[i + 1] = world.find("fish_" .. i) end
     earth, moon, ball, car, ship = world.find("earth"), world.find("moon"), world.find("moon_ball"), world.find("car"), world.find("ship")
     torch, spill, sun = world.find("torch"), world.find("torch_spill"), world.find("moon_sun")
     day, by_night, by_day = nil, {}, {}
@@ -491,16 +491,51 @@ local function move_ship(c, u, x, y, z, yaw, pitch)
     ramp.transform.rotation = vec3(0, 0, 25 - 113 * (1 - open))
 end
 
-local function move_fish(t)
-    if frame ~= "ground" then return end
-    for i, f in ipairs(fish) do
-        local shoal = (i - 1) // 25
-        local a = t * (0.16 + 0.03 * shoal) * (shoal == 1 and -1 or 1) + shoal * 2 + (i % 25) * 0.045
-        local wide = 7 + 2.5 * shoal + 1.3 * math.sin(i * 2.4)
-        local cx, cz = 789 + shoal * 15, -40 + 3 * math.sin(shoal * 2.2)
-        f.transform.position = vec3(cx + wide * math.cos(a), shared.level - 4.4 + 1.1 * math.sin(i * 1.7) + 0.3 * math.sin(t + i), cz + wide * 0.8 * math.sin(a))
-        f.transform.rotation = vec3(0, (shoal == 1 and 0 or 180) - math.deg(a) + 8 * math.sin(t * 9 + i), 0)
+-- The jump into the lake, and what is heard and seen around the camera there. Height is that of the eyes
+bubbling = 0 -- seconds
+local function dive(c, x, z, height, pace, dt)
+    local near = world.find("lake_near")
+    local first, last = number["Out of the car"], number["To the house"]
+    local below = near and c > first and c <= last and height < shared.level
+    if near then
+        local part = function(name) return world.find("lake_near/" .. name) end
+        part("motes").swarm.count = below and 4500 or 0
+        local quiet = paused and 0 or 1
+        local function loud(name, volume)
+            local one = part("sound_" .. name).audio_source
+            one.volume = volume < one.volume and math.max(volume, one.volume - dt * 2.5) or math.min(volume, one.volume + dt * 1.2)
+        end
+        loud("below", below and 0.75 * quiet or 0)
+        loud("shore", not below and 0.30 * quiet or 0)
+        -- Only when the film goes through the surface, and not when somebody jumps to another chapter
+        if was_below ~= nil and below ~= was_below and not leap and quiet > 0 then
+            if below then
+                audio.play_once("sounds/lake_dive.ogg", {volume = 0.9})
+                bubbling = 1.3
+            else
+                audio.play_once("sounds/lake_up.ogg", {volume = 0.7})
+            end
+        end
+        -- The bubbles of the jump. They come up where the camera will be soon, because it swims out of them quickly
+        if bubbling > 0 and below and dt > 0 then
+            local ahead = vec3(place(shared.time + 0.45))
+            for name, rate in pairs({burst = 420, burst_fine = 1100}) do
+                local one = part(name)
+                one.transform.position = vec3(ahead.x, ahead.y - 0.5, ahead.z)
+                one:emit(math.ceil(rate * dt * bubbling))
+            end
+            bubbling = bubbling - dt
+        end
+        -- Steps on the boards
+        if c == number["Into the lake"] and x > 745 and height > shared.level + 2.2 and pace > 0.5 and not leap and quiet > 0 then
+            local step = math.floor((walked or 0) * 4.2 / (2 * math.pi) + 0.25)
+            if step ~= last_step then
+                last_step = step
+                audio.play_once("sounds/lake_step_" .. (step * 7 % 4 + 1) .. ".ogg", {volume = 0.55, pitch = 0.94 + 0.03 * (step * 3 % 5)})
+            end
+        end
     end
+    if near then was_below = below else was_below = nil end
 end
 
 function show(t, dt)
@@ -524,7 +559,7 @@ function show(t, dt)
 
     move_car(c, u, dt)
     move_ship(c, u, x, y, z, yaw, pitch)
-    move_fish(t)
+    dive(c, x, z, height, pace, dt)
     local sky = world.find("sky")
     if sky then
         sky.atmosphere.time = between(HOURS, c, u)

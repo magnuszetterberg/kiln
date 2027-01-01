@@ -68,3 +68,15 @@ Real from the moment the flashlight finds the car until it stops at the lake. Th
 * **Shadows of trees** reach 450 m, where it was 110 m. By day, each tree casts the shadow of a picture of it that turns to the sun
 * **Trees keep their color** when the car comes closer. Billboards were only half as bright as real trees with the sun in front of the car, because they were matched for the average of three places of the sun. Now there is a curve for where the sun is, and both are within about 5% at 12 places of it. Trees have no shadow of their own on their leaves by day, because it looked different at each distance. A formula darkens the side away from the sun in place of it
 * 21.6 ms for a frame in the woods, and 16.2 ms in the drive at 1:32, at 1920x1080 on an RTX 4070 Laptop. On the same day, the version before had 24.0 and 19.1. The pictures that cast shadows took 25 ms more in the woods at first: a shader moves them, so Kiln drew all shadows again in every frame. Now they are only there after sunrise
+
+## 5. The lake, 2027-01-01
+
+![Twelve pictures: the jetty, the jump, perch and roach between sunken trees and plants, a pike, and the surface from below on the way out](progress/5_lake.jpg)
+
+Real from the moment the car stops until the other shore.
+
+* A jetty, a boat, reeds, and water lilies. Steps sound on the boards, and bubbles come up after the jump
+* About 1,050 fish of three kinds: perch, roach, and one pike that crosses the way of the swimmer. A shader moves and paints them, with bars, scales, and a mouth
+* 11 dead trees from TreeGen Studio, without leaves and with algae on top. Some of them still stand and reach out of the water
+* Murky water. One sees through about 20 m of it, and red is lost first. It was clearer at first, and the fish stuck out of it like plastic toys
+* 12 to 16 ms for a frame at 1920x1080 on an RTX 4070 Laptop. When the lake is loaded during the drive, one frame takes 33 ms
