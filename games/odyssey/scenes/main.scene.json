@@ -5046,12 +5046,12 @@
     "position": [
      12.45,
      4.4,
-     -0.225
+     -0.175
     ],
     "scale": [
      0.1,
      9.8,
-     32.55
+     32.45
     ]
    },
    "mesh": {
@@ -5084,12 +5084,12 @@
     "position": [
      -12.45,
      4.4,
-     -9.45
+     -9.4
     ],
     "scale": [
      0.1,
      9.8,
-     14.1
+     14.0
     ]
    },
    "mesh": {
@@ -5492,12 +5492,12 @@
     "position": [
      -25.95,
      2.4,
-     -4.9
+     -4.85
     ],
     "scale": [
      0.1,
      5.8,
-     5.0
+     4.9
     ]
    },
    "mesh": {
@@ -5511,12 +5511,12 @@
     "position": [
      -25.95,
      2.4,
-     4.9
+     4.85
     ],
     "scale": [
      0.1,
      5.8,
-     5.0
+     4.9
     ]
    },
    "mesh": {
@@ -7029,6 +7029,81 @@
     "source": "plane",
     "material": "materials/eyepiece_earth.material.json",
     "casts_shadows": false
+   }
+  },
+  "alien_probe": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -44.6,
+     -0.15,
+     4.0
+    ],
+    "rotation": [
+     0,
+     70,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/alien_probe.glb"
+   }
+  },
+  "alien_glow": {
+   "parent": "alien_probe",
+   "transform": {
+    "position": [
+     0.0,
+     1.8,
+     0.0
+    ]
+   },
+   "light": {
+    "type": "point",
+    "color": [
+     0.15,
+     0.85,
+     1.0
+    ],
+    "intensity": 9,
+    "range": 7,
+    "shadows": false
+   }
+  },
+  "alien_tripod": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -45.3,
+     -0.15,
+     6.0
+    ],
+    "rotation": [
+     0,
+     20,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/alien_tripod.glb"
+   }
+  },
+  "alien_left_recorder": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -45.3,
+     1.143,
+     6.0
+    ],
+    "rotation": [
+     -4,
+     77,
+     0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/alien_recorder.glb"
    }
   }
  }

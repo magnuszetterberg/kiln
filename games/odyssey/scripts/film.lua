@@ -35,6 +35,8 @@ MOONLIT, NIGHT = -0.5, 4
 ZONES = {
     -- It comes back when the film looks at it from the moon
     {name = "woods_near", prefab = "zones/woods.prefab.json", from = {1, 0}, to = {4, 0.14}, again = {17, "earth_on"}},
+    -- At the end, they are in the woods. What they filmed with still stands at the base
+    {name = "visitors", prefab = "zones/visitors.prefab.json", from = {17, "earth_on"}, to = {17, 2}},
     {name = "aliens", prefab = "zones/aliens.prefab.json", parent = "moon", from = {1, 0}, to = {1, "moon_off"}},
     -- It is there before the car stops, so that there is time to load it
     {name = "lake_near", prefab = "zones/lake.prefab.json", from = {4, 0.72}, to = {8, 0.45}},
@@ -430,7 +432,7 @@ end
 -- Nobody sees that it goes instead of making things larger, because it starts hundreds of thousands of kilometers away.
 LENS = {
     moon = {find = 3.4, arrive = 9.3, near = 170, wide = {1.0, 5.0}, closer = {7.4, 9.9, 2.0}, blur = 0.030},
-    earth = {find = 4.0, arrive = 15.0, near = 78, wide = {3.0, 17}, closer = {16, 27, 16}, blur = 0.022},
+    earth = {find = 4.0, arrive = 15.0, near = 78, wide = {3.0, 17}, closer = {15, 24, 13.6}, blur = 0.022},
 }
 -- Up from the cabin, over the creek, to where the moon is then
 HOME = {0.2636, 0.7660, 0.5857}
@@ -811,6 +813,8 @@ function show(t, dt)
     -- From the Earth, one looks at the base when the sun is on the side with the window
     sun.transform.rotation = frame == "lens" and vec3(-22, -29, 0) or vec3(-24, 60, 0)
     sun.light.shadow_distance = frame == "lens" and 300 or 220
+    -- While they dance, one of them has the camera in its hands
+    world.find("alien_left_recorder").mesh.visible = which ~= "moon"
     if which == "moon" then moon.transform.position = vec3(0, far < 4e6 and HIGH or -4e8, 0) end
     if (which == "earth") ~= from_moon then
         from_moon = which == "earth"
@@ -883,7 +887,7 @@ function show(t, dt)
     if name == "The house" then entity.auto_exposure.max = 0.1 + GLOOM * ease(u / 0.06) * ease((1 - u) / 0.05) end
     -- It starts and ends in the dark
     entity.camera.exposure = math.max(-12, -12 * (1 - clamp(t / 2.5, 0, 1)) - 12 * clamp((t - shared.long + 2.5) / 2.5, 0, 1))
-    shared.walked, shared.leap, shared.lens, shared.watched = walked, leap, which, which == "moon" and since or 0
+    shared.walked, shared.leap, shared.lens, shared.watched, shared.visited = walked, leap, which, which == "moon" and since or 0, which == "earth" and since or 0
     shared.chapter, shared.time, shared.hour, shared.frame, shared.place = c, t, between(HOURS, c, u), frame, body
 
     -- It belongs to the film, so it also shows when the other words are off

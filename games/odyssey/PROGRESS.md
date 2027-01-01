@@ -192,3 +192,12 @@ Real to the last second. Now no place is made of simple shapes any more.
 * The robot snaps from one right angle to the next, first the head, then the chest, then the arms, and stands still in between. The twerk moves the hips by 17 cm, and the shoulders stay where they are. The one with the camera goes down into a crouch for it, and the third claps until it sees us
 * The stream is much quieter: the loudest part of the walk was 8 dB louder than the rest of it
 * As fast as before: 7 to 13 ms at 1920x1080 on the way in and through the telescope. One picture takes 35 ms when the woods come back, as before
+
+## 14. They come to visit, 2027-01-01
+
+![Four pictures: a lamp stand and a camera on a tripod outside of the window of the base, and three views from far above of the cabin at night, where three of them walk up along the stream with lamps](progress/14_visitors.jpg)
+
+* When one arrives at the base, the three are gone, but their lamp and their camera still stand outside of the window. The last look through the telescope shows why: they walk up along the stream to the cabin, two of them with a lamp
+* The base no longer flickers: the frame of the doorway and the walls around it were in the same place, and so were parts of the walkway in the hangar and some corners outside. A script compared all 50000 triangles of the base, and those of the ship, and found no other ones that one can see. The rail at the window was thinner than a pixel in front of the bright ground, and is now below the window
+* Two fallen trunks lay across the path in the woods, and the film went through one of them. They lie beside it now
+* The last look takes 22 ms at 1920x1080, as before

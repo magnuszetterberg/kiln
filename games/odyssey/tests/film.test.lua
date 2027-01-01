@@ -290,3 +290,25 @@ function test_somebody_says_something_and_leaves_five_seconds_later()
     at(off + 0.1)
     expect(not shared.lens, "the eye does not leave after five seconds")
 end
+
+function test_what_they_filmed_with_stays_and_they_come_to_visit()
+    step(1)
+    at(chapter("The moon base") + 20)
+    expect(not world.find("aliens") and not world.find("visitors"), "somebody is still outside of the window")
+    expect(world.find("alien_probe") and world.find("alien_left_recorder").mesh.visible, "their lamp or their camera is gone")
+    local from = shared.long - 9
+    local before
+    for t = from, shared.long - 2, 1 do
+        at(t)
+        step(1)
+        local first, last = world.find("visitors/alien_1").world_position, world.find("visitors/alien_3").world_position
+        local door = world.find("telescope").world_position
+        local left = (first - door):length()
+        expect(not before or left < before - 0.5, string.format("they do not come closer at %.1f s", t))
+        expect((first - last):length() > 2 and (first - last):length() < 4, "they do not walk behind each other")
+        before = left
+    end
+    expect(before < 3, string.format("%.1f m from the telescope, the film is over", before))
+    at(shared.eye.moon_on * shared.begin[2] + 12)
+    expect(not world.find("alien_left_recorder").mesh.visible, "there are two cameras while they dance")
+end

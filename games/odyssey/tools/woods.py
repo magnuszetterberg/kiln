@@ -47,6 +47,8 @@ CABIN = (-8.5, -15.5, 28.0)  # as in the plan of the forest, with its turn
 # The way on foot, in meters from the middle of the forest: first up to the telescope, and from there around the spring
 ARRIVE = [(-3.4, -1.3), (-3.3, -4.5), (-2.95, -6.8), STAND, (-1.5, -9.3), (0.6, -9.7)]
 COME = [(-1.9, 2.9), (-2.9, 1.0), ARRIVE[0]]  # where the path to it comes from: the bridge
+# The way of those who come to visit at the end: up along the stream, to the telescope and the door behind it
+VISIT = [(-3.1, 11.0), (-3.3, 8.0), (-3.1, 6.0), (-2.9, 3.7), (-2.9, 1.0), (-3.4, -1.3), (-3.3, -4.5), (-2.9, -6.8), (-2.4, -8.6), (-3.2, -10.4), (-5.0, -12.0)]
 # Then past the fire, over the bridge, around the pond, and to the road
 WAY = [(0.6, -9.7), (2.1, -8.6), (2.3, -6.6), (2.55, -4.4), (2.3, -2.6), (1.75, -1.0), (1.75, 0.6), (1.95, 2.0), (1.45, 2.72), (0.3, plan.BRIDGE), (-1.3, plan.BRIDGE + 0.05), (-2.7, 3.7),
        (-3.1, 6.0), (-3.4, 9.0), (-3.1, 12.5), (-1.9, 16.5), (-0.6, 20.5), (1.2, 24.5), (3.4, 28.6)]
@@ -191,6 +193,13 @@ class Woods:
         comes["pond"]["water"] |= {"color": [0.006, 0.010, 0.008], "clarity": 0.9}
         comes["fireflies"]["swarm"] |= {"count": 160, "box": [13, 3.4, 20]}
         comes["fireflies"]["transform"]["position"][2] = 1.5
+        # Two old trunks lie where people walk here, so they move to the side, and up or down with the ground there
+        for name, aside in (("trunk_0", -2.5), ("trunk_2", -2.7)):
+            for group in (stays, comes):
+                if name in group:
+                    at = group[name]["transform"]["position"]
+                    x, z = at[0] + MIDDLE[0], at[2] + MIDDLE[1]
+                    at[0], at[1] = at[0] + aside, round(at[1] + float(self.height(x + aside, z) - self.height(x, z)), 3)
         # In games/forest, somebody stands beside the stream. Here one walks along it, and it must not drown everything else
         for name, volume in (("brook", 0.14), ("fall", 0.13), ("spring", 0.08)):
             comes[f"sound_of_{name}"]["audio_source"]["volume"] = volume

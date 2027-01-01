@@ -116,3 +116,11 @@ When both telescopes and the dances had been there for the first time:
 > the phase when he looks into the telescope must be seemsless and not a black cut inbetween.. and the twerk and robot dance is terrible..
 
 > also, lower the audio for the water in the stream.. its super loud
+
+After the telescope without a cut:
+
+> the moonbase has the same flicker that the space ship had when you exit the. When you arrive to the moonbase, you still see the cameras and light stands that the aliens used when doing the twerk, but they should be gone..
+>
+> and wnen you look at your house on earth.. you should see them walking up to the your house by the waterstream
+>
+> The peripherals the aliens are using shall still be there when you arrive though... They are missing atm

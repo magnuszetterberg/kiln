@@ -40,7 +40,7 @@ F4 lets you fly around while the film goes on. Ten seconds after the end, the pr
 | 14 | To the moon | 10 | | Done |
 | 15 | Down to the base | 27 | Over the craters, through a force field, and into the hangar | Done |
 | 16 | The moon base | 24 | Out of the ship, along a passage, and to the telescope at the window | Done |
-| 17 | Home | 27 | Through the lens to the Earth, down to the cabin and the stream of the start | Done |
+| 17 | Home | 27 | Through the lens to the Earth, down to the cabin and the stream of the start, where three visitors walk up to the door | Done |
 
 ## Change it
 
@@ -50,7 +50,7 @@ F4 lets you fly around while the film goes on. Ten seconds after the end, the pr
 * **The lake:** the color of the water and how far one sees through it are in `make_lake` in `tools/make_world.py`. Shoals, sunken trees, and the second at which the pike crosses the way are at the top of `tools/lake.py`. `tools/make_lake_meshes.py <sculta>` makes the fish, the plants, the jetty, and the boat, and `tools/make_lake_sounds.py` the sounds
 * **The house:** `scripts/haunt.lua` is what happens in it. The moments are marked along the way of the camera, in `make_way` in `tools/make_world.py`. `GLOOM` in `scripts/film.lua` is how well one sees in the dark rooms. `tools/make_house_sounds.py` makes the sounds, and `tools/make_ghost.py <sculta>` the figure. A change to the images needs those of `games/house`, which are not in git: run its `tools/make_images.py` first
 * **The ship, space, and the base:** `tools/ship.py` puts the ship together, and `tools/moon_base.py` the base with its lamps and furniture. `tools/space_pictures.py <folder>` made the images of the Earth and the moon, the station, and the furniture from downloaded files. Nobody has to run it again
-* **The telescopes:** `LENS` in `scripts/film.lua` says when the eye finds something, when it arrives, and how far it goes. `shaders/eyepiece.glsl` shows the same picture in the glass while the eye still comes closer, so that nothing goes black in between. `shaders/lens.glsl` is the round picture and the air in it. Whoever changes the light in one has to change the other. `scripts/aliens.lua` has the two dances and the moment when they notice. `TELESCOPE` and `MOON` in `tools/woods.py` are where the first one stands and looks
+* **The telescopes:** `LENS` in `scripts/film.lua` says when the eye finds something, when it arrives, and how far it goes. `shaders/eyepiece.glsl` shows the same picture in the glass while the eye still comes closer, so that nothing goes black in between. `shaders/lens.glsl` is the round picture and the air in it. Whoever changes the light in one has to change the other. `scripts/aliens.lua` has the two dances and the moment when they notice. The same script lets them walk up to the cabin at the end, along `VISIT` in `tools/woods.py`. `TELESCOPE` and `MOON` there are where the first telescope stands and looks
 * **The sounds from the garden to the end:** the tables `HEARD` and `ONCE` in `scripts/film.lua` say when and how loud. `tools/make_ship_sounds.py` makes them
 * **The shadows of trees:** `shaders/tree_shade.glsl` by day, and the meshes before sunrise. `SUNRISE` in `scripts/film.lua` changes from one to the other
 * **To check that nobody sees trees change:** `python3 tools/switches.py <kiln>`. The camera stands still, and only the distances of the switches move

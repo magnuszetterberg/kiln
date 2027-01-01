@@ -146,6 +146,17 @@ def feet(x, z):
     return woods.feet(x, z) if woods.inside(x, z, 0.5) else float(height(x, z))
 
 
+def visit_way():
+    """The way of the visitors, every 0.2 meters, from the middle of the woods, with the height of the ground."""
+    way = np.array(the_woods.VISIT)
+    # Corners get round, so that nobody turns on the spot
+    for _ in range(3):
+        way = np.concatenate([way[:1], np.stack([way[:-1] * 0.75 + way[1:] * 0.25, way[:-1] * 0.25 + way[1:] * 0.75], 1).reshape(-1, 2), way[-1:]])
+    far = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(way, axis=0).T))])
+    x, z = (np.interp(np.arange(0, far[-1], 0.2), far, way[:, k]) for k in (0, 1))
+    return ", ".join(f"{{{a:.3f}, {feet(a + the_woods.MIDDLE[0], b + the_woods.MIDDLE[1]) - woods.level:.3f}, {b:.3f}}}" for a, b in zip(x, z))
+
+
 # --- Files --------------------------------------------------------------------------------------------------------------
 def write(name, data):
     (HERE / name).parent.mkdir(exist_ok=True)
@@ -617,6 +628,7 @@ def make_way():
         f"    shared.haunt = {{{', '.join(f'{k} = {v / inside.t:.5f}' for k, v in inside.marks.items())}}}\n"
         f"    shared.eye = {{{', '.join(f'{k} = {v / c.t:.5f}' for c in (look, home) for k, v in c.marks.items())}}}\n"
         f"    shared.far_trees = {FAR_TREES[0]}\n"
+        f"    shared.walkers = {{{visit_way()}}}\n"
         f"    shared.telescope = {{{', '.join(f'{v:.3f}' for v in woods.telescope)}}}\n"
         f"    shared.to_moon, shared.to_earth = {{{', '.join(f'{v:.5f}' for v in to_moon)}}}, {{{', '.join(f'{v:.5f}' for v in to_earth)}}}\n"
         f"    shared.level, shared.moon_away, shared.moon_radius = {LEVEL}, {MOON_AWAY}, {MOON_RADIUS}\n    shared.moon_site = {{{MOON_SITE[0]}, {MOON_SITE[1]}}}\nend\n")
@@ -635,6 +647,7 @@ def main():
         subprocess.run([sys.argv[1], "eval", "--strict", "--scene", "--out", source.with_suffix(".glb"), source], check=True, capture_output=True)
     stays, comes = woods.entities()
     write("zones/woods.prefab.json", comes)
+    the_base.make_visitors(sys.modules[__name__], comes["entities"]["woods_near"]["transform"]["position"])
     make_land()
     things.update(stays)
     make_lake()

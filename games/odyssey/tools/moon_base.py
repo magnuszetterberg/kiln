@@ -36,9 +36,9 @@ def make_base(w):
     part("left_b", (-12.4, 0, 2.0), (-12, 9.3, 16), hangar)
     part("left_over", (-12.4, 3, -2.0), (-12, 9.3, 2.0), hangar)
     skin("skin_roof", (-12.5, 9.3, -16.5), (12.5, 9.38, 16.05))
-    skin("skin_right", (12.4, -0.5, -16.5), (12.5, 9.3, 16.05))
+    skin("skin_right", (12.4, -0.5, -16.4), (12.5, 9.3, 16.05))
     skin("skin_back", (-12.5, -0.5, -16.5), (12.5, 9.3, -16.4))
-    skin("skin_left_a", (-12.5, -0.5, -16.5), (-12.4, 9.3, -2.4))
+    skin("skin_left_a", (-12.5, -0.5, -16.4), (-12.4, 9.3, -2.4))
     skin("skin_left_b", (-12.5, -0.5, 2.4), (-12.4, 9.3, 16.05))
     skin("skin_left_over", (-12.5, 3.4, -2.4), (-12.4, 9.3, 2.4))
 
@@ -61,8 +61,8 @@ def make_base(w):
     skin("skin_room_roof", (-37.3, 5.3, -7.4), (-25.9, 5.4, 7.4))
     skin("skin_room_a", (-37.3, -0.5, -7.4), (-25.9, 5.3, -7.3))
     skin("skin_room_b", (-37.3, -0.5, 7.3), (-25.9, 5.3, 7.4))
-    skin("skin_room_back_a", (-26, -0.5, -7.4), (-25.9, 5.3, -2.4))
-    skin("skin_room_back_b", (-26, -0.5, 2.4), (-25.9, 5.3, 7.4))
+    skin("skin_room_back_a", (-26, -0.5, -7.3), (-25.9, 5.3, -2.4))
+    skin("skin_room_back_b", (-26, -0.5, 2.4), (-25.9, 5.3, 7.3))
     skin("skin_room_back_over", (-26, 3.4, -2.4), (-25.9, 5.3, 2.4))
 
     for name in ("hangar", "signs", "way", "room", "outside"):
@@ -133,20 +133,38 @@ TELESCOPE, TO_EARTH = (-35.75, 1.62), (0.9, 0.40)  # X and height where it turns
 EYEPIECE = (0, 0, 0.640)  # from there, along the tube. The glass has a radius of 34 mm
 
 
-def make_aliens(w):
-    """Three of them outside of the window. They are only there while somebody looks at them from the Earth. scripts/aliens.lua moves them."""
-    ground = -0.15
-    all_ = {"aliens": {"transform": {}, "script": {"source": "scripts/aliens.lua"}},
-            "alien_probe": {"parent": "aliens", "transform": {"position": [-44.6, ground, 4.0], "rotation": [0, 70, 0]}, "mesh": {"source": "meshes/alien_probe.glb"}},
-            "alien_glow": {"parent": "alien_probe", "transform": {"position": [0, 1.80, 0]}, "light": {"type": "point", "color": [0.15, 0.85, 1.0], "intensity": 9, "range": 7, "shadows": False}}}
-    part = lambda name, parent, at, mesh: all_.update({name: {"parent": parent, "transform": {"position": at}, "mesh": {"source": f"meshes/alien_{mesh}.glb"}}})
+def bodies(root, children):
+    """Three of them, with the parts that scripts/aliens.lua moves."""
+    part = lambda name, parent, mesh: children.update({name: {"parent": parent, "transform": {"position": [0, 1, 0]}, "mesh": {"source": f"meshes/alien_{mesh}.glb"}}})
     for i in range(1, 4):
         me = f"alien_{i}"
-        all_[me] = {"parent": "aliens", "transform": {"position": [-48.0, ground, 3.0 * i]}}
+        children[me] = {"parent": root, "transform": {"position": [-48.0 if root == "aliens" else 0.0, -0.15, 3.0 * i]}}
         for name in ("pelvis", "chest", "head"):
-            part(f"{me}_{name}", me, [0, 1, 0], name)
+            part(f"{me}_{name}", me, name)
         for name in ("thigh", "shin", "foot", "arm", "forearm", "hand"):
             for side in ("left", "right"):
-                part(f"{me}_{name}_{side}", me, [0, 1, 0], name)
-    part("alien_recorder", "alien_1", [0, 1.3, -0.4], "recorder")
+                part(f"{me}_{name}_{side}", me, name)
+    return children
+
+
+def make_aliens(w):
+    """What they use stands outside of the window all the time. They are only there while somebody looks at them from the Earth."""
+    ground = -0.15
+    w.add("alien_probe", "moon", (-44.6, ground, 4.0), [0, 70, 0], mesh={"source": "meshes/alien_probe.glb"})
+    w.add("alien_glow", "alien_probe", (0, 1.80, 0), light={"type": "point", "color": [0.15, 0.85, 1.0], "intensity": 9, "range": 7, "shadows": False})
+    w.add("alien_tripod", "moon", (-45.3, ground, 6.0), [0, 20, 0], mesh={"source": "meshes/alien_tripod.glb"})
+    # It still films the place where they danced. During the dance, one of them has it
+    w.add("alien_left_recorder", "moon", (-45.3, ground + 1.293, 6.0), [-4, 77, 0], mesh={"source": "meshes/alien_recorder.glb"})
+    all_ = bodies("aliens", {"aliens": {"transform": {}, "script": {"source": "scripts/aliens.lua"}}})
+    all_["alien_recorder"] = {"parent": "alien_1", "transform": {"position": [0, 1.3, -0.4]}, "mesh": {"source": "meshes/alien_recorder.glb"}}
     w.write("zones/aliens.prefab.json", {"entities": all_})
+
+
+def make_visitors(w, place):
+    """The same three in the woods, at the end. They walk along shared.walkers, and the first and the last one have a lamp."""
+    all_ = bodies("visitors", {"visitors": {"transform": {"position": place}, "script": {"source": "scripts/aliens.lua"}}})
+    glow = w.material("alien_lamp", (0.1, 0.9, 1.0), 0.5, emissive=[0.4, 4.0, 5.0])
+    for i in (1, 3):
+        all_[f"lamp_{i}"] = {"parent": f"alien_{i}", "transform": {"position": [0.25, 2.0, -0.45], "scale": [0.11, 0.11, 0.11]}, "mesh": {"source": "sphere", "material": glow, "casts_shadows": False},
+                             "light": {"type": "point", "color": [0.50, 0.92, 1.0], "intensity": 4.5, "range": 6, "shadows": False}}
+    w.write("zones/visitors.prefab.json", {"entities": all_})

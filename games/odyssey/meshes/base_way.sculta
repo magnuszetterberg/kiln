@@ -7,5 +7,5 @@ hoops = [_hoop | move(x, 0, 0) for x in _at] | mat("hoop", color=(0.46, 0.46, 0.
 pads = [box(1.40, 0.10, h, at=(-25.05 + 1.69 * i, 1.94 * s, z)) | bevel("sharp", 0.035, segs=3) for i in range(8) for s in [-1, 1] for (z, h) in [(0.62, 0.72), (1.95, 0.66)]] | mat("pad", color=(0.40, 0.395, 0.37), roughness=0.9) | smooth(50)
 band = [box(1.40, 0.06, 0.36, at=(-25.05 + 1.69 * i, 1.96 * s, 1.29)) for i in range(8) for s in [-1, 1]] | mat("dark", color=(0.05, 0.052, 0.056), roughness=0.5)
 rails = [cyl(0.022, 13.4, segs=14, axis=x, at=(-19.2, 1.80 * s, 1.29)) for s in [-1, 1]] + [box(0.03, 0.14, 0.03, at=(x + 0.84, 1.87 * s, 1.29)) for x in _at if x < -13 for s in [-1, 1]] | mat("orange", color=(0.62, 0.27, 0.03), roughness=0.5) | smooth(50)
-pipes = [cyl(0.05, 13.6, segs=16, axis=x, at=(-19.2, y, 2.90)) for y in [-1.2, -1.06, 0.92, 1.20]] + [cyl(0.03, 13.6, segs=12, axis=x, at=(-19.2, 1.08, 2.92))] | mat("pipe", color=(0.42, 0.42, 0.40), metallic=0.4, roughness=0.45) | smooth(50)
+pipes = [cyl(0.05, 13.4, segs=16, axis=x, at=(-19.2, y, 2.90)) for y in [-1.2, -1.06, 0.92, 1.20]] + [cyl(0.03, 13.4, segs=12, axis=x, at=(-19.2, 1.08, 2.92))] | mat("pipe", color=(0.42, 0.42, 0.40), metallic=0.4, roughness=0.45) | smooth(50)
 skirt = [box(13.7, 0.22, 0.10, at=(-19.2, 1.89 * s, 0.05)) for s in [-1, 1]] | mat("steel", color=_steel, metallic=0.7, roughness=0.5)

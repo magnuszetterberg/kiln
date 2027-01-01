@@ -1,5 +1,6 @@
 -- Outside of the base, one of three dances, and the first one films it. Then they notice that somebody on the Earth is looking.
--- Everything follows from shared.watched, the seconds since the eye came to the telescope, so that it is the same each time.
+-- At the end of the film, the same three walk up along the stream in the woods.
+-- Everything follows from shared.watched and shared.visited, the seconds since the eye came to the telescope, so that it is the same each time.
 --
 -- A pose says where the hips, the chest, the head, the hands, and the feet are, in meters and degrees from the place where
 -- somebody stands: X is to the right, and -Z to the front. Knees and elbows follow from that, so feet never slide.
@@ -84,8 +85,8 @@ local function hang(p)
 end
 
 local function show(i, p)
-    local function part(name) return world.find("aliens/alien_" .. i .. name).transform end
-    part("").position, part("").rotation = vec3(p.at.x, GROUND + p.at.y, p.at.z), vec3(0, p.yaw, 0)
+    local function part(name) return world.find(entity.name .. "/alien_" .. i .. name).transform end
+    part("").position, part("").rotation = vec3(p.at.x, (p.ground or GROUND) + p.at.y, p.at.z), vec3(0, p.yaw, 0)
     local _, waist = shoulder(p, 1)
     part("_pelvis").position, part("_pelvis").rotation = p.hips, turned(p.hips_turn)
     part("_chest").position, part("_chest").rotation = waist, turned(p.chest)
@@ -282,7 +283,51 @@ local function clap(s)
     show(3, p)
 end
 
+-- --- Through the woods ---------------------------------------------------------------------------------------------------
+local SPEED, STRIDE = 0.95, 1.16 -- meters a second, and for two steps
+local FIRST, APART = -2.3, 1.55 -- where the first one is when the eye comes to the telescope, and how far the next ones are behind
+
+local function way(along)
+    local list = shared.walkers
+    local u = clamp(along / 0.2 + 1, 1, #list - 0.001)
+    local a, b, v = list[math.floor(u)], list[math.floor(u) + 1], u % 1
+    return vec3(a[1] + (b[1] - a[1]) * v, a[2] + (b[2] - a[2]) * v, a[3] + (b[3] - a[3]) * v)
+end
+
+local function walk(i, s)
+    local along = math.max(0.5, FIRST + SPEED * s - APART * (i - 1))
+    local here, ahead = way(along), way(along + 0.35) - way(along - 0.35)
+    local turn = along / STRIDE + 0.37 * i
+    local p = stand()
+    p.at, p.ground, p.yaw = here, 0, math.deg(math.atan(-ahead.x, -ahead.z))
+    -- Long, careful steps, as of somebody who weighs six times as much as at home
+    p.hips = vec3(0.035 * wave(turn), 0.95 + 0.025 * math.cos(turn * 4 * math.pi), 0)
+    p.hips_turn, p.chest = vec3(-4, 7 * wave(turn + 0.25), 3 * wave(turn)), vec3(-9, -7 * wave(turn + 0.25), 0)
+    p.head = vec3(4 + 5 * wave(s / 3.1 + i * 0.3), 38 * math.sin(s * 0.9 + i * 2.1), 5 * wave(turn))
+    for side, name in pairs({[-1] = "left", [1] = "right"}) do
+        -- On the ground, a foot stays where it is while the body goes past it
+        local step = (turn + (side > 0 and 0.5 or 0)) % 1
+        local up = clamp((step - 0.6) / 0.4, 0, 1)
+        local rel = step < 0.6 and (0.3 - step) * STRIDE or (-0.3 + 0.6 * ease(up)) * STRIDE
+        p[name].foot = vec3(0.10 * side, way(along + rel).y - here.y + 0.17 * math.sin(math.pi * up), -rel)
+        p[name].toes = -7 * side
+        local swing = -0.55 * rel / (0.3 * STRIDE)
+        local one = arm(p, side, vec3(0.2, -1, -0.45 * swing), vec3(0.08, -1, -0.35 - 0.5 * swing))
+        p[name].hand, p[name].elbow = one.hand, one.elbow
+    end
+    if i ~= 2 then
+        -- It holds its lamp up high, so that the light is on all of them, as seen from above
+        p.right.hand, p.right.elbow = vec3(0.30, 1.86 + 0.02 * wave(turn * 2), -0.20), vec3(0.9, -0.2, -0.3)
+        world.find("visitors/lamp_" .. i).transform.position = p.right.hand + vec3(0.02, 0.20, -0.02)
+    end
+    show(i, p)
+end
+
 function update()
+    if entity.name == "visitors" then
+        for i = 1, 3 do walk(i, shared.visited or 0) end
+        return
+    end
     local s = shared.watched or 0
     film(s)
     local p = dance(s)
@@ -290,5 +335,5 @@ function update()
     show(2, p)
     clap(s)
     -- Their lamp goes with the beat too, until they are caught
-    world.find("aliens/alien_glow").light.intensity = 3 + 14 * math.exp(-((s - ROBOT) / BEAT % 1) * 4) * (1 - ease((s - CAUGHT) / 0.3))
+    world.find("alien_glow").light.intensity = 3 + 14 * math.exp(-((s - ROBOT) / BEAT % 1) * 4) * (1 - ease((s - CAUGHT) / 0.3))
 end
