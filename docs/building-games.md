@@ -560,7 +560,7 @@ Set `transparency` in a material:
 
 ## Bounced light
 
-Without help, the `environment` lights every surface, also inside closed rooms. Any scene with an indoor part needs `light_probes`: a box in which light bounces between surfaces, and the sky only reaches what it can see.
+Without help, the `environment` lights every surface, also inside closed rooms. Any scene with an indoor part needs `light_probes`: a box in which light bounces between surfaces, and the sky only reaches what it can see. If the building is also seen from outside, let the box reach three times the `spacing` out of its walls. Otherwise, the walls outside only find probes in the dark rooms, and turn black.
 
 `"probes": {"transform": {"position": [0, 1.5, 0]}, "light_probes": {"size": [8, 4, 8], "spacing": 1}}`
 

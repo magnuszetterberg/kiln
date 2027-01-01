@@ -93,3 +93,13 @@ Real from the lake to the back door.
 * The ship is hidden until one sees it through a window upstairs. The back door opens by itself
 * 76 MB more, mostly images. They are at most 2048 pixels wide, and smaller for rooms that nobody enters
 * About 11 ms for a frame at 1920x1080 on an RTX 4070 Laptop. The rooms are loaded in six parts during the swim, because all at once stopped the picture for 84 ms. Now the slowest frame takes 35 ms
+
+### No more sun through the walls
+
+![Four pictures, before on the left and after on the right: a lake where the spruce now has a shadow on the grass, and a room that was bright and is now only lit by a torch and a window](progress/6b_sun.jpg)
+
+* The cause was the base on the moon. The engine made one depth range for all shadows of the sun, from here to there, so that a roof and the floor below it had the same depth. Fixed in the engine
+* The same fault took nearly all shadows from the ground outside, during the whole film by day. Now trees, the house, and the ship have them
+* The light probes of the house reach 1.9 m out of its walls. Before, a corner of the front was black
+* The front door and the back door hang straight when they are shut. Before, daylight came in along their edges
+* As fast as before: 10 to 13 ms for a frame at 1920x1080 on an RTX 4070 Laptop

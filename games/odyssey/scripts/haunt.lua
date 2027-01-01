@@ -47,9 +47,12 @@ function update(dt)
 
     -- The sound of the slam has 1.28 s of hinges before the blow
     local slam = since("slam")
-    front.transform.rotation = vec3(tilt.x, OPEN * (1 - clamp((slam + 1.2) / 1.2) ^ 2.2), tilt.z)
+    -- Both hang crooked while they are open. Shut, daylight would come in along their edges
+    local open = 1 - clamp((slam + 1.2) / 1.2) ^ 2.2
+    front.transform.rotation = vec3(tilt.x * open, OPEN * open, tilt.z * open)
     -- The back door hides the ship, until it opens by itself
-    back.transform.rotation = vec3(back_tilt.x, -BACK * smooth(since("back") / 2.2), back_tilt.z)
+    open = smooth(since("back") / 2.2)
+    back.transform.rotation = vec3(back_tilt.x * open, -BACK * open, back_tilt.z * open)
     -- The chair moves by itself, while somebody looks
     local pull = smooth(since("chair") / 1.05)
     part("chair_dining_1").transform.position = vec3(chair.x + 0.30 * pull, chair.y, chair.z + 0.30 * pull)

@@ -88,8 +88,10 @@ class OldHouse:
                 if not SOLID.match(name):
                     new.pop("collider", None)
                 inside[name] = new
+        # 1.9 m wider than the house on all sides, so that the walls outside have probes in the open air.
+        # Closer ones only see the dark rooms, and made a corner of the house black.
         for name, y, high in (("ground", 1.25, 3.0), ("upper", 4.15, 3.0)):
-            inside[f"bounce_{name}"] = {"parent": "house_near", "transform": {"position": [4.5, y, -4.3]}, "light_probes": {"size": [9.4, high, 9.0], "spacing": 0.6}}
+            inside[f"bounce_{name}"] = {"parent": "house_near", "transform": {"position": [4.5, y, -4.3]}, "light_probes": {"size": [12.8, high, 12.4], "spacing": 0.6}}
         inside["dust"] = {"parent": "house_near", "transform": {}, "swarm": {"look": "solid", "count": 6000, "fill": True, "around_camera": True, "box": [7, 4, 7], "speed": 0.012, "turbulence": 0.25, "turbulence_size": 0.8,
                                                                             "turbulence_speed": 0.12, "size": 0.0022, "color": [0.9, 0.85, 0.75]}}
         (HERE / "materials" / "house_ghost.material.json").write_text(json.dumps({"base_color": [1, 1, 1], "roughness": 0.9, "shader": "shaders/house_ghost.glsl"}) + "\n")

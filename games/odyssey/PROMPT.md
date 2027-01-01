@@ -80,3 +80,7 @@ After the lake was done:
 > the pike looks incorrect on the tail of it
 
 > continue with the horror house now
+
+About the sun in the house:
+
+> ok, the house.. it has terrible light leaks from the outside sun.... that is not good...

@@ -486,6 +486,26 @@ TEST_CASE("light probes that are far apart have their own shadow maps of the sun
     }
 }
 
+TEST_CASE("something on the moon does not make the shadows on Earth coarse") {
+    kiln::RenderScene scene;
+    kiln::Light sun;
+    sun.type = kiln::LightType::kDirectional;
+    scene.lights.push_back({sun, glm::vec3(0.0f), glm::normalize(glm::vec3(0.3f, -1, 0.2f))});
+    const kiln::Bounds casters{glm::vec3(-50), glm::vec3(50, 3.844e8f, 50)};
+    const auto plan = kiln::plan_shadows(scene, 1.5f, casters, 2048, 1000.0f);
+    REQUIRE(plan.views.size() == kiln::kShadowCascades);
+    for (const kiln::ShadowView& view : plan.views) {
+        const auto depth = [&](glm::vec3 place) {
+            return (view.view_projection * glm::vec4(place, 1.0f)).z;
+        };
+        // A roof and the floor below it, in the steps that the map can store.
+        const float step = std::nextafter(depth(glm::vec3(0)), 2.0f) - depth(glm::vec3(0));
+        CHECK(depth(glm::vec3(0, 3, 0)) - depth(glm::vec3(0)) > 100.0f * step);
+        // A mountain that the low sun is behind is still in the map.
+        CHECK(depth(glm::vec3(0, 5000, 0)) < 1.0f);
+    }
+}
+
 TEST_CASE("light probes on another planet have a shadow map that shows only what is there") {
     kiln::RenderScene scene;
     kiln::Light sun;
@@ -4943,7 +4963,8 @@ TEST_CASE_FIXTURE(Fixture, "the rising sun lights clouds little by little") {
     }
 }
 
-TEST_CASE_FIXTURE(Fixture, "a camera inside of a cloud sees neither land nor sky, but what is near") {
+TEST_CASE_FIXTURE(Fixture,
+                  "a camera inside of a cloud sees neither land nor sky, but what is near") {
     kiln::Atmosphere sky;
     sky.clouds = 1.0f;
     scene.camera.far_plane = 1e6f;
@@ -4967,7 +4988,8 @@ TEST_CASE_FIXTURE(Fixture, "a camera inside of a cloud sees neither land nor sky
     sky.clouds = 1.0f;
     show_sky(scene, sky);
     scene.instances.push_back(
-        {glm::scale(glm::translate(glm::mat4(1.0f), inside - glm::vec3(0, 5, 0)), glm::vec3(20, 1, 20)),
+        {glm::scale(glm::translate(glm::mat4(1.0f), inside - glm::vec3(0, 5, 0)),
+                    glm::vec3(20, 1, 20)),
          kCube, 0});
     CHECK(color_at(still("hdr"), kCenter, kCenter).g < 0.5f * down.g);
 }
