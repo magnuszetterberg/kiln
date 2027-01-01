@@ -210,7 +210,19 @@ def make_land():
     png("terrain/land.png", np.round(np.clip(land / TALL, 0, 1) * 65535))
     write("terrain/land.terrain.json", {"heights": "terrain/land.png", "size": [WIDE, TALL, WIDE]})
     add("land", "earth", mesh={"source": "terrain/land.terrain.json", "material": "materials/land.material.json"}, collider={"shape": "mesh"})
-    the_drive.make_ground(sys.modules[__name__])
+    # Trees stand close together where the film goes through the woods, and wider apart where it only flies over them
+    spread = []
+    for count, x0, x1, z0, z1 in ((95000, -1480, 1480, -1480, 1480), (330, -985, -785, 75, 290)):
+        spread.append(np.stack([rng.uniform(x0, x1, count), rng.uniform(z0, z1, count)], 1))
+    places = np.concatenate(spread)
+    for way, free in ((road[::2], 8.5), (np.array(WOODS_WAY), 2.2)):
+        places = places[np.min([np.hypot(places[:, 0] - x, places[:, 1] - z) for x, z in way], 0) > free]
+    r = np.hypot((places[:, 0] - LAKE[0]) / LAKE_SIZE[0], (places[:, 1] - LAKE[1]) / LAKE_SIZE[1])
+    yard = np.maximum(abs(places[:, 0] - 903) / 34, abs(places[:, 1] + 41) / 24)
+    path = (abs(places[:, 1] + 41) < 9) & (places[:, 0] > 700) & (places[:, 0] < 900)
+    places = places[(r > 1.14) & (yard > 1) & ~path & ((noise(places[:, 0], places[:, 1], 110, 12) > -0.62) | (r < 5))]  # no clearings around the lake
+    places = places[~woods.inside(places[:, 0], places[:, 1], -1.0)]
+    the_drive.make_ground(sys.modules[__name__], np.concatenate([places, np.array([(t[1], t[3]) for t in woods.trees])]))
     the_drive.make_road(sys.modules[__name__], sys.argv[1])
 
     # What lies around it, for the view from high up. It bends as the Earth does
@@ -236,18 +248,6 @@ def make_land():
         mesh = terrain(name, up - low, wide, float(up.max() - low), f"textures/earth_{name}.jpg", look, casts_shadows=False)
         add(name, "earth", (0, low, 0), mesh=mesh)
 
-    # Trees stand close together where the film goes through the woods, and wider apart where it only flies over them
-    spread = []
-    for count, x0, x1, z0, z1 in ((95000, -1480, 1480, -1480, 1480), (330, -985, -785, 75, 290)):
-        spread.append(np.stack([rng.uniform(x0, x1, count), rng.uniform(z0, z1, count)], 1))
-    places = np.concatenate(spread)
-    for way, free in ((road[::2], 8.5), (np.array(WOODS_WAY), 2.2)):
-        places = places[np.min([np.hypot(places[:, 0] - x, places[:, 1] - z) for x, z in way], 0) > free]
-    r = np.hypot((places[:, 0] - LAKE[0]) / LAKE_SIZE[0], (places[:, 1] - LAKE[1]) / LAKE_SIZE[1])
-    yard = np.maximum(abs(places[:, 0] - 903) / 34, abs(places[:, 1] + 41) / 24)
-    path = (abs(places[:, 1] + 41) < 9) & (places[:, 0] > 700) & (places[:, 0] < 900)
-    places = places[(r > 1.14) & (yard > 1) & ~path & ((noise(places[:, 0], places[:, 1], 110, 12) > -0.62) | (r < 5))]  # no clearings around the lake
-    places = places[~woods.inside(places[:, 0], places[:, 1], -1.0)]
     the_drive.make_trees(sys.modules[__name__], places, woods.trees)
 
     # Posts show the speed

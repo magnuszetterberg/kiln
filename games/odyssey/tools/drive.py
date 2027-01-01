@@ -28,6 +28,8 @@ CLOSE = ("spruce_b", "spruce_c", "birch_b")  # kinds that also have a level for 
 PLANE = 20.0  # a billboard is a plane this large, see benchmarks/tree_road/make.py
 HALF = 3.4  # of the road, in meters
 SEAT = (-0.4, 1.2, 0.12)  # where the eyes of the driver are
+# The crowns, for the light in them: how high a tree is in meters, the radius of its crown in heights, and 1 if it is round
+CROWNS = {"spruce_a": (19.4, 0.25, 0), "spruce_b": (14.3, 0.30, 0), "spruce_c": (6.0, 0.47, 0), "birch_a": (13.5, 0.19, 1), "birch_b": (10.7, 0.24, 1)}
 CUT = {"transparency": "cutout", "double_sided": True, "finish": "leaf"}
 
 
@@ -85,8 +87,8 @@ def photo(name, tiling, color=(1, 1, 1), ends=("color", "normal", "rough"), end=
     return value | ({"metallic_roughness_texture": f"textures/{name}_{ends[2]}.jpg"} if ends[2] else {}) | more
 
 
-def make_ground(w):
-    """Needles and old leaves, moss, gravel beside the road and the lake, and a strip of grass between."""
+def make_ground(w, trees):
+    """Dark needles below the trees, moss and ferns around them, grass where it is open, and gravel beside the road and the lake."""
     count = 4096
     side = (np.arange(count) + 0.5) / count * w.WIDE - w.WIDE / 2
     x, z = np.meshgrid(side, side)
@@ -96,19 +98,31 @@ def make_ground(w):
     gravel = np.maximum(1 - smooth((off - 4.6) / 1.1), (1 - smooth((r - 1.05) / 0.12)) * smooth((r - 0.82 - 0.1 * np.sin(x * 0.8 + 2 * np.sin(z * 0.5))) / 0.12))
     verge = (1 - gravel) * np.maximum(1 - smooth((off - 9.5) / 3.5), (1 - smooth((r - 1.2) / 0.3)) * smooth((r - 1.0) / 0.08))
     patches = 0.5 + 0.5 * np.sin(x / 7.3 + 2 * np.sin(z / 11)) * np.cos(z / 6.1 + np.sin(x / 9))
-    # Old leaves lie in the lake, but ferns grow where there is moss
-    moss = (1 - gravel - verge) * smooth((patches - 0.35) / 0.35) * smooth((r - 1.0) / 0.08)
+    # How close together the trees stand, as a share of a crown that covers the sky
+    which = np.floor((trees / w.WIDE + 0.5) * count).astype(int)
+    inside = ((which >= 0) & (which < count)).all(1)
+    crowns = np.zeros((count, count), "f4")
+    np.add.at(crowns, (which[inside, 1], which[inside, 0]), 1)
+    apart = np.fft.fftfreq(count, w.WIDE / count)[:, None] ** 2 + np.fft.rfftfreq(count, w.WIDE / count)[None] ** 2
+    wide = 2.4  # meters
+    crowns = np.fft.irfft2(np.fft.rfft2(crowns) * np.exp(-2 * (np.pi * wide) ** 2 * apart), (count, count)) * 2 * np.pi * (wide / w.WIDE * count) ** 2
+    needles = smooth((crowns + 0.25 * (patches - 0.5) - 0.18) / 0.5)
+    # Nothing but old leaves in the lake. Ferns grow where there is moss, and grass in the last layer
+    land = (1 - gravel - verge) * smooth((r - 1.0) / 0.08)
+    open_ = land * (1 - needles)
+    moss = open_ * smooth((patches - 0.30) / 0.35) * smooth((crowns - 0.02) / 0.06)
+    verge = verge + open_ - moss
     weights = np.stack([1 - gravel - verge - moss, moss, gravel, verge], 2).clip(0, 1)
     w.the_woods.png(HERE / "terrain" / "land_weights.png", np.round(weights * 255).astype("u1"))
     long = w.WIDE / 3
     diff = ("diff", "nor_gl", None)
-    for name, image, tiling, color, ends in (("floor", "forrest_ground_01", long, (0.52, 0.50, 0.38), diff), ("moss", "forest_leaves_02", long * 0.94, (0.55, 0.62, 0.40), ("color", "normal", "rough")),
-                                             ("gravel", "gravel_floor", long * 0.91, (0.50, 0.53, 0.56), diff), ("verge", "forrest_ground_01", long, (0.42, 0.44, 0.30), diff)):
+    for name, image, tiling, color, ends in (("floor", "forrest_ground_01", long, (0.25, 0.22, 0.155), diff), ("moss", "forest_leaves_02", long * 0.94, (0.30, 0.38, 0.19), ("color", "normal", "rough")),
+                                             ("gravel", "gravel_floor", long * 0.91, (0.50, 0.53, 0.56), diff), ("verge", "forrest_ground_01", long, (0.25, 0.31, 0.13), diff)):
         w.write(f"materials/land_{name}.material.json", photo(image, tiling, color, ends))
     w.write("materials/land.material.json", {"base_color": [1, 1, 1], "roughness": 1.0, "layers": [f"materials/land_{n}.material.json" for n in ("floor", "moss", "gravel", "verge")], "layer_weights": "terrain/land_weights.png"})
     w.add("land_grass", "land", grass={"layer": 4, "density": 240, "distance": 55, "height": 0.34, "width": 0.006, "clumping": 0.7, "color": [0.022, 0.034, 0.008], "tip_color": [0.13, 0.17, 0.045],
                                        "dry": 0.2, "dry_color": [0.22, 0.17, 0.08], "wind": 2.5})
-    w.add("land_ferns", "land", ground_cover={"source": "meshes/fern_1.glb", "material": "materials/fern.material.json", "layer": 2, "density": 0.35, "distance": 50, "min_size": 0.9, "max_size": 1.8})
+    w.add("land_ferns", "land", ground_cover={"source": "meshes/fern_1.glb", "material": "materials/fern.material.json", "layer": 2, "density": 0.7, "distance": 50, "min_size": 0.9, "max_size": 1.8})
 
 
 # --- The trees ----------------------------------------------------------------------------------------------------------
@@ -129,11 +143,14 @@ def level_parts(tree, level, color=None):
 
 
 def tree_materials(write, looks):
+    parts = [(HERE / "shaders" / f"tree_{name}.glsl").read_text().partition("// --- Light in a crown.")[2].partition("// --- To here")[0] for name in ("leaf", "bark", "billboard")]
+    assert parts[0] and parts[0] == parts[1] == parts[2], "the light in a crown must be the same in all three shaders"
     for tree in SHARES:
+        crown = dict(zip(("tall", "broad", "ball"), CROWNS[tree]))
         kind = tree.split("_")[0]
-        write(f"materials/treegen_{tree}.material.json", photo(f"treegen_{kind}_bark", 1, ends=("color", "normal", "rough")))
-        leaf = photo(f"treegen_{kind}_leaf", 1, (0.80, 0.62, 0.72) if kind == "spruce" else (0.85, 0.75, 0.80), end="png")
-        leaf |= {"shader": "shaders/tree_leaf.glsl", "cutoff": 0.43} | CUT
+        write(f"materials/treegen_{tree}.material.json", photo(f"treegen_{kind}_bark", 1, ends=("color", "normal", "rough")) | {"shader": "shaders/tree_bark.glsl", "parameters": crown})
+        leaf = photo(f"treegen_{kind}_leaf", 1, (0.80, 0.64, 0.72) if kind == "spruce" else (0.62, 0.60, 0.66), end="png")
+        leaf |= {"shader": "shaders/tree_leaf.glsl", "cutoff": 0.43, "parameters": crown} | CUT
         write(f"materials/treegen_{tree}_leaf.material.json", leaf)
         write(f"materials/treegen_{tree}_leaf_shade.material.json", leaf | {"shader": "shaders/tree_leaf_shade.glsl", "parameters": {"from": SHADE - 10, "to": SHADE}})
         if tree in CLOSE:
@@ -143,7 +160,7 @@ def tree_materials(write, looks):
         wide, base = looks[tree]["size"]
         colors = dict(zip(FAR_COLORS, looks[tree]["far"]))
         write(f"materials/treegen_{tree}_far.material.json", {"base_color": [1, 1, 1], "roughness": 1.0, "base_color_texture": f"images/treegen_{tree}_far_color.png", "shader": "shaders/tree_billboard.glsl", "cutoff": 0.5,
-              "reach": round(1.5 * wide, 1), "parameters": {"wide": round(wide / PLANE, 5), "base": round(base / PLANE, 5), "ahead": round(0.3 * wide / PLANE, 5), "shadows": SHADOWS} | colors} | CUT)
+              "reach": round(1.5 * wide, 1), "parameters": {"wide": round(wide / PLANE, 5), "base": round(base / PLANE, 5), "ahead": round(0.3 * wide / PLANE, 5), "shadows": SHADOWS} | crown | colors} | CUT)
         write(f"materials/treegen_{tree}_shade.material.json", {"base_color": [1, 1, 1], "base_color_texture": f"images/treegen_{tree}_far_color.png", "shader": "shaders/tree_shade.glsl", "cutoff": 0.5,
               "reach": round(1.5 * wide, 1), "parameters": {"wide": round(wide / PLANE, 5), "base": round(base / PLANE, 5), "from": SHADE - 10, "to": SHADE}} | CUT)
 

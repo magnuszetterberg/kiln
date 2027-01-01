@@ -160,3 +160,13 @@ Real to the last second. Now no place is made of simple shapes any more.
 * Quiet music in space. It stops for the landing, and comes back at the window
 * All of it is made from numbers by `tools/make_ship_sounds.py`
 * Loudness was only measured: nothing is cut off, and the engines are the loudest part of the film. Nobody has listened to it yet
+
+## 11. Woods with depth, and a ship that does not flicker, 2027-01-01
+
+![Three places of the film, before on the left and after on the right: two on the road, where pale, even trees became dark ones with sunny tops, and the meadow with the ship, where grass grows now](progress/11_woods.jpg)
+
+* The trees were flat, because nothing in them was in the shade of their own branches. Shadow maps would change with every level of a tree, so now a formula follows the sunlight through the shape of the crown. It is the same for leaves, bark, and the pictures of trees far away
+* Dark leaves mirrored the sky at full strength, which looked grey. Shaders can change that now, with `surface.shine`
+* Needles lie below the trees, with moss and ferns around them, and grass grows where it is open
+* About 1 ms more for a frame by day: 13 to 16 ms at 1920x1080 on an RTX 4070 Laptop
+* The ship flickered around its windows and its door, because the seals were in exactly the same place as the walls behind them

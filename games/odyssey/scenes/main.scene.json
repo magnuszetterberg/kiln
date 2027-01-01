@@ -208,7 +208,7 @@
     "source": "meshes/fern_1.glb",
     "material": "materials/fern.material.json",
     "layer": 2,
-    "density": 0.35,
+    "density": 0.7,
     "distance": 50,
     "min_size": 0.9,
     "max_size": 1.8
@@ -710,9 +710,9 @@
     "source": "meshes/treegen_spruce_a_mid_leaf.glb",
     "material": "materials/treegen_spruce_a_leaf.material.json",
     "parameters": {
-     "red": 0.894,
-     "green": 0.953,
-     "blue": 0.861
+     "red": 0.932,
+     "green": 0.991,
+     "blue": 0.882
     },
     "copies": "terrain/spruce_a.copies.json",
     "casts_shadows": false,
@@ -873,9 +873,9 @@
     "source": "meshes/treegen_spruce_b_near_leaf.glb",
     "material": "materials/treegen_spruce_b_leaf.material.json",
     "parameters": {
-     "red": 1.027,
-     "green": 1.012,
-     "blue": 1.01
+     "red": 1.013,
+     "green": 0.996,
+     "blue": 1.017
     },
     "copies": "terrain/spruce_b.copies.json",
     "casts_shadows": false,
@@ -916,9 +916,9 @@
     "source": "meshes/treegen_spruce_b_mid_leaf.glb",
     "material": "materials/treegen_spruce_b_leaf.material.json",
     "parameters": {
-     "red": 0.932,
-     "green": 0.979,
-     "blue": 0.881
+     "red": 0.91,
+     "green": 0.965,
+     "blue": 0.856
     },
     "copies": "terrain/spruce_b.copies.json",
     "casts_shadows": false,
@@ -1079,9 +1079,9 @@
     "source": "meshes/treegen_spruce_c_near_leaf.glb",
     "material": "materials/treegen_spruce_c_leaf.material.json",
     "parameters": {
-     "red": 1.124,
-     "green": 1.063,
-     "blue": 1.116
+     "red": 1.13,
+     "green": 1.055,
+     "blue": 1.174
     },
     "copies": "terrain/spruce_c.copies.json",
     "casts_shadows": false,
@@ -1122,9 +1122,9 @@
     "source": "meshes/treegen_spruce_c_mid_leaf.glb",
     "material": "materials/treegen_spruce_c_leaf.material.json",
     "parameters": {
-     "red": 1.078,
-     "green": 1.101,
-     "blue": 0.973
+     "red": 1.145,
+     "green": 1.118,
+     "blue": 1.087
     },
     "copies": "terrain/spruce_c.copies.json",
     "casts_shadows": false,
@@ -1285,9 +1285,9 @@
     "source": "meshes/treegen_birch_a_mid_leaf.glb",
     "material": "materials/treegen_birch_a_leaf.material.json",
     "parameters": {
-     "red": 1.038,
-     "green": 1.033,
-     "blue": 0.999
+     "red": 1.01,
+     "green": 1.013,
+     "blue": 0.969
     },
     "copies": "terrain/birch_a.copies.json",
     "casts_shadows": false,
@@ -1448,9 +1448,9 @@
     "source": "meshes/treegen_birch_b_near_leaf.glb",
     "material": "materials/treegen_birch_b_leaf.material.json",
     "parameters": {
-     "red": 1.044,
-     "green": 1.029,
-     "blue": 1.028
+     "red": 1.045,
+     "green": 1.036,
+     "blue": 1.032
     },
     "copies": "terrain/birch_b.copies.json",
     "casts_shadows": false,
@@ -1491,9 +1491,9 @@
     "source": "meshes/treegen_birch_b_mid_leaf.glb",
     "material": "materials/treegen_birch_b_leaf.material.json",
     "parameters": {
-     "red": 1.073,
-     "green": 1.061,
-     "blue": 0.971
+     "red": 1.055,
+     "green": 1.056,
+     "blue": 0.976
     },
     "copies": "terrain/birch_b.copies.json",
     "casts_shadows": false,
