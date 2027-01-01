@@ -19,6 +19,8 @@ Read `docs/building-games.md` first. Look up names in `docs/reference.md` instea
 
 Always use Sculta 0.5.1 (https://github.com/wrong-nebula/sculta), never Blender or hand-written files. Export `.glb`, and keep the script next to it. Look at every mesh from two sides before using it.
 
+For trees and other plants, TreeGen Studio is an alternative that looks better. https://github.com/magnuszetterberg/kiln/tree/master/benchmarks/tree_road shows how to install it, and has scripts to adapt. Do not use its trees without the simpler levels and billboards from there.
+
 ## Things that go wrong
 
 * A game that only shows its menu in pictures. Click through it with `click`, and capture the game itself
