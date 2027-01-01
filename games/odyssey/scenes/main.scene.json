@@ -4176,21 +4176,6 @@
     "source": "meshes/ship_legs.glb"
    }
   },
-  "ship_glass": {
-   "parent": "ship",
-   "transform": {
-    "position": [
-     0.0,
-     0.0,
-     0.0
-    ]
-   },
-   "mesh": {
-    "source": "meshes/ship_glass.glb",
-    "material": "materials/ship_glass.material.json",
-    "casts_shadows": false
-   }
-  },
   "ship_lights": {
    "parent": "ship",
    "transform": {
@@ -5648,13 +5633,13 @@
     "casts_shadows": false
    }
   },
-  "base_lamp_hangar_0": {
+  "base_lamp_hangar": {
    "parent": "moon",
    "transform": {
     "position": [
      0.0,
      8.3,
-     -9.0
+     0.0
     ],
     "rotation": [
      -90,
@@ -5665,9 +5650,9 @@
    "light": {
     "type": "area",
     "width": 14.4,
-    "height": 0.5,
-    "intensity": 600,
-    "range": 21,
+    "height": 18.5,
+    "intensity": 1800,
+    "range": 24,
     "color": [
      0.82,
      0.92,
@@ -5715,33 +5700,6 @@
     "casts_shadows": false
    }
   },
-  "base_lamp_hangar_1": {
-   "parent": "moon",
-   "transform": {
-    "position": [
-     0.0,
-     8.3,
-     0.0
-    ],
-    "rotation": [
-     -90,
-     0,
-     0
-    ]
-   },
-   "light": {
-    "type": "area",
-    "width": 14.4,
-    "height": 0.5,
-    "intensity": 600,
-    "range": 21,
-    "color": [
-     0.82,
-     0.92,
-     1.0
-    ]
-   }
-  },
   "base_strip_hangar_1_left": {
    "parent": "moon",
    "transform": {
@@ -5780,33 +5738,6 @@
     "source": "cube",
     "material": "materials/base_glow_cold.material.json",
     "casts_shadows": false
-   }
-  },
-  "base_lamp_hangar_2": {
-   "parent": "moon",
-   "transform": {
-    "position": [
-     0.0,
-     8.3,
-     9.0
-    ],
-    "rotation": [
-     -90,
-     0,
-     0
-    ]
-   },
-   "light": {
-    "type": "area",
-    "width": 14.4,
-    "height": 0.5,
-    "intensity": 600,
-    "range": 21,
-    "color": [
-     0.82,
-     0.92,
-     1.0
-    ]
    }
   },
   "base_strip_hangar_2_left": {
@@ -5868,7 +5799,7 @@
     "width": 1.3,
     "height": 0.3,
     "intensity": 46,
-    "range": 8,
+    "range": 5.5,
     "color": [
      0.82,
      0.92,
@@ -5915,7 +5846,7 @@
     "width": 1.3,
     "height": 0.3,
     "intensity": 46,
-    "range": 8,
+    "range": 5.5,
     "color": [
      0.82,
      0.92,
@@ -5962,7 +5893,7 @@
     "width": 1.3,
     "height": 0.3,
     "intensity": 46,
-    "range": 8,
+    "range": 5.5,
     "color": [
      0.82,
      0.92,
@@ -6009,7 +5940,7 @@
     "width": 1.5,
     "height": 1.5,
     "intensity": 75,
-    "range": 11,
+    "range": 8.5,
     "color": [
      1.0,
      0.8,
@@ -6056,7 +5987,7 @@
     "width": 1.5,
     "height": 1.5,
     "intensity": 75,
-    "range": 11,
+    "range": 8.5,
     "color": [
      1.0,
      0.8,

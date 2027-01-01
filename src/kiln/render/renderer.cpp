@@ -613,6 +613,7 @@ struct Renderer::Impl {
     struct NearProbes {
         uint64_t scene_version = 0;
         std::vector<RenderScene::ProbeVolume> volumes;
+        uint64_t looks = 0;  // of the materials of all copies near probes
         struct Field {
             std::vector<CopyStore::Part> parts;
             SurroundingDraws::Copies copies;
@@ -3086,8 +3087,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         }
     }
 
-    // What light probes see depends on all of this, and nothing else.
-    std::string shapes;
+    // What light probes see depends on this and on the things below, and nothing else.
     std::string light_state;
     // Animated meshes receive bounced light, but do not affect it. They never stand still, so the
     // probes would never finish.
@@ -3136,10 +3136,31 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
             }
             return nearest;
         };
+        // Each thing knows how it looks. With one description of all materials, a small screen that
+        // changes in every frame kept all probes from ever resting.
+        std::vector<uint32_t> looks_to_probes;
+        looks_to_probes.reserve(lasting_materials.size());
+        for (const GpuMaterial& material : lasting_materials) {
+            uint64_t look = hash_bytes(0, &material, sizeof(material));
+            for (uint32_t i = 0; i < material.layering.y; ++i) {
+                look = hash_bytes(look, &lasting_materials[material.layers[static_cast<int>(i)]],
+                                  sizeof(GpuMaterial));
+            }
+            looks_to_probes.push_back(static_cast<uint32_t>(look));
+        }
+        const auto looks_of_copies = [&] {
+            uint64_t all = 0;
+            for (const Group& group : groups) {
+                if (!group.field || near_probes->fields[*group.field].copies.all.empty()) continue;
+                all = mix_hash(all, looks_to_probes[group.copies->material]);
+            }
+            return all;
+        };
         const bool is_new = !near_probes || near_probes->scene_version != copies.scene_version() ||
-                            near_probes->volumes != probe_volumes;
+                            near_probes->volumes != probe_volumes ||
+                            near_probes->looks != looks_of_copies();
         if (is_new) {
-            near_probes = NearProbes{copies.scene_version(), probe_volumes, {}, nullptr};
+            near_probes = NearProbes{copies.scene_version(), probe_volumes, 0, {}, nullptr};
             near_probes->fields.resize(copies.field_count());
             auto all = std::make_shared<ProbeField::Things>();
             for (const Group& group : groups) {
@@ -3150,11 +3171,12 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                 near.parts = copies.find_all(*group.field, seen_by_probes);
                 fill(near.copies, near.parts, to_probes, seen_by_probes);
                 for (const CopyStore::Shown& copy : near.copies.all) {
-                    all->push_back(
-                        {copies.world(copy), group.mesh, group.copies->material, copy.sphere});
+                    all->push_back({copies.world(copy), group.mesh,
+                                    looks_to_probes[group.copies->material], copy.sphere});
                 }
             }
             near_probes->things = std::move(all);
+            near_probes->looks = looks_of_copies();
         }
         for (NearProbes::Field& near : near_probes->fields) {
             if (copies.hold(commands, near.parts)) {
@@ -3180,11 +3202,11 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                 const uint32_t mesh = group.ground == nullptr
                                           ? group.mesh
                                           : instance.material.y ^ instance.material.w << 1;
-                things.push_back({instance.world, mesh, instance.material.x, known.spheres()[i]});
+                things.push_back({instance.world, mesh, looks_to_probes[instance.material.x],
+                                  known.spheres()[i]});
             }
             captured.push_back(surface_of(group));
         }
-        append_bytes(shapes, lasting_materials);
         for (const RenderScene::LightSource& source : scene.lights) {
             // In a hurry, the result must not depend on what came before.
             if (!hurry && !matters_to(probe_volumes, source)) continue;
@@ -3206,7 +3228,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         copies_in_maps.clear();
     }
     replaced = probes->update(
-                   commands, probe_volumes, std::move(shapes), std::move(things),
+                   commands, probe_volumes, std::move(things),
                    near_probes ? near_probes->things : std::make_shared<const ProbeField::Things>(),
                    std::move(light_state), hurry) ||
                replaced;

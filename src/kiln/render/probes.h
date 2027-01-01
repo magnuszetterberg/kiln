@@ -65,19 +65,18 @@ public:
     struct Thing {
         glm::mat4 world{1.0f};
         uint32_t mesh = 0;
-        uint32_t material = 0;
+        uint32_t look = 0;  // differs when anything about its material does
         Sphere sphere;
         bool operator==(const Thing& other) const {
-            return world == other.world && mesh == other.mesh && material == other.material;
+            return world == other.world && mesh == other.mesh && look == other.look;
         }
     };
-    // Follows changes in the scene. The strings are any description of all meshes and materials,
-    // and of the light, that differs when they do. Returns true if the textures were replaced.
+    // Follows changes in the scene. The string is any description of the light that differs when
+    // the light does. Returns true if the textures were replaced.
     // Copies of meshes stand still, so they are only looked at if they are another list. Not null.
     using Things = std::vector<Thing>;
     bool update(nvrhi::ICommandList* commands, const std::vector<RenderScene::ProbeVolume>& volumes,
-                std::string shapes, Things things, std::shared_ptr<const Things> copies,
-                std::string light, bool hurry);
+                Things things, std::shared_ptr<const Things> copies, std::string light, bool hurry);
     using Draw = SurroundingDraws::Draw;
     using Surface = SurroundingDraws::Surface;
     // Chooses the work of this frame. Surfaces are what probes can see, and shown can leave out
@@ -129,7 +128,6 @@ private:
     std::vector<Grid> grids_;
     std::vector<size_t> volumes_;
     uint32_t total_ = 0;
-    std::string shapes_;
     Things things_;
     std::shared_ptr<const Things> copies_ = std::make_shared<Things>();
     std::string light_;

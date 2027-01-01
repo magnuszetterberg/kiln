@@ -80,15 +80,16 @@ def make_base(w):
         if look:
             strip(name, (x, y + 0.04, z), (size[0], 0.05, size[1]), look)
 
-    # One long light for the two tubes of a row: every light with shadows in this hall costs over half a millisecond
+    # One large light for all tubes: every light with shadows in this hall costs over half a millisecond
+    lamp("hangar", (0, 8.3, 0), (14.4, 18.5), 1800, COLD, None, 24)
     for i, z in enumerate((-9, 0, 9)):
-        lamp(f"hangar_{i}", (0, 8.3, z), (14.4, 0.5), 600, COLD, None, 21)
         for side in (-1, 1):
             strip(f"hangar_{i}_{'left' if side < 0 else 'right'}", (side * 5.5, 8.34, z), (3.4, 0.05, 0.5), cold)
+    # A light costs time in all places that it reaches, also behind walls
     for i, x in enumerate((-14.3, -19.3, -24.3)):
-        lamp(f"way_{i}", (x, 2.84, 0), (1.3, 0.3), 46, COLD, cold, 8)
+        lamp(f"way_{i}", (x, 2.84, 0), (1.3, 0.3), 46, COLD, cold, 5.5)
     for i, z in enumerate((-3.9, 3.9)):
-        lamp(f"room_{i}", (-31.2, 4.6, z), (1.5, 1.5), 75, WARM, warm, 11)
+        lamp(f"room_{i}", (-31.2, 4.6, z), (1.5, 1.5), 75, WARM, warm, 8.5)
     # On the number on the back wall, and on the crates below it
     for side in (-1, 1):
         w.add(f"base_wash_{side}", "moon", (side * 4.5, 8.2, -11.3), [-32, side * 12, 0], light={"type": "spot", "color": WARM, "intensity": 260, "range": 16, "inner_angle": 20, "outer_angle": 52, "radius": 0.2})

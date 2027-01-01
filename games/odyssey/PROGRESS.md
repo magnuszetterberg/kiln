@@ -201,3 +201,13 @@ Real to the last second. Now no place is made of simple shapes any more.
 * The base no longer flickers: the frame of the doorway and the walls around it were in the same place, and so were parts of the walkway in the hangar and some corners outside. A script compared all 50000 triangles of the base, and those of the ship, and found no other ones that one can see. The rail at the window was thinner than a pixel in front of the bright ground, and is now below the window
 * Two fallen trunks lay across the path in the woods, and the film went through one of them. They lie beside it now
 * The last look takes 22 ms at 1920x1080, as before
+
+## 15. A base for older graphics cards, 2027-01-01
+
+![Six pictures, before above and after below: the door of the ship, the doorway to the passage, and the passage with the window at its end. They look nearly the same](progress/15_base.jpg)
+
+* On a GTX 1080, the landing and the base were very slow. They look simple, but the time does not go into shapes. It goes into light, for each pixel: lamps with soft shadows, light that bounces between the walls, and glass
+* The ship has no glass in its windows any more. Nobody could see it, but every lamp was worked out a second time for it
+* One large lamp lights the hangar in place of three, and the lamps in the passage and the room reach less far. The floor at the end of the passage is a little darker
+* Light probes measure the light that bounces. The screens of the parked ship changed in every frame, and that kept all 2570 probes at work. The screens stand still now, and Kiln only wakes the probes that can see a change (ticket #63). The ball of the moon below the base was half of what they drew, and is hidden near the ground
+* Measured on a slow chip, the Iris Xe in a laptop, at 1920x1080: 53 to 55 ms in place of 107 to 121 at the end of the landing, and 46 to 52 ms in place of 51 to 63 on the walk to the room. The GTX 1080 itself has not been measured yet

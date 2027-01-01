@@ -1552,6 +1552,27 @@ TEST_CASE_FIXTURE(Fixture, "light probes rest while lamps move far away from the
     CHECK_FALSE(renderer->settled());
 }
 
+// A screen in a parked ship kept all probes in a hall at work for as long as it changed.
+TEST_CASE_FIXTURE(Fixture,
+                  "light probes rest while something small and far away changes its look") {
+    scene.probes = {{glm::vec3(0.0f), glm::vec3(2.0f), 1.0f}};
+    scene.materials.resize(3);
+    const glm::mat4 small = glm::scale(glm::mat4(1.0f), glm::vec3(0.1f));
+    scene.instances.push_back({glm::mat4(1.0f), kCube, 0});
+    scene.instances.push_back(
+        {glm::translate(glm::mat4(1.0f), glm::vec3(0, 0, 9)) * small, kCube, 1});
+    scene.instances.push_back(
+        {glm::translate(glm::mat4(1.0f), glm::vec3(0, 0, 1.5f)) * small, kCube, 2});
+    draw("hdr");
+    REQUIRE(renderer->settled());
+    scene.materials[1].emissive = glm::vec3(5.0f);
+    renderer->render(scene);
+    CHECK(renderer->settled());
+    scene.materials[2].emissive = glm::vec3(5.0f);
+    renderer->render(scene);
+    CHECK_FALSE(renderer->settled());
+}
+
 // Light that changes from one probe to the next must not show where cells or boxes end. The camera
 // looks at a partition next to shelves, where many probes have no clear view.
 TEST_CASE_FIXTURE(Fixture, "bounced light has no edges between probes, or where boxes meet") {

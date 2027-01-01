@@ -8,7 +8,6 @@ def make_ship(w):
     shader = lambda name, **more: {"shader": f"shaders/{name}.glsl"} | more
     w.write("materials/ship_hull.material.json", {"base_color": [0.60, 0.60, 0.575], "roughness": 0.5} | shader("ship_hull"))
     w.write("materials/ship_lining.material.json", {"base_color": [0.33, 0.33, 0.31], "roughness": 0.85} | shader("ship_lining"))
-    w.write("materials/ship_glass.material.json", {"base_color": [0, 0, 0], "roughness": 0.3, "transparency": "fade", "opacity": 0.006})
     w.write("materials/ship_light.material.json", {"base_color": [0.8, 0.8, 0.8], "shader": "shaders/ship_light.glsl"})
     w.write("materials/ship_keys.material.json", {"base_color": [0.4, 0.3, 0.2], "shader": "shaders/ship_light.glsl", "parameters": {"red": 1, "green": 0.45, "blue": 0.10}})
     w.write("materials/ship_glow.material.json", {"base_color": [0.1, 0.1, 0.1]} | shader("ship_glow"))
@@ -25,7 +24,7 @@ def make_ship(w):
     part("trim")
     part("inside")
     part("legs")
-    part("glass", look="glass", casts_shadows=False)
+    # There is no glass in the windows: nobody could see it, and it took as long to light as the whole hangar
     part("lights", look="light", casts_shadows=False)
     part("keys", look="keys", casts_shadows=False)
     part("glow", look="glow", casts_shadows=False)

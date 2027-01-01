@@ -124,3 +124,9 @@ After the telescope without a cut:
 > and wnen you look at your house on earth.. you should see them walking up to the your house by the waterstream
 >
 > The peripherals the aliens are using shall still be there when you arrive though... They are missing atm
+
+After the visitors:
+
+> when I run it on my 1080 nvidia card, and Im landing on the moon and stepping outside, the performance is really really poor...  on my 4070(this laptop) there is no problem.. I dont understand why the low resolution scenen is so broken on the moon
+>
+> please note that any engine bugs you identify, report them as tickets in the repo please

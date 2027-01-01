@@ -660,6 +660,11 @@ local function run_ship(t, c, u, height, pitch, yaw, open)
     local lamps = c == number["Down to the base"] and ease((u - 0.55) / 0.1) or c == number["The moon base"] and 1 - ease(u / 0.13) or c == number["The ship"] and 0.5 or 0
     for _, side in ipairs({"left", "right"}) do world.find("ship_beam_" .. side).light.intensity = 900 * lamps * (c == number["The ship"] and 0 or 1) end
     world.find("ship_glow").mesh.parameters = {push = push, lift = lift, lamps = lamps}
+    -- The screens of a parked ship stand still, so that the light probes around it can rest
+    if c >= number["The moon base"] then
+        t = begin[number["The moon base"]]
+        height, yaw, pitch = select(2, place(t)), view(t)
+    end
     local a, b = vec3(place(t - 0.1)), vec3(place(t + 0.1))
     local pace = (b - a):length() / 0.2
     local away = frame == "moon" and shared.moon_away - height or height
@@ -832,6 +837,8 @@ function show(t, dt)
         entity.film.saturation = 0.96 - 0.46 * ease((20000 - far) / 15000)
     end
     ball.mesh.parameters = {globe = 1, lit = near < 1 and 1 or 0, latitude = near > 0 and shared.moon_site[1] or 0, longitude = near > 0 and shared.moon_site[2] or 0}
+    -- Close to the ground, the land with craters hides the ball. Light probes in the base would draw it again and again
+    ball.mesh.visible = frame ~= "moon" or height > 5000
     move_car(c, u, dt)
     local open = move_ship(c, u, x, y, z, yaw, pitch)
     run_ship(t, c, u, height, pitch, yaw, open)
