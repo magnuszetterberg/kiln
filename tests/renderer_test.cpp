@@ -4923,6 +4923,55 @@ TEST_CASE_FIXTURE(Fixture, "clouds hide the sky, and their shade is on the groun
     CHECK(corner[0] != corner[1]);
 }
 
+TEST_CASE_FIXTURE(Fixture, "the rising sun lights clouds little by little") {
+    kiln::Atmosphere sky;
+    sky.clouds = 1.0f;
+    sky.moonlight = 4.0f;
+    scene.camera_world = looking({0, 0.5f, -1});
+    std::vector<float> red;
+    for (float hour = 4.0f; hour < 7.0f; hour += 0.02f) {
+        sky.time = hour;
+        show_sky(scene, sky);
+        red.push_back(color_at(still("hdr"), kCenter, 4).r);
+    }
+    const float lowest = *std::min_element(red.begin(), red.end());
+    const float highest = *std::max_element(red.begin(), red.end());
+    CHECK(highest > 3.0f * lowest);
+    for (size_t i = 1; i < red.size(); ++i) {
+        CAPTURE(i);
+        CHECK(std::abs(red[i] - red[i - 1]) < 0.12f * std::max(red[i], red[i - 1]));
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "a camera inside of a cloud sees neither land nor sky, but what is near") {
+    kiln::Atmosphere sky;
+    sky.clouds = 1.0f;
+    scene.camera.far_plane = 1e6f;
+    scene.materials[0].base_color = glm::vec3(0.0f);
+    scene.instances = {{glm::scale(glm::mat4(1.0f), glm::vec3(1e5f, 1, 1e5f)), kCube, 0}};
+    const glm::vec3 inside(0, sky.cloud_height + 0.3f * sky.cloud_thickness, 0);
+    show_sky(scene, sky);
+    scene.camera_world = looking({0, -1, 0}, inside);
+    const glm::vec3 down = color_at(still("hdr"), kCenter, kCenter);
+    scene.camera_world = looking({0, 0, -1}, inside);
+    const glm::vec3 ahead = color_at(still("hdr"), kCenter, kCenter);
+    // Without clouds, the land is nearly black from here.
+    sky.clouds = 0.0f;
+    show_sky(scene, sky);
+    scene.camera_world = looking({0, -1, 0}, inside);
+    const glm::vec3 land = color_at(still("hdr"), kCenter, kCenter);
+    CHECK(down.g > 3.0f * land.g);
+    CHECK(down.b < 1.6f * down.r);
+    CHECK(ahead.b < 1.6f * ahead.r);
+    // The cockpit that the camera is in has no fog.
+    sky.clouds = 1.0f;
+    show_sky(scene, sky);
+    scene.instances.push_back(
+        {glm::scale(glm::translate(glm::mat4(1.0f), inside - glm::vec3(0, 5, 0)), glm::vec3(20, 1, 20)),
+         kCube, 0});
+    CHECK(color_at(still("hdr"), kCenter, kCenter).g < 0.5f * down.g);
+}
+
 TEST_CASE_FIXTURE(Fixture, "from space, the sky is black, and clouds cover the land") {
     kiln::Atmosphere sky;
     sky.sunlight = 1.0f;

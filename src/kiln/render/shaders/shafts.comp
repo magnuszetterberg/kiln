@@ -14,7 +14,7 @@ layout(set = 0, binding = 0) uniform texture2D depth_buffer;
 layout(set = 0, binding = 384, rgba16f) writeonly uniform image2D result;  // alpha is the distance
 
 const int kSteps = 20;
-const int kLampSteps = 10;
+const int kLampSteps = 20;
 const float kFarthest = 120.0;
 
 float hash(vec3 p) {
@@ -62,9 +62,13 @@ float fog_before(vec3 direction, float way) {
     return frame.fog_color_density.w * (thinning(start + change) - thinning(start)) / change * way;
 }
 
-float haze_at(vec3 position) {
+// Step is how far it is to the next place that is looked at, in meters. Dust that is smaller would be
+// found in one frame and missed in the next, so that all of the fog flickers. Its average does not.
+float haze_at(vec3 position, float step_) {
     const vec3 drift = vec3(0.25, 0.08, 0.15) * frame.fog_shape.z;
-    return density_at(position) * (0.45 + 1.1 * haze(position * 0.9 + drift));
+    const float shown = 1.0 - smoothstep(0.4, 1.6, step_);
+    return density_at(position) *
+           (shown > 0.0 ? 1.0 + shown * (1.1 * haze(position * 0.9 + drift) - 0.55) : 1.0);
 }
 
 // The view that the steps along a ray are in at the moment. Most of them stay in the same one, and
@@ -143,7 +147,7 @@ void main() {
             const float length_ = next - before;
             const vec3 position = eye + direction * (before + length_ * noise);
             before = next;
-            const float density = haze_at(position);
+            const float density = haze_at(position, length_);
             const float here = blocked + density * length_ * noise;
             blocked += density * length_;
             const float visible = sun_visibility(light.shadow, position, cascade);
@@ -187,7 +191,7 @@ void main() {
             if (incoming == vec3(0.0)) continue;
             const float visible = lamp_visibility(shadow, -to_light, position);
             if (visible == 0.0) continue;
-            sum += incoming * (visible * phase_toward(direction, to_light) * haze_at(position) *
+            sum += incoming * (visible * phase_toward(direction, to_light) * haze_at(position, length_) *
                                length_ * exp(-fog_before(direction, way)));
         }
     }

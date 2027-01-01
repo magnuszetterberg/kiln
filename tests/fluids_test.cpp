@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <glm/gtc/matrix_transform.hpp>
@@ -12,6 +13,7 @@
 
 #include "kiln/render/compute_pass.h"
 #include "kiln/render/gpu_device.h"
+#include "kiln/render/ripples.h"
 #include "kiln/render/shaders.h"
 
 namespace {
@@ -357,4 +359,64 @@ TEST_CASE_FIXTURE(Pool, "drops in front of a pool do not smear over it, and it g
         [](uint32_t x) { return x <= 32 ? 5.0f : 5.0f - 0.035f * static_cast<float>(x - 32); });
     CHECK(drops[32] > 5.0f - 0.03f);
     CHECK(drops[31] > 5.0f - 0.02f);
+}
+
+TEST_CASE_FIXTURE(Pool, "a stream that falls into a lake makes rings, which spread and calm down") {
+    scene.fluid_bodies.clear();
+    kiln::RenderScene::WaterPlace lake;
+    lake.water.width = lake.water.length = 5.0f;
+    scene.waters = {lake};
+    pour({0.0f, 0.6f, 0.0f}, 10.0f);
+    kiln::Ripples ripples(device->rhi());
+    REQUIRE(ripples.ready());
+    constexpr uint32_t kSize = kiln::Ripples::kSize;
+    const auto flow = [&](float seconds) {
+        for (int i = 0; i < static_cast<int>(seconds * 60.0f + 0.5f); ++i) {
+            commands->open();
+            fluids->step(commands, scene);
+            ripples.place(scene);
+            ripples.step(commands, scene, *fluids);
+            commands->close();
+            device->rhi()->executeCommandList(commands);
+            scene.time += 1.0 / 60.0;
+            if (i % 30 == 29) device->rhi()->waitForIdle();
+        }
+    };
+    // How high the ripples are on average, so many meters from the stream.
+    const auto height_at = [&](float from, float to) {
+        const auto cells = read<kiln::Ripples::Cell>(
+            ripples.cells(), size_t{2} * kiln::Ripples::kMaxWaters * kSize * kSize);
+        const size_t first = size_t{ripples.turn()} * kiln::Ripples::kMaxWaters * kSize * kSize;
+        const glm::vec4 map = ripples.map(0);
+        float sum = 0.0f;
+        int count = 0;
+        for (uint32_t y = 0; y < kSize; ++y) {
+            for (uint32_t x = 0; x < kSize; ++x) {
+                const glm::vec2 at = glm::vec2(map) + (glm::vec2(x, y) + 0.5f) / (map.z * kSize);
+                if (glm::length(at) < from || glm::length(at) > to) continue;
+                const float height = cells[first + y * kSize + x].height;
+                REQUIRE(std::isfinite(height));
+                sum += height * height;
+                ++count;
+            }
+        }
+        return std::sqrt(sum / static_cast<float>(count));
+    };
+    flow(1.0f);
+    CHECK(ripples.map(0).z > 0.0f);
+    const float close = height_at(0.0f, 0.3f);
+    CHECK(close > 0.0005f);
+    CHECK(close < 0.05f);
+    // They have not got this far.
+    CHECK(height_at(1.2f, 1.6f) < 0.02f * close);
+    flow(3.0f);
+    const float far = height_at(1.2f, 1.6f);
+    CHECK(far > 0.02f * height_at(0.0f, 0.3f));
+    scene.fluid_sources.clear();
+    flow(8.0f);
+    CHECK(height_at(0.0f, 1.6f) < 0.2f * far);
+    // Without flowing water that reaches it, a lake has no map.
+    scene.waters[0].place = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -5.0f, 0.0f));
+    ripples.place(scene);
+    CHECK(ripples.map(0).z == 0.0f);
 }

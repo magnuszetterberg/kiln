@@ -2,7 +2,7 @@
 #include "air.glsl"
 #define AIR_SAMPLER sky_sampler
 #include "air_view.glsl"
-layout(set = 0, binding = 25) uniform texture2D clouds;
+#include "cloud_cover.glsl"
 
 vec3 star_light(vec3 direction) {
     // The light of the day hides them.
@@ -35,28 +35,6 @@ float craters(vec2 place) {
                                         dot(cell + vec2(0, 1), vec2(12.99, 78.23)),
                                         dot(cell + vec2(1, 1), vec2(12.99, 78.23)))) * 43758.5);
     return mix(mix(corners.x, corners.y, f.x), mix(corners.z, corners.w, f.x), f.y);
-}
-
-// Puts the clouds between the camera and something in front of it.
-vec3 behind_clouds(vec3 light, vec2 pixel) {
-    // They come from several frames, so they are not moved by the jitter of this one.
-    const vec2 uv = (pixel - frame.jitter.xy) / frame.target_size;
-    const vec4 found = textureLod(sampler2D(clouds, sky_sampler), uv, 0.0);
-    return light * found.a + found.rgb;
-}
-
-// Whether clouds can be between the camera and a place. They are only drawn over the land for a
-// camera that is above them.
-bool is_below_clouds(vec3 position) {
-    const float top = frame.clouds.y + frame.clouds.z;
-    if (frame.air_sun.w <= 0.0 || frame.clouds.x <= 0.0 || frame.camera_position.y <= top) {
-        return false;
-    }
-    const vec3 offset = (position - frame.camera_position.xyz) * 0.001;
-    const float away = length(offset);
-    const float enters =
-        to_ball(eye_radius(), offset.y / away, kGroundRadius + height_of(top), true);
-    return enters > 0.0 && away > enters;
 }
 
 vec3 sky_seen(vec3 direction, vec2 pixel) {

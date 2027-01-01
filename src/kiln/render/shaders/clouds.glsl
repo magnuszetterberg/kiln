@@ -78,6 +78,43 @@ float sharp_phase(float cosine, float g) {
     return (1.0 - g * g) / (4.0 * kPi * pow(1.0 + g * g - 2.0 * g * cosine, 1.5));
 }
 
+// What is left of sunlight where clouds are. The image of the air has none at all below the horizon and
+// a good part of it just above, which would light all clouds from one moment to the next. In the
+// real sky, clouds farther away get it later, and hills and other clouds are in the way.
+vec3 light_at_rise(float radius, float up) {
+    const float horizon = -sqrt(max(1.0 - pow(kGroundRadius / radius, 2.0), 0.0));
+    return light_through_air(radius, max(up, horizon + 0.002)) * smoothstep(horizon, horizon + 0.08, up);
+}
+
+// The share of the light of the sun or the moon that a place in a cloud sends to the camera.
+float light_in_cloud(vec3 position, vec3 to_light, float cosine, float pixel, bool detailed) {
+    // What is between here and the light.
+    float shade = 0.0;
+    float way = 0.0;
+    float next = 0.035 * frame.clouds.z;
+    for (int step = 0; step < 5; ++step) {
+        const vec3 other = position + to_light * (way + 0.5 * next);
+        shade += cloud_at(other, cloud_height(other), step < 2 && detailed, pixel) * next;
+        way += next;
+        next *= 1.9;
+    }
+    // Light that is scattered many times gets deeper into a cloud, and loses its direction
+    // (Wrenninge et al. 2013).
+    float arrives = 0.0;
+    float strength = 1.0;
+    float reach = 1.0;
+    float turned = 1.0;
+    for (int bounce = 0; bounce < 4; ++bounce) {
+        const float phase = mix(sharp_phase(cosine, 0.75 * turned),
+                                sharp_phase(cosine, -0.25 * turned), 0.4);
+        arrives += strength * phase * exp(-shade * reach);
+        strength *= 0.62;
+        reach *= 0.3;
+        turned *= 0.5;
+    }
+    return arrives;
+}
+
 // Rgb is light from the clouds, and a is how much of what is behind them is visible. Away is how far
 // they are. Nothing beyond the farthest place counts, which is in kilometers, as is wide: how much a
 // pixel covers per kilometer of distance.
@@ -106,60 +143,50 @@ vec4 clouds_toward(vec3 direction, float farthest, float wide, int steps, float 
     const float kFarthest = 140.0;
     if (from >= (above ? farthest : min(kFarthest, farthest))) return vec4(0.0, 0.0, 0.0, 1.0);
     to = min(to, min(above ? farthest : min(kFarthest, farthest), from + 14.0));
-    const float between = (to - from) * 1000.0 / float(steps);
+    // Inside of a cloud, one can only see a few steps far. So they are short near the camera, and get
+    // longer farther away.
+    const float way = (to - from) * 1000.0;
+    const float growth = mix(2.4, 1.0, smoothstep(0.0, 3.0, from));
 
     // The sun, or at night the moon.
     const float middle = bottom + 0.6 * frame.clouds.z * 0.001;
     // Far below, it can be another time of the day.
     const vec3 up = above ? normalize(vec3(0.0, eye, 0.0) + direction * from) : vec3(0.0, 1.0, 0.0);
-    const vec3 sun =
-        frame.air_sunlight.rgb * light_through_air(middle, dot(up, frame.air_sun.xyz));
-    const vec3 moon =
-        frame.air_moonlight.rgb * light_through_air(middle, dot(up, frame.air_moon.xyz));
-    const bool day = dot(sun, vec3(1.0)) >= dot(moon, vec3(1.0));
-    const vec3 to_light = day ? frame.air_sun.xyz : frame.air_moon.xyz;
-    const vec3 light = day ? sun : moon;
+    const vec3 sun = frame.air_sunlight.rgb * light_at_rise(middle, dot(up, frame.air_sun.xyz));
+    const vec3 moon = frame.air_moonlight.rgb * light_at_rise(middle, dot(up, frame.air_moon.xyz));
+    // Around sunrise, both matter. Each has its own way through the clouds, so that one comes and the
+    // other goes without a jump. Most of the time, one is so weak that it is left out.
+    const float both = dot(sun + moon, vec3(1.0));
+    const vec3 lights[2] = {sun, moon};
+    const vec3 ways[2] = {frame.air_sun.xyz, frame.air_moon.xyz};
+    const bool matters[2] = {dot(sun, vec3(1.0)) > 0.004 * both, dot(moon, vec3(1.0)) > 0.004 * both};
     const vec3 zenith = clear_sky(vec3(0.0, 1.0, 0.0));
-    const vec3 beside = 0.5 * (clear_sky(normalize(vec3(to_light.x, 0.15, to_light.z))) +
-                               clear_sky(normalize(vec3(-to_light.x, 0.15, -to_light.z))));
-    const float cosine = dot(direction, to_light);
+    // The moon is opposite to the sun, so this is the same for both.
+    const vec3 to_sun = frame.air_sun.xyz;
+    const vec3 beside = 0.5 * (clear_sky(normalize(vec3(to_sun.x, 0.15, to_sun.z))) +
+                               clear_sky(normalize(vec3(-to_sun.x, 0.15, -to_sun.z))));
 
     vec3 sum = vec3(0.0);
     float through = 1.0;
     float distance_sum = 0.0;
     float weights = 0.0;
     for (int i = 0; i < steps && through > 0.01; ++i) {
-        const float at = from * 1000.0 + (float(i) + noise) * between;
+        const float between =
+            way * (pow(float(i + 1) / float(steps), growth) - pow(float(i) / float(steps), growth));
+        const float at = from * 1000.0 + way * pow((float(i) + noise) / float(steps), growth);
         const vec3 position = frame.camera_position.xyz + direction * at;
         const float height = cloud_height(position);
         const float pixel = at * wide;
         const float here = cloud_at(position, height, at < 30000.0, pixel);
         if (here <= 0.0) continue;
-        // What is between here and the light.
-        float shade = 0.0;
-        float way = 0.0;
-        float next = 0.035 * frame.clouds.z;
-        for (int step = 0; step < 5; ++step) {
-            const vec3 other = position + to_light * (way + 0.5 * next);
-            shade += cloud_at(other, cloud_height(other), step < 2 && at < 30000.0, pixel) * next;
-            way += next;
-            next *= 1.9;
+        vec3 lit = vec3(0.0);
+        for (int k = 0; k < 2; ++k) {
+            if (matters[k]) {
+                lit += lights[k] * light_in_cloud(position, ways[k], dot(direction, ways[k]), pixel,
+                                                  at < 30000.0);
+            }
         }
-        // Light that is scattered many times gets deeper into a cloud, and loses its direction
-        // (Wrenninge et al. 2013).
-        float arrives = 0.0;
-        float strength = 1.0;
-        float reach = 1.0;
-        float turned = 1.0;
-        for (int bounce = 0; bounce < 4; ++bounce) {
-            const float phase = mix(sharp_phase(cosine, 0.75 * turned),
-                                    sharp_phase(cosine, -0.25 * turned), 0.4);
-            arrives += strength * phase * exp(-shade * reach);
-            strength *= 0.62;
-            reach *= 0.3;
-            turned *= 0.5;
-        }
-        const vec3 color = light * arrives * 1.9 +
+        const vec3 color = lit * 1.9 +
                            mix(0.45 * beside, 0.35 * zenith + 0.35 * beside, clamp(height, 0.0, 1.0));
         const float left = exp(-here * between);
         const float added = through * (1.0 - left);

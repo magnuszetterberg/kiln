@@ -11,6 +11,7 @@
 #include "kiln/render/culling.h"
 #include "kiln/render/probes.h"
 #include "kiln/render/render_scene.h"
+#include "kiln/render/ripples.h"
 #include "kiln/render/shadow_tiles.h"
 
 namespace kiln {
@@ -48,9 +49,15 @@ public:
         nvrhi::ITexture* albedo;  // and how metallic
         nvrhi::ITexture* occlusion;
         nvrhi::ITexture* normal;  // and how rough
+        nvrhi::ITexture* clouds;
     };
     void bind(const ProbeField& probes, const ProbeField::Resources& around, const Resources& r);
     // Only draws what is in the area.
+    // Flowing water makes ripples where it falls into this one. Call it after that has moved.
+    void move_ripples(nvrhi::ICommandList* commands, const RenderScene& scene,
+                      const Fluids& fluids) {
+        ripples_.step(commands, scene, fluids);
+    }
     void render(nvrhi::ICommandList* commands, const nvrhi::Rect& area);
     bool ready() const;
 
@@ -77,6 +84,7 @@ private:
     ComputePass shrink_;
     ComputePass draw_lace_;
     ShadowTiles shadow_tiles_;
+    Ripples ripples_;
     nvrhi::BindingLayoutHandle layout_;
     nvrhi::BindingLayoutHandle inside_layout_;
     nvrhi::GraphicsPipelineHandle depth_pipeline_;

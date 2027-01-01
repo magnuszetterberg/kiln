@@ -1628,7 +1628,7 @@ void Renderer::Impl::bind() {
     if (water) {
         water->bind(*probes, around,
                     {light_sets.handle, area_light_table.handle, mirror->result(), behind, albedo,
-                     occlusion, normal});
+                     occlusion, normal, sky_painter.clouds()});
     }
     if (fluid_surface) {
         fluid_surface->bind(*probes, around,
@@ -3770,6 +3770,7 @@ void Renderer::draw(const RenderScene& scene) {
         }
         if (index == kFluid) {
             if (r.fluids) r.fluids->step(r.commands, scene);
+            if (r.fluids && r.shows_water()) r.water->move_ripples(r.commands, scene, *r.fluids);
         } else if (index == kGbuffer) {
             r.draw_meshes();
             if (r.swarms)

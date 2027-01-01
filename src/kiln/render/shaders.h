@@ -97,6 +97,8 @@ ShaderCode waves_foam_comp();
 ShaderCode waves_rows_comp();
 ShaderCode waves_columns_comp();
 ShaderCode waves_shrink_comp();
+ShaderCode ripples_push_comp();
+ShaderCode ripples_move_comp();
 ShaderCode probe_move_comp();
 ShaderCode skin_frag();
 ShaderCode lighting_rich_frag();

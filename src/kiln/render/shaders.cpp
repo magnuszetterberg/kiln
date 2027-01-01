@@ -99,6 +99,8 @@
 #include "shaders/waves_columns.comp.h"
 #include "shaders/waves_foam.comp.h"
 #include "shaders/waves_rows.comp.h"
+#include "shaders/ripples_move.comp.h"
+#include "shaders/ripples_push.comp.h"
 #include "shaders/waves_shrink.comp.h"
 
 namespace kiln::shaders {
@@ -240,6 +242,12 @@ ShaderCode waves_columns_comp() {
     return {"waves_columns.comp", k_waves_columns_comp, sizeof(k_waves_columns_comp)};
 }
 
+ShaderCode ripples_push_comp() {
+    return {"ripples_push.comp", k_ripples_push_comp, sizeof(k_ripples_push_comp)};
+}
+ShaderCode ripples_move_comp() {
+    return {"ripples_move.comp", k_ripples_move_comp, sizeof(k_ripples_move_comp)};
+}
 ShaderCode waves_shrink_comp() {
     return {"waves_shrink.comp", k_waves_shrink_comp, sizeof(k_waves_shrink_comp)};
 }

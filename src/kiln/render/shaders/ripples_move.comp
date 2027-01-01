@@ -1,0 +1,62 @@
+#version 460
+// Ripples spread over a lake, all at the same speed. See ripples.h.
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(push_constant) uniform Job {
+    ivec2 shift;  // how far the map moved since the step before, in texels
+    float texel;  // in meters
+    float dt;
+    uint layer;
+    uint turn;
+    uint is_new;
+} job;
+// X is the height in meters, and y how fast it goes up. Those of now, and then those of before.
+layout(set = 0, binding = 384, std430) buffer Cells { vec2 cells[]; };
+layout(set = 0, binding = 385, std430) buffer Pushes { int pushes[]; };
+layout(set = 0, binding = 386, rg16f) writeonly uniform image2DArray slopes;
+
+const int kSize = 256;
+const uint kMaxWaters = 4;
+// Rings that one can see on a pond are a hand wide, and go this fast. Meters per second.
+const float kSpeed = 0.45;
+const float kHighest = 0.04;     // meters
+const float kCalms = 0.7;       // the share of a wave that is lost in a second
+const float kThick = 0.0003;    // square meters per second. Takes away what is narrower than a few texels
+
+uint cell_at(uint turn, ivec2 place) {
+    return ((turn * kMaxWaters + job.layer) * kSize + place.y) * kSize + place.x;
+}
+
+vec2 before(ivec2 place) {
+    place += job.shift;
+    if (job.is_new != 0 || any(lessThan(place, ivec2(0))) ||
+        any(greaterThanEqual(place, ivec2(kSize)))) {
+        return vec2(0.0);
+    }
+    return cells[cell_at(job.turn, place)];
+}
+
+void main() {
+    const ivec2 here = ivec2(gl_GlobalInvocationID.xy);
+    vec2 now = before(here);
+    const vec2 left = before(here - ivec2(1, 0)), right = before(here + ivec2(1, 0));
+    const vec2 back = before(here - ivec2(0, 1)), front = before(here + ivec2(0, 1));
+    const vec2 corners = before(here + ivec2(-1, -1)) + before(here + ivec2(1, -1)) +
+                         before(here + ivec2(-1, 1)) + before(here + ivec2(1, 1));
+    // With the corners, rings are round.
+    const vec2 bent =
+        (4.0 * (left + right + back + front) + corners - 20.0 * now) / (6.0 * job.texel * job.texel);
+    const uint push = (job.layer * kSize + here.y) * kSize + here.x;
+    now.y += job.dt * (kSpeed * kSpeed * bent.x + kThick * bent.y) - float(pushes[push]) / 65536.0;
+    pushes[push] = 0;
+    now *= exp(-kCalms * job.dt);
+    // Higher ones would break.
+    now.x = clamp(now.x + job.dt * now.y, -kHighest, kHighest);
+    // They fade at the edge of the map, or it would send them back.
+    const ivec2 inside = min(here, kSize - 1 - here);
+    const float edge = clamp(float(min(inside.x, inside.y)) / 12.0, 0.0, 1.0);
+    now *= mix(0.8, 1.0, edge);
+    cells[cell_at(1 - job.turn, here)] = now;
+    const vec2 slope = vec2(right.x - left.x, front.x - back.x) / (2.0 * job.texel);
+    imageStore(slopes, ivec3(here, job.layer), vec4(slope * edge, 0.0, 0.0));
+}

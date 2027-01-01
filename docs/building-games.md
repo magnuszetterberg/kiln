@@ -317,6 +317,7 @@ More about meshes:
 * Move colliders over several ticks instead of in one, so that they push water instead of appearing in it
 * To dry everything up, spawn a new entity with the same `fluid`, and destroy the old one. A change of `size`, `detail`, or `count` also starts empty, but `color`, `clarity`, and `foam` can change at any time
 * Only the GPU knows where the water is. So nothing floats in it, scripts cannot ask for it, and `water.height` does not see it. It only moves while pictures are drawn, so tests with `kiln test` cannot check it
+* Where it runs into a `water`, it makes rings that spread over the surface. This needs no setting: let the box of the `fluid` reach below the surface. `games/odyssey` does this where the stream meets the pond
 * Shadows, mirrors, and light probes do not see it. It has no surface tension, so it does not make round drops or stick to things
 * The box of `games/cascade`, 5.6 by 3.7 by 5.2 meters with a detail of 5 cm, takes 0.25 ms for its flow and 0.35 ms to draw at 1920x1080 on an RTX 4070 Laptop, with about a cubic meter of water in it. With six spouts at 150 liters per second, it is 1.3 ms. The time grows with the amount of water, not with the size of the box. Start with a coarse `detail`, and make it finer only if the water looks too rough
 

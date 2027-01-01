@@ -32,5 +32,9 @@ void main() {
                          2.0 * frame.cloud_shade.z / size.x) * between;
     }
     // Light that is scattered forward still arrives.
-    imageStore(result, texel, vec4(0.9 * exp(-0.35 * lost) + 0.1 * exp(-0.05 * lost)));
+    const float arrives = 0.9 * exp(-0.35 * lost) + 0.1 * exp(-0.05 * lost);
+    // At sunrise, the shade of the moon changes to that of the sun on the other side. Both are weak
+    // and very long then, so the average hides the jump. See light_through_clouds in light.glsl.
+    const float known = smoothstep(0.0, 0.08, abs(frame.air_sun.y + 0.02));
+    imageStore(result, texel, vec4(mix(1.0 - 0.6 * frame.clouds.x, arrives, known)));
 }
