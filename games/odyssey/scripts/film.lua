@@ -536,6 +536,12 @@ local function run_ship(t, c, u, height, pitch, yaw, open)
             east = a.x / 1000, south = a.z / 1000, push = push, lift = lift, bright = (kind == 5 and 1.6 or 1.1) * light, open = open,
         }
     end
+    -- The ship goes through what keeps the air in the hangar
+    local field = world.find("base_field")
+    if field then
+        if frame == "moon" and a.z > 21 and b.z <= 21 then crossed = time.seconds end
+        field.mesh.parameters = {hit = crossed and clamp((time.seconds - crossed) / 2.2, 0, 1) or 0}
+    end
     -- Dust on the ground, as long as the engines reach it
     local dust = world.find("ship_dust")
     local low = (c == number["The ship"] or c == number["Back over the forest"]) and clamp(1 - (height - shared.pad[2] - 2.4) / 18, 0, 1) or 0
@@ -607,14 +613,14 @@ function show(t, dt)
     walked = (walked or 0) + pace * dt
     y = y + 0.022 * feet * math.sin(walked * 4.2)
     entity.transform.position, entity.transform.rotation = vec3(x, y, z), vec3(pitch, yaw, 0)
-    entity.camera.fov = name == "The moon base" and 62 - 46 * ease((u - 0.62) / 0.36) or name == "The drive" and 62 + 10 * ease(u / 0.5) * ease((1 - u) / 0.15) or 62
+    entity.camera.fov = name == "The moon base" and 62 * (6.5 / 62) ^ ease((u - 0.60) / 0.34) or name == "The drive" and 62 + 10 * ease(u / 0.5) * ease((1 - u) / 0.15) or 62
 
     local stars = world.find("star_ball")
     -- On the way to the moon, these stars take over from those of the sky, and its sun goes out of sight, because the sky of the
     -- Earth ends with this chapter. The sun at the moon comes from the right, and the ball has its light already
     local leaving = name == "To the moon" and u or frame == "moon" and 1 or 0
     stars.mesh.visible, stars.transform.position = leaving > 0.25, vec3(x, y, z)
-    stars.mesh.parameters = {bright = ease((leaving - 0.25) / 0.25), turned = frame == "moon" and 0 or 1}
+    stars.mesh.parameters = {bright = ease((leaving - 0.25) / 0.25) * (name == "The moon base" and 0.4 or 0.7), turned = frame == "moon" and 0 or 1}
     local near = frame == "moon" and (name == "The moon base" and 1 or ease(u * SECONDS[c][2] / 1.5)) or 0
     sun.light.intensity = 11 * near
     ball.mesh.parameters = {globe = 1, lit = near < 1 and 1 or 0, latitude = frame == "moon" and shared.moon_site[1] or 0, longitude = frame == "moon" and shared.moon_site[2] or 0}
@@ -645,7 +651,7 @@ function show(t, dt)
     spill.light.shadows = name == "The house"
     world.find("fog").fog.density = between(MIST, c, u)
     -- Most of the picture is black in space, which would make the rest too bright. So would the dark inside of the car by day
-    entity.auto_exposure.max = frame == "ground" and 4 - 3.9 * ease((shared.hour or 0) / 2.5 - 1.8) or name == "The moon base" and 1 or 0.15
+    entity.auto_exposure.max = frame == "ground" and 4 - 3.9 * ease((shared.hour or 0) / 2.5 - 1.8) or name == "The moon base" and 1 - 1.9 * ease((u - 0.55) / 0.3) or 0.15
     -- The rooms of the house are dark, but by day one can see in them
     if name == "The house" then entity.auto_exposure.max = 0.1 + GLOOM * ease(u / 0.06) * ease((1 - u) / 0.05) end
     -- It starts and ends in the dark

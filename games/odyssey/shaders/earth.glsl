@@ -17,11 +17,16 @@ void surface(inout Surface s, Place at) {
     color = mix(color * 1.25, vec3(0.008, 0.026, 0.062), wet);
     s.roughness = mix(0.95, 0.30, wet);
     if (clouds_ > 0.0) {
-        vec3 turn = vec3(noise(way * 3.0), noise(way * 3.0 + 9.0), noise(way * 3.0 + 17.0)) - 0.5;
-        float white = clouds(way * vec3(4.0, 4.0, 6.5) + turn * 2.2, 6);
-        white = smoothstep(0.62 - 0.3 * clouds_, 0.80 - 0.2 * clouds_, white);
-        color = mix(color, vec3(0.80), white * 0.92);
+        // Fields of clouds, torn by the wind, and thin ones between them
+        vec3 turn = vec3(noise(way * 4.0), noise(way * 4.0 + 9.0), noise(way * 4.0 + 17.0)) - 0.5;
+        float fields = clouds(way * 2.6 + turn * 0.5 + 4.0, 3), fine = clouds(way * vec3(9.0) + turn * 3.0, 6);
+        float white = smoothstep(0.50, 0.78, fine * 0.62 + fields * 0.62 - 0.12 + 0.12 * (clouds_ - 0.5));
+        color = mix(color, vec3(0.72), white * 0.9);
         s.roughness = mix(s.roughness, 1.0, white);
+        // At its edge, one looks through much more air
+        float rim = pow(1.0 - clamp(dot(s.normal, at.view), 0.0, 1.0), 2.5);
+        color = mix(color * 0.92 + vec3(0.002, 0.008, 0.022), vec3(0.16, 0.34, 0.70), 0.75 * rim);
+        s.roughness = mix(s.roughness, 1.0, rim);
     }
     s.base_color.rgb = color;
 }

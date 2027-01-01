@@ -1,8 +1,8 @@
 # Odyssey
 
-One shot of eight minutes, without a cut: a walk along a stream at night, a drive into the sunrise, a dive through a lake, an abandoned house, and a flight past the space station into a base on the moon. It will show what Kiln can do in one single world.
+One shot of eight minutes, without a cut: a walk along a stream at night, a drive into the sunrise, a dive through a lake, an abandoned house, and a flight past the space station into a base on the moon. It shows what Kiln can do in one single world.
 
-**This is in the making.** The woods and the drive are finished. Everything after them is still made of simple shapes, which were there first to find the right tempo. [PROGRESS.md](PROGRESS.md) shows how far it is, and [PROMPT.md](PROMPT.md) has the words that it is built from.
+**This is in the making.** Every place is there. The sounds from the ship to the end are still missing. [PROGRESS.md](PROGRESS.md) shows how far it is, and [PROMPT.md](PROMPT.md) has the words that it is built from.
 
 ```
 kiln run
@@ -37,8 +37,8 @@ F4 lets you fly around while the film goes on. Ten seconds after the end, the pr
 | 11 | Up into space | 20 | Through the clouds, until the Earth bends | Done, without sounds |
 | 12 | The space station | 32 | Slowly past it | Done, without sounds |
 | 13 | To the moon | 10 | | Done, without sounds |
-| 14 | Down to the base | 30 | Over the craters, and into the hangar | `benchmarks/journey` |
-| 15 | The moon base | 36 | To a window with a view of the Earth | `benchmarks/journey` |
+| 14 | Down to the base | 30 | Over the craters, through a force field, and into the hangar | Done, without sounds |
+| 15 | The moon base | 36 | Out of the ship, along a passage, and to a window with a view of the Earth | Done, without sounds |
 
 ## Change it
 
@@ -47,6 +47,7 @@ F4 lets you fly around while the film goes on. Ten seconds after the end, the pr
 * **The trees:** `tools/take_trees.py` took them from `benchmarks/tree_road`, and `tools/match_trees.py` made their billboards, and the colors with which all levels look the same. Nobody has to run these again, because the results are here. But after a change to the leaves, the light on them, or the distances in `tools/drive.py`, run `match_trees.py` and then `make_world.py`, or the switches can be seen
 * **The lake:** the color of the water and how far one sees through it are in `make_lake` in `tools/make_world.py`. Shoals, sunken trees, and the second at which the pike crosses the way are at the top of `tools/lake.py`. `tools/make_lake_meshes.py <sculta>` makes the fish, the plants, the jetty, and the boat, and `tools/make_lake_sounds.py` the sounds
 * **The house:** `scripts/haunt.lua` is what happens in it. The moments are marked along the way of the camera, in `make_way` in `tools/make_world.py`. `GLOOM` in `scripts/film.lua` is how well one sees in the dark rooms. `tools/make_house_sounds.py` makes the sounds, and `tools/make_ghost.py <sculta>` the figure. A change to the images needs those of `games/house`, which are not in git: run its `tools/make_images.py` first
+* **The ship, space, and the base:** `tools/ship.py` puts the ship together, and `tools/moon_base.py` the base with its lamps and furniture. `tools/space_pictures.py <folder>` made the images of the Earth and the moon, the station, and the furniture from downloaded files. Nobody has to run it again
 * **The shadows of trees:** `shaders/tree_shade.glsl` by day, and the meshes before sunrise. `SUNRISE` in `scripts/film.lua` changes from one to the other
 * **To check that nobody sees trees change:** `python3 tools/switches.py <kiln>`. The camera stands still, and only the distances of the switches move
 * **What is only there for a while:** the table `ZONES` in `scripts/film.lua`
@@ -63,4 +64,5 @@ F4 lets you fly around while the film goes on. Ten seconds after the end, the pr
 * All living trees: made with [TreeGen Studio](https://github.com/SamG-Coder/ProcThreeTree), MIT license, in `meshes/treegen_LICENSE.txt`
 * The space station in `meshes/station.glb`: [the model of NASA](https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/i/ISS_stationary.glb), with smaller images. The map of the moon in `textures/moon_map.jpg` is from [NASA's Scientific Visualization Studio](https://svs.gsfc.nasa.gov/4720). NASA has nothing to do with this demo
 * The Earth from above in `textures/earth_*.jpg`: [Sentinel-2 cloudless](https://s2maps.eu) by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016 and 2017), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cut out, and made brighter. `tools/space_pictures.py` makes them
+* The furniture, tools, and plants in the base, its concrete floor, and the plates of its walls: [Poly Haven](https://polyhaven.com), CC0: Industrial Storage Cart, Tool Cart, Plastic Crate 03, Portable Generator, Potted Plant 02, Pachira Aquatica 01, Chess Set, CoffeeCart 01, Hangar Concrete Floor, Metal Plate 02. The images are smaller than the originals
 * Everything else is made by the programs here, in `games/forest`, and in `games/house`

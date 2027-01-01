@@ -4497,7 +4497,46 @@
    "transform": {
     "position": [
      0.0,
-     -0.15,
+     -0.26,
+     0.0
+    ],
+    "scale": [
+     24.0,
+     0.48,
+     32.0
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/base_outside.material.json"
+   },
+   "collider": {}
+  },
+  "base_floor_top": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     24.0,
+     1.0,
+     32.0
+    ]
+   },
+   "mesh": {
+    "source": "plane",
+    "material": "materials/base_floor.material.json"
+   }
+  },
+  "base_roof": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     9.15,
      0.0
     ],
     "scale": [
@@ -4508,27 +4547,7 @@
    },
    "mesh": {
     "source": "cube",
-    "material": "materials/foil.material.json"
-   },
-   "collider": {}
-  },
-  "base_roof": {
-   "parent": "moon",
-   "transform": {
-    "position": [
-     0.0,
-     9.2,
-     0.0
-    ],
-    "scale": [
-     24.0,
-     0.4,
-     32.0
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/hull.material.json"
+    "material": "materials/base_hangar_wall.material.json"
    },
    "collider": {}
   },
@@ -4548,7 +4567,7 @@
    },
    "mesh": {
     "source": "cube",
-    "material": "materials/hull.material.json"
+    "material": "materials/base_hangar_wall.material.json"
    },
    "collider": {}
   },
@@ -4557,18 +4576,18 @@
    "transform": {
     "position": [
      12.2,
-     4.5,
-     0.0
+     4.65,
+     -0.2
     ],
     "scale": [
      0.4,
-     9.0,
-     32.0
+     9.3,
+     32.4
     ]
    },
    "mesh": {
     "source": "cube",
-    "material": "materials/hull.material.json"
+    "material": "materials/base_hangar_wall.material.json"
    },
    "collider": {}
   },
@@ -4577,18 +4596,18 @@
    "transform": {
     "position": [
      -12.2,
-     4.5,
-     -9.0
+     4.65,
+     -9.2
     ],
     "scale": [
      0.4,
-     9.0,
-     14.0
+     9.3,
+     14.4
     ]
    },
    "mesh": {
     "source": "cube",
-    "material": "materials/hull.material.json"
+    "material": "materials/base_hangar_wall.material.json"
    },
    "collider": {}
   },
@@ -4597,18 +4616,18 @@
    "transform": {
     "position": [
      -12.2,
-     4.5,
+     4.65,
      9.0
     ],
     "scale": [
      0.4,
-     9.0,
+     9.3,
      14.0
     ]
    },
    "mesh": {
     "source": "cube",
-    "material": "materials/hull.material.json"
+    "material": "materials/base_hangar_wall.material.json"
    },
    "collider": {}
   },
@@ -4617,20 +4636,134 @@
    "transform": {
     "position": [
      -12.2,
-     6.0,
+     6.15,
      0.0
     ],
     "scale": [
      0.4,
-     6.0,
+     6.3,
      4.0
     ]
    },
    "mesh": {
     "source": "cube",
-    "material": "materials/hull.material.json"
+    "material": "materials/base_hangar_wall.material.json"
    },
    "collider": {}
+  },
+  "base_skin_roof": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     9.34,
+     -0.225
+    ],
+    "scale": [
+     25.0,
+     0.08,
+     32.55
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/base_outside.material.json"
+   }
+  },
+  "base_skin_right": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     12.45,
+     4.4,
+     -0.225
+    ],
+    "scale": [
+     0.1,
+     9.8,
+     32.55
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/base_outside.material.json"
+   }
+  },
+  "base_skin_back": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     4.4,
+     -16.45
+    ],
+    "scale": [
+     25.0,
+     9.8,
+     0.1
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/base_outside.material.json"
+   }
+  },
+  "base_skin_left_a": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -12.45,
+     4.4,
+     -9.45
+    ],
+    "scale": [
+     0.1,
+     9.8,
+     14.1
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/base_outside.material.json"
+   }
+  },
+  "base_skin_left_b": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -12.45,
+     4.4,
+     9.225
+    ],
+    "scale": [
+     0.1,
+     9.8,
+     13.65
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/base_outside.material.json"
+   }
+  },
+  "base_skin_left_over": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -12.45,
+     6.35,
+     0.0
+    ],
+    "scale": [
+     0.1,
+     5.9,
+     4.8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/base_outside.material.json"
+   }
   },
   "base_way_floor": {
    "parent": "moon",
@@ -4648,7 +4781,7 @@
    },
    "mesh": {
     "source": "cube",
-    "material": "materials/foil.material.json"
+    "material": "materials/base_grate.material.json"
    },
    "collider": {}
   },
@@ -4663,12 +4796,12 @@
     "scale": [
      13.6,
      0.3,
-     4.0
+     4.6
     ]
    },
    "mesh": {
     "source": "cube",
-    "material": "materials/hull.material.json"
+    "material": "materials/base_passage_wall.material.json"
    },
    "collider": {}
   },
@@ -4688,7 +4821,7 @@
    },
    "mesh": {
     "source": "cube",
-    "material": "materials/hull.material.json"
+    "material": "materials/base_passage_wall.material.json"
    },
    "collider": {}
   },
@@ -4708,27 +4841,84 @@
    },
    "mesh": {
     "source": "cube",
-    "material": "materials/hull.material.json"
+    "material": "materials/base_passage_wall.material.json"
    },
    "collider": {}
+  },
+  "base_skin_way_roof": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -19.25,
+     3.35,
+     0.0
+    ],
+    "scale": [
+     13.5,
+     0.1,
+     4.8
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/base_outside.material.json"
+   }
+  },
+  "base_skin_way_a": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -19.25,
+     1.4,
+     -2.35
+    ],
+    "scale": [
+     13.5,
+     3.8,
+     0.1
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/base_outside.material.json"
+   }
+  },
+  "base_skin_way_b": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -19.25,
+     1.4,
+     2.35
+    ],
+    "scale": [
+     13.5,
+     3.8,
+     0.1
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/base_outside.material.json"
+   }
   },
   "base_room_floor": {
    "parent": "moon",
    "transform": {
     "position": [
-     -31.5,
+     -31.6,
      -0.15,
      0.0
     ],
     "scale": [
-     11.0,
+     11.2,
      0.3,
      14.0
     ]
    },
    "mesh": {
     "source": "cube",
-    "material": "materials/foil.material.json"
+    "material": "materials/base_carpet.material.json"
    },
    "collider": {}
   },
@@ -4736,19 +4926,19 @@
    "parent": "moon",
    "transform": {
     "position": [
-     -31.5,
+     -31.6,
      5.15,
      0.0
     ],
     "scale": [
-     11.0,
+     11.2,
      0.3,
-     14.0
+     14.6
     ]
    },
    "mesh": {
     "source": "cube",
-    "material": "materials/hull.material.json"
+    "material": "materials/base_room_wall.material.json"
    },
    "collider": {}
   },
@@ -4756,19 +4946,19 @@
    "parent": "moon",
    "transform": {
     "position": [
-     -31.5,
+     -31.6,
      2.5,
      -7.15
     ],
     "scale": [
-     11.0,
+     11.2,
      5.0,
      0.3
     ]
    },
    "mesh": {
     "source": "cube",
-    "material": "materials/hull.material.json"
+    "material": "materials/base_room_wall.material.json"
    },
    "collider": {}
   },
@@ -4776,19 +4966,19 @@
    "parent": "moon",
    "transform": {
     "position": [
-     -31.5,
+     -31.6,
      2.5,
      7.15
     ],
     "scale": [
-     11.0,
+     11.2,
      5.0,
      0.3
     ]
    },
    "mesh": {
     "source": "cube",
-    "material": "materials/hull.material.json"
+    "material": "materials/base_room_wall.material.json"
    },
    "collider": {}
   },
@@ -4808,7 +4998,7 @@
    },
    "mesh": {
     "source": "cube",
-    "material": "materials/hull.material.json"
+    "material": "materials/base_room_wall.material.json"
    },
    "collider": {}
   },
@@ -4828,7 +5018,7 @@
    },
    "mesh": {
     "source": "cube",
-    "material": "materials/hull.material.json"
+    "material": "materials/base_room_wall.material.json"
    },
    "collider": {}
   },
@@ -4848,7 +5038,7 @@
    },
    "mesh": {
     "source": "cube",
-    "material": "materials/hull.material.json"
+    "material": "materials/base_room_wall.material.json"
    },
    "collider": {}
   },
@@ -4856,438 +5046,1558 @@
    "parent": "moon",
    "transform": {
     "position": [
-     -37.15,
+     -37.0,
+     0.43,
+     0.0
+    ]
+   },
+   "collider": {
+    "size": [
      0.4,
+     0.86,
+     14
+    ]
+   }
+  },
+  "base_skin_room_roof": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -31.6,
+     5.35,
      0.0
     ],
     "scale": [
-     0.3,
-     0.8,
-     14.0
+     11.4,
+     0.1,
+     14.8
     ]
    },
    "mesh": {
     "source": "cube",
-    "material": "materials/hull.material.json"
-   },
-   "collider": {}
+    "material": "materials/base_outside.material.json"
+   }
   },
-  "base_lintel": {
+  "base_skin_room_a": {
    "parent": "moon",
    "transform": {
     "position": [
-     -37.15,
-     4.8,
+     -31.6,
+     2.4,
+     -7.35
+    ],
+    "scale": [
+     11.4,
+     5.8,
+     0.1
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/base_outside.material.json"
+   }
+  },
+  "base_skin_room_b": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -31.6,
+     2.4,
+     7.35
+    ],
+    "scale": [
+     11.4,
+     5.8,
+     0.1
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/base_outside.material.json"
+   }
+  },
+  "base_skin_room_back_a": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -25.95,
+     2.4,
+     -4.9
+    ],
+    "scale": [
+     0.1,
+     5.8,
+     5.0
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/base_outside.material.json"
+   }
+  },
+  "base_skin_room_back_b": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -25.95,
+     2.4,
+     4.9
+    ],
+    "scale": [
+     0.1,
+     5.8,
+     5.0
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/base_outside.material.json"
+   }
+  },
+  "base_skin_room_back_over": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -25.95,
+     4.35,
      0.0
     ],
     "scale": [
-     0.3,
-     0.4,
-     14.0
+     0.1,
+     1.9,
+     4.8
     ]
    },
    "mesh": {
     "source": "cube",
-    "material": "materials/hull.material.json"
-   },
-   "collider": {}
+    "material": "materials/base_outside.material.json"
+   }
   },
-  "base_frame_0": {
+  "base_hangar": {
    "parent": "moon",
    "transform": {
     "position": [
-     -37.15,
-     2.7,
-     -6.9
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_hangar.glb"
+   }
+  },
+  "base_signs": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_signs.glb"
+   }
+  },
+  "base_way": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_way.glb"
+   }
+  },
+  "base_room": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_room.glb"
+   }
+  },
+  "base_outside": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_outside.glb"
+   }
+  },
+  "base_beacons": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_beacons.glb",
+    "material": "materials/base_glow_beacon.material.json",
+    "casts_shadows": false
+   }
+  },
+  "base_field": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     4.5,
+     15.9
+    ],
+    "rotation": [
+     90,
+     0,
+     0
     ],
     "scale": [
-     0.3,
-     3.8,
-     0.2
+     24.0,
+     1.0,
+     9.0
     ]
    },
    "mesh": {
-    "source": "cube",
-    "material": "materials/hull.material.json"
-   },
-   "collider": {}
+    "source": "plane",
+    "material": "materials/base_field.material.json",
+    "casts_shadows": false
+   }
   },
-  "base_frame_1": {
+  "base_lamp_hangar_0": {
    "parent": "moon",
    "transform": {
     "position": [
-     -37.15,
-     2.7,
-     -2.3
-    ],
-    "scale": [
-     0.3,
-     3.8,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/hull.material.json"
-   },
-   "collider": {}
-  },
-  "base_frame_2": {
-   "parent": "moon",
-   "transform": {
-    "position": [
-     -37.15,
-     2.7,
-     2.5
-    ],
-    "scale": [
-     0.3,
-     3.8,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/hull.material.json"
-   },
-   "collider": {}
-  },
-  "base_frame_3": {
-   "parent": "moon",
-   "transform": {
-    "position": [
-     -37.15,
-     2.7,
-     6.9
-    ],
-    "scale": [
-     0.3,
-     3.8,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/hull.material.json"
-   },
-   "collider": {}
-  },
-  "base_bench": {
-   "parent": "moon",
-   "transform": {
-    "position": [
-     -31.1,
-     0.225,
-     4.0
-    ],
-    "scale": [
-     0.8,
-     0.45,
-     3.0
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/goods.material.json"
-   },
-   "collider": {}
-  },
-  "base_lamp_0": {
-   "parent": "moon",
-   "transform": {
-    "position": [
-     -6.0,
-     8.2,
+     0.0,
+     8.3,
      -9.0
+    ],
+    "rotation": [
+     -90,
+     0,
+     0
     ]
    },
    "light": {
-    "type": "point",
-    "intensity": 90,
-    "range": 22,
+    "type": "area",
+    "width": 14.4,
+    "height": 0.5,
+    "intensity": 600,
+    "range": 21,
     "color": [
-     0.85,
-     0.93,
-     1
+     0.82,
+     0.92,
+     1.0
     ]
    }
   },
-  "base_glow_0": {
+  "base_strip_hangar_0_left": {
    "parent": "moon",
    "transform": {
     "position": [
-     -6.0,
-     8.4,
+     -5.5,
+     8.34,
      -9.0
     ],
     "scale": [
-     1.4,
-     0.08,
-     0.4
+     3.4,
+     0.05,
+     0.5
     ]
    },
    "mesh": {
     "source": "cube",
-    "material": "materials/glow.material.json",
+    "material": "materials/base_glow_cold.material.json",
     "casts_shadows": false
    }
   },
-  "base_lamp_1": {
+  "base_strip_hangar_0_right": {
    "parent": "moon",
    "transform": {
     "position": [
-     6.0,
-     8.2,
-     -9.0
-    ]
-   },
-   "light": {
-    "type": "point",
-    "intensity": 90,
-    "range": 22,
-    "color": [
-     0.85,
-     0.93,
-     1
-    ]
-   }
-  },
-  "base_glow_1": {
-   "parent": "moon",
-   "transform": {
-    "position": [
-     6.0,
-     8.4,
+     5.5,
+     8.34,
      -9.0
     ],
     "scale": [
-     1.4,
-     0.08,
-     0.4
+     3.4,
+     0.05,
+     0.5
     ]
    },
    "mesh": {
     "source": "cube",
-    "material": "materials/glow.material.json",
+    "material": "materials/base_glow_cold.material.json",
     "casts_shadows": false
    }
   },
-  "base_lamp_2": {
+  "base_lamp_hangar_1": {
    "parent": "moon",
    "transform": {
     "position": [
-     -6.0,
-     8.2,
-     8.0
+     0.0,
+     8.3,
+     0.0
+    ],
+    "rotation": [
+     -90,
+     0,
+     0
     ]
    },
    "light": {
-    "type": "point",
-    "intensity": 90,
-    "range": 22,
+    "type": "area",
+    "width": 14.4,
+    "height": 0.5,
+    "intensity": 600,
+    "range": 21,
     "color": [
-     0.85,
-     0.93,
-     1
+     0.82,
+     0.92,
+     1.0
     ]
    }
   },
-  "base_glow_2": {
+  "base_strip_hangar_1_left": {
    "parent": "moon",
    "transform": {
     "position": [
-     -6.0,
-     8.4,
-     8.0
+     -5.5,
+     8.34,
+     0.0
     ],
     "scale": [
-     1.4,
-     0.08,
-     0.4
+     3.4,
+     0.05,
+     0.5
     ]
    },
    "mesh": {
     "source": "cube",
-    "material": "materials/glow.material.json",
+    "material": "materials/base_glow_cold.material.json",
     "casts_shadows": false
    }
   },
-  "base_lamp_3": {
+  "base_strip_hangar_1_right": {
    "parent": "moon",
    "transform": {
     "position": [
-     6.0,
-     8.2,
-     8.0
+     5.5,
+     8.34,
+     0.0
+    ],
+    "scale": [
+     3.4,
+     0.05,
+     0.5
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/base_glow_cold.material.json",
+    "casts_shadows": false
+   }
+  },
+  "base_lamp_hangar_2": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     8.3,
+     9.0
+    ],
+    "rotation": [
+     -90,
+     0,
+     0
     ]
    },
    "light": {
-    "type": "point",
-    "intensity": 90,
-    "range": 22,
+    "type": "area",
+    "width": 14.4,
+    "height": 0.5,
+    "intensity": 600,
+    "range": 21,
     "color": [
-     0.85,
-     0.93,
-     1
+     0.82,
+     0.92,
+     1.0
     ]
    }
   },
-  "base_glow_3": {
+  "base_strip_hangar_2_left": {
    "parent": "moon",
    "transform": {
     "position": [
-     6.0,
-     8.4,
-     8.0
+     -5.5,
+     8.34,
+     9.0
     ],
     "scale": [
-     1.4,
-     0.08,
-     0.4
+     3.4,
+     0.05,
+     0.5
     ]
    },
    "mesh": {
     "source": "cube",
-    "material": "materials/glow.material.json",
+    "material": "materials/base_glow_cold.material.json",
     "casts_shadows": false
    }
   },
-  "base_lamp_4": {
+  "base_strip_hangar_2_right": {
    "parent": "moon",
    "transform": {
     "position": [
-     -16.0,
-     2.7,
+     5.5,
+     8.34,
+     9.0
+    ],
+    "scale": [
+     3.4,
+     0.05,
+     0.5
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/base_glow_cold.material.json",
+    "casts_shadows": false
+   }
+  },
+  "base_lamp_way_0": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -14.3,
+     2.84,
      0.0
+    ],
+    "rotation": [
+     -90,
+     0,
+     0
     ]
    },
    "light": {
-    "type": "point",
-    "intensity": 9,
-    "range": 22,
+    "type": "area",
+    "width": 1.3,
+    "height": 0.3,
+    "intensity": 46,
+    "range": 8,
     "color": [
-     0.85,
-     0.93,
-     1
+     0.82,
+     0.92,
+     1.0
     ]
    }
   },
-  "base_glow_4": {
+  "base_strip_way_0": {
    "parent": "moon",
    "transform": {
     "position": [
-     -16.0,
-     2.9,
+     -14.3,
+     2.88,
      0.0
     ],
     "scale": [
-     1.4,
-     0.08,
-     0.4
+     1.3,
+     0.05,
+     0.3
     ]
    },
    "mesh": {
     "source": "cube",
-    "material": "materials/glow.material.json",
+    "material": "materials/base_glow_cold.material.json",
     "casts_shadows": false
    }
   },
-  "base_lamp_5": {
+  "base_lamp_way_1": {
    "parent": "moon",
    "transform": {
     "position": [
-     -22.0,
-     2.7,
+     -19.3,
+     2.84,
      0.0
+    ],
+    "rotation": [
+     -90,
+     0,
+     0
     ]
    },
    "light": {
-    "type": "point",
-    "intensity": 9,
-    "range": 22,
+    "type": "area",
+    "width": 1.3,
+    "height": 0.3,
+    "intensity": 46,
+    "range": 8,
     "color": [
-     0.85,
-     0.93,
-     1
+     0.82,
+     0.92,
+     1.0
     ]
    }
   },
-  "base_glow_5": {
+  "base_strip_way_1": {
    "parent": "moon",
    "transform": {
     "position": [
-     -22.0,
-     2.9,
+     -19.3,
+     2.88,
      0.0
     ],
     "scale": [
-     1.4,
-     0.08,
-     0.4
+     1.3,
+     0.05,
+     0.3
     ]
    },
    "mesh": {
     "source": "cube",
-    "material": "materials/glow.material.json",
+    "material": "materials/base_glow_cold.material.json",
     "casts_shadows": false
    }
   },
-  "base_lamp_6": {
+  "base_lamp_way_2": {
    "parent": "moon",
    "transform": {
     "position": [
-     -31.0,
+     -24.3,
+     2.84,
+     0.0
+    ],
+    "rotation": [
+     -90,
+     0,
+     0
+    ]
+   },
+   "light": {
+    "type": "area",
+    "width": 1.3,
+    "height": 0.3,
+    "intensity": 46,
+    "range": 8,
+    "color": [
+     0.82,
+     0.92,
+     1.0
+    ]
+   }
+  },
+  "base_strip_way_2": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -24.3,
+     2.88,
+     0.0
+    ],
+    "scale": [
+     1.3,
+     0.05,
+     0.3
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/base_glow_cold.material.json",
+    "casts_shadows": false
+   }
+  },
+  "base_lamp_room_0": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -31.2,
      4.6,
-     0.0
+     -3.9
+    ],
+    "rotation": [
+     -90,
+     0,
+     0
     ]
    },
    "light": {
-    "type": "point",
-    "intensity": 7,
-    "range": 22,
+    "type": "area",
+    "width": 1.5,
+    "height": 1.5,
+    "intensity": 75,
+    "range": 11,
     "color": [
-     0.85,
-     0.93,
-     1
+     1.0,
+     0.8,
+     0.58
     ]
    }
   },
-  "base_glow_6": {
+  "base_strip_room_0": {
    "parent": "moon",
    "transform": {
     "position": [
-     -31.0,
-     4.8,
-     0.0
+     -31.2,
+     4.64,
+     -3.9
     ],
     "scale": [
-     1.4,
-     0.08,
-     0.4
+     1.5,
+     0.05,
+     1.5
     ]
    },
    "mesh": {
     "source": "cube",
-    "material": "materials/glow.material.json",
+    "material": "materials/base_glow_warm.material.json",
     "casts_shadows": false
    }
   },
-  "base_probes": {
+  "base_lamp_room_1": {
    "parent": "moon",
    "transform": {
     "position": [
-     -13.0,
-     4.0,
+     -31.2,
+     4.6,
+     3.9
+    ],
+    "rotation": [
+     -90,
+     0,
+     0
+    ]
+   },
+   "light": {
+    "type": "area",
+    "width": 1.5,
+    "height": 1.5,
+    "intensity": 75,
+    "range": 11,
+    "color": [
+     1.0,
+     0.8,
+     0.58
+    ]
+   }
+  },
+  "base_strip_room_1": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -31.2,
+     4.64,
+     3.9
+    ],
+    "scale": [
+     1.5,
+     0.05,
+     1.5
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/base_glow_warm.material.json",
+    "casts_shadows": false
+   }
+  },
+  "base_wash_-1": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -4.5,
+     8.2,
+     -11.3
+    ],
+    "rotation": [
+     -32,
+     -12,
+     0
+    ]
+   },
+   "light": {
+    "type": "spot",
+    "color": [
+     1.0,
+     0.8,
+     0.58
+    ],
+    "intensity": 260,
+    "range": 16,
+    "inner_angle": 20,
+    "outer_angle": 52,
+    "radius": 0.2
+   }
+  },
+  "base_wash_1": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     4.5,
+     8.2,
+     -11.3
+    ],
+    "rotation": [
+     -32,
+     12,
+     0
+    ]
+   },
+   "light": {
+    "type": "spot",
+    "color": [
+     1.0,
+     0.8,
+     0.58
+    ],
+    "intensity": 260,
+    "range": 16,
+    "inner_angle": 20,
+    "outer_angle": 52,
+    "radius": 0.2
+   }
+  },
+  "base_strip_couch_a": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -31.4,
+     0.06,
+     -5.56
+    ],
+    "scale": [
+     4.4,
+     0.02,
+     0.02
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/base_glow_warm.material.json",
+    "casts_shadows": false
+   }
+  },
+  "base_strip_couch_b": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -31.4,
+     0.06,
+     5.56
+    ],
+    "scale": [
+     4.4,
+     0.02,
+     0.02
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/base_glow_warm.material.json",
+    "casts_shadows": false
+   }
+  },
+  "base_industrial_storage_cart_0": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -9.9,
+     0.0,
+     -12.9
+    ],
+    "rotation": [
+     0,
+     88,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_industrial_storage_cart.glb"
+   }
+  },
+  "base_industrial_storage_cart_1": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -9.8,
+     0.0,
+     -10.6
+    ],
+    "rotation": [
+     0,
+     95,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_industrial_storage_cart.glb"
+   }
+  },
+  "base_industrial_storage_cart_2": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     9.9,
+     0.0,
+     -5.2
+    ],
+    "rotation": [
+     0,
+     -90,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_industrial_storage_cart.glb"
+   }
+  },
+  "base_industrial_storage_cart_3": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     9.8,
+     0.0,
+     6.0
+    ],
+    "rotation": [
+     0,
+     -84,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_industrial_storage_cart.glb"
+   }
+  },
+  "base_industrial_storage_cart_4": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -9.9,
+     0.0,
+     11.7
+    ],
+    "rotation": [
+     0,
+     92,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_industrial_storage_cart.glb"
+   }
+  },
+  "base_tool_cart_0": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -8.1,
+     0.0,
+     -12.2
+    ],
+    "rotation": [
+     0,
+     20,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_tool_cart.glb"
+   }
+  },
+  "base_tool_cart_1": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     8.3,
+     0.0,
+     -7.4
+    ],
+    "rotation": [
+     0,
+     200,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_tool_cart.glb"
+   }
+  },
+  "base_tool_cart_2": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -9.9,
+     0.0,
+     5.1
+    ],
+    "rotation": [
+     0,
+     84,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_tool_cart.glb"
+   }
+  },
+  "base_portable_generator_0": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     9.6,
+     0.0,
+     -9.3
+    ],
+    "rotation": [
+     0,
+     -90,
+     0
+    ],
+    "scale": [
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_portable_generator.glb"
+   }
+  },
+  "base_portable_generator_1": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -9.8,
+     0.0,
+     8.0
+    ],
+    "rotation": [
+     0,
+     90,
+     0
+    ],
+    "scale": [
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_portable_generator.glb"
+   }
+  },
+  "base_plastic_crate_03_0": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     9.9354,
+     0.0,
+     -12.6
+    ],
+    "rotation": [
+     0,
+     90.09062042251489,
+     0
+    ],
+    "scale": [
+     2.45,
+     2.45,
+     2.45
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_plastic_crate_03.glb"
+   }
+  },
+  "base_plastic_crate_03_1": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     9.9381,
+     0.66,
+     -12.6
+    ],
+    "rotation": [
+     0,
+     86.64668819116481,
+     0
+    ],
+    "scale": [
+     2.45,
+     2.45,
+     2.45
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_plastic_crate_03.glb"
+   }
+  },
+  "base_plastic_crate_03_2": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     9.9086,
+     1.32,
+     -12.6
+    ],
+    "rotation": [
+     0,
+     89.01189267501817,
+     0
+    ],
+    "scale": [
+     2.45,
+     2.45,
+     2.45
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_plastic_crate_03.glb"
+   }
+  },
+  "base_plastic_crate_03_3": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     9.9242,
+     0.0,
+     -11.35
+    ],
+    "rotation": [
+     0,
+     87.39622252915223,
+     0
+    ],
+    "scale": [
+     2.45,
+     2.45,
+     2.45
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_plastic_crate_03.glb"
+   }
+  },
+  "base_plastic_crate_03_4": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     9.9297,
+     0.66,
+     -11.35
+    ],
+    "rotation": [
+     0,
+     90.35153120610798,
+     0
+    ],
+    "scale": [
+     2.45,
+     2.45,
+     2.45
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_plastic_crate_03.glb"
+   }
+  },
+  "base_plastic_crate_03_5": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     9.9322,
+     1.32,
+     -11.35
+    ],
+    "rotation": [
+     0,
+     89.81722819071365,
+     0
+    ],
+    "scale": [
+     2.45,
+     2.45,
+     2.45
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_plastic_crate_03.glb"
+   }
+  },
+  "base_plastic_crate_03_6": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     9.8944,
+     0.0,
+     -10.1
+    ],
+    "rotation": [
+     0,
+     92.31157374035463,
+     0
+    ],
+    "scale": [
+     2.45,
+     2.45,
+     2.45
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_plastic_crate_03.glb"
+   }
+  },
+  "base_plastic_crate_03_7": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     9.9387,
+     0.66,
+     -10.1
+    ],
+    "rotation": [
+     0,
+     88.95780634121942,
+     0
+    ],
+    "scale": [
+     2.45,
+     2.45,
+     2.45
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_plastic_crate_03.glb"
+   }
+  },
+  "base_plastic_crate_03_8": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     9.9375,
+     0.0,
+     1.0
+    ],
+    "rotation": [
+     0,
+     93.43221110212336,
+     0
+    ],
+    "scale": [
+     2.45,
+     2.45,
+     2.45
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_plastic_crate_03.glb"
+   }
+  },
+  "base_plastic_crate_03_9": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     9.8742,
+     0.66,
+     1.0
+    ],
+    "rotation": [
+     0,
+     90.87081293475639,
+     0
+    ],
+    "scale": [
+     2.45,
+     2.45,
+     2.45
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_plastic_crate_03.glb"
+   }
+  },
+  "base_plastic_crate_03_10": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     9.9164,
+     0.0,
+     2.25
+    ],
+    "rotation": [
+     0,
+     93.54242943303333,
+     0
+    ],
+    "scale": [
+     2.45,
+     2.45,
+     2.45
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_plastic_crate_03.glb"
+   }
+  },
+  "base_plastic_crate_03_11": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     9.9133,
+     0.66,
+     2.25
+    ],
+    "rotation": [
+     0,
+     87.06716604361354,
+     0
+    ],
+    "scale": [
+     2.45,
+     2.45,
+     2.45
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_plastic_crate_03.glb"
+   }
+  },
+  "base_plastic_crate_03_12": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     9.8998,
+     0.0,
+     3.5
+    ],
+    "rotation": [
+     0,
+     89.94895867164892,
+     0
+    ],
+    "scale": [
+     2.45,
+     2.45,
+     2.45
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_plastic_crate_03.glb"
+   }
+  },
+  "base_plastic_crate_03_13": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -9.9,
+     0.0,
+     -7.0
+    ],
+    "rotation": [
+     0,
+     93.66865828887398,
+     0
+    ],
+    "scale": [
+     2.45,
+     2.45,
+     2.45
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_plastic_crate_03.glb"
+   }
+  },
+  "base_plastic_crate_03_14": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -9.912,
+     0.66,
+     -7.0
+    ],
+    "rotation": [
+     0,
+     87.79016917422572,
+     0
+    ],
+    "scale": [
+     2.45,
+     2.45,
+     2.45
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_plastic_crate_03.glb"
+   }
+  },
+  "base_plastic_crate_03_15": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -9.8982,
+     0.0,
+     -5.75
+    ],
+    "rotation": [
+     0,
+     91.12936739172022,
+     0
+    ],
+    "scale": [
+     2.45,
+     2.45,
+     2.45
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_plastic_crate_03.glb"
+   }
+  },
+  "base_coffeecart_01_0": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -27.3,
+     0.0,
+     4.5
+    ],
+    "rotation": [
+     0,
+     -90,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_coffeecart_01.glb"
+   }
+  },
+  "base_chess_set_0": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -31.2,
+     0.545,
+     3.9
+    ],
+    "rotation": [
+     0,
+     24,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_chess_set.glb"
+   }
+  },
+  "base_pachira_aquatica_01_0": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -35.2,
+     0.38,
+     -6.62
+    ],
+    "rotation": [
+     0,
+     30,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_pachira_aquatica_01.glb"
+   }
+  },
+  "base_pachira_aquatica_01_1": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -35.2,
+     0.38,
+     6.62
+    ],
+    "rotation": [
+     0,
+     200,
+     0
+    ],
+    "scale": [
+     1.1,
+     1.1,
+     1.1
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_pachira_aquatica_01.glb"
+   }
+  },
+  "base_pachira_aquatica_01_2": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -27.1,
+     0.0,
+     -6.2
+    ],
+    "rotation": [
+     0,
+     80,
+     0
+    ],
+    "scale": [
+     1.25,
+     1.25,
+     1.25
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_pachira_aquatica_01.glb"
+   }
+  },
+  "base_potted_plant_02_0": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -28.0,
+     0.1,
+     6.3
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_potted_plant_02.glb"
+   }
+  },
+  "base_probes_hangar": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     4.45,
      0.0
     ]
    },
    "light_probes": {
     "size": [
-     52,
-     10,
-     34
+     22.6,
+     8.2,
+     31
     ],
-    "spacing": 2
+    "spacing": 2.0
+   }
+  },
+  "base_probes_way": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -19.2,
+     1.5,
+     0.0
+    ]
+   },
+   "light_probes": {
+    "size": [
+     13,
+     2.5,
+     3.4
+    ],
+    "spacing": 0.9
+   }
+  },
+  "base_probes_room": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -31.6,
+     2.45,
+     0.0
+    ]
+   },
+   "light_probes": {
+    "size": [
+     10.3,
+     4.5,
+     13.3
+    ],
+    "spacing": 1.1
    }
   }
  }

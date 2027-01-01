@@ -1,0 +1,1 @@
+{"base_color": [1.0, 1.0, 1.0], "roughness": 1, "shader": "shaders/base_floor.glsl", "tiling": 6, "base_color_texture": "textures/base_hangar_concrete_floor_diff.jpg", "normal_texture": "textures/base_hangar_concrete_floor_nor.jpg", "metallic_roughness_texture": "textures/base_hangar_concrete_floor_arm.jpg"}

@@ -57,11 +57,35 @@ def station():
             seen[piece] = keep(piece)
         views.append(view | {"byteOffset": seen[piece], "byteLength": length})
     model["bufferViews"], model["buffers"] = views, [{"byteLength": place}]
+    write_glb("station.glb", model, b"".join(parts))
+
+
+def furnish(name, size):
+    """A free model of Poly Haven in one file, with images that are not larger than this."""
+    folder = DOWNLOADS / "models" / name
+    model = json.loads((folder / f"{name}.gltf").read_text())
+    body = (folder / model["buffers"][0]["uri"]).read_bytes()
+    for image in model.get("images", []):
+        picture = Image.open(folder / image.pop("uri"))
+        picture.thumbnail((size, size), Image.LANCZOS)
+        out = io.BytesIO()
+        see_through = picture.mode in ("RGBA", "LA") and picture.getextrema()[-1][0] < 250
+        picture.save(out, "PNG", optimize=True) if see_through else picture.convert("RGB").save(out, "JPEG", quality=88)
+        image["mimeType"] = "image/png" if see_through else "image/jpeg"
+        body += b"\0" * (-len(body) % 4)
+        image["bufferView"] = len(model["bufferViews"])
+        model["bufferViews"].append({"buffer": 0, "byteOffset": len(body), "byteLength": len(out.getvalue())})
+        body += out.getvalue()
+    body += b"\0" * (-len(body) % 4)
+    model["buffers"] = [{"byteLength": len(body)}]
+    write_glb(f"base_{name.lower()}.glb", model, body)
+
+
+def write_glb(name, model, body):
     text = json.dumps(model, separators=(",", ":")).encode()
     text += b" " * (-len(text) % 4)
-    body = b"".join(parts)
-    (HERE / "meshes" / "station.glb").write_bytes(struct.pack("<III", 0x46546C67, 2, 28 + len(text) + len(body)) + struct.pack("<II", len(text), 0x4E4F534A) + text
-                                                 + struct.pack("<II", len(body), 0x004E4942) + body)
+    (HERE / "meshes" / name).write_bytes(struct.pack("<III", 0x46546C67, 2, 28 + len(text) + len(body)) + struct.pack("<II", len(text), 0x4E4F534A) + text
+                                         + struct.pack("<II", len(body), 0x004E4942) + body)
 
 
 def save(name, picture, quality=88):
@@ -91,8 +115,18 @@ def from_above(name, wide, size):
     return lighter(result)
 
 
+# What stands in the base, and the largest image of each
+FURNITURE = {"industrial_storage_cart": 1024, "tool_cart": 1024, "plastic_crate_03": 512, "portable_generator": 512, "potted_plant_02": 1024, "pachira_aquatica_01": 1024,
+             "chess_set": 1024, "CoffeeCart_01": 512}
+
+
 def main():
     station()
+    for name, size in FURNITURE.items():
+        furnish(name, size)
+    for name in ("hangar_concrete_floor_diff", "hangar_concrete_floor_nor", "hangar_concrete_floor_arm", "metal_plate_02_diff"):
+        picture = Image.open(DOWNLOADS / "tex" / f"{name}.jpg").convert("RGB").resize((1024, 1024), Image.LANCZOS)
+        picture.save(HERE / "textures" / f"base_{name}.jpg", quality=86)
     save("earth_country.jpg", from_above("land_2", 90e3, 2048))
     save("earth_region.jpg", from_above("land_3", 800e3, 2048))
     save("earth_continent.jpg", from_above("land_4", 5000e3, 4096))

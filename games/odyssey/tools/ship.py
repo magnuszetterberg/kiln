@@ -12,7 +12,8 @@ def make_ship(w):
     w.write("materials/ship_light.material.json", {"base_color": [0.8, 0.8, 0.8], "shader": "shaders/ship_light.glsl"})
     w.write("materials/ship_keys.material.json", {"base_color": [0.4, 0.3, 0.2], "shader": "shaders/ship_light.glsl", "parameters": {"red": 1, "green": 0.45, "blue": 0.10}})
     w.write("materials/ship_glow.material.json", {"base_color": [0.1, 0.1, 0.1]} | shader("ship_glow"))
-    w.write("materials/ship_screen.material.json", {"base_color": [0.01, 0.01, 0.01], "roughness": 0.25} | shader("ship_screen"))
+    # Black metal reflects next to nothing, like the coating on the screens of an aircraft. Otherwise the lamps of the hangar hide the picture
+    w.write("materials/ship_screen.material.json", {"base_color": [0.01, 0.01, 0.01], "roughness": 0.25, "metallic": 1} | shader("ship_screen"))
     w.write("materials/ship_view.material.json", {"base_color": [0.01, 0.01, 0.01], "roughness": 0.2, "transparency": "fade", "opacity": 1} | shader("ship_screen", parameters={"kind": 5}))
 
     def part(name, parent="ship", at=(0, 0, 0), turn=None, look=None, **mesh):

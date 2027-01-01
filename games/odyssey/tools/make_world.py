@@ -21,6 +21,7 @@ sys.path.insert(0, str(HERE.parent / "house" / "tools"))
 import plan  # noqa: E402  The floor plan of the real house, so that it fits in here later
 sys.path.insert(0, str(HERE / "tools"))
 import drive as the_drive  # noqa: E402
+import moon_base as the_base  # noqa: E402
 import ship as the_ship  # noqa: E402
 import lake as the_lake  # noqa: E402
 import old_house as the_house  # noqa: E402
@@ -204,14 +205,6 @@ def box(name, parent, low, high, look, solid=False):
     add(name, parent, (low + high) / 2, None, high - low, **parts)
 
 
-GOODS = material("goods", (0.28, 0.20, 0.17))
-DARK = material("dark", (0.03, 0.03, 0.035), 0.7)
-HULL = material("hull", (0.55, 0.57, 0.60), 0.45)
-PANEL = material("panel", (0.03, 0.05, 0.16), 0.35)
-FOIL = material("foil", (0.75, 0.75, 0.73), 0.5)
-GLOW = material("glow", (0, 0, 0), 0.9, emissive=[3, 3.6, 4.2])
-
-
 # --- The land -----------------------------------------------------------------------------------------------------------
 def make_land():
     png("terrain/land.png", np.round(np.clip(land / TALL, 0, 1) * 65535))
@@ -349,43 +342,13 @@ def make_space():
     # scripts/film.lua turns it: seen from the Earth, it shows the side that everybody knows
     add("moon_ball", None, (0, MOON_AWAY, 0), [180, 0, 0], [MOON_RADIUS] * 3, mesh=ball("moon_ball", "moon_map", shader="shaders/moon.glsl", parameters={"globe": 1}))
     add("earth_ball", "moon", (-0.9 * MOON_AWAY, 0.40 * MOON_AWAY, 0), [0, 0, -114], [EARTH_RADIUS] * 3,
-        mesh=ball("earth_ball", "earth_globe", shader="shaders/earth.glsl", parameters={"globe": 1, "latitude": 24, "longitude": 12, "clouds_": 0.5}))
+        mesh=ball("earth_ball", "earth_globe", shader="shaders/earth.glsl", parameters={"globe": 1, "latitude": 46, "longitude": 4, "clouds_": 0.5}))
     # Around everything, for the time when there is no air
     write("materials/star_ball.material.json", {"base_color": [0, 0, 0], "roughness": 1, "shader": "shaders/stars.glsl", "double_sided": True, "transparency": "fade"})
     add("star_ball", None, scale=[9e8] * 3, mesh={"visible": False, "source": "meshes/globe.glb", "material": "materials/star_ball.material.json", "casts_shadows": False})
     add("moon_sun", "moon", (0, 0, 0), [-24, 60, 0], light={"type": "directional", "intensity": 0, "shadow_distance": 220})
 
-    # A hangar that is open to the south, a passage to the west, and a round room with a wide window toward Earth
-    def part(name, low, high, look=HULL):
-        box(f"base_{name}", "moon", low, high, look, True)
-
-    part("floor", (-12, -0.3, -16), (12, 0, 16), FOIL)
-    part("roof", (-12, 9, -16), (12, 9.4, 16))
-    part("back", (-12, 0, -16.4), (12, 9, -16))
-    part("right", (12, 0, -16), (12.4, 9, 16))
-    part("left_a", (-12.4, 0, -16), (-12, 9, -2.0))
-    part("left_b", (-12.4, 0, 2.0), (-12, 9, 16))
-    part("left_over", (-12.4, 3, -2.0), (-12, 9, 2.0))
-    part("way_floor", (-26, -0.3, -2), (-12, 0, 2), FOIL)
-    part("way_roof", (-26, 3, -2), (-12.4, 3.3, 2))
-    part("way_a", (-26, 0, -2.3), (-12.4, 3, -2))
-    part("way_b", (-26, 0, 2), (-12.4, 3, 2.3))
-    part("room_floor", (-37, -0.3, -7), (-26, 0, 7), FOIL)
-    part("room_roof", (-37, 5, -7), (-26, 5.3, 7))
-    part("room_a", (-37, 0, -7.3), (-26, 5, -7))
-    part("room_b", (-37, 0, 7), (-26, 5, 7.3))
-    part("room_back_a", (-26.3, 0, -7), (-26, 5, -2))
-    part("room_back_b", (-26.3, 0, 2), (-26, 5, 7))
-    part("room_back_over", (-26.3, 3, -2), (-26, 5, 2))
-    part("sill", (-37.3, 0, -7), (-37, 0.8, 7))
-    part("lintel", (-37.3, 4.6, -7), (-37, 5, 7))
-    for i, z in enumerate((-7, -2.4, 2.4, 6.8)):
-        part(f"frame_{i}", (-37.3, 0.8, z), (-37, 4.6, z + 0.2))
-    part("bench", (-31.5, 0, 2.5), (-30.7, 0.45, 5.5), GOODS)
-    for i, (x, y, z, strong) in enumerate(((-6, 8.2, -9, 90), (6, 8.2, -9, 90), (-6, 8.2, 8, 90), (6, 8.2, 8, 90), (-16, 2.7, 0, 9), (-22, 2.7, 0, 9), (-31, 4.6, 0, 7))):
-        add(f"base_lamp_{i}", "moon", (x, y, z), light={"type": "point", "intensity": strong, "range": 22, "color": [0.85, 0.93, 1]})
-        add(f"base_glow_{i}", "moon", (x, y + 0.2, z), None, (1.4, 0.08, 0.4), mesh={"source": "cube", "material": GLOW, "casts_shadows": False})
-    add("base_probes", "moon", (-13, 4, 0), light_probes={"size": [52, 10, 34], "spacing": 2})
+    the_base.make_base(sys.modules[__name__])
 
 
 def make_black():

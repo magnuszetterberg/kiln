@@ -1,0 +1,1 @@
+{"base_color": [0.4, 0.4, 0.39], "roughness": 0.6, "base_color_texture": "textures/base_metal_plate_02_diff.jpg", "shader": "shaders/base_wall.glsl", "parameters": {"wide": 1.69, "high": 1.1, "light": 0.4}}

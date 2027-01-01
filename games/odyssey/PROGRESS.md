@@ -137,3 +137,17 @@ Real from the clouds until just before the base on the moon.
 * The sky of the Earth ends between the Earth and the moon. Stars, sunlight, and the instruments go over softly there, so that it stays one shot
 * 7 to 9 ms for a frame at 1920x1080 on an RTX 4070 Laptop
 * Still without sounds
+
+## 9. The base on the moon, 2027-01-01
+
+![Twelve pictures: a base in the distance between craters, its hangar behind a blue force field, the number Kiln 01 on a lit wall, the way out of the ship, a passage with orange handrails, a warm room with plants and a wide window, and the Earth](progress/9_base.jpg)
+
+Real to the last second. Now no place is made of simple shapes any more.
+
+* A hangar with a crane, a gallery, pipes, and things that people left there. A force field keeps the air in, and flashes when the ship flies through
+* A passage with ribs and handrails, and a room with couches, plants, and a game of chess that nobody finished
+* The film ends at the window, with the Earth. Europe and Africa are in front, because that is where it began
+* Three long lamps light the hangar. Six short ones looked the same, and cost nearly 3 ms more
+* The screens of the ship no longer mirror lamps, which hid their pictures in the hangar
+* 7 to 14.5 ms for a frame at 1920x1080 on an RTX 4070 Laptop. Single frames took up to 19 ms while the ship landed
+* Still without sounds
