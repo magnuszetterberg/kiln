@@ -90,3 +90,7 @@ After the first try to fix it:
 > the house still looks broken lightwise... I think the resolution of how we are handling the shadowmaps or something is off
 
 > specifically the corners of every room, both on the walls and walls the cieling is light with leaking light coming into the house from the outside
+
+After the corners of the house were dark:
+
+> Ok, carry on with the flight and spaceship and moonbase

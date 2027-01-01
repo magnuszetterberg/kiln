@@ -111,3 +111,16 @@ Real from the lake to the back door.
 * The mist inside is a third of what it was. It took its light from the sky, also in closed rooms, which looked like grey haze
 * The wide part of the torch has shadows in the house. Before, it went through walls
 * About 11 ms for a frame at 1920x1080 on an RTX 4070 Laptop, as before
+
+## 7. The ship, and the flight back over the forest, 2027-01-01
+
+![Twelve pictures: a small white ship on a meadow, its cabin with seats and lockers, the view from the pilot's seat with living screens, the lake and the road from above, mountains on the horizon, and a cloud ahead](progress/7_ship.jpg)
+
+Real from the back door of the house until the ship is above the clouds.
+
+* A ship with a cabin that one walks through: a ramp, seats with belts, lockers, a hatch, and a desk with keys and switches. All of it is made with Sculta
+* Six screens that follow the flight: horizon, speed, height, a map, engines, doors, and the way to the moon. One shader draws them
+* Dust when it takes off, and light in the engines
+* Forest, lakes, and mountains with snow as far as one can see. Before, there was a flat green plain behind the last tree. The mountains are in the west, so that they do not hide the sunrise
+* 10 to 14 ms for a frame at 1920x1080 on an RTX 4070 Laptop
+* Still without sounds

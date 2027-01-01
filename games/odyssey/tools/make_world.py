@@ -21,6 +21,7 @@ sys.path.insert(0, str(HERE.parent / "house" / "tools"))
 import plan  # noqa: E402  The floor plan of the real house, so that it fits in here later
 sys.path.insert(0, str(HERE / "tools"))
 import drive as the_drive  # noqa: E402
+import ship as the_ship  # noqa: E402
 import lake as the_lake  # noqa: E402
 import old_house as the_house  # noqa: E402
 import woods as the_woods  # noqa: E402
@@ -170,11 +171,11 @@ def material(name, color, roughness=0.85, **more):
     return f"materials/{name}.material.json"
 
 
-def terrain(name, heights, wide, tall, color, **more):
+def terrain(name, heights, wide, tall, color, look={}, **more):
     png(f"terrain/{name}.png", np.round(np.clip(heights / tall, 0, 1) * 65535))
     write(f"terrain/{name}.terrain.json", {"heights": f"terrain/{name}.png", "size": [wide, tall, wide]})
     png(f"terrain/{name}_color.png", srgb(color))
-    return {"source": f"terrain/{name}.terrain.json", "material": material(name, (1, 1, 1), 0.95, base_color_texture=f"terrain/{name}_color.png"), **more}
+    return {"source": f"terrain/{name}.terrain.json", "material": material(name, (1, 1, 1), 0.95, base_color_texture=f"terrain/{name}_color.png", **look), **more}
 
 
 things = {"earth": {"transform": {}}, "moon": {"transform": {"position": [0, -4e8, 0]}}}
@@ -227,13 +228,23 @@ def make_land():
         drop = EARTH_RADIUS - np.sqrt(EARTH_RADIUS**2 - r**2)
         hole = sunk * (1 - smooth(1300, 1900, np.maximum(abs(x), abs(z)))) if name == "country" else sunk
         up = edge - drop - hole
+        look = {"shader": "shaders/far_land.glsl", "parameters": {"picture_": 1}}
+        if name == "country":
+            # As high as the trees at the edge of the real forest, with hills, and with mountains in the west, where the ship
+            # flies to. In the east, they would hide the sunrise
+            up += smooth(1300, 2600, np.maximum(abs(x), abs(z))) * (11 + 22 * noise(x, z, 3800, 21) + 8 * noise(x, z, 1100, 22))
+            ridge = 1 - abs(noise(x, z, 9000, 23)) * 1.1 - abs(noise(x, z, 2600, 24)) * 0.35 - abs(noise(x, z, 800, 25)) * 0.12
+            r_ = np.hypot(x, z)
+            up += 2100 * np.clip(ridge, 0, 1) ** 2.2 * smooth(9e3, 2.2e4, r_) * (1 - smooth(3.3e4, 4.3e4, r_)) * smooth(0.25, 0.75, -x / np.maximum(r_, 1))
         green = noise(x, z, wide / 30, 7)[..., None] * 0.6 + noise(x, z, wide / 90, 8)[..., None] * 0.4
         color = np.array([0.055, 0.068, 0.030]) * (1 - 0.35 * green)
         sea = smooth(0.05, 0.12, noise(x, z, wide / 9, 9) * 0.7 + 0.4 * green[..., 0])[..., None]
         if name == "continent":
             color = color + (np.array([0.01, 0.035, 0.075]) - color) * sea * smooth(150e3, 500e3, r)[..., None]
         low = float(up.min())
-        mesh = terrain(name, up - low, wide, float(up.max() - low), color, casts_shadows=False)
+        if name == "country":
+            look["parameters"] = {"trees": round(edge + 620 - low, 1)}
+        mesh = terrain(name, up - low, wide, float(up.max() - low), color, look, casts_shadows=False)
         add(name, "earth", (0, low, 0), mesh=mesh)
 
     # Trees stand close together where the film goes through the woods, and wider apart where it only flies over them
@@ -289,22 +300,7 @@ def make_house():
 def make_vehicles():
     the_drive.make_car(sys.modules[__name__])
 
-    # The way in is on the left. Everything in front of the seat is open
-    add("ship", None)
-    for name, low, high, look in (("floor", (-2, 0.9, -3.4), (2, 1.1, 3.6), HULL), ("roof", (-2, 3.35, -1.7), (2, 3.5, 3.6), HULL), ("back", (-2, 1.1, 3.4), (2, 3.35, 3.6), HULL), ("right", (1.85, 1.1, -0.9), (2, 3.35, 3.4), HULL),
-                                  ("left_front", (-2, 1.1, -0.9), (-1.85, 3.35, 0.0), HULL), ("left_back", (-2, 1.1, 1.4), (-1.85, 3.35, 3.4), HULL), ("over_door", (-2, 3.05, 0), (-1.85, 3.35, 1.4), HULL),
-                                  ("desk", (-1.5, 1.1, -3.3), (1.5, 1.75, -2.7), DARK), ("seat", (-0.35, 1.1, -1.7), (0.35, 1.55, -1.1), GOODS), ("seat_back", (-0.35, 1.5, -1.15), (0.35, 2.2, -1.0), GOODS), ("nose", (-1.6, 0.9, -4.6), (1.6, 1.3, -3.4), HULL),
-                                  ("light", (-0.6, 3.3, 0.4), (0.6, 3.36, 1.0), GLOW)):
-        box(f"ship_{name}", "ship", low, high, look)
-    for side in (-1, 1):
-        name = "left" if side < 0 else "right"
-        add(f"ship_post_{name}", "ship", (side * 1.8, 2.4, -2.5), [42, 0, 0], (0.1, 2.5, 0.1), mesh={"source": "cube", "material": HULL})
-        add(f"ship_wing_{name}", "ship", (side * 3.6, 1.0, 2.6), [0, side * 20, side * -6], (3.4, 0.15, 2.0), mesh={"source": "cube", "material": HULL})
-        add(f"ship_leg_{name}", "ship", (side * 1.5, 0.45, 2.4), None, (0.15, 0.95, 0.15), mesh={"source": "cylinder", "material": DARK})
-    add("ship_leg_front", "ship", (0, 0.45, -2.6), None, (0.15, 0.95, 0.15), mesh={"source": "cylinder", "material": DARK})
-    add("ship_ramp", "ship", (-2.0, 1.05, 0.7))
-    box("ship_ramp_plate", "ship_ramp", (-2.5, -0.08, -0.6), (0, 0, 0.6), HULL)
-    add("ship_lamp", "ship", (0, 3.1, 0.7), light={"type": "point", "intensity": 14, "range": 6})
+    the_ship.make_ship(sys.modules[__name__])
 
 
 # --- Space --------------------------------------------------------------------------------------------------------------
@@ -570,7 +566,7 @@ def make_way():
 
     fly = Way("Back over the forest", board.at)
     x, y, z = board.at
-    fly.hold(0.5).to(3.0, x, y + 16, z).look("at", *house_to_world(4.5, 4.3, 4), blend=3.0).to(3.0, x - 4, y + 42, z - 6)
+    fly.hold(0.5).to(3.0, x, y + 16, z).look("at", 765, 62, -52, blend=3.0).to(3.0, x - 4, y + 42, z - 6)
     fly.look("at", 640, 62, -70, blend=3.0).to(4.5, 850, LEVEL + 72, -52)
     times = ((0.80, 0.44, 84, 5.2), (0.60, 0.24, 88, 5.0), (0.40, 0.06, 92, 5.0), (0.20, None, 98, 5.0), (0.03, None, 112, 4.6))
     for here, there, up, seconds in times:

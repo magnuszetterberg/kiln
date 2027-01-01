@@ -1,0 +1,4 @@
+# A screen on an arm. It lies on its back, and its top points toward +Y
+units("m")
+case = cut(box(0.50, 0.31, 0.030, at=(0, 0, -0.005)) | bevel("sharp", 0.010, segs=2), box(0.455, 0.265, 0.03, at=(0, 0, 0.012))) | mat("frame", color=(0.075, 0.078, 0.082), metallic=0.4, roughness=0.5) | smooth(30)
+back = box(0.16, 0.12, 0.03, at=(0, 0, -0.03)) | bevel("sharp", 0.008) | mat("frame", color=(0.075, 0.078, 0.082), metallic=0.4, roughness=0.5) | smooth(30)

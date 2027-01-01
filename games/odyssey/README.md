@@ -32,7 +32,7 @@ F4 lets you fly around while the film goes on. Ten seconds after the end, the pr
 | 6 | Under water | 40 | Shoals of perch and roach, a pike, and trees that sank long ago | Done. Fish move as in `games/reef` |
 | 7 | To the house | 28 | Out on the other side, through an old garden, and up to the front door | Done |
 | 8 | The house | 56 | Hall, living room, dining room, kitchen, and the room upstairs where the roof failed. A door falls shut, a chair moves, and somebody stands in the corridor. A ship stands behind the house | Done, from `games/house` |
-| 9 | The ship | 20 | Out of the back door, and in | |
+| 9 | The ship | 20 | Out of the back door, and in | Done, without sounds |
 | 10 | Back over the forest | 38 | Over the house and the lake, and back along the road to the woods of the start | The forest is done |
 | 11 | Up into space | 20 | Through the clouds, until the Earth bends | `benchmarks/journey` |
 | 12 | The space station | 32 | Slowly past it | `benchmarks/journey` |

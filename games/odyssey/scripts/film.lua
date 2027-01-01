@@ -44,6 +44,12 @@ MIST = {{1, 0, 0.034}, {2, 0, 0.022}, {3, 0.12, 0.010}, {3, 0.34, 0.0016}, {3, 0
 -- because shadows that appear all at once would be seen. By day, it is as SHADOWS in tools/drive.py
 SHADOWS = {{1, 0, 45}, {3, 0.09, 45}, {3, 0.22, 450}}
 
+-- The engines of the ship, by chapter and share of it: the large ones, and the small ones below it that lift it
+PUSH = {{9, 0, 0}, {10, 0.28, 0}, {10, 0.45, 0.35}, {11, 0, 0.35}, {11, 0.15, 1}, {11, 0.8, 1}, {12, 0.05, 0.10}, {12, 0.92, 0.10}, {13, 0.15, 1}, {13, 0.8, 1}, {14, 0.1, 0.5}, {14, 0.35, 0.6}, {14, 0.5, 0.15}, {14, 0.75, 0}}
+LIFT_UP = {{9, 0.93, 0}, {9, 1, 0.35}, {10, 0.03, 1}, {10, 0.3, 0.8}, {10, 0.45, 0}, {14, 0.45, 0}, {14, 0.55, 0.8}, {14, 0.96, 0.9}, {14, 1, 0.3}, {15, 0.02, 0}}
+-- How bright it is in the cabin: dark in the air and in space, so that one sees what is outside
+CABIN = {{9, 0.88, 1}, {9, 1, 0.12}, {11, 0.3, 0.12}, {11, 0.8, 0.05}, {14, 0.9, 0.05}, {15, 0.05, 1}}
+
 -- When the sun rises. Until then, trees have the shadows of their meshes, because lamps need them, and after it only those of
 -- tools/drive.py for the sun. Kiln takes things that a shader moves for things that always move, and draws all shadows again in
 -- each frame for them. In the woods at night, that took 25 ms
@@ -497,6 +503,38 @@ local function move_ship(c, u, x, y, z, yaw, pitch)
         ship.transform.position = vec3(x, y, z) - ship:to_world(vec3(seat[1], seat[2], seat[3]))
     end
     ramp.transform.rotation = vec3(0, 0, 25 - 113 * (1 - open))
+    return open
+end
+
+-- What the ship shows on its screens, its engines, and the dust that they blow up
+SCREENS = {horizon = 0, map = 1, engines = 2, body = 3, journey = 4, view = 5}
+local function run_ship(t, c, u, height, pitch, yaw, open)
+    local push, lift, cabin = between(PUSH, c, u), between(LIFT_UP, c, u), between(CABIN, c, u)
+    local flying = c > number["The ship"] and c < number["The moon base"]
+    world.find("ship_legs").transform.position = vec3(0, flying and 0.45 * math.min(ease((u - 0.1) / 0.1) + (c == number["Back over the forest"] and 0 or 1), c == number["Down to the base"] and ease((0.72 - u) / 0.1) or 1) or 0, 0)
+    -- By day, the lamps and the screens have to stand against the sun
+    local light = frame == "ground" and 1 - 0.6 * ease((height - 20000) / 100000) or 0.4
+    world.find("ship_lamp").light.intensity = 9 * cabin * light
+    world.find("ship_lights").mesh.parameters = {bright = 5 * cabin * light}
+    world.find("ship_keys").mesh.parameters = {bright = 2.2 * light}
+    world.find("ship_desk_light").light.intensity = 0.5 * light
+    local lamps = c == number["Down to the base"] and ease((u - 0.55) / 0.1) or c == number["The moon base"] and 1 - ease(u / 0.1) or c == number["The ship"] and 0.5 or 0
+    for _, side in ipairs({"left", "right"}) do world.find("ship_beam_" .. side).light.intensity = 900 * lamps * (c == number["The ship"] and 0 or 1) end
+    world.find("ship_glow").mesh.parameters = {push = push, lift = lift, lamps = lamps}
+    local a, b = vec3(place(t - 0.1)), vec3(place(t + 0.1))
+    local pace = (b - a):length() / 0.2
+    local away = frame == "moon" and shared.moon_away - height or height
+    for name, kind in pairs(SCREENS) do
+        world.find("ship_" .. name).mesh.parameters = {
+            kind = kind, tilt = pitch, way = -yaw, height = math.max(0, kind == 4 and away or height) / 1000, speed = flying and pace / 1000 or 0,
+            east = a.x / 1000, south = a.z / 1000, push = push, lift = lift, bright = (kind == 5 and 1.6 or 1.1) * light, open = open,
+        }
+    end
+    -- Dust on the ground, as long as the engines reach it
+    local dust = world.find("ship_dust")
+    local low = (c == number["The ship"] or c == number["Back over the forest"]) and clamp(1 - (height - shared.pad[2] - 2.4) / 18, 0, 1) or 0
+    dust.particles.emitting = lift * low > 0.05 and not leap
+    dust.particles.rate = 260 * lift * low
 end
 
 -- The jump into the lake, and what is heard and seen around the camera there. Height is that of the eyes
@@ -566,7 +604,8 @@ function show(t, dt)
     entity.camera.fov = name == "The moon base" and 62 - 46 * ease((u - 0.62) / 0.36) or name == "The drive" and 62 + 10 * ease(u / 0.5) * ease((1 - u) / 0.15) or 62
 
     move_car(c, u, dt)
-    move_ship(c, u, x, y, z, yaw, pitch)
+    local open = move_ship(c, u, x, y, z, yaw, pitch)
+    run_ship(t, c, u, height, pitch, yaw, open)
     dive(c, x, z, height, pace, dt)
     local sky = world.find("sky")
     if sky then
