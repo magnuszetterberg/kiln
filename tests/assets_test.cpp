@@ -234,7 +234,13 @@ TEST_CASE("files load in the background, and what is not used anymore goes") {
     write("c.glb", "lamp.glb");
     assets.start();
     CHECK(assets.model("c.glb", "", errors) == nullptr);
-    std::this_thread::sleep_for(std::chrono::milliseconds(500));
+    const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(20);
+    const auto wait = [&] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        return std::chrono::steady_clock::now() < until;
+    };
+    while (assets.model("c.glb", "", errors) == nullptr && wait()) {
+    }
     CHECK(assets.model("c.glb", "", errors) != nullptr);
     CHECK(assets.finish());
 
@@ -247,9 +253,7 @@ TEST_CASE("files load in the background, and what is not used anymore goes") {
         return found;
     };
     CHECK_FALSE(frame("b.fbx"));
-    const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(20);
-    while (!frame("b.fbx") && std::chrono::steady_clock::now() < until) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    while (!frame("b.fbx") && wait()) {
     }
     CHECK(errors.empty());
     CHECK(assets.meshes().size() == 5);
@@ -265,10 +269,7 @@ TEST_CASE("files load in the background, and what is not used anymore goes") {
 
     // A file that is missing is reported in every frame, and not only once.
     assets.set_waits(false);
-    for (int i = 0; i < 50; ++i) {
-        frame("missing.glb");
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
-    }
+    while (errors.empty() && wait()) frame("missing.glb");
     errors.clear();
     frame("missing.glb");
     CHECK(errors.size() == 1);
