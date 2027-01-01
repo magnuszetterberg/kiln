@@ -1,0 +1,1 @@
+{"base_color": [1, 1, 1], "roughness": 0.85, "shader": "shaders/lake_wood.glsl", "parameters": {"water": 60.0}}

@@ -1,0 +1,9 @@
+# The panelled wall below the stair, with the door of the toilet
+# Written by tools/make_meshes.py. Change that program, not this file.
+units("m")
+_wall = extrude2d([(1.146,0),(4.598,0),(4.598,2.598),(3.6368,2.598),(1.146,0.6192)],7.8,7.8815,plane="yz") | cut([box(0.2,0.77,2.075,at=(7.85,4.14,1.0075))])
+_m0 = _wall | mat("beadboard",color=(0.55,0.6,0.54),roughness=0.8)
+_m1 = [
+    box(0.0145,2.5434,0.149,at=(7.7923,2.4217,0.0755))
+] | mat("paint",color=(0.78,0.76,0.7),roughness=0.8)
+spandrel = union([_m0, _m1]) | smooth(35) | unwrap(margin=0.002)

@@ -31,6 +31,8 @@ void write_surface(MeshSurface surface) {
         const vec3 along = in_tangent.w != 0.0 ? in_tangent.xyz : any_tangent(surface.normal);
         finish.detail = encode_scratches(along - surface.normal * dot(along, surface.normal),
                                          surface.normal);
+    } else if (finish.kind == kLeaf) {
+        finish.detail *= clamp(surface.shine, 0.0, 1.0);
     }
     out_finish = encode_finish(finish);
 #endif

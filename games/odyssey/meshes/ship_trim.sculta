@@ -1,0 +1,37 @@
+# What is not painted outside: seals around the openings, legs, engines, lamps, and antennas
+# The ship of this film, which nobody has built. Its nose points toward +Y, its legs stand on Z 0, and the door is on the left
+units("m")
+def sec(w, b, t, c) = [(-w * 0.62, b), (w * 0.62, b), (w * 0.90, b + (t - b) * 0.10), (w, b + (t - b) * 0.30), (w, b + (t - b) * c), (w * 0.95, b + (t - b) * (c + 0.07)), (w * 0.72, t), (-w * 0.72, t), (-w * 0.95, b + (t - b) * (c + 0.07)), (-w, b + (t - b) * c), (-w, b + (t - b) * 0.30), (-w * 0.90, b + (t - b) * 0.10)]
+def room(w, b, t, s) = [(-w, b), (w, b), (w, t - s), (w - s, t), (-w + s, t), (-w, t - s)]
+_pane = box(2.72, 1.2, 1.84) | bevel(between(top, sides), 0.10) | rot(33.6, 0, 0) | move(0, 2.92, 2.525)
+_side = extrude2d([(2.86, 1.92), (2.36, 2.90), (2.30, 2.96), (1.05, 2.96), (0.92, 2.86), (0.80, 2.02), (0.90, 1.92)], -2.6, 2.6, plane="yz")
+_sky = box(1.30, 0.80, 1.2, at=(0, 1.35, 3.4)) | bevel(vertical, 0.10, segs=3)
+_door = box(1.0, 1.40, 1.95, at=(-2.0, -0.70, 2.075)) | bevel(between(sides, sides), 0.10)
+_outside = loft([(-5.15, sec(0.55, 0.92, 1.14, 0.6)), (-4.75, sec(1.10, 0.72, 1.31, 0.6)), (-3.95, sec(1.62, 0.60, 1.54, 0.6)), (-3.47, sec(1.88, 0.56, 1.70, 0.65)), (-2.20, sec(2.08, 0.55, 3.60, 0.80)), (2.70, sec(2.08, 0.55, 3.60, 0.80)), (4.10, sec(1.80, 0.75, 3.42, 0.78)), (5.00, sec(1.45, 1.05, 3.05, 0.75))]) | rot(90, 0, 0)
+_hollow = loft([(-3.36, room(1.76, 1.02, 1.64, 0.05)), (-2.12, room(1.93, 1.02, 3.43, 0.38)), (2.60, room(1.93, 1.02, 3.43, 0.38))]) | rot(90, 0, 0)
+_rubber = (0.018, 0.018, 0.02)
+# The seals go through the whole wall and stand out on both sides, and they make the openings a centimeter narrower. If any side of
+# them were in the same place as a side of the wall, the picture would flicker between the two
+_room = loft([(-3.28, room(1.69, 1.10, 1.60, 0.04)), (-2.05, room(1.85, 1.10, 3.35, 0.35)), (2.52, room(1.85, 1.10, 3.35, 0.35))]) | rot(90, 0, 0)
+_skin = cut(_outside | scale(1.005, 1.005, 1.003), _room | scale(0.994, 0.994, 0.994))
+_pane_in = box(2.70, 1.3, 1.82) | bevel(between(top, sides), 0.10) | rot(33.6, 0, 0) | move(0, 2.92, 2.525)
+_side_in = extrude2d([(2.845, 1.93), (2.352, 2.89), (2.294, 2.95), (1.058, 2.95), (0.93, 2.854), (0.811, 2.016), (0.905, 1.93)], -2.7, 2.7, plane="yz")
+_middle = box(3.1, 9, 9, at=(0, 0, 2))  # the frames of the side windows must not cross the one in front
+_sky_in = box(1.28, 0.78, 1.3, at=(0, 1.35, 3.4)) | bevel(vertical, 0.10, segs=3)
+_door_in = box(1.1, 1.38, 1.93, at=(-2.0, -0.70, 2.075)) | bevel(between(sides, sides), 0.10)
+_pane_out = box(2.90, 1.1, 2.00) | bevel(between(top, sides), 0.14) | rot(33.6, 0, 0) | move(0, 2.92, 2.525)
+_side_out = extrude2d([(3.00, 1.84), (2.42, 2.97), (2.32, 3.04), (1.01, 3.04), (0.84, 2.90), (0.72, 1.98), (0.84, 1.84)], -2.6, 2.6, plane="yz")
+_sky_out = box(1.44, 0.94, 1.0, at=(0, 1.35, 3.4)) | bevel(vertical, 0.14, segs=3)
+_door_out = box(0.8, 1.54, 2.09, at=(-2.0, -0.70, 2.075)) | bevel(between(sides, sides), 0.14)
+seals = [intersect(_skin, cut(a, b)) for (a, b) in [(_pane_out, _pane_in), (cut(_side_out, _middle), _side_in), (_sky_out, _sky_in), (_door_out, _door_in)]] | mat("rubber", color=_rubber, roughness=0.6) | smooth(30)
+_bell = revolve([(0.16, 0.0), (0.24, 0.0), (0.33, -0.30), (0.37, -0.62), (0.33, -0.62), (0.29, -0.30)], segs=40)
+bells = [_bell | rot(-90, 0, 0) | move(2.95 * s, -4.62, 1.75) for s in [-1, 1]] | mat("burnt", color=(0.20, 0.16, 0.13), metallic=1, roughness=0.42) | smooth(40)
+rings = [torus(0.365, 0.018, segs=40) | rot(90, 0, 0) | move(2.95 * s, -5.0 - 0.10 * i, 1.75) for s in [-1, 1] for i in range(3)] | mat("steel", color=(0.42, 0.40, 0.38), metallic=1, roughness=0.35) | smooth(50)
+intakes = [cyl(0.03, 0.56, segs=12, axis=x if a == 0 else z, at=(2.95 * s, -1.66, 1.75)) for s in [-1, 1] for a in range(2)] + [sphere(0.10, at=(2.95 * s, -1.66, 1.75)) for s in [-1, 1]] | mat("dark", color=(0.05, 0.05, 0.055), metallic=0.6, roughness=0.45) | smooth(50)
+_down = revolve([(0.10, 0.10), (0.15, 0.10), (0.15, 0.0), (0.21, -0.17), (0.18, -0.17), (0.10, 0.0)], segs=28)
+lifters = [_down | move(1.05 * s, y, 0.56) for s in [-1, 1] for y in [-2.1, 1.9]] | mat("burnt", color=(0.20, 0.16, 0.13), metallic=1, roughness=0.42) | smooth(40)
+_jet = [box(0.20, 0.26, 0.16) | bevel("sharp", 0.03, segs=2)] + [cone(0.045, 0.03, 0.06, segs=14) | move(0, y, 0.10) for y in [-0.06, 0.06]]
+jets = [_jet[i] | rot(0, 90 * s, 0) | move(2.05 * s, 2.0 - 4.9 * e, 1.52) for i in range(3) for s in [-1, 1] for e in range(2)] | mat("dark", color=(0.05, 0.05, 0.055), metallic=0.6, roughness=0.45) | smooth(40)
+spine = [box(0.34, 2.6, 0.10, at=(0, -1.3, 3.62)) | bevel("sharp", 0.03, segs=2), cyl(0.16, 0.14, segs=28, at=(0, -0.6, 3.68)), cyl(0.008, 0.9, segs=8, at=(0.10, -2.2, 4.05)), cyl(0.008, 0.6, segs=8, at=(-0.10, -2.3, 3.95))] | mat("dark", color=(0.06, 0.06, 0.065), metallic=0.3, roughness=0.55) | smooth(40)
+hinge = [cyl(0.045, 1.5, segs=16, axis=y, at=(-2.02, -0.70, 1.02))] + [box(0.14, 0.10, 0.12, at=(-2.02, y, 1.02)) for y in [-1.4, -0.7, 0.0]] | mat("steel", color=(0.42, 0.40, 0.38), metallic=1, roughness=0.4) | smooth(40)
+lamp_rims = [cyl(0.13, 0.10, segs=28, axis=y, at=(0.62 * s, 4.83, 1.04)) for s in [-1, 1]] | mat("dark", color=(0.05, 0.05, 0.055), metallic=0.6, roughness=0.45) | smooth(40)

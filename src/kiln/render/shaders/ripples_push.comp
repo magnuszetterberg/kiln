@@ -1,0 +1,51 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+// Each drop of a fluid that went through the surface of a lake pushes it down. See ripples.h.
+#include "fluid_particle.glsl"
+layout(local_size_x = 64) in;
+
+layout(push_constant) uniform Job {
+    mat4 to_water;  // from cells of the fluid
+    vec2 low;       // corner of the map, in meters from the middle of the water
+    float texel;
+    float passed;   // seconds
+    float cell;     // of the fluid, in meters
+    uint layer;
+} job;
+layout(set = 0, binding = 0, std430) readonly buffer Particles { Particle particles[]; };
+layout(set = 0, binding = 1, std430) readonly buffer Counts { uint alive; } counts;
+layout(set = 0, binding = 384, std430) buffer Pushes { int pushes[]; };
+
+const int kSize = 256;
+const float kUsualCount = 4.0;  // particles in a cell of calm water
+// The push of a drop is shared by the water down to here, in meters. Less gives higher rings.
+const float kDeep = 0.12;
+// Water falls in lumps of about so many drops. One of them pushes for all, because many small pushes
+// next to each other would only add up to one wide swell, without rings.
+const uint kLump = 16;
+
+void main() {
+    const uint index = gl_GlobalInvocationID.x;
+    if (index >= counts.alive) return;
+    const Particle p = particles[index];
+    const vec3 place = (job.to_water * vec4(p.place[0], p.place[1], p.place[2], 1.0)).xyz;
+    // The water only turns around Y, so this is the same there.
+    const vec3 speed = unpack_moves(p.moves).speed;
+    if (place.y > 0.0 || place.y - speed.y * job.passed <= 0.0) return;
+    const ivec2 texel = ivec2(floor((place.xz - job.low) / job.texel));
+    if (any(lessThan(texel, ivec2(1))) || any(greaterThanEqual(texel, ivec2(kSize - 1)))) return;
+    const uint number = p.state >> 24;
+    if (number % kLump != 0) return;
+    // Some push more than the average and others less, which lets the water come up.
+    const float lump = float(kLump) * (2.4 * float(number / kLump) / float(255 / kLump) - 1.0);
+    const float volume = job.cell * job.cell * job.cell / kUsualCount;
+    const float push = lump * length(speed) * volume / (job.texel * job.texel * kDeep);
+    for (int y = -1; y <= 1; ++y) {
+        for (int x = -1; x <= 1; ++x) {
+            const float share = (x == 0 ? 0.5 : 0.25) * (y == 0 ? 0.5 : 0.25);
+            const ivec2 at = texel + ivec2(x, y);
+            atomicAdd(pushes[(job.layer * kSize + at.y) * kSize + at.x],
+                      int(clamp(push * share, -10.0, 10.0) * 65536.0));
+        }
+    }
+}

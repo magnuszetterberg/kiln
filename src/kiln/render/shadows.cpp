@@ -37,6 +37,17 @@ DepthRange depth_range(const glm::mat4& rotation, const Bounds& casters) {
             (std::ceil(-farthest / step) + 0.1f) * step};
 }
 
+// The casters that can matter for what is in a box. Without a limit, depth would be too coarse in a
+// world with more than one planet: with a base on the moon, a roof on Earth had the same depth as
+// the floor below it, and the sun shone into the house.
+Bounds casters_near(const Bounds& casters, const Bounds& box) {
+    // The sun is so wide that small things have no shadow this far away. Mountains do.
+    constexpr float kMountains = 10'000.0f;
+    const glm::vec3 far(std::max(256.0f * glm::length(box.high - box.low), kMountains));
+    const Bounds near{glm::max(casters.low, box.low - far), glm::min(casters.high, box.high + far)};
+    return glm::all(glm::lessThanEqual(near.low, near.high)) ? near : box;
+}
+
 // One view of a directional light that covers a box.
 void add_box(const RenderScene::LightSource& source, const Bounds& box, const Bounds& casters,
              float resolution, std::vector<ShadowView>& views) {
@@ -66,8 +77,6 @@ void add_cascades(const RenderScene& scene, const RenderScene::LightSource& sour
     const glm::mat4 rotation =
         glm::lookAtRH(glm::vec3(0.0f), source.direction, any_up(source.direction));
 
-    const auto [near_plane, far_plane] = depth_range(rotation, casters);
-
     const Camera& camera = scene.camera;
     const float start = camera.near_plane;
     const float end =
@@ -96,7 +105,10 @@ void add_cascades(const RenderScene& scene, const RenderScene::LightSource& sour
         const float reach = radius / (1.0f - 1.0f / kSteps);
         const float texel = 2.0f * reach / resolution;
         const float step = 2.0f * reach / kSteps;
-        const glm::vec3 center(rotation * glm::vec4(eye + forward * middle, 1.0f));
+        const glm::vec3 place = eye + forward * middle;
+        const glm::vec3 center(rotation * glm::vec4(place, 1.0f));
+        const auto [near_plane, far_plane] =
+            depth_range(rotation, casters_near(casters, {place - reach, place + reach}));
         const float x = std::round(center.x / step) * step;
         const float y = std::round(center.y / step) * step;
         // Near and far are swapped: depth is 1 at the light, as in the main camera.
@@ -268,13 +280,7 @@ ShadowPlan plan_shadows(const RenderScene& scene, float aspect, const Bounds& ca
         if (light.type == LightType::kDirectional) {
             add_cascades(scene, source, aspect, casters, texels, plan.views);
             for (const Bounds& box : maps.boxes) {
-                // The sun is so wide that nothing has a shadow from farther away than this. Without
-                // a limit, depth would be too coarse in a world with more than one planet.
-                const glm::vec3 far(256.0f * glm::length(box.high - box.low));
-                const Bounds near{glm::max(casters.low, box.low - far),
-                                  glm::min(casters.high, box.high + far)};
-                const bool any = glm::all(glm::lessThanEqual(near.low, near.high));
-                add_box(source, box, any ? near : box, texels, plan.views);
+                add_box(source, box, casters_near(casters, box), texels, plan.views);
             }
         } else {
             if (is_out_of_this_world(source, eye)) continue;

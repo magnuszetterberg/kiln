@@ -1,0 +1,5 @@
+# A hand with three long fingers and a thumb on the +X side. It starts at 0 and goes along +Y, the palm is toward -Z
+units("m")
+palm = sphere(1, segs=28, rings=16) | scale(0.040, 0.056, 0.022) | translate((0, 0.045, 0)) | mat("skin", color=(0.36, 0.46, 0.38), roughness=0.40) | smooth(80)
+fingers = [sweep(circle2d(0.0125, segs=12), [(0.024 * i, 0.08, 0), (0.031 * i, 0.15, 0.002), (0.032 * i, 0.205, -0.014)], scale_end=0.62, cap="round") for i in [-1, 0, 1]] | mat("skin", color=(0.36, 0.46, 0.38), roughness=0.40) | smooth(80)
+thumb = sweep(circle2d(0.0125, segs=12), [(0.030, 0.035, 0), (0.066, 0.075, -0.004), (0.072, 0.115, -0.012)], scale_end=0.65, cap="round") | mat("skin", color=(0.36, 0.46, 0.38), roughness=0.40) | smooth(80)

@@ -1,0 +1,1 @@
+{"base_color": [1, 1, 1], "roughness": 0.6, "shader": "shaders/lake_plant.glsl", "parameters": {"kind": 0, "sway": 0.055}, "double_sided": true, "finish": "leaf", "finish_strength": 0.6}

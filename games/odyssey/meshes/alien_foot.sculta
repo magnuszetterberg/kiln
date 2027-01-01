@@ -1,0 +1,4 @@
+# A foot. The ankle is at 0, and the sole at Z -0.07
+units("m")
+foot = sphere(1, segs=36, rings=20) | scale(0.062, 0.135, 0.042) | translate((0, 0.062, -0.030)) | mat("skin", color=(0.36, 0.46, 0.38), roughness=0.40) | smooth(80)
+ankle = sphere(0.040, segs=24, rings=14) | mat("skin", color=(0.36, 0.46, 0.38), roughness=0.40) | smooth(80)

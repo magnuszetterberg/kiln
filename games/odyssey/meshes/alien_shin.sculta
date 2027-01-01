@@ -1,0 +1,4 @@
+# The lower half of a leg. It starts at 0 and goes along +Y for 0.50 m. +Z is the side toward which the body looks
+units("m")
+part = sweep(circle2d(0.049, segs=24), [(0, 0, 0), (0, 0.225, -0.014), (0, 0.50, 0)], scale_end=0.70, cap="round") | mat("skin", color=(0.36, 0.46, 0.38), roughness=0.40) | smooth(80)
+

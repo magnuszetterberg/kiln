@@ -1,0 +1,19 @@
+# The kitchen sink, with its tap
+# Written by tools/make_meshes.py. Change that program, not this file.
+units("m")
+_bowl = (box(0.736,0.458,0.23)|bevel(all,0.014,segs=2)) | cut(loft([(-0.085,rect2d(0.596,0.318,r=0.05,segs=6)),(-0.06,rect2d(0.646,0.368,r=0.05,segs=6)),(0.2,rect2d(0.666,0.388,r=0.05,segs=6))])) | cut(cyl(0.022,0.2,segs=20),at=(0,0,-0.09))
+_bowl = _bowl | move(7.25,8.024,0.787)
+_m0 = _bowl | mat("porcelain",color=(0.88,0.87,0.84),roughness=0.8)
+_m1 = [
+    box(0.736,0.129,0.038,at=(7.25,8.3185,0.879))
+] | mat("porcelain",color=(0.88,0.87,0.84),roughness=0.8)
+_m2 = [
+    tube([(7.25,8.308,0.8985),(7.25,8.308,1.03),(7.25,8.283,1.07),(7.25,8.213,1.08),(7.25,8.133,1.065),(7.25,8.113,1.03)],r=0.011),
+    cyl(0.014,0.05,segs=14)|move(7.15,8.308,0.924),
+    box(0.062,0.012,0.010)|rot(0,0,20)|move(7.15,8.308,0.9547),
+    box(0.012,0.062,0.010)|rot(0,0,20)|move(7.15,8.308,0.9655),
+    cyl(0.014,0.05,segs=14)|move(7.35,8.308,0.924),
+    box(0.062,0.012,0.010)|rot(0,0,65)|move(7.35,8.308,0.9547),
+    box(0.012,0.062,0.010)|rot(0,0,65)|move(7.35,8.308,0.9655)
+] | mat("chrome",color=(0.6,0.6,0.6),roughness=0.8)
+sink = union([_m0, _m1, _m2]) | smooth(40) | unwrap(margin=0.002)

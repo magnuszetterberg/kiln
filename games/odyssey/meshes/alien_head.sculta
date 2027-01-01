@@ -1,0 +1,5 @@
+# The head, which turns on the neck at 0
+units("m")
+skull = sphere(1, segs=56, rings=36) | scale(0.150, 0.185, 0.155) | translate((0, -0.030, 0.215)) | scale(1.28) | mat("skin", color=(0.36, 0.46, 0.38), roughness=0.40) | smooth(80)
+face = loft([(0.0, ellipse(0.032, 0.040, segs=40)), (0.07, ellipse(0.062, 0.070, segs=40)), (0.16, ellipse(0.115, 0.110, segs=40)), (0.24, ellipse(0.130, 0.120, segs=40))]) | translate((0, 0.030, 0)) | scale(1.28) | mat("skin", color=(0.36, 0.46, 0.38), roughness=0.40) | smooth(80)
+eyes = [sphere(1, segs=36, rings=20) | scale(0.074, 0.036, 0.046) | rot(0, -34 * s, -38 * s) | translate((0.084 * s, 0.108, 0.180)) for s in [-1, 1]] | scale(1.28) | mat("eye", color=(0.004, 0.004, 0.006), roughness=0.05) | smooth(70)

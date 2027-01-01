@@ -14,6 +14,7 @@ struct Water {
     vec4 sun;             // toward the brightest of them
     vec4 breaking;        // how many times the usual amount waves push together to break, 1 divided by
                           // that amount, and the share of the sea where they do
+    vec4 ripples;         // corner of their map on the water, and 1 divided by its width, or 0
     vec4 variance[kVarianceLevels];  // of the slopes of waves that a level of the images has lost,
                                      // for each size
 };

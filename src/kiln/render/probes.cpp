@@ -250,9 +250,8 @@ void ProbeField::make_textures(nvrhi::ICommandList* commands) {
 }
 
 bool ProbeField::update(nvrhi::ICommandList* commands,
-                        const std::vector<RenderScene::ProbeVolume>& volumes, std::string shapes,
-                        Things things, std::shared_ptr<const Things> copies, std::string light,
-                        bool hurry) {
+                        const std::vector<RenderScene::ProbeVolume>& volumes, Things things,
+                        std::shared_ptr<const Things> copies, std::string light, bool hurry) {
     std::vector<std::pair<Grid, size_t>> sorted;
     for (size_t i = 0; i < std::min(volumes.size(), kMaxGrids); ++i) {
         sorted.emplace_back(make_grid(volumes[i]), i);
@@ -296,7 +295,7 @@ bool ProbeField::update(nvrhi::ICommandList* commands,
     // Something that is not in a hurry must not change what others get.
     const bool other_copies = copies != copies_ && *copies != *copies_;
     const bool changed = moved || other_copies || things != things_;
-    if (replaced || shapes != shapes_ || (hurry && (missed_changes_ || changed))) {
+    if (replaced || (hurry && (missed_changes_ || changed))) {
         mark_all_stale();
     } else if (changed) {
         missed_changes_ = true;
@@ -310,7 +309,6 @@ bool ProbeField::update(nvrhi::ICommandList* commands,
         updates_began_ = frame_;
         calm_ = 0;
     }
-    shapes_ = std::move(shapes);
     light_ = std::move(light);
     read_moves();
     read_change();
@@ -336,7 +334,7 @@ ProbeField::Things ProbeField::near(const Things& all, const Bounds& around, glm
         const glm::vec3 center = thing.sphere.center + move;
         const float away = glm::distance(center, glm::clamp(center, around.low, around.high));
         // Most things are too far away for all probes.
-        if (away * kSmallestMover > thing.sphere.radius) continue;
+        if (away * kSmallest > thing.sphere.radius) continue;
         found.push_back(thing);
         found.back().sphere.center = center;
         found.back().world[3] += glm::vec4(move, 0.0f);
@@ -378,7 +376,7 @@ void ProbeField::find_changes(const Things& old, const Things& things,
         changes.clear();
         // How far something has moved, seen from the grid.
         const auto amount_of = [&](const Thing& before, const Thing& now) {
-            if (before.mesh != now.mesh || before.material != now.material) return kEverything;
+            if (before.mesh != now.mesh || before.look != now.look) return kEverything;
             float turned = 0.0f;
             for (int axis = 0; axis < 3; ++axis) {
                 const glm::vec3 side(now.world[axis]);
@@ -454,7 +452,9 @@ void ProbeField::find_changes(const Things& old, const Things& things,
         }
         for (const auto& [before, now, amount] : changes) {
             const float radius = std::max(before.radius, now.radius);
-            const float reach = radius / kSmallestMover;
+            // What is there, or looks different, can be small and bright, such as a lamp that is
+            // switched on. So it matters to all that have it in their pictures.
+            const float reach = radius / (amount == kEverything ? kSmallest : kSmallestMover);
             const glm::vec3 last = glm::vec3(grid.counts - 1u);
             const glm::vec3 low =
                 (glm::min(before.center, now.center) - reach - grid.origin) / grid.spacing;

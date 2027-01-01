@@ -1,0 +1,4 @@
+# The keys that glow
+# The ship of this film, which nobody has built. Its nose points toward +Y, its legs stand on Z 0, and the door is on the left
+units("m")
+lit = [box(0.042, 0.030, 0.026, at=(1.33 * s + 0.062 * (i - 2.5), 0.052 * (j - 2.5), 0.02)) | rot(34.4, 0, 0) | move(0, 2.785, 1.592) for s in [-1, 1] for i in range(6) for j in range(6) if (i * 5 + j * 3) % 7 == 0] + [box(0.016, 0.016, 0.010, at=(0.075 * (i - 7) + 0.037, 1.855 + 0.085 * j, 3.283)) for i in range(14) for j in range(4) if (i * 7 + j * 5) % 11 < 3] | mat("lit", color=(0.8, 0.5, 0.2), roughness=0.5)

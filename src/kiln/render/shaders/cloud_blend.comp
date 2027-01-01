@@ -19,6 +19,7 @@ layout(set = 0, binding = 384, rgba16f) writeonly uniform image2D result;
 layout(set = 0, binding = 385, r16f) writeonly uniform image2D result_frames;
 
 const float kMostFrames = 16.0;
+const float kFewFrames = 8.0;  // fewer show the steps
 
 // In texels, of the picture before.
 vec3 place_before(vec4 position) {
@@ -50,6 +51,8 @@ void main() {
     if (frame.jitter.w > 0.0) {
         vec4 least = clouds;
         vec4 most = clouds;
+        vec4 sum = vec4(0.0);
+        float found = 0.0;
         // In kilometers. Beside a cloud, that of the nearest one.
         float away = 0.0;
         int closest = 100;
@@ -60,6 +63,10 @@ void main() {
                 if (other.a > 1.0) continue;
                 least = min(least, other);
                 most = max(most, other);
+                if (abs(x) < 2 && abs(y) < 2) {
+                    sum += other;
+                    found += 1.0;
+                }
                 const float distance_there = texelFetch(cloud_distance, near, 0).r;
                 if (distance_there > 0.0 && x * x + y * y < closest) {
                     closest = x * x + y * y;
@@ -81,11 +88,17 @@ void main() {
             const float most_frames = max(kMostFrames / (1.0 + 400.0 * past * past), 1.0);
             const vec4 known = textureGather(sampler2D(history_frames, smooth_sampler), uv, 0);
             const float old_frames = min(min(known.x, known.y), min(known.z, known.w));
-            if (old_frames > 0.0) {
-                frames = min(old_frames + 1.0, most_frames);
-                const vec4 old = clamp(sharp_texture(history, smooth_sampler, uv), least, most);
-                clouds = mix(old, clouds, 1.0 / frames);
-            }
+            if (old_frames > 0.0) frames = min(old_frames + 1.0, most_frames);
+        }
+        // Where there are few frames, the steps would show as stripes. They start in other places
+        // for the pixels around, and the noise is such that any 3 by 3 of them have all kinds.
+        // Clouds that are close have short steps, which do not show.
+        const float missing = clamp((kFewFrames - frames) / (kFewFrames - 1.0), 0.0, 1.0) *
+                              smoothstep(3.0, 6.0, away);
+        clouds = mix(clouds, sum / found, missing);
+        if (frames > 1.0) {
+            const vec4 old = clamp(sharp_texture(history, smooth_sampler, uv), least, most);
+            clouds = mix(old, clouds, 1.0 / frames);
         }
     }
     imageStore(result, texel, clouds);

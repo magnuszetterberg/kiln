@@ -1,0 +1,18 @@
+# What is painted on the outside
+# The ship of this film, which nobody has built. Its nose points toward +Y, its legs stand on Z 0, and the door is on the left
+units("m")
+def sec(w, b, t, c) = [(-w * 0.62, b), (w * 0.62, b), (w * 0.90, b + (t - b) * 0.10), (w, b + (t - b) * 0.30), (w, b + (t - b) * c), (w * 0.95, b + (t - b) * (c + 0.07)), (w * 0.72, t), (-w * 0.72, t), (-w * 0.95, b + (t - b) * (c + 0.07)), (-w, b + (t - b) * c), (-w, b + (t - b) * 0.30), (-w * 0.90, b + (t - b) * 0.10)]
+def room(w, b, t, s) = [(-w, b), (w, b), (w, t - s), (w - s, t), (-w + s, t), (-w, t - s)]
+_pane = box(2.72, 1.2, 1.84) | bevel(between(top, sides), 0.10) | rot(33.6, 0, 0) | move(0, 2.92, 2.525)
+_side = extrude2d([(2.86, 1.92), (2.36, 2.90), (2.30, 2.96), (1.05, 2.96), (0.92, 2.86), (0.80, 2.02), (0.90, 1.92)], -2.6, 2.6, plane="yz")
+_sky = box(1.30, 0.80, 1.2, at=(0, 1.35, 3.4)) | bevel(vertical, 0.10, segs=3)
+_door = box(1.0, 1.40, 1.95, at=(-2.0, -0.70, 2.075)) | bevel(between(sides, sides), 0.10)
+_outside = loft([(-5.15, sec(0.55, 0.92, 1.14, 0.6)), (-4.75, sec(1.10, 0.72, 1.31, 0.6)), (-3.95, sec(1.62, 0.60, 1.54, 0.6)), (-3.47, sec(1.88, 0.56, 1.70, 0.65)), (-2.20, sec(2.08, 0.55, 3.60, 0.80)), (2.70, sec(2.08, 0.55, 3.60, 0.80)), (4.10, sec(1.80, 0.75, 3.42, 0.78)), (5.00, sec(1.45, 1.05, 3.05, 0.75))]) | rot(90, 0, 0)
+_hollow = loft([(-3.36, room(1.76, 1.02, 1.64, 0.05)), (-2.12, room(1.93, 1.02, 3.43, 0.38)), (2.60, room(1.93, 1.02, 3.43, 0.38))]) | rot(90, 0, 0)
+hull = cut(_outside, [_hollow, _pane, _side, _sky, _door]) | mat("hull", color=(0.62, 0.62, 0.60), roughness=0.5) | smooth(24)
+_pod = loft([(1.55, sec(0.30, 1.52, 1.98, 0.6)), (1.80, sec(0.46, 1.34, 2.16, 0.65)), (2.30, sec(0.56, 1.22, 2.30, 0.66)), (4.30, sec(0.56, 1.22, 2.30, 0.66)), (5.00, sec(0.46, 1.32, 2.18, 0.64))]) | rot(90, 0, 0)
+pods = [cut(_pod, [cyl(0.36, 1.0, axis=y, at=(0, -5.1, 1.75)), cyl(0.27, 0.5, axis=y, at=(0, -1.6, 1.75))]) | move(2.95 * s, 0, 0) for s in [-1, 1]] | mat("hull", color=(0.62, 0.62, 0.60), roughness=0.5) | smooth(24)
+_arm = extrude2d([(-2.45, 1.56), (-4.45, 1.60), (-4.45, 1.92), (-3.9, 2.0), (-2.7, 1.94)], 1.70, 2.60, plane="yz")
+arms = [_arm, _arm | mirror(x)] | mat("hull", color=(0.62, 0.62, 0.60), roughness=0.5) | smooth(24)
+_fin = loft([(0, [(-0.05, -2.9), (0.05, -2.9), (0.05, -4.75), (-0.05, -4.75)]), (1.25, [(-0.025, -4.2), (0.025, -4.2), (0.025, -5.15), (-0.025, -5.15)])])
+fins = [_fin | rot(0, 24 * s, 0) | move(1.35 * s, 0, 3.30) for s in [-1, 1]] + [_fin | rot(0, 82 * s, 0) | move(3.42 * s, 0, 1.78) for s in [-1, 1]] | mat("hull", color=(0.62, 0.62, 0.60), roughness=0.5) | smooth(24)

@@ -1,0 +1,12 @@
+{
+  "base_color": [
+    0.5,
+    0.42,
+    0.32
+  ],
+  "roughness": 0.4,
+  "base_color_texture": "textures/mossy_rock_color.jpg",
+  "normal_texture": "textures/mossy_rock_normal.jpg",
+  "tiling": 1,
+  "metallic_roughness_texture": "textures/mossy_rock_rough.jpg"
+}

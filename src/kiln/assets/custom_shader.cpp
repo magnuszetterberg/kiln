@@ -5,7 +5,9 @@
 #include <glslang/Public/ShaderLang.h>
 
 #include <algorithm>
+#include <map>
 #include <regex>
+#include <set>
 #include <sstream>
 #include <string_view>
 #include <utility>
@@ -78,6 +80,92 @@ StageInfo stage_info(CustomShader::Stage stage) {
 bool has_function(const std::string& source, const std::string& type, const std::string& name) {
     return std::regex_search(source,
                              std::regex("(^|\\n|\\})\\s*" + type + "\\s+" + name + "\\s*\\("));
+}
+
+std::string without_comments(const std::string& source) {
+    std::string code;
+    for (size_t at = 0; at < source.size();) {
+        if (source.compare(at, 2, "//") == 0) {
+            at = std::min(source.find('\n', at), source.size());
+        } else if (source.compare(at, 2, "/*") == 0) {
+            const size_t end = source.find("*/", at + 2);
+            at = end == std::string::npos ? source.size() : end + 2;
+            code += ' ';
+        } else {
+            code += source[at++];
+        }
+    }
+    return code;
+}
+
+// The body of a function with those of all that it calls, and everything outside of functions.
+// Returns the whole source if it cannot tell them apart.
+std::string code_behind(const std::string& source, const std::string& function) {
+    static const std::regex head(R"(([A-Za-z_]\w*)\s*\([^()]*\)\s*$)");
+    static const std::regex word(R"([A-Za-z_]\w*)");
+    const std::string code = without_comments(source);
+    std::multimap<std::string, std::string> bodies;
+    std::string outside;
+    size_t depth = 0;
+    size_t began = 0;  // what is outside of all braces, or inside of the outermost ones
+    std::string name;
+    for (size_t at = 0; at < code.size(); ++at) {
+        if (code[at] == '{' && depth++ == 0) {
+            const std::string before = code.substr(began, at - began);
+            const size_t last = before.find_last_of(";}");
+            const std::string start = last == std::string::npos ? before : before.substr(last + 1);
+            std::smatch match;
+            const bool is_function = std::regex_search(start, match, head);
+            name = is_function ? match.str(1) : "";
+            const size_t length = is_function ? static_cast<size_t>(match.length(0)) : 0;
+            outside += before.substr(0, before.size() - length);
+            began = at + 1;
+        } else if (code[at] == '}') {
+            if (depth == 0) return code;
+            if (--depth > 0) continue;
+            const std::string body = code.substr(began, at - began);
+            if (name.empty()) {
+                outside += body;
+            } else {
+                bodies.emplace(name, body);
+            }
+            began = at + 1;
+        }
+    }
+    if (depth > 0) return code;
+    outside += code.substr(began);
+
+    std::string all;
+    std::set<std::string> found;
+    std::vector<std::string> next{outside};
+    const auto add = [&](const std::string& called) {
+        if (!found.insert(called).second) return;
+        const auto [first, last] = bodies.equal_range(called);
+        for (auto body = first; body != last; ++body) next.push_back(body->second);
+    };
+    add(function);
+    while (!next.empty()) {
+        const std::string text = std::move(next.back());
+        next.pop_back();
+        for (std::sregex_iterator i(text.begin(), text.end(), word), end; i != end; ++i) {
+            add(i->str());
+        }
+        all += text + "\n";
+    }
+    return all;
+}
+
+CustomShader::Follows follows(const std::string& source, const std::string& function) {
+    static const std::regex time(R"(\.\s*time\b)");
+    static const std::regex view(R"(\.\s*view\b)");
+    // Some shaders use these names from inside of Kiln. Anything else in there can change too.
+    static const std::regex sun(R"(\bframe\s*\.\s*air_sun\b)");
+    static const std::regex camera(R"(\bframe\s*\.\s*camera_position\b)");
+    static const std::regex other(R"(\bframe\b(?!\s*\.\s*(air_sun|camera_position)\b))");
+    const std::string code = code_behind(source, function);
+    const auto has = [&](const std::regex& what) { return std::regex_search(code, what); };
+    if (has(other)) return {true, true, true};
+    return {has(time), has(sun), has(view) || has(camera)};
 }
 
 // Turns a message such as "ERROR: shaders/fire.glsl:12: 'x' : undeclared identifier" into an error.
@@ -161,6 +249,8 @@ Result<std::shared_ptr<const CustomShader>> CustomShader::read(const std::string
     shader->has_surface_ = has_function(shader->source_, "void", "surface");
     shader->has_vertex_ = has_function(shader->source_, "void", "vertex");
     shader->has_picture_ = has_function(shader->source_, "vec3", "picture");
+    if (shader->has_vertex_) shader->vertex_follows_ = follows(shader->source_, "vertex");
+    if (shader->has_surface_) shader->surface_follows_ = follows(shader->source_, "surface");
 
     std::vector<Stage> tried;
     if (shader->has_vertex_) tried.push_back(Stage::kVertex);

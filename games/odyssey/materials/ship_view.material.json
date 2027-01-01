@@ -1,0 +1,1 @@
+{"base_color": [0.01, 0.01, 0.01], "roughness": 0.2, "transparency": "fade", "opacity": 1, "shader": "shaders/ship_screen.glsl", "parameters": {"kind": 5}}

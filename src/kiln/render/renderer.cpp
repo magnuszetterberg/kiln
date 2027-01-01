@@ -613,6 +613,7 @@ struct Renderer::Impl {
     struct NearProbes {
         uint64_t scene_version = 0;
         std::vector<RenderScene::ProbeVolume> volumes;
+        uint64_t looks = 0;  // of the materials of all copies near probes
         struct Field {
             std::vector<CopyStore::Part> parts;
             SurroundingDraws::Copies copies;
@@ -768,6 +769,13 @@ struct Renderer::Impl {
         uint64_t seen = 0;
     };
     std::unordered_map<uint64_t, Caster> casters_before;
+    // What the shaders of games can follow.
+    struct Followed {
+        glm::vec3 place{0.0f};
+        uint64_t moved = 0;  // in which frame
+    };
+    Followed followed_sun;
+    Followed followed_camera;
     bool shadows_wait = false;  // whether some map is not up to date
     Camera camera;
 };
@@ -1628,7 +1636,7 @@ void Renderer::Impl::bind() {
     if (water) {
         water->bind(*probes, around,
                     {light_sets.handle, area_light_table.handle, mirror->result(), behind, albedo,
-                     occlusion, normal});
+                     occlusion, normal, sky_painter.clouds()});
     }
     if (fluid_surface) {
         fluid_surface->bind(*probes, around,
@@ -2619,9 +2627,38 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         }
         return look;
     };
+    // What can move vertices, or holes, although nothing in the scene changes. Only together with
+    // a function for vertices: without one, holes that change never had new shadows.
+    const auto follows_of = [&](uint32_t material) {
+        CustomShader::Follows follows = scene.materials[material].custom->vertex_follows();
+        if (scene.materials[material].transparency != Transparency::kNone) {
+            const CustomShader::Follows& holes =
+                scene.materials[material].custom->surface_follows();
+            follows.time |= holes.time;
+            follows.sun |= holes.sun;
+            follows.camera |= holes.camera;
+        }
+        return follows;
+    };
+    const glm::vec3 sun_now(SkyPainter::constants(scene).sun);
+    const glm::vec3 camera_now(scene.camera_world[3]);
+    if (sun_now != followed_sun.place) followed_sun = {sun_now, frame_number};
+    if (camera_now != followed_camera.place) followed_camera = {camera_now, frame_number};
+    // Whether a shader has moved something within so many frames.
+    const auto stirs = [&](uint32_t material, uint64_t frames) {
+        if (!sways(material)) return false;
+        const CustomShader::Follows follows = follows_of(material);
+        return follows.time || (follows.sun && frame_number - followed_sun.moved < frames) ||
+               (follows.camera && frame_number - followed_camera.moved < frames);
+    };
     // Such as leaves in the wind.
     const auto look_in_wind = [&](uint64_t look, uint32_t material) {
-        return sways(material) ? hash_bytes(look, &scene.time, sizeof(scene.time)) : look;
+        if (!sways(material)) return look;
+        const CustomShader::Follows follows = follows_of(material);
+        if (follows.time) look = hash_bytes(look, &scene.time, sizeof(scene.time));
+        if (follows.sun) look = hash_bytes(look, &sun_now, sizeof(sun_now));
+        if (follows.camera) look = hash_bytes(look, &camera_now, sizeof(camera_now));
+        return look;
     };
     looks.assign(known.size(), 0);
     // Without the wind. The light around probes does not follow it, or they would never rest.
@@ -2662,6 +2699,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         const uint64_t parts[] = {instance.id, instance.mesh, instance.material};
         Caster& caster = casters_before[hash_bytes(0, parts, sizeof(parts))];
         const bool is_new = caster.look == 0;
+        const bool is_same = caster.look == looks[i];
         const glm::mat4 world_then = is_new ? instance.world : caster.world;
         if (!is_new && caster.look != looks[i]) caster.moved = frame_number;
         caster.look = looks[i];
@@ -2669,7 +2707,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         caster.seen = frame_number;
         moves[i] = caster.moved && frame_number - *caster.moved < kLately;
         const Sphere& sphere = known.spheres()[i];
-        motions[i] = motion_by_shader(instance.material);
+        if (!is_same) motions[i] = motion_by_shader(instance.material);
         // Rounding must not look like motion, or a map would wait forever.
         if (world_then != instance.world) {
             const glm::mat4 change = world_then * glm::inverse(instance.world);
@@ -2954,6 +2992,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
             if (look == 0) continue;
             nearby.all = mix_hash(mix_hash(nearby.all, group.look), look);
             nearby.resting = mix_hash(mix_hash(nearby.resting, group.calm_look), look);
+            if (!stirs(group.copies->material, 1)) continue;
             motion_of_copies = std::max(motion_of_copies, motion_by_shader(group.copies->material));
         }
         for (size_t view = static_cast<size_t>(views.first); view < static_cast<size_t>(end);
@@ -3011,7 +3050,8 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                 for (const bool solid : {true, false}) {
                     for (const Group& group : groups) {
                         if (!group.casts_shadows || (group.kind.layer == kSolid) != solid) continue;
-                        const bool is_swaying = group.field && sways(group.copies->material);
+                        const bool is_swaying =
+                            group.field && stirs(group.copies->material, kLately);
                         if (is_swaying != (which == Casters::kSwaying)) continue;
                         if (group.field && which == Casters::kMoving) continue;
                         // Most of a large world is nowhere near.
@@ -3086,8 +3126,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         }
     }
 
-    // What light probes see depends on all of this, and nothing else.
-    std::string shapes;
+    // What light probes see depends on this and on the things below, and nothing else.
     std::string light_state;
     // Animated meshes receive bounced light, but do not affect it. They never stand still, so the
     // probes would never finish.
@@ -3136,10 +3175,31 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
             }
             return nearest;
         };
+        // Each thing knows how it looks. With one description of all materials, a small screen that
+        // changes in every frame kept all probes from ever resting.
+        std::vector<uint32_t> looks_to_probes;
+        looks_to_probes.reserve(lasting_materials.size());
+        for (const GpuMaterial& material : lasting_materials) {
+            uint64_t look = hash_bytes(0, &material, sizeof(material));
+            for (uint32_t i = 0; i < material.layering.y; ++i) {
+                look = hash_bytes(look, &lasting_materials[material.layers[static_cast<int>(i)]],
+                                  sizeof(GpuMaterial));
+            }
+            looks_to_probes.push_back(static_cast<uint32_t>(look));
+        }
+        const auto looks_of_copies = [&] {
+            uint64_t all = 0;
+            for (const Group& group : groups) {
+                if (!group.field || near_probes->fields[*group.field].copies.all.empty()) continue;
+                all = mix_hash(all, looks_to_probes[group.copies->material]);
+            }
+            return all;
+        };
         const bool is_new = !near_probes || near_probes->scene_version != copies.scene_version() ||
-                            near_probes->volumes != probe_volumes;
+                            near_probes->volumes != probe_volumes ||
+                            near_probes->looks != looks_of_copies();
         if (is_new) {
-            near_probes = NearProbes{copies.scene_version(), probe_volumes, {}, nullptr};
+            near_probes = NearProbes{copies.scene_version(), probe_volumes, 0, {}, nullptr};
             near_probes->fields.resize(copies.field_count());
             auto all = std::make_shared<ProbeField::Things>();
             for (const Group& group : groups) {
@@ -3150,11 +3210,12 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                 near.parts = copies.find_all(*group.field, seen_by_probes);
                 fill(near.copies, near.parts, to_probes, seen_by_probes);
                 for (const CopyStore::Shown& copy : near.copies.all) {
-                    all->push_back(
-                        {copies.world(copy), group.mesh, group.copies->material, copy.sphere});
+                    all->push_back({copies.world(copy), group.mesh,
+                                    looks_to_probes[group.copies->material], copy.sphere});
                 }
             }
             near_probes->things = std::move(all);
+            near_probes->looks = looks_of_copies();
         }
         for (NearProbes::Field& near : near_probes->fields) {
             if (copies.hold(commands, near.parts)) {
@@ -3180,11 +3241,11 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
                 const uint32_t mesh = group.ground == nullptr
                                           ? group.mesh
                                           : instance.material.y ^ instance.material.w << 1;
-                things.push_back({instance.world, mesh, instance.material.x, known.spheres()[i]});
+                things.push_back({instance.world, mesh, looks_to_probes[instance.material.x],
+                                  known.spheres()[i]});
             }
             captured.push_back(surface_of(group));
         }
-        append_bytes(shapes, lasting_materials);
         for (const RenderScene::LightSource& source : scene.lights) {
             // In a hurry, the result must not depend on what came before.
             if (!hurry && !matters_to(probe_volumes, source)) continue;
@@ -3206,7 +3267,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         copies_in_maps.clear();
     }
     replaced = probes->update(
-                   commands, probe_volumes, std::move(shapes), std::move(things),
+                   commands, probe_volumes, std::move(things),
                    near_probes ? near_probes->things : std::make_shared<const ProbeField::Things>(),
                    std::move(light_state), hurry) ||
                replaced;
@@ -3770,6 +3831,7 @@ void Renderer::draw(const RenderScene& scene) {
         }
         if (index == kFluid) {
             if (r.fluids) r.fluids->step(r.commands, scene);
+            if (r.fluids && r.shows_water()) r.water->move_ripples(r.commands, scene, *r.fluids);
         } else if (index == kGbuffer) {
             r.draw_meshes();
             if (r.swarms)

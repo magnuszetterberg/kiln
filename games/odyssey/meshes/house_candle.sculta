@@ -1,0 +1,17 @@
+# A candlestick with a candle that burned down
+# Written by tools/make_meshes.py. Change that program, not this file.
+units("m")
+_m0 = [
+    revolve([(0,0.0005),(0.055,0.0005),(0.056,0.006),(0.030,0.014),(0.012,0.024),(0.010,0.05),(0.017,0.062),(0.010,0.076),(0.011,0.112),(0.024,0.120),(0.024,0.124),(0,0.124)],segs=36)
+] | mat("brass",color=(0.55,0.42,0.18),roughness=0.8)
+_m1 = [
+    revolve([(0,0.1245),(0.0135,0.1245),(0.012,0.14),(0.0118,0.168),(0.0085,0.171),(0.004,0.166),(0,0.166)],segs=24),
+    sphere(0.0042,segs=10)|scale(1,1,3.2)|move(0.0136,0.0058,0.142),
+    sphere(0.0042,segs=10)|scale(1,1,2.2)|move(-0.0087,0.012,0.15),
+    sphere(0.0042,segs=10)|scale(1,1,3.6)|move(-0.0097,-0.0112,0.1405),
+    sphere(0.0042,segs=10)|scale(1,1,1.8)|move(0.0069,-0.0131,0.156)
+] | mat("wax",color=(0.78,0.72,0.56),roughness=0.8)
+_m2 = [
+    cyl(0.0010,0.012,segs=6)|rot(0,14,0)|move(0,0,0.1725)
+] | mat("wire",color=(0.05,0.05,0.05),roughness=0.8)
+candle = union([_m0, _m1, _m2]) | smooth(60) | unwrap(margin=0.002)

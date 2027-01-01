@@ -1,0 +1,9 @@
+# The legs, which go up after the start
+# The ship of this film, which nobody has built. Its nose points toward +Y, its legs stand on Z 0, and the door is on the left
+units("m")
+_steel = (0.50, 0.50, 0.50)
+_feet = [(0.0, 2.95), (-1.5, -2.95), (1.5, -2.95)]
+pads = [revolve([(0.0, 0.0), (0.27, 0.0), (0.31, 0.04), (0.30, 0.07), (0.10, 0.13), (0.0, 0.13)], segs=32) | move(x, y, 0) for (x, y) in _feet] | mat("dark", color=(0.05, 0.05, 0.055), metallic=0.5, roughness=0.55) | smooth(35)
+shafts = [cyl(0.045, 0.62, segs=20, at=(x, y, 0.42)) for (x, y) in _feet] | mat("chrome", color=(0.6, 0.6, 0.6), metallic=1, roughness=0.22) | smooth(50)
+sleeves = [cyl(0.085, 0.50, segs=24, at=(x, y, 0.72)) for (x, y) in _feet] | mat("steel", color=_steel, metallic=0.9, roughness=0.45) | smooth(50)
+braces = [tube([(x + 0.02, y, 0.50), (x + 0.02, y - 0.62, 0.80)], r=0.03) for (x, y) in _feet] + [tube([(x - 0.12, y, 0.30), (x - 0.15, y - 0.06, 0.52), (x - 0.12, y, 0.72)], r=0.012) for (x, y) in _feet] | mat("steel", color=_steel, metallic=0.9, roughness=0.45) | smooth(50)

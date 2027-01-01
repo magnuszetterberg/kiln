@@ -1,0 +1,30 @@
+# The hangar: frames, a crane, a walkway on the right, pipes, and the frame of the doorway. X is right, Y goes to the back
+units("m")
+_steel = (0.34, 0.36, 0.38)
+_orange = (0.62, 0.27, 0.03)
+_frame = extrude2d([(-12.0, 0), (-12.0, 9.0), (12.0, 9.0), (12.0, 0), (11.35, 0), (11.55, 6.9), (10.0, 8.45), (-10.0, 8.45), (-11.55, 6.9), (-11.35, 0)], -0.16, 0.16, plane="xz")
+_flange = extrude2d([(-11.35, 0), (-11.55, 6.9), (-10.0, 8.45), (10.0, 8.45), (11.55, 6.9), (11.35, 0), (11.29, 0), (11.48, 6.87), (9.97, 8.38), (-9.97, 8.38), (-11.48, 6.87), (-11.29, 0)], -0.27, 0.27, plane="xz")
+_rows = [-15, -11, -7, -3, 3, 7, 11, 15]
+frames = [_frame | move(0, y, 0) for y in _rows] | mat("steel", color=_steel, metallic=0.7, roughness=0.5) | smooth(25)
+flanges = [_flange | move(0, y, 0) for y in _rows] | mat("steel", color=_steel, metallic=0.7, roughness=0.5) | smooth(25)
+feet = [box(0.9, 0.7, 0.45, at=(11.6 * s, y, 0.225)) | bevel("sharp", 0.05, segs=2) for s in [-1, 1] for y in _rows] | mat("orange", color=_orange, roughness=0.55) | smooth(40)
+purlins = [box(0.10, 32, 0.16, at=(x, 0, 8.72)) for x in [-7.5, -2.5, 2.5, 7.5]] | mat("steel", color=_steel, metallic=0.7, roughness=0.5)
+# A crane that runs on two rails
+rails = [box(0.22, 31.4, 0.30, at=(10.9 * s, 0, 7.05)) for s in [-1, 1]] + [box(0.08, 31.4, 0.06, at=(10.9 * s, 0, 7.23)) for s in [-1, 1]] | mat("steel", color=_steel, metallic=0.7, roughness=0.5)
+crane = [box(21.6, 0.30, 0.10, at=(0, 9.2 + 1.0 * k, 7.72)) for k in range(2)] + [box(21.6, 0.30, 0.10, at=(0, 9.2 + 1.0 * k, 7.22)) for k in range(2)] + [box(21.6, 0.06, 0.45, at=(0, 9.2 + 1.0 * k, 7.47)) for k in range(2)] + [box(0.5, 1.7, 0.5, at=(10.75 * s, 9.7, 7.5)) | bevel("sharp", 0.04, segs=2) for s in [-1, 1]] + [box(1.3, 1.25, 0.55, at=(4.2, 9.7, 7.95)) | bevel("sharp", 0.06, segs=2)] | mat("orange", color=_orange, roughness=0.5) | smooth(40)
+hook = [cyl(0.018, 2.0, segs=10, at=(4.2 + 0.09 * s, 9.7, 6.5)) for s in [-1, 1]] + [box(0.34, 0.20, 0.36, at=(4.2, 9.7, 5.4)) | bevel("sharp", 0.05, segs=2), tube([(4.2, 9.7, 5.24), (4.2, 9.7, 5.05), (4.32, 9.7, 4.96), (4.35, 9.7, 4.82), (4.22, 9.7, 4.70), (4.08, 9.7, 4.78)], r=0.035)] | mat("dark", color=(0.06, 0.06, 0.065), metallic=0.6, roughness=0.5) | smooth(50)
+# The walkway at the right wall, with a stair at its end
+_deck = [box(1.5, 26.96, 0.06, at=(10.55, 0.5, 3.75))]
+deck = _deck | mat("grate", color=(0.11, 0.115, 0.12), metallic=0.6, roughness=0.6)
+deck_edges = [box(0.07, 27, 0.20, at=(x, 0.5, 3.70)) for x in [9.80, 11.28]] + [box(1.45, 0.08, 0.14, at=(10.55, y, 3.66)) for y in _rows if y < 14 and y > -14] | mat("steel", color=_steel, metallic=0.7, roughness=0.5)
+_posts = [-12.9 + 1.5 * i for i in range(18)]
+railing = [cyl(0.024, 1.05, segs=12, at=(9.82, y, 4.32)) for y in _posts] + [cyl(0.026, 27, segs=14, axis=y, at=(9.82, 0.5, z)) for z in [4.84, 4.32]] | mat("orange", color=_orange, roughness=0.5) | smooth(50)
+ladder = [cyl(0.028, 4.9, segs=12, at=(x, 14.15, 2.45)) for x in [10.3, 10.8]] + [cyl(0.016, 0.5, segs=10, axis=x, at=(10.55, 14.15, 0.35 + 0.30 * i)) for i in range(15)] | mat("steel", color=_steel, metallic=0.7, roughness=0.5) | smooth(50)
+# Pipes and trays along the left wall, above the doorway
+pipes = [cyl(r, 31, segs=18, axis=y, at=(-11.72, 0, z)) for (r, z) in [(0.10, 4.5), (0.07, 4.25), (0.07, 4.06), (0.13, 5.0)]] + [cyl(r + 0.03, 0.10, segs=18, axis=y, at=(-11.72, b, z)) for (r, z) in [(0.10, 4.5), (0.13, 5.0)] for b in [-13, -9, -5, 5, 9, 13]] | mat("pipe", color=(0.42, 0.42, 0.40), metallic=0.4, roughness=0.45) | smooth(50)
+trays = [box(0.45, 31, 0.05, at=(-11.6, 0, 5.45)), box(0.02, 31, 0.10, at=(-11.38, 0, 5.49))] | mat("steel", color=_steel, metallic=0.7, roughness=0.5)
+cables = [cyl(0.03, 31, segs=10, axis=y, at=(-11.76 + 0.075 * i, 0, 5.505)) for i in range(5)] | mat("dark", color=(0.03, 0.03, 0.032), roughness=0.6) | smooth(50)
+# The doorway to the passage. Its opening is a little smaller than that in the walls. In the same place, the two would flicker
+_ring = extrude2d([(-2.45, 0), (-2.45, 2.9), (-1.95, 3.45), (1.95, 3.45), (2.45, 2.9), (2.45, 0), (1.97, 0), (1.97, 2.61), (1.61, 2.97), (-1.61, 2.97), (-1.97, 2.61), (-1.97, 0)], -12.46, -11.72, plane="yz")
+doorway = _ring | bevel("sharp", 0.03, segs=2) | mat("orange", color=_orange, roughness=0.5) | smooth(35)
+doors = [box(0.12, 0.5, 2.95, at=(-12.25, 1.78 * s, 1.5)) | bevel("sharp", 0.02) for s in [-1, 1]] | mat("pipe", color=(0.42, 0.42, 0.40), metallic=0.4, roughness=0.45) | smooth(40)

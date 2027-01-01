@@ -317,6 +317,7 @@ More about meshes:
 * Move colliders over several ticks instead of in one, so that they push water instead of appearing in it
 * To dry everything up, spawn a new entity with the same `fluid`, and destroy the old one. A change of `size`, `detail`, or `count` also starts empty, but `color`, `clarity`, and `foam` can change at any time
 * Only the GPU knows where the water is. So nothing floats in it, scripts cannot ask for it, and `water.height` does not see it. It only moves while pictures are drawn, so tests with `kiln test` cannot check it
+* Where it runs into a `water`, it makes rings that spread over the surface. This needs no setting: let the box of the `fluid` reach below the surface. `games/odyssey` does this where the stream meets the pond
 * Shadows, mirrors, and light probes do not see it. It has no surface tension, so it does not make round drops or stick to things
 * The box of `games/cascade`, 5.6 by 3.7 by 5.2 meters with a detail of 5 cm, takes 0.25 ms for its flow and 0.35 ms to draw at 1920x1080 on an RTX 4070 Laptop, with about a cubic meter of water in it. With six spouts at 150 liters per second, it is 1.3 ms. The time grows with the amount of water, not with the size of the box. Start with a coarse `detail`, and make it finer only if the water looks too rough
 
@@ -468,7 +469,7 @@ Use it with `"shader": "shaders/lava.glsl"` and `"parameters": {"speed": 2}`, in
 
 | | |
 |---|---|
-| `surface` | `base_color` with the opacity in `a`, `metallic`, `roughness`, `emissive`, and `normal`. They start with what the rest of the material says |
+| `surface` | `base_color` with the opacity in `a`, `metallic`, `roughness`, `emissive`, and `normal`. They start with what the rest of the material says. `shine` is 1, and only for the finish `leaf`: how much a leaf mirrors. Make it lower deep inside of a crown, where other leaves are in the way, or dark leaves look grey |
 | `at` | `position`, `normal`, and `view`, the direction to the camera, in the world. `local`: the place in the mesh. `middle`: the position of the entity. `uv`, and `time` in seconds |
 | `random(p)`, `noise(p)`, `clouds(p, layers)` | From 0 to 1, for a `vec2` or `vec3`. `clouds` only takes a `vec3`. Noise is about 1 wide, so multiply the place to make it smaller |
 | `noise(p, slope)`, `random3(p)` | For a `vec3`. The first also sets the `vec3 slope`: how much the noise rises in each direction. The second returns three random numbers at once |
@@ -476,7 +477,7 @@ Use it with `"shader": "shaders/lava.glsl"` and `"parameters": {"speed": 2}`, in
 | `seen(uv)`, `distance_at(uv)` | Only in `picture`: the finished picture, and the meters to what is there. Uv goes from the top left to the bottom right |
 
 * If vertices move, set `reach` in the material to the largest distance in meters. Otherwise, things vanish at the edge of the picture. Correct `normal` too, or the light stays as if nothing had moved
-* Only give a shader a `vertex` function if it moves something. With one, everything that uses it gets new shadows several times in a second, or in every frame if `reach` is missing, even if a parameter keeps it still. If some things move and others do not, use two files
+* A `vertex` function that uses `at.time` makes new shadows several times in a second for everything that has the shader, or in every frame if `reach` is missing, even if a parameter keeps it still. With `at.view`, it does so while the camera moves. In a `cutout` material, the same goes for `surface`. If some things move and others do not, use two files
 * For bumps, use the slope: `surface.normal = normalize(surface.normal - amount * (slope - dot(slope, surface.normal) * surface.normal))`. Comparing the noise of four places takes four times as long. Skip details that are smaller than a pixel, which `length(fwidth(at.position))` meters tells you, and what is hidden by another layer
 * The mesh needs enough vertices to bend. The built-in `plane` and `cube` have too few
 * To make holes, set `transparency` to `cutout` and change `base_color.a`
@@ -564,6 +565,8 @@ Without help, the `environment` lights every surface, also inside closed rooms. 
 `"probes": {"transform": {"position": [0, 1.5, 0]}, "light_probes": {"size": [8, 4, 8], "spacing": 1}}`
 
 * Make the box slightly larger than the room, and `spacing` small enough that a few probes fit between opposite walls. 0.5 to 1 suits rooms, 2 to 4 suits outdoor areas
+* In a building that stands in daylight, all probes of the rooms must be inside of its walls. The day is a thousand times brighter than a room, so one probe in the open air behind a wall makes the corners shine. Give the walls outside a second box, with a larger `spacing`, around the whole building. `games/odyssey/tools/old_house.py` does this
+* Light needs seconds to settle. Look for leaks in a film of the real way through the rooms, not in the first frames
 * Walls keep light out best if they are at least 0.1 meters thick and made of closed meshes, not single planes
 * There are at most 4096 probes. A larger box gets a larger spacing
 * A scene can have 4 boxes. Where they overlap, the one with the smallest `spacing` counts, and they blend at their edges. Put a small, fine box where light changes over short distances, such as between shelves, and a large one around everything. A fine box alone in a larger room shows hard edges where none of its probes has a clear view

@@ -1,0 +1,8 @@
+# Two seats and a bench, with fabric that has been sat on for decades
+# A car for one film: an old station wagon that nobody has built. It drives toward +Y and stands on Z 0
+units("m")
+def seat(x) = [box(0.50, 0.52, 0.15, at=(x, -0.13, 0.52)) | bevel("sharp", 0.045, segs=4), box(0.44, 0.11, 0.55) | bevel("sharp", 0.045, segs=4) | rot(16, 0, 0) | move(x, -0.45, 0.84), box(0.27, 0.07, 0.17) | bevel("sharp", 0.03, segs=4) | rot(12, 0, 0) | move(x, -0.55, 1.21)]
+left = seat(-0.40) | mat("fabric", color=(0.13, 0.095, 0.07), roughness=0.95) | smooth(50)
+right = seat(0.40) | mat("fabric", color=(0.13, 0.095, 0.07), roughness=0.95) | smooth(50)
+bench = [box(1.24, 0.42, 0.15, at=(0, -0.78, 0.52)) | bevel("sharp", 0.045, segs=4), box(0.92, 0.12, 0.50) | bevel("sharp", 0.045, segs=4) | rot(14, 0, 0) | move(0, -1.02, 0.84)] | mat("fabric", color=(0.13, 0.095, 0.07), roughness=0.95) | smooth(50)
+stems = [cyl(0.006, 0.16, segs=10) | rot(12, 0, 0) | move(x + d, -0.525, 1.10) for x in [-0.40, 0.40] for d in [-0.06, 0.06]] | mat("chrome", color=(0.6, 0.6, 0.6), metallic=1, roughness=0.25)

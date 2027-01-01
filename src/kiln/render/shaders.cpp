@@ -67,6 +67,8 @@
 #include "shaders/pyramid.comp.h"
 #include "shaders/reflection_filter.comp.h"
 #include "shaders/reflection_trace.comp.h"
+#include "shaders/ripples_move.comp.h"
+#include "shaders/ripples_push.comp.h"
 #include "shaders/shadow.vert.h"
 #include "shaders/shadow_cutout.frag.h"
 #include "shaders/shadow_cutout.vert.h"
@@ -240,6 +242,12 @@ ShaderCode waves_columns_comp() {
     return {"waves_columns.comp", k_waves_columns_comp, sizeof(k_waves_columns_comp)};
 }
 
+ShaderCode ripples_push_comp() {
+    return {"ripples_push.comp", k_ripples_push_comp, sizeof(k_ripples_push_comp)};
+}
+ShaderCode ripples_move_comp() {
+    return {"ripples_move.comp", k_ripples_move_comp, sizeof(k_ripples_move_comp)};
+}
 ShaderCode waves_shrink_comp() {
     return {"waves_shrink.comp", k_waves_shrink_comp, sizeof(k_waves_shrink_comp)};
 }

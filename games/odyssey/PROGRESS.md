@@ -1,0 +1,214 @@
+# Progress
+
+One entry and one commit for each milestone, with pictures from the same seconds of the film where possible, so that they can be compared.
+
+## 1. The tempo, 2027-01-01
+
+![Twenty small pictures, from a dark forest to the moon base](progress/1_tempo.jpg)
+
+The whole way from the stream to the moon base in simple shapes, without a cut: 7 minutes and 48 seconds.
+
+* One world in real size: the road is 1.9 km long, the space station is 400 km up, and the moon is 384,400 km away
+* The house has the floor plan of `games/house`, so the real one fits in later
+* No sound, no flowing water, and no detailed meshes yet. The car, the ship, and the camera follow a path instead of physics
+
+## 2. The woods, 2027-01-01
+
+![Twelve pictures of a walk through a forest at night with a flashlight, from a campfire along a stream to a road with a car](progress/2_woods.jpg)
+
+The first minute is real: the stream of `games/forest` with its flowing water, at night.
+
+* The way goes past the spring, two falls, and a campfire, over the bridge, around the pond, and along a path to the road
+* A flashlight that follows the eyes a little late, with a beam in the mist. The sounds of the stream, the fire, and the night
+* The house of the forest is gone, so that there is only one house in the film
+* Everything small is only there until the car has left. It comes from `zones/woods.prefab.json`
+* 18 ms for a frame at 1920x1080 on an RTX 4070 Laptop during the first 5 seconds. The forest itself takes 15 on the same day
+* Still simple shapes: the car, the road, and the trees farther away
+
+## 3. The drive, 2027-01-01
+
+![Twelve pictures: a red station wagon at night, its cabin, a drive with headlights into a red sunrise and on through a sunny forest, and the forest from above](progress/3_drive.jpg)
+
+Real from the moment the flashlight finds the car until it stops at the lake. The flight back over the forest got the same trees.
+
+* A car made for this film, with a cabin, because the camera sits in it for more than a minute. The speedometer and the rev counter show what the car does, the wheels and the steering wheel turn with the road, and the body leans in bends
+* The sun rises in front of the car, through mist that goes away in the morning
+* An asphalt road of 1.9 km, and 86,676 trees from TreeGen Studio, with pictures of trees in the distance
+* An engine with five gears, wind, and the sound of the tires
+* 13 to 21 ms for a frame at 1920x1080 on an RTX 4070 Laptop. The sun moves, so all shadows are drawn again in every frame. That took up to 76 ms at first. Trees farther away than 90 m cast none now, and 40 m while it is night
+* Not real yet: the mirrors. The sky in them is a reflection, but the road and the trees are painted
+
+### Trees from TreeGen everywhere, and switches that nobody sees
+
+![Twelve pictures of the walk at night, now between large birches and spruces](progress/3b_treegen_woods.jpg)
+
+* The woods at the start have trees from TreeGen Studio too: 146 large ones instead of 371 small ones, with a level of up to 350,000 triangles for those beside the path
+* The billboards are made again, with the same light on the leaves as the meshes. Without this, those of spruces would have been 50% too bright. Now all levels are between 97% and 103% as bright as the one before
+* Trees become billboards at 85 m, and shadows reach 110 m, so a tree does not lose its shadow before it changes
+* `tools/switches.py` measures what is left. The camera stands still, and only the distances of the switches move:
+
+| Average of 8 by 8 pixels | Largest change in a frame, of 255 | Worst frame: blocks that change by more than 2 | The same while no tree changes |
+|---|---|---|---|
+| Night, on the road | 3 | 0.01% | 3, 0.01% |
+| Sunrise, on the road | 5 | 0.06% | 3, 0.04% |
+| Day, on the road | 9 | 0.16% | 7, 0.11% |
+| Day, above the trees | 9 | 0.46% | 7, 0.39% |
+
+* 12 to 22 ms for a frame, and 26 ms during the first seconds, where the most trees are close
+* Not perfect yet: seen from above, birches change a little in brightness, because the levels are compared from the side
+
+## 4. Seven fixes after watching the drive, 2027-01-01
+
+![Twelve pictures: a campfire and a pond at night, a drive from starlight into an orange sunrise and a green forest, and a cloud from the inside of a ship](progress/4_fixes.jpg)
+
+* **The camera** pans. The way that the head turns is planned for the whole film, at most 47 degrees in a second where it was 634. A test checks it
+* **Rings** spread over the pond where the stream runs into it. This is new in Kiln, and every `fluid` that reaches a `water` has them
+* **The fog** in front of the headlights no longer flickers
+* **Clouds** get their sunlight little by little when the sun rises, and are thick from the inside
+* **Shadows of trees** reach 450 m, where it was 110 m. By day, each tree casts the shadow of a picture of it that turns to the sun
+* **Trees keep their color** when the car comes closer. Billboards were only half as bright as real trees with the sun in front of the car, because they were matched for the average of three places of the sun. Now there is a curve for where the sun is, and both are within about 5% at 12 places of it. Trees have no shadow of their own on their leaves by day, because it looked different at each distance. A formula darkens the side away from the sun in place of it
+* 21.6 ms for a frame in the woods, and 16.2 ms in the drive at 1:32, at 1920x1080 on an RTX 4070 Laptop. On the same day, the version before had 24.0 and 19.1. The pictures that cast shadows took 25 ms more in the woods at first: a shader moves them, so Kiln drew all shadows again in every frame. Now they are only there after sunrise
+
+## 5. The lake, 2027-01-01
+
+![Twelve pictures: the jetty, the jump, perch and roach between sunken trees and plants, a pike, and the surface from below on the way out](progress/5_lake.jpg)
+
+Real from the moment the car stops until the other shore.
+
+* A jetty, a boat, reeds, and water lilies. Steps sound on the boards, and bubbles come up after the jump
+* About 1,050 fish of three kinds: perch, roach, and one pike that crosses the way of the swimmer. A shader moves and paints them, with bars, scales, and a mouth
+* 11 dead trees from TreeGen Studio, without leaves and with algae on top. Some of them still stand and reach out of the water
+* Murky water. One sees through about 20 m of it, and red is lost first. It was clearer at first, and the fish stuck out of it like plastic toys
+* 12 to 16 ms for a frame at 1920x1080 on an RTX 4070 Laptop. When the lake is loaded during the drive, one frame takes 33 ms
+
+## 6. The house, 2027-01-01
+
+![Twelve pictures: an old house behind a broken fence, dark rooms in the light of a torch, a figure at the end of a corridor, a hole in the roof, and a ship behind a window](progress/6_house.jpg)
+
+Real from the lake to the back door.
+
+* The abandoned house of `games/house`, with an old fence and two dead trees in front. It is dark inside while it is day outside
+* The front door falls shut behind the camera, and the torch flickers. A music box plays upstairs and gets slower. A chair moves by itself, and somebody walks on the floor above
+* At the end of the upper corridor stands a woman, until the torch fails. Later she looks out of a window at the back
+* The ship is hidden until one sees it through a window upstairs. The back door opens by itself
+* 76 MB more, mostly images. They are at most 2048 pixels wide, and smaller for rooms that nobody enters
+* About 11 ms for a frame at 1920x1080 on an RTX 4070 Laptop. The rooms are loaded in six parts during the swim, because all at once stopped the picture for 84 ms. Now the slowest frame takes 35 ms
+
+### No more sun through the walls
+
+![Four pictures, before on the left and after on the right: a lake where the spruce now has a shadow on the grass, and a room that was bright and is now only lit by a torch and a window](progress/6b_sun.jpg)
+
+* The cause was the base on the moon. The engine made one depth range for all shadows of the sun, from here to there, so that a roof and the floor below it had the same depth. Fixed in the engine
+* The same fault took nearly all shadows from the ground outside, during the whole film by day. Now trees, the house, and the ship have them
+* The front door and the back door hang straight when they are shut. Before, daylight came in along their edges
+* As fast as before: 10 to 13 ms for a frame at 1920x1080 on an RTX 4070 Laptop
+
+### Dark corners
+
+![Four pictures, four times as bright as in the film, before on the left and after on the right: a kitchen and a hall, whose corners and edges shone and are now dark](progress/6c_corners.jpg)
+
+* The corners of all rooms shone, because some light probes stood in the open air behind the walls. Now those of the rooms are all inside, and the walls outside have probes of their own. So no corner of the front is black either
+* The mist inside is a third of what it was. It took its light from the sky, also in closed rooms, which looked like grey haze
+* The wide part of the torch has shadows in the house. Before, it went through walls
+* About 11 ms for a frame at 1920x1080 on an RTX 4070 Laptop, as before
+
+## 7. The ship, and the flight back over the forest, 2027-01-01
+
+![Twelve pictures: a small white ship on a meadow, its cabin with seats and lockers, the view from the pilot's seat with living screens, the lake and the road from above, mountains on the horizon, and a cloud ahead](progress/7_ship.jpg)
+
+Real from the back door of the house until the ship is above the clouds.
+
+* A ship with a cabin that one walks through: a ramp, seats with belts, lockers, a hatch, and a desk with keys and switches. All of it is made with Sculta
+* Six screens that follow the flight: horizon, speed, height, a map, engines, doors, and the way to the moon. One shader draws them
+* Dust when it takes off, and light in the engines
+* Forest, lakes, and mountains with snow as far as one can see. Before, there was a flat green plain behind the last tree. The mountains are in the west, so that they do not hide the sunrise
+* 10 to 14 ms for a frame at 1920x1080 on an RTX 4070 Laptop
+* Still without sounds
+
+## 8. Space, the station, and the way to the moon, 2027-01-01
+
+![Twelve pictures: the Earth bends below the ship, Norway with snow, the space station from far away and close up, the moon as it gets larger, and craters](progress/8_space.jpg)
+
+Real from the clouds until just before the base on the moon.
+
+* The Earth below is the real one: satellite pictures of Dalarna in Sweden, and of Norway and the Atlantic when the ship is higher. The air gets thinner for the camera on the way up, or a blue veil would hide the land
+* The space station is the model of NASA. 43 MB became 16 MB with smaller images
+* The moon has NASA's map, and craters of many sizes down to 2 m. They are there from far away, so that nothing appears suddenly
+* The sky of the Earth ends between the Earth and the moon. Stars, sunlight, and the instruments go over softly there, so that it stays one shot
+* 7 to 9 ms for a frame at 1920x1080 on an RTX 4070 Laptop
+* Still without sounds
+
+## 9. The base on the moon, 2027-01-01
+
+![Twelve pictures: a base in the distance between craters, its hangar behind a blue force field, the number Kiln 01 on a lit wall, the way out of the ship, a passage with orange handrails, a warm room with plants and a wide window, and the Earth](progress/9_base.jpg)
+
+Real to the last second. Now no place is made of simple shapes any more.
+
+* A hangar with a crane, a gallery, pipes, and things that people left there. A force field keeps the air in, and flashes when the ship flies through
+* A passage with ribs and handrails, and a room with couches, plants, and a game of chess that nobody finished
+* The film ends at the window, with the Earth. Europe and Africa are in front, because that is where it began
+* Three long lamps light the hangar. Six short ones looked the same, and cost nearly 3 ms more
+* The screens of the ship no longer mirror lamps, which hid their pictures in the hangar
+* 7 to 14.5 ms for a frame at 1920x1080 on an RTX 4070 Laptop. Single frames took up to 19 ms while the ship landed
+* Still without sounds
+
+## 10. Sounds from the garden to the end, 2027-01-01
+
+* The meadow has wind, birds, and steps in the grass. The ramp and the ship sound like metal, and the base like a large hall
+* The ship: switches and fans, the jets that lift it, the engines, and the air outside, which gets quieter with every kilometer until there is none
+* A radio with the two tones of the flights to the moon, a hum in the force field, and the legs as they take the weight
+* Quiet music in space. It stops for the landing, and comes back at the window
+* All of it is made from numbers by `tools/make_ship_sounds.py`
+* Loudness was only measured: nothing is cut off, and the engines are the loudest part of the film. Nobody has listened to it yet
+
+## 11. Woods with depth, and a ship that does not flicker, 2027-01-01
+
+![Three places of the film, before on the left and after on the right: two on the road, where pale, even trees became dark ones with sunny tops, and the meadow with the ship, where grass grows now](progress/11_woods.jpg)
+
+* The trees were flat, because nothing in them was in the shade of their own branches. Shadow maps would change with every level of a tree, so now a formula follows the sunlight through the shape of the crown. It is the same for leaves, bark, and the pictures of trees far away
+* Dark leaves mirrored the sky at full strength, which looked grey. Shaders can change that now, with `surface.shine`
+* Needles lie below the trees, with moss and ferns around them, and grass grows where it is open
+* About 1 ms more for a frame by day: 13 to 16 ms at 1920x1080 on an RTX 4070 Laptop
+* The ship flickered around its windows and its door, because the seals were in exactly the same place as the walls behind them
+
+## 12. Two telescopes, 2027-01-01
+
+![Nine pictures: a red cabin with a telescope in front of it, the moon over its roof, the moon in the lens, two dances in front of the base while somebody films them, the moment when they notice, the telescope at the window of the base, the Earth in the lens, and the cabin from above](progress/12_telescope.jpg)
+
+* The film starts at a cabin by the spring. Somebody looks through a telescope, finds the moon, and goes closer until the base is there. Its air shimmers, the more the closer one looks, and the glass has colored edges and a dark one
+* Outside of the base, one of three does the robot, and then twerks. The first one films it. Then they notice who is looking, and the one at the telescope has only one word for it
+* At the end, it goes the other way: from the window of the base to the Earth, over towns at night, and down to the cabin and the stream. From the globe to the moss, it is one way without a cut
+* The eye really goes there. It starts hundreds of thousands of kilometers away and gets closer by the same share in every moment, which looks the same as a stronger lens. The place only changes while the eyepiece is black
+* The film is still just below 8 minutes, because most chapters are a bit shorter now
+* At 1920x1080 on an RTX 4070 Laptop: 15 to 19 ms at the cabin, 8 to 11 ms at the moon and the Earth, and 21 ms for the last look at the woods. The walk along the stream is as before, 15 to 27 ms. Trees at night are what costs the most
+* Three new sounds: the knob of the telescope, the way through the lens, and a greeting. Nobody has listened to them yet
+
+## 13. Into the telescope without a cut, and dances worth filming, 2027-01-01
+
+![Nine pictures: the moon in the eyepiece while the night is still around it, the eyepiece fills the view, the moon in the telescope, three poses of a robot dance, a twerk that is filmed from a crouch, all three look back, and the gray glass as the eye leaves](progress/13_telescope.jpg)
+
+* The view no longer goes black on the way into a telescope. The eyepiece has a glass now, and the moon is already in it while the night is around it. It grows until it is as large as the view through the telescope, and there the real one takes over, at the same place, size, light, and blur. On the way out, everything melts to gray, and the eye moves back from that. The telescope at the end does the same with the Earth
+* New bodies: hips and chest are two parts, and there are hands and feet. A pose only says where hips, chest, hands, and feet are, and knees and elbows follow, so that feet stay on the ground
+* The robot snaps from one right angle to the next, first the head, then the chest, then the arms, and stands still in between. The twerk moves the hips by 17 cm, and the shoulders stay where they are. The one with the camera goes down into a crouch for it, and the third claps until it sees us
+* The stream is much quieter: the loudest part of the walk was 8 dB louder than the rest of it
+* As fast as before: 7 to 13 ms at 1920x1080 on the way in and through the telescope. One picture takes 35 ms when the woods come back, as before
+
+## 14. They come to visit, 2027-01-01
+
+![Four pictures: a lamp stand and a camera on a tripod outside of the window of the base, and three views from far above of the cabin at night, where three of them walk up along the stream with lamps](progress/14_visitors.jpg)
+
+* When one arrives at the base, the three are gone, but their lamp and their camera still stand outside of the window. The last look through the telescope shows why: they walk up along the stream to the cabin, two of them with a lamp
+* The base no longer flickers: the frame of the doorway and the walls around it were in the same place, and so were parts of the walkway in the hangar and some corners outside. A script compared all 50000 triangles of the base, and those of the ship, and found no other ones that one can see. The rail at the window was thinner than a pixel in front of the bright ground, and is now below the window
+* Two fallen trunks lay across the path in the woods, and the film went through one of them. They lie beside it now
+* The last look takes 22 ms at 1920x1080, as before
+
+## 15. A base for older graphics cards, 2027-01-01
+
+![Six pictures, before above and after below: the door of the ship, the doorway to the passage, and the passage with the window at its end. They look nearly the same](progress/15_base.jpg)
+
+* On a GTX 1080, the landing and the base were very slow. They look simple, but the time does not go into shapes. It goes into light, for each pixel: lamps with soft shadows, light that bounces between the walls, and glass
+* The ship has no glass in its windows any more. Nobody could see it, but every lamp was worked out a second time for it
+* One large lamp lights the hangar in place of three, and the lamps in the passage and the room reach less far. The floor at the end of the passage is a little darker
+* Light probes measure the light that bounces. The screens of the parked ship changed in every frame, and that kept all 2570 probes at work. The screens stand still now, and Kiln only wakes the probes that can see a change (ticket #63). The ball of the moon below the base was half of what they drew, and is hidden near the ground
+* Measured on a slow chip, the Iris Xe in a laptop, at 1920x1080: 53 to 55 ms in place of 107 to 121 at the end of the landing, and 46 to 52 ms in place of 51 to 63 on the walk to the room. The GTX 1080 itself has not been measured yet
+* By day, the pictures of trees that cast the shadows only follow the sun. Kiln draws the shadows again only when that moves (ticket #58): 2.0 ms in place of 6.2 on the walk to the ship, on the same slow chip. Clouds have no stripes on the climb into space any more (ticket #52)

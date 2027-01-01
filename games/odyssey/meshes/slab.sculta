@@ -1,0 +1,4 @@
+# A stone. Its middle is the origin, and it is about 1 m in each direction from there
+# Written by tools/make_meshes.py. Change that program, not this file.
+units("m")
+s0 = icosphere(1,subdiv=4)|deform("noise",amount=0.16,scale=1.5,octaves=4,seed=501)|scale(1.15,0.92,0.17) | smooth(50)

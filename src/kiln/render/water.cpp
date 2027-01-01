@@ -7,7 +7,7 @@
 namespace kiln {
 namespace {
 
-constexpr uint32_t kMaxWaters = 4;  // the ones after that are not drawn
+constexpr uint32_t kMaxWaters = Ripples::kMaxWaters;  // the ones after that are not drawn
 constexpr uint32_t kImageSize = 256;
 constexpr uint32_t kImageLevels = 9;
 constexpr uint32_t kLaceSize = 512;
@@ -36,6 +36,7 @@ struct GpuWater {
     glm::vec4 light;
     glm::vec4 sun;
     glm::vec4 breaking;
+    glm::vec4 ripples;
     std::array<glm::vec4, kImageLevels> variance;
 };
 struct WaveJob {
@@ -130,7 +131,8 @@ WaterPass::WaterPass(nvrhi::IDevice* device, nvrhi::ITexture* picture, nvrhi::IT
       picture_(picture),
       depth_(depth),
       shadow_tiles_(device, depth->getDesc().width, depth->getDesc().height,
-                    ShadowTiles::Surface::kWater) {
+                    ShadowTiles::Surface::kWater),
+      ripples_(device) {
     using Item = nvrhi::BindingLayoutItem;
     add_rows_ = ComputePass(device, shaders::waves_rows_comp(),
                             {Item::PushConstants(0, sizeof(WaveJob)), Item::StructuredBuffer_SRV(0),
@@ -163,7 +165,8 @@ WaterPass::WaterPass(nvrhi::IDevice* device, nvrhi::ITexture* picture, nvrhi::IT
     for (const uint32_t slot : {15u, 16u, 30u, 31u}) {
         layout.bindings.push_back(Item::StructuredBuffer_SRV(slot));
     }
-    for (const uint32_t slot : {17u, 20u, 21u, 22u, 23u, 24u, 29u, 32u, 33u, 34u, 35u, 36u}) {
+    for (const uint32_t slot :
+         {17u, 20u, 21u, 22u, 23u, 24u, 29u, 32u, 33u, 34u, 35u, 36u, 37u, 38u}) {
         layout.bindings.push_back(Item::Texture_SRV(slot));
     }
     for (uint32_t slot = 1; slot <= 3; ++slot) layout.bindings.push_back(Item::Sampler(slot));
@@ -224,8 +227,8 @@ WaterPass::WaterPass(nvrhi::IDevice* device, nvrhi::ITexture* picture, nvrhi::IT
 
 bool WaterPass::ready() const {
     return add_rows_.ready() && add_columns_.ready() && find_foam_.ready() && shrink_.ready() &&
-           draw_lace_.ready() && shadow_tiles_.ready() && depth_pipeline_ && surface_pipeline_ &&
-           inside_pipelines_[0] && inside_pipelines_[1];
+           draw_lace_.ready() && ripples_.ready() && shadow_tiles_.ready() && depth_pipeline_ &&
+           surface_pipeline_ && inside_pipelines_[0] && inside_pipelines_[1];
 }
 
 void WaterPass::make_images(uint32_t waters) {
@@ -351,6 +354,7 @@ bool WaterPass::update(nvrhi::ICommandList* commands, const RenderScene& scene, 
         return false;
     }
     known_.resize(count_);
+    ripples_.place(scene);
     std::vector<uint32_t> parts;
     std::vector<GpuWater> gpu_waters;
     std::vector<GpuTile> gpu_tiles;
@@ -444,6 +448,7 @@ bool WaterPass::update(nvrhi::ICommandList* commands, const RenderScene& scene, 
         const float covered = foam_cover(water);
         gpu.breaking = {breaking_limit(covered), 1.0f / std::max(std::sqrt(push), 1e-4f), covered,
                         0.0f};
+        gpu.ripples = ripples_.map(i);
         std::copy(known.variance.begin(), known.variance.end(), gpu.variance.begin());
         gpu_waters.push_back(gpu);
     }
@@ -523,6 +528,8 @@ void WaterPass::bind(const ProbeField& probes, const ProbeField::Resources& arou
                          Item::Texture_SRV(34, foam_),
                          Item::Texture_SRV(35, offsets_[1 - turn]),
                          Item::Texture_SRV(36, lace_),
+                         Item::Texture_SRV(37, ripples_.slopes()),
+                         Item::Texture_SRV(38, r.clouds),
                          Item::Sampler(1, around.shadow_sampler),
                          Item::Sampler(2, around.sky_sampler),
                          Item::Sampler(3, sampler_)};

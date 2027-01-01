@@ -486,6 +486,26 @@ TEST_CASE("light probes that are far apart have their own shadow maps of the sun
     }
 }
 
+TEST_CASE("something on the moon does not make the shadows on Earth coarse") {
+    kiln::RenderScene scene;
+    kiln::Light sun;
+    sun.type = kiln::LightType::kDirectional;
+    scene.lights.push_back({sun, glm::vec3(0.0f), glm::normalize(glm::vec3(0.3f, -1, 0.2f))});
+    const kiln::Bounds casters{glm::vec3(-50), glm::vec3(50, 3.844e8f, 50)};
+    const auto plan = kiln::plan_shadows(scene, 1.5f, casters, 2048, 1000.0f);
+    REQUIRE(plan.views.size() == kiln::kShadowCascades);
+    for (const kiln::ShadowView& view : plan.views) {
+        const auto depth = [&](glm::vec3 place) {
+            return (view.view_projection * glm::vec4(place, 1.0f)).z;
+        };
+        // A roof and the floor below it, in the steps that the map can store.
+        const float step = std::nextafter(depth(glm::vec3(0)), 2.0f) - depth(glm::vec3(0));
+        CHECK(depth(glm::vec3(0, 3, 0)) - depth(glm::vec3(0)) > 100.0f * step);
+        // A mountain that the low sun is behind is still in the map.
+        CHECK(depth(glm::vec3(0, 5000, 0)) < 1.0f);
+    }
+}
+
 TEST_CASE("light probes on another planet have a shadow map that shows only what is there") {
     kiln::RenderScene scene;
     kiln::Light sun;
@@ -1528,6 +1548,27 @@ TEST_CASE_FIXTURE(Fixture, "light probes rest while lamps move far away from the
     renderer->render(scene);
     CHECK(renderer->settled());
     scene.lights[0].position.x = 1.0f;
+    renderer->render(scene);
+    CHECK_FALSE(renderer->settled());
+}
+
+// A screen in a parked ship kept all probes in a hall at work for as long as it changed.
+TEST_CASE_FIXTURE(Fixture,
+                  "light probes rest while something small and far away changes its look") {
+    scene.probes = {{glm::vec3(0.0f), glm::vec3(2.0f), 1.0f}};
+    scene.materials.resize(3);
+    const glm::mat4 small = glm::scale(glm::mat4(1.0f), glm::vec3(0.1f));
+    scene.instances.push_back({glm::mat4(1.0f), kCube, 0});
+    scene.instances.push_back(
+        {glm::translate(glm::mat4(1.0f), glm::vec3(0, 0, 9)) * small, kCube, 1});
+    scene.instances.push_back(
+        {glm::translate(glm::mat4(1.0f), glm::vec3(0, 0, 1.5f)) * small, kCube, 2});
+    draw("hdr");
+    REQUIRE(renderer->settled());
+    scene.materials[1].emissive = glm::vec3(5.0f);
+    renderer->render(scene);
+    CHECK(renderer->settled());
+    scene.materials[2].emissive = glm::vec3(5.0f);
     renderer->render(scene);
     CHECK_FALSE(renderer->settled());
 }
@@ -4923,6 +4964,57 @@ TEST_CASE_FIXTURE(Fixture, "clouds hide the sky, and their shade is on the groun
     CHECK(corner[0] != corner[1]);
 }
 
+TEST_CASE_FIXTURE(Fixture, "the rising sun lights clouds little by little") {
+    kiln::Atmosphere sky;
+    sky.clouds = 1.0f;
+    sky.moonlight = 4.0f;
+    scene.camera_world = looking({0, 0.5f, -1});
+    std::vector<float> red;
+    for (float hour = 4.0f; hour < 7.0f; hour += 0.02f) {
+        sky.time = hour;
+        show_sky(scene, sky);
+        red.push_back(color_at(still("hdr"), kCenter, 4).r);
+    }
+    const float lowest = *std::min_element(red.begin(), red.end());
+    const float highest = *std::max_element(red.begin(), red.end());
+    CHECK(highest > 3.0f * lowest);
+    for (size_t i = 1; i < red.size(); ++i) {
+        CAPTURE(i);
+        CHECK(std::abs(red[i] - red[i - 1]) < 0.12f * std::max(red[i], red[i - 1]));
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture,
+                  "a camera inside of a cloud sees neither land nor sky, but what is near") {
+    kiln::Atmosphere sky;
+    sky.clouds = 1.0f;
+    scene.camera.far_plane = 1e6f;
+    scene.materials[0].base_color = glm::vec3(0.0f);
+    scene.instances = {{glm::scale(glm::mat4(1.0f), glm::vec3(1e5f, 1, 1e5f)), kCube, 0}};
+    const glm::vec3 inside(0, sky.cloud_height + 0.3f * sky.cloud_thickness, 0);
+    show_sky(scene, sky);
+    scene.camera_world = looking({0, -1, 0}, inside);
+    const glm::vec3 down = color_at(still("hdr"), kCenter, kCenter);
+    scene.camera_world = looking({0, 0, -1}, inside);
+    const glm::vec3 ahead = color_at(still("hdr"), kCenter, kCenter);
+    // Without clouds, the land is nearly black from here.
+    sky.clouds = 0.0f;
+    show_sky(scene, sky);
+    scene.camera_world = looking({0, -1, 0}, inside);
+    const glm::vec3 land = color_at(still("hdr"), kCenter, kCenter);
+    CHECK(down.g > 3.0f * land.g);
+    CHECK(down.b < 1.6f * down.r);
+    CHECK(ahead.b < 1.6f * ahead.r);
+    // The cockpit that the camera is in has no fog.
+    sky.clouds = 1.0f;
+    show_sky(scene, sky);
+    scene.instances.push_back(
+        {glm::scale(glm::translate(glm::mat4(1.0f), inside - glm::vec3(0, 5, 0)),
+                    glm::vec3(20, 1, 20)),
+         kCube, 0});
+    CHECK(color_at(still("hdr"), kCenter, kCenter).g < 0.5f * down.g);
+}
+
 TEST_CASE_FIXTURE(Fixture, "from space, the sky is black, and clouds cover the land") {
     kiln::Atmosphere sky;
     sky.sunlight = 1.0f;
@@ -5096,6 +5188,44 @@ TEST_CASE_FIXTURE(Fixture, "clouds have no stripes from the steps through them")
     }
     CAPTURE(noise / light);
     CHECK(noise / light < 0.004);
+}
+
+// Clouds that rush past change their shape, so few frames are added up for them. The steps through
+// them showed as stripes then.
+TEST_CASE_FIXTURE(Fixture, "clouds have no stripes while the camera flies past them") {
+    auto large = kiln::Renderer::create(*device, 512, 256, {.antialiasing = true});
+    REQUIRE(large.ok());
+    renderer = std::move(large.value());
+    kiln::Atmosphere sky;
+    sky.clouds = 0.4f;
+    sky.wind = 0.0f;
+    show_sky(scene, sky);
+    scene.camera.fov = 30.0f;
+    scene.camera_world = looking(glm::normalize(glm::vec3(0, 0.1f, -1)));
+    scene.camera_world[3] = glm::vec4(0, 700, 0, 1);
+    const auto next = [&] {
+        scene.camera_world[3].y += 500.0f / 60.0f;  // meters in a frame
+        renderer->render(scene);
+        return kiln::to_float(renderer->capture("hdr").value()).value();
+    };
+    for (int i = 0; i < 40; ++i) next();
+    const kiln::FloatImage before = next();
+    const kiln::FloatImage seen = next();
+    // Stripes are somewhere else in each frame, and change from one pixel to the next.
+    double stripes = 0.0;
+    double light = 0.0;
+    for (uint32_t y = 1; y + 1 < seen.height; ++y) {
+        for (uint32_t x = 1; x + 1 < seen.width; ++x) {
+            const auto change = [&](uint32_t i, uint32_t j) {
+                return static_cast<double>(seen.at(i, j, 0) - before.at(i, j, 0));
+            };
+            stripes += std::abs(change(x, y) - 0.25 * (change(x - 1, y) + change(x + 1, y) +
+                                                       change(x, y - 1) + change(x, y + 1)));
+            light += static_cast<double>(seen.at(x, y, 0));
+        }
+    }
+    CAPTURE(stripes / light);
+    CHECK(stripes / light < 0.004);
 }
 
 TEST_CASE_FIXTURE(Fixture, "clouds in a reflection move in every picture") {
@@ -5540,6 +5670,76 @@ TEST_CASE_FIXTURE(Fixture, "shadow maps of the sun wait for slow things to move 
     CHECK(kept == map());
 }
 
+// A shader that moves vertices does not always move them over time. Those that it only puts
+// somewhere else had new shadows in every frame.
+TEST_CASE_FIXTURE(Fixture, "a shader that does not follow the time keeps its shadows") {
+    scene.lights = {{kiln::Light{}, glm::vec3(0), glm::normalize(glm::vec3(-0.5f, -1, -0.4f))}};
+    scene.materials.resize(2);
+    scene.materials[1].reach = 0.5f;
+    kiln::RenderScene::CopiedMesh copies;
+    copies.places = std::make_shared<const kiln::CopyTiles>(
+        std::vector<kiln::Copy>{{glm::vec3(-1, 0, -1), 0.0f, 0.4f}});
+    copies.mesh = kSphere;
+    copies.material = 1;
+    scene.copies.push_back(copies);
+    scene.instances = {
+        {glm::scale(glm::translate(glm::mat4(1.0f), {0, -1, 0}), glm::vec3(30, 0.1f, 30)), kCube,
+         0},
+        {glm::scale(glm::mat4(1.0f), glm::vec3(0.4f)), kCube, 1}};
+    for (size_t i = 0; i < scene.instances.size(); ++i) scene.instances[i].id = i + 1;
+    const auto drawn_in = [&](int frames, float camera_step) {
+        uint32_t drawn = 0;
+        for (int i = 0; i < frames; ++i) {
+            scene.time += 1.0f / 60.0f;
+            scene.camera_world[3].x += camera_step;
+            renderer->render(scene);
+            drawn += renderer->drawn_shadow_maps();
+        }
+        return drawn;
+    };
+    const auto start = [&](const std::string& move) {
+        scene.materials[1].custom = shader_from(
+            "uniform float more = 0.0;\n"
+            "void vertex(inout vec3 position, inout vec3 normal, Place at) {\n    " +
+            move + "\n}\n");
+        scene.materials[1].custom_values = {};
+        recreate({.shadow_resolution = 256});
+        drawn_in(50, 0.0f);
+    };
+    // Steps of the camera that are too small to move the maps of the sun.
+    constexpr float kStep = 1e-4f;
+    start("position.x += 0.2 + more;");
+    CHECK(drawn_in(30, 0.0f) == 0);
+    CHECK(drawn_in(30, kStep) == 0);
+    // Parameters still count, and the shadow is exact as soon as they stay the same.
+    scene.materials[1].custom_values[0] = 0.2f;
+    CHECK(drawn_in(3, 0.0f) > 0);
+    const auto map = [&] {
+        return kiln::to_float(renderer->capture("shadow_0").value()).value().values;
+    };
+    const std::vector<float> kept = map();
+    recreate({.shadow_resolution = 256});
+    draw("hdr");
+    CHECK(kept == map());
+
+    start("position += 0.2 * at.view;");
+    CHECK(drawn_in(30, 0.0f) == 0);
+    CHECK(drawn_in(30, kStep) > 0);
+    CHECK(drawn_in(50, 0.0f) < 30);
+    CHECK(drawn_in(30, 0.0f) == 0);
+
+    start("position.x += 0.2 * sin(at.time);");
+    CHECK(drawn_in(30, 0.0f) > 0);
+
+    kiln::Atmosphere sky;
+    show_sky(scene, sky);
+    start("position += 0.2 * frame.air_sun.xyz;");
+    CHECK(drawn_in(30, 0.0f) == 0);
+    sky.time += 0.01f;
+    show_sky(scene, sky);
+    CHECK(drawn_in(3, 0.0f) > 0);
+}
+
 TEST_CASE_FIXTURE(Fixture, "shadow maps are right while things move among copies that sway") {
     scene.lights = {{kiln::Light{}, glm::vec3(0), glm::normalize(glm::vec3(-0.5f, -1, -0.4f))}};
     // It counts as swaying, but stays in place. So all maps must be right, and not only later.
@@ -5776,6 +5976,17 @@ TEST_CASE_FIXTURE(Fixture, "light shines through leaves and grass") {
     // Not if something is in the way.
     scene.instances.push_back({glm::translate(glm::mat4(1.0f), {0, 0, -2}), kCube, 0});
     CHECK(draw("hdr").at(kCenter, kCenter, 1) < 0.01f);
+
+    // A black leaf with the sun behind the camera only mirrors. A shader can take that away.
+    scene.instances.pop_back();
+    scene.lights[0].direction = {0, 0, -1};
+    scene.materials[0].base_color = glm::vec3(0.0f);
+    const float mirrors = draw("hdr").at(kCenter, kCenter, 1);
+    CHECK(mirrors > 0.01f);
+    scene.materials[0].custom =
+        shader_from("void surface(inout Surface surface, Place at) { surface.shine = 0.25; }\n");
+    CHECK(draw("hdr").at(kCenter, kCenter, 1) == doctest::Approx(0.25f * mirrors).epsilon(0.05));
+    scene.materials[0].custom = nullptr;
     scene.instances.clear();
 
     kiln::GrassTuft tuft;

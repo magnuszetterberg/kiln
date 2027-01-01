@@ -1,0 +1,11 @@
+# A small round table
+# Written by tools/make_meshes.py. Change that program, not this file.
+units("m")
+_m0 = [
+    cyl(0.26,0.022,segs=40)|move(0,0,0.589),
+    revolve([(0,0.07),(0.03,0.07),(0.022,0.14),(0.034,0.24),(0.018,0.33),(0.026,0.5),(0.05,0.576),(0,0.576)],segs=16),
+    box(0.24,0.03,0.035)|rot(0,14,0)|move(0.147,0,0.047)|rot(0,0,30),
+    box(0.24,0.03,0.035)|rot(0,14,0)|move(0.147,0,0.047)|rot(0,0,150),
+    box(0.24,0.03,0.035)|rot(0,14,0)|move(0.147,0,0.047)|rot(0,0,270)
+] | mat("dark_wood",color=(0.22,0.12,0.07),roughness=0.8)
+side_table = _m0 | smooth(35) | unwrap(margin=0.002)

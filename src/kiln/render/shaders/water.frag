@@ -15,6 +15,9 @@ layout(set = 0, binding = 24) uniform utexture2DArray shadow_edges;
 #include "water_mirror.glsl"
 #include "water.glsl"
 #include "water_color.glsl"
+#define CLOUDS_BINDING 38
+#include "cloud_cover.glsl"
+layout(set = 0, binding = 37) uniform texture2DArray ripple_slopes;
 
 layout(location = 0) in vec2 in_place;
 layout(location = 1) flat in uint in_water;
@@ -155,6 +158,14 @@ void main() {
     const float push = -(stretch.x + stretch.y) * waters[in_water].breaking.y;
     broken = max(0.75 * broken, lifted * smoothstep(limit - 0.3, limit + 0.7, push));
     slope /= max(1.0 + waters[in_water].half_size.w * wave_freedom(waters[in_water], in_place) * stretch, vec2(0.3));
+    const vec4 ripples = waters[in_water].ripples;
+    const vec2 on_map = (in_place - ripples.xy) * ripples.z;
+    if (ripples.z > 0.0 && all(equal(clamp(on_map, 0.0, 1.0), on_map))) {
+        // Those that are smaller than a pixel would flicker.
+        const float texels = wide * ripples.z * float(textureSize(ripple_slopes, 0).x);
+        slope += textureLod(sampler2DArray(ripple_slopes, sky_sampler), vec3(on_map, in_water), 0.0).xy /
+                 (1.0 + 0.1 * texels * texels);
+    }
     vec3 normal = mat3(waters[in_water].place) * normalize(vec3(-slope.x, 1.0, -slope.y));
 
     const vec3 position = world_position(gl_FragCoord.xy, gl_FragCoord.z);
@@ -278,6 +289,7 @@ void main() {
     const vec4 fog = fog_toward(position);
     // What is seen through the water already has its fog.
     out_color = vec4(from_below ? result : result * fog.a + fog.rgb, 1.0);
+    if (is_below_clouds(position)) out_color.rgb = behind_clouds(out_color.rgb, gl_FragCoord.xy);
     const vec2 now = pixel_uv - frame.jitter.xy / frame.target_size;
     out_velocity = now - (in_past_clip.xy / in_past_clip.w * vec2(0.5, -0.5) + 0.5);
 }

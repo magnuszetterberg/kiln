@@ -1,0 +1,4 @@
+# The glass of the headlights, which glows while they are on
+# A car for one film: an old station wagon that nobody has built. It drives toward +Y and stands on Z 0
+units("m")
+lamps = [box(0.26, 0.02, 0.13, at=(0.69 * s, 2.062, 0.61)) for s in [-1, 1]] | bevel("sharp", 0.008) | mat("lamp", color=(0.8, 0.8, 0.8), roughness=0.15)

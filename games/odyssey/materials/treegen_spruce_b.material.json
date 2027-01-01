@@ -1,0 +1,1 @@
+{"base_color": [1, 1, 1], "roughness": 1.0, "tiling": 1, "base_color_texture": "textures/treegen_spruce_bark_color.jpg", "normal_texture": "textures/treegen_spruce_bark_normal.jpg", "metallic_roughness_texture": "textures/treegen_spruce_bark_rough.jpg", "shader": "shaders/tree_bark.glsl", "parameters": {"tall": 14.3, "broad": 0.3, "ball": 0}}

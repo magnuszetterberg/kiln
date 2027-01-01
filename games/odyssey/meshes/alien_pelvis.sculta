@@ -1,0 +1,5 @@
+# The hips of somebody who lives outside of the base. 0 is between the joints of the legs, and it looks toward +Y
+units("m")
+middle = sphere(1, segs=48, rings=28) | scale(0.155, 0.118, 0.125) | translate((0, -0.005, 0.030)) | mat("skin", color=(0.36, 0.46, 0.38), roughness=0.40) | smooth(80)
+back = [sphere(1, segs=40, rings=24) | scale(0.098, 0.108, 0.112) | translate((0.072 * s, -0.082, -0.005)) for s in [-1, 1]] | mat("skin", color=(0.36, 0.46, 0.38), roughness=0.40) | smooth(80)
+belt = torus(0.118, 0.016, segs=56, rings=14) | scale(1.05, 0.86, 1) | translate((0, 0, 0.118)) | mat("belt", color=(0.03, 0.03, 0.035), metallic=1, roughness=0.35) | smooth(60)
