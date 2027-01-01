@@ -22,6 +22,7 @@ import plan  # noqa: E402  The floor plan of the real house, so that it fits in 
 sys.path.insert(0, str(HERE / "tools"))
 import drive as the_drive  # noqa: E402
 import lake as the_lake  # noqa: E402
+import old_house as the_house  # noqa: E402
 import woods as the_woods  # noqa: E402
 
 rng = np.random.default_rng(11)
@@ -199,10 +200,6 @@ def box(name, parent, low, high, look, solid=False):
     add(name, parent, (low + high) / 2, None, high - low, **parts)
 
 
-WOOD = material("wood", (0.22, 0.15, 0.10))
-WALL = material("wall", (0.42, 0.40, 0.36))
-FLOOR = material("floor", (0.20, 0.14, 0.09))
-ROOF = material("roof", (0.10, 0.09, 0.09))
 GOODS = material("goods", (0.28, 0.20, 0.17))
 DARK = material("dark", (0.03, 0.03, 0.035), 0.7)
 HULL = material("hull", (0.55, 0.57, 0.60), 0.45)
@@ -285,66 +282,7 @@ def house_to_world(x, y, z=0.0):
 
 def make_house():
     add("house", "earth", HOUSE, [0, -90, 0])
-    count = 0
-
-    def room_box(x0, y0, z0, x1, y1, z1, look=WALL, name=None):
-        nonlocal count
-        if min(x1 - x0, y1 - y0, z1 - z0) < 0.01:
-            return
-        box(name or f"house_{count}", "house", (x0, z0, -y1), (x1, z1, -y0), look, True)
-        count += 1
-
-    def wall(axis, at, a, b, z, high, thick):
-        """A wall with the doors and windows of the plan left open."""
-        holes = [(d["a"], d["b"], d["z"], d["z"] + d["h"]) for d in plan.DOORS.values() if d["axis"] == axis and abs(d["at"] - at) < 0.02]
-        holes += [(w["c"] - w["w"] / 2, w["c"] + w["w"] / 2, w["z"], w["z"] + w["h"]) for w in plan.WINDOWS.values() if w["axis"] == axis and abs(w["at"] - at) < 0.15]
-        holes = sorted(h for h in holes if z - 0.1 <= h[2] < z + high and h[0] >= a and h[1] <= b)
-
-        def part(u0, u1, z0, z1):
-            (room_box(u0, at - thick / 2, z0, u1, at + thick / 2, z1) if axis == "x" else room_box(at - thick / 2, u0, z0, at + thick / 2, u1, z1))
-
-        last = a
-        for u0, u1, z0, z1 in holes:
-            part(last, u0, z, z + high)
-            part(u0, u1, z, z0)
-            part(u0, u1, z1, z + high)
-            last = u1
-        part(last, b, z, z + high)
-
-    up = plan.UPPER
-    for z, high in ((0, up), (up, plan.ATTIC - up)):
-        for axis, at, a, b in (("x", 0.1, 0, 9), ("x", 8.5, 0, 9), ("y", 0.1, 0.2, 8.4), ("y", 8.9, 0.2, 8.4)):
-            wall(axis, at, a, b, z, high, 0.2)
-    for axis, at, a, b in (("y", 4.75, 0.2, 8.4), ("x", 4.65, 0.2, 8.8)):
-        wall(axis, at, a, b, 0, 2.6, 0.1)
-    for axis, at, a, b in (("x", 4.65, 0.2, 8.8), ("x", 3.65, 0.2, 5.7), ("y", 4.75, 0.2, 3.6), ("y", 5.65, 1.1, 3.6), ("x", 1.15, 4.8, 5.6), ("y", 4.75, 4.7, 8.4), ("y", 2.55, 4.7, 8.4)):
-        wall(axis, at, a, b, up, 2.6, 0.1)
-    # Floors. The upper one is open over the stair, and the one above it where the roof failed
-    room_box(0, 0, -0.7, 9, 8.6, 0, FLOOR)
-    room_box(0.2, 0.2, 2.6, 7.9, 8.4, up, FLOOR)
-    room_box(7.9, 3.74, 2.6, 8.8, 8.4, up, FLOOR)
-    x0, x1, y0, y1 = 7.1, 8.7, 6.4, 8.2
-    for part in ((0.2, 0.2, x0, 8.4), (x0, 0.2, 8.8, y0), (x1, y0, 8.8, 8.4), (x0, y1, x1, 8.4)):
-        room_box(part[0], part[1], 5.46, part[2], part[3], plan.ATTIC, FLOOR)
-    # The stair: two steps, a landing in the corner, and a straight flight
-    for i in range(2):
-        room_box(7.34 + 0.28 * i, 0.2, 0, 7.62 + 0.28 * i, 1.1, plan.RISER * (i + 1), FLOOR)
-    room_box(7.9, 0.2, 0, 8.8, 1.1, plan.RISER * 3, FLOOR)
-    for i in range(11):
-        room_box(7.9, 1.1 + 0.24 * i, plan.RISER * (i + 2), 8.8, 1.34 + 0.24 * i, plan.RISER * (i + 4), FLOOR)
-    room_box(4.6, -2.0, -0.7, 7.5, 0, plan.DECK, FLOOR)
-    room_box(4.2, 8.6, -0.7, 7.2, 11.0, plan.PATIO, FLOOR)
-    # The roof, with a hole over the corner that is ruined
-    for side, parts in ((-1, ((-0.4, 9.4),)), (1, ((-0.4, 7.0), (8.75, 9.4)))):
-        for x0, x1 in parts:
-            long, a = 6.2, math.degrees(plan.PITCH)
-            y, z = 4.3 + side * 2.33, 5.62 + 4.3 * plan.SLOPE - 2.33 * plan.SLOPE
-            add(f"roof_{count}", "house", ((x0 + x1) / 2, z + 0.15, -y), [side * -a, 0, 0], (x1 - x0, 0.16, long), mesh={"source": "cube", "material": ROOF})
-            count += 1
-    for i, (x0, y0, x1, y1, z, high) in enumerate(((0.5, 0.6, 1.4, 2.4, 0, 0.8), (1.8, 4.2, 3.1, 4.6, 0, 1.2), (1.3, 6.2, 2.9, 7.4, 0, 0.75), (7.9, 4.8, 8.7, 6.0, 0, 0.9), (6.2, 7.8, 8.7, 8.4, 0, 0.9),
-                                                   (4.95, 7.0, 5.9, 8.3, up, 0.5), (7.4, 4.9, 8.7, 5.4, up, 1.7), (0.6, 0.7, 2.2, 2.6, up, 0.55))):
-        room_box(x0, y0, z, x1, y1, z + high, GOODS, f"furniture_{i}")
-    add("house_probes", "house", (4.5, 2.7, -4.3), light_probes={"size": [9.6, 6.6, 9.2], "spacing": 0.8})
+    the_house.OldHouse(sys.modules[__name__], plan, house_to_world).make(height)
 
 
 # --- Car and ship, which scripts/film.lua moves ---------------------------------------------------------------------------
@@ -469,7 +407,7 @@ class Way:
 
     def __init__(self, name, start=None):
         self.name, self.t, self.keys, self.looks = name, 0.0, [], []
-        self.at = None
+        self.at, self.marks = None, {}
         if start is not None:
             self.key(start)
 
@@ -505,6 +443,11 @@ class Way:
     def to(self, seconds, *p):
         self.t += seconds
         self.key(p)
+        return self
+
+    def mark(self, name):
+        """Something happens here, which a script waits for."""
+        self.marks[name] = self.t
         return self
 
     def look(self, kind, *more, blend=1.6):
@@ -590,25 +533,32 @@ def make_way():
     shore = Way("To the house", swim.at)
     shore.look("at", *house_to_world(5, 0, 3.4), blend=1.8).to(1.3, 837.5, LEVEL + 0.25, -40).to(2.2, 842.5, LEVEL + 0.45, -40)
     shore.walk([(847, LEVEL + 1.3, -40), (849.5, float(height(849.5, -40)) + EYES, -40)], 1.5, ground=False).hold(1.0)
-    shore.walk([(856, -41.5), (868, -41), (880.5, door[2])], 1.7)
-    shore.to(1.9, *door)
+    shore.walk([(856, -41.0), (867, door[2]), (878.5, door[2])], 1.7)  # through the gate
+    shore.look("at", *house_to_world(6.15, 4.5, 1.55), blend=2.6).to(2.1, *door)
 
     inside = Way("The house", shore.at)
     go = lambda points, speed=1.25: inside.walk([house_to_world(x, y, z + EYES) for x, y, z in points], speed, ground=False, round_=1)
-    inside.look("at", *house_to_world(6.3, 4.0, 1.3)).hold(0.6)
-    go([(6.05, 0.5, 0), (6.1, 1.9, 0), (5.3, 2.97, 0)]).look("at", *house_to_world(2.4, 4.0, 0.9))
-    go([(4.2, 2.97, 0), (3.2, 2.5, 0)]).hold(2.0).look("at", *house_to_world(3.95, 6.5, 1.2))
+    inside.look("at", *house_to_world(6.15, 4.5, 1.5)).hold(0.6)
+    go([(6.05, 0.5, 0), (6.1, 1.9, 0), (5.3, 2.97, 0)]).mark("slam").look("at", *house_to_world(2.4, 4.0, 0.9))
+    go([(4.2, 2.97, 0), (3.2, 2.5, 0)]).mark("music").hold(2.0).look("at", *house_to_world(3.95, 6.5, 1.2))
     go([(3.7, 3.3, 0), (3.95, 4.1, 0), (3.97, 5.3, 0)]).look("at", *house_to_world(2.0, 7.0, 0.8))
-    go([(3.8, 6.2, 0), (4.0, 6.95, 0)]).look("at", *house_to_world(8.0, 6.9, 1.0)).hold(0.8)
+    go([(3.8, 6.2, 0)]).mark("chair")
+    go([(4.0, 6.95, 0)]).hold(0.8).look("at", *house_to_world(8.0, 6.9, 1.0)).hold(0.6)
     go([(4.75, 7.02, 0), (5.6, 7.0, 0)]).look("ahead")
-    go([(5.87, 5.9, 0), (5.87, 4.2, 0), (6.3, 2.3, 0), (6.7, 0.8, 0), (7.25, 0.66, 0)])
-    go([(8.3, 0.66, 0.572), (8.35, 1.1, 0.62), (8.35, 3.74, 2.86), (8.3, 4.15, 2.86), (7.4, 4.15, 2.86)], 1.15)
+    go([(5.87, 5.9, 0), (5.87, 4.2, 0)]).mark("above")
+    go([(6.3, 2.3, 0), (6.7, 0.8, 0), (7.25, 0.66, 0)])
+    go([(8.3, 0.66, 0.572), (8.35, 1.1, 0.62), (8.35, 3.74, 2.86)], 1.15)
+    # Along the corridor, where somebody stands
+    inside.look("at", *house_to_world(1.0, 4.15, plan.UPPER + 1.45), blend=1.3)
+    go([(8.3, 4.15, 2.86), (7.9, 4.15, 2.86)], 1.0).mark("ghost").hold(0.5)
+    go([(7.2, 4.15, 2.86)], 0.9)
     inside.look("at", *house_to_world(7.9, 7.4, 6.6), blend=2.2)
-    go([(6.65, 4.15, 2.86), (6.62, 5.3, 2.86), (6.7, 6.3, 2.86)]).hold(2.4)
+    go([(6.65, 4.15, 2.86), (6.62, 5.3, 2.86), (6.7, 6.3, 2.86)]).hold(1.8)
     inside.look("at", PAD[0], PAD[1] + 2, PAD[2], blend=1.4)  # The ship, through the window to the back
-    go([(6.4, 7.5, 2.86)]).hold(2.4).look("ahead")
+    go([(6.4, 7.5, 2.86)]).hold(2.2).look("ahead")
     go([(6.65, 6.0, 2.86), (6.62, 4.15, 2.86), (8.3, 4.15, 2.86), (8.35, 3.74, 2.86), (8.35, 1.1, 0.62), (8.3, 0.66, 0.572), (7.25, 0.66, 0)], 1.9)
-    go([(6.5, 1.2, 0), (5.95, 3.0, 0), (5.87, 4.2, 0), (5.87, 5.6, 0), (5.53, 7.2, 0), (5.53, 8.4, 0)], 1.8)
+    go([(6.5, 1.2, 0), (5.95, 3.0, 0)], 1.8).mark("back")
+    go([(5.87, 4.2, 0), (5.87, 5.6, 0), (5.53, 7.2, 0), (5.53, 8.4, 0)], 1.8).mark("out")
     go([(5.53, 9.0, plan.PATIO), (5.53, 10.0, plan.PATIO)], 1.5)
 
     inside_ship = lambda p: turned(PAD, 0, p)
@@ -680,6 +630,7 @@ def make_way():
         f"    shared.road = {{{along}}}\n"
         f"    shared.pad, shared.seat = {{{PAD[0]}, {PAD[1]}, {PAD[2]}}}, {{{', '.join(map(str, seat))}}}\n"
         f"    shared.ship_seat = {{{', '.join(map(str, ship_seat))}}}\n"
+        f"    shared.haunt = {{{', '.join(f'{k} = {v / inside.t:.5f}' for k, v in inside.marks.items())}}}\n"
         f"    shared.level, shared.moon_away, shared.moon_radius = {LEVEL}, {MOON_AWAY}, {MOON_RADIUS}\nend\n")
     for c in chapters:
         print(f"{c.name:24}{c.t:6.1f} s")
@@ -688,10 +639,10 @@ def make_way():
 
 def main():
     for source in sorted((HERE / "meshes").glob("*.sculta")):
-        # Those of the forest are copied, the road is made in tools/drive.py, and the lake in
-        # tools/make_lake_meshes.py
+        # Those of the forest and the house are copied, the road is made in tools/drive.py, the lake in
+        # tools/make_lake_meshes.py, and the figure in the house in tools/make_ghost.py
         made = source.with_suffix(".glb")
-        if source.name.startswith(("road_", "lake_")) or (the_woods.FOREST / "meshes" / source.name).exists() or made.exists() and made.stat().st_mtime >= source.stat().st_mtime:
+        if source.name.startswith(("road_", "lake_", "house_")) or (the_woods.FOREST / "meshes" / source.name).exists() or made.exists() and made.stat().st_mtime >= source.stat().st_mtime:
             continue
         subprocess.run([sys.argv[1], "eval", "--strict", "--scene", "--out", source.with_suffix(".glb"), source], check=True, capture_output=True)
     stays, comes = woods.entities()

@@ -1,0 +1,6 @@
+# The plaster ceiling of the room 'living'
+# Written by tools/make_meshes.py. Change that program, not this file.
+units("m")
+_slab = extrude2d([(0.181,0.181),(4.719,0.181),(4.719,4.619),(0.181,4.619)],2.6,2.62,plane="xy")
+_m0 = _slab | mat("ceiling",color=(0.8,0.79,0.75),roughness=0.8)
+ceiling_living = _m0 | smooth(35) | unwrap(margin=0.002)

@@ -1,0 +1,6 @@
+# The brick chimney from the attic floor to above the roof
+# Written by tools/make_meshes.py. Change that program, not this file.
+units("m")
+_shaft = union([box(0.74,0.45,4.7,at=(2.5,4.945,7.8)),box(0.82,0.53,0.14,at=(2.5,4.945,9.92))]) | cut([box(0.5,0.21,0.7,at=(2.5,4.945,9.9)),box(0.35,0.23,0.175,at=(2.795,4.735,10.1625))])
+_m0 = _shaft | mat("brick",color=(0.45,0.2,0.14),roughness=0.8)
+chimney = _m0 | smooth(35) | unwrap(margin=0.002)

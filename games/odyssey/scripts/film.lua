@@ -20,6 +20,7 @@ SECONDS = {
 -- Chapter, share of it that has gone by, and hour of the day. The sun rises while the car drives. Before and after that,
 -- time stands still: when the sun or the moon moves, all their shadows have to be drawn again in every frame.
 HOURS = {{1, 0, 2.6}, {3, 0.09, 2.6}, {3, 0.17, 3.6}, {3, 1, 11}}
+GLOOM = 1.5 -- how much brighter the picture can get in the house, in steps of two times
 CLOSES = 10 -- seconds after the end until the program closes itself
 SPEEDS = {0.25, 0.5, 1, 2, 4, 8}
 
@@ -28,9 +29,16 @@ ZONES = {
     {name = "woods_near", prefab = "zones/woods.prefab.json", from = {1, 0}, to = {3, 0.14}},
     -- It is there before the car stops, so that there is time to load it
     {name = "lake_near", prefab = "zones/lake.prefab.json", from = {3, 0.72}, to = {7, 0.45}},
+    -- The rooms. They go when the ship is so high that nobody can look into the house
+    {name = "house_walls_1", prefab = "zones/house_walls_1.prefab.json", from = {6, 0.10}, to = {10, 0.35}},
+    {name = "house_walls_2", prefab = "zones/house_walls_2.prefab.json", from = {6, 0.20}, to = {10, 0.35}},
+    {name = "house_walls_3", prefab = "zones/house_walls_3.prefab.json", from = {6, 0.30}, to = {10, 0.35}},
+    {name = "house_down", prefab = "zones/house_down.prefab.json", from = {6, 0.40}, to = {10, 0.35}},
+    {name = "house_up", prefab = "zones/house_up.prefab.json", from = {6, 0.50}, to = {10, 0.35}},
+    {name = "house_near", prefab = "zones/house_near.prefab.json", from = {6, 0.60}, to = {10, 0.35}},
 }
 -- How thick the mist is, by chapter and share of it
-MIST = {{1, 0, 0.034}, {2, 0, 0.022}, {3, 0.12, 0.010}, {3, 0.34, 0.0016}, {3, 0.6, 0.00012}, {9, 1, 0.00012}, {10, 0.5, 0}}
+MIST = {{1, 0, 0.034}, {2, 0, 0.022}, {3, 0.12, 0.010}, {3, 0.34, 0.0016}, {3, 0.6, 0.00012}, {8, 0.02, 0.00012}, {8, 0.08, 0.001}, {8, 0.9, 0.001}, {8, 0.97, 0.00012}, {9, 1, 0.00012}, {10, 0.5, 0}}
 
 -- How far from the camera there are shadows of the sun and the moon. By moonlight, nobody sees those far away. It grows slowly,
 -- because shadows that appear all at once would be seen. By day, it is as SHADOWS in tools/drive.py
@@ -571,13 +579,16 @@ function show(t, dt)
         for _, one in ipairs(by_night) do one.mesh.visible = not day end
         for _, one in ipairs(by_day) do one.mesh.visible = day end
     end
-    local lit = name == "The woods" and 1 or name == "Into the car" and (1 - 0.6 * ease(u / 0.25)) * (1 - ease((u - 0.55) / 0.15)) or name == "Under water" and 0.5 or name == "The house" and u < 0.94 and 0.5 or 0
+    local lit = name == "The woods" and 1 or name == "Into the car" and (1 - 0.6 * ease(u / 0.25)) * (1 - ease((u - 0.55) / 0.15)) or name == "Under water" and 0.5 or name == "The house" and u < 0.94 and 0.5 * (shared.flicker or 1) or 0
     move_torch(x, y, z, yaw, pitch, feet, lit)
     world.find("fog").fog.density = between(MIST, c, u)
     -- Most of the picture is black in space, which would make the rest too bright. So would the dark inside of the car by day
     entity.auto_exposure.max = frame == "ground" and 4 - 3.9 * ease((shared.hour or 0) / 2.5 - 1.8) or name == "The moon base" and 1 or -0.5
+    -- The rooms of the house are dark, but by day one can see in them
+    if name == "The house" then entity.auto_exposure.max = 0.1 + GLOOM * ease(u / 0.06) * ease((1 - u) / 0.05) end
     -- It starts and ends in the dark
     entity.camera.exposure = math.max(-12, -12 * (1 - clamp(t / 2.5, 0, 1)) - 12 * clamp((t - shared.long + 2.5) / 2.5, 0, 1))
+    shared.walked, shared.leap = walked, leap
     shared.chapter, shared.time, shared.hour, shared.frame, shared.place = c, t, between(HOURS, c, u), frame, {x, height, z}
 
     local title, small, keys = world.find("title"), world.find("clock"), world.find("keys")

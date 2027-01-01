@@ -30,8 +30,8 @@ F4 lets you fly around while the film goes on. Ten seconds after the end, the pr
 | 4 | Out of the car | 5 | It stops at a lake | Done |
 | 5 | Into the lake | 15 | A run along the jetty, and a jump | Done |
 | 6 | Under water | 40 | Shoals of perch and roach, a pike, and trees that sank long ago | Done. Fish move as in `games/reef` |
-| 7 | To the house | 28 | Out on the other side, and up to the front door | |
-| 8 | The house | 56 | Hall, living room, dining room, kitchen, and the room upstairs where the roof failed. A ship stands behind the house | `games/house` |
+| 7 | To the house | 28 | Out on the other side, through an old garden, and up to the front door | Done |
+| 8 | The house | 56 | Hall, living room, dining room, kitchen, and the room upstairs where the roof failed. A door falls shut, a chair moves, and somebody stands in the corridor. A ship stands behind the house | Done, from `games/house` |
 | 9 | The ship | 20 | Out of the back door, and in | |
 | 10 | Back over the forest | 38 | Over the house and the lake, and back along the road to the woods of the start | The forest is done |
 | 11 | Up into space | 20 | Through the clouds, until the Earth bends | `benchmarks/journey` |
@@ -43,9 +43,10 @@ F4 lets you fly around while the film goes on. Ten seconds after the end, the pr
 ## Change it
 
 * **The tempo:** the table `SECONDS` at the top of `scripts/film.lua`. Save it while the film runs, and it changes at once. All chapters together may take 8 minutes, which a test checks
-* **The way of the camera, and where things are:** `tools/make_world.py` writes the scene, the land, the materials, and `scripts/route.lua`. `tools/woods.py` puts the forest of `games/forest` into it, `tools/drive.py` makes the road, the ground, the trees, and the car, and `tools/lake.py` everything in and around the lake. It needs Python with numpy, and [Sculta](https://github.com/wrong-nebula/sculta) 0.5.1: `python3 tools/make_world.py <sculta>`
+* **The way of the camera, and where things are:** `tools/make_world.py` writes the scene, the land, the materials, and `scripts/route.lua`. `tools/woods.py` puts the forest of `games/forest` into it, `tools/drive.py` makes the road, the ground, the trees, and the car, `tools/lake.py` everything in and around the lake, and `tools/old_house.py` the house of `games/house`. It needs Python with numpy, and [Sculta](https://github.com/wrong-nebula/sculta) 0.5.1: `python3 tools/make_world.py <sculta>`
 * **The trees:** `tools/take_trees.py` took them from `benchmarks/tree_road`, and `tools/match_trees.py` made their billboards, and the colors with which all levels look the same. Nobody has to run these again, because the results are here. But after a change to the leaves, the light on them, or the distances in `tools/drive.py`, run `match_trees.py` and then `make_world.py`, or the switches can be seen
 * **The lake:** the color of the water and how far one sees through it are in `make_lake` in `tools/make_world.py`. Shoals, sunken trees, and the second at which the pike crosses the way are at the top of `tools/lake.py`. `tools/make_lake_meshes.py <sculta>` makes the fish, the plants, the jetty, and the boat, and `tools/make_lake_sounds.py` the sounds
+* **The house:** `scripts/haunt.lua` is what happens in it. The moments are marked along the way of the camera, in `make_way` in `tools/make_world.py`. `GLOOM` in `scripts/film.lua` is how well one sees in the dark rooms. `tools/make_house_sounds.py` makes the sounds, and `tools/make_ghost.py <sculta>` the figure. A change to the images needs those of `games/house`, which are not in git: run its `tools/make_images.py` first
 * **The shadows of trees:** `shaders/tree_shade.glsl` by day, and the meshes before sunrise. `SUNRISE` in `scripts/film.lua` changes from one to the other
 * **To check that nobody sees trees change:** `python3 tools/switches.py <kiln>`. The camera stands still, and only the distances of the switches move
 * **What is only there for a while:** the table `ZONES` in `scripts/film.lua`
@@ -60,4 +61,4 @@ F4 lets you fly around while the film goes on. Ten seconds after the end, the pr
 
 * Photos of bark, stone, soil, moss, gravel, asphalt, and wood: [Poly Haven](https://polyhaven.com), CC0. `games/forest/README.md` names them
 * All living trees: made with [TreeGen Studio](https://github.com/SamG-Coder/ProcThreeTree), MIT license, in `meshes/treegen_LICENSE.txt`
-* Everything else is made by the programs here and in `games/forest`
+* Everything else is made by the programs here, in `games/forest`, and in `games/house`

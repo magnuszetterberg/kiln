@@ -80,3 +80,16 @@ Real from the moment the car stops until the other shore.
 * 11 dead trees from TreeGen Studio, without leaves and with algae on top. Some of them still stand and reach out of the water
 * Murky water. One sees through about 20 m of it, and red is lost first. It was clearer at first, and the fish stuck out of it like plastic toys
 * 12 to 16 ms for a frame at 1920x1080 on an RTX 4070 Laptop. When the lake is loaded during the drive, one frame takes 33 ms
+
+## 6. The house, 2027-01-01
+
+![Twelve pictures: an old house behind a broken fence, dark rooms in the light of a torch, a figure at the end of a corridor, a hole in the roof, and a ship behind a window](progress/6_house.jpg)
+
+Real from the lake to the back door.
+
+* The abandoned house of `games/house`, with an old fence and two dead trees in front. It is dark inside while it is day outside
+* The front door falls shut behind the camera, and the torch flickers. A music box plays upstairs and gets slower. A chair moves by itself, and somebody walks on the floor above
+* At the end of the upper corridor stands a woman, until the torch fails. Later she looks out of a window at the back
+* The ship is hidden until one sees it through a window upstairs. The back door opens by itself
+* 76 MB more, mostly images. They are at most 2048 pixels wide, and smaller for rooms that nobody enters
+* About 11 ms for a frame at 1920x1080 on an RTX 4070 Laptop. The rooms are loaded in six parts during the swim, because all at once stopped the picture for 84 ms. Now the slowest frame takes 35 ms

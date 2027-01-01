@@ -1965,2634 +1965,1405 @@
     ]
    }
   },
-  "house_0": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     0.425,
-     1.43,
-     -0.1
-    ],
-    "scale": [
-     0.85,
-     2.86,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_1": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     1.3,
-     0.36,
-     -0.1
-    ],
-    "scale": [
-     0.9,
-     0.72,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_2": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     1.3,
-     2.515,
-     -0.1
-    ],
-    "scale": [
-     0.9,
-     0.69,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_3": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     2.375,
-     1.43,
-     -0.1
-    ],
-    "scale": [
-     1.25,
-     2.86,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_4": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     3.45,
-     0.36,
-     -0.1
-    ],
-    "scale": [
-     0.9,
-     0.72,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_5": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     3.45,
-     2.515,
-     -0.1
-    ],
-    "scale": [
-     0.9,
-     0.69,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_6": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     4.75,
-     1.43,
-     -0.1
-    ],
-    "scale": [
-     1.7,
-     2.86,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_7": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     6.05,
-     2.47,
-     -0.1
-    ],
-    "scale": [
-     0.9,
-     0.78,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_8": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     7.275,
-     1.43,
-     -0.1
-    ],
-    "scale": [
-     1.55,
-     2.86,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_9": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     8.35,
-     0.725,
-     -0.1
-    ],
-    "scale": [
-     0.6,
-     1.45,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_10": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     8.35,
-     2.63,
-     -0.1
-    ],
-    "scale": [
-     0.6,
-     0.46,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_11": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     8.825,
-     1.43,
-     -0.1
-    ],
-    "scale": [
-     0.35,
-     2.86,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_12": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     1.0,
-     1.43,
-     -8.5
-    ],
-    "scale": [
-     2.0,
-     2.86,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_13": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     2.45,
-     0.36,
-     -8.5
-    ],
-    "scale": [
-     0.9,
-     0.72,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_14": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     2.45,
-     2.515,
-     -8.5
-    ],
-    "scale": [
-     0.9,
-     0.69,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_15": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     4.0,
-     1.43,
-     -8.5
-    ],
-    "scale": [
-     2.2,
-     2.86,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_16": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     5.525,
-     2.455,
-     -8.5
-    ],
-    "scale": [
-     0.85,
-     0.81,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_17": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     6.35,
-     1.43,
-     -8.5
-    ],
-    "scale": [
-     0.8,
-     2.86,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_18": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     7.25,
-     0.54,
-     -8.5
-    ],
-    "scale": [
-     1.0,
-     1.08,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_19": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     7.25,
-     2.52,
-     -8.5
-    ],
-    "scale": [
-     1.0,
-     0.68,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_20": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     8.375,
-     1.43,
-     -8.5
-    ],
-    "scale": [
-     1.25,
-     2.86,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_21": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     0.1,
-     1.43,
-     -1.075
-    ],
-    "scale": [
-     0.2,
-     2.86,
-     1.75
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_22": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     0.1,
-     0.36,
-     -2.4
-    ],
-    "scale": [
-     0.2,
-     0.72,
-     0.9
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_23": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     0.1,
-     2.515,
-     -2.4
-    ],
-    "scale": [
-     0.2,
-     0.69,
-     0.9
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_24": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     0.1,
-     1.43,
-     -4.65
-    ],
-    "scale": [
-     0.2,
-     2.86,
-     3.6
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_25": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     0.1,
-     0.36,
-     -6.9
-    ],
-    "scale": [
-     0.2,
-     0.72,
-     0.9
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_26": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     0.1,
-     2.515,
-     -6.9
-    ],
-    "scale": [
-     0.2,
-     0.69,
-     0.9
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_27": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     0.1,
-     1.43,
-     -7.875
-    ],
-    "scale": [
-     0.2,
-     2.86,
-     1.05
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_28": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     8.9,
-     1.43,
-     -2.055
-    ],
-    "scale": [
-     0.2,
-     2.86,
-     3.71
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_29": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     8.9,
-     0.71,
-     -4.12
-    ],
-    "scale": [
-     0.2,
-     1.42,
-     0.42
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_30": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     8.9,
-     2.44,
-     -4.12
-    ],
-    "scale": [
-     0.2,
-     0.84,
-     0.42
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_31": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     8.9,
-     1.43,
-     -5.39
-    ],
-    "scale": [
-     0.2,
-     2.86,
-     2.12
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_32": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     8.9,
-     0.54,
-     -6.85
-    ],
-    "scale": [
-     0.2,
-     1.08,
-     0.8
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_33": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     8.9,
-     2.52,
-     -6.85
-    ],
-    "scale": [
-     0.2,
-     0.68,
-     0.8
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_34": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     8.9,
-     1.43,
-     -7.825
-    ],
-    "scale": [
-     0.2,
-     2.86,
-     1.15
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_35": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     0.425,
-     4.28,
-     -0.1
-    ],
-    "scale": [
-     0.85,
-     2.84,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_36": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     1.3,
-     3.22,
-     -0.1
-    ],
-    "scale": [
-     0.9,
-     0.72,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_37": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     1.3,
-     5.34,
-     -0.1
-    ],
-    "scale": [
-     0.9,
-     0.72,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_38": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     2.375,
-     4.28,
-     -0.1
-    ],
-    "scale": [
-     1.25,
-     2.84,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_39": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     3.45,
-     3.22,
-     -0.1
-    ],
-    "scale": [
-     0.9,
-     0.72,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_40": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     3.45,
-     5.34,
-     -0.1
-    ],
-    "scale": [
-     0.9,
-     0.72,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_41": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     5.15,
-     4.28,
-     -0.1
-    ],
-    "scale": [
-     2.5,
-     2.84,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_42": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     6.8,
-     3.22,
-     -0.1
-    ],
-    "scale": [
-     0.8,
-     0.72,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_43": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     6.8,
-     5.34,
-     -0.1
-    ],
-    "scale": [
-     0.8,
-     0.72,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_44": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     8.1,
-     4.28,
-     -0.1
-    ],
-    "scale": [
-     1.8,
-     2.84,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_45": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     0.45,
-     4.28,
-     -8.5
-    ],
-    "scale": [
-     0.9,
-     2.84,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_46": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     1.3,
-     3.22,
-     -8.5
-    ],
-    "scale": [
-     0.8,
-     0.72,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_47": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     1.3,
-     5.34,
-     -8.5
-    ],
-    "scale": [
-     0.8,
-     0.72,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_48": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     2.575,
-     4.28,
-     -8.5
-    ],
-    "scale": [
-     1.75,
-     2.84,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_49": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     3.75,
-     3.46,
-     -8.5
-    ],
-    "scale": [
-     0.6,
-     1.2,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_50": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     3.75,
-     5.355,
-     -8.5
-    ],
-    "scale": [
-     0.6,
-     0.69,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_51": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     4.95,
-     4.28,
-     -8.5
-    ],
-    "scale": [
-     1.8,
-     2.84,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_52": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     6.3,
-     3.22,
-     -8.5
-    ],
-    "scale": [
-     0.9,
-     0.72,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_53": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     6.3,
-     5.34,
-     -8.5
-    ],
-    "scale": [
-     0.9,
-     0.72,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_54": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     7.875,
-     4.28,
-     -8.5
-    ],
-    "scale": [
-     2.25,
-     2.84,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_55": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     0.1,
-     4.28,
-     -0.825
-    ],
-    "scale": [
-     0.2,
-     2.84,
-     1.25
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_56": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     0.1,
-     3.22,
-     -1.9
-    ],
-    "scale": [
-     0.2,
-     0.72,
-     0.9
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_57": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     0.1,
-     5.34,
-     -1.9
-    ],
-    "scale": [
-     0.2,
-     0.72,
-     0.9
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
-   },
-   "collider": {}
-  },
-  "house_58": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     0.1,
-     4.28,
-     -3.11
-    ],
-    "scale": [
-     0.2,
-     2.84,
-     1.52
-    ]
-   },
+  "house_floor_attic": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_floor_attic.glb",
+    "material": "materials/house_floor_attic.material.json"
    },
-   "collider": {}
-  },
-  "house_59": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     0.1,
-     3.285,
-     -4.15
-    ],
-    "scale": [
-     0.2,
-     0.85,
-     0.56
-    ]
+   "collider": {
+    "shape": "mesh"
    },
+   "parent": "house"
+  },
+  "house_frame": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_frame.glb",
+    "material": "materials/house_frame.material.json"
    },
-   "collider": {}
+   "parent": "house"
   },
-  "house_60": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     0.1,
-     5.305,
-     -4.15
-    ],
-    "scale": [
-     0.2,
-     0.79,
-     0.56
-    ]
-   },
+  "house_roof_frame": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_roof_frame.glb",
+    "material": "materials/house_roof_frame.material.json"
    },
-   "collider": {}
-  },
-  "house_61": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     0.1,
-     4.28,
-     -5.465
-    ],
-    "scale": [
-     0.2,
-     2.84,
-     2.07
-    ]
+   "collider": {
+    "shape": "mesh"
    },
+   "parent": "house"
+  },
+  "house_roof_boards": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_roof_boards.glb",
+    "material": "materials/house_roof_boards.material.json"
    },
-   "collider": {}
-  },
-  "house_62": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     0.1,
-     3.22,
-     -6.9
-    ],
-    "scale": [
-     0.2,
-     0.72,
-     0.8
-    ]
+   "collider": {
+    "shape": "mesh"
    },
+   "parent": "house"
+  },
+  "house_roof_shingles_south": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_roof_shingles_south.glb",
+    "material": "materials/house_roof_shingles_south.material.json"
    },
-   "collider": {}
+   "parent": "house"
   },
-  "house_63": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     0.1,
-     5.34,
-     -6.9
-    ],
-    "scale": [
-     0.2,
-     0.72,
-     0.8
-    ]
-   },
+  "house_roof_shingles_north": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_roof_shingles_north.glb",
+    "material": "materials/house_roof_shingles_north.material.json"
    },
-   "collider": {}
+   "parent": "house"
   },
-  "house_64": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     0.1,
-     4.28,
-     -7.85
-    ],
-    "scale": [
-     0.2,
-     2.84,
-     1.1
-    ]
-   },
+  "house_roof_trim": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_roof_trim.glb",
+    "material": "materials/house_roof_trim.material.json"
    },
-   "collider": {}
-  },
-  "house_65": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     8.9,
-     4.28,
-     -3.125
-    ],
-    "scale": [
-     0.2,
-     2.84,
-     5.85
-    ]
+   "collider": {
+    "shape": "mesh"
    },
+   "parent": "house"
+  },
+  "house_siding_front": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_siding_front.glb",
+    "material": "materials/house_siding_front.material.json"
    },
-   "collider": {}
-  },
-  "house_66": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     8.9,
-     3.22,
-     -6.5
-    ],
-    "scale": [
-     0.2,
-     0.72,
-     0.9
-    ]
+   "collider": {
+    "shape": "mesh"
    },
+   "parent": "house"
+  },
+  "house_siding_back": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_siding_back.glb",
+    "material": "materials/house_siding_back.material.json"
    },
-   "collider": {}
-  },
-  "house_67": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     8.9,
-     5.34,
-     -6.5
-    ],
-    "scale": [
-     0.2,
-     0.72,
-     0.9
-    ]
+   "collider": {
+    "shape": "mesh"
    },
+   "parent": "house"
+  },
+  "house_siding_west": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_siding_west.glb",
+    "material": "materials/house_siding_west.material.json"
    },
-   "collider": {}
-  },
-  "house_68": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     8.9,
-     4.28,
-     -7.675
-    ],
-    "scale": [
-     0.2,
-     2.84,
-     1.45
-    ]
+   "collider": {
+    "shape": "mesh"
    },
+   "parent": "house"
+  },
+  "house_siding_east": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_siding_east.glb",
+    "material": "materials/house_siding_east.material.json"
    },
-   "collider": {}
-  },
-  "house_69": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     4.75,
-     1.3,
-     -1.375
-    ],
-    "scale": [
-     0.1,
-     2.6,
-     2.35
-    ]
+   "collider": {
+    "shape": "mesh"
    },
+   "parent": "house"
+  },
+  "house_corners": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_corners.glb",
+    "material": "materials/house_corners.material.json"
    },
-   "collider": {}
+   "parent": "house"
   },
-  "house_70": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     4.75,
-     2.325,
-     -2.975
-    ],
-    "scale": [
-     0.1,
-     0.55,
-     0.85
-    ]
-   },
+  "house_foundation": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_foundation.glb",
+    "material": "materials/house_foundation.material.json"
    },
-   "collider": {}
-  },
-  "house_71": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     4.75,
-     1.3,
-     -5.0
-    ],
-    "scale": [
-     0.1,
-     2.6,
-     3.2
-    ]
+   "collider": {
+    "shape": "mesh"
    },
+   "parent": "house"
+  },
+  "house_porch_deck": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_porch_deck.glb",
+    "material": "materials/house_porch_deck.material.json"
    },
-   "collider": {}
-  },
-  "house_72": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     4.75,
-     2.325,
-     -7.025
-    ],
-    "scale": [
-     0.1,
-     0.55,
-     0.85
-    ]
+   "collider": {
+    "shape": "mesh"
    },
+   "parent": "house"
+  },
+  "house_porch_rail": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_porch_rail.glb",
+    "material": "materials/house_porch_rail.material.json"
    },
-   "collider": {}
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
   },
-  "house_73": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     4.75,
-     1.3,
-     -7.925
-    ],
-    "scale": [
-     0.1,
-     2.6,
-     0.95
-    ]
+  "house_porch_roof": {
+   "mesh": {
+    "source": "meshes/house_porch_roof.glb",
+    "material": "materials/house_porch_roof.material.json"
    },
+   "parent": "house"
+  },
+  "house_patio": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_patio.glb",
+    "material": "materials/house_patio.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
    },
-   "collider": {}
+   "parent": "house"
   },
-  "house_74": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     1.875,
-     1.3,
-     -4.65
-    ],
-    "scale": [
-     3.35,
-     2.6,
-     0.1
-    ]
+  "house_chimney": {
+   "mesh": {
+    "source": "meshes/house_chimney.glb",
+    "material": "materials/house_chimney.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
    },
+   "parent": "house"
+  },
+  "house_doorframe_front": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_doorframe_front.glb",
+    "material": "materials/house_doorframe_front.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
    },
-   "collider": {}
+   "parent": "house"
   },
-  "house_75": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     3.975,
-     2.325,
-     -4.65
-    ],
-    "scale": [
-     0.85,
-     0.55,
-     0.1
-    ]
+  "house_doorframe_back": {
+   "mesh": {
+    "source": "meshes/house_doorframe_back.glb",
+    "material": "materials/house_doorframe_back.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
    },
+   "parent": "house"
+  },
+  "house_window_living_a": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_window_living_a.glb",
+    "material": "materials/house_window_living_a.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
    },
-   "collider": {}
+   "parent": "house"
   },
-  "house_76": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     4.925,
-     1.3,
-     -4.65
-    ],
-    "scale": [
-     1.05,
-     2.6,
-     0.1
-    ]
+  "house_glass_living_a": {
+   "mesh": {
+    "source": "meshes/house_glass_living_a.glb",
+    "material": "materials/house_glass_living_a.material.json",
+    "casts_shadows": false
    },
+   "parent": "house"
+  },
+  "house_window_living_b": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_window_living_b.glb",
+    "material": "materials/house_window_living_b.material.json"
    },
-   "collider": {}
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
   },
-  "house_77": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     5.875,
-     2.325,
-     -4.65
-    ],
-    "scale": [
-     0.85,
-     0.55,
-     0.1
-    ]
+  "house_glass_living_b": {
+   "mesh": {
+    "source": "meshes/house_glass_living_b.glb",
+    "material": "materials/house_glass_living_b.material.json",
+    "casts_shadows": false
    },
+   "parent": "house"
+  },
+  "house_window_living_w": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_window_living_w.glb",
+    "material": "materials/house_window_living_w.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
    },
-   "collider": {}
+   "parent": "house"
   },
-  "house_78": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     7.55,
-     1.3,
-     -4.65
-    ],
-    "scale": [
-     2.5,
-     2.6,
-     0.1
-    ]
+  "house_glass_living_w": {
+   "mesh": {
+    "source": "meshes/house_glass_living_w.glb",
+    "material": "materials/house_glass_living_w.material.json",
+    "casts_shadows": false
    },
+   "parent": "house"
+  },
+  "house_boards_living_w": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_boards_living_w.glb",
+    "material": "materials/house_boards_living_w.material.json"
    },
-   "collider": {}
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
   },
-  "house_79": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     0.41,
-     4.16,
-     -4.65
-    ],
-    "scale": [
-     0.42,
-     2.6,
-     0.1
-    ]
+  "house_window_dining_w": {
+   "mesh": {
+    "source": "meshes/house_window_dining_w.glb",
+    "material": "materials/house_window_dining_w.material.json"
    },
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
+  },
+  "house_glass_dining_w": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_glass_dining_w.glb",
+    "material": "materials/house_glass_dining_w.material.json",
+    "casts_shadows": false
    },
-   "collider": {}
+   "parent": "house"
   },
-  "house_80": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     1.045,
-     5.185,
-     -4.65
-    ],
-    "scale": [
-     0.85,
-     0.55,
-     0.1
-    ]
+  "house_window_dining_n": {
+   "mesh": {
+    "source": "meshes/house_window_dining_n.glb",
+    "material": "materials/house_window_dining_n.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
    },
+   "parent": "house"
+  },
+  "house_glass_dining_n": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_glass_dining_n.glb",
+    "material": "materials/house_glass_dining_n.material.json",
+    "casts_shadows": false
    },
-   "collider": {}
+   "parent": "house"
   },
-  "house_81": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     2.485,
-     4.16,
-     -4.65
-    ],
-    "scale": [
-     2.03,
-     2.6,
-     0.1
-    ]
+  "house_boards_dining_n": {
+   "mesh": {
+    "source": "meshes/house_boards_dining_n.glb",
+    "material": "materials/house_boards_dining_n.material.json"
    },
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
+  },
+  "house_window_kitchen_n": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_window_kitchen_n.glb",
+    "material": "materials/house_window_kitchen_n.material.json"
    },
-   "collider": {}
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
   },
-  "house_82": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     3.925,
-     5.185,
-     -4.65
-    ],
-    "scale": [
-     0.85,
-     0.55,
-     0.1
-    ]
+  "house_glass_kitchen_n": {
+   "mesh": {
+    "source": "meshes/house_glass_kitchen_n.glb",
+    "material": "materials/house_glass_kitchen_n.material.json",
+    "casts_shadows": false
    },
+   "parent": "house"
+  },
+  "house_window_kitchen_e": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_window_kitchen_e.glb",
+    "material": "materials/house_window_kitchen_e.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
    },
-   "collider": {}
+   "parent": "house"
   },
-  "house_83": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     5.275,
-     4.16,
-     -4.65
-    ],
-    "scale": [
-     1.85,
-     2.6,
-     0.1
-    ]
+  "house_glass_kitchen_e": {
+   "mesh": {
+    "source": "meshes/house_glass_kitchen_e.glb",
+    "material": "materials/house_glass_kitchen_e.material.json",
+    "casts_shadows": false
    },
+   "parent": "house"
+  },
+  "house_window_hall": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_window_hall.glb",
+    "material": "materials/house_window_hall.material.json"
    },
-   "collider": {}
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
   },
-  "house_84": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     6.625,
-     5.185,
-     -4.65
-    ],
-    "scale": [
-     0.85,
-     0.55,
-     0.1
-    ]
+  "house_glass_hall": {
+   "mesh": {
+    "source": "meshes/house_glass_hall.glb",
+    "material": "materials/house_glass_hall.material.json",
+    "casts_shadows": false
    },
+   "parent": "house"
+  },
+  "house_window_toilet": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_window_toilet.glb",
+    "material": "materials/house_window_toilet.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
    },
-   "collider": {}
+   "parent": "house"
   },
-  "house_85": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     7.925,
-     4.16,
-     -4.65
-    ],
-    "scale": [
-     1.75,
-     2.6,
-     0.1
-    ]
+  "house_glass_toilet": {
+   "mesh": {
+    "source": "meshes/house_glass_toilet.glb",
+    "material": "materials/house_glass_toilet.material.json",
+    "casts_shadows": false
    },
+   "parent": "house"
+  },
+  "house_window_main_a": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_window_main_a.glb",
+    "material": "materials/house_window_main_a.material.json"
    },
-   "collider": {}
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
   },
-  "house_86": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     1.85,
-     4.16,
-     -3.65
-    ],
-    "scale": [
-     3.3,
-     2.6,
-     0.1
-    ]
+  "house_glass_main_a": {
+   "mesh": {
+    "source": "meshes/house_glass_main_a.glb",
+    "material": "materials/house_glass_main_a.material.json",
+    "casts_shadows": false
    },
+   "parent": "house"
+  },
+  "house_window_main_b": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_window_main_b.glb",
+    "material": "materials/house_window_main_b.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
    },
-   "collider": {}
+   "parent": "house"
   },
-  "house_87": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     3.925,
-     5.185,
-     -3.65
-    ],
-    "scale": [
-     0.85,
-     0.55,
-     0.1
-    ]
+  "house_glass_main_b": {
+   "mesh": {
+    "source": "meshes/house_glass_main_b.glb",
+    "material": "materials/house_glass_main_b.material.json",
+    "casts_shadows": false
    },
+   "parent": "house"
+  },
+  "house_window_main_w": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_window_main_w.glb",
+    "material": "materials/house_window_main_w.material.json"
    },
-   "collider": {}
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
   },
-  "house_88": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     5.025,
-     4.16,
-     -3.65
-    ],
-    "scale": [
-     1.35,
-     2.6,
-     0.1
-    ]
+  "house_glass_main_w": {
+   "mesh": {
+    "source": "meshes/house_glass_main_w.glb",
+    "material": "materials/house_glass_main_w.material.json",
+    "casts_shadows": false
    },
+   "parent": "house"
+  },
+  "house_window_landing": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_window_landing.glb",
+    "material": "materials/house_window_landing.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
    },
-   "collider": {}
+   "parent": "house"
   },
-  "house_89": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     4.75,
-     4.16,
-     -1.9
-    ],
-    "scale": [
-     0.1,
-     2.6,
-     3.4
-    ]
+  "house_glass_landing": {
+   "mesh": {
+    "source": "meshes/house_glass_landing.glb",
+    "material": "materials/house_glass_landing.material.json",
+    "casts_shadows": false
    },
+   "parent": "house"
+  },
+  "house_window_corridor": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_window_corridor.glb",
+    "material": "materials/house_window_corridor.material.json"
    },
-   "collider": {}
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
   },
-  "house_90": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     5.65,
-     4.16,
-     -2.35
-    ],
-    "scale": [
-     0.1,
-     2.6,
-     2.5
-    ]
+  "house_glass_corridor": {
+   "mesh": {
+    "source": "meshes/house_glass_corridor.glb",
+    "material": "materials/house_glass_corridor.material.json",
+    "casts_shadows": false
    },
+   "parent": "house"
+  },
+  "house_window_small_w": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_window_small_w.glb",
+    "material": "materials/house_window_small_w.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
    },
-   "collider": {}
+   "parent": "house"
   },
-  "house_91": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     4.83,
-     4.16,
-     -1.15
-    ],
-    "scale": [
-     0.06,
-     2.6,
-     0.1
-    ]
+  "house_glass_small_w": {
+   "mesh": {
+    "source": "meshes/house_glass_small_w.glb",
+    "material": "materials/house_glass_small_w.material.json",
+    "casts_shadows": false
    },
+   "parent": "house"
+  },
+  "house_boards_small_w": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_boards_small_w.glb",
+    "material": "materials/house_boards_small_w.material.json"
    },
-   "collider": {}
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
   },
-  "house_92": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     5.21,
-     5.185,
-     -1.15
-    ],
-    "scale": [
-     0.7,
-     0.55,
-     0.1
-    ]
+  "house_window_small_n": {
+   "mesh": {
+    "source": "meshes/house_window_small_n.glb",
+    "material": "materials/house_window_small_n.material.json"
    },
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
+  },
+  "house_glass_small_n": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_glass_small_n.glb",
+    "material": "materials/house_glass_small_n.material.json",
+    "casts_shadows": false
    },
-   "collider": {}
+   "parent": "house"
   },
-  "house_93": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     5.58,
-     4.16,
-     -1.15
-    ],
-    "scale": [
-     0.04,
-     2.6,
-     0.1
-    ]
+  "house_window_bath": {
+   "mesh": {
+    "source": "meshes/house_window_bath.glb",
+    "material": "materials/house_window_bath.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
    },
+   "parent": "house"
+  },
+  "house_glass_bath": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_glass_bath.glb",
+    "material": "materials/house_glass_bath.material.json",
+    "casts_shadows": false
    },
-   "collider": {}
+   "parent": "house"
   },
-  "house_94": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     4.75,
-     4.16,
-     -6.55
-    ],
-    "scale": [
-     0.1,
-     2.6,
-     3.7
-    ]
+  "house_window_child_n": {
+   "mesh": {
+    "source": "meshes/house_window_child_n.glb",
+    "material": "materials/house_window_child_n.material.json"
    },
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
+  },
+  "house_glass_child_n": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_glass_child_n.glb",
+    "material": "materials/house_glass_child_n.material.json",
+    "casts_shadows": false
    },
-   "collider": {}
+   "parent": "house"
   },
-  "house_95": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     2.55,
-     4.16,
-     -6.55
-    ],
-    "scale": [
-     0.1,
-     2.6,
-     3.7
-    ]
+  "house_window_child_e": {
+   "mesh": {
+    "source": "meshes/house_window_child_e.glb",
+    "material": "materials/house_window_child_e.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
    },
+   "parent": "house"
+  },
+  "house_glass_child_e": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/wall.material.json"
+    "source": "meshes/house_glass_child_e.glb",
+    "material": "materials/house_glass_child_e.material.json",
+    "casts_shadows": false
    },
-   "collider": {}
+   "parent": "house"
   },
-  "house_96": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     4.5,
-     -0.35,
-     -4.3
-    ],
-    "scale": [
-     9.0,
-     0.7,
-     8.6
-    ]
+  "house_window_attic": {
+   "mesh": {
+    "source": "meshes/house_window_attic.glb",
+    "material": "materials/house_window_attic.material.json"
    },
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
+  },
+  "house_glass_attic": {
    "mesh": {
-    "source": "cube",
-    "material": "materials/floor.material.json"
+    "source": "meshes/house_glass_attic.glb",
+    "material": "materials/house_glass_attic.material.json",
+    "casts_shadows": false
    },
-   "collider": {}
+   "parent": "house"
   },
-  "house_97": {
-   "parent": "house",
+  "house_door_front": {
    "transform": {
     "position": [
-     4.05,
-     2.73,
-     -4.3
+     5.601,
+     0.004,
+     -0.18
     ],
-    "scale": [
-     7.7,
-     0.26,
-     8.2
+    "rotation": [
+     0,
+     78,
+     -0.4
     ]
    },
    "mesh": {
-    "source": "cube",
-    "material": "materials/floor.material.json"
+    "source": "meshes/house_door_front.glb",
+    "material": "materials/house_door_front.material.json"
    },
-   "collider": {}
+   "collider": {
+    "shape": "hull"
+   },
+   "rigid_body": {
+    "type": "kinematic"
+   },
+   "parent": "house"
   },
-  "house_98": {
-   "parent": "house",
+  "house_door_back": {
    "transform": {
     "position": [
-     8.35,
-     2.73,
-     -6.07
+     5.101,
+     0.004,
+     -8.42
     ],
-    "scale": [
-     0.9,
-     0.26,
-     4.66
+    "rotation": [
+     0,
+     -96,
+     -1.3
     ]
    },
    "mesh": {
-    "source": "cube",
-    "material": "materials/floor.material.json"
+    "source": "meshes/house_door_back.glb",
+    "material": "materials/house_door_back.material.json"
    },
-   "collider": {}
+   "collider": {
+    "shape": "hull"
+   },
+   "rigid_body": {
+    "type": "kinematic"
+   },
+   "parent": "house"
   },
-  "house_99": {
-   "parent": "house",
+  "house_puddle_patio": {
    "transform": {
     "position": [
-     3.65,
-     5.58,
-     -4.3
-    ],
-    "scale": [
      6.9,
-     0.24,
-     8.2
+     -0.54,
+     -10.2
+    ],
+    "rotation": [
+     -90,
+     10,
+     0
     ]
    },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/floor.material.json"
-   },
-   "collider": {}
-  },
-  "house_100": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     7.95,
-     5.58,
-     -3.3
-    ],
-    "scale": [
-     1.7,
-     0.24,
-     6.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/floor.material.json"
-   },
-   "collider": {}
-  },
-  "house_101": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     8.75,
-     5.58,
-     -7.4
-    ],
-    "scale": [
-     0.1,
-     0.24,
-     2.0
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/floor.material.json"
-   },
-   "collider": {}
-  },
-  "house_102": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     7.9,
-     5.58,
-     -8.3
-    ],
-    "scale": [
+   "decal": {
+    "material": "materials/house_puddle.material.json",
+    "size": [
+     1.9,
      1.6,
-     0.24,
-     0.2
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/floor.material.json"
-   },
-   "collider": {}
-  },
-  "house_103": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     7.48,
-     0.0953,
-     -0.65
+     0.1
     ],
-    "scale": [
-     0.28,
-     0.1907,
-     0.9
-    ]
+    "angle": 40
    },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/floor.material.json"
-   },
-   "collider": {}
+   "parent": "house"
   },
-  "house_104": {
-   "parent": "house",
+  "house_fence_2": {
    "transform": {
     "position": [
-     7.76,
-     0.1907,
-     -0.65
-    ],
-    "scale": [
-     0.28,
-     0.3813,
-     0.9
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/floor.material.json"
-   },
-   "collider": {}
-  },
-  "house_105": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     8.35,
-     0.286,
-     -0.65
-    ],
-    "scale": [
-     0.9,
-     0.572,
-     0.9
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/floor.material.json"
-   },
-   "collider": {}
-  },
-  "house_106": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     8.35,
-     0.572,
-     -1.22
-    ],
-    "scale": [
-     0.9,
-     0.3813,
-     0.24
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/floor.material.json"
-   },
-   "collider": {}
-  },
-  "house_107": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     8.35,
-     0.7627,
-     -1.46
-    ],
-    "scale": [
-     0.9,
-     0.3813,
-     0.24
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/floor.material.json"
-   },
-   "collider": {}
-  },
-  "house_108": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     8.35,
-     0.9533,
-     -1.7
-    ],
-    "scale": [
-     0.9,
-     0.3813,
-     0.24
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/floor.material.json"
-   },
-   "collider": {}
-  },
-  "house_109": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     8.35,
-     1.144,
-     -1.94
-    ],
-    "scale": [
-     0.9,
-     0.3813,
-     0.24
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/floor.material.json"
-   },
-   "collider": {}
-  },
-  "house_110": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     8.35,
-     1.3347,
-     -2.18
-    ],
-    "scale": [
-     0.9,
-     0.3813,
-     0.24
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/floor.material.json"
-   },
-   "collider": {}
-  },
-  "house_111": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     8.35,
-     1.5253,
-     -2.42
-    ],
-    "scale": [
-     0.9,
-     0.3813,
-     0.24
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/floor.material.json"
-   },
-   "collider": {}
-  },
-  "house_112": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     8.35,
-     1.716,
-     -2.66
-    ],
-    "scale": [
-     0.9,
-     0.3813,
-     0.24
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/floor.material.json"
-   },
-   "collider": {}
-  },
-  "house_113": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     8.35,
-     1.9067,
-     -2.9
-    ],
-    "scale": [
-     0.9,
-     0.3813,
-     0.24
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/floor.material.json"
-   },
-   "collider": {}
-  },
-  "house_114": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     8.35,
-     2.0973,
-     -3.14
-    ],
-    "scale": [
-     0.9,
-     0.3813,
-     0.24
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/floor.material.json"
-   },
-   "collider": {}
-  },
-  "house_115": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     8.35,
-     2.288,
-     -3.38
-    ],
-    "scale": [
-     0.9,
-     0.3813,
-     0.24
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/floor.material.json"
-   },
-   "collider": {}
-  },
-  "house_116": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     8.35,
-     2.4787,
-     -3.62
-    ],
-    "scale": [
-     0.9,
-     0.3813,
-     0.24
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/floor.material.json"
-   },
-   "collider": {}
-  },
-  "house_117": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     6.05,
-     -0.4,
-     1.0
-    ],
-    "scale": [
-     2.9,
-     0.6,
-     2.0
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/floor.material.json"
-   },
-   "collider": {}
-  },
-  "house_118": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     5.7,
-     -0.62,
-     -9.8
-    ],
-    "scale": [
-     3.0,
-     0.16,
-     2.4
-    ]
-   },
-   "mesh": {
-    "source": "cube",
-    "material": "materials/floor.material.json"
-   },
-   "collider": {}
-  },
-  "roof_119": {
-   "parent": "house",
-   "transform": {
-    "position": [
-     4.5,
-     7.423,
-     -1.97
+     -6.55,
+     -0.64,
+     12.0
     ],
     "rotation": [
-     40.0,
-     0,
-     0
-    ],
-    "scale": [
-     9.8,
-     0.16,
-     6.2
+     2.139013632357978,
+     -0.2987326639549007,
+     -0.32528010134563784
     ]
    },
    "mesh": {
-    "source": "cube",
-    "material": "materials/roof.material.json"
-   }
+    "source": "meshes/house_fence_1.glb",
+    "material": "materials/house_fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
   },
-  "roof_120": {
-   "parent": "house",
+  "house_fence_3": {
    "transform": {
     "position": [
-     3.3,
-     7.423,
-     -6.63
+     -4.1,
+     -0.64,
+     12.0
     ],
     "rotation": [
-     -40.0,
-     0,
-     0
-    ],
-    "scale": [
-     7.4,
-     0.16,
-     6.2
+     2.930696426041746,
+     0.45592601369024516,
+     1.1423399523014524
     ]
    },
    "mesh": {
-    "source": "cube",
-    "material": "materials/roof.material.json"
-   }
+    "source": "meshes/house_fence_2.glb",
+    "material": "materials/house_fence_2.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
   },
-  "roof_121": {
-   "parent": "house",
+  "house_fence_4": {
    "transform": {
     "position": [
-     9.075,
-     7.423,
-     -6.63
+     -1.65,
+     -0.64,
+     12.0
     ],
     "rotation": [
-     -40.0,
-     0,
-     0
-    ],
-    "scale": [
-     0.65,
-     0.16,
-     6.2
+     -1.5446721205918619,
+     1.983929376425265,
+     0.7847200074886874
     ]
    },
    "mesh": {
-    "source": "cube",
-    "material": "materials/roof.material.json"
-   }
+    "source": "meshes/house_fence_1.glb",
+    "material": "materials/house_fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
   },
-  "furniture_0": {
-   "parent": "house",
+  "house_fence_6": {
    "transform": {
     "position": [
-     0.95,
-     0.4,
-     -1.5
+     3.25,
+     -0.64,
+     12.0
     ],
-    "scale": [
-     0.9,
-     0.8,
-     1.8
+    "rotation": [
+     -10.996192758213045,
+     0.30072260657433886,
+     2.9077564095461885
     ]
    },
    "mesh": {
-    "source": "cube",
-    "material": "materials/goods.material.json"
+    "source": "meshes/house_fence_3.glb",
+    "material": "materials/house_fence_3.material.json"
    },
-   "collider": {}
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
   },
-  "furniture_1": {
-   "parent": "house",
+  "house_fence_7": {
    "transform": {
     "position": [
-     2.45,
-     0.6,
-     -4.4
+     6.67,
+     -0.64,
+     12.0
     ],
-    "scale": [
-     1.3,
-     1.2,
-     0.4
+    "rotation": [
+     5.732344855074808,
+     -0.11205796301690671,
+     -0.8087834603313835
     ]
    },
    "mesh": {
-    "source": "cube",
-    "material": "materials/goods.material.json"
+    "source": "meshes/house_fence_1.glb",
+    "material": "materials/house_fence_1.material.json"
    },
-   "collider": {}
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
   },
-  "furniture_2": {
-   "parent": "house",
+  "house_fence_8": {
    "transform": {
     "position": [
-     2.1,
-     0.375,
-     -6.8
+     9.12,
+     -0.64,
+     12.0
     ],
-    "scale": [
-     1.6,
-     0.75,
-     1.2
+    "rotation": [
+     2.1873272296369155,
+     1.8438105085394836,
+     -0.4181264732942673
     ]
    },
    "mesh": {
-    "source": "cube",
-    "material": "materials/goods.material.json"
+    "source": "meshes/house_fence_2.glb",
+    "material": "materials/house_fence_2.material.json"
    },
-   "collider": {}
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
   },
-  "furniture_3": {
-   "parent": "house",
+  "house_fence_9": {
    "transform": {
     "position": [
-     8.3,
-     0.45,
-     -5.4
+     11.57,
+     -0.64,
+     12.0
     ],
-    "scale": [
-     0.8,
-     0.9,
-     1.2
+    "rotation": [
+     20.708839010283988,
+     0.6965265834168113,
+     0.2830734685591379
     ]
    },
    "mesh": {
-    "source": "cube",
-    "material": "materials/goods.material.json"
+    "source": "meshes/house_fence_1.glb",
+    "material": "materials/house_fence_1.material.json"
    },
-   "collider": {}
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
   },
-  "furniture_4": {
-   "parent": "house",
+  "house_fence_10": {
    "transform": {
     "position": [
-     7.45,
-     0.45,
-     -8.1
+     14.02,
+     -0.64,
+     12.0
     ],
-    "scale": [
-     2.5,
-     0.9,
-     0.6
+    "rotation": [
+     0.8704922844991351,
+     -0.22241706037904732,
+     0.7684931204414164
     ]
    },
    "mesh": {
-    "source": "cube",
-    "material": "materials/goods.material.json"
+    "source": "meshes/house_fence_1.glb",
+    "material": "materials/house_fence_1.material.json"
    },
-   "collider": {}
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
   },
-  "furniture_5": {
-   "parent": "house",
+  "house_fence_11": {
    "transform": {
     "position": [
-     5.425,
-     3.11,
-     -7.65
+     16.47,
+     -0.64,
+     12.0
     ],
-    "scale": [
-     0.95,
-     0.5,
-     1.3
+    "rotation": [
+     -4.144003901841484,
+     1.718232507005968,
+     0.2757378971477382
     ]
    },
    "mesh": {
-    "source": "cube",
-    "material": "materials/goods.material.json"
+    "source": "meshes/house_fence_1.glb",
+    "material": "materials/house_fence_1.material.json"
    },
-   "collider": {}
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
   },
-  "furniture_6": {
-   "parent": "house",
+  "house_fence_12": {
    "transform": {
     "position": [
-     8.05,
-     3.71,
+     -9.0,
+     -0.64,
+     12.0
+    ],
+    "rotation": [
+     -4.491551198116053,
+     91.23995419876292,
+     -0.23115055458001887
+    ]
+   },
+   "mesh": {
+    "source": "meshes/house_fence_1.glb",
+    "material": "materials/house_fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
+  },
+  "house_fence_13": {
+   "transform": {
+    "position": [
+     -9.0,
+     -0.64,
+     9.55
+    ],
+    "rotation": [
+     -3.887239849456525,
+     88.56964518173135,
+     -1.2703806965288538
+    ]
+   },
+   "mesh": {
+    "source": "meshes/house_fence_1.glb",
+    "material": "materials/house_fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
+  },
+  "house_fence_14": {
+   "transform": {
+    "position": [
+     -9.0,
+     -0.64,
+     7.1
+    ],
+    "rotation": [
+     25.885391356961687,
+     89.5235511633535,
+     -1.3875193039598717
+    ]
+   },
+   "mesh": {
+    "source": "meshes/house_fence_1.glb",
+    "material": "materials/house_fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
+  },
+  "house_fence_16": {
+   "transform": {
+    "position": [
+     -9.0,
+     -0.64,
+     2.2
+    ],
+    "rotation": [
+     0.6934279122553939,
+     89.17047205585959,
+     0.7384054763661534
+    ]
+   },
+   "mesh": {
+    "source": "meshes/house_fence_1.glb",
+    "material": "materials/house_fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
+  },
+  "house_fence_17": {
+   "transform": {
+    "position": [
+     -9.0,
+     -0.64,
+     -0.25
+    ],
+    "rotation": [
+     32.93699069592611,
+     93.61022907666433,
+     -2.1265981630082647
+    ]
+   },
+   "mesh": {
+    "source": "meshes/house_fence_1.glb",
+    "material": "materials/house_fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
+  },
+  "house_fence_18": {
+   "transform": {
+    "position": [
+     -9.0,
+     -0.64,
+     -2.7
+    ],
+    "rotation": [
+     -4.4763696188257995,
+     89.30781450314562,
+     -0.06104242012718055
+    ]
+   },
+   "mesh": {
+    "source": "meshes/house_fence_1.glb",
+    "material": "materials/house_fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
+  },
+  "house_fence_19": {
+   "transform": {
+    "position": [
+     -9.0,
+     -0.64,
      -5.15
     ],
-    "scale": [
-     1.3,
-     1.7,
-     0.5
+    "rotation": [
+     -2.7588049435362216,
+     88.95000582130884,
+     1.6444009954238967
     ]
    },
    "mesh": {
-    "source": "cube",
-    "material": "materials/goods.material.json"
+    "source": "meshes/house_fence_1.glb",
+    "material": "materials/house_fence_1.material.json"
    },
-   "collider": {}
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
   },
-  "furniture_7": {
-   "parent": "house",
+  "house_fence_20": {
    "transform": {
     "position": [
-     1.4,
-     3.135,
-     -1.65
+     -9.0,
+     -0.64,
+     -7.6
     ],
-    "scale": [
-     1.6,
-     0.55,
-     1.9
+    "rotation": [
+     1.0374744506311113,
+     89.67435088131623,
+     0.6592378273201915
     ]
    },
    "mesh": {
-    "source": "cube",
-    "material": "materials/goods.material.json"
+    "source": "meshes/house_fence_1.glb",
+    "material": "materials/house_fence_1.material.json"
    },
-   "collider": {}
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
   },
-  "house_probes": {
-   "parent": "house",
+  "house_fence_21": {
    "transform": {
     "position": [
-     4.5,
-     2.7,
-     -4.3
+     -9.0,
+     -0.64,
+     -10.05
+    ],
+    "rotation": [
+     -17.64873209903001,
+     89.89717180084301,
+     2.6003053236576483
     ]
    },
-   "light_probes": {
-    "size": [
-     9.6,
-     6.6,
-     9.2
+   "mesh": {
+    "source": "meshes/house_fence_1.glb",
+    "material": "materials/house_fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
+  },
+  "house_fence_22": {
+   "transform": {
+    "position": [
+     -9.0,
+     -0.64,
+     -12.5
     ],
-    "spacing": 0.8
+    "rotation": [
+     3.6366751334723326,
+     89.72000064796876,
+     0.18962849037363644
+    ]
+   },
+   "mesh": {
+    "source": "meshes/house_fence_1.glb",
+    "material": "materials/house_fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
+  },
+  "house_fence_23": {
+   "transform": {
+    "position": [
+     -9.0,
+     -0.64,
+     -14.95
+    ],
+    "rotation": [
+     25.10035755793839,
+     90.94946299017431,
+     -0.1692170460130136
+    ]
+   },
+   "mesh": {
+    "source": "meshes/house_fence_3.glb",
+    "material": "materials/house_fence_3.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
+  },
+  "house_fence_25": {
+   "transform": {
+    "position": [
+     19.5,
+     -0.64,
+     9.55
+    ],
+    "rotation": [
+     -23.632695914296125,
+     92.42992123623928,
+     -0.857163441315284
+    ]
+   },
+   "mesh": {
+    "source": "meshes/house_fence_1.glb",
+    "material": "materials/house_fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
+  },
+  "house_fence_26": {
+   "transform": {
+    "position": [
+     19.5,
+     -0.64,
+     7.1
+    ],
+    "rotation": [
+     1.0326363276471715,
+     89.89221805501873,
+     -0.6157892409068726
+    ]
+   },
+   "mesh": {
+    "source": "meshes/house_fence_2.glb",
+    "material": "materials/house_fence_2.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
+  },
+  "house_fence_27": {
+   "transform": {
+    "position": [
+     19.5,
+     -0.64,
+     4.65
+    ],
+    "rotation": [
+     -1.420322931198453,
+     88.64971699170837,
+     -2.745045226836364
+    ]
+   },
+   "mesh": {
+    "source": "meshes/house_fence_2.glb",
+    "material": "materials/house_fence_2.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
+  },
+  "house_fence_28": {
+   "transform": {
+    "position": [
+     19.5,
+     -0.64,
+     2.2
+    ],
+    "rotation": [
+     5.897842349241925,
+     88.47529921562483,
+     -0.5848925307194855
+    ]
+   },
+   "mesh": {
+    "source": "meshes/house_fence_1.glb",
+    "material": "materials/house_fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
+  },
+  "house_fence_29": {
+   "transform": {
+    "position": [
+     19.5,
+     -0.64,
+     -0.25
+    ],
+    "rotation": [
+     3.71274876390037,
+     90.28993147135864,
+     -0.2275386619994462
+    ]
+   },
+   "mesh": {
+    "source": "meshes/house_fence_1.glb",
+    "material": "materials/house_fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
+  },
+  "house_fence_30": {
+   "transform": {
+    "position": [
+     19.5,
+     -0.64,
+     -2.7
+    ],
+    "rotation": [
+     -3.438455349766564,
+     89.27187721501066,
+     -1.526619686757183
+    ]
+   },
+   "mesh": {
+    "source": "meshes/house_fence_2.glb",
+    "material": "materials/house_fence_2.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
+  },
+  "house_fence_31": {
+   "transform": {
+    "position": [
+     19.5,
+     -0.64,
+     -5.15
+    ],
+    "rotation": [
+     -27.291925001411776,
+     90.73806493626789,
+     -0.16188768612735552
+    ]
+   },
+   "mesh": {
+    "source": "meshes/house_fence_1.glb",
+    "material": "materials/house_fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
+  },
+  "house_fence_32": {
+   "transform": {
+    "position": [
+     19.5,
+     -0.64,
+     -7.6
+    ],
+    "rotation": [
+     -2.197421872129311,
+     91.25537752700924,
+     0.15635325567806763
+    ]
+   },
+   "mesh": {
+    "source": "meshes/house_fence_2.glb",
+    "material": "materials/house_fence_2.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
+  },
+  "house_fence_33": {
+   "transform": {
+    "position": [
+     19.5,
+     -0.64,
+     -10.05
+    ],
+    "rotation": [
+     -5.564316198826083,
+     90.17113395686667,
+     -0.6446602493480129
+    ]
+   },
+   "mesh": {
+    "source": "meshes/house_fence_2.glb",
+    "material": "materials/house_fence_2.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
+  },
+  "house_fence_34": {
+   "transform": {
+    "position": [
+     19.5,
+     -0.64,
+     -12.5
+    ],
+    "rotation": [
+     -2.9529050772733343,
+     93.20327560175876,
+     1.2745353512178426
+    ]
+   },
+   "mesh": {
+    "source": "meshes/house_fence_1.glb",
+    "material": "materials/house_fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
+  },
+  "house_fence_35": {
+   "transform": {
+    "position": [
+     19.5,
+     -0.64,
+     -14.95
+    ],
+    "rotation": [
+     4.039981497220128,
+     89.23952097917851,
+     1.1866767021949454
+    ]
+   },
+   "mesh": {
+    "source": "meshes/house_fence_1.glb",
+    "material": "materials/house_fence_1.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
+  },
+  "house_gate": {
+   "transform": {
+    "position": [
+     5.45,
+     -0.64,
+     12.0
+    ],
+    "rotation": [
+     3,
+     62,
+     -4
+    ]
+   },
+   "mesh": {
+    "source": "meshes/house_gate.glb",
+    "material": "materials/house_gate.material.json"
+   },
+   "collider": {
+    "shape": "mesh"
+   },
+   "parent": "house"
+  },
+  "house_tree_a": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     877.8,
+     62.25,
+     -49.6
+    ],
+    "rotation": [
+     2,
+     40,
+     -3
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_birch_b_near.glb",
+    "material": "materials/lake_dead_birch.material.json"
+   }
+  },
+  "house_tree_b": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     880.0,
+     62.25,
+     -30.8
+    ],
+    "rotation": [
+     2,
+     130,
+     -3
+    ],
+    "scale": [
+     0.8,
+     0.8,
+     0.8
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_spruce_b_near.glb",
+    "material": "materials/lake_dead_spruce.material.json"
    }
   },
   "car": {
