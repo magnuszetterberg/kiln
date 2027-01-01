@@ -44,7 +44,8 @@ F4 lets you fly around while the film goes on. Ten seconds after the end, the pr
 
 * **The tempo:** the table `SECONDS` at the top of `scripts/film.lua`. Save it while the film runs, and it changes at once. All chapters together may take 8 minutes, which a test checks
 * **The way of the camera, and where things are:** `tools/make_world.py` writes the scene, the land, the materials, and `scripts/route.lua`. `tools/woods.py` puts the forest of `games/forest` into it, and `tools/drive.py` makes the road, the ground, the trees, and the car. It needs Python with numpy, and [Sculta](https://github.com/wrong-nebula/sculta) 0.5.1: `python3 tools/make_world.py <sculta>`
-* **The trees:** `tools/take_trees.py` took them from `benchmarks/tree_road`. Nobody has to run it again, because the result is here
+* **The trees:** `tools/take_trees.py` took them from `benchmarks/tree_road`, and `tools/match_trees.py` made their billboards, and the colors with which all levels look the same. Nobody has to run these again, because the results are here. But after a change to the leaves, the light on them, or the distances in `tools/drive.py`, run `match_trees.py` and then `make_world.py`, or the switches can be seen
+* **To check that nobody sees trees change:** `python3 tools/switches.py <kiln>`. The camera stands still, and only the distances of the switches move
 * **What is only there for a while:** the table `ZONES` in `scripts/film.lua`
 
 ## How it can be one shot
@@ -56,5 +57,5 @@ F4 lets you fly around while the film goes on. Ten seconds after the end, the pr
 ## Sources
 
 * Photos of bark, stone, soil, moss, gravel, asphalt, and wood: [Poly Haven](https://polyhaven.com), CC0. `games/forest/README.md` names them
-* Spruces and birches along the road: made with [TreeGen Studio](https://github.com/SamG-Coder/ProcThreeTree), MIT license, in `meshes/treegen_LICENSE.txt`
+* All living trees: made with [TreeGen Studio](https://github.com/SamG-Coder/ProcThreeTree), MIT license, in `meshes/treegen_LICENSE.txt`
 * Everything else is made by the programs here and in `games/forest`

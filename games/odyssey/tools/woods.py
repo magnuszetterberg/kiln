@@ -1,7 +1,7 @@
 """The woods at the start: the forest of games/forest, put into this world beside the road.
 
-All numbers of the stream, the stones, and the trees come from there. This adds the night, a path down to the road, trees
-where the cottage was, and an edge that fits to the land around it. Files are copied, so that this game works on its own.
+All numbers of the stream and the stones come from there. This adds the night, a path down to the road, other trees, which
+are from TreeGen Studio as everywhere in this film, and an edge that fits to the land around it. Files are copied, so that this game works on its own.
 """
 import json
 import math
@@ -140,12 +140,13 @@ class Woods:
         """What is always there, and what is only there while somebody is in the woods."""
         scene = json.loads((FOREST / "scenes" / "main.scene.json").read_text())["entities"]
         gone = ("cottage", "window_light", "chimney", "camera", "walker", "words", "sky", "fog", "stump", "moss_stump")
+        # Its living trees, but not the trunks that lie over the stream
+        gone += tuple(f"{tree}{end}" for tree in ("spruce", "birch") for end in ("_1", "_2", "_3"))
         scene = {k: v for k, v in scene.items() if not k.startswith(gone)}
         self.clear(scene)
         stays, comes = {}, {}
         for name, entity in scene.items():
-            trees = name.startswith(("spruce_1", "spruce_2", "spruce_3", "birch_1", "birch_2"))
-            into = stays if trees or name in ("land", "grass", "berries", "pebbles") else comes
+            into = stays if name in ("land", "grass", "berries", "pebbles") else comes
             into[name] = entity
         stays = {("woods_land" if k == "land" else k): v | ({"parent": "woods_land"} if v.get("parent") == "land" else {}) for k, v in stays.items()}
         # At night, colder and darker than the evening these were made for
@@ -167,9 +168,9 @@ class Woods:
         return {"woods": {"parent": "earth", **place}, **stays}, {"entities": {"woods_near": place, **{k: v | ({"parent": "woods_near"} if v["parent"] == "woods" else {}) for k, v in comes.items()}}}
 
     def clear(self, scene):
-        """Nothing large stands on the new way, and trees grow where the cottage and the view to the sun were."""
+        """Nothing large stands on the new way."""
         keep = {"stones_0", "stones_1", "dam_stones", "rim_stones", "fire_ring"}
-        self.copies, taken = {}, []
+        self.copies = {}
         for entity in scene.values():
             path = entity.get("mesh", {}).get("copies")
             if not path or path in self.copies:
@@ -177,25 +178,33 @@ class Woods:
             name = Path(path).name.split(".")[0]
             places = json.loads((FOREST / path).read_text())["copies"]
             if name not in keep:
-                # Branches of spruces reach far out, and nobody wants to walk through them
-                room = 2.5 if name.startswith("spruce") else 1.2 if name.startswith("birch") else 0.45
-                places = [p for p in places if to_way(p[0], p[2]) > room + (p[4] if name.startswith("boulders") else 0) and p[2] < 24.5 - 0.0 * p[0]]
+                places = [p for p in places if to_way(p[0], p[2]) > 0.45 + (p[4] if name.startswith("boulders") else 0) and p[2] < 24.5 - 0.0 * p[0]]
             for p in places:
                 p[1] = p[1] if name in keep else round(p[1] + float(self.height(p[0] + MIDDLE[0], p[2] + MIDDLE[1])) - self.level - float(plan.ground(p[0], p[2])), 3)
             self.copies[path] = places
-            if name.startswith(("spruce", "birch")):
-                taken += [(p[0], p[2]) for p in places]
+        self.plant()
+
+    def plant(self):
+        """Trees in this forest, as rows of kind, X, Y, Z, turn, and size. Spruces have branches down to the ground that
+        reach out by the numbers here, and nobody wants to walk through them. Those of birches are above the head."""
+        reach = {"spruce_a": 6.0, "spruce_b": 5.4, "spruce_c": 3.0, "birch_a": 2.0, "birch_b": 1.5}
+        apart = {"spruce_a": 2.5, "spruce_b": 2.3, "spruce_c": 1.5, "birch_a": 1.6, "birch_b": 1.5}
         rng = random.Random(5)
-        for _ in range(4000):
-            x, z = rng.uniform(-HALF + 1, HALF - 1), rng.uniform(-HALF + 1, 23.5)
-            clear_ = min(math.hypot(x - a, z - b) for a, b in taken)
-            if clear_ < 2.1 or to_way(x, z) < 2.9 or plan.near_stream(x, z) < 3.2 or plan.in_pond(x, z, 1.6) or math.hypot(x - plan.FIRE[0], z - plan.FIRE[1]) < 3.4:
+        self.trees = []
+        for _ in range(9000):
+            x, z, size = rng.uniform(-HALF + 1, HALF - 1), rng.uniform(-HALF + 1, 22.5), rng.uniform(0.8, 1.15)
+            way = float(to_way(x, z))
+            # Only some kinds have a level for close to the camera, see CLOSE in tools/drive.py
+            kind = rng.choice(("spruce_a", "spruce_a", "spruce_b", "spruce_b", "birch_a") if way > 13 else ("spruce_b", "spruce_b", "spruce_c", "birch_b"))
+            out = reach[kind] * size
+            fire = math.hypot(x - plan.FIRE[0], z - plan.FIRE[1])
+            pond = math.hypot(x - plan.POND[0], z - plan.POND[1]) - max(plan.POND[2:4])
+            if way < out or plan.near_stream(x, z) < 0.7 * out + 0.5 or pond < 0.7 * out + 0.5 or fire < out + 1.5:
                 continue
-            kind = rng.choice(("spruce_1", "spruce_1", "spruce_2", "spruce_2", "spruce_2", "birch_1"))
-            near_ = kind != "birch_1" and to_way(x, z) < 4.5
-            taken.append((x, z))
-            self.copies[f"meshes/{kind}{'_near' if near_ else ''}.copies.json"].append([round(x, 3), round(float(self.height(x + MIDDLE[0], z + MIDDLE[1])) - self.level - 0.05, 3), round(z, 3), round(rng.uniform(0, 360), 1), round(rng.uniform(0.8, 1.2), 3)])
-        self.trees = taken
+            if any(math.hypot(x - t[6], z - t[7]) < (apart[kind] + apart[t[0]]) * 0.95 for t in self.trees):
+                continue
+            wx, wz = x + MIDDLE[0], z + MIDDLE[1]
+            self.trees.append((kind, wx, float(self.height(wx, wz)) - 0.08, wz, rng.uniform(0, 360), size, x, z))
 
     def copy_files(self, entities):
         """Everything that these entities use, and what those files use."""

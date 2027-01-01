@@ -250,7 +250,7 @@ def make_land():
     path = (abs(places[:, 1] + 41) < 9) & (places[:, 0] > 700) & (places[:, 0] < 900)
     places = places[(r > 1.14) & (yard > 1) & ~path & (noise(places[:, 0], places[:, 1], 110, 12) > -0.62)]
     places = places[~woods.inside(places[:, 0], places[:, 1], -1.0)]
-    the_drive.make_trees(sys.modules[__name__], places)
+    the_drive.make_trees(sys.modules[__name__], places, woods.trees)
 
     # Posts show the speed
     posts = []
@@ -722,7 +722,7 @@ def main():
         "torch": {"transform": {}, "light": {"type": "spot", "color": [1, 0.93, 0.80], "intensity": 0, "range": 24, "inner_angle": 4, "outer_angle": 21, "radius": 0.02}},
         "torch_spill": {"parent": "torch", "light": {"type": "spot", "color": [1, 0.93, 0.80], "intensity": 0, "range": 14, "inner_angle": 10, "outer_angle": 52, "shadows": False}},
         "fog": {"transform": {"position": [0, round(woods.level, 2), 0]}, "fog": {"density": 0.03, "falloff": 0.16, "shafts": 0.35}},
-        "sky": {"transform": {}, "atmosphere": {"time": 2.5, "clouds": 0.3, "haze": 0.9, "moonlight": 4, "shadow_distance": 90, "air_before_land": 1}},
+        "sky": {"transform": {}, "atmosphere": {"time": 2.5, "clouds": 0.3, "haze": 0.9, "moonlight": 4, "shadow_distance": 110, "air_before_land": 1}},
         "title": words("bottom", -60, 34), "clock": words("bottom", -28, 20), "keys": words("top", 24, 20), **things}
     write("scenes/main.scene.json", {"entities": scene})
     write("project.json", {"name": "Odyssey", "main_scene": "scenes/main.scene.json", "width": 1920, "height": 1080, "render_scale": 0.85, "actions": {

@@ -34,3 +34,11 @@ After the woods were done:
 > when the demo is over, it needs to shutdown itself after 10seconds..
 >
 > commit and continue
+
+After the drive was done:
+
+> Make sure to use treegen for the trees in the demo... There are notes how to implement it
+
+> Also the fade between the billboards and the meshes must work with the viewer can detect the difference during the switch... Check the last demo we did, it has a a good setup for this
+
+The agent understood this as: without the viewer noticing the switch.

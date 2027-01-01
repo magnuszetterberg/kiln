@@ -37,3 +37,22 @@ Real from the moment the flashlight finds the car until it stops at the lake. Th
 * An engine with five gears, wind, and the sound of the tires
 * 13 to 21 ms for a frame at 1920x1080 on an RTX 4070 Laptop. The sun moves, so all shadows are drawn again in every frame. That took up to 76 ms at first. Trees farther away than 90 m cast none now, and 40 m while it is night
 * Not real yet: the mirrors. The sky in them is a reflection, but the road and the trees are painted
+
+### Trees from TreeGen everywhere, and switches that nobody sees
+
+![Twelve pictures of the walk at night, now between large birches and spruces](progress/3b_treegen_woods.jpg)
+
+* The woods at the start have trees from TreeGen Studio too: 146 large ones instead of 371 small ones, with a level of up to 350,000 triangles for those beside the path
+* The billboards are made again, with the same light on the leaves as the meshes. Without this, those of spruces would have been 50% too bright. Now all levels are between 97% and 103% as bright as the one before
+* Trees become billboards at 85 m, and shadows reach 110 m, so a tree does not lose its shadow before it changes
+* `tools/switches.py` measures what is left. The camera stands still, and only the distances of the switches move:
+
+| Average of 8 by 8 pixels | Largest change in a frame, of 255 | Worst frame: blocks that change by more than 2 | The same while no tree changes |
+|---|---|---|---|
+| Night, on the road | 3 | 0.01% | 3, 0.01% |
+| Sunrise, on the road | 5 | 0.06% | 3, 0.04% |
+| Day, on the road | 9 | 0.16% | 7, 0.11% |
+| Day, above the trees | 9 | 0.46% | 7, 0.39% |
+
+* 12 to 22 ms for a frame, and 26 ms during the first seconds, where the most trees are close
+* Not perfect yet: seen from above, birches change a little in brightness, because the levels are compared from the side

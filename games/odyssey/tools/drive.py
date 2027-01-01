@@ -17,10 +17,12 @@ sys.path.insert(0, str(HERE.parent / "forest" / "tools"))
 import kit  # noqa: E402
 
 SHARES = {"spruce_a": 0.34, "spruce_b": 0.28, "spruce_c": 0.14, "birch_a": 0.14, "birch_b": 0.10}
-MID, FAR, DISSOLVE = 32, 110, 0.3  # meters where the levels change, and the share of them over which they do
+NEAR, MID, FAR, DISSOLVE = 12, 32, 85, 0.3  # meters where the levels change, and the share of them over which they do
 # Trees farther from the camera than this cast no shadow. While the sun moves, all shadows are drawn again in every frame,
 # and a low sun shines through the whole forest: without a limit, that takes 42 ms. Those that are closer hide it anyway.
-SHADOWS = 90
+# It has to be farther than where trees have become billboards, or they lose their shadow before they change.
+SHADOWS = 110
+CLOSE = ("spruce_b", "spruce_c", "birch_b")  # kinds that also have a level for less than NEAR, for the walk at the start
 PLANE = 20.0  # a billboard is a plane this large, see benchmarks/tree_road/make.py
 HALF = 3.4  # of the road, in meters
 SEAT = (-0.4, 1.2, 0.12)  # where the eyes of the driver are
@@ -107,9 +109,43 @@ def make_ground(w):
 
 
 # --- The trees ----------------------------------------------------------------------------------------------------------
-def make_trees(w, places):
-    """places: X and Z of each tree"""
+def levels_of(tree):
+    """Each level of a tree, and the meters from where to where it is seen."""
+    return ((("close", 0, NEAR), ("near", NEAR, MID)) if tree in CLOSE else (("near", 0, MID),)) + (("mid", MID, FAR),)
+
+
+def level_parts(tree, level, color=None):
+    """The meshes of one level, with leaves of a color that makes them as bright as those of the other levels."""
+    parts = {}
+    for end in ("", "_leaf"):
+        mesh = {"source": f"meshes/treegen_{tree}_{level}{end}.glb", "material": f"materials/treegen_{tree}{end}{'_close' if end and level == 'close' else ''}.material.json"}
+        if end and color is not None:
+            mesh["parameters"] = {c: round(float(v), 3) for c, v in zip(("red", "green", "blue"), color)}
+        parts[end] = mesh
+    return parts
+
+
+def tree_materials(write, looks):
+    for tree in SHARES:
+        kind = tree.split("_")[0]
+        write(f"materials/treegen_{tree}.material.json", photo(f"treegen_{kind}_bark", 1, ends=("color", "normal", "rough")))
+        leaf = photo(f"treegen_{kind}_leaf", 1, (0.80, 0.62, 0.72) if kind == "spruce" else (0.85, 0.75, 0.80), end="png")
+        leaf |= {"shader": "shaders/tree_leaf.glsl", "cutoff": 0.43} | CUT
+        write(f"materials/treegen_{tree}_leaf.material.json", leaf)
+        if tree in CLOSE:
+            write(f"materials/treegen_{tree}_leaf_close.material.json", {k: v.replace("_leaf_", "_leaf_close_") if k.endswith("_texture") else v for k, v in leaf.items()})
+        if tree not in looks:
+            continue
+        wide, base = looks[tree]["size"]
+        colors = dict(zip(("red", "green", "blue", "lit_red", "lit_green", "lit_blue"), looks[tree]["far"] + looks[tree]["far_lit"]))
+        write(f"materials/treegen_{tree}_far.material.json", {"base_color": [1, 1, 1], "roughness": 1.0, "base_color_texture": f"images/treegen_{tree}_far_color.png", "shader": "shaders/tree_billboard.glsl", "cutoff": 0.5,
+              "reach": round(1.5 * wide, 1), "parameters": {"wide": round(wide / PLANE, 5), "base": round(base / PLANE, 5), "ahead": round(0.3 * wide / PLANE, 5), "shadows": SHADOWS} | colors} | CUT)
+
+
+def make_trees(w, places, woods):
+    """places: X and Z of each tree. woods: more of them, as made by Woods.plant"""
     looks = json.loads((HERE / "tools" / "trees.json").read_text())
+    tree_materials(w.write, looks)
     rng = np.random.default_rng(5)
     x, z = places.T
     off = np.min([np.hypot(x - a, z - b) for a, b in w.road[::3]], 0)
@@ -120,31 +156,21 @@ def make_trees(w, places):
     which = (rng.random(len(x))[:, None] > np.cumsum(chance / chance.sum(1, keepdims=True), 1)).sum(1)
     rows = np.stack([x, w.height(x, z) - 0.06, z, rng.uniform(0, 360, len(x)), rng.uniform(0.78, 1.18, len(x))], 1)
     for n, tree in enumerate(names):
-        kind, look = tree.split("_")[0], looks[tree]
+        own = np.concatenate([rows[which == n], np.array([t[1:6] for t in woods if t[0] == tree]).reshape(-1, 5)])
         for end, shrink in (("", 1), ("_far", PLANE)):
-            mine = (rows[which == n] / (shrink, shrink, shrink, 1, 1)).round(4 if end else 2).tolist()
+            mine = (own / (shrink, shrink, shrink, 1, 1)).round(4 if end else 2).tolist()
             (HERE / "terrain" / f"{tree}{end}.copies.json").write_text('{"copies": [' + ",\n".join(json.dumps(row, separators=(",", ":")) for row in mine) + "]}\n")
-        w.write(f"materials/treegen_{tree}.material.json", photo(f"treegen_{kind}_bark", 1, ends=("color", "normal", "rough")))
-        leaf = photo(f"treegen_{kind}_leaf", 1, (0.80, 0.62, 0.72) if kind == "spruce" else (0.85, 0.75, 0.80), end="png")
-        w.write(f"materials/treegen_{tree}_leaf.material.json", leaf | {"shader": "shaders/tree_leaf.glsl", "cutoff": 0.43} | CUT)
-        wide, base = look["size"]
-        colors = dict(zip(("red", "green", "blue", "lit_red", "lit_green", "lit_blue"), look["far"] + look["far_lit"]))
-        w.write(f"materials/treegen_{tree}_far.material.json", {"base_color": [1, 1, 1], "roughness": 0.75, "base_color_texture": f"images/treegen_{tree}_far_color.png", "shader": "shaders/tree_billboard.glsl", "cutoff": 0.5,
-                "reach": round(1.5 * wide, 1), "parameters": {"wide": round(wide / PLANE, 5), "base": round(base / PLANE, 5), "ahead": round(0.3 * wide / PLANE, 5), "shadows": SHADOWS} | colors} | CUT)
-        copies = f"terrain/{tree}.copies.json"
-        for level, least, most in (("near", 0, MID), ("mid", MID, FAR)):
-            for end in ("", "_leaf"):
-                mesh = {"source": f"meshes/treegen_{tree}_{level}{end}.glb", "material": f"materials/treegen_{tree}{end}.material.json", "copies": copies}
-                more = {"casts_shadows": False, "dissolve": DISSOLVE, "max_distance": most} | ({"min_distance": least} if least else {})
-                if end:
-                    more["parameters"] = dict(zip(("red", "green", "blue"), look[level]))
-                w.add(f"{tree}_{level}{end}", "earth", mesh=mesh | more)
-                # One mesh casts the shadow of all levels, so that it stays the same when they change
-                if level == "mid":
-                    w.add(f"{tree}_shadow{end}", "earth", mesh=mesh | {"only_shadow": True, "max_distance": SHADOWS})
+        copies = {"copies": f"terrain/{tree}.copies.json"}
+        for level, least, most in levels_of(tree):
+            more = {"casts_shadows": False, "dissolve": DISSOLVE, "max_distance": most} | ({"min_distance": least} if least else {})
+            for end, mesh in level_parts(tree, level, looks[tree][level]).items():
+                w.add(f"{tree}_{level}{end}", "earth", mesh=mesh | copies | more)
+        # One mesh casts the shadow of all levels, so that it stays the same when they change
+        for end, mesh in level_parts(tree, "mid").items():
+            w.add(f"{tree}_shadow{end}", "earth", mesh=mesh | copies | {"only_shadow": True, "max_distance": SHADOWS})
         w.add(f"{tree}_far", "earth", scale=(PLANE,) * 3, mesh={"source": "plane", "material": f"materials/treegen_{tree}_far.material.json", "copies": f"terrain/{tree}_far.copies.json",
                                                                  "casts_shadows": False, "dissolve": DISSOLVE, "min_distance": FAR})
-    print(f"{len(x)} trees of TreeGen")
+    print(f"{len(x) + len(woods)} trees of TreeGen, {len(woods)} of them in the woods")
 
 
 # --- The car ------------------------------------------------------------------------------------------------------------

@@ -62,5 +62,6 @@ void surface(inout Surface s, Place at) {
     s.base_color = vec4(color.rgb * own, color.a * (1.0 + 0.3 * small));
     s.base_color.rgb = mix(s.base_color.rgb, vec3(0.9, 0.22, 0.02) * (0.25 + 4.0 * color.g), marked);
     s.normal = normalize(vec3(cos(c) * n.x + sin(c) * n.z, n.y, cos(c) * n.z - sin(c) * n.x) + vec3(0.0, 1e-4, 0.0));
-    s.roughness = 0.75;
+    s.roughness = 1.0;
+    s.metallic = 0.7;
 }

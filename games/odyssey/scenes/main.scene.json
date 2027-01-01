@@ -91,7 +91,7 @@
     "clouds": 0.3,
     "haze": 0.9,
     "moonlight": 4,
-    "shadow_distance": 90,
+    "shadow_distance": 110,
     "air_before_land": 1
    }
   },
@@ -652,15 +652,15 @@
    "mesh": {
     "source": "meshes/treegen_spruce_a_near_leaf.glb",
     "material": "materials/treegen_spruce_a_leaf.material.json",
+    "parameters": {
+     "red": 1.0,
+     "green": 1.0,
+     "blue": 1.0
+    },
     "copies": "terrain/spruce_a.copies.json",
     "casts_shadows": false,
     "dissolve": 0.3,
-    "max_distance": 32,
-    "parameters": {
-     "red": 1.005,
-     "green": 1.004,
-     "blue": 0.967
-    }
+    "max_distance": 32
    }
   },
   "spruce_a_mid": {
@@ -678,7 +678,31 @@
     "copies": "terrain/spruce_a.copies.json",
     "casts_shadows": false,
     "dissolve": 0.3,
-    "max_distance": 110,
+    "max_distance": 85,
+    "min_distance": 32
+   }
+  },
+  "spruce_a_mid_leaf": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_spruce_a_mid_leaf.glb",
+    "material": "materials/treegen_spruce_a_leaf.material.json",
+    "parameters": {
+     "red": 0.587,
+     "green": 0.768,
+     "blue": 0.587
+    },
+    "copies": "terrain/spruce_a.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "max_distance": 85,
     "min_distance": 32
    }
   },
@@ -696,31 +720,7 @@
     "material": "materials/treegen_spruce_a.material.json",
     "copies": "terrain/spruce_a.copies.json",
     "only_shadow": true,
-    "max_distance": 90
-   }
-  },
-  "spruce_a_mid_leaf": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     0.0,
-     0.0,
-     0.0
-    ]
-   },
-   "mesh": {
-    "source": "meshes/treegen_spruce_a_mid_leaf.glb",
-    "material": "materials/treegen_spruce_a_leaf.material.json",
-    "copies": "terrain/spruce_a.copies.json",
-    "casts_shadows": false,
-    "dissolve": 0.3,
-    "max_distance": 110,
-    "min_distance": 32,
-    "parameters": {
-     "red": 0.669,
-     "green": 0.82,
-     "blue": 0.633
-    }
+    "max_distance": 110
    }
   },
   "spruce_a_shadow_leaf": {
@@ -737,7 +737,7 @@
     "material": "materials/treegen_spruce_a_leaf.material.json",
     "copies": "terrain/spruce_a.copies.json",
     "only_shadow": true,
-    "max_distance": 90
+    "max_distance": 110
    }
   },
   "spruce_a_far": {
@@ -760,7 +760,48 @@
     "copies": "terrain/spruce_a_far.copies.json",
     "casts_shadows": false,
     "dissolve": 0.3,
-    "min_distance": 110
+    "min_distance": 85
+   }
+  },
+  "spruce_b_close": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_spruce_b_close.glb",
+    "material": "materials/treegen_spruce_b.material.json",
+    "copies": "terrain/spruce_b.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "max_distance": 12
+   }
+  },
+  "spruce_b_close_leaf": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_spruce_b_close_leaf.glb",
+    "material": "materials/treegen_spruce_b_leaf_close.material.json",
+    "parameters": {
+     "red": 1.0,
+     "green": 1.0,
+     "blue": 1.0
+    },
+    "copies": "terrain/spruce_b.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "max_distance": 12
    }
   },
   "spruce_b_near": {
@@ -778,7 +819,8 @@
     "copies": "terrain/spruce_b.copies.json",
     "casts_shadows": false,
     "dissolve": 0.3,
-    "max_distance": 32
+    "max_distance": 32,
+    "min_distance": 12
    }
   },
   "spruce_b_near_leaf": {
@@ -793,15 +835,16 @@
    "mesh": {
     "source": "meshes/treegen_spruce_b_near_leaf.glb",
     "material": "materials/treegen_spruce_b_leaf.material.json",
+    "parameters": {
+     "red": 0.928,
+     "green": 0.945,
+     "blue": 0.862
+    },
     "copies": "terrain/spruce_b.copies.json",
     "casts_shadows": false,
     "dissolve": 0.3,
     "max_distance": 32,
-    "parameters": {
-     "red": 0.9,
-     "green": 0.931,
-     "blue": 0.874
-    }
+    "min_distance": 12
    }
   },
   "spruce_b_mid": {
@@ -819,7 +862,31 @@
     "copies": "terrain/spruce_b.copies.json",
     "casts_shadows": false,
     "dissolve": 0.3,
-    "max_distance": 110,
+    "max_distance": 85,
+    "min_distance": 32
+   }
+  },
+  "spruce_b_mid_leaf": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_spruce_b_mid_leaf.glb",
+    "material": "materials/treegen_spruce_b_leaf.material.json",
+    "parameters": {
+     "red": 0.608,
+     "green": 0.763,
+     "blue": 0.588
+    },
+    "copies": "terrain/spruce_b.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "max_distance": 85,
     "min_distance": 32
    }
   },
@@ -837,31 +904,7 @@
     "material": "materials/treegen_spruce_b.material.json",
     "copies": "terrain/spruce_b.copies.json",
     "only_shadow": true,
-    "max_distance": 90
-   }
-  },
-  "spruce_b_mid_leaf": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     0.0,
-     0.0,
-     0.0
-    ]
-   },
-   "mesh": {
-    "source": "meshes/treegen_spruce_b_mid_leaf.glb",
-    "material": "materials/treegen_spruce_b_leaf.material.json",
-    "copies": "terrain/spruce_b.copies.json",
-    "casts_shadows": false,
-    "dissolve": 0.3,
-    "max_distance": 110,
-    "min_distance": 32,
-    "parameters": {
-     "red": 0.678,
-     "green": 0.782,
-     "blue": 0.611
-    }
+    "max_distance": 110
    }
   },
   "spruce_b_shadow_leaf": {
@@ -878,7 +921,7 @@
     "material": "materials/treegen_spruce_b_leaf.material.json",
     "copies": "terrain/spruce_b.copies.json",
     "only_shadow": true,
-    "max_distance": 90
+    "max_distance": 110
    }
   },
   "spruce_b_far": {
@@ -901,7 +944,48 @@
     "copies": "terrain/spruce_b_far.copies.json",
     "casts_shadows": false,
     "dissolve": 0.3,
-    "min_distance": 110
+    "min_distance": 85
+   }
+  },
+  "spruce_c_close": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_spruce_c_close.glb",
+    "material": "materials/treegen_spruce_c.material.json",
+    "copies": "terrain/spruce_c.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "max_distance": 12
+   }
+  },
+  "spruce_c_close_leaf": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_spruce_c_close_leaf.glb",
+    "material": "materials/treegen_spruce_c_leaf_close.material.json",
+    "parameters": {
+     "red": 1.0,
+     "green": 1.0,
+     "blue": 1.0
+    },
+    "copies": "terrain/spruce_c.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "max_distance": 12
    }
   },
   "spruce_c_near": {
@@ -919,7 +1003,8 @@
     "copies": "terrain/spruce_c.copies.json",
     "casts_shadows": false,
     "dissolve": 0.3,
-    "max_distance": 32
+    "max_distance": 32,
+    "min_distance": 12
    }
   },
   "spruce_c_near_leaf": {
@@ -934,15 +1019,16 @@
    "mesh": {
     "source": "meshes/treegen_spruce_c_near_leaf.glb",
     "material": "materials/treegen_spruce_c_leaf.material.json",
+    "parameters": {
+     "red": 1.019,
+     "green": 0.973,
+     "blue": 1.033
+    },
     "copies": "terrain/spruce_c.copies.json",
     "casts_shadows": false,
     "dissolve": 0.3,
     "max_distance": 32,
-    "parameters": {
-     "red": 0.995,
-     "green": 0.963,
-     "blue": 1.02
-    }
+    "min_distance": 12
    }
   },
   "spruce_c_mid": {
@@ -960,7 +1046,31 @@
     "copies": "terrain/spruce_c.copies.json",
     "casts_shadows": false,
     "dissolve": 0.3,
-    "max_distance": 110,
+    "max_distance": 85,
+    "min_distance": 32
+   }
+  },
+  "spruce_c_mid_leaf": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_spruce_c_mid_leaf.glb",
+    "material": "materials/treegen_spruce_c_leaf.material.json",
+    "parameters": {
+     "red": 0.906,
+     "green": 0.889,
+     "blue": 0.773
+    },
+    "copies": "terrain/spruce_c.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "max_distance": 85,
     "min_distance": 32
    }
   },
@@ -978,31 +1088,7 @@
     "material": "materials/treegen_spruce_c.material.json",
     "copies": "terrain/spruce_c.copies.json",
     "only_shadow": true,
-    "max_distance": 90
-   }
-  },
-  "spruce_c_mid_leaf": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     0.0,
-     0.0,
-     0.0
-    ]
-   },
-   "mesh": {
-    "source": "meshes/treegen_spruce_c_mid_leaf.glb",
-    "material": "materials/treegen_spruce_c_leaf.material.json",
-    "copies": "terrain/spruce_c.copies.json",
-    "casts_shadows": false,
-    "dissolve": 0.3,
-    "max_distance": 110,
-    "min_distance": 32,
-    "parameters": {
-     "red": 0.97,
-     "green": 0.911,
-     "blue": 0.943
-    }
+    "max_distance": 110
    }
   },
   "spruce_c_shadow_leaf": {
@@ -1019,7 +1105,7 @@
     "material": "materials/treegen_spruce_c_leaf.material.json",
     "copies": "terrain/spruce_c.copies.json",
     "only_shadow": true,
-    "max_distance": 90
+    "max_distance": 110
    }
   },
   "spruce_c_far": {
@@ -1042,7 +1128,7 @@
     "copies": "terrain/spruce_c_far.copies.json",
     "casts_shadows": false,
     "dissolve": 0.3,
-    "min_distance": 110
+    "min_distance": 85
    }
   },
   "birch_a_near": {
@@ -1075,15 +1161,15 @@
    "mesh": {
     "source": "meshes/treegen_birch_a_near_leaf.glb",
     "material": "materials/treegen_birch_a_leaf.material.json",
+    "parameters": {
+     "red": 1.0,
+     "green": 1.0,
+     "blue": 1.0
+    },
     "copies": "terrain/birch_a.copies.json",
     "casts_shadows": false,
     "dissolve": 0.3,
-    "max_distance": 32,
-    "parameters": {
-     "red": 1.107,
-     "green": 1.067,
-     "blue": 1.005
-    }
+    "max_distance": 32
    }
   },
   "birch_a_mid": {
@@ -1101,7 +1187,31 @@
     "copies": "terrain/birch_a.copies.json",
     "casts_shadows": false,
     "dissolve": 0.3,
-    "max_distance": 110,
+    "max_distance": 85,
+    "min_distance": 32
+   }
+  },
+  "birch_a_mid_leaf": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_birch_a_mid_leaf.glb",
+    "material": "materials/treegen_birch_a_leaf.material.json",
+    "parameters": {
+     "red": 0.999,
+     "green": 0.998,
+     "blue": 0.923
+    },
+    "copies": "terrain/birch_a.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "max_distance": 85,
     "min_distance": 32
    }
   },
@@ -1119,31 +1229,7 @@
     "material": "materials/treegen_birch_a.material.json",
     "copies": "terrain/birch_a.copies.json",
     "only_shadow": true,
-    "max_distance": 90
-   }
-  },
-  "birch_a_mid_leaf": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     0.0,
-     0.0,
-     0.0
-    ]
-   },
-   "mesh": {
-    "source": "meshes/treegen_birch_a_mid_leaf.glb",
-    "material": "materials/treegen_birch_a_leaf.material.json",
-    "copies": "terrain/birch_a.copies.json",
-    "casts_shadows": false,
-    "dissolve": 0.3,
-    "max_distance": 110,
-    "min_distance": 32,
-    "parameters": {
-     "red": 1.062,
-     "green": 1.019,
-     "blue": 0.818
-    }
+    "max_distance": 110
    }
   },
   "birch_a_shadow_leaf": {
@@ -1160,7 +1246,7 @@
     "material": "materials/treegen_birch_a_leaf.material.json",
     "copies": "terrain/birch_a.copies.json",
     "only_shadow": true,
-    "max_distance": 90
+    "max_distance": 110
    }
   },
   "birch_a_far": {
@@ -1183,7 +1269,48 @@
     "copies": "terrain/birch_a_far.copies.json",
     "casts_shadows": false,
     "dissolve": 0.3,
-    "min_distance": 110
+    "min_distance": 85
+   }
+  },
+  "birch_b_close": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_birch_b_close.glb",
+    "material": "materials/treegen_birch_b.material.json",
+    "copies": "terrain/birch_b.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "max_distance": 12
+   }
+  },
+  "birch_b_close_leaf": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_birch_b_close_leaf.glb",
+    "material": "materials/treegen_birch_b_leaf_close.material.json",
+    "parameters": {
+     "red": 1.0,
+     "green": 1.0,
+     "blue": 1.0
+    },
+    "copies": "terrain/birch_b.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "max_distance": 12
    }
   },
   "birch_b_near": {
@@ -1201,7 +1328,8 @@
     "copies": "terrain/birch_b.copies.json",
     "casts_shadows": false,
     "dissolve": 0.3,
-    "max_distance": 32
+    "max_distance": 32,
+    "min_distance": 12
    }
   },
   "birch_b_near_leaf": {
@@ -1216,15 +1344,16 @@
    "mesh": {
     "source": "meshes/treegen_birch_b_near_leaf.glb",
     "material": "materials/treegen_birch_b_leaf.material.json",
+    "parameters": {
+     "red": 1.062,
+     "green": 1.041,
+     "blue": 0.972
+    },
     "copies": "terrain/birch_b.copies.json",
     "casts_shadows": false,
     "dissolve": 0.3,
     "max_distance": 32,
-    "parameters": {
-     "red": 1.089,
-     "green": 1.051,
-     "blue": 0.957
-    }
+    "min_distance": 12
    }
   },
   "birch_b_mid": {
@@ -1242,7 +1371,31 @@
     "copies": "terrain/birch_b.copies.json",
     "casts_shadows": false,
     "dissolve": 0.3,
-    "max_distance": 110,
+    "max_distance": 85,
+    "min_distance": 32
+   }
+  },
+  "birch_b_mid_leaf": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/treegen_birch_b_mid_leaf.glb",
+    "material": "materials/treegen_birch_b_leaf.material.json",
+    "parameters": {
+     "red": 1.157,
+     "green": 1.118,
+     "blue": 0.897
+    },
+    "copies": "terrain/birch_b.copies.json",
+    "casts_shadows": false,
+    "dissolve": 0.3,
+    "max_distance": 85,
     "min_distance": 32
    }
   },
@@ -1260,31 +1413,7 @@
     "material": "materials/treegen_birch_b.material.json",
     "copies": "terrain/birch_b.copies.json",
     "only_shadow": true,
-    "max_distance": 90
-   }
-  },
-  "birch_b_mid_leaf": {
-   "parent": "earth",
-   "transform": {
-    "position": [
-     0.0,
-     0.0,
-     0.0
-    ]
-   },
-   "mesh": {
-    "source": "meshes/treegen_birch_b_mid_leaf.glb",
-    "material": "materials/treegen_birch_b_leaf.material.json",
-    "copies": "terrain/birch_b.copies.json",
-    "casts_shadows": false,
-    "dissolve": 0.3,
-    "max_distance": 110,
-    "min_distance": 32,
-    "parameters": {
-     "red": 1.157,
-     "green": 1.1,
-     "blue": 0.884
-    }
+    "max_distance": 110
    }
   },
   "birch_b_shadow_leaf": {
@@ -1301,7 +1430,7 @@
     "material": "materials/treegen_birch_b_leaf.material.json",
     "copies": "terrain/birch_b.copies.json",
     "only_shadow": true,
-    "max_distance": 90
+    "max_distance": 110
    }
   },
   "birch_b_far": {
@@ -1324,7 +1453,7 @@
     "copies": "terrain/birch_b_far.copies.json",
     "casts_shadows": false,
     "dissolve": 0.3,
-    "min_distance": 110
+    "min_distance": 85
    }
   },
   "posts": {
@@ -1422,177 +1551,6 @@
     "layer": 4,
     "max_slope": 75
    }
-  },
-  "spruce_2": {
-   "mesh": {
-    "source": "meshes/spruce_2.glb",
-    "material": "materials/spruce_2.material.json",
-    "copies": "meshes/spruce_2.copies.json"
-   },
-   "collider": {
-    "shape": "cylinder",
-    "radius": 0.2,
-    "height": 5
-   },
-   "parent": "woods"
-  },
-  "spruce_2_leaves": {
-   "mesh": {
-    "source": "meshes/spruce_2_leaf.glb",
-    "material": "materials/spruce_leaf.material.json",
-    "copies": "meshes/spruce_2.copies.json"
-   },
-   "parent": "woods"
-  },
-  "spruce_2_near": {
-   "mesh": {
-    "source": "meshes/spruce_2_near.glb",
-    "material": "materials/spruce_2.material.json",
-    "copies": "meshes/spruce_2_near.copies.json"
-   },
-   "collider": {
-    "shape": "cylinder",
-    "radius": 0.2,
-    "height": 5
-   },
-   "parent": "woods"
-  },
-  "spruce_2_near_leaves": {
-   "mesh": {
-    "source": "meshes/spruce_2_near_leaf.glb",
-    "material": "materials/spruce_leaf.material.json",
-    "copies": "meshes/spruce_2_near.copies.json",
-    "casts_shadows": false
-   },
-   "parent": "woods"
-  },
-  "spruce_1": {
-   "mesh": {
-    "source": "meshes/spruce_1.glb",
-    "material": "materials/spruce_1.material.json",
-    "copies": "meshes/spruce_1.copies.json"
-   },
-   "collider": {
-    "shape": "cylinder",
-    "radius": 0.2,
-    "height": 5
-   },
-   "parent": "woods"
-  },
-  "spruce_1_leaves": {
-   "mesh": {
-    "source": "meshes/spruce_1_leaf.glb",
-    "material": "materials/spruce_leaf.material.json",
-    "copies": "meshes/spruce_1.copies.json"
-   },
-   "parent": "woods"
-  },
-  "spruce_1_near": {
-   "mesh": {
-    "source": "meshes/spruce_1_near.glb",
-    "material": "materials/spruce_1.material.json",
-    "copies": "meshes/spruce_1_near.copies.json"
-   },
-   "collider": {
-    "shape": "cylinder",
-    "radius": 0.2,
-    "height": 5
-   },
-   "parent": "woods"
-  },
-  "spruce_1_near_leaves": {
-   "mesh": {
-    "source": "meshes/spruce_1_near_leaf.glb",
-    "material": "materials/spruce_leaf.material.json",
-    "copies": "meshes/spruce_1_near.copies.json",
-    "casts_shadows": false
-   },
-   "parent": "woods"
-  },
-  "birch_1": {
-   "mesh": {
-    "source": "meshes/birch_1.glb",
-    "material": "materials/birch.material.json",
-    "copies": "meshes/birch_1.copies.json"
-   },
-   "collider": {
-    "shape": "cylinder",
-    "radius": 0.2,
-    "height": 5
-   },
-   "parent": "woods"
-  },
-  "birch_1_leaves": {
-   "mesh": {
-    "source": "meshes/birch_1_leaf.glb",
-    "material": "materials/birch_leaf.material.json",
-    "copies": "meshes/birch_1.copies.json"
-   },
-   "parent": "woods"
-  },
-  "birch_2": {
-   "mesh": {
-    "source": "meshes/birch_2.glb",
-    "material": "materials/birch.material.json",
-    "copies": "meshes/birch_2.copies.json"
-   },
-   "collider": {
-    "shape": "cylinder",
-    "radius": 0.2,
-    "height": 5
-   },
-   "parent": "woods"
-  },
-  "birch_2_leaves": {
-   "mesh": {
-    "source": "meshes/birch_2_leaf.glb",
-    "material": "materials/birch_leaf.material.json",
-    "copies": "meshes/birch_2.copies.json"
-   },
-   "parent": "woods"
-  },
-  "spruce_3": {
-   "mesh": {
-    "source": "meshes/spruce_3.glb",
-    "material": "materials/spruce_3.material.json",
-    "copies": "meshes/spruce_3.copies.json"
-   },
-   "collider": {
-    "shape": "cylinder",
-    "radius": 0.2,
-    "height": 5
-   },
-   "parent": "woods"
-  },
-  "spruce_3_leaves": {
-   "mesh": {
-    "source": "meshes/spruce_3_leaf.glb",
-    "material": "materials/spruce_leaf.material.json",
-    "copies": "meshes/spruce_3.copies.json"
-   },
-   "parent": "woods"
-  },
-  "spruce_3_near": {
-   "mesh": {
-    "source": "meshes/spruce_3_near.glb",
-    "material": "materials/spruce_3.material.json",
-    "copies": "meshes/spruce_3_near.copies.json"
-   },
-   "collider": {
-    "shape": "cylinder",
-    "radius": 0.2,
-    "height": 5
-   },
-   "parent": "woods"
-  },
-  "spruce_3_near_leaves": {
-   "mesh": {
-    "source": "meshes/spruce_3_near_leaf.glb",
-    "material": "materials/spruce_leaf.material.json",
-    "copies": "meshes/spruce_3_near.copies.json",
-    "casts_shadows": false
-   },
-   "parent": "woods"
   },
   "lake": {
    "parent": "earth",

@@ -30,6 +30,10 @@ ZONES = {
 -- How thick the mist is, by chapter and share of it
 MIST = {{1, 0, 0.034}, {2, 0, 0.022}, {3, 0.12, 0.010}, {3, 0.34, 0.0016}, {3, 0.6, 0.00012}, {9, 1, 0.00012}, {10, 0.5, 0}}
 
+-- How far from the camera there are shadows of the sun, the moon, and the trees. By moonlight, nobody sees those far away, and
+-- they cost 10 ms. It grows slowly, because shadows that appear all at once would be seen. By day, it is as SHADOWS in tools/drive.py
+SHADOWS = {{1, 0, 45}, {3, 0.09, 45}, {3, 0.22, 110}}
+
 local function clamp(x, a, b) return math.max(a, math.min(b, x)) end
 local function ease(u) u = clamp(u, 0, 1) return u * u * (3 - 2 * u) end
 local function around(a) return (a + 180) % 360 - 180 end
@@ -274,7 +278,7 @@ local function change_frame(to)
         world.spawn("stars", {environment = {image = "terrain/stars.hdr", intensity = 0.015, sun = false}})
     elseif was == "moon" then
         world.find("stars"):destroy()
-        world.spawn("sky", {transform = {}, atmosphere = {time = 11, clouds = 0.3, haze = 0.9, moonlight = 4, shadow_distance = 90, air_before_land = 1}})
+        world.spawn("sky", {transform = {}, atmosphere = {time = 11, clouds = 0.3, haze = 0.9, moonlight = 4, shadow_distance = 110, air_before_land = 1}})
     end
     local sky = world.find("sky")
     if sky then sky.transform.position = vec3(0, -LIFT[to], 0) end
@@ -463,10 +467,9 @@ function show(t, dt)
     local sky = world.find("sky")
     if sky then
         sky.atmosphere.time = between(HOURS, c, u)
-        sky.atmosphere.shadow_distance = c <= 2 and 45 or 90
+        sky.atmosphere.shadow_distance = between(SHADOWS, c, u)
     end
-    -- By moonlight, nobody sees the shadows of trees far away, and they cost 10 ms
-    local reach = (c <= 2 or c == 3 and u < 0.15) and 40 or 90
+    local reach = between(SHADOWS, c, u)
     if shadows[1].mesh.max_distance ~= reach then
         for _, tree in ipairs(shadows) do tree.mesh.max_distance = reach end
     end
