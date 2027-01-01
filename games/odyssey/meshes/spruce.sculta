@@ -1,0 +1,4 @@
+# A stand-in for a spruce, 14 m high
+units("m")
+trunk = cone(0.2, 0.05, 12, segs=5) | align_z0(-0.4) | mat("bark", color=(0.13, 0.09, 0.06), roughness=0.95)
+crown = [cone(2.3, 0.5, 4.6, segs=7) | align_z0(1.8), cone(1.8, 0.3, 4.4, segs=7) | align_z0(5.0), cone(1.25, 0.02, 5.4, segs=7) | align_z0(8.4)] | mat("needles", color=(0.05, 0.10, 0.045), roughness=0.95)

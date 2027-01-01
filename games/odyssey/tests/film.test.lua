@@ -1,0 +1,119 @@
+-- The film is one shot, so the camera must never jump, leave the ground, or go through a wall.
+local EVERY = 0.25 -- seconds between the places that are checked
+
+local function at(t)
+    world.find("camera"):call("go", t)
+    step(1)
+    local p = shared.place
+    return vec3(p[1], p[2], p[3])
+end
+
+local function chapter(name)
+    for i, c in ipairs(shared.chapters) do
+        if c.name == name then return shared.begin[i], shared.begin[i + 1], i end
+    end
+    error("there is no chapter " .. name)
+end
+
+local function along(name, check)
+    local from, to = chapter(name)
+    local before
+    for t = from + 0.05, to - 0.05, EVERY do
+        local p = at(t)
+        check(p, before, name .. " at " .. string.format("%.1f s", t))
+        before = p
+    end
+end
+
+function test_it_takes_at_most_eight_minutes()
+    step(1)
+    log(string.format("%d:%02d", shared.long // 60, math.floor(shared.long % 60)))
+    expect(shared.long <= 480, "longer than 8 minutes")
+end
+
+function test_feet_stay_on_the_ground()
+    step(1)
+    for _, name in ipairs({"The woods", "Into the car", "To the house", "The house"}) do
+        along(name, function(p, before, where)
+            local hit = physics.raycast(p, vec3(0, -1, 0), 30)
+            expect(hit, "nothing below the camera in " .. where)
+            if name == "The woods" or name == "The house" then
+                local high = p.y - hit.point.y
+                expect(high > 1.3 and high < 2.0, string.format("%.2f m above the ground in %s", high, where))
+            end
+            expect(not before or (p - before):length() / EVERY < 3.5, "too fast in " .. where)
+        end)
+    end
+end
+
+function test_it_goes_through_doors_and_not_through_walls()
+    step(1)
+    for _, name in ipairs({"To the house", "The house", "Down to the base", "The moon base"}) do
+        along(name, function(p, before, where)
+            if before and p.y < 200 and (p - before):length() > 0.01 then
+                local hit = physics.raycast(before, (p - before):normalized(), (p - before):length() + 0.15)
+                expect(not hit, "runs into " .. (hit and hit.entity.name or "") .. " in " .. where)
+            end
+        end)
+    end
+end
+
+function test_the_swim_is_under_water_and_above_the_ground()
+    step(1)
+    local from, to = chapter("Under water")
+    for t = from + 0.1, to - 3, EVERY do
+        local p = at(t)
+        local hit = physics.raycast(p, vec3(0, -1, 0), 30)
+        expect(hit and p.y - hit.point.y > 0.5, "too close to the ground at " .. t)
+        expect(p.y < shared.level - 0.3, "out of the water at " .. t)
+    end
+end
+
+function test_the_sun_rises_during_the_drive()
+    step(1)
+    local from, to = chapter("The drive")
+    at(from)
+    expect(world.find("sky").atmosphere.time < 3.2, "it is not night at the start of the drive")
+    at(to)
+    expect(math.abs(world.find("sky").atmosphere.time - 11) < 0.05, "it is not 11:00 at the end of the drive")
+end
+
+function test_chapters_join_without_a_jump()
+    step(1)
+    for i = 2, #shared.chapters do
+        if shared.chapters[i].name ~= "Down to the base" then
+            local a, b = at(shared.begin[i] - 0.02), at(shared.begin[i] + 0.02)
+            local far = math.max(0.4, 0.06 * math.abs(a.y))
+            expect((a - b):length() < far, string.format("jumps %.2f m into %s", (a - b):length(), shared.chapters[i].name))
+        end
+    end
+end
+
+function test_the_pilot_stays_in_the_ship()
+    step(1)
+    local from = chapter("Back over the forest")
+    local _, to = chapter("Down to the base")
+    for t = from + 0.1, to - 0.1, 0.5 do
+        at(t)
+        local seat = world.find("ship"):to_local(world.find("camera").world_position)
+        local s = shared.ship_seat
+        expect((seat - vec3(s[1], s[2], s[3])):length() < 0.3, string.format("the ship is %.1f m away at %.1f s", (seat - vec3(s[1], s[2], s[3])):length(), t))
+    end
+end
+
+function test_keys_lead_to_every_chapter()
+    step(1)
+    for i = 2, #shared.chapters do
+        tap("right")
+        step(1)
+        expect(shared.chapter == i, "right did not lead to chapter " .. i)
+    end
+    tap("r")
+    step(1)
+    expect(shared.chapter == 1, "R did not start again")
+    tap("space")
+    step(1)
+    local t = shared.time
+    step(30)
+    expect(shared.time == t, "space did not pause")
+end

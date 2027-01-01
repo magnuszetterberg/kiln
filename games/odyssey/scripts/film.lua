@@ -1,0 +1,371 @@
+-- The whole film is one shot. Where the camera goes comes from scripts/route.lua, and how long it takes from this table.
+-- Change a number while the film runs, and the tempo changes at once.
+SECONDS = {
+    {"The woods", 52},
+    {"Into the car", 12},
+    {"The drive", 74},
+    {"Out of the car", 5},
+    {"Into the lake", 15},
+    {"Under water", 40},
+    {"To the house", 28},
+    {"The house", 56},
+    {"The ship", 20},
+    {"Back over the forest", 38},
+    {"Up into space", 20},
+    {"The space station", 32},
+    {"To the moon", 10},
+    {"Down to the base", 30},
+    {"The moon base", 36},
+}
+-- Chapter, share of it that has gone by, and hour of the day. The sun rises while the car drives.
+HOURS = {{1, 0, 2.3}, {3, 0, 2.9}, {3, 0.12, 3.4}, {3, 1, 11}, {15, 1, 11.4}}
+SPEEDS = {0.25, 0.5, 1, 2, 4, 8}
+
+local function clamp(x, a, b) return math.max(a, math.min(b, x)) end
+local function ease(u) u = clamp(u, 0, 1) return u * u * (3 - 2 * u) end
+local function around(a) return (a + 180) % 360 - 180 end
+
+function start()
+    clock, speed, paused, words, leap = 0, 3, false, true, true
+    fish = {}
+    for i = 0, 74 do fish[i + 1] = world.find("fish_" .. i) end
+    earth, moon, ball, car, ship = world.find("earth"), world.find("moon"), world.find("moon_ball"), world.find("car"), world.find("ship")
+    torch, sun = world.find("torch"), world.find("moon_sun")
+    lamps = {world.find("car_lamp_left"), world.find("car_lamp_right")}
+    door, ramp = world.find("car_door"), world.find("ship_ramp")
+    frame = "ground"
+end
+
+-- When each chapter starts, by the table above
+function plan()
+    begin, number = {}, {}
+    local t = 0
+    for i, row in ipairs(SECONDS) do
+        begin[i], number[row[1]] = t, i
+        t = t + row[2]
+    end
+    begin[#SECONDS + 1] = t
+    shared.long, shared.begin = t, begin
+end
+
+function chapter_at(t)
+    for i = #SECONDS, 2, -1 do
+        if t >= begin[i] then return i, clamp((t - begin[i]) / SECONDS[i][2], 0, 1) end
+    end
+    return 1, clamp(t / SECONDS[1][2], 0, 1)
+end
+
+-- How the speed changes at a place, so that the way is smooth and never goes past it
+local function slope(t0, a, t1, b, t2, c)
+    local before, after = (b - a) / math.max(1e-6, t1 - t0), (c - b) / math.max(1e-6, t2 - t1)
+    if before * after <= 0 then return 0 end
+    return 2 * before * after / (before + after)
+end
+
+-- A place on the way, as x, height, z. Times go over the edges of chapters, so that a walk does not stop there.
+local function place(t)
+    t = clamp(t, 0, shared.long)
+    local c, u = chapter_at(t)
+    local chapter = shared.chapters[c]
+    if chapter.name == "The drive" then return on_road(u) end
+    local keys = chapter.keys
+    local low, high = 1, #keys
+    while high - low > 1 do
+        local middle = (low + high) // 2
+        if keys[middle][1] <= u then low = middle else high = middle end
+    end
+    local function key(i)
+        if i >= 1 and i <= #keys then return keys[i], begin[c] + keys[i][1] * SECONDS[c][2] end
+        local d = i < 1 and c - 1 or c + 1
+        local other = shared.chapters[d]
+        -- The moon has its own places, and the car stands still before and after the drive
+        if not other or other.name == "The drive" or (d == number["Down to the base"] and c < d) or (c == number["Down to the base"] and d < c) then
+            local k = keys[i < 1 and 1 or #keys]
+            return k, begin[c] + k[1] * SECONDS[c][2] + (i < 1 and -1 or 1)
+        end
+        local k = other.keys[i < 1 and #other.keys - 1 or 2]
+        return k, begin[d] + k[1] * SECONDS[d][2]
+    end
+    local a, ta = key(low)
+    local b, tb = key(high)
+    local z, tz = key(low - 1)
+    local d, td = key(high + 1)
+    local wide = math.max(1e-6, tb - ta)
+    local s = clamp((t - ta) / wide, 0, 1)
+    local out = {}
+    for k = 2, 4 do
+        -- Heights go from a few meters to millions of them, so they are followed as powers
+        local bend = k == 3 and math.max(a[3], b[3]) > 300
+        local function value(key) return bend and math.log(1 + math.max(0, key[k]) / 5) or key[k] end
+        local p, q = value(a), value(b)
+        local m, n = slope(tz, value(z), ta, p, tb, q), slope(ta, p, tb, q, td, value(d))
+        local r = p + (q - p) * s * s * (3 - 2 * s) + wide * (m * s * (1 - s) ^ 2 - n * s * s * (1 - s))
+        out[k - 1] = bend and 5 * (math.exp(r) - 1) or r
+    end
+    return out[1], out[2], out[3]
+end
+
+local STEP = 3 -- meters between places of the road
+
+-- How far the car has come at a share of the drive: it starts calmly, is fastest in the second half, and brakes at the lake
+local function distance(u)
+    local long = (#shared.road - 1) * STEP
+    local function gone(v)
+        local up, down = 0.24, 0.86
+        if v < up then return v * v / (2 * up) end
+        if v < down then return v - up / 2 end
+        return down - up / 2 + (v - down) - (v - down) ^ 2 / (2 * (1 - down))
+    end
+    return long * gone(u) / gone(1)
+end
+
+local function road(far)
+    local r = shared.road
+    local i = clamp(math.floor(far / STEP) + 1, 1, #r - 1)
+    local s = far / STEP - (i - 1)
+    return r[i][1] + (r[i + 1][1] - r[i][1]) * s, r[i][2] + (r[i + 1][2] - r[i][2]) * s, r[i][3] + (r[i + 1][3] - r[i][3]) * s
+end
+
+-- Where the car is at a share of the drive, and how it is turned and tilted
+local function car_at(u)
+    local far = distance(u)
+    local long = (#shared.road - 1) * STEP
+    local x, y, z = road(far)
+    local x0, y0, z0 = road(math.max(0, far - 2.5))
+    local x1, y1, z1 = road(math.min(long, far + 2.5))
+    local flat = math.sqrt((x1 - x0) ^ 2 + (z1 - z0) ^ 2)
+    return x, y, z, math.deg(math.atan(x0 - x1, z0 - z1)), math.deg(math.atan(y1 - y0, flat))
+end
+
+local function seated(x, y, z, yaw, seat)
+    local a = math.rad(yaw)
+    return x + seat[1] * math.cos(a) + seat[3] * math.sin(a), y + seat[2], z - seat[1] * math.sin(a) + seat[3] * math.cos(a)
+end
+
+function on_road(u)
+    local x, y, z, yaw = car_at(u)
+    return seated(x, y, z, yaw, shared.seat)
+end
+
+local function angles(dx, dy, dz)
+    return math.deg(math.atan(-dx, -dz)), math.deg(math.atan(dy, math.sqrt(dx * dx + dz * dz)))
+end
+
+-- Along the way. On foot, people look less up and down than they go
+local function ahead(t, far, tilt)
+    local x0, y0, z0 = place(t - 0.1)
+    for wait = far, far + 4, 0.25 do
+        local x, y, z = place(t + wait)
+        if (x - x0) ^ 2 + (z - z0) ^ 2 > 0.16 then
+            local yaw, pitch = angles(x - x0, y - y0, z - z0)
+            return yaw, clamp(pitch * tilt, -50, 50)
+        end
+    end
+    return last_yaw or 0, 0
+end
+
+local function direction(look, c, u, t, x, y, z)
+    local kind = look[2]
+    if kind == "turn" then return look[3], look[4] end
+    if kind == "at" then return angles(look[3] - x, look[4] - y, look[5] - z) end
+    if kind == "drive" then
+        -- The driver looks where the road goes, and the more so the faster the car is
+        local far = distance(u)
+        local pace = (distance(math.min(1, u + 0.004)) - far) / (0.004 * SECONDS[c][2])
+        local tx, ty, tz = road(math.min((#shared.road - 1) * STEP, far + 9 + pace * 0.9))
+        local cx, cy, cz, yaw, pitch = car_at(u)
+        local want = angles(tx - cx, 0, tz - cz)
+        if far > (#shared.road - 1) * STEP - 12 then want = yaw end
+        return yaw + around(want - yaw) * 0.8, pitch * 0.7 - 2
+    end
+    return ahead(t, 0.9, kind == "fly" and 0.8 or 0.35)
+end
+
+local function view(c, u, t, x, y, z)
+    local looks = shared.chapters[c].looks
+    local i = 1
+    while i < #looks and u >= looks[i + 1][1] do i = i + 1 end
+    local look, before, cb, ub = looks[i], looks[i - 1], c, u
+    if not before and c > 1 and shared.chapters[c].name ~= "Down to the base" then
+        cb, ub = c - 1, 1
+        before = shared.chapters[cb].looks[#shared.chapters[cb].looks]
+    end
+    local yaw, pitch = direction(look, c, u, t, x, y, z)
+    if before then
+        local since = t - begin[c] - look[1] * SECONDS[c][2]
+        local share = ease(since / look[#look])
+        if share < 1 then
+            local yaw0, pitch0 = direction(before, cb, ub, t, x, y, z)
+            yaw, pitch = yaw0 + around(yaw - yaw0) * share, pitch0 + (pitch - pitch0) * share
+        end
+    end
+    return yaw, pitch
+end
+
+-- Positions have 32 bits. So for the space station, everything on Earth moves down until the station is at a height of 0,
+-- and for the moon, its base is in the middle of the world
+local LIFT = {ground = 0, orbit = 400000, moon = 0}
+
+local function change_frame(to)
+    if frame == to then return end
+    local was = frame
+    frame = to
+    earth.transform.position = vec3(0, to == "moon" and -4e8 or -LIFT[to], 0)
+    moon.transform.position = vec3(0, to == "moon" and 0 or -4e8, 0)
+    ball.transform.position = vec3(0, to == "moon" and -shared.moon_radius - 1200 or shared.moon_away + shared.moon_radius - LIFT[to], 0)
+    sun.light.intensity = to == "moon" and 5 or 0
+    if to == "moon" then
+        world.find("sky"):destroy()
+        world.spawn("stars", {environment = {image = "terrain/stars.hdr", intensity = 0.015, sun = false}})
+    elseif was == "moon" then
+        world.find("stars"):destroy()
+        world.spawn("sky", {transform = {}, atmosphere = {time = 11, clouds = 0.3, haze = 0.9, moonlight = 4, shadow_distance = 160, air_before_land = 1}})
+    end
+    local sky = world.find("sky")
+    if sky then sky.transform.position = vec3(0, -LIFT[to], 0) end
+    world.cut()
+end
+
+-- Between the Earth and the moon, a step of a position is many meters, and the ship would shake to pieces. So from some
+-- height on, the camera stays where it is, and what it sees moves instead. It only sees the moon and the stars there.
+FAR_OUT = 150000
+
+function far_out(y)
+    if frame == "ground" then return y end
+    local over = math.max(0, y - FAR_OUT)
+    if over > 0 or was_over then
+        if frame == "orbit" then
+            ball.transform.position = vec3(0, shared.moon_away + shared.moon_radius - LIFT.orbit - over, 0)
+            world.find("sky").transform.position = vec3(0, -LIFT.orbit - over, 0)
+        else
+            ball.transform.position = vec3(0, -shared.moon_radius - 1200 - over, 0)
+            moon.transform.position = vec3(0, over > 0 and -4e8 or 0, 0)
+        end
+    end
+    was_over = over > 0
+    return y - over
+end
+
+local function hour(c, u)
+    for i = #HOURS - 1, 1, -1 do
+        local a, b = HOURS[i], HOURS[i + 1]
+        local ta, tb = begin[a[1]] + a[2] * SECONDS[a[1]][2], begin[b[1]] + b[2] * SECONDS[b[1]][2]
+        local t = begin[c] + u * SECONDS[c][2]
+        if t >= ta then return a[3] + (b[3] - a[3]) * clamp((t - ta) / (tb - ta), 0, 1) end
+    end
+    return HOURS[1][3]
+end
+
+local function move_car(c, u)
+    local n = number["The drive"]
+    local x, y, z, yaw, pitch = car_at(c < n and 0 or c > n and 1 or u)
+    car.transform.position = vec3(x, y - LIFT[frame] - (frame == "moon" and 4e8 or 0), z)
+    car.transform.rotation = vec3(pitch, yaw, 0)
+    local open = 0
+    if c == n - 1 then open = ease(u / 0.2) * ease((1 - u) / 0.18) elseif c == n + 1 then open = ease(u / 0.2) end
+    door.transform.rotation = vec3(0, -62 * open, 0)
+    for _, lamp in ipairs(lamps) do lamp.light.intensity = (c == n - 1 and u > 0.8 or c == n and u < 0.42) and 900 or 0 end
+end
+
+local function move_ship(c, u, x, y, z, yaw, pitch)
+    local board, base = number["The ship"], number["The moon base"]
+    local pad, seat = shared.pad, shared.ship_seat
+    local open = 1
+    if c <= board or c == base then
+        if c == base then pad = {0, 0, 0} end
+        local low = frame == "orbit" and LIFT.orbit or 0
+        ship.transform.position, ship.transform.rotation = vec3(pad[1], pad[2] - low, pad[3]), vec3(0, 0, 0)
+        ship_yaw, ship_pitch = 0, 0
+        if c == board then open = ease((1 - u) / 0.12) elseif c == base then open = ease(u / 0.07) end
+    else
+        open = 0
+        -- The ship turns to where the pilot looks, but slower. It starts and lands level
+        local level = math.min(c == board + 1 and ease((u - 0.1) / 0.15) or 1, c == base - 1 and ease((0.93 - u) / 0.12) or 1)
+        if leap then ship_yaw, ship_pitch = yaw, pitch end
+        local share = math.min(1, 0.03 * SPEEDS[speed])
+        ship_yaw = ship_yaw + around(yaw - ship_yaw) * share
+        ship_pitch = ship_pitch + (pitch - ship_pitch) * share
+        -- Never so far behind that the pilot would look through the wall
+        ship_yaw = yaw + clamp(around(ship_yaw - yaw), -38, 38) * level
+        ship_pitch = pitch + clamp(ship_pitch - pitch, -16, 16)
+        ship.transform.rotation = vec3(ship_pitch * level, ship_yaw, 0)
+        ship.transform.position = vec3(0, 0, 0)
+        ship.transform.position = vec3(x, y, z) - ship:to_world(vec3(seat[1], seat[2], seat[3]))
+    end
+    ramp.transform.rotation = vec3(0, 0, 25 - 113 * (1 - open))
+end
+
+local function move_fish(t)
+    if frame ~= "ground" then return end
+    for i, f in ipairs(fish) do
+        local shoal = (i - 1) // 25
+        local a = t * (0.16 + 0.03 * shoal) * (shoal == 1 and -1 or 1) + shoal * 2 + (i % 25) * 0.045
+        local wide = 7 + 2.5 * shoal + 1.3 * math.sin(i * 2.4)
+        local cx, cz = 789 + shoal * 15, -40 + 3 * math.sin(shoal * 2.2)
+        f.transform.position = vec3(cx + wide * math.cos(a), shared.level - 4.4 + 1.1 * math.sin(i * 1.7) + 0.3 * math.sin(t + i), cz + wide * 0.8 * math.sin(a))
+        f.transform.rotation = vec3(0, (shoal == 1 and 0 or 180) - math.deg(a) + 8 * math.sin(t * 9 + i), 0)
+    end
+end
+
+function show(t, dt)
+    local c, u = chapter_at(t)
+    change_frame(c >= number["Down to the base"] and "moon" or c >= number["The space station"] and "orbit" or c == number["Up into space"] and u > 0.75 and "orbit" or "ground")
+    local x, y, z = place(t)
+    local yaw, pitch = view(c, u, t, x, y, z)
+    last_yaw = yaw
+    local height = y
+    y = far_out(y - LIFT[frame])
+    -- Steps. They fade where the camera floats, swims, or sits
+    local before = vec3(place(t - 0.15))
+    local now = vec3(place(t))
+    local pace = (now - before):length() / 0.15
+    local name = SECONDS[c][1]
+    local feet = (name == "The woods" or name == "To the house" and u > 0.3 or name == "The house" or name == "Into the lake" and u < 0.7 or name == "The moon base") and clamp(pace / 1.4, 0, 1.6) or 0
+    walked = (walked or 0) + pace * dt
+    y = y + 0.022 * feet * math.sin(walked * 4.2)
+    entity.transform.position, entity.transform.rotation = vec3(x, y, z), vec3(pitch, yaw, 0)
+    entity.camera.fov = name == "The moon base" and 62 - 46 * ease((u - 0.62) / 0.36) or name == "The drive" and 62 + 10 * ease(u / 0.5) * ease((1 - u) / 0.15) or 62
+
+    move_car(c, u)
+    move_ship(c, u, x, y, z, yaw, pitch)
+    move_fish(t)
+    local sky = world.find("sky")
+    if sky then sky.atmosphere.time = hour(c, u) end
+    torch.light.intensity = (name == "The woods" or name == "Into the car" and u < 0.75 or name == "Under water" or name == "The house" and u < 0.94) and 60 or 0
+    -- Most of the picture is black in space, which would make the rest too bright
+    entity.auto_exposure.max = frame == "ground" and 4 or name == "The moon base" and 1 or -0.5
+    -- It starts and ends in the dark
+    entity.camera.exposure = math.max(-12, -12 * (1 - clamp(t / 2.5, 0, 1)) - 12 * clamp((t - shared.long + 2.5) / 2.5, 0, 1))
+    shared.chapter, shared.time, shared.hour, shared.frame, shared.place = c, t, hour(c, u), frame, {x, height, z}
+
+    local title, small, keys = world.find("title"), world.find("clock"), world.find("keys")
+    local h = shared.hour
+    title.text.value = words and string.format("%d  %s", c, name) or ""
+    small.text.value = words and string.format("%d:%02d of %d:%02d     day time %02d:%02d     %gx%s", t // 60, math.floor(t % 60), shared.long // 60, math.floor(shared.long % 60),
+        math.floor(h), math.floor(h % 1 * 60), SPEEDS[speed], paused and "  paused" or "") or ""
+    keys.text.value = words and time.seconds < 9 and "Left and right: chapters     Up and down: speed     Space: pause     R: again     H: words" or ""
+end
+
+-- To a second of the film. Tests use it too
+function go(t)
+    clock, leap = clamp(t, 0, shared.long), true
+    world.cut()
+end
+
+function update(dt)
+    plan()
+    if input.pressed("quit") then world.quit() end
+    if input.pressed("pause") then paused = not paused end
+    if input.pressed("words") then words = not words end
+    if input.pressed("faster") then speed = math.min(#SPEEDS, speed + 1) end
+    if input.pressed("slower") then speed = math.max(1, speed - 1) end
+    local c = chapter_at(clock)
+    if input.pressed("again") then go(0) end
+    if input.pressed("next") and c < #SECONDS then go(begin[c + 1]) end
+    -- As on a music player: first to the start of this chapter, then to the one before
+    if input.pressed("back") then go(clock - begin[c] > 2 and begin[c] or begin[math.max(1, c - 1)]) end
+    local gone = paused and 0 or dt * SPEEDS[speed]
+    clock = math.min(shared.long, clock + gone)
+    show(clock, gone)
+    leap = false
+end

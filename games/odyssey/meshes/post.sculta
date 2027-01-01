@@ -1,0 +1,3 @@
+# A post beside the road, which shows how fast one drives
+units("m")
+post = box(0.1, 0.1, 1.0, at=(0, 0, 0.45)) | mat("post", color=(0.75, 0.75, 0.72), roughness=0.7)

@@ -1,0 +1,52 @@
+# Odyssey
+
+One shot of eight minutes, without a cut: a walk along a stream at night, a drive into the sunrise, a dive through a lake, an abandoned house, and a flight past the space station into a base on the moon. It will show what Kiln can do in one single world.
+
+**This is a rough version.** Everything is made of simple shapes, to find the right tempo first. [PROGRESS.md](PROGRESS.md) shows how far it is, and [PROMPT.md](PROMPT.md) has the words that it is built from.
+
+```
+kiln run
+kiln test
+```
+
+| Key | |
+|---|---|
+| Left, right | Chapter before or after |
+| Up, down | Faster or slower, from a quarter to eight times the speed |
+| Space | Pause |
+| R | Start again |
+| H | Words on or off |
+| Escape | Leave |
+
+F4 lets you fly around while the film goes on.
+
+## Chapters
+
+| | Chapter | Seconds | What happens | The real parts could come from |
+|---|---|---|---|---|
+| 1 | The woods | 52 | Night. Down along a stream with a flashlight | `games/forest` |
+| 2 | Into the car | 12 | A car waits at the road | `games/rally` |
+| 3 | The drive | 74 | The sun rises from 3:00 to 11:00, and the car gets faster | `games/rally`, `benchmarks/tree_road` |
+| 4 | Out of the car | 5 | It stops at a lake | |
+| 5 | Into the lake | 15 | A run along the jetty, and a jump | |
+| 6 | Under water | 40 | Shoals of fish, and trees that sank long ago | `games/reef` |
+| 7 | To the house | 28 | Out on the other side, and up to the front door | |
+| 8 | The house | 56 | Hall, living room, dining room, kitchen, and the room upstairs where the roof failed. A ship stands behind the house | `games/house` |
+| 9 | The ship | 20 | Out of the back door, and in | |
+| 10 | Back over the forest | 38 | Over the house and the lake, and back along the road to the woods of the start | `benchmarks/tree_road` |
+| 11 | Up into space | 20 | Through the clouds, until the Earth bends | `benchmarks/journey` |
+| 12 | The space station | 32 | Slowly past it | `benchmarks/journey` |
+| 13 | To the moon | 10 | | `benchmarks/journey` |
+| 14 | Down to the base | 30 | Over the craters, and into the hangar | `benchmarks/journey` |
+| 15 | The moon base | 36 | To a window with a view of the Earth | `benchmarks/journey` |
+
+## Change it
+
+* **The tempo:** the table `SECONDS` at the top of `scripts/film.lua`. Save it while the film runs, and it changes at once. All chapters together may take 8 minutes, which a test checks
+* **The way of the camera, and where things are:** `tools/make_blockout.py` writes the scene, the land, the materials, and `scripts/route.lua`. It needs Python with numpy, and [Sculta](https://github.com/wrong-nebula/sculta) 0.5.1: `python3 tools/make_blockout.py <sculta>`
+
+## How it can be one shot
+
+* Positions have 32 bits, which is a step of 32 meters at the distance of the moon. So everything on Earth moves down by 400 km on the way up, and halfway to the moon, its base becomes the middle of the world. In empty space between them, the camera stands still, and the moon comes closer
+* Heights from 1 meter to 130,000 km are followed as powers, so the flight gets faster by the same share in every second
+* The land is flat for 3 km. Around it are two larger ones that bend as the Earth does

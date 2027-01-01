@@ -1,0 +1,37 @@
+{
+ "name": "Odyssey",
+ "main_scene": "scenes/main.scene.json",
+ "width": 1920,
+ "height": 1080,
+ "actions": {
+  "pause": [
+   "space",
+   "pad1_start"
+  ],
+  "next": [
+   "right",
+   "pad1_right"
+  ],
+  "back": [
+   "left",
+   "pad1_left"
+  ],
+  "faster": [
+   "up",
+   "pad1_up"
+  ],
+  "slower": [
+   "down",
+   "pad1_down"
+  ],
+  "words": [
+   "h"
+  ],
+  "again": [
+   "r"
+  ],
+  "quit": [
+   "escape"
+  ]
+ }
+}

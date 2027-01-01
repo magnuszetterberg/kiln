@@ -90,6 +90,7 @@ So far, macOS has only been tested on one M1.
 | `forest` | A stream in a mossy forest at dusk, with a camp fire, fog, and fireflies. Watch it, or walk around. Its [README](games/forest/README.md) says how the water finds its way |
 | `momentum` | A 70-second showreel, rendered in real time |
 | `divide` | A split-screen comparison of the renderer before and after its biggest update |
+| `odyssey` | In the making: one shot of eight minutes from a stream at night to a base on the moon. So far a rough version in simple shapes. Its [README](games/odyssey/README.md) lists the chapters |
 
 If you have a scene in Blender, Kiln can import it:
 
