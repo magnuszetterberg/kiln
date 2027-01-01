@@ -22,7 +22,7 @@ void main() {
     const vec3 normal = normalize(in_normal);
     MeshSurface surface =
         MeshSurface(color, material.base_color_metallic.a, material.emissive_roughness.w,
-                    material.emissive_roughness.rgb, normal, normal);
+                    material.emissive_roughness.rgb, normal, normal, 1.0);
     change_surface(surface, in_position, in_uv);
     color = surface.base_color;
 #endif

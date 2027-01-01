@@ -6,4 +6,5 @@ struct MeshSurface {
     vec3 emissive;
     vec3 normal;
     vec3 surface_normal;  // without the bumps of a normal map
+    float shine;  // leaves: how much of its reflections is left, for those behind other leaves
 };

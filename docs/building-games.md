@@ -469,7 +469,7 @@ Use it with `"shader": "shaders/lava.glsl"` and `"parameters": {"speed": 2}`, in
 
 | | |
 |---|---|
-| `surface` | `base_color` with the opacity in `a`, `metallic`, `roughness`, `emissive`, and `normal`. They start with what the rest of the material says |
+| `surface` | `base_color` with the opacity in `a`, `metallic`, `roughness`, `emissive`, and `normal`. They start with what the rest of the material says. `shine` is 1, and only for the finish `leaf`: how much a leaf mirrors. Make it lower deep inside of a crown, where other leaves are in the way, or dark leaves look grey |
 | `at` | `position`, `normal`, and `view`, the direction to the camera, in the world. `local`: the place in the mesh. `middle`: the position of the entity. `uv`, and `time` in seconds |
 | `random(p)`, `noise(p)`, `clouds(p, layers)` | From 0 to 1, for a `vec2` or `vec3`. `clouds` only takes a `vec3`. Noise is about 1 wide, so multiply the place to make it smaller |
 | `noise(p, slope)`, `random3(p)` | For a `vec3`. The first also sets the `vec3 slope`: how much the noise rises in each direction. The second returns three random numbers at once |

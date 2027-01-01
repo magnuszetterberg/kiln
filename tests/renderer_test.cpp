@@ -5847,6 +5847,17 @@ TEST_CASE_FIXTURE(Fixture, "light shines through leaves and grass") {
     // Not if something is in the way.
     scene.instances.push_back({glm::translate(glm::mat4(1.0f), {0, 0, -2}), kCube, 0});
     CHECK(draw("hdr").at(kCenter, kCenter, 1) < 0.01f);
+
+    // A black leaf with the sun behind the camera only mirrors. A shader can take that away.
+    scene.instances.pop_back();
+    scene.lights[0].direction = {0, 0, -1};
+    scene.materials[0].base_color = glm::vec3(0.0f);
+    const float mirrors = draw("hdr").at(kCenter, kCenter, 1);
+    CHECK(mirrors > 0.01f);
+    scene.materials[0].custom =
+        shader_from("void surface(inout Surface surface, Place at) { surface.shine = 0.25; }\n");
+    CHECK(draw("hdr").at(kCenter, kCenter, 1) == doctest::Approx(0.25f * mirrors).epsilon(0.05));
+    scene.materials[0].custom = nullptr;
     scene.instances.clear();
 
     kiln::GrassTuft tuft;

@@ -157,6 +157,7 @@ MeshSurface read_surface() {
         material.emissive_roughness.rgb * sample_texture(material.textures.w, uv).rgb;
     surface.surface_normal = normalize(in_normal);
     surface.normal = surface.surface_normal;
+    surface.shine = 1.0;
     vec4 bump = vec4(0.5, 0.5, 1.0, 1.0);
     if (material.textures.z != kNoTexture) bump = sample_bump(material, uv);
     if (material.layering.y > 0) blend_layers(material, surface, bump);
