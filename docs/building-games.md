@@ -579,6 +579,7 @@ Without help, the `environment` lights every surface, also inside closed rooms. 
 
 * `"fog": {"density": 0.01}` hides distant things behind the color of the sky, which gives outdoor scenes depth. Things vanish at about 4 / `density` meters
 * `falloff` makes fog thinner with height: 0.03 suits a valley, 0.5 a layer that lies on the ground
+* Fog is flat, and gets thicker below its `height`. On a round planet that is seen from space, the ground at the sides is far below it and vanishes, so set `density` to 0 up there
 * Fog takes its light from the `environment` and the sun, also indoors. Leave it out of indoor scenes, or give it a dark `color`
 * Bright things glow by the `bloom` of the `camera`, 0.04 unless set. To make something glow, give its material an `emissive` above 1
 * `"auto_exposure": {}` next to the `camera` lets it get used to dark and bright places, as eyes do. Use it wherever a player walks from a cave into the sun, or a day goes by. `min` and `max` limit it in stops, and `strength` below 1 keeps dark places darker than bright ones

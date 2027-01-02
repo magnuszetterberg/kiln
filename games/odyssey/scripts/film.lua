@@ -920,8 +920,8 @@ function show(t, dt)
     move_torch(x, y, z, yaw, pitch, feet, lit)
     -- In the house, it would shine through the walls. In the woods, nobody sees the difference, and it costs time
     spill.light.shadows = name == "The house"
-    -- From more than 50 / falloff meters above it, the engine draws any fog as a wall
-    world.find("fog").fog.density = which and (which == "earth" and 0.0012 * ease((280 - far) / 200) or 0) or between(MIST, c, u)
+    -- Fog is flat, but the Earth is round. Seen from space, most of it would be deep down in the fog
+    world.find("fog").fog.density = which and (which == "earth" and 0.0012 * ease((20000 - far) / 10000) or 0) or between(MIST, c, u)
     local blue = which and 0 or between(MORNING, c, u)
     world.find("fog").fog.color = vec3(1 - 0.52 * blue, 1 - 0.20 * blue, 1)
     -- Most of the picture is black in space, which would make the rest too bright. So would the dark inside of the car by day

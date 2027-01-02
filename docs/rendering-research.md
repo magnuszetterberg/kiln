@@ -198,6 +198,7 @@ Against pictures that were drawn much larger and then made smaller, SSIM rises b
 * **Considered**: volumes of fog cells ([overview](https://gamedeveloper.com/programming/atmospheric-scattering-and-volumetric-fog-algorithm-part-1)), which can show light shafts, and a full model of the atmosphere ([Hillaire 2020](https://diglib.eg.org/handle/10.1111/cgf14050))
 * **Chosen**: fog whose density falls exponentially with height, which has an exact sum along each ray. Its light is the blurred sky at the horizon, plus a glow around the sun (Henyey-Greenstein)
 * **Why**: almost free, and distant land blends into any sky image
+* **High above it:** the limits that keep numbers small enough for a float are on the density, and the sum along the ray follows from that. Before, the density at the camera had a limit of its own, and from more than 50 falloff lengths above, the thinnest fog hid everything
 * **Limits**: no light shafts, and shadows do not reach into the fog
 
 ## Glow
