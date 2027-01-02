@@ -134,3 +134,15 @@ After the visitors:
 After the base for older graphics cards:
 
 > When that is done, then you need to focus on gfx fidelity of the demo...  Right its fairly ok... The tempo works, the effects are working, but gfx quality is not at the level we need it to be. Hyperrealism is what we are striving for.  Im going to bed, keep at it. The lighting, texture and detail/polygon work on all the assets are super important. Work autonmously on this. You decide when its good enough(remember hyperrealism), break it down in sections. Good luck, and perform well!
+
+After the graphics:
+
+> I think kiln is calculating on things the user cant see, and chokes the framerates due to it. Run each scene separately( without loading any other scene) in full detail so we can get each scenes cost
+
+After what nobody sees was gone:
+
+> it all looks good..  please remove the chapter text (all of it) by default, and only show it when I press F1 on..
+>
+> you have removed the '....WTF' text when he sees the dancing'
+>
+> there some plants that are outside for the moonbase, move those into the base instead

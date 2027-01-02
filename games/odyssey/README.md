@@ -15,7 +15,8 @@ kiln test
 | Up, down | Faster or slower, from a quarter to eight times the speed |
 | Space | Pause |
 | R | Start again |
-| H | Words on or off |
+| F1 | Words on or off: the chapter, the time, and these keys |
+| F2 | The keys that every game of Kiln has |
 | Escape | Leave |
 
 F4 lets you fly around while the film goes on. Ten seconds after the end, the program closes itself.

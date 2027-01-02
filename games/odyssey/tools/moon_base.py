@@ -115,8 +115,16 @@ def make_base(w):
                 number += 1
     thing("coffeecart_01", 0, (-27.3, 0, 4.5), -90)
     thing("chess_set", 0, (-31.2, 0.545, 3.9), 24)
-    for i, (x, y, z, turn, size) in enumerate(((-35.2, 0.38, -6.62, 30, 1.0), (-35.2, 0.38, 6.62, 200, 1.1), (-27.1, 0.0, -6.2, 80, 1.25))):
-        thing("pachira_aquatica_01", i, (x, y, z), turn, size)
+    # Trees that grow in the base: two in each box at the window, and the others in pots. One file has all four kinds of them in a row
+    trees = {kind: surfaces.take("base_pachira_aquatica_01", f"base_tree_{kind}", [f"pachira_aquatica_01_{part}_{kind}" for part in ("bark", "leaves")]) for kind in "abcd"}
+    pot = surfaces.take("base_potted_plant_02", "base_pot", ["potted_plant_02_pot", "potted_plant_02_dirt"])
+    for i, (kind, x, z, turn, size, wide) in enumerate((("d", -35.45, -6.5, 140, 0.95, 0), ("b", -34.75, -6.6, 120, 1.0, 0), ("c", -35.4, 6.5, 200, 1.05, 0), ("a", -34.75, 6.6, 290, 0.9, 0),
+                                                         ("c", -26.9, -6.1, 200, 1.0, 1.0), ("a", -28.3, -6.35, 80, 1.1, 1.0), ("a", -26.75, -3.05, 250, 1.0, 1.0), ("b", -26.75, 3.05, 20, 1.3, 0.9))):
+        w.add(f"base_tree_{i}", "moon", (x, 0.325 * wide if wide else 0.37, z), [0, turn, 0], [size] * 3)
+        for part, look in trees[kind].items():
+            w.add(f"base_tree_{i}_{part}", f"base_tree_{i}", mesh={"source": f"meshes/base_tree_{kind}__{part}.glb", "material": look})
+        if wide:
+            w.add(f"base_pot_{i}", "moon", (x, 0, z), [0, turn * 2, 0], [wide] * 3, mesh={"source": "meshes/base_pot__pot.glb", "material": pot["pot"]})
     thing("potted_plant_02", 0, (-28.0, 0.10, 6.3), 0, 1.0)
 
     # Bounced light. Every room has its own, and none reaches through a wall. They come and go with the camera: Kiln only uses the first

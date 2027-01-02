@@ -681,10 +681,10 @@ def main():
         "torch_spill": {"parent": "torch", "light": {"type": "spot", "color": [1, 0.93, 0.80], "intensity": 0, "range": 14, "inner_angle": 10, "outer_angle": 52, "shadows": False}},
         "fog": {"transform": {"position": [0, round(woods.level, 2), 0]}, "fog": {"density": 0.03, "falloff": 0.16, "shafts": 0.35}},
         "sky": {"transform": {}, "atmosphere": {"time": 2.5, "clouds": 0.3, "cloud_height": 3500, "cloud_thickness": 900, "cloud_density": 0.5, "haze": 0.9, "moonlight": 4, "shadow_distance": 45, "air_before_land": 1}},
-        "title": words("bottom", -60, 34), "clock": words("bottom", -28, 20), "keys": words("top", 24, 20), "subtitle": words("bottom", -118, 46), **things}
+        "title": words("bottom", -60, 34), "clock": words("bottom", -28, 20), "keys": words("top", 24, 20), "subtitle": words("bottom", -130, 96), **things}
     write("scenes/main.scene.json", {"entities": scene})
     write("project.json", {"name": "Odyssey", "main_scene": "scenes/main.scene.json", "width": 1920, "height": 1080, "render_scale": 0.85, "actions": {
-        "pause": ["space", "pad1_start"], "next": ["right", "pad1_right"], "back": ["left", "pad1_left"], "faster": ["up", "pad1_up"], "slower": ["down", "pad1_down"], "words": ["h"], "again": ["r"], "quit": ["escape"]}})
+        "pause": ["space", "pad1_start"], "next": ["right", "pad1_right"], "back": ["left", "pad1_left"], "faster": ["up", "pad1_up"], "slower": ["down", "pad1_down"], "words": ["f1"], "again": ["r"], "quit": ["escape"]}, "view_keys": {"help": ["f2"]}})
 
 
 if __name__ == "__main__":

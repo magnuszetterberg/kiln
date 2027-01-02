@@ -170,11 +170,11 @@
   "subtitle": {
    "ui": {
     "anchor": "bottom",
-    "y": -118
+    "y": -130
    },
    "text": {
     "value": "",
-    "size": 46,
+    "size": 96,
     "shadow": 0.8,
     "align": "center"
    }
@@ -10501,17 +10501,257 @@
     "source": "meshes/base_chess_set.glb"
    }
   },
-  "base_pachira_aquatica_01_0": {
+  "base_tree_0": {
    "parent": "moon",
    "transform": {
     "position": [
-     -35.2,
-     0.38,
-     -6.62
+     -35.45,
+     0.37,
+     -6.5
     ],
     "rotation": [
      0,
-     30,
+     140,
+     0
+    ],
+    "scale": [
+     0.95,
+     0.95,
+     0.95
+    ]
+   }
+  },
+  "base_tree_0_bark": {
+   "parent": "base_tree_0",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_tree_d__bark.glb",
+    "material": "materials/base_pachira_aquatica_01_bark.material.json"
+   }
+  },
+  "base_tree_0_leaves": {
+   "parent": "base_tree_0",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_tree_d__leaves.glb",
+    "material": "materials/base_pachira_aquatica_01_leaves.material.json"
+   }
+  },
+  "base_tree_1": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -34.75,
+     0.37,
+     -6.6
+    ],
+    "rotation": [
+     0,
+     120,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  "base_tree_1_bark": {
+   "parent": "base_tree_1",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_tree_b__bark.glb",
+    "material": "materials/base_pachira_aquatica_01_bark.material.json"
+   }
+  },
+  "base_tree_1_leaves": {
+   "parent": "base_tree_1",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_tree_b__leaves.glb",
+    "material": "materials/base_pachira_aquatica_01_leaves.material.json"
+   }
+  },
+  "base_tree_2": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -35.4,
+     0.37,
+     6.5
+    ],
+    "rotation": [
+     0,
+     200,
+     0
+    ],
+    "scale": [
+     1.05,
+     1.05,
+     1.05
+    ]
+   }
+  },
+  "base_tree_2_bark": {
+   "parent": "base_tree_2",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_tree_c__bark.glb",
+    "material": "materials/base_pachira_aquatica_01_bark.material.json"
+   }
+  },
+  "base_tree_2_leaves": {
+   "parent": "base_tree_2",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_tree_c__leaves.glb",
+    "material": "materials/base_pachira_aquatica_01_leaves.material.json"
+   }
+  },
+  "base_tree_3": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -34.75,
+     0.37,
+     6.6
+    ],
+    "rotation": [
+     0,
+     290,
+     0
+    ],
+    "scale": [
+     0.9,
+     0.9,
+     0.9
+    ]
+   }
+  },
+  "base_tree_3_bark": {
+   "parent": "base_tree_3",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_tree_a__bark.glb",
+    "material": "materials/base_pachira_aquatica_01_bark.material.json"
+   }
+  },
+  "base_tree_3_leaves": {
+   "parent": "base_tree_3",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_tree_a__leaves.glb",
+    "material": "materials/base_pachira_aquatica_01_leaves.material.json"
+   }
+  },
+  "base_tree_4": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -26.9,
+     0.325,
+     -6.1
+    ],
+    "rotation": [
+     0,
+     200,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  "base_tree_4_bark": {
+   "parent": "base_tree_4",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_tree_c__bark.glb",
+    "material": "materials/base_pachira_aquatica_01_bark.material.json"
+   }
+  },
+  "base_tree_4_leaves": {
+   "parent": "base_tree_4",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_tree_c__leaves.glb",
+    "material": "materials/base_pachira_aquatica_01_leaves.material.json"
+   }
+  },
+  "base_pot_4": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -26.9,
+     0.0,
+     -6.1
+    ],
+    "rotation": [
+     0,
+     400,
      0
     ],
     "scale": [
@@ -10521,39 +10761,17 @@
     ]
    },
    "mesh": {
-    "source": "meshes/base_pachira_aquatica_01.glb"
+    "source": "meshes/base_pot__pot.glb",
+    "material": "materials/base_potted_plant_02_pot.material.json"
    }
   },
-  "base_pachira_aquatica_01_1": {
+  "base_tree_5": {
    "parent": "moon",
    "transform": {
     "position": [
-     -35.2,
-     0.38,
-     6.62
-    ],
-    "rotation": [
-     0,
-     200,
-     0
-    ],
-    "scale": [
-     1.1,
-     1.1,
-     1.1
-    ]
-   },
-   "mesh": {
-    "source": "meshes/base_pachira_aquatica_01.glb"
-   }
-  },
-  "base_pachira_aquatica_01_2": {
-   "parent": "moon",
-   "transform": {
-    "position": [
-     -27.1,
-     0.0,
-     -6.2
+     -28.3,
+     0.325,
+     -6.35
     ],
     "rotation": [
      0,
@@ -10561,13 +10779,206 @@
      0
     ],
     "scale": [
-     1.25,
-     1.25,
-     1.25
+     1.1,
+     1.1,
+     1.1
+    ]
+   }
+  },
+  "base_tree_5_bark": {
+   "parent": "base_tree_5",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
     ]
    },
    "mesh": {
-    "source": "meshes/base_pachira_aquatica_01.glb"
+    "source": "meshes/base_tree_a__bark.glb",
+    "material": "materials/base_pachira_aquatica_01_bark.material.json"
+   }
+  },
+  "base_tree_5_leaves": {
+   "parent": "base_tree_5",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_tree_a__leaves.glb",
+    "material": "materials/base_pachira_aquatica_01_leaves.material.json"
+   }
+  },
+  "base_pot_5": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -28.3,
+     0.0,
+     -6.35
+    ],
+    "rotation": [
+     0,
+     160,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_pot__pot.glb",
+    "material": "materials/base_potted_plant_02_pot.material.json"
+   }
+  },
+  "base_tree_6": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -26.75,
+     0.325,
+     -3.05
+    ],
+    "rotation": [
+     0,
+     250,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  "base_tree_6_bark": {
+   "parent": "base_tree_6",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_tree_a__bark.glb",
+    "material": "materials/base_pachira_aquatica_01_bark.material.json"
+   }
+  },
+  "base_tree_6_leaves": {
+   "parent": "base_tree_6",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_tree_a__leaves.glb",
+    "material": "materials/base_pachira_aquatica_01_leaves.material.json"
+   }
+  },
+  "base_pot_6": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -26.75,
+     0.0,
+     -3.05
+    ],
+    "rotation": [
+     0,
+     500,
+     0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_pot__pot.glb",
+    "material": "materials/base_potted_plant_02_pot.material.json"
+   }
+  },
+  "base_tree_7": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -26.75,
+     0.2925,
+     3.05
+    ],
+    "rotation": [
+     0,
+     20,
+     0
+    ],
+    "scale": [
+     1.3,
+     1.3,
+     1.3
+    ]
+   }
+  },
+  "base_tree_7_bark": {
+   "parent": "base_tree_7",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_tree_b__bark.glb",
+    "material": "materials/base_pachira_aquatica_01_bark.material.json"
+   }
+  },
+  "base_tree_7_leaves": {
+   "parent": "base_tree_7",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_tree_b__leaves.glb",
+    "material": "materials/base_pachira_aquatica_01_leaves.material.json"
+   }
+  },
+  "base_pot_7": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -26.75,
+     0.0,
+     3.05
+    ],
+    "rotation": [
+     0,
+     40,
+     0
+    ],
+    "scale": [
+     0.9,
+     0.9,
+     0.9
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_pot__pot.glb",
+    "material": "materials/base_potted_plant_02_pot.material.json"
    }
   },
   "base_potted_plant_02_0": {

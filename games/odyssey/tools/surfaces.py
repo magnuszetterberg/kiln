@@ -115,6 +115,51 @@ def write(path, name, p, n, uv, index):
     path.write_bytes(struct.pack("<III", 0x46546C67, 2, 28 + len(text) + len(body)) + struct.pack("<II", len(text), 0x4E4F534A) + text + struct.pack("<II", len(body), 0x004E4942) + body)
 
 
+def take(source, name, nodes):
+    """Writes <name>__<material>.glb with only these parts of a model, which stay where they are. Many plants of Poly Haven are four in a row in
+    one file. Returns the materials, and writes them too: their images are files of their own, for all that is taken from this model."""
+    model, body = read(HERE / "meshes" / f"{source}.glb")
+
+    def raw(index):
+        view = model["bufferViews"][index]
+        return body[view.get("byteOffset", 0):view.get("byteOffset", 0) + view["byteLength"]]
+
+    def array(index):
+        at = model["accessors"][index]
+        view = model["bufferViews"][at["bufferView"]]
+        kind, wide = {5121: "u1", 5123: "<u2", 5125: "<u4", 5126: "<f4"}[at["componentType"]], {"SCALAR": 1, "VEC2": 2, "VEC3": 3}[at["type"]]
+        start, step = view.get("byteOffset", 0) + at.get("byteOffset", 0), view.get("byteStride", wide * np.dtype(kind).itemsize)
+        return np.ndarray((at["count"], wide), kind, body, start, (step, np.dtype(kind).itemsize)).copy()
+
+    parts = {}
+    for node in (n for n in model["nodes"] if n["name"] in nodes):
+        assert not {"matrix", "children", "rotation", "scale"} & set(node), f"{source}: {node['name']} is turned"
+        for piece in model["meshes"][node["mesh"]]["primitives"]:
+            a = piece["attributes"]
+            # A plant stands at 0, and only its place in the row is lost
+            parts.setdefault(piece["material"], []).append((array(a["POSITION"]), array(a["NORMAL"]), array(a["TEXCOORD_0"]), array(piece["indices"]), np.array(node.get("translation", (0, 0, 0)))))
+    first = next(iter(parts.values()))[0][4]
+    made = {}
+    for number, pieces in parts.items():
+        look = model["materials"][number]
+        kind, count, rows = look["name"].split("_")[-1], 0, []
+        for p, *_, t, _ in pieces:
+            rows.append(t.astype("u4") + count)
+            count += len(p)
+        write(HERE / "meshes" / f"{name}__{kind}.glb", name, np.concatenate([p + (at - first) for p, *_, at in pieces]).astype("<f4"), np.concatenate([x[1] for x in pieces]).astype("<f4"),
+              np.concatenate([x[2] for x in pieces]).astype("<f4"), np.concatenate(rows).reshape(-1, 3))
+        plain, files = look["pbrMetallicRoughness"], {}
+        for end, texture in (("color", plain["baseColorTexture"]), ("normal", look["normalTexture"]), ("rough", plain["metallicRoughnessTexture"])):
+            image = model["images"][model["textures"][texture["index"]]["source"]]
+            files[end] = f"textures/{source}_{kind}_{end}.{image['mimeType'].split('/')[1].replace('jpeg', 'jpg')}"
+            (HERE / files[end]).write_bytes(raw(image["bufferView"]))
+        made[kind] = f"materials/{source}_{kind}.material.json"
+        leaf = {"finish": "leaf", "double_sided": True} | ({"transparency": "cutout"} if look.get("alphaMode") else {})
+        (HERE / made[kind]).write_text(json.dumps({"base_color": [1, 1, 1], "roughness": 1.0, "base_color_texture": files["color"], "normal_texture": files["normal"], "metallic_roughness_texture": files["rough"]}
+                                                  | (leaf if kind == "leaves" else {})) + "\n")
+    return made
+
+
 def own_looks(path):
     """The look that each material has in the mesh of Sculta."""
     looks = {}

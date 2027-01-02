@@ -102,7 +102,7 @@ local function ease(u) u = clamp(u, 0, 1) return u * u * (3 - 2 * u) end
 local function around(a) return (a + 180) % 360 - 180 end
 
 function start()
-    clock, speed, paused, words, leap = 0, 3, false, true, true
+    clock, speed, paused, words, leap = 0, 3, false, false, true
     earth, moon, ball, car, ship = world.find("earth"), world.find("moon"), world.find("moon_ball"), world.find("car"), world.find("ship")
     torch, spill, sun = world.find("torch"), world.find("torch_spill"), world.find("moon_sun")
     day, by_night, by_day, forest, deep = nil, {}, {}, {}, nil
@@ -954,7 +954,7 @@ function show(t, dt)
     shared.walked, shared.leap, shared.lens, shared.watched, shared.visited = walked, leap, which, which == "moon" and since or 0, which == "earth" and since or 0
     shared.chapter, shared.time, shared.hour, shared.frame, shared.place = c, t, hour(c, u, height), frame, body
 
-    -- It belongs to the film, so it also shows when the other words are off
+    -- It belongs to the film, so it always shows. The other words are for whoever presses F1
     local said = t - moment("moon_off") + SAYS[2]
     local subtitle = world.find("subtitle").text
     subtitle.value = said >= 0 and said < SAYS[3] and SAYS[1] or ""
@@ -965,7 +965,7 @@ function show(t, dt)
     title.text.value = words and string.format("%d  %s", c, name) or ""
     small.text.value = words and string.format("%d:%02d of %d:%02d     day time %02d:%02d     %gx%s", t // 60, math.floor(t % 60), shared.long // 60, math.floor(shared.long % 60),
         math.floor(h), math.floor(h % 1 * 60), SPEEDS[speed], paused and "  paused" or "") or ""
-    keys.text.value = words and time.seconds < 9 and "Left and right: chapters     Up and down: speed     Space: pause     R: again     H: words" or ""
+    keys.text.value = words and time.seconds - asked < 9 and "Left and right: chapters     Up and down: speed     Space: pause     R: again     F1: words" or ""
 end
 
 -- To a second of the film. Tests use it too
@@ -978,7 +978,7 @@ function update(dt)
     plan()
     if input.pressed("quit") then world.quit() end
     if input.pressed("pause") then paused = not paused end
-    if input.pressed("words") then words = not words end
+    if input.pressed("words") then words, asked = not words, time.seconds end
     if input.pressed("faster") then speed = math.min(#SPEEDS, speed + 1) end
     if input.pressed("slower") then speed = math.max(1, speed - 1) end
     local c = chapter_at(clock)

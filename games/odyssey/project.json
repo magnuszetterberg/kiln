@@ -26,13 +26,18 @@
    "pad1_down"
   ],
   "words": [
-   "h"
+   "f1"
   ],
   "again": [
    "r"
   ],
   "quit": [
    "escape"
+  ]
+ },
+ "view_keys": {
+  "help": [
+   "f2"
   ]
  }
 }
