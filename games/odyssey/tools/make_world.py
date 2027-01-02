@@ -264,6 +264,8 @@ def make_land():
         mesh = terrain(name, up - low, wide, float(up.max() - low), f"textures/earth_{name}.jpg", look, casts_shadows=False)
         add(name, "earth", (0, low, 0), mesh=mesh)
 
+    # Painted woods above the edge of the real ones, which one sees from the moon
+    add("woods_from_above", "earth", (0, 30, 0), None, (1.05, 1, 1.05), mesh={"source": "terrain/land.terrain.json", "material": material("woods_from_above", (1, 1, 1), 0.95, base_color_texture="textures/earth_country.jpg", shader="shaders/far_land.glsl", transparency="cutout"), "casts_shadows": False, "visible": False})
     the_drive.make_trees(sys.modules[__name__], places, woods.trees)
 
     # Posts show the speed
@@ -665,6 +667,8 @@ def main():
         "camera": {"transform": {"position": [0, 100, 0]}, "camera": {"fov": 62, "near": 0.05, "far": 1_000_000_000, "bloom": 0.05},
                    "auto_exposure": {"strength": 0.75, "min": -3, "max": 4, "to_dark": 2.5, "to_bright": 1},
                    "film": {"look": "film", "contrast": 1.05, "saturation": 0.96, "vignette": 0.22, "grain": 0.012, "shader": "shaders/lens.glsl"}, "audio_listener": {}, "script": {"source": "scripts/film.lua"}},
+        # In a telescope, one sees a round picture. What would be beside it is behind these, so that nobody has to draw it
+        **{f"beside_{side}": {"parent": "camera", "transform": {"position": [0, 0, -1]}, "mesh": {"source": "cube", "material": material("beside", (0, 0, 0), 1, metallic=1), "casts_shadows": False, "visible": False}} for side in ("left", "right")},
         # A narrow beam, and a faint ring of light around it that casts no shadows
         "torch": {"transform": {}, "light": {"type": "spot", "color": [1, 0.93, 0.80], "intensity": 0, "range": 24, "inner_angle": 4, "outer_angle": 21, "radius": 0.02}},
         "torch_spill": {"parent": "torch", "light": {"type": "spot", "color": [1, 0.93, 0.80], "intensity": 0, "range": 14, "inner_angle": 10, "outer_angle": 52, "shadows": False}},

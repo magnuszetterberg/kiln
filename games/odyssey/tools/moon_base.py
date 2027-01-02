@@ -251,5 +251,5 @@ def make_visitors(w, place):
     glow = w.material("alien_lamp", (0.1, 0.9, 1.0), 0.5, emissive=[0.4, 4.0, 5.0])
     for i in (1, 3):
         all_[f"lamp_{i}"] = {"parent": f"alien_{i}", "transform": {"position": [0.25, 2.0, -0.45], "scale": [0.11, 0.11, 0.11]}, "mesh": {"source": "sphere", "material": glow, "casts_shadows": False},
-                             "light": {"type": "point", "color": [0.50, 0.92, 1.0], "intensity": 4.5, "range": 6, "shadows": False}}
+                             "light": {"type": "point", "color": [0.50, 0.92, 1.0], "intensity": 2.0, "range": 6, "shadows": False}}
     w.write("zones/visitors.prefab.json", {"entities": all_})

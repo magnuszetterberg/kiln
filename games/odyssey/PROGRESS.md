@@ -269,3 +269,13 @@ The film spends 86 seconds in and at the car, and all of it was smooth shapes in
 * **Ground:** tracks of their feet, and pebbles
 * **Telescope:** the glass of the eyepiece is round. Since the new telescope, one saw the black corners of its picture when the eye left
 * **Time:** on an Iris Xe at 1920x1080, 34 ms in place of 31
+
+## 21. The Earth from above, 2027-01-02
+
+![Eight pictures, before above and after below: the plain from the ship, and three moments of the zoom onto the Earth. Before, the plain is smooth and green, and the maps are squares with hard edges. After, there are fields and lakes, and cities with streets that no edge cuts off](progress/21_earth.jpg)
+
+* **The zoom to the Earth at the end:** it went through four maps, and each was a square with its own light. Now all have the same night. Cities have streets and grow along their roads, and villages and single farms follow as the eye comes closer
+* **The edge of the real forest:** it is three kilometers wide. Painted woods, `woods_from_above`, lie over its edge, and over all of it from far away. They dissolve into the real trees in fine grains
+* **The land behind the forest:** woods with clearings, fields in rows, roads, and lakes, up to the mountains. Before, one saw a satellite picture there, far too close. What a pixel covers is now measured in both directions, because land that one sees from the side is stretched
+* **The real ground:** `shaders/land.glsl` changes its color from place to place, so its photos no longer repeat when one sees them from the air
+* **Faster:** two black plates stand beside the round picture of the telescope, where one sees nothing anyway. Leaves behind them cost nothing: on an Iris Xe at 1920x1080, the last look takes 97 ms in place of 130. The flight takes 60 in place of 54

@@ -39,6 +39,38 @@
     "source": "scripts/film.lua"
    }
   },
+  "beside_left": {
+   "parent": "camera",
+   "transform": {
+    "position": [
+     0,
+     0,
+     -1
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/beside.material.json",
+    "casts_shadows": false,
+    "visible": false
+   }
+  },
+  "beside_right": {
+   "parent": "camera",
+   "transform": {
+    "position": [
+     0,
+     0,
+     -1
+    ]
+   },
+   "mesh": {
+    "source": "cube",
+    "material": "materials/beside.material.json",
+    "casts_shadows": false,
+    "visible": false
+   }
+  },
   "torch": {
    "transform": {},
    "light": {
@@ -1000,6 +1032,27 @@
     "source": "terrain/continent.terrain.json",
     "material": "materials/continent.material.json",
     "casts_shadows": false
+   }
+  },
+  "woods_from_above": {
+   "parent": "earth",
+   "transform": {
+    "position": [
+     0.0,
+     30.0,
+     0.0
+    ],
+    "scale": [
+     1.05,
+     1.0,
+     1.05
+    ]
+   },
+   "mesh": {
+    "source": "terrain/land.terrain.json",
+    "material": "materials/woods_from_above.material.json",
+    "casts_shadows": false,
+    "visible": false
    }
   },
   "spruce_a_near": {

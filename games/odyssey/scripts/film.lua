@@ -378,6 +378,7 @@ local function change_frame(to)
     -- Seen from the Earth, it shows the side that everybody knows. While it is still small, it turns to where the base is
     ball.transform.rotation = vec3(space and 0 or 180, 0, 0)
     for _, name in ipairs({"country", "region", "continent"}) do world.find(name).mesh.visible = to ~= "lens" end
+    world.find("woods_from_above").mesh.visible = false
     if space and world.find("sky") then
         world.find("sky"):destroy()
         world.spawn("stars", {environment = {image = "terrain/black.hdr", intensity = 0, sun = false}})
@@ -814,6 +815,18 @@ function show(t, dt)
     entity.transform.position, entity.transform.rotation = vec3(x, y, z), vec3(pitch, yaw, 0)
     entity.camera.fov = zoom or name == "The drive" and 62 + 10 * ease(u / 0.5) * ease((1 - u) / 0.15) or 62
 
+    -- Black plates at both sides of the round picture. The lens bends its edge and blurs it, so it needs a little more than it shows
+    for side, one in pairs({[-1] = "beside_left", [1] = "beside_right"}) do
+        local plate = world.find(one)
+        plate.mesh.visible = which ~= nil
+        if which then
+            -- Far away from the Earth, places are only exact to some meters, so there they stand farther from the eye
+            local away = math.max(1, 0.02 * far)
+            local high = 2 * away * math.tan(math.rad(zoom) / 2)
+            plate.transform.position, plate.transform.scale = vec3(side * high * (0.52 + lens.blur + 1.5), 0, -away), vec3(3 * high, 3 * high, 0.001 * away)
+        end
+    end
+
     local stars = world.find("star_ball")
     -- On the way to the moon, these stars take over from those of the sky, and its sun goes out of sight, because the sky of the
     -- Earth ends with this chapter. The sun at the moon comes from the right, and the ball has its light already
@@ -840,6 +853,13 @@ function show(t, dt)
         below.mesh.parameters = {globe = 1, latitude = 46, longitude = 4, clouds_ = 0.5, towns = 2.5}
         for _, one in ipairs({"country", "region", "continent"}) do world.find(one).mesh.visible = far <= 1.5e7 end
         for _, one in ipairs({"region", "continent"}) do world.find(one).mesh.parameters = {towns = 2.5, clouds_ = white} end
+        local same = 1 - ease((math.log(far) - math.log(1.2e4)) / math.log(40))
+        world.find("country").mesh.parameters = {towns = 2.5, clouds_ = white, trees = shared.far_trees, close_ = same}
+        -- The real forest is a square of three kilometers. Woods that are only painted hide its edge
+        local woods = world.find("woods_from_above")
+        woods.mesh.visible, woods.mesh.parameters = far < 1.5e7 and far > 900, {towns = 2.5, clouds_ = white, over = 1, close_ = same, whole = ease((math.log(far) - math.log(7000)) / math.log(3))}
+        -- Under the painted woods, the tops of real trees would show
+        for _, tree in ipairs({"spruce_a", "spruce_b", "spruce_c", "birch_a", "birch_b"}) do world.find(tree .. "_far").mesh.visible = far < 2.2e4 end
         -- By moonlight, nobody sees much color. Here it is much brighter than the real one
         entity.film.saturation = 0.96 - 0.46 * ease((20000 - far) / 15000)
     end
@@ -862,13 +882,13 @@ function show(t, dt)
             moon_high = high
             sky.atmosphere.day, sky.atmosphere.north = high ~= 0 and 355 or 172, high
         end
-        sky.atmosphere.clouds = which and 0.06 or between(CLOUDS, c, u)
+        sky.atmosphere.clouds = which and (which == "earth" and far > 3000 and 0 or 0.06) or between(CLOUDS, c, u)
         -- From space, all the air of the Earth is in front of the land, which would hide it behind a blue veil
         local out = ease((height - 8000) / 90000)
         sky.atmosphere.haze, sky.atmosphere.air_before_land = 0.9 - 0.75 * out, 1 - 0.62 * out
         local left = name == "To the moon" and u or 0
         sky.atmosphere.stars, sky.atmosphere.moonlight = (1 + 5 * out) * (1 - ease((left - 0.25) / 0.25)), 4 * (1 - out)
-        if which then sky.atmosphere.haze, sky.atmosphere.air_before_land, sky.atmosphere.moonlight = 0.3, far > 20000 and 0.02 or 0.3, 5 * ease((7 - math.log(far) / math.log(10)) / 1.5) end
+        if which then sky.atmosphere.haze, sky.atmosphere.air_before_land, sky.atmosphere.moonlight = 0.3, 0.02 + 0.10 * ease((9.5 - math.log(far)) / 2), 5 * ease((7 - math.log(far) / math.log(10)) / 1.5) end
         sky.atmosphere.sunlight = 1 - ease((left - 0.5) / 0.45)
     end
     local now = not which and between(HOURS, c, u) > SUNRISE
