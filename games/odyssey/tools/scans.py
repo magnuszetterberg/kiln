@@ -135,7 +135,7 @@ def main():
     alone("pine_roots", "a")
     alone("dry_branches_medium_01", "abc").material(False)
     moss = Scan(folder, "moss_01")
-    moss.material(True)
+    moss.material(True, (0.45, 0.47, 0.50))  # its tips would glow yellow in a torch
     for i in range(2):
         tuft(f"moss_{i + 1}", moss, [random.choice(list("abcdefgj")) for _ in range(60)], 0.14, (0.8, 1.4))
 

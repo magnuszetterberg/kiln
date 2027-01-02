@@ -5,6 +5,8 @@ import math
 
 import numpy as np
 
+import surfaces
+
 COLD, WARM = [0.82, 0.92, 1.0], [1.0, 0.80, 0.58]
 
 
@@ -123,8 +125,11 @@ def make_base(w):
 
     # It looks at the Earth, and somebody will look through it
     x, y = TELESCOPE
-    w.add("base_telescope", "moon", (x, 0, 0), [0, 90, 0], mesh={"source": "meshes/telescope_stand.glb"})
-    w.add("base_telescope_tube", "base_telescope", (0, 1.62, 0), [math.degrees(math.atan2(*TO_EARTH[::-1])), 0, 0], mesh={"source": "meshes/telescope_tube.glb"})
+    w.add("base_telescope", "moon", (x, 0, 0), [0, 90, 0])
+    w.add("base_telescope_tube", "base_telescope", (0, 1.62, 0), [math.degrees(math.atan2(*TO_EARTH[::-1])), 0, 0])
+    for name, parent in (("telescope_stand", "base_telescope"), ("telescope_tube", "base_telescope_tube")):
+        for kind in surfaces.split(w.HERE / "meshes" / f"{name}.glb", ("wood",)):
+            w.add(f"base_{name}_{kind}", parent, mesh={"source": f"meshes/{name}__{kind}.glb", "material": f"materials/scope_{kind}.material.json"})
     w.add("base_telescope_eye", "base_telescope_tube", EYEPIECE, [90, 0, 0], [0.068] * 3, mesh={"source": "plane", "material": w.material("eyepiece_earth", (1, 1, 1), 1, base_color_texture="textures/earth_globe.jpg", shader="shaders/eyepiece.glsl"), "casts_shadows": False})
     make_aliens(w)
 

@@ -19,7 +19,8 @@ import numpy as np
 HERE = Path(__file__).resolve().parent.parent
 # The new name, the one of Poly Haven, and how much of its color stays. The rest comes from the material, so that one photo
 # of leather is enough for black plastic with a grain, and for a seat
-SKINS = {"grain": ("leather_white", 0.0), "leather": ("brown_leather", 0.0), "wool": ("poly_wool_herringbone", 0.3), "linen": ("rough_linen", 0.0), "carpet": ("dirty_carpet", 0.8)}
+SKINS = {"grain": ("leather_white", 0.0), "leather": ("brown_leather", 0.0), "wool": ("poly_wool_herringbone", 0.3), "linen": ("rough_linen", 0.0), "carpet": ("dirty_carpet", 0.8),
+         "wood": ("rough_wood", 0.15), "rust": ("rusty_metal_02", 1.0), "stone": ("rock_pitted_mossy", 0.35)}
 
 
 def read(path):
@@ -28,8 +29,39 @@ def read(path):
     return json.loads(data[20:20 + long]), data[28 + long:]
 
 
-def split(path, folder=None):
-    """Writes <name>_<material>.glb for each material next to the mesh, and returns these materials."""
+def boards(p, n, uv):
+    """Turns the photo along each piece, and gives each its own part of it. Returns the new places on the photo. Whole steps of 16 in
+    them are the number of the piece, which shaders/hut_wood.glsl uses to give each its own color."""
+    corners, index = np.unique(np.round(p.reshape(-1, 3) * 2e4).astype("i8"), axis=0, return_inverse=True)
+    rows, piece = index.reshape(-1, 3), np.arange(len(corners))
+    while True:  # corners that share a triangle get the same number
+        low, before = piece[rows].min(1), piece.copy()
+        for i in range(3):
+            np.minimum.at(piece, rows[:, i], low)
+        piece = piece[piece]
+        if (piece == before).all():
+            break
+    own = piece[rows[:, 0]]
+    out, random = uv.copy(), np.random.default_rng(3)
+    for one in np.unique(own):
+        mine = own == one
+        size = np.ptp(p[mine].reshape(-1, 3), axis=0)
+        long, face = int(size.argmax()), np.cross(p[mine][:, 1] - p[mine][:, 0], p[mine][:, 2] - p[mine][:, 0])
+        side = np.abs(face / np.maximum(np.linalg.norm(face, axis=1, keepdims=True), 1e-12))
+        side[:, long] *= 0.5  # only what really is an end of a board shows its end
+        facing = side.argmax(1)
+        across = np.array([next(k for k in range(3) if k not in (f, long)) for f in range(3)])[facing]
+        q = p[mine] - p[mine].reshape(-1, 3).min(0)
+        along = np.where(facing == long, np.array([k for k in range(3) if k != long])[1], long)
+        across = np.where(facing == long, np.array([k for k in range(3) if k != long])[0], across)
+        take = lambda axis: np.take_along_axis(q, axis[:, None, None].repeat(3, 1), 2)[:, :, 0]
+        out[mine] = np.stack([take(across), take(along)], 2) + random.random(2) * 4 + random.integers(0, 16, 2) * 16
+    return out
+
+
+def split(path, grain=()):
+    """Writes <name>__<material>.glb for each material next to the mesh, and returns these materials. grain: those made of single
+    boards, see boards()"""
     made = sorted(path.parent.glob(f"{path.stem}__*.glb"))
     if made and all(one.stat().st_mtime >= path.stat().st_mtime for one in made):
         return [one.stem.split("__")[1] for one in made]
@@ -62,6 +94,8 @@ def split(path, folder=None):
         p, n = (np.concatenate([x[i] for x in pieces]) for i in (0, 1))
         facing = np.abs(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])).argmax(1)
         uv = np.stack([np.where(facing[:, None] == 0, p[:, :, 2], p[:, :, 0]), np.where(facing[:, None] == 1, p[:, :, 2], -p[:, :, 1])], 2)
+        if name in grain:
+            uv = boards(p, n, uv)
         rows, index = np.unique(np.concatenate([p, n, uv], 2).reshape(-1, 8).astype("<f4"), axis=0, return_inverse=True)
         write(path.with_name(f"{path.stem}__{name}.glb"), name, rows[:, :3], rows[:, 3:6], rows[:, 6:], index)
     return sorted(parts)

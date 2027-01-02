@@ -49,8 +49,10 @@ void surface(inout Surface s, Place at) {
     }
     // Young tips are light, and it is dark between the cushions. Dry patches are brown
     float height = 0.34 * cushions + 0.28 * fine + 0.22 * tufts + 0.16 * threads;
-    vec3 green = mix(vec3(0.010, 0.016, 0.004), vec3(0.120, 0.165, 0.022), smoothstep(0.26, 0.74, height));
-    green = mix(green, green.g * vec3(1.05, 0.86, 0.22), 0.55 * smoothstep(0.52, 0.80, noise(p * 2.9 + 17.0)));
+    vec3 green = mix(vec3(0.0085, 0.0105, 0.0040), vec3(0.082, 0.094, 0.025), smoothstep(0.26, 0.74, height));
+    green = mix(green, green.g * vec3(1.25, 0.90, 0.36), 0.75 * smoothstep(0.46, 0.78, noise(p * 2.9 + 17.0)));
+    // Other kinds of moss, one bluish and one nearly yellow, and needles that fell on it
+    green = mix(green, green.g * vec3(0.62, 0.92, 0.46), 0.6 * smoothstep(0.55, 0.75, noise(p * 1.9 + 41.0)));
     green *= 0.75 + 0.5 * noise(p * 0.8 + 9.0);
     // Light goes a little way into it, so its edges are bright
     float edge = 1.0 - clamp(dot(normal, at.view), 0.0, 1.0);

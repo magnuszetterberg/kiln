@@ -1,0 +1,11 @@
+# What Sculta makes before tools/surfaces.py splits it by material. tools/make_world.py makes them again
+/meshes/hut.glb
+/meshes/hut_stones.glb
+/meshes/car_door_trim.glb
+/meshes/car_inside.glb
+/meshes/car_seats.glb
+/meshes/car_steering.glb
+/meshes/car_trim.glb
+/meshes/car_wheel.glb
+/meshes/telescope_stand.glb
+/meshes/telescope_tube.glb

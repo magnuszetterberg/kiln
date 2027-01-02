@@ -236,3 +236,15 @@ The film spends 86 seconds in and at the car, and all of it was smooth shapes in
 * **Mirrors:** the glass is flat in its housing, and the shader turns what it shows to the eyes of the driver: the road, the edge of the forest, and in the inner one the rear window and the seats. All of it moves as the car does. Before, the side mirror was a gray plate
 * **Paint:** gaps between the doors, dirt behind the wheels, dust, and rubber around the windows
 * **Time:** on an Iris Xe at 1920x1080, 77 ms at the open door in place of 73, and as before in the drive
+
+## 18. A cabin that one can look into, 2027-01-02
+
+![Eight pictures, before above and after below: the cabin, the telescope, the path by the stream, and the pond. Before, the cabin is a box with glowing squares, and moss and ferns are neon green. After, it has boards, curtains, a lamp on a table, stones, and firewood, and the ground is that of a forest at night](progress/18_cabin.jpg)
+
+* **Cabin:** `meshes/hut.sculta` and `meshes/hut_stones.sculta`. Upright boards with narrow ones over the gaps, a door with iron bands, corrugated iron, a gutter, a chimney of single bricks, a foundation of single stones, steps, and 255 pieces of firewood
+* **Windows:** behind them is a room with curtains, a table with a lamp, books, and a candle. `shaders/hut_room.glsl` works out the light of these lamps itself. Real ones would shine through the walls, and cost more
+* **Boards:** `boards()` in `tools/surfaces.py` turns the photo along each board, and gives each its own part of it and its own number. So no two boards look the same, and paint comes off along the grain
+* **Ground:** moss in the colors of real moss. Ferns, stones, stumps, dead trunks, branches, and shoots of moss are scans. 18 layers of moss are gone, because the scanned stones have their own
+* **Telescope:** leather with a grain and a seam, old brass with scratches and fingerprints, rings with a grip
+* **Torch:** weaker when it points at the ground before one's feet, where it was only white
+* **Time:** on an Iris Xe at 1920x1080, 5 % more at the cabin, and as before at the stream

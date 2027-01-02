@@ -1,0 +1,1 @@
+{"base_color": [0.7, 0.5, 0.3], "roughness": 0.7, "shader": "shaders/hut_room.glsl", "parameters": {"glow": 1.5}}

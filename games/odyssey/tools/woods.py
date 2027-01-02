@@ -12,6 +12,9 @@ from pathlib import Path
 
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import surfaces  # noqa: E402
+
 HERE = Path(__file__).resolve().parent.parent
 FOREST = HERE.parent / "forest"
 MIDDLE = (-884.0, 176.0)  # of the forest in this world. Its stream runs south, toward the road
@@ -70,6 +73,28 @@ def hides_moon(x, z, tall, reach=2.0):
     along, beside = u * TO_MOON[0] + v * TO_MOON[1], abs(u * TO_MOON[1] - v * TO_MOON[0])
     # The land rises by a third of a meter with every meter, and a tree is thin at its top
     return (along > -1) & (beside < 1.6 + reach + 0.05 * along) & (0.3 * along + tall - 1.2 > along * math.tan(math.radians(MOON[1] - 6)))
+
+
+def hut():
+    """Materials of the cabin, and how meters go on them."""
+    wood = lambda color, wide=0.55, **numbers: surfaces.skin("wood", color, wide, shader="shaders/hut_wood.glsl", parameters=numbers)
+    room = lambda color, skin=None, wide=0.5, **numbers: (surfaces.skin(skin, color, wide) if skin else {"base_color": list(color), "roughness": 0.7}) | {"shader": "shaders/hut_room.glsl"} | ({"parameters": numbers} if numbers else {})
+    worn = lambda color, **more: {"base_color": list(color), "roughness": 0.5, "shader": "shaders/worn.glsl", "parameters": {"dust": 0.6, "wear": 0.8, "gloss": 0.3}} | more
+    mossy = lambda skin, color, wide, moss: surfaces.skin(skin, color, wide, shader="shaders/overgrown.glsl", parameters={"moss": moss})
+    return {
+        "red": wood((0.235, 0.052, 0.030), flakes=0.22), "white": wood((0.80, 0.76, 0.68), flakes=0.16, base=-0.2), "door": wood((0.13, 0.19, 0.15), flakes=0.40), "wood": wood((0.40, 0.34, 0.27), paint=0),
+        "firewood": wood((0.50, 0.38, 0.26), 0.35, paint=0, ends=1), "stone": mossy("stone", (0.44, 0.43, 0.41), 1.1, 0.34), "slab": mossy("stone", (0.37, 0.365, 0.35), 1.9, 0.40),
+        "brick": surfaces.skin("stone", (0.42, 0.135, 0.075), 0.6, shader="shaders/overgrown.glsl", parameters={"moss": 0.1}), "mortar": surfaces.skin("stone", (0.36, 0.34, 0.31), 0.5, shader="shaders/overgrown.glsl", parameters={"moss": 0.2}),
+        "roof": surfaces.skin("rust", (0.80, 0.78, 0.76), 1.5, shader="shaders/overgrown.glsl", parameters={"moss": 0.16}), "zinc": worn((0.30, 0.31, 0.31), metallic=0.8), "iron": worn((0.030, 0.028, 0.026), metallic=0.4),
+        "dark": {"base_color": [0.012, 0.011, 0.010], "roughness": 1.0}, "glass": {"base_color": [0.02, 0.025, 0.02], "roughness": 0.05, "transparency": "fade", "opacity": 0.10},
+        "bulb": {"base_color": [1, 0.8, 0.5], "roughness": 0.4, "emissive": [7.0, 3.6, 1.2]}, "wax": room((0.75, 0.68, 0.52), glow=0.7), "shade": room((0.7, 0.5, 0.3), glow=1.5),
+        "curtain": room((0.62, 0.55, 0.44), "linen", 0.16, through=1), "roomwood": room((0.50, 0.30, 0.15), "wood", 0.6), "books": room((0.3, 0.2, 0.1), many=1), "mug": room((0.45, 0.42, 0.36)), "brasslamp": room((0.42, 0.25, 0.08))}
+
+
+# Looks that are made for this film, where the forest has its own
+OWN = ("shaders/moss.glsl", "shaders/overgrown.glsl", "shaders/rings.glsl", "materials/fern.material.json", "materials/ground.material.json")
+BOARDS = ("red", "white", "door", "wood", "firewood", "roomwood", "books")
+INSIDE = ("curtain", "roomwood", "books", "mug", "brasslamp", "shade", "wax", "bulb", "glass")
 
 
 class Woods:
@@ -174,10 +199,27 @@ class Woods:
         # The cabin, and the telescope in front of it
         on_ground = lambda x, z: float(self.height(x + MIDDLE[0], z + MIDDLE[1])) - self.level
         stays["cottage"]["transform"]["position"][1] = round(on_ground(*CABIN[:2]) + 0.1, 3)
+        for name in ("base", "walls", "roof", "glass", "trim"):
+            del stays[f"cottage_{name}"]
+        for kind, look in hut().items():
+            (HERE / "materials" / f"hut_{kind}.material.json").write_text(json.dumps(look) + "\n")
+        brass = {"base_color": [0.80, 0.52, 0.20], "metallic": 1, "roughness": 0.20, "shader": "shaders/brass.glsl"}
+        for kind, look in {"brass": brass, "leather": surfaces.skin("leather", (0.060, 0.026, 0.015), 0.16, shader="shaders/worn.glsl", parameters={"dust": 0.15, "wear": 0.9}),
+                           "wood": surfaces.skin("wood", (0.20, 0.095, 0.042), 0.35, finish="clear_coat"), "rubber": {"base_color": [0.012, 0.011, 0.010], "roughness": 0.7, "shader": "shaders/worn.glsl", "parameters": {"dust": 0.3}},
+                           "glass": {"base_color": [0.01, 0.012, 0.03], "roughness": 0.04}, "thread": {"base_color": [0.17, 0.11, 0.055], "roughness": 0.9}}.items():
+            (HERE / "materials" / f"scope_{kind}.material.json").write_text(json.dumps(look) + "\n")
+        for name in ("hut", "hut_stones"):
+            for kind in surfaces.split(HERE / "meshes" / f"{name}.glb", BOARDS):
+                stays[f"{name}_{kind}"] = {"parent": "cottage", "mesh": {"source": f"meshes/{name}__{kind}.glb", "material": f"materials/hut_{kind}.material.json"} | ({"casts_shadows": False} if kind in INSIDE else {})}
+        stays["hut_lamp"] = {"parent": "cottage", "transform": {"position": [0.80, 2.24, 3.27]}, "light": {"type": "point", "color": [1, 0.58, 0.25], "intensity": 0.55, "range": 6, "radius": 0.03, "shadows": False}}
+        stays["chimney_smoke"]["transform"]["position"] = [1.6, 6.15, 0.55]
         x, z = TELESCOPE
         foot = min(on_ground(x + 0.46 * math.cos(a), z + 0.46 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 7))
-        stays["telescope"] = {"transform": {"position": [x, round(foot, 3), z], "rotation": [0.0, MOON[0], 0.0]}, "mesh": {"source": "meshes/telescope_stand.glb"}}
-        stays["telescope_tube"] = {"parent": "telescope", "transform": {"position": [0.0, 1.62, 0.0], "rotation": [MOON[1], 0.0, 0.0]}, "mesh": {"source": "meshes/telescope_tube.glb"}}
+        stays["telescope"] = {"transform": {"position": [x, round(foot, 3), z], "rotation": [0.0, MOON[0], 0.0]}, }
+        stays["telescope_tube"] = {"parent": "telescope", "transform": {"position": [0.0, 1.62, 0.0], "rotation": [MOON[1], 0.0, 0.0]}}
+        for name, parent in (("telescope_stand", "telescope"), ("telescope_tube", "telescope_tube")):
+            for kind in surfaces.split(HERE / "meshes" / f"{name}.glb", ("wood",)):
+                stays[f"{name}_{kind}"] = {"parent": parent, "mesh": {"source": f"meshes/{name}__{kind}.glb", "material": f"materials/scope_{kind}.material.json"}}
         stays["telescope_eye"] = {"parent": "telescope_tube", "transform": {"position": [0.0, 0.0, 0.640], "rotation": [90.0, 0.0, 0.0], "scale": [0.068, 0.068, 0.068]},
                                   "mesh": {"source": "plane", "material": "materials/eyepiece_moon.material.json", "casts_shadows": False}}
         self.telescope = (x + MIDDLE[0], self.level + foot + 1.62, z + MIDDLE[1])
@@ -203,6 +245,7 @@ class Woods:
         # In games/forest, somebody stands beside the stream. Here one walks along it, and it must not drown everything else
         for name, volume in (("brook", 0.14), ("fall", 0.13), ("spring", 0.08)):
             comes[f"sound_of_{name}"]["audio_source"]["volume"] = volume
+        self.scans(comes)
         self.copy_files({**stays, **comes})
         # Roots of the forest move to their place. Those that have a parent move with it
         for group in (stays, comes):
@@ -211,6 +254,59 @@ class Woods:
                     entity["parent"] = "woods"
         place = {"transform": {"position": [MIDDLE[0], round(self.level, 3), MIDDLE[1]]}}
         return {"woods": {"parent": "earth", **place}, **stays}, {"entities": {"woods_near": place, **{k: v | ({"parent": "woods_near"} if v["parent"] == "woods" else {}) for k, v in comes.items()}}}
+
+    def scans(self, comes):
+        """Ferns, stones, and dead wood from scans (see tools/scans.py), in place of those that games/forest has, and more of them."""
+        rng = random.Random(11)
+        y = lambda x, z: float(self.height(x + MIDDLE[0], z + MIDDLE[1])) - self.level
+
+        def lay(name, places, scan, material, **mesh):
+            path = f"meshes/woods_{name}.copies.json"
+            (HERE / path).write_text('{"copies": ' + json.dumps([[round(v, 3) for v in p] for p in places]) + "}\n")
+            comes[f"woods_{name}"] = {"mesh": {"source": f"meshes/scan_{scan}.glb", "material": f"materials/scan_{material}.material.json", "copies": path} | mesh}
+
+        # The same places as before
+        ferns = [p for k in (1, 2) for p in self.copies[comes.pop(f"ferns_{k}")["mesh"]["copies"]]]
+        for k in range(4):
+            lay(f"ferns_{k + 1}", [[p[0], p[1] + 0.01, p[2], p[3], p[4] * 0.95] for p in ferns[k::4]], f"fern_02_{k + 1}", "fern_02")
+        for k, scan, size, down in ((1, "01_1", 0.72, 0.0), (2, "02_3", 1.05, 0.30), (3, "01_4", 0.78, 0.0)):
+            places = self.copies[comes.pop(f"boulders_{k}")["mesh"]["copies"]]
+            lay(f"boulders_{k}", [[p[0], p[1] - down * p[4], p[2], p[3], p[4] * size] for p in places], f"rock_moss_set_{scan}", f"rock_moss_set_{scan[:2]}")
+        for name in [n for n in comes if n.startswith("moss_boulders_")]:
+            del comes[name]
+
+        def spread(count, low, high, far=18.0, size=(0.8, 1.2), sink=0.0, apart=0.0, where=lambda x, z: True):
+            """Places between low and high meters from the way, more of them close to it."""
+            found = []
+            for _ in range(60 * count):
+                x, z = rng.uniform(-far, far), rng.uniform(-far, far)
+                way = float(to_way(x, z))
+                if not low < way < high or rng.random() > 1.6 / (1 + way) or plan.near_stream(x, z) < 0.35 or math.hypot(x - plan.FIRE[0], z - plan.FIRE[1]) < 1.3 or not where(x, z):
+                    continue
+                if math.hypot((x - plan.POND[0]) / plan.POND[2], (z - plan.POND[1]) / plan.POND[3]) < 1.1 or self.under_hut(x, z, 0.5) or any(math.hypot(x - f[0], z - f[2]) < apart for f in found):
+                    continue
+                s = rng.uniform(*size)
+                found.append([x, y(x, z) - sink * s, z, rng.uniform(0, 360), s])
+                if len(found) == count:
+                    break
+            return found
+
+        for k, count in ((1, 26), (2, 40), (3, 40)):
+            lay(f"branches_{k}", spread(count, 0.35, 9, size=(0.5, 1.1), sink=-0.03), f"dry_branches_medium_01_{k}", "dry_branches_medium_01")
+        for k in (1, 2):
+            lay(f"stump_{k}", spread(5, 1.5, 9, size=(0.55, 0.85), sink=0.10, apart=4), f"tree_stump_0{k}", f"tree_stump_0{k}")
+            lay(f"shoots_{k}", spread(260, 0.30, 2.6, size=(0.7, 1.3), sink=-0.012), f"moss_{k}", "moss_01", casts_shadows=False)
+        lay("trunks_1", spread(6, 1.3, 9, size=(0.8, 1.2), sink=-0.03, apart=5), "dead_tree_trunk", "dead_tree_trunk")
+        lay("trunks_2", spread(3, 2.2, 9, size=(0.8, 1.0), sink=-0.22, apart=6), "dead_tree_trunk_02", "dead_tree_trunk_02")
+        # Nettles like the ground beside houses
+        for k in (1, 3):
+            lay(f"nettles_{k}", spread(70, 0.5, 20, size=(2.2, 4.2), where=lambda x, z: self.under_hut(x, z, 1.3) and rng.random() < 0.9), f"nettle_plant_{k}", "nettle_plant")
+
+    def under_hut(self, x, z, more):
+        """Whether a place is below the cabin, or closer to it than some meters. Its steps and its firewood are in front."""
+        a, u, v = math.radians(CABIN[2]), x - CABIN[0], z - CABIN[1]
+        side, front = u * math.cos(a) - v * math.sin(a), u * math.sin(a) + v * math.cos(a)
+        return abs(side) < 4.6 + more and -3.1 - more < front < 3.4 + more
 
     def clear(self, scene):
         """Nothing large stands on the new way."""
@@ -279,7 +375,7 @@ class Woods:
                 target.parent.mkdir(exist_ok=True)
                 if value in self.copies:
                     target.write_text('{"copies": ' + json.dumps(self.copies[value]) + "}\n")
-                elif not value.startswith("images/"):  # those are made here
+                elif value not in OWN and not value.startswith("images/"):  # those are made here
                     shutil.copyfile(FOREST / value, target)
                     if value.endswith(".glb") and (FOREST / value).with_suffix(".sculta").is_file():
                         shutil.copyfile((FOREST / value).with_suffix(".sculta"), target.with_suffix(".sculta"))

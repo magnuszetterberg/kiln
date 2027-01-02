@@ -68,7 +68,7 @@ F4 lets you fly around while the film goes on. Ten seconds after the end, the pr
 
 * Photos of bark, stone, soil, moss, gravel, asphalt, and wood: [Poly Haven](https://polyhaven.com), CC0. `games/forest/README.md` names them
 * Grass tufts, herbs, ferns, branches, and rocks in `meshes/scan_*.glb`: [Poly Haven](https://polyhaven.com), CC0, with the names that the files have there. `tools/scans.py` cut them into single plants
-* Leather, wool, linen, and carpet in `textures/skin_*`: [Poly Haven](https://polyhaven.com), CC0: Leather White, Brown Leather, Poly Wool Herringbone, Rough Linen, Dirty Carpet
+* Leather, wool, linen, and carpet in `textures/skin_*`: [Poly Haven](https://polyhaven.com), CC0: Leather White, Brown Leather, Poly Wool Herringbone, Rough Linen, Dirty Carpet. Wood, rust, and stone: Rough Wood, Rusty Metal 02, Rock Pitted Mossy
 * All living trees: made with [TreeGen Studio](https://github.com/SamG-Coder/ProcThreeTree), MIT license, in `meshes/treegen_LICENSE.txt`
 * The space station in `meshes/station.glb`: [the model of NASA](https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/i/ISS_stationary.glb), with smaller images. The map of the moon in `textures/moon_map.jpg` is from [NASA's Scientific Visualization Studio](https://svs.gsfc.nasa.gov/4720). NASA has nothing to do with this demo
 * The Earth from above in `textures/earth_*.jpg`: [Sentinel-2 cloudless](https://s2maps.eu) by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016 and 2017), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cut out, and made brighter. `tools/space_pictures.py` makes them

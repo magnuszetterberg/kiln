@@ -59,8 +59,10 @@ void surface(inout Surface s, Place at) {
 
     // It is dark between the shoots, and their young tips are light
     float height = clamp(0.20 + 0.62 * layer + 0.35 * (fine - 0.5) + 0.25 * (cushions - 0.5) + 0.25 * (shoots - 0.5), 0.0, 1.0);
-    vec3 green = mix(vec3(0.007, 0.011, 0.003), vec3(0.150, 0.205, 0.030), height * height * (3.0 - 2.0 * height));
-    green = mix(green, green.g * vec3(1.05, 0.86, 0.22), 0.55 * smoothstep(0.52, 0.80, noise(p * 2.9 + 17.0)));
+    vec3 green = mix(vec3(0.0065, 0.0080, 0.0030), vec3(0.098, 0.112, 0.030), height * height * (3.0 - 2.0 * height));
+    green = mix(green, green.g * vec3(1.25, 0.90, 0.36), 0.75 * smoothstep(0.46, 0.78, noise(p * 2.9 + 17.0)));
+    // Other kinds of moss, one bluish and one nearly yellow, and needles that fell on it
+    green = mix(green, green.g * vec3(0.62, 0.92, 0.46), 0.6 * smoothstep(0.55, 0.75, noise(p * 1.9 + 41.0)));
     green *= 0.75 + 0.5 * noise(p * 0.8 + 9.0);
     // Some send up red stalks with spores
     float stalk = step(0.80, noise(floor(q * 120.0) * 0.37)) * step(0.55, layer) * smoothstep(0.55, 0.75, noise(p * 3.7 + 30.0));

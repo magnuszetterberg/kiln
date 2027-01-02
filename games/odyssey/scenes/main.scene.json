@@ -2064,41 +2064,6 @@
    },
    "parent": "woods"
   },
-  "cottage_base": {
-   "parent": "cottage",
-   "mesh": {
-    "source": "meshes/cottage_base.glb",
-    "material": "materials/base.material.json"
-   }
-  },
-  "cottage_walls": {
-   "parent": "cottage",
-   "mesh": {
-    "source": "meshes/cottage_walls.glb",
-    "material": "materials/walls.material.json"
-   }
-  },
-  "cottage_roof": {
-   "parent": "cottage",
-   "mesh": {
-    "source": "meshes/cottage_roof.glb",
-    "material": "materials/roof.material.json"
-   }
-  },
-  "cottage_glass": {
-   "parent": "cottage",
-   "mesh": {
-    "source": "meshes/cottage_glass.glb",
-    "material": "materials/window.material.json"
-   }
-  },
-  "cottage_trim": {
-   "parent": "cottage",
-   "mesh": {
-    "source": "meshes/cottage_trim.glb",
-    "material": "materials/trim.material.json"
-   }
-  },
   "window_light_0": {
    "parent": "cottage",
    "transform": {
@@ -2188,8 +2153,8 @@
    "transform": {
     "position": [
      1.6,
-     5.95,
-     -0.4
+     6.15,
+     0.55
     ],
     "rotation": [
      80.0,
@@ -2220,6 +2185,198 @@
     "opacity": 0.2
    }
   },
+  "hut_books": {
+   "parent": "cottage",
+   "mesh": {
+    "source": "meshes/hut__books.glb",
+    "material": "materials/hut_books.material.json",
+    "casts_shadows": false
+   }
+  },
+  "hut_brasslamp": {
+   "parent": "cottage",
+   "mesh": {
+    "source": "meshes/hut__brasslamp.glb",
+    "material": "materials/hut_brasslamp.material.json",
+    "casts_shadows": false
+   }
+  },
+  "hut_brick": {
+   "parent": "cottage",
+   "mesh": {
+    "source": "meshes/hut__brick.glb",
+    "material": "materials/hut_brick.material.json"
+   }
+  },
+  "hut_bulb": {
+   "parent": "cottage",
+   "mesh": {
+    "source": "meshes/hut__bulb.glb",
+    "material": "materials/hut_bulb.material.json",
+    "casts_shadows": false
+   }
+  },
+  "hut_curtain": {
+   "parent": "cottage",
+   "mesh": {
+    "source": "meshes/hut__curtain.glb",
+    "material": "materials/hut_curtain.material.json",
+    "casts_shadows": false
+   }
+  },
+  "hut_dark": {
+   "parent": "cottage",
+   "mesh": {
+    "source": "meshes/hut__dark.glb",
+    "material": "materials/hut_dark.material.json"
+   }
+  },
+  "hut_door": {
+   "parent": "cottage",
+   "mesh": {
+    "source": "meshes/hut__door.glb",
+    "material": "materials/hut_door.material.json"
+   }
+  },
+  "hut_glass": {
+   "parent": "cottage",
+   "mesh": {
+    "source": "meshes/hut__glass.glb",
+    "material": "materials/hut_glass.material.json",
+    "casts_shadows": false
+   }
+  },
+  "hut_iron": {
+   "parent": "cottage",
+   "mesh": {
+    "source": "meshes/hut__iron.glb",
+    "material": "materials/hut_iron.material.json"
+   }
+  },
+  "hut_mortar": {
+   "parent": "cottage",
+   "mesh": {
+    "source": "meshes/hut__mortar.glb",
+    "material": "materials/hut_mortar.material.json"
+   }
+  },
+  "hut_mug": {
+   "parent": "cottage",
+   "mesh": {
+    "source": "meshes/hut__mug.glb",
+    "material": "materials/hut_mug.material.json",
+    "casts_shadows": false
+   }
+  },
+  "hut_red": {
+   "parent": "cottage",
+   "mesh": {
+    "source": "meshes/hut__red.glb",
+    "material": "materials/hut_red.material.json"
+   }
+  },
+  "hut_roof": {
+   "parent": "cottage",
+   "mesh": {
+    "source": "meshes/hut__roof.glb",
+    "material": "materials/hut_roof.material.json"
+   }
+  },
+  "hut_roomwood": {
+   "parent": "cottage",
+   "mesh": {
+    "source": "meshes/hut__roomwood.glb",
+    "material": "materials/hut_roomwood.material.json",
+    "casts_shadows": false
+   }
+  },
+  "hut_shade": {
+   "parent": "cottage",
+   "mesh": {
+    "source": "meshes/hut__shade.glb",
+    "material": "materials/hut_shade.material.json",
+    "casts_shadows": false
+   }
+  },
+  "hut_wax": {
+   "parent": "cottage",
+   "mesh": {
+    "source": "meshes/hut__wax.glb",
+    "material": "materials/hut_wax.material.json",
+    "casts_shadows": false
+   }
+  },
+  "hut_white": {
+   "parent": "cottage",
+   "mesh": {
+    "source": "meshes/hut__white.glb",
+    "material": "materials/hut_white.material.json"
+   }
+  },
+  "hut_wood": {
+   "parent": "cottage",
+   "mesh": {
+    "source": "meshes/hut__wood.glb",
+    "material": "materials/hut_wood.material.json"
+   }
+  },
+  "hut_zinc": {
+   "parent": "cottage",
+   "mesh": {
+    "source": "meshes/hut__zinc.glb",
+    "material": "materials/hut_zinc.material.json"
+   }
+  },
+  "hut_stones_firewood": {
+   "parent": "cottage",
+   "mesh": {
+    "source": "meshes/hut_stones__firewood.glb",
+    "material": "materials/hut_firewood.material.json"
+   }
+  },
+  "hut_stones_slab": {
+   "parent": "cottage",
+   "mesh": {
+    "source": "meshes/hut_stones__slab.glb",
+    "material": "materials/hut_slab.material.json"
+   }
+  },
+  "hut_stones_stone": {
+   "parent": "cottage",
+   "mesh": {
+    "source": "meshes/hut_stones__stone.glb",
+    "material": "materials/hut_stone.material.json"
+   }
+  },
+  "hut_stones_wood": {
+   "parent": "cottage",
+   "mesh": {
+    "source": "meshes/hut_stones__wood.glb",
+    "material": "materials/hut_wood.material.json"
+   }
+  },
+  "hut_lamp": {
+   "parent": "cottage",
+   "transform": {
+    "position": [
+     0.8,
+     2.24,
+     3.27
+    ]
+   },
+   "light": {
+    "type": "point",
+    "color": [
+     1,
+     0.58,
+     0.25
+    ],
+    "intensity": 0.55,
+    "range": 6,
+    "radius": 0.03,
+    "shadows": false
+   }
+  },
   "telescope": {
    "transform": {
     "position": [
@@ -2232,9 +2389,6 @@
      39.0,
      0.0
     ]
-   },
-   "mesh": {
-    "source": "meshes/telescope_stand.glb"
    },
    "parent": "woods"
   },
@@ -2251,9 +2405,55 @@
      0.0,
      0.0
     ]
-   },
+   }
+  },
+  "telescope_stand_brass": {
+   "parent": "telescope",
    "mesh": {
-    "source": "meshes/telescope_tube.glb"
+    "source": "meshes/telescope_stand__brass.glb",
+    "material": "materials/scope_brass.material.json"
+   }
+  },
+  "telescope_stand_wood": {
+   "parent": "telescope",
+   "mesh": {
+    "source": "meshes/telescope_stand__wood.glb",
+    "material": "materials/scope_wood.material.json"
+   }
+  },
+  "telescope_tube_brass": {
+   "parent": "telescope_tube",
+   "mesh": {
+    "source": "meshes/telescope_tube__brass.glb",
+    "material": "materials/scope_brass.material.json"
+   }
+  },
+  "telescope_tube_glass": {
+   "parent": "telescope_tube",
+   "mesh": {
+    "source": "meshes/telescope_tube__glass.glb",
+    "material": "materials/scope_glass.material.json"
+   }
+  },
+  "telescope_tube_leather": {
+   "parent": "telescope_tube",
+   "mesh": {
+    "source": "meshes/telescope_tube__leather.glb",
+    "material": "materials/scope_leather.material.json"
+   }
+  },
+  "telescope_tube_rubber": {
+   "parent": "telescope_tube",
+   "mesh": {
+    "source": "meshes/telescope_tube__rubber.glb",
+    "material": "materials/scope_rubber.material.json"
+   }
+  },
+  "telescope_tube_thread": {
+   "parent": "telescope_tube",
+   "mesh": {
+    "source": "meshes/telescope_tube__thread.glb",
+    "material": "materials/scope_thread.material.json"
    }
   },
   "telescope_eye": {
@@ -8028,9 +8228,6 @@
      90,
      0
     ]
-   },
-   "mesh": {
-    "source": "meshes/telescope_stand.glb"
    }
   },
   "base_telescope_tube": {
@@ -8046,9 +8243,104 @@
      0,
      0
     ]
+   }
+  },
+  "base_telescope_stand_brass": {
+   "parent": "base_telescope",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
    },
    "mesh": {
-    "source": "meshes/telescope_tube.glb"
+    "source": "meshes/telescope_stand__brass.glb",
+    "material": "materials/scope_brass.material.json"
+   }
+  },
+  "base_telescope_stand_wood": {
+   "parent": "base_telescope",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/telescope_stand__wood.glb",
+    "material": "materials/scope_wood.material.json"
+   }
+  },
+  "base_telescope_tube_brass": {
+   "parent": "base_telescope_tube",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/telescope_tube__brass.glb",
+    "material": "materials/scope_brass.material.json"
+   }
+  },
+  "base_telescope_tube_glass": {
+   "parent": "base_telescope_tube",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/telescope_tube__glass.glb",
+    "material": "materials/scope_glass.material.json"
+   }
+  },
+  "base_telescope_tube_leather": {
+   "parent": "base_telescope_tube",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/telescope_tube__leather.glb",
+    "material": "materials/scope_leather.material.json"
+   }
+  },
+  "base_telescope_tube_rubber": {
+   "parent": "base_telescope_tube",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/telescope_tube__rubber.glb",
+    "material": "materials/scope_rubber.material.json"
+   }
+  },
+  "base_telescope_tube_thread": {
+   "parent": "base_telescope_tube",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/telescope_tube__thread.glb",
+    "material": "materials/scope_thread.material.json"
    }
   },
   "base_telescope_eye": {

@@ -561,7 +561,9 @@ local function move_torch(x, y, z, yaw, pitch, feet, strong)
     torch.transform.rotation = vec3(hand_pitch + 0.9 * feet * math.sin(walked * 4.2 + 0.6) + 0.35 * math.sin(t * 1.9), hand_yaw + 1.3 * feet * math.sin(walked * 2.1) + 0.4 * math.sin(t * 1.3), 0)
     local a = math.rad(yaw)
     torch.transform.position = vec3(x + 0.24 * math.cos(a), y - 0.30, z - 0.24 * math.sin(a))
-    torch.light.intensity, spill.light.intensity = 48 * strong, 3 * strong
+    -- Who looks down at their feet sees the middle of the beam from two meters, and it would only be white there
+    local low = 1 - 0.62 * ease((-pitch - 12) / 38)
+    torch.light.intensity, spill.light.intensity = 42 * strong * low, 3 * strong
 end
 
 -- An engine with five gears, by the speed in meters per second

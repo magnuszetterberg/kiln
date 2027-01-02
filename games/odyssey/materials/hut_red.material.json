@@ -1,0 +1,1 @@
+{"base_color": [0.235, 0.052, 0.03], "roughness": 1.0, "tiling": 1.8182, "base_color_texture": "textures/skin_wood_color.jpg", "normal_texture": "textures/skin_wood_normal.jpg", "metallic_roughness_texture": "textures/skin_wood_rough.jpg", "shader": "shaders/hut_wood.glsl", "parameters": {"flakes": 0.22}}
