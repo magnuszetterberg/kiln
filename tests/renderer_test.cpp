@@ -407,12 +407,12 @@ TEST_CASE("shadow cascades keep their size and move by whole texels") {
     scene.lights.push_back(
         {kiln::Light{}, glm::vec3(0.0f), glm::normalize(glm::vec3(1, -2, 0.5f))});
     const kiln::Bounds casters{glm::vec3(-50), glm::vec3(50)};
-    const auto before = kiln::plan_shadows(scene, 1.5f, casters, 2048, 1000.0f);
+    const auto before = kiln::plan_shadows(scene, 1.5f, casters, 2048, 1000.0f, scene.probes);
     REQUIRE(before.views.size() == kiln::kShadowCascades);
     scene.camera_world =
         glm::rotate(glm::translate(glm::mat4(1.0f), glm::vec3(1.37f, 0.21f, -0.6f)), 0.7f,
                     glm::vec3(0.3f, 0.9f, 0.1f));
-    const auto after = kiln::plan_shadows(scene, 1.5f, casters, 2048, 1000.0f);
+    const auto after = kiln::plan_shadows(scene, 1.5f, casters, 2048, 1000.0f, scene.probes);
     for (size_t i = 0; i < before.views.size(); ++i) {
         CAPTURE(i);
         CHECK(before.views[i].scale == after.views[i].scale);
@@ -434,7 +434,7 @@ TEST_CASE("shadow cascades stay in place while the camera walks a few steps") {
     for (int step = 0; step < 100; ++step) {
         const glm::vec3 eye(0.02f * static_cast<float>(step), 1.7f, 0.0f);
         scene.camera_world[3] = glm::vec4(eye, 1);
-        const auto plan = kiln::plan_shadows(scene, 1.5f, casters, 2048, 1000.0f);
+        const auto plan = kiln::plan_shadows(scene, 1.5f, casters, 2048, 1000.0f, scene.probes);
         std::vector<kiln::CullView> now;
         for (const kiln::ShadowView& view : plan.views) {
             now.push_back(kiln::shadow_cull_view(view, eye, glm::vec3(0)));
@@ -454,7 +454,7 @@ TEST_CASE("shadow cascades stay in place while the camera walks a few steps") {
     // On both sides of the middle of the world. The renderer compares bytes, and those of -0 are
     // not those of 0.
     for (const kiln::ShadowView& view :
-         kiln::plan_shadows(scene, 1.5f, casters, 2048, 1000.0f).views) {
+         kiln::plan_shadows(scene, 1.5f, casters, 2048, 1000.0f, scene.probes).views) {
         const glm::vec3 left = kiln::shadow_cull_view(view, glm::vec3(-0.01f), glm::vec3(0)).eye;
         const glm::vec3 right = kiln::shadow_cull_view(view, glm::vec3(0.01f), glm::vec3(0)).eye;
         CHECK(std::memcmp(&left, &right, sizeof(left)) == 0);
@@ -474,7 +474,7 @@ TEST_CASE("light probes that are far apart have their own shadow maps of the sun
     CHECK(maps.of_volume == std::vector<uint32_t>{0, 1, 0});
     // Another planet does not make them any coarser.
     const kiln::Bounds casters{glm::vec3(-1e8f), glm::vec3(1e8f)};
-    const auto plan = kiln::plan_shadows(scene, 1.5f, casters, 2048, 1000.0f);
+    const auto plan = kiln::plan_shadows(scene, 1.5f, casters, 2048, 1000.0f, scene.probes);
     REQUIRE(plan.lights[0].probe_count == 2);
     for (int i = 0; i < 2; ++i) {
         const kiln::ShadowView& view = plan.views[static_cast<size_t>(plan.lights[0].probes + i)];
@@ -492,7 +492,7 @@ TEST_CASE("something on the moon does not make the shadows on Earth coarse") {
     sun.type = kiln::LightType::kDirectional;
     scene.lights.push_back({sun, glm::vec3(0.0f), glm::normalize(glm::vec3(0.3f, -1, 0.2f))});
     const kiln::Bounds casters{glm::vec3(-50), glm::vec3(50, 3.844e8f, 50)};
-    const auto plan = kiln::plan_shadows(scene, 1.5f, casters, 2048, 1000.0f);
+    const auto plan = kiln::plan_shadows(scene, 1.5f, casters, 2048, 1000.0f, scene.probes);
     REQUIRE(plan.views.size() == kiln::kShadowCascades);
     for (const kiln::ShadowView& view : plan.views) {
         const auto depth = [&](glm::vec3 place) {
@@ -516,7 +516,7 @@ TEST_CASE("light probes on another planet have a shadow map that shows only what
         for (const glm::vec3 center :
              {glm::vec3(3.844e8f, 0, 0), glm::vec3(0, 3.844e8f, 0), glm::vec3(0, 0, 3.844e8f)}) {
             scene.probes = {{center, glm::vec3(size), 1.0f}};
-            const auto plan = kiln::plan_shadows(scene, 1.5f, casters, 2048, 1000.0f);
+            const auto plan = kiln::plan_shadows(scene, 1.5f, casters, 2048, 1000.0f, scene.probes);
             REQUIRE(plan.lights[0].probe_count == 1);
             const glm::mat4& map =
                 plan.views[static_cast<size_t>(plan.lights[0].probes)].view_projection;
@@ -539,7 +539,7 @@ TEST_CASE("the closest lights get shadows when there are too many") {
         scene.lights.push_back({light, glm::vec3(0, 0, -away), glm::vec3(0, 0, -1)});
     }
     const kiln::Bounds casters{glm::vec3(-50), glm::vec3(50)};
-    const auto plan = kiln::plan_shadows(scene, 1.0f, casters, 2048, 1000.0f);
+    const auto plan = kiln::plan_shadows(scene, 1.0f, casters, 2048, 1000.0f, scene.probes);
     CHECK(plan.views.size() == kiln::kMaxShadowViews / 6 * 6);
     CHECK(plan.lights.front().count == 0);
     CHECK(plan.lights.back().count == 6);
@@ -555,7 +555,7 @@ TEST_CASE("a lamp on another planet has no shadow maps") {
                     {lamp, far, glm::vec3(0, -1, 0)}};
     const kiln::Bounds casters{glm::vec3(-1e9f), glm::vec3(1e9f)};
     const auto counts = [&] {
-        const auto plan = kiln::plan_shadows(scene, 1.0f, casters, 2048, 1000.0f);
+        const auto plan = kiln::plan_shadows(scene, 1.0f, casters, 2048, 1000.0f, scene.probes);
         return std::pair(plan.lights[0].count, plan.lights[1].count);
     };
     CHECK(counts() == std::pair(6, 0));
@@ -572,7 +572,7 @@ TEST_CASE("shadow maps are as large as they look, and fit into a few layers") {
     scene.lights = {{lamp, glm::vec3(0, 0, -3)}, {lamp, glm::vec3(0, 0, -60)}};
     scene.lights.push_back({kiln::Light{}, glm::vec3(0), glm::vec3(0, -1, 0)});
     const kiln::Bounds casters{glm::vec3(-100), glm::vec3(100)};
-    auto plan = kiln::plan_shadows(scene, 1.0f, casters, 2048, 1000.0f);
+    auto plan = kiln::plan_shadows(scene, 1.0f, casters, 2048, 1000.0f, scene.probes);
     const auto size = [&](size_t light) {
         return plan.sizes[static_cast<size_t>(plan.lights[light].first)];
     };
@@ -587,7 +587,7 @@ TEST_CASE("shadow maps are as large as they look, and fit into a few layers") {
         scene.lights.push_back({kiln::Light{}, glm::vec3(0), glm::normalize(direction)});
     }
     scene.lights.push_back({lamp, glm::vec3(0, 0, -3)});
-    plan = kiln::plan_shadows(scene, 1.0f, casters, 2048, 1000.0f);
+    plan = kiln::plan_shadows(scene, 1.0f, casters, 2048, 1000.0f, scene.probes);
     CHECK(size(0) == 1024);
     CHECK(size(5) == 128);
     CHECK(plan.views.size() >= 26);
@@ -604,7 +604,7 @@ TEST_CASE("shadow maps are as large as they look, and fit into a few layers") {
         scene.camera_world[3].z = -0.9f * static_cast<float>(frame);
         // Some lamps move, so that their maps have to change places.
         for (size_t i = 0; i < 100; i += 7) scene.lights[i].position.y += 0.1f;
-        plan = kiln::plan_shadows(scene, 1.0f, casters, 2048, 1000.0f);
+        plan = kiln::plan_shadows(scene, 1.0f, casters, 2048, 1000.0f, scene.probes);
         REQUIRE(plan.views.size() == 600);
         atlas.place(plan);
         CHECK(atlas.layers() <= kiln::kMaxShadowLayers);
@@ -634,7 +634,7 @@ TEST_CASE("a shadow map is only drawn again when it would change") {
     kiln::ShadowAtlas atlas(2048);
     using Change = kiln::ShadowAtlas::Change;
     const auto place = [&] {
-        auto plan = kiln::plan_shadows(scene, 1.0f, casters, 2048, 1000.0f);
+        auto plan = kiln::plan_shadows(scene, 1.0f, casters, 2048, 1000.0f, scene.probes);
         atlas.place(plan);
         REQUIRE(plan.views.size() == 2);
     };
@@ -1477,6 +1477,169 @@ TEST_CASE("the grid of light probes covers its box, and never has too many") {
     CHECK(large.total() <= kiln::ProbeField::kMaxProbes);
     CHECK(large.total() > kiln::ProbeField::kMaxProbes / 3);
     CHECK(static_cast<float>(large.counts.x - 1) * large.spacing >= 1000.0f);
+}
+
+TEST_CASE("the boxes of light probes that the camera is in or closest to are used") {
+    using Volume = kiln::RenderScene::ProbeVolume;
+    std::vector<Volume> volumes;
+    for (int i = 0; i < 6; ++i) {
+        volumes.push_back({glm::vec3(10.0f * static_cast<float>(i), 0, 0), glm::vec3(4), 1.0f,
+                           static_cast<uint64_t>(i + 1)});
+    }
+    const auto chosen = [&](glm::vec3 eye, const std::vector<Volume>& used) {
+        std::vector<uint64_t> ids;
+        const auto choice = kiln::ProbeField::choose(volumes, eye, 1.0f, used);
+        for (const Volume& volume : choice.volumes) ids.push_back(volume.id);
+        CHECK(choice.left_out == volumes.size() - ids.size());
+        return ids;
+    };
+    using Ids = std::vector<uint64_t>;
+    CHECK(chosen({50, 0, 0}, {}) == Ids{3, 4, 5, 6});
+    CHECK(chosen({0, 0, 0}, {}) == Ids{1, 2, 3, 4});
+
+    // Halfway between two sets, the one in use stays.
+    const std::vector<Volume> first(volumes.begin(), volumes.begin() + 4);
+    const std::vector<Volume> second(volumes.begin() + 1, volumes.begin() + 5);
+    for (const float x : {19.5f, 20.5f}) {
+        CHECK(chosen({x, 0, 0}, first) == Ids{1, 2, 3, 4});
+        CHECK(chosen({x, 0, 0}, second) == Ids{2, 3, 4, 5});
+    }
+    // But never in place of the one that the camera is in.
+    CHECK(chosen({48.1f, 0, 0}, first).back() == 6);
+
+    // A building around all of them keeps the sky out of what is between them.
+    volumes.push_back({glm::vec3(25, 0, 0), glm::vec3(60, 10, 10), 4.0f, 7});
+    CHECK(chosen({50, 0, 0}, {}).back() == 7);
+
+    // On another planet, nobody sees what they do.
+    const glm::vec3 moon(3.8e8f, 0, 0);
+    const auto far_away = kiln::ProbeField::choose(volumes, moon, 1.0f, {});
+    CHECK(far_away.volumes.empty());
+    CHECK(far_away.left_out == 0);
+    // Unless they look through a telescope.
+    CHECK(kiln::ProbeField::choose(volumes, moon, 1e-3f, {}).volumes.size() == 4);
+}
+
+// Five closed rooms in a row, with a lamp in each of them, below a bright sky.
+struct Rooms : Fixture {
+    Rooms() {
+        scene.environment = glm::vec3(1.0f);
+        scene.materials[0].base_color = glm::vec3(0.8f);
+        kiln::Light light;
+        light.type = kiln::LightType::kSpot;
+        light.intensity = 20.0f;
+        for (int room = 0; room < 5; ++room) {
+            const glm::vec3 center(kApart * static_cast<float>(room), 0, 0);
+            for (int axis = 0; axis < 3; ++axis) {
+                for (const float side : {-1.0f, 1.0f}) {
+                    glm::vec3 position = center;
+                    glm::vec3 size(4.4f);
+                    position[axis] += 2.1f * side;
+                    size[axis] = 0.2f;
+                    scene.instances.push_back(
+                        {glm::scale(glm::translate(glm::mat4(1.0f), position), size), kCube, 0});
+                }
+            }
+            scene.lights.push_back({light, center + glm::vec3(1, 0, 0), glm::vec3(-1, 0, 0)});
+            scene.probes.push_back(
+                {center, glm::vec3(4), kSpacing, static_cast<uint64_t>(room + 1)});
+        }
+    }
+    void go_to(int room) {
+        const glm::vec3 place(kApart * static_cast<float>(room), 0, 1.5f);
+        scene.camera_world = glm::translate(glm::mat4(1.0f), place);
+    }
+    // The wall ahead, which the lamp does not reach.
+    float wall() {
+        return kiln::to_float(renderer->capture("hdr").value()).value().at(kCenter, kCenter, 0);
+    }
+    void settle() {
+        do {
+            renderer->render(scene);
+        } while (!renderer->settled());
+    }
+    static constexpr float kApart = 20.0f;
+    static constexpr float kSpacing = 1.34f;  // few probes, for slow software drivers
+};
+
+TEST_CASE_FIXTURE(Rooms, "the last of five boxes of light probes works like the first one") {
+    go_to(0);
+    still("hdr");
+    const float first = wall();
+    CHECK(first > 0.01f);
+    CHECK(first < 0.5f);
+    go_to(4);
+    still("hdr");
+    CHECK(wall() == doctest::Approx(first).epsilon(0.02));
+    // Without its box, the sky shines through the walls.
+    scene.probes.pop_back();
+    still("hdr");
+    CHECK(wall() > 2.0f * first);
+
+    // Also for a camera that comes from the other end, while the game runs.
+    scene.probes.push_back({glm::vec3(4 * kApart, 0, 0), glm::vec3(4), kSpacing, uint64_t{5}});
+    go_to(0);
+    still("hdr");
+    go_to(4);
+    settle();
+    CHECK(wall() == doctest::Approx(first).epsilon(0.02));
+}
+
+// Places without light yet borrow some from others, but not from a room that is brighter.
+TEST_CASE_FIXTURE(Rooms, "a dark room stays dark when its box of light probes comes into use") {
+    scene.lights.pop_back();
+    // So much to draw that not all probes get their pictures in the first frame.
+    for (int i = 0; i < 3000; ++i) {
+        const glm::vec3 place(4 * kApart - 1.5f + 0.05f * static_cast<float>(i % 60), -1.9f,
+                              -1.5f + 0.06f * static_cast<float>(i / 60));
+        scene.instances.push_back(
+            {glm::scale(glm::translate(glm::mat4(1.0f), place), glm::vec3(0.3f)), kSphere, 0});
+    }
+    go_to(0);
+    still("hdr");
+    const float lit = wall();
+    CHECK(lit > 0.01f);
+    go_to(4);
+    for (int frame = 0; frame < 6; ++frame) {
+        CAPTURE(frame);
+        renderer->render(scene);
+        CHECK(wall() < 0.05f * lit);
+    }
+}
+
+TEST_CASE_FIXTURE(Rooms, "light probes keep their light when other boxes come and go") {
+    go_to(2);
+    const auto all = scene.probes;
+    scene.probes = {all[0], all[1], all[2], all[3]};
+    still("hdr");
+    const float before = wall();
+    CHECK(before > 0.01f);
+    const auto keeps_light = [&] {
+        for (int frame = 0; frame < 5; ++frame) {
+            renderer->render(scene);
+            CHECK(wall() == doctest::Approx(before).epsilon(0.02));
+        }
+    };
+    SUBCASE("one of the same size takes the place of the first") {
+        scene.probes = {all[1], all[2], all[3], all[4]};
+        keeps_light();
+    }
+    SUBCASE("a finer one, which has its probes before all others") {
+        scene.probes = {all[1], all[2], all[4]};
+        scene.probes.back().spacing = 0.8f;
+        keeps_light();
+    }
+    SUBCASE("only one is left") {
+        scene.probes = {all[2]};
+        keeps_light();
+    }
+    SUBCASE("before all pictures are taken") {
+        recreate({});
+        for (int frame = 0; frame < 4; ++frame) renderer->render(scene);
+        scene.probes = {all[2], all[3], all[4]};
+    }
+    settle();
+    CHECK(wall() == doctest::Approx(before).epsilon(0.02));
 }
 
 // A white room of 4 meters around the camera, with a red wall to the left, and light probes.
@@ -5859,7 +6022,7 @@ TEST_CASE_FIXTURE(Fixture, "lights from the same direction share their shadows")
     const kiln::RenderScene both = scene;
     const auto plan = [&](const kiln::RenderScene& of) {
         const kiln::Bounds casters{glm::vec3(-3), glm::vec3(3)};
-        return kiln::plan_shadows(of, 1.0f, casters, 1024, 1000.0f);
+        return kiln::plan_shadows(of, 1.0f, casters, 1024, 1000.0f, of.probes);
     };
     CHECK(plan(scene).views.size() == kiln::kShadowCascades);
     CHECK(plan(scene).lights[0].first == plan(scene).lights[1].first);

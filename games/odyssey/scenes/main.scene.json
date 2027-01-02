@@ -11004,6 +11004,60 @@
     "source": "meshes/base_potted_plant_02.glb"
    }
   },
+  "base_probes_hangar": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     4.45,
+     0.0
+    ]
+   },
+   "light_probes": {
+    "size": [
+     22.6,
+     8.2,
+     31
+    ],
+    "spacing": 2.0
+   }
+  },
+  "base_probes_way": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -19.2,
+     1.5,
+     0.0
+    ]
+   },
+   "light_probes": {
+    "size": [
+     13,
+     2.5,
+     3.4
+    ],
+    "spacing": 0.9
+   }
+  },
+  "base_probes_room": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -31.6,
+     2.45,
+     0.0
+    ]
+   },
+   "light_probes": {
+    "size": [
+     10.3,
+     4.5,
+     13.3
+    ],
+    "spacing": 1.1
+   }
+  },
   "base_telescope": {
    "parent": "moon",
    "transform": {

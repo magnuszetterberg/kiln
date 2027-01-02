@@ -127,12 +127,9 @@ def make_base(w):
             w.add(f"base_pot_{i}", "moon", (x, 0, z), [0, turn * 2, 0], [wide] * 3, mesh={"source": "meshes/base_pot__pot.glb", "material": pot["pot"]})
     thing("potted_plant_02", 0, (-28.0, 0.10, 6.3), 0, 1.0)
 
-    # Bounced light. Every room has its own, and none reaches through a wall. They come and go with the camera: Kiln only uses the first
-    # 4 boxes of a scene (#66), and the house on the Earth needs 3 of them
-    bounce = {"base_bounce": {"transform": {}}}
+    # Bounced light. Every room has its own, and none reaches through a wall. From the Earth, they take no time
     for name, at, size, spacing in (("hangar", (0, 4.45, 0), (22.6, 8.2, 31), 2.0), ("way", (-19.2, 1.5, 0), (13, 2.5, 3.4), 0.9), ("room", (-31.6, 2.45, 0), (10.3, 4.5, 13.3), 1.1)):
-        bounce[f"base_probes_{name}"] = {"parent": "base_bounce", "transform": {"position": list(at)}, "light_probes": {"size": list(size), "spacing": spacing}}
-    w.write("zones/base_bounce.prefab.json", {"entities": bounce})
+        w.add(f"base_probes_{name}", "moon", at, light_probes={"size": list(size), "spacing": spacing})
 
     # It looks at the Earth, and somebody will look through it
     x, y = TELESCOPE

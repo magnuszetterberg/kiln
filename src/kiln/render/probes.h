@@ -36,6 +36,15 @@ public:
     // The wanted grid, or a coarser one if that has too many probes.
     static Grid make_grid(const RenderScene::ProbeVolume& volume);
 
+    struct Choice {
+        std::vector<RenderScene::ProbeVolume> volumes;  // at most kMaxGrids, in the same order
+        size_t left_out = 0;  // how many more are large enough in the picture
+    };
+    // Those that the eye is in or closest to. Those in use stay until others are clearly closer.
+    // The picture is this high at a distance of one meter.
+    static Choice choose(const std::vector<RenderScene::ProbeVolume>& volumes, glm::vec3 eye,
+                         float picture_height, const std::vector<RenderScene::ProbeVolume>& used);
+
     // Everything that the probes read but do not own.
     struct Resources {
         nvrhi::IBuffer* frame;
@@ -72,7 +81,7 @@ public:
         }
     };
     // Follows changes in the scene. The string is any description of the light that differs when
-    // the light does. Returns true if the textures were replaced.
+    // the light does. Returns true if the textures were replaced. At most kMaxGrids volumes.
     // Copies of meshes stand still, so they are only looked at if they are another list. Not null.
     using Things = std::vector<Thing>;
     bool update(nvrhi::ICommandList* commands, const std::vector<RenderScene::ProbeVolume>& volumes,
@@ -117,6 +126,10 @@ public:
 
 private:
     void make_textures(nvrhi::ICommandList* commands);
+    // Before has the number that each grid had until now, if it is not a new one. Those keep what
+    // their probes know.
+    void replace_grids(nvrhi::ICommandList* commands, std::vector<Grid> grids,
+                       const std::vector<std::optional<size_t>>& before);
     void blend(nvrhi::ICommandList* commands, uint32_t kind, uint32_t first, uint32_t count,
                float keep);
     size_t grid_of(uint32_t probe) const;
@@ -127,6 +140,7 @@ private:
     nvrhi::IDevice* device_;
     std::vector<Grid> grids_;
     std::vector<size_t> volumes_;
+    std::vector<uint64_t> ids_;  // of their volumes
     uint32_t total_ = 0;
     Things things_;
     std::shared_ptr<const Things> copies_ = std::make_shared<Things>();
@@ -172,7 +186,9 @@ private:
     // Leaves only what the probes of a grid can see, from where the grid is after it moved.
     static Things near(const Things& all, const Bounds& around, glm::vec3 move);
     // Moves are how far each grid has moved. What moved along with a grid has not changed for it.
-    void find_changes(const Things& old, const Things& things, const std::vector<glm::vec3>& moves);
+    // New grids have none, because their probes know nothing that could be out of date.
+    using Moves = std::vector<std::optional<glm::vec3>>;
+    void find_changes(const Things& old, const Things& things, const Moves& moves);
     void mark_all_stale();
     void mark_stale(uint32_t probe);
     // How soon a probe needs work that it got last in this frame.

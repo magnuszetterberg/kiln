@@ -49,10 +49,6 @@ ZONES = {
     {name = "house_down", prefab = "zones/house_down.prefab.json", from = {7, 0.40}, to = {11, 0.35}},
     {name = "house_up", prefab = "zones/house_up.prefab.json", from = {7, 0.50}, to = {11, 0.35}},
     {name = "house_near", prefab = "zones/house_near.prefab.json", from = {7, 0.60}, to = {11, 0.35}},
-    -- The bounced light of the base, for the eye at the telescope and for who lands there. Kiln only uses the first 4 boxes with
-    -- light probes, so while these are there, the rooms of the house get none (#66)
-    {name = "base_bounce_seen", prefab = "zones/base_bounce.prefab.json", parent = "moon", from = {1, 0}, to = {1, "moon_off"}},
-    {name = "base_bounce", prefab = "zones/base_bounce.prefab.json", parent = "moon", from = {15, 0}, to = {17, "earth_on"}},
     -- Light probes take a lot of time, and out in the meadow nobody sees what they do
     {name = "house_bounce", prefab = "zones/house_bounce.prefab.json", from = {7, 0.60}, to = {10, 0.25}},
 }

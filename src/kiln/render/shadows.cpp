@@ -247,7 +247,8 @@ std::vector<uint32_t> share_directions(const std::vector<RenderScene::LightSourc
 }
 
 ShadowPlan plan_shadows(const RenderScene& scene, float aspect, const Bounds& casters,
-                        int resolution, float detail, bool probes) {
+                        int resolution, float detail,
+                        const std::vector<RenderScene::ProbeVolume>& probes) {
     const float texels = static_cast<float>(resolution);
     ShadowPlan plan;
     plan.lights.resize(scene.lights.size());
@@ -264,8 +265,7 @@ ShadowPlan plan_shadows(const RenderScene& scene, float aspect, const Bounds& ca
     std::stable_sort(order.begin(), order.end(),
                      [&](size_t a, size_t b) { return distance[a] < distance[b]; });
 
-    const ProbeMaps maps =
-        share_probe_maps(probes ? scene.probes : std::vector<RenderScene::ProbeVolume>());
+    const ProbeMaps maps = share_probe_maps(probes);
     const std::vector<uint32_t> shared = share_directions(scene.lights);
     for (const size_t index : order) {
         if (shared[index] != index) continue;

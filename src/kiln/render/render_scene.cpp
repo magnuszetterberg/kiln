@@ -204,7 +204,7 @@ RenderScene extract_side(const World& world, AssetCache& assets, PictureSide sid
     for (const Entity entity : shown.with<LightProbes>()) {
         const LightProbes& probes = *world.get<LightProbes>(entity);
         const glm::vec3 center(world.world_matrix(entity)[3]);
-        scene.probes.push_back({center, probes.size, probes.spacing});
+        scene.probes.push_back({center, probes.size, probes.spacing, entity_id(entity)});
     }
 
     if (const std::vector<Entity> found = shown.with<Fog>(); !found.empty()) {

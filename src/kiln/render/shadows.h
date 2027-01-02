@@ -65,8 +65,9 @@ ProbeMaps share_probe_maps(const std::vector<RenderScene::ProbeVolume>& volumes)
 // Decides which shadow maps to draw. If there are too many, the lights closest to the camera win.
 // Resolution is the width of the largest shadow maps in pixels. Lights that are far away or do not
 // reach far get smaller ones. Detail is how many pixels a meter covers in the picture, at a
-// distance of one meter. Without probes, the light probes of the scene get no shadow maps.
+// distance of one meter. Probes are the boxes that are in use, which get maps of their own.
 ShadowPlan plan_shadows(const RenderScene& scene, float aspect, const Bounds& casters,
-                        int resolution, float detail, bool probes = true);
+                        int resolution, float detail,
+                        const std::vector<RenderScene::ProbeVolume>& probes);
 
 }  // namespace kiln
