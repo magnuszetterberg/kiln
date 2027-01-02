@@ -49,6 +49,8 @@ ZONES = {
     {name = "house_down", prefab = "zones/house_down.prefab.json", from = {7, 0.40}, to = {11, 0.35}},
     {name = "house_up", prefab = "zones/house_up.prefab.json", from = {7, 0.50}, to = {11, 0.35}},
     {name = "house_near", prefab = "zones/house_near.prefab.json", from = {7, 0.60}, to = {11, 0.35}},
+    -- Light probes take a lot of time, and out in the meadow nobody sees what they do
+    {name = "house_bounce", prefab = "zones/house_bounce.prefab.json", from = {7, 0.60}, to = {10, 0.25}},
 }
 -- How thick the mist is, by chapter and share of it
 MIST = {{1, 0, 0.016}, {2, 0, 0.020}, {2, 0.3, 0.034}, {3, 0, 0.022}, {4, 0.12, 0.010}, {4, 0.34, 0.0016}, {4, 0.6, 0.00012}, {9, 0.02, 0.00012}, {9, 0.08, 0.0003}, {9, 0.9, 0.0003}, {9, 0.97, 0.00012}, {10, 1, 0.00012}, {11, 0.5, 0}}
@@ -384,7 +386,7 @@ local function change_frame(to)
         world.spawn("stars", {environment = {image = "terrain/black.hdr", intensity = 0, sun = false}})
     elseif not space and world.find("stars") then
         world.find("stars"):destroy()
-        world.spawn("sky", {transform = {}, atmosphere = {time = 11, clouds = 0.3, haze = 0.9, moonlight = 4, shadow_distance = 450, air_before_land = 1}})
+        world.spawn("sky", {transform = {}, atmosphere = {time = 11, clouds = 0.3, cloud_height = 3500, cloud_thickness = 900, cloud_density = 0.5, haze = 0.9, moonlight = 4, shadow_distance = 450, air_before_land = 1}})
     end
     local sky = world.find("sky")
     if sky then sky.transform.position = vec3(0, -LIFT[to], 0) end

@@ -114,9 +114,12 @@ def make_heights():
     land = woods.shape(x, z, land, far)
     # The lake in its hollow, and level ground for the house and the ship
     r = np.hypot((x - LAKE[0]) / LAKE_SIZE[0], (z - LAKE[1]) / LAKE_SIZE[1])
-    land += (LEVEL + 2.0 - land) * (1 - smooth(1.25, 2.6, r)) * smooth(7, 22, far)
+    # Both lie in a wide valley. Its slopes are soft, or they would look like the walls of a pit
+    ragged = 0.35 * noise(x, z, 60, 31) + 0.15 * noise(x, z, 23, 32)
+    land += (LEVEL + 2.0 - land) * (1 - smooth(1.25, 3.3, r + ragged * smooth(1.25, 1.9, r))) * smooth(7, 22, far)
     yard = np.maximum(abs(x - 903) / 34, abs(z + 41) / 30)
-    land += (LEVEL + 2.4 - land) * (1 - smooth(1.0, 1.7, yard)) * smooth(1.05, 1.3, r)
+    beyond = np.hypot(np.maximum(abs(x - 903) - 34, 0), np.maximum(abs(z + 41) - 30, 0))
+    land += (LEVEL + 2.4 - land) * (1 - smooth(0, 125, beyond + 40 * ragged * smooth(4, 30, beyond))) * smooth(1.05, 1.3, r) * smooth(7, 22, far)
     land += np.where(r < 1.25, (LEVEL - 9.5 * (1 - np.minimum(r, 1) ** 2.2) + 2.0 * smooth(1.0, 1.25, r)) - land, 0)
     land += the_lake.ground(x, z, r, noise)
     return np.clip(land, 0, TALL), level, woods
@@ -228,6 +231,10 @@ def make_land():
     spread = []
     for count, x0, x1, z0, z1 in ((95000, -1480, 1480, -1480, 1480), (330, -985, -785, 75, 290)):
         spread.append(np.stack([rng.uniform(x0, x1, count), rng.uniform(z0, z1, count)], 1))
+    # The slopes around the lake and the house, which one sees for a long time
+    own = np.random.default_rng(41)
+    around = np.stack([own.uniform(690, 1090, 7000), own.uniform(-250, 170, 7000)], 1)
+    spread.append(around[own.random(7000) < 1 - smooth(140, 210, np.hypot(around[:, 0] - 870, around[:, 1] + 41))])
     places = np.concatenate(spread)
     for way, free in ((road[::2], 8.5), (np.array(WOODS_WAY), 2.2)):
         places = places[np.min([np.hypot(places[:, 0] - x, places[:, 1] - z) for x, z in way], 0) > free]
@@ -673,7 +680,7 @@ def main():
         "torch": {"transform": {}, "light": {"type": "spot", "color": [1, 0.93, 0.80], "intensity": 0, "range": 24, "inner_angle": 4, "outer_angle": 21, "radius": 0.02}},
         "torch_spill": {"parent": "torch", "light": {"type": "spot", "color": [1, 0.93, 0.80], "intensity": 0, "range": 14, "inner_angle": 10, "outer_angle": 52, "shadows": False}},
         "fog": {"transform": {"position": [0, round(woods.level, 2), 0]}, "fog": {"density": 0.03, "falloff": 0.16, "shafts": 0.35}},
-        "sky": {"transform": {}, "atmosphere": {"time": 2.5, "clouds": 0.3, "haze": 0.9, "moonlight": 4, "shadow_distance": 45, "air_before_land": 1}},
+        "sky": {"transform": {}, "atmosphere": {"time": 2.5, "clouds": 0.3, "cloud_height": 3500, "cloud_thickness": 900, "cloud_density": 0.5, "haze": 0.9, "moonlight": 4, "shadow_distance": 45, "air_before_land": 1}},
         "title": words("bottom", -60, 34), "clock": words("bottom", -28, 20), "keys": words("top", 24, 20), "subtitle": words("bottom", -118, 46), **things}
     write("scenes/main.scene.json", {"entities": scene})
     write("project.json", {"name": "Odyssey", "main_scene": "scenes/main.scene.json", "width": 1920, "height": 1080, "render_scale": 0.85, "actions": {

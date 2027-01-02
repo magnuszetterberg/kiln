@@ -1,0 +1,1 @@
+{"base_color": [0.72, 0.72, 0.72], "roughness": 1.0, "base_color_texture": "textures/scan_celandine_01_color.png", "normal_texture": "textures/scan_celandine_01_normal.jpg", "finish": "leaf", "double_sided": true, "transparency": "cutout", "cutoff": 0.4}

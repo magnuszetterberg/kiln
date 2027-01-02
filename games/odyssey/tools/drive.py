@@ -90,6 +90,7 @@ def photo(name, tiling, color=(1, 1, 1), ends=("color", "normal", "rough"), end=
 
 PLANTS = [("meadow_1", "grass_medium_01", 4, 0.35, 30, 0.8, 1.5), ("meadow_2", "grass_medium_01", 4, 0.9, 30, 0.8, 1.5), ("meadow_3", "grass_medium_01", 4, 1.3, 34, 0.9, 1.7), ("blades_2", "grass_medium_02", 4, 0.5, 24, 0.7, 1.2),
           ("dandelion_01_1", "dandelion_01", 4, 0.16, 18, 0.8, 1.3), ("dandelion_01_3", "dandelion_01", 4, 0.22, 18, 0.7, 1.3), ("weed_plant_02_1", "weed_plant_02", 4, 0.14, 22, 0.8, 1.5), ("weed_plant_02_2", "weed_plant_02", 4, 0.14, 22, 0.8, 1.5),
+          ("celandine_01_1", "celandine_01", 4, 0.22, 26, 2.0, 3.0), ("celandine_01_2", "celandine_01", 4, 0.22, 26, 2.0, 3.2), ("weed_plant_02_3", "weed_plant_02", 4, 0.10, 26, 1.2, 2.0),
           ("shrub_03_1", "shrub_03", 4, 0.07, 34, 0.9, 1.6), ("fern_02_1", "fern_02", 2, 0.45, 50, 0.9, 1.8), ("fern_02_3", "fern_02", 2, 0.5, 40, 0.9, 1.9), ("blades_1", "grass_medium_02", 1, 0.25, 22, 0.6, 1.1),
           ("dry_branches_medium_01_1", "dry_branches_medium_01", 1, 0.05, 32, 0.6, 1.3), ("dry_branches_medium_01_2", "dry_branches_medium_01", 1, 0.10, 26, 0.5, 1.1)]
 
@@ -135,6 +136,7 @@ def make_ground(w, trees):
     # Scanned plants stand between the blades, see tools/scans.py: what it is, its scan, layer, how many on a square meter, and how far they are seen
     for seed, (name, scan, layer, density, distance, small, large) in enumerate(PLANTS):
         w.add(f"land_{name}", "land", ground_cover={"source": f"meshes/scan_{name}.glb", "material": f"materials/scan_{scan}.material.json", "layer": layer, "density": density, "distance": distance, "min_size": small, "max_size": large, "seed": seed + 3})
+    w.add("land_daisies", "land", ground_cover={"source": "meshes/meadow_daisy.glb", "layer": 4, "density": 0.35, "distance": 38, "min_size": 0.7, "max_size": 1.15, "seed": 31})
     # Rocks where the land is open or steep. They are seen from far away, so there are few of them
     for seed, (name, layer, density, small, large) in enumerate((("01_1", 4, 0.0016, 0.25, 0.9), ("01_4", 1, 0.0030, 0.25, 0.8), ("02_1", 4, 0.0040, 0.25, 0.9), ("02_3", 1, 0.0050, 0.2, 0.9))):
         w.add(f"land_rock_{name}", "land", ground_cover={"source": f"meshes/scan_rock_moss_set_{name}.glb", "material": f"materials/scan_rock_moss_set_{name[:2]}.material.json", "layer": layer, "density": density, "distance": 190, "min_size": small, "max_size": large,
@@ -151,7 +153,7 @@ def level_parts(tree, level, color=None):
     """The meshes of one level, with leaves of a color that makes them as bright as those of the other levels."""
     parts = {}
     for end in ("", "_leaf"):
-        mesh = {"source": f"meshes/treegen_{tree}_{level}{end}.glb", "material": f"materials/treegen_{tree}{end}{'_close' if end and level == 'close' else ''}.material.json"}
+        mesh = {"source": f"meshes/treegen_{tree}_{level}{end}.glb", "material": f"materials/treegen_{tree}{end}{f'_{level}' if end and (level == 'close' or level == 'mid' and tree.startswith('spruce')) else ''}.material.json"}
         if end and color is not None:
             mesh["parameters"] = {c: round(float(v), 3) for c, v in zip(("red", "green", "blue"), color)}
         parts[end] = mesh
@@ -167,10 +169,15 @@ def tree_materials(write, looks):
         write(f"materials/treegen_{tree}.material.json", photo(f"treegen_{kind}_bark", 1, ends=("color", "normal", "rough")) | {"shader": "shaders/tree_bark.glsl", "parameters": crown})
         leaf = photo(f"treegen_{kind}_leaf", 1, (0.80, 0.64, 0.72) if kind == "spruce" else (0.62, 0.60, 0.66), end="png")
         leaf |= {"shader": "shaders/tree_leaf.glsl", "cutoff": 0.43, "parameters": crown} | CUT
-        write(f"materials/treegen_{tree}_leaf.material.json", leaf)
-        write(f"materials/treegen_{tree}_leaf_shade.material.json", leaf | {"shader": "shaders/tree_leaf_shade.glsl", "parameters": {"from": SHADE - 10, "to": SHADE}})
         if tree in CLOSE:
             write(f"materials/treegen_{tree}_leaf_close.material.json", {k: v.replace("_leaf_", "_leaf_close_") if k.endswith("_texture") else v for k, v in leaf.items()})
+        write(f"materials/treegen_{tree}_leaf.material.json", leaf)
+        write(f"materials/treegen_{tree}_leaf_shade.material.json", leaf | {"shader": "shaders/tree_leaf_shade.glsl", "parameters": {"from": SHADE - 10, "to": SHADE}})
+        if kind == "spruce":
+            # A whole branch on each sheet, see tools/make_sprays.py
+            leaf |= {k: leaf[k].replace("_leaf_", "_spray_") for k in ("base_color_texture", "normal_texture")} | {"parameters": crown | {"pixels": 2048}}
+            del leaf["metallic_roughness_texture"]  # the shader has its own
+            write(f"materials/treegen_{tree}_leaf_mid.material.json", leaf)
         if tree not in looks:
             continue
         wide, base = looks[tree]["size"]

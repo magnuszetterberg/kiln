@@ -290,3 +290,13 @@ The film spends 86 seconds in and at the car, and all of it was smooth shapes in
 * **Sun:** it no longer climbs during the whole dive, but jumps in the moment in which the camera goes through the surface. That saves 13 ms, because shadows stay as they are
 * **Pike:** it has a fixed place, and no large stone lies before it
 * **Time:** on an Iris Xe at 1920x1080, 125 ms in the densest plants in place of 94. Most of it is the eelgrass and the beams
+
+## 23. A real forest around the house, 2027-01-02
+
+![Eight pictures, before above and after below: the meadow with the house, the house behind its fence, the ship, and the sky during the climb. Before, smooth green walls with a flat top stand around the meadow, with few trees on them. After, a dense forest stands there, flowers grow in the grass, and the ship climbs toward a deck of clouds](progress/23_meadow.jpg)
+
+* **Land:** the lake and the house lay in a pit with walls of 45 degrees. Now they lie in a wide valley with soft slopes, where many more trees stand
+* **Spruces:** TreeGen makes simpler trees with larger sheets, and then a needle was 5 cm long, and a branch looked like one broad leaf. `tools/make_sprays.py` paints whole branches of many small twigs from TreeGen's own twigs, and spruces farther away than 32 meters use those. Needles that are thinner than a pixel no longer melt together: each pixel decides by chance, and antialiasing takes the average
+* **Meadow:** buttercups and ox-eye daisies (`meshes/meadow_daisy.sculta`) stand above the grass
+* **Clouds:** higher, smaller, and lighter, so they look like those of a summer day. The ship flies up through them
+* **Time:** on an Iris Xe at 1920x1080, 86 ms in place of 80 before the house, and 77 in place of 76 at the ship. The light probes of the house go as soon as one has left it, which pays for the trees

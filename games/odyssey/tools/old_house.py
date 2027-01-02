@@ -106,13 +106,15 @@ class OldHouse:
         root = {"transform": w.things["house"]["transform"], "script": {"source": "scripts/haunt.lua"}}
         # In parts, which scripts/film.lua loads one after the other, so that no frame takes long: the walls and floors, what
         # is in the rooms on each floor, and last what scripts/haunt.lua moves
-        parts = {"walls_1": {}, "walls_2": {}, "walls_3": {}, "down": {}, "up": {}, "near": {}}
+        parts = {"walls_1": {}, "walls_2": {}, "walls_3": {}, "down": {}, "up": {}, "near": {}, "bounce": {}}
         for name, entity in inside.items():
             placed = "position" in entity.get("transform", {}) and "mesh" in entity and not name.startswith("door_") and name != "ghost"
             high = entity["transform"]["position"][1] > UPSTAIRS if placed else False
             part = ("up" if high else "down") if placed else "near"
             if re.match(r"(lining|floor|ceiling|trim|lath|stair|spandrel|curl|fireplace|grate|rubble|counter|sink|pantry|jars)", name) and not placed:
                 part = "walls_3" if not SOLID.match(name) or name.startswith(("trim", "stair", "spandrel", "counter", "fireplace")) else "walls_2" if name.endswith(("main", "small", "bath", "child", "landing")) else "walls_1"
+            if name.startswith("bounce_"):
+                part = "bounce"
             parts[part][name] = entity | {"parent": f"house_{part}"}
         for part, entities in parts.items():
             w.write(f"zones/house_{part}.prefab.json", {"entities": {f"house_{part}": root if part == "near" else {"transform": root["transform"]}, **entities}})
