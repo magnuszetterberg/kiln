@@ -314,3 +314,15 @@ The film spends 86 seconds in and at the car, and all of it was smooth shapes in
 
 * **Mist:** Kiln lights it with the sun alone, which is deep red when it rises. `MORNING` in `scripts/film.lua` gives it back the blue of the sky, and it thins out earlier
 * **Ground of the woods:** the path and the moss have ragged edges, with patches from 10 centimeters to a meter, and leaves lie on the path. The ground is lighter, so one sees the visitors walk on it
+
+## 26. Nothing that nobody sees, 2027-01-02
+
+![Six pictures, before above and after below: the lake from below, the house behind its fence, and the stairs in the house. The lake looks the same. Before, the walls of the house are pale and the stairs are bright everywhere. After, the front of the house is darker, and on the stairs, there is only the light of the flashlight](progress/26_unseen.jpg)
+
+Each place was measured in the whole film, and alone with everything else taken out of the scene. The difference is what Kiln spends on things that nobody sees.
+
+* **Fish:** the 1050 fish of the shoals were 10 of the 12.6 million triangles of the lake. They swim up to 38 meters from where they stand in the file, so for Kiln each is always near. They now have simple meshes with 600 to 700 triangles, and the pike and its details stay
+* **Forest:** it is hidden under water, except when the view goes up steeply enough to see it through the surface
+* **Light in the house:** Kiln uses the first 4 boxes with light probes of a scene (ticket #66), and the moon base had 3 of them. So the upper floor and the front of the house had no bounced light, and shone. The boxes of the base now come and go with the camera
+* **Colors of the ground:** light probes see the photos of the ground without its shader, which gave the front an olive light. They are more neutral now, and `shaders/land.glsl` takes that back for the eye
+* **Time:** on an RTX 4070 Laptop at 1920x1080, in the lake 13.5 ms in place of 23.1 at 187 s, and 15.7 in place of 20.7 at 203 s. The view up through the surface at 212 s still takes 19.1 ms, in place of 20.4. The woods at night take 18.8 ms, and nearly all of that is for what one sees

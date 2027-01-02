@@ -129,7 +129,9 @@ def make_ground(w, trees):
     diff = ("diff", "nor_gl", None)
     for name, image, tiling, color, ends in (("floor", "forrest_ground_01", long, (0.25, 0.22, 0.155), diff), ("moss", "forest_leaves_02", long * 0.94, (0.30, 0.38, 0.19), ("color", "normal", "rough")),
                                              ("gravel", "gravel_floor", long * 0.91, (0.50, 0.53, 0.56), diff), ("verge", "forrest_ground_01", long, (0.27, 0.38, 0.165), diff)):
-        w.write(f"materials/land_{name}.material.json", photo(image, tiling, color, ends))
+        # Light probes see these colors without the shader and without the blades of grass, and all walls near the ground got an olive light from
+        # them. So they are more neutral here, and shaders/land.glsl takes that back for the eye
+        w.write(f"materials/land_{name}.material.json", photo(image, tiling, [round(c * more, 4) for c, more in zip(color, (1.15, 0.95, 1.75))], ends))
     w.write("materials/land.material.json", {"base_color": [1, 1, 1], "roughness": 1.0, "layers": [f"materials/land_{n}.material.json" for n in ("floor", "moss", "gravel", "verge")], "layer_weights": "terrain/land_weights.png", "shader": "shaders/land.glsl", "parameters": {"level": w.LEVEL}})
     w.add("land_grass", "land", grass={"layer": 4, "density": 420, "distance": 55, "height": 0.27, "width": 0.0042, "clumping": 0.8, "clump_size": 0.9, "bend": 0.7, "color": [0.045, 0.072, 0.018], "tip_color": [0.140, 0.205, 0.055],
                                        "dry": 0.18, "dry_color": [0.34, 0.27, 0.15], "translucency": 0.6, "wind": 2.5})

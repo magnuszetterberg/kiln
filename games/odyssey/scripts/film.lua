@@ -49,6 +49,10 @@ ZONES = {
     {name = "house_down", prefab = "zones/house_down.prefab.json", from = {7, 0.40}, to = {11, 0.35}},
     {name = "house_up", prefab = "zones/house_up.prefab.json", from = {7, 0.50}, to = {11, 0.35}},
     {name = "house_near", prefab = "zones/house_near.prefab.json", from = {7, 0.60}, to = {11, 0.35}},
+    -- The bounced light of the base, for the eye at the telescope and for who lands there. Kiln only uses the first 4 boxes with
+    -- light probes, so while these are there, the rooms of the house get none (#66)
+    {name = "base_bounce_seen", prefab = "zones/base_bounce.prefab.json", parent = "moon", from = {1, 0}, to = {1, "moon_off"}},
+    {name = "base_bounce", prefab = "zones/base_bounce.prefab.json", parent = "moon", from = {15, 0}, to = {17, "earth_on"}},
     -- Light probes take a lot of time, and out in the meadow nobody sees what they do
     {name = "house_bounce", prefab = "zones/house_bounce.prefab.json", from = {7, 0.60}, to = {10, 0.25}},
 }
@@ -101,10 +105,11 @@ function start()
     clock, speed, paused, words, leap = 0, 3, false, true, true
     earth, moon, ball, car, ship = world.find("earth"), world.find("moon"), world.find("moon_ball"), world.find("car"), world.find("ship")
     torch, spill, sun = world.find("torch"), world.find("torch_spill"), world.find("moon_sun")
-    day, by_night, by_day = nil, {}, {}
+    day, by_night, by_day, forest, deep = nil, {}, {}, {}, nil
     for _, tree in ipairs(TREES) do
         table.insert(by_night, world.find(tree .. "_shadow_leaf"))
         table.insert(by_day, world.find(tree .. "_shade"))
+        for _, part in ipairs({"close", "close_leaf", "near", "near_leaf", "mid", "mid_leaf", "far"}) do table.insert(forest, world.find(tree .. "_" .. part)) end
     end
     lamps = {world.find("car_lamp_left"), world.find("car_lamp_right")}
     door, ramp = world.find("car_door"), world.find("ship_ramp")
@@ -908,6 +913,13 @@ function show(t, dt)
         for _, one in ipairs(by_night) do one.mesh.visible = not day end
         for _, one in ipairs(by_day) do one.mesh.visible = day end
     end
+    -- Down in the lake, nobody sees the forest, except through the round window above, where the view goes up steeply enough. Its
+    -- shadows stay, because they fall on the water
+    local now_deep = name == "Under water" and height < shared.level - 1.2 and pitch < 4
+    if now_deep ~= deep then
+        deep = now_deep
+        for _, one in ipairs(forest) do one.mesh.visible = not deep end
+    end
     local lit = which and 0 or name == "The telescope" and 1 - ease((u - 0.17) / 0.06) or name == "The woods" and ease(u / 0.05) or name == "Into the car" and (1 - 0.6 * ease(u / 0.25)) * (1 - ease((u - 0.55) / 0.15)) or name == "Under water" and 0.5 or name == "The house" and u < 0.94 and 0.5 * (shared.flicker or 1) or 0
     move_torch(x, y, z, yaw, pitch, feet, lit)
     -- In the house, it would shine through the walls. In the woods, nobody sees the difference, and it costs time
@@ -934,7 +946,9 @@ function show(t, dt)
     end
     eyes.to_dark, eyes.to_bright = light and 0 or 2.5, light and 0 or 1
     -- The rooms of the house are dark, but by day one can see in them
-    if name == "The house" then entity.auto_exposure.max = 0.1 + GLOOM * ease(u / 0.06) * ease((1 - u) / 0.05) end
+    if name == "The house" then entity.auto_exposure.max = 0.1 + GLOOM * ease((1 - u) / 0.05) end
+    -- The eye gets used to the dark below the roof of the porch, before the door
+    if name == "To the house" then entity.auto_exposure.max = 0.1 + GLOOM * ease((u - 0.78) / 0.2) end
     -- It starts and ends in the dark
     entity.camera.exposure = math.max(-12, -12 * (1 - clamp(t / 2.5, 0, 1)) - 12 * clamp((t - shared.long + 2.5) / 2.5, 0, 1))
     shared.walked, shared.leap, shared.lens, shared.watched, shared.visited = walked, leap, which, which == "moon" and since or 0, which == "earth" and since or 0

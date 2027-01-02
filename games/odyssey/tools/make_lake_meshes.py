@@ -22,8 +22,9 @@ both = (-1, 1)
 
 
 # --- Fish of a lake in the north ----------------------------------------------------------------------------------------
-def fishes():
-    fish = reef_fish.fish
+def fishes(fine=True):
+    """Without fine, they are for shoals: the many small ones would else be most of the triangles in the lake."""
+    fish = lambda *shape, **more: reef_fish.fish(*shape, fine=fine, **more)
     yield fish("lake_perch", "A perch: a high back with two fins on it", [(0, 0.0), (0.12, 0.075), (0.33, 0.150), (0.60, 0.118), (0.86, 0.052), (1, 0.040)],
                [(0, -0.022), (0.12, -0.075), (0.33, -0.130), (0.60, -0.115), (0.86, -0.052), (1, -0.040)], [(0, 0.020), (0.12, 0.058), (0.33, 0.076), (0.7, 0.045), (1, 0.013)],
                [(0.29, 0.60, (0.06, 0.13, 0.13, 0.09, 0.02)), (0.64, 0.86, (0.08, 0.09, 0.03))], [(0.64, 0.84, (0.05, 0.085, 0.03))], (0.17, 0.12, 0.32), 0.12, (0.115, 0.032, 0.019))
@@ -204,6 +205,7 @@ def boat():
 
 def pieces():
     yield from fishes()
+    yield from (p for p in fishes(fine=False) if "pike" not in p.name)
     yield pondweed("lake_pondweed_1", 7, 2.6)
     yield pondweed("lake_pondweed_2", 5, 1.7)
     yield eelgrass("lake_eelgrass", 34, 0.95)

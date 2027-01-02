@@ -141,6 +141,8 @@ class Lake:
             self.put(self.always, f"lake_stones_{n}", mesh={"source": f"meshes/rock_{n}.glb", "material": "materials/stone_wet.material.json" if n == 1 else "materials/stone.material.json", "copies": self.copies(f"stones_{n}", rows), "max_distance": 90})
 
     def fish(self):
+        """Shoals have simple fish. A shader moves them, and `reach` says how far, so for Kiln each fish is as large as its whole way. It is then
+        always near and always in view, and with the fine mesh, they were 10 of the 12 million triangles of the lake."""
         w, rng = self.w, self.rng
         for i, (kind, number, count, (x, y, z), (wide_x, wide_z), high, across, speed, chaos, (small, large)) in enumerate(SHOALS):
             middle = (x, w.LEVEL + y, z)
@@ -152,7 +154,7 @@ class Lake:
             w.write(f"materials/lake_shoal_{i}.material.json", {"base_color": [1, 1, 1], "roughness": 0.35, "shader": "shaders/lake_fish.glsl", "double_sided": True, "transparency": "cutout", "reach": round(2.4 * (wide_x + wide_z) + long + 2, 1), "parameters": {
                 "species": number, "middle_x": x, "middle_y": middle[1], "middle_z": z, "wide_x": wide_x, "wide_z": wide_z, "hills": 0.35 if count > 1 else 0.12, "speed": speed * (-1) ** i, "chaos": chaos, "phase": 1.7 * i if count > 1 else round((math.pi - speed * PIKE_AT / (0.5 * (wide_x + wide_z))) % (2 * math.pi), 3),
                 "dart": 0.05 if count == 1 else 0.14, "wag": 3.0 if count == 1 else 8.0 if large > 0.1 else 16.0}})
-            self.put(self.near, f"shoal_{i}", mesh={"source": f"meshes/lake_{kind}.glb", "material": f"materials/lake_shoal_{i}.material.json", "copies": self.copies(f"shoal_{i}", rows), "casts_shadows": False, "max_distance": 45})
+            self.put(self.near, f"shoal_{i}", mesh={"source": f"meshes/lake_{kind}{'_shoal' if count > 1 else ''}.glb", "material": f"materials/lake_shoal_{i}.material.json", "copies": self.copies(f"shoal_{i}", rows), "casts_shadows": False, "max_distance": 45})
 
     def air(self):
         """Bubbles and dust. scripts/film.lua moves them to where the camera dives in."""

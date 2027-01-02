@@ -2,6 +2,7 @@
 uniform float level = -999.0;  // height of the lake in the world
 
 void surface(inout Surface s, Place at) {
+    s.base_color.rgb /= vec3(1.15, 0.95, 1.75);  // what tools/drive.py adds for the light probes
     vec2 p = at.local.xz * mat2(0.8, 0.6, -0.6, 0.8);
     float large = noise(p / 61.0), middle = clouds(vec3(p / 17.0, 4.0), 3), small = noise(p / 2.3);
     float pixel = length(fwidth(p));
