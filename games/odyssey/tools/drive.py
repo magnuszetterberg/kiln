@@ -103,6 +103,9 @@ def make_ground(w, trees):
     off = np.minimum(off, 99) + 0.35 * np.sin(z * 0.9 + 2 * np.sin(x * 0.37)) * np.cos(x * 0.7)
     r = np.hypot((x - w.LAKE[0]) / w.LAKE_SIZE[0], (z - w.LAKE[1]) / w.LAKE_SIZE[1])
     gravel = np.maximum(1 - smooth((off - 4.6) / 1.1), (1 - smooth((r - 1.05) / 0.12)) * smooth((r - 0.82 - 0.1 * np.sin(x * 0.8 + 2 * np.sin(z * 0.5))) / 0.12))
+    # Stony places on the ground of the lake
+    stony = np.sin(x / 3.1 + 1.7 * np.sin(z / 4.3)) * np.cos(z / 2.7 + 1.3 * np.sin(x / 5.9)) + 0.5 * np.sin(x * 1.1 + np.sin(z * 0.9)) * np.sin(z * 1.3)
+    gravel = np.maximum(gravel, (1 - smooth((r - 0.9) / 0.1)) * smooth((stony - 0.25) / 0.5) * 0.9)
     verge = (1 - gravel) * np.maximum(1 - smooth((off - 9.5) / 3.5), (1 - smooth((r - 1.2) / 0.3)) * smooth((r - 1.0) / 0.08))
     patches = 0.5 + 0.5 * np.sin(x / 7.3 + 2 * np.sin(z / 11)) * np.cos(z / 6.1 + np.sin(x / 9))
     # How close together the trees stand, as a share of a crown that covers the sky
@@ -126,7 +129,7 @@ def make_ground(w, trees):
     for name, image, tiling, color, ends in (("floor", "forrest_ground_01", long, (0.25, 0.22, 0.155), diff), ("moss", "forest_leaves_02", long * 0.94, (0.30, 0.38, 0.19), ("color", "normal", "rough")),
                                              ("gravel", "gravel_floor", long * 0.91, (0.50, 0.53, 0.56), diff), ("verge", "forrest_ground_01", long, (0.27, 0.38, 0.165), diff)):
         w.write(f"materials/land_{name}.material.json", photo(image, tiling, color, ends))
-    w.write("materials/land.material.json", {"base_color": [1, 1, 1], "roughness": 1.0, "layers": [f"materials/land_{n}.material.json" for n in ("floor", "moss", "gravel", "verge")], "layer_weights": "terrain/land_weights.png", "shader": "shaders/land.glsl"})
+    w.write("materials/land.material.json", {"base_color": [1, 1, 1], "roughness": 1.0, "layers": [f"materials/land_{n}.material.json" for n in ("floor", "moss", "gravel", "verge")], "layer_weights": "terrain/land_weights.png", "shader": "shaders/land.glsl", "parameters": {"level": w.LEVEL}})
     w.add("land_grass", "land", grass={"layer": 4, "density": 420, "distance": 55, "height": 0.27, "width": 0.0042, "clumping": 0.8, "clump_size": 0.9, "bend": 0.7, "color": [0.045, 0.072, 0.018], "tip_color": [0.140, 0.205, 0.055],
                                        "dry": 0.18, "dry_color": [0.34, 0.27, 0.15], "translucency": 0.6, "wind": 2.5})
     # Scanned plants stand between the blades, see tools/scans.py: what it is, its scan, layer, how many on a square meter, and how far they are seen

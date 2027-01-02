@@ -20,10 +20,10 @@ SECONDS = {
     {"Home", 27},
 }
 -- Chapter, share of it that has gone by, and hour of the day. The sun rises while the car drives, and is still low at the lake,
--- where it stands over the water. It climbs on while the camera is under water, where nobody sees shadows that move, so that it
--- comes over the trees and into the meadow with the ship. Else, time stands still: when the sun or the moon moves, all their
--- shadows have to be drawn again in every frame.
-HOURS = {{1, 0, 2.6}, {4, 0.09, 2.6}, {4, 0.17, 3.6}, {4, 1, 6.3}, {7, 0.15, 6.3}, {7, 0.85, 8.6}}
+-- where it stands over the water. In the moment in which the camera dives, two hours go by, so that it comes over the trees and
+-- into the meadow with the ship. Else, time stands still: when the sun or the moon moves, all their shadows have to be drawn
+-- again in every frame.
+HOURS = {{1, 0, 2.6}, {4, 0.09, 2.6}, {4, 0.17, 3.6}, {4, 1, 6.3}, {6, 1, 6.3}, {7, 0.001, 8.6}}
 GLOOM = 1.5 -- how much brighter the picture can get in the house, in steps of two times
 -- What somebody says at the first telescope, how many seconds before the eye leaves it, and for how long one can read it
 SAYS = {"...wtf", 5, 3.5}
@@ -524,6 +524,10 @@ local function between(list, c, u)
     return list[1][3]
 end
 
+local function hour(c, u, height)
+    return c == number["Into the lake"] and height < shared.level and HOURS[#HOURS][3] or between(HOURS, c, u)
+end
+
 -- Brings what is needed here, and takes away what nobody sees any more
 local function stream(t)
     for _, zone in ipairs(ZONES) do
@@ -704,6 +708,7 @@ local function dive(c, x, z, height, pace, dt)
     local near = world.find("lake_near")
     local first, last = number["Out of the car"], number["To the house"]
     local below = near and c > first and c <= last and height < shared.level
+    for i = 0, 1 do world.find("lake_rays_" .. i).mesh.visible = below and true or false end
     if near then
         local part = function(name) return world.find("lake_near/" .. name) end
         part("motes").swarm.count = below and 4500 or 0
@@ -873,7 +878,7 @@ function show(t, dt)
     move_sounds(t, dt, c, u, height, pace)
     local sky = world.find("sky")
     if sky then
-        sky.atmosphere.time = which and 2.6 or between(HOURS, c, u)
+        sky.atmosphere.time = which and 2.6 or hour(c, u, height)
         sky.atmosphere.shadow_distance = which and 150 or between(SHADOWS, c, u)
         -- In a night of summer, the moon is so low that trees hide it. At the telescope, it is where that looks to, and at the
         -- end, it is behind whoever looks down from there
@@ -891,7 +896,7 @@ function show(t, dt)
         if which then sky.atmosphere.haze, sky.atmosphere.air_before_land, sky.atmosphere.moonlight = 0.3, 0.02 + 0.10 * ease((9.5 - math.log(far)) / 2), 5 * ease((7 - math.log(far) / math.log(10)) / 1.5) end
         sky.atmosphere.sunlight = 1 - ease((left - 0.5) / 0.45)
     end
-    local now = not which and between(HOURS, c, u) > SUNRISE
+    local now = not which and hour(c, u, height) > SUNRISE
     if now ~= day then
         day = now
         for _, one in ipairs(by_night) do one.mesh.visible = not day end
@@ -922,7 +927,7 @@ function show(t, dt)
     -- It starts and ends in the dark
     entity.camera.exposure = math.max(-12, -12 * (1 - clamp(t / 2.5, 0, 1)) - 12 * clamp((t - shared.long + 2.5) / 2.5, 0, 1))
     shared.walked, shared.leap, shared.lens, shared.watched, shared.visited = walked, leap, which, which == "moon" and since or 0, which == "earth" and since or 0
-    shared.chapter, shared.time, shared.hour, shared.frame, shared.place = c, t, between(HOURS, c, u), frame, body
+    shared.chapter, shared.time, shared.hour, shared.frame, shared.place = c, t, hour(c, u, height), frame, body
 
     -- It belongs to the film, so it also shows when the other words are off
     local said = t - moment("moon_off") + SAYS[2]

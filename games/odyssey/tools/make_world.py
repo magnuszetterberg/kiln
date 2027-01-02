@@ -288,7 +288,7 @@ SWIM = [(768, -40), (773.5, -40.2), (779, -42), (786, -41), (791, -39.5), (797, 
 
 
 def make_lake():
-    add("lake", "earth", (LAKE[0], LEVEL, LAKE[1]), water={"width": 2.5 * LAKE_SIZE[0], "length": 2.5 * LAKE_SIZE[1], "wind": 3, "clarity": 21, "color": [0.021, 0.038, 0.030]})
+    add("lake", "earth", (LAKE[0], LEVEL, LAKE[1]), water={"width": 2.5 * LAKE_SIZE[0], "length": 2.5 * LAKE_SIZE[1], "wind": 3, "clarity": 19, "color": [0.027, 0.039, 0.026]})
     the_lake.Lake(sys.modules[__name__]).make(even(np.array(SWIM, float), 0.5))
 
 

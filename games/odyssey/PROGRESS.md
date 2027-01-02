@@ -279,3 +279,14 @@ The film spends 86 seconds in and at the car, and all of it was smooth shapes in
 * **The land behind the forest:** woods with clearings, fields in rows, roads, and lakes, up to the mountains. Before, one saw a satellite picture there, far too close. What a pixel covers is now measured in both directions, because land that one sees from the side is stretched
 * **The real ground:** `shaders/land.glsl` changes its color from place to place, so its photos no longer repeat when one sees them from the air
 * **Faster:** two black plates stand beside the round picture of the telescope, where one sees nothing anyway. Leaves behind them cost nothing: on an Iris Xe at 1920x1080, the last look takes 97 ms in place of 130. The flight takes 60 in place of 54
+
+## 22. The lake, 2027-01-02
+
+![Eight pictures, before above and after below: under water. Before, the bottom is bare, and the water dark and the same everywhere. After, beams of sunlight come down through green water onto mossy stones, branches, and water plants, and the pike swims by](progress/22_lake.jpg)
+
+* **Light:** beams of sunlight come down from the waves (`shaders/lake_rays.glsl`), and move with them. They are two balls around the camera that only add light
+* **Bottom:** scanned stones with moss, branches, sunken trunks, a stump, and pebbles in groups. Mud and algae cover what lies below the water, and there is three times as much eelgrass
+* **Water:** green and a bit clearer, as in a small lake in summer
+* **Sun:** it no longer climbs during the whole dive, but jumps in the moment in which the camera goes through the surface. That saves 13 ms, because shadows stay as they are
+* **Pike:** it has a fixed place, and no large stone lies before it
+* **Time:** on an Iris Xe at 1920x1080, 125 ms in the densest plants in place of 94. Most of it is the eelgrass and the beams

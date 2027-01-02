@@ -2547,11 +2547,11 @@
     "width": 120.0,
     "length": 155.0,
     "wind": 3,
-    "clarity": 21,
+    "clarity": 19,
     "color": [
-     0.021,
-     0.038,
-     0.03
+     0.027,
+     0.039,
+     0.026
     ]
    }
   },
@@ -2820,6 +2820,38 @@
     "material": "materials/stone.material.json",
     "copies": "terrain/lake_stones_3.copies.json",
     "max_distance": 90
+   }
+  },
+  "lake_rays_0": {
+   "parent": "camera",
+   "transform": {
+    "scale": [
+     11.0,
+     11.0,
+     11.0
+    ]
+   },
+   "mesh": {
+    "source": "sphere",
+    "material": "materials/lake_rays_0.material.json",
+    "casts_shadows": false,
+    "visible": false
+   }
+  },
+  "lake_rays_1": {
+   "parent": "camera",
+   "transform": {
+    "scale": [
+     34.0,
+     34.0,
+     34.0
+    ]
+   },
+   "mesh": {
+    "source": "sphere",
+    "material": "materials/lake_rays_1.material.json",
+    "casts_shadows": false,
+    "visible": false
    }
   },
   "house": {
