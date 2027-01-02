@@ -417,7 +417,7 @@ elseif(KILN_XVFB)
 endif()
 
 # The sample games are tested through the same command that agents use.
-set(KILN_SAMPLE_GAMES showcase blocks cascade drone rally brawler momentum divide depot)
+set(KILN_SAMPLE_GAMES showcase blocks cascade drone rally brawler momentum divide depot forest)
 # The images of the house are too large for git. games/house/tools/make_images.py makes them.
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/games/house/images/land_height.png")
     list(APPEND KILN_SAMPLE_GAMES house)
@@ -426,6 +426,20 @@ foreach(game ${KILN_SAMPLE_GAMES})
     add_test(NAME game_${game}
         COMMAND kiln_cli test --project ${CMAKE_CURRENT_SOURCE_DIR}/games/${game})
     set_tests_properties(game_${game} PROPERTIES TIMEOUT 120)
+endforeach()
+# Together, the tests of the reef take minutes, because they swim the whole tour. So each one is on its
+# own, and they run side by side.
+file(GLOB reef_files CONFIGURE_DEPENDS games/reef/tests/*.test.lua)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${reef_files})
+foreach(file ${reef_files})
+    file(STRINGS ${file} lines REGEX "^function test_")
+    foreach(line ${lines})
+        string(REGEX MATCH "test_[a-z0-9_]+" name "${line}")
+        string(REPLACE "test_" "game_reef_" entry ${name})
+        add_test(NAME ${entry}
+            COMMAND kiln_cli test ${name} --project ${CMAKE_CURRENT_SOURCE_DIR}/games/reef)
+        set_tests_properties(${entry} PROPERTIES TIMEOUT 400)
+    endforeach()
 endforeach()
 
 # Lets `ros2 run kiln kiln` find the program in a colcon workspace.

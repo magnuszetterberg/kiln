@@ -2172,6 +2172,39 @@ TEST_CASE_FIXTURE(Fixture, "fog hides distant things and thins out with height")
           doctest::Approx(clear * thin + 0.5f * (1.0f - thin)).epsilon(0.03));
 }
 
+// The camera is more than 100 / falloff meters above the fog, where its density at the camera is
+// too small for a float. All fog on the way down is density / falloff.
+TEST_CASE_FIXTURE(Fixture, "fog is as thick from high above as from below") {
+    constexpr float kHigh = 700.0f;
+    constexpr float kFalloff = 0.16f;
+    scene.environment = glm::vec3(0.5f);
+    scene.occlusion_radius = 0.0f;
+    scene.materials[0].base_color = glm::vec3(0.0f);
+    scene.materials[0].emissive = glm::vec3(2.0f, 0.0f, 0.0f);
+    scene.fog.falloff = kFalloff;
+    const auto seen = [&](glm::vec3 eye, glm::vec3 thing, float fog) {
+        const glm::vec3 up = eye.y == thing.y ? glm::vec3(0, 1, 0) : glm::vec3(0, 0, 1);
+        scene.camera_world = glm::inverse(glm::lookAt(eye, thing, up));
+        scene.instances = {
+            {glm::scale(glm::translate(glm::mat4(1.0f), thing), glm::vec3(100.0f)), kCube, 0}};
+        scene.fog.density = fog * kFalloff;
+        ++scene.cut;
+        return draw("hdr").at(kCenter, kCenter, 0);
+    };
+    const glm::vec3 high(0, kHigh, 0);
+    const glm::vec3 low(0, -50, 0);  // its top is where the density holds
+    const float clear = seen(high, low, 0.0f);
+    CHECK(clear == doctest::Approx(2.0f).epsilon(0.02));
+    CHECK(seen(high, low, 0.0006f) == doctest::Approx(clear).epsilon(0.005));
+    const float left = std::exp(-1.0f);
+    CHECK(seen(high, low, 1.0f) ==
+          doctest::Approx(clear * left + 0.5f * (1.0f - left)).epsilon(0.03));
+    // Up through all of it, and level above it.
+    CHECK(seen(glm::vec3(0), high, 1.0f) ==
+          doctest::Approx(clear * left + 0.5f * (1.0f - left)).epsilon(0.03));
+    CHECK(seen(high, high + glm::vec3(0, 0, -500), 1.0f) == doctest::Approx(clear).epsilon(0.005));
+}
+
 TEST_CASE_FIXTURE(Fixture, "bright things glow without adding light") {
     scene.materials[0].emissive = glm::vec3(1.5f);
     scene.instances.push_back({glm::mat4(0.4f), kCube, 0});

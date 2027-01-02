@@ -4,6 +4,7 @@
 #include "frame.glsl"
 #include "directions.glsl"
 #include "light.glsl"
+#include "fog_share.glsl"
 
 // Light that fog sends to the camera from inside beams, at half of the size. Looks at a few places
 // along every ray, and at others in the next frame. For lamps, these are chosen by the angle that they
@@ -42,25 +43,6 @@ float density_at(vec3 position) {
 
 // Where step number share * kSteps ends, as a share of the way. Closer together near the camera.
 float step_end(float share) { return share * mix(share, 1.0, 0.35); }
-
-// The integral of exp(-clamp(x, -20.0, 50.0)), as in density_at.
-float thinning(float x) {
-    if (x < -20.0) return exp(20.0) * (x + 19.0);
-    if (x > 50.0) return exp(-50.0) * (x - 51.0);
-    return -exp(-x);
-}
-
-// How much fog a ray from the camera has passed after some meters, without the clouds of dust, which
-// even out over a distance. An array with what every step below found would include them, but
-// reading it at places that are only known while the shader runs costs more than this formula.
-float fog_before(vec3 direction, float way) {
-    const float start = (frame.camera_position.y - frame.fog_shape.x) * frame.fog_shape.y;
-    const float change = direction.y * frame.fog_shape.y * way;
-    if (abs(change) < 0.01) {
-        return frame.fog_color_density.w * exp(-clamp(start + 0.5 * change, -20.0, 50.0)) * way;
-    }
-    return frame.fog_color_density.w * (thinning(start + change) - thinning(start)) / change * way;
-}
 
 // Step is how far it is to the next place that is looked at, in meters. Dust that is smaller would be
 // found in one frame and missed in the next, so that all of the fog flickers. Its average does not.
@@ -191,8 +173,10 @@ void main() {
             if (incoming == vec3(0.0)) continue;
             const float visible = lamp_visibility(shadow, -to_light, position);
             if (visible == 0.0) continue;
+            // Clouds of dust even out over the way to the camera. To add up those that the steps above
+            // found costs more than this formula.
             sum += incoming * (visible * phase_toward(direction, to_light) * haze_at(position, length_) *
-                               length_ * exp(-fog_before(direction, way)));
+                               length_ * exp(-fog_along(direction.y * way, way)));
         }
     }
     sum *= frame.fog_color_density.rgb * frame.fog_shape.w;
