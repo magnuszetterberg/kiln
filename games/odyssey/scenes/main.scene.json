@@ -5451,7 +5451,7 @@
     "material": "materials/ship_lining.material.json"
    }
   },
-  "ship_trim": {
+  "ship_trim_burnt": {
    "parent": "ship",
    "transform": {
     "position": [
@@ -5461,10 +5461,11 @@
     ]
    },
    "mesh": {
-    "source": "meshes/ship_trim.glb"
+    "source": "meshes/ship_trim__burnt.glb",
+    "material": "materials/ship_trim_burnt.material.json"
    }
   },
-  "ship_inside": {
+  "ship_trim_dark": {
    "parent": "ship",
    "transform": {
     "position": [
@@ -5474,7 +5475,204 @@
     ]
    },
    "mesh": {
-    "source": "meshes/ship_inside.glb"
+    "source": "meshes/ship_trim__dark.glb",
+    "material": "materials/ship_trim_dark.material.json"
+   }
+  },
+  "ship_trim_locker": {
+   "parent": "ship",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/ship_trim__locker.glb",
+    "material": "materials/ship_trim_locker.material.json"
+   }
+  },
+  "ship_trim_orange": {
+   "parent": "ship",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/ship_trim__orange.glb",
+    "material": "materials/ship_trim_orange.material.json"
+   }
+  },
+  "ship_trim_rubber": {
+   "parent": "ship",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/ship_trim__rubber.glb",
+    "material": "materials/ship_trim_rubber.material.json"
+   }
+  },
+  "ship_trim_steel": {
+   "parent": "ship",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/ship_trim__steel.glb",
+    "material": "materials/ship_trim_steel.material.json"
+   }
+  },
+  "ship_trim_yellow": {
+   "parent": "ship",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/ship_trim__yellow.glb",
+    "material": "materials/ship_trim_yellow.material.json"
+   }
+  },
+  "ship_inside_belt": {
+   "parent": "ship",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/ship_inside__belt.glb",
+    "material": "materials/ship_inside_belt.material.json"
+   }
+  },
+  "ship_inside_frame": {
+   "parent": "ship",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/ship_inside__frame.glb",
+    "material": "materials/ship_inside_frame.material.json"
+   }
+  },
+  "ship_inside_key": {
+   "parent": "ship",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/ship_inside__key.glb",
+    "material": "materials/ship_inside_key.material.json"
+   }
+  },
+  "ship_inside_leather": {
+   "parent": "ship",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/ship_inside__leather.glb",
+    "material": "materials/ship_inside_leather.material.json"
+   }
+  },
+  "ship_inside_locker": {
+   "parent": "ship",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/ship_inside__locker.glb",
+    "material": "materials/ship_inside_locker.material.json"
+   }
+  },
+  "ship_inside_metal": {
+   "parent": "ship",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/ship_inside__metal.glb",
+    "material": "materials/ship_inside_metal.material.json"
+   }
+  },
+  "ship_inside_pad": {
+   "parent": "ship",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/ship_inside__pad.glb",
+    "material": "materials/ship_inside_pad.material.json"
+   }
+  },
+  "ship_inside_soft": {
+   "parent": "ship",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/ship_inside__soft.glb",
+    "material": "materials/ship_inside_soft.material.json"
+   }
+  },
+  "ship_inside_yellow": {
+   "parent": "ship",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/ship_inside__yellow.glb",
+    "material": "materials/ship_inside_yellow.material.json"
    }
   },
   "ship_legs": {
@@ -5485,9 +5683,48 @@
      0.0,
      0.0
     ]
+   }
+  },
+  "ship_legs_chrome": {
+   "parent": "ship_legs",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
    },
    "mesh": {
-    "source": "meshes/ship_legs.glb"
+    "source": "meshes/ship_legs__chrome.glb",
+    "material": "materials/ship_legs_chrome.material.json"
+   }
+  },
+  "ship_legs_dark": {
+   "parent": "ship_legs",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/ship_legs__dark.glb",
+    "material": "materials/ship_legs_dark.material.json"
+   }
+  },
+  "ship_legs_steel": {
+   "parent": "ship_legs",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/ship_legs__steel.glb",
+    "material": "materials/ship_legs_steel.material.json"
    }
   },
   "ship_lights": {
@@ -5632,9 +5869,20 @@
      42,
      0
     ]
+   }
+  },
+  "ship_arm_body_frame": {
+   "parent": "ship_arm_body",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
    },
    "mesh": {
-    "source": "meshes/ship_screen.glb"
+    "source": "meshes/ship_screen__frame.glb",
+    "material": "materials/ship_screen_frame.material.json"
    }
   },
   "ship_body": {
@@ -5673,9 +5921,20 @@
      -42,
      0
     ]
+   }
+  },
+  "ship_arm_journey_frame": {
+   "parent": "ship_arm_journey",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
    },
    "mesh": {
-    "source": "meshes/ship_screen.glb"
+    "source": "meshes/ship_screen__frame.glb",
+    "material": "materials/ship_screen_frame.material.json"
    }
   },
   "ship_journey": {
@@ -5736,7 +5995,7 @@
     ]
    }
   },
-  "ship_ramp_plate": {
+  "ship_ramp_chrome": {
    "parent": "ship_ramp",
    "transform": {
     "position": [
@@ -5746,7 +6005,50 @@
     ]
    },
    "mesh": {
-    "source": "meshes/ship_ramp.glb"
+    "source": "meshes/ship_ramp__chrome.glb",
+    "material": "materials/ship_ramp_chrome.material.json"
+   }
+  },
+  "ship_ramp_painted": {
+   "parent": "ship_ramp",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/ship_ramp__painted.glb",
+    "material": "materials/ship_ramp_painted.material.json"
+   }
+  },
+  "ship_ramp_rubber": {
+   "parent": "ship_ramp",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/ship_ramp__rubber.glb",
+    "material": "materials/ship_ramp_rubber.material.json"
+   }
+  },
+  "ship_ramp_yellow": {
+   "parent": "ship_ramp",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/ship_ramp__yellow.glb",
+    "material": "materials/ship_ramp_yellow.material.json"
    }
   },
   "ship_lamp": {
@@ -6008,6 +6310,1392 @@
     "source": "meshes/station.glb"
    }
   },
+  "moon_rocks_1": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/scan_moon_rock_01.glb",
+    "material": "materials/scan_moon_rock_01.material.json",
+    "copies": "terrain/moon_rocks_1.copies.json"
+   }
+  },
+  "moon_rocks_2": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/scan_moon_rock_02.glb",
+    "material": "materials/scan_moon_rock_02.material.json",
+    "copies": "terrain/moon_rocks_2.copies.json"
+   }
+  },
+  "moon_rocks_3": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/scan_moon_rock_03.glb",
+    "material": "materials/scan_moon_rock_03.material.json",
+    "copies": "terrain/moon_rocks_3.copies.json"
+   }
+  },
+  "moon_rocks_4": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/scan_moon_rock_04.glb",
+    "material": "materials/scan_moon_rock_04.material.json",
+    "copies": "terrain/moon_rocks_4.copies.json"
+   }
+  },
+  "moon_rocks_6": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/scan_moon_rock_06.glb",
+    "material": "materials/scan_moon_rock_06.material.json",
+    "copies": "terrain/moon_rocks_6.copies.json"
+   }
+  },
+  "moon_track_0": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     5.0716,
+     -0.15,
+     19.1488
+    ],
+    "rotation": [
+     -90,
+     1.909152432996348,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_1": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     5.2149,
+     -0.15,
+     23.4464
+    ],
+    "rotation": [
+     -90,
+     1.9091524329963592,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_2": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     5.136,
+     -0.15,
+     27.741
+    ],
+    "rotation": [
+     -90,
+     -5.42546467191479,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_3": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     4.4107,
+     -0.15,
+     31.9757
+    ],
+    "rotation": [
+     -90,
+     -13.264619480785887,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_4": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     3.1946,
+     -0.15,
+     36.0979
+    ],
+    "rotation": [
+     -90,
+     -19.0734771738033,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_5": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     1.6188,
+     -0.15,
+     40.0974
+    ],
+    "rotation": [
+     -90,
+     -23.564895227729174,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_6": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -0.2563,
+     -0.15,
+     43.9651
+    ],
+    "rotation": [
+     -90,
+     -29.013468749103932,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_7": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -2.5158,
+     -0.15,
+     47.6213
+    ],
+    "rotation": [
+     -90,
+     -34.217026911564695,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_8": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -5.0859,
+     -0.15,
+     51.067
+    ],
+    "rotation": [
+     -90,
+     -38.691174553609656,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_9": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -7.8878,
+     -0.15,
+     54.3276
+    ],
+    "rotation": [
+     -90,
+     -42.633254723322594,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_10": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -10.8727,
+     -0.15,
+     57.4221
+    ],
+    "rotation": [
+     -90,
+     -45.495340219436144,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_11": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -13.9985,
+     -0.15,
+     60.3743
+    ],
+    "rotation": [
+     -90,
+     -47.741206555643444,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_12": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -17.238,
+     -0.15,
+     63.2014
+    ],
+    "rotation": [
+     -90,
+     -49.76364169072642,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_13": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -20.3912,
+     -0.15,
+     66.1228
+    ],
+    "rotation": [
+     -90,
+     -45.29997516230384,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_14": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -23.301,
+     -0.15,
+     69.2864
+    ],
+    "rotation": [
+     -90,
+     -40.78582147726669,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_15": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -25.9474,
+     -0.15,
+     72.6737
+    ],
+    "rotation": [
+     -90,
+     -36.27661935831674,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_16": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -28.3168,
+     -0.15,
+     76.2604
+    ],
+    "rotation": [
+     -90,
+     -31.82744657667338,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_17": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -30.4031,
+     -0.15,
+     80.0189
+    ],
+    "rotation": [
+     -90,
+     -27.489096529850695,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_18": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -32.208,
+     -0.15,
+     83.9204
+    ],
+    "rotation": [
+     -90,
+     -23.304890539203342,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_19": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -33.7398,
+     -0.15,
+     87.9371
+    ],
+    "rotation": [
+     -90,
+     -19.308672934889124,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_20": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -35.0121,
+     -0.15,
+     92.0435
+    ],
+    "rotation": [
+     -90,
+     -15.524110996754114,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_21": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -36.1629,
+     -0.15,
+     96.1866
+    ],
+    "rotation": [
+     -90,
+     -15.524110996754114,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_22": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -37.3138,
+     -0.15,
+     100.3297
+    ],
+    "rotation": [
+     -90,
+     -15.524110996754477,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_23": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -38.4647,
+     -0.15,
+     104.4728
+    ],
+    "rotation": [
+     -90,
+     -15.524110996754477,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_24": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -39.6155,
+     -0.15,
+     108.616
+    ],
+    "rotation": [
+     -90,
+     -15.524110996754114,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_25": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -48.7985,
+     -0.15,
+     -32.0038
+    ],
+    "rotation": [
+     -90,
+     -21.801409486351435,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_26": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -50.3955,
+     -0.15,
+     -28.0113
+    ],
+    "rotation": [
+     -90,
+     -21.801409486351936,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_27": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -51.9924,
+     -0.15,
+     -24.0189
+    ],
+    "rotation": [
+     -90,
+     -21.801409486351936,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_28": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -53.5065,
+     -0.15,
+     -19.9946
+    ],
+    "rotation": [
+     -90,
+     -19.5497236344738,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_29": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -54.8365,
+     -0.15,
+     -15.906
+    ],
+    "rotation": [
+     -90,
+     -16.52935506342849,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_30": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -55.9586,
+     -0.15,
+     -11.7556
+    ],
+    "rotation": [
+     -90,
+     -13.676180465476383,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_31": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -56.845,
+     -0.15,
+     -7.5487
+    ],
+    "rotation": [
+     -90,
+     -9.920814444917676,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_32": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -57.4563,
+     -0.15,
+     -3.2935
+    ],
+    "rotation": [
+     -90,
+     -5.84640503453833,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_33": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -57.695,
+     -0.15,
+     0.998
+    ],
+    "rotation": [
+     -90,
+     -0.4818313853566129,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_34": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -57.5043,
+     -0.15,
+     5.2916
+    ],
+    "rotation": [
+     -90,
+     5.5162201967360405,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_35": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -56.8538,
+     -0.15,
+     9.5395
+    ],
+    "rotation": [
+     -90,
+     11.96491049315962,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_36": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -55.837,
+     -0.15,
+     13.7162
+    ],
+    "rotation": [
+     -90,
+     11.08655583946682,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_37": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -55.3232,
+     -0.15,
+     17.9806
+    ],
+    "rotation": [
+     -90,
+     2.6921534576267288,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_38": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -55.3807,
+     -0.15,
+     22.2775
+    ],
+    "rotation": [
+     -90,
+     -3.9242031570135807,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_39": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -55.8738,
+     -0.15,
+     26.5474
+    ],
+    "rotation": [
+     -90,
+     -8.721697797981644,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_40": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -56.7024,
+     -0.15,
+     30.7658
+    ],
+    "rotation": [
+     -90,
+     -12.81085216555256,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_41": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -57.735,
+     -0.15,
+     34.9399
+    ],
+    "rotation": [
+     -90,
+     -14.036243467926644,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_42": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -58.7779,
+     -0.15,
+     39.1115
+    ],
+    "rotation": [
+     -90,
+     -14.036243467926807,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_track_43": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -59.8208,
+     -0.15,
+     43.2831
+    ],
+    "rotation": [
+     -90,
+     -14.036243467926315,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_track.material.json",
+    "size": [
+     2.3,
+     4.6,
+     0.8
+    ]
+   }
+  },
+  "moon_steps_44": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -39.1193,
+     -0.15,
+     -7.9182
+    ],
+    "rotation": [
+     -90,
+     -25.64100582430575,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_steps.material.json",
+    "size": [
+     1.3,
+     2.6,
+     0.8
+    ]
+   }
+  },
+  "moon_steps_45": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -40.1492,
+     -0.15,
+     -5.7505
+    ],
+    "rotation": [
+     -90,
+     -24.426940018155104,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_steps.material.json",
+    "size": [
+     1.3,
+     2.6,
+     0.8
+    ]
+   }
+  },
+  "moon_steps_46": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -41.0818,
+     -0.15,
+     -3.5395
+    ],
+    "rotation": [
+     -90,
+     -21.373995644686108,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_steps.material.json",
+    "size": [
+     1.3,
+     2.6,
+     0.8
+    ]
+   }
+  },
+  "moon_steps_47": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -41.9036,
+     -0.15,
+     -1.2848
+    ],
+    "rotation": [
+     -90,
+     -18.709089288014045,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_steps.material.json",
+    "size": [
+     1.3,
+     2.6,
+     0.8
+    ]
+   }
+  },
+  "moon_steps_48": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -42.7013,
+     -0.15,
+     0.9786
+    ],
+    "rotation": [
+     -90,
+     -20.658817386666403,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_steps.material.json",
+    "size": [
+     1.3,
+     2.6,
+     0.8
+    ]
+   }
+  },
+  "moon_steps_49": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -43.6181,
+     -0.15,
+     3.1959
+    ],
+    "rotation": [
+     -90,
+     -24.533055237222445,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_steps.material.json",
+    "size": [
+     1.3,
+     2.6,
+     0.8
+    ]
+   }
+  },
+  "moon_steps_50": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -44.6752,
+     -0.15,
+     5.3504
+    ],
+    "rotation": [
+     -90,
+     -26.565051177078065,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_steps.material.json",
+    "size": [
+     1.3,
+     2.6,
+     0.8
+    ]
+   }
+  },
+  "moon_steps_51": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -44.1837,
+     -0.15,
+     1.8027
+    ],
+    "rotation": [
+     -90,
+     -99.46232220802557,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_steps.material.json",
+    "size": [
+     1.3,
+     2.6,
+     0.8
+    ]
+   }
+  },
+  "moon_steps_52": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -46.5484,
+     -0.15,
+     1.3941
+    ],
+    "rotation": [
+     -90,
+     -101.82157447355694,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_steps.material.json",
+    "size": [
+     1.3,
+     2.6,
+     0.8
+    ]
+   }
+  },
+  "moon_steps_53": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -48.8508,
+     -0.15,
+     0.726
+    ],
+    "rotation": [
+     -90,
+     -110.23953065236074,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_steps.material.json",
+    "size": [
+     1.3,
+     2.6,
+     0.8
+    ]
+   }
+  },
+  "moon_steps_54": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -51.0516,
+     -0.15,
+     -0.2277
+    ],
+    "rotation": [
+     -90,
+     -116.36240467180968,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_steps.material.json",
+    "size": [
+     1.3,
+     2.6,
+     0.8
+    ]
+   }
+  },
+  "moon_steps_55": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -53.1583,
+     -0.15,
+     -1.3762
+    ],
+    "rotation": [
+     -90,
+     -119.7448812969422,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_steps.material.json",
+    "size": [
+     1.3,
+     2.6,
+     0.8
+    ]
+   }
+  },
+  "moon_steps_56": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -55.2421,
+     -0.15,
+     -2.5669
+    ],
+    "rotation": [
+     -90,
+     -119.74488129694213,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_steps.material.json",
+    "size": [
+     1.3,
+     2.6,
+     0.8
+    ]
+   }
+  },
   "moon_land": {
    "parent": "moon",
    "transform": {
@@ -6098,7 +7786,14 @@
    "mesh": {
     "source": "meshes/globe.glb",
     "material": "materials/earth_ball.material.json",
-    "casts_shadows": false
+    "casts_shadows": false,
+    "parameters": {
+     "globe": 1,
+     "latitude": 46,
+     "longitude": 4,
+     "clouds_": 0.5,
+     "towns": 2.5
+    }
    }
   },
   "earth_below": {
@@ -6842,7 +8537,7 @@
     "material": "materials/base_outside.material.json"
    }
   },
-  "base_hangar": {
+  "base_hangar_dark": {
    "parent": "moon",
    "transform": {
     "position": [
@@ -6852,10 +8547,11 @@
     ]
    },
    "mesh": {
-    "source": "meshes/base_hangar.glb"
+    "source": "meshes/base_hangar__dark.glb",
+    "material": "materials/base_hangar_dark.material.json"
    }
   },
-  "base_signs": {
+  "base_hangar_grate": {
    "parent": "moon",
    "transform": {
     "position": [
@@ -6865,10 +8561,11 @@
     ]
    },
    "mesh": {
-    "source": "meshes/base_signs.glb"
+    "source": "meshes/base_hangar__grate.glb",
+    "material": "materials/base_hangar_grate.material.json"
    }
   },
-  "base_way": {
+  "base_hangar_orange": {
    "parent": "moon",
    "transform": {
     "position": [
@@ -6878,10 +8575,11 @@
     ]
    },
    "mesh": {
-    "source": "meshes/base_way.glb"
+    "source": "meshes/base_hangar__orange.glb",
+    "material": "materials/base_hangar_orange.material.json"
    }
   },
-  "base_room": {
+  "base_hangar_pipe": {
    "parent": "moon",
    "transform": {
     "position": [
@@ -6891,10 +8589,11 @@
     ]
    },
    "mesh": {
-    "source": "meshes/base_room.glb"
+    "source": "meshes/base_hangar__pipe.glb",
+    "material": "materials/base_hangar_pipe.material.json"
    }
   },
-  "base_outside": {
+  "base_hangar_steel": {
    "parent": "moon",
    "transform": {
     "position": [
@@ -6904,7 +8603,274 @@
     ]
    },
    "mesh": {
-    "source": "meshes/base_outside.glb"
+    "source": "meshes/base_hangar__steel.glb",
+    "material": "materials/base_hangar_steel.material.json"
+   }
+  },
+  "base_signs_dark": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_signs__dark.glb",
+    "material": "materials/base_signs_dark.material.json"
+   }
+  },
+  "base_signs_orange": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_signs__orange.glb",
+    "material": "materials/base_signs_orange.material.json"
+   }
+  },
+  "base_way_dark": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_way__dark.glb",
+    "material": "materials/base_way_dark.material.json"
+   }
+  },
+  "base_way_hoop": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_way__hoop.glb",
+    "material": "materials/base_way_hoop.material.json"
+   }
+  },
+  "base_way_orange": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_way__orange.glb",
+    "material": "materials/base_way_orange.material.json"
+   }
+  },
+  "base_way_pad": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_way__pad.glb",
+    "material": "materials/base_way_pad.material.json"
+   }
+  },
+  "base_way_pipe": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_way__pipe.glb",
+    "material": "materials/base_way_pipe.material.json"
+   }
+  },
+  "base_way_steel": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_way__steel.glb",
+    "material": "materials/base_way_steel.material.json"
+   }
+  },
+  "base_room_dark": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_room__dark.glb",
+    "material": "materials/base_room_dark.material.json"
+   }
+  },
+  "base_room_fabric": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_room__fabric.glb",
+    "material": "materials/base_room_fabric.material.json"
+   }
+  },
+  "base_room_frame": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_room__frame.glb",
+    "material": "materials/base_room_frame.material.json"
+   }
+  },
+  "base_room_orange": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_room__orange.glb",
+    "material": "materials/base_room_orange.material.json"
+   }
+  },
+  "base_room_rubber": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_room__rubber.glb",
+    "material": "materials/base_room_rubber.material.json"
+   }
+  },
+  "base_room_rug": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_room__rug.glb",
+    "material": "materials/base_room_rug.material.json"
+   }
+  },
+  "base_room_wood": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_room__wood.glb",
+    "material": "materials/base_room_wood.material.json"
+   }
+  },
+  "base_outside_cells": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_outside__cells.glb",
+    "material": "materials/base_outside_cells.material.json"
+   }
+  },
+  "base_outside_orange": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_outside__orange.glb",
+    "material": "materials/base_outside_orange.material.json"
+   }
+  },
+  "base_outside_steel": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_outside__steel.glb",
+    "material": "materials/base_outside_steel.material.json"
+   }
+  },
+  "base_outside_white": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/base_outside__white.glb",
+    "material": "materials/base_outside_white.material.json"
    }
   },
   "base_beacons": {

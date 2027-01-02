@@ -93,6 +93,27 @@ def save(name, parts):
     print(f"scan_{name}: {len(t)} triangles, {np.ptp(p[:, 0]):.2f} x {np.ptp(p[:, 1]):.2f} x {np.ptp(p[:, 2]):.2f} m")
 
 
+def moon_ground(folder):
+    """The dust of the moon from close up, and the tracks in it. shaders/moon.glsl takes the color from a map of the moon, so this only
+    keeps how light a place is compared with the rest, as the roughness of the ground, and in the tracks as their color."""
+    def gray(name):
+        a = np.asarray(Image.open(folder / "tex" / name / "color.jpg").convert("RGB")).astype("f4") / 255
+        a = a @ np.array([0.30, 0.59, 0.11], "f4")
+        return a / a.mean()
+
+    light = np.clip(gray("moon_02") * 0.5, 0, 1)
+    Image.fromarray((np.stack([light * 0, light, light * 0], 2) * 255).astype("u1")).save(HERE / "textures" / "moon_dust_light.jpg", quality=92, subsampling=0)
+    Image.open(folder / "tex" / "moon_02" / "normal.jpg").convert("RGB").save(HERE / "textures" / "moon_dust_normal.jpg", quality=92, subsampling=0)
+    for name, end, sides, ends in (("moon_track_01", "track", 0.10, 0.06), ("moon_footprints_02", "steps", 0.22, 0.12)):
+        light = np.clip(gray(name) * 0.72, 0, 1)
+        high, wide = light.shape
+        x, y = np.minimum(np.arange(wide), wide - 1 - np.arange(wide)) / wide, np.minimum(np.arange(high), high - 1 - np.arange(high)) / high
+        soft = lambda v, far: np.clip(v / far, 0, 1) ** 2 * (3 - 2 * np.clip(v / far, 0, 1))
+        alpha = soft(y, ends)[:, None] * soft(x, sides)[None, :]
+        Image.fromarray((np.stack([light, light, light, alpha], 2) * 255).astype("u1")).save(HERE / "textures" / f"moon_{end}_color.png", optimize=True)
+        Image.open(folder / "tex" / name / "normal.jpg").convert("RGB").save(HERE / "textures" / f"moon_{end}_normal.jpg", quality=92, subsampling=0)
+
+
 def main():
     folder = Path(sys.argv[1])
     random = np.random.default_rng(4)
@@ -134,6 +155,12 @@ def main():
         alone(name, [name]).material(False)
     alone("pine_roots", "a")
     alone("dry_branches_medium_01", "abc").material(False)
+    # Stones of the moon are from a model of a few centimeters. tools/make_world.py makes them larger
+    for number, level in ((1, 3), (2, 0), (3, 0), (4, 0), (6, 0)):
+        rock = Scan(folder, f"moon_rock_0{number}")
+        save(rock.name, [(rock.piece(f"moon_rock_0{number}_LOD{level}"), (0, 0, 0, 0, 0, 10))])
+        rock.material(False, (0.300, 0.325, 0.385))  # the dust there is darker than it looks
+    moon_ground(folder)
     moss = Scan(folder, "moss_01")
     moss.material(True, (0.45, 0.47, 0.50))  # its tips would glow yellow in a torch
     for i in range(2):

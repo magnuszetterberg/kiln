@@ -68,7 +68,7 @@ def make_base(w):
     skin("skin_room_back_over", (-26, 3.4, -2.4), (-25.9, 5.3, 2.4))
 
     for name in ("hangar", "signs", "way", "room", "outside"):
-        w.add(f"base_{name}", "moon", mesh={"source": f"meshes/base_{name}.glb"})
+        surfaces.dress(w, f"base_{name}", "moon", boards=("wood",))
     w.add("base_beacons", "moon", mesh={"source": "meshes/base_beacons.glb", "material": glow("beacon", [0.35, 0.75, 1.0], 9), "casts_shadows": False})
     w.write("materials/base_field.material.json", {"base_color": [0, 0, 0], "transparency": "fade", "double_sided": True, "shader": "shaders/base_field.glsl"})
     w.add("base_field", "moon", (0, 4.5, 15.9), [90, 0, 0], (24, 1, 9), mesh={"source": "plane", "material": "materials/base_field.material.json", "casts_shadows": False})
@@ -132,6 +132,61 @@ def make_base(w):
             w.add(f"base_{name}_{kind}", parent, mesh={"source": f"meshes/{name}__{kind}.glb", "material": f"materials/scope_{kind}.material.json"})
     w.add("base_telescope_eye", "base_telescope_tube", EYEPIECE, [90, 0, 0], [0.068] * 3, mesh={"source": "plane", "material": w.material("eyepiece_earth", (1, 1, 1), 1, base_color_texture="textures/earth_globe.jpg", shader="shaders/eyepiece.glsl"), "casts_shadows": False})
     make_aliens(w)
+
+
+def make_ground(w, ground, wide):
+    """Stones and tracks on the dust around the base. ground: heights of the land, which is this wide"""
+    dice = np.random.default_rng(12)
+    step = wide / (len(ground) - 1)
+
+    def height(x, z):
+        u, v = (x + wide / 2) / step, (z + wide / 2) / step
+        i, j = int(u), int(v)
+        return float((ground[j, i] * (1 - u + i) + ground[j, i + 1] * (u - i)) * (1 - v + j) + (ground[j + 1, i] * (1 - u + i) + ground[j + 1, i + 1] * (u - i)) * (v - j))
+
+    rows = {1: [], 2: [], 3: [], 4: [], 6: []}
+    wide_of = {1: 2.1, 2: 2.4, 3: 1.1, 4: 1.7, 6: 0.95}  # meters that each has, see tools/scans.py
+    # In front of the window in the west, in front of the hangar in the south, and far around. Most are small, and lie in groups
+    for count, x0, x1, z0, z1, least in ((420, -75, -40, -24, 24, 0.05), (380, -140, -75, -70, 70, 0.14), (420, -45, 45, 20, 90, 0.07), (500, -260, 200, 60, 420, 0.28), (260, -420, -140, -260, 200, 0.5)):
+        groups = np.stack([dice.uniform(x0, x1, count // 14), dice.uniform(z0, z1, count // 14)], 1)
+        for _ in range(count):
+            if dice.random() < 0.6:
+                x, z = groups[dice.integers(len(groups))] + dice.normal(0, 0.05 * (x1 - x0), 2)
+            else:
+                x, z = dice.uniform(x0, x1), dice.uniform(z0, z1)
+            size = min(least * (1 - dice.random()) ** -0.62, 30 * least, 3.2)
+            # Not where the ship comes in, where they danced, nor in the walls of the base
+            if (abs(x) < 9 + size and z > 0) or (-53 < x < -40 and -4 < z < 11 and size > 0.12) or (x > -40 and z < 18) or (-50 < x < -37 and abs(z) < 1.5 and size > 0.3):
+                continue
+            kind = 1 if size < 0.35 and dice.random() < 0.7 else int(dice.choice([2, 2, 3, 4, 6]))
+            scale = size / wide_of[kind]
+            rows[kind].append([x, height(x, z) - 0.10 * size, z, dice.uniform(0, 360), scale])
+    for kind, places in rows.items():
+        (w.HERE / "terrain" / f"moon_rocks_{kind}.copies.json").write_text('{"copies": [' + ",\n".join("[" + ", ".join(f"{v:.3f}" for v in p) + "]" for p in places) + "]}\n")
+        w.add(f"moon_rocks_{kind}", "moon", mesh={"source": f"meshes/scan_moon_rock_0{kind}.glb", "material": f"materials/scan_moon_rock_0{kind}.material.json", "copies": f"terrain/moon_rocks_{kind}.copies.json"})
+
+    # Tracks of a rover from the hangar to somewhere, and past the window, and steps of people
+    for kind in ("track", "steps"):
+        w.material(f"moon_{kind}", (0.100, 0.098, 0.094), 1, base_color_texture=f"textures/moon_{kind}_color.png", normal_texture=f"textures/moon_{kind}_normal.jpg", transparency="fade")
+    number = 0
+
+    def trail(kind, points, size, every):
+        nonlocal number
+        line = np.array(points, float)
+        for _ in range(4):  # round corners
+            a, b = line[:-1], line[1:]
+            line = np.concatenate([line[:1], np.stack([a * 0.75 + b * 0.25, a * 0.25 + b * 0.75], 1).reshape(-1, 2), line[-1:]])
+        along = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(line, axis=0).T))])
+        for s in np.arange(every / 2, along[-1], every):
+            (x, z), (x1, z1) = ([np.interp(s + d, along, line[:, k]) for k in (0, 1)] for d in (-0.3, 0.3))
+            at = (x + x1) / 2, (z + z1) / 2
+            w.add(f"moon_{kind}_{number}", "moon", (at[0], height(*at), at[1]), [-90, math.degrees(math.atan2(x1 - x, z1 - z)), 0], decal={"material": f"materials/moon_{kind}.material.json", "size": [*size, 0.8]})
+            number += 1
+
+    trail("track", [(5, 17), (5.5, 32), (-4, 52), (-30, 74), (-40, 110)], (2.3, 4.6), 4.3)
+    trail("track", [(-48, -34), (-56, -14), (-58.5, 4), (-54, 20), (-60, 44)], (2.3, 4.6), 4.3)
+    trail("steps", [(-38.6, -9), (-41, -4), (-43, 2), (-45, 6)], (1.3, 2.6), 2.4)
+    trail("steps", [(-43, 2), (-49, 1), (-56, -3)], (1.3, 2.6), 2.4)
 
 
 TELESCOPE, TO_EARTH = (-35.75, 1.62), (0.9, 0.40)  # X and height where it turns, and how far west and up the Earth is

@@ -820,8 +820,9 @@ function show(t, dt)
     stars.mesh.visible, stars.transform.position = leaving > 0.25, vec3(x, y, z)
     stars.mesh.parameters = {bright = ease((leaving - 0.25) / 0.25) * (which and 2 * ease(since / 1.5) or c >= number["The moon base"] and 0.4 or 0.7), turned = frame == "moon" and 0 or 1}
     local near = frame == "lens" and 1 or frame == "moon" and (c >= number["The moon base"] and 1 or ease(u * SECONDS[c][2] / 1.5)) or 0
-    -- From the Earth, one looks at the base when the sun is on the side with the window
-    sun.transform.rotation = frame == "lens" and vec3(-22, -29, 0) or vec3(-24, 60, 0)
+    -- From the Earth, one looks at the base when the sun is on the side with the window. Who walks through the base sees the land
+    -- from its window with long shadows that point toward them. The sun moves while the ship has landed, and only looks at a wall
+    sun.transform.rotation = frame == "lens" and vec3(-22, -29, 0) or c >= number["The moon base"] and vec3(-15, -46, 0) or vec3(-24, 60, 0)
     sun.light.shadow_distance = frame == "lens" and 300 or 220
     -- While they dance, one of them has the camera in its hands
     world.find("alien_left_recorder").mesh.visible = which ~= "moon"

@@ -1,1 +1,1 @@
-{"base_color": [1.0, 1.0, 1.0], "roughness": 0.95, "base_color_texture": "textures/moon_map.jpg", "shader": "shaders/moon.glsl", "parameters": {"latitude": 12.0, "longitude": 62.0, "clean": 45}}
+{"base_color": [1.0, 1.0, 1.0], "roughness": 0.95, "base_color_texture": "textures/moon_map.jpg", "shader": "shaders/moon.glsl", "parameters": {"latitude": 12.0, "longitude": 62.0, "clean": 45, "photo": 1}, "normal_texture": "textures/moon_dust_normal.jpg", "metallic_roughness_texture": "textures/moon_dust_light.jpg", "tiling": 2903}

@@ -115,6 +115,46 @@ def write(path, name, p, n, uv, index):
     path.write_bytes(struct.pack("<III", 0x46546C67, 2, 28 + len(text) + len(body)) + struct.pack("<II", len(text), 0x4E4F534A) + text + struct.pack("<II", len(body), 0x004E4942) + body)
 
 
+def own_looks(path):
+    """The look that each material has in the mesh of Sculta."""
+    looks = {}
+    for one in read(path)[0]["materials"]:
+        plain = one.get("pbrMetallicRoughness", {})
+        looks[one["name"]] = {"base_color": [round(c, 4) for c in plain.get("baseColorFactor", [1, 1, 1, 1])[:3]], "metallic": round(plain.get("metallicFactor", 1), 3), "roughness": round(plain.get("roughnessFactor", 1), 3)}
+        if any(one.get("emissiveFactor", [0])):
+            strong = one.get("extensions", {}).get("KHR_materials_emissive_strength", {}).get("emissiveStrength", 1)
+            looks[one["name"]]["emissive"] = [round(c * strong, 3) for c in one["emissiveFactor"]]
+    return looks
+
+
+# What the materials in the meshes of the ship and the base are made of: the photo, how many meters it shows, the shader, and its numbers.
+# They keep the color that they have in Sculta
+MADE_OF = {
+    "soft": ("grain", 0.16, "worn", {"dust": 0.4, "wear": 0.6}), "rubber": ("grain", 0.10, "worn", {"dust": 0.5, "wear": 0.4}), "key": ("grain", 0.10, "worn", {"dust": 0.3, "wear": 0.5}),
+    "leather": ("leather", 0.34, "worn", {"dust": 0.2, "wear": 0.8}), "pad": ("leather", 0.42, "worn", {"dust": 0.2, "wear": 0.22}), "fabric": ("wool", 0.22, "worn", {"dust": 0.3, "wear": 0.3}),
+    "belt": ("linen", 0.05, None, {}), "rug": ("carpet", 0.60, None, {}), "wood": ("wood", 0.60, None, {}),
+    "frame": (None, 0, "painted", {"chips": 0.34, "dust": 0.3}), "locker": (None, 0, "painted", {"chips": 0.22, "dust": 0.3}), "painted": (None, 0, "painted", {"chips": 0.5, "dust": 0.6}), "yellow": (None, 0, "painted", {"chips": 0.5, "dust": 0.3}),
+    "hoop": (None, 0, "painted", {"chips": 0.26, "dust": 0.5, "gray": 1}), "orange": (None, 0, "painted", {"chips": 0.42, "dust": 0.4, "gray": 1}), "white": (None, 0, "painted", {"chips": 0.25, "dust": 0.8, "gray": 1}), "pipe": (None, 0, "painted", {"chips": 0.34, "dust": 0.6, "gray": 1}),
+    "steel": (None, 0, "painted", {"chips": 0.40, "dust": 0.5, "gray": 1}), "dark": (None, 0, "painted", {"chips": 0.30, "dust": 0.4, "gray": 1}), "case": (None, 0, "painted", {"chips": 0.3, "dust": 0.5, "gray": 1}),
+    "metal": (None, 0, "worn", {"dust": 0.2, "wear": 0.7}), "chrome": (None, 0, "worn", {"dust": 0.3, "wear": 0.7}), "burnt": (None, 0, "worn", {"dust": 0.3, "wear": 1.2})}
+
+
+def dress(w, mesh, parent, name=None, boards=(), **more):
+    """Adds a mesh of Sculta to the scene as one entity for each of its materials, with the surfaces of MADE_OF."""
+    path = HERE / "meshes" / f"{mesh}.glb"
+    looks = own_looks(path)
+    for kind in split(path, boards):
+        look = looks[kind]
+        photo, wide, shader, numbers = MADE_OF.get(kind, (None, 0, None, {}))
+        if photo:
+            # The photos are a bit darker than white
+            look |= {k: v for k, v in skin(photo, [min(1, round(c * 1.4, 4)) for c in look["base_color"]], wide).items()}
+        if shader:
+            look |= {"shader": f"shaders/{shader}.glsl", "parameters": numbers}
+        w.write(f"materials/{mesh}_{kind}.material.json", look)
+        w.add(f"{name or mesh}_{kind}", parent, mesh={"source": f"meshes/{mesh}__{kind}.glb", "material": f"materials/{mesh}_{kind}.material.json"} | more)
+
+
 def skin(name, color, wide, **more):
     """A material with one of the photos. wide: how many meters it shows."""
     return {"base_color": list(color), "roughness": 1.0, "tiling": round(1 / wide, 4), "base_color_texture": f"textures/skin_{name}_color.jpg", "normal_texture": f"textures/skin_{name}_normal.jpg",
@@ -174,10 +214,50 @@ def road_map():
     Image.fromarray((a * fold[:, None, None] * fold[None, :, None]).astype("u1")).save(HERE / "textures" / "car_map.jpg", quality=90)
 
 
+def marks():
+    """What is written on the ship, inside and outside. shaders/ship_hull.glsl and ship_lining.glsl put each part of it where it belongs."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    picture = Image.new("RGBA", (2048, 1024), (20, 20, 22, 0))
+    draw = ImageDraw.Draw(picture)
+    bold, plain = (lambda size, kind=kind: ImageFont.truetype(f"DejaVuSans{kind}.ttf", size) for kind in ("-Bold", ""))
+    black, red, yellow, white = (20, 20, 22, 255), (170, 34, 18, 255), (222, 150, 16, 255), (225, 224, 216, 255)
+    draw.text((1024, 200), "KILN 01", black, bold(390), "mm")
+    draw.rectangle((10, 410, 1014, 650), fill=red)
+    draw.polygon([(130, 440), (230, 620), (30, 620)], fill=white)
+    draw.text((130, 560), "!", red, bold(130), "mm")
+    draw.text((620, 490), "DANGER", white, bold(120), "mm")
+    draw.text((620, 592), "ENGINE INTAKE", white, bold(70), "mm")
+    draw.rectangle((1034, 410, 2038, 650), fill=yellow)
+    draw.polygon([(1060, 530), (1200, 430), (1200, 490), (1330, 490), (1330, 570), (1200, 570), (1200, 630)], fill=black)
+    draw.text((1680, 490), "RESCUE", black, bold(130), "mm")
+    draw.text((1680, 600), "PULL HANDLE, TURN LEFT", black, bold(44), "mm")
+    # A moon behind a flame
+    draw.ellipse((20, 670, 360, 1010), fill=(24, 38, 62, 255))
+    draw.ellipse((44, 694, 336, 986), outline=white, width=7)
+    draw.ellipse((90, 730, 250, 890), fill=white), draw.ellipse((130, 715, 290, 875), fill=(24, 38, 62, 255))
+    draw.polygon([(190, 770), (232, 860), (222, 935), (190, 955), (158, 935), (148, 860)], fill=(214, 92, 22, 255))
+    draw.text((780, 730), "NO STEP", red, bold(110), "mm")
+    draw.line((400, 800, 1160, 800), red, 10)
+    for i, line in enumerate(("PRESSURE WALL  P/N 4417-A", "MAX 101 KPA    INSPECT EVERY 30 DAYS", "DO NOT DRILL   SEE MANUAL 12-3")):
+        draw.text((400, 830 + 58 * i), line, black, plain(38))
+    random = np.random.default_rng(5)
+    draw.rectangle((1210, 680, 2030, 1010), fill=white, outline=black, width=6)
+    draw.text((1240, 700), "STOWAGE 3B", black, bold(74))
+    draw.text((1240, 800), "FILTERS / GLOVES / WATER", black, plain(38))
+    x = 1240
+    while x < 1990:
+        wide = int(random.integers(3, 12))
+        draw.rectangle((x, 870, x + wide, 980), fill=black)
+        x += wide + int(random.integers(4, 12))
+    picture.save(HERE / "textures" / "ship_marks.png", optimize=True)
+
+
 def main():
     from PIL import Image
 
     instruments()
+    marks()
     road_map()
 
     for name, (source, color) in SKINS.items():

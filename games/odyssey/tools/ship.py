@@ -1,13 +1,15 @@
 """The ship: a small one for three people, which takes off from behind the house and lands on the moon. Its meshes are in
 meshes/ship_*.sculta, and scripts/film.lua moves it. The nose points along -Z, and the door is on the left."""
 
+import surfaces
+
 SCREENS = ((0, "horizon"), (1, "map"), (2, "engines"))
 
 
 def make_ship(w):
     shader = lambda name, **more: {"shader": f"shaders/{name}.glsl"} | more
-    w.write("materials/ship_hull.material.json", {"base_color": [0.60, 0.60, 0.575], "roughness": 0.5} | shader("ship_hull"))
-    w.write("materials/ship_lining.material.json", {"base_color": [0.33, 0.33, 0.31], "roughness": 0.85} | shader("ship_lining"))
+    w.write("materials/ship_hull.material.json", {"base_color": [0.60, 0.60, 0.575], "roughness": 0.5, "base_color_texture": "textures/ship_marks.png"} | shader("ship_hull"))
+    w.write("materials/ship_lining.material.json", {"base_color": [0.33, 0.33, 0.31], "roughness": 0.85, "base_color_texture": "textures/ship_marks.png"} | shader("ship_lining"))
     w.write("materials/ship_light.material.json", {"base_color": [0.8, 0.8, 0.8], "shader": "shaders/ship_light.glsl"})
     w.write("materials/ship_keys.material.json", {"base_color": [0.4, 0.3, 0.2], "shader": "shaders/ship_light.glsl", "parameters": {"red": 1, "green": 0.45, "blue": 0.10}})
     w.write("materials/ship_glow.material.json", {"base_color": [0.1, 0.1, 0.1]} | shader("ship_glow"))
@@ -21,9 +23,10 @@ def make_ship(w):
     w.add("ship", None)
     part("hull", look="hull")
     part("lining", look="lining")
-    part("trim")
-    part("inside")
-    part("legs")
+    for name in ("trim", "inside"):
+        surfaces.dress(w, f"ship_{name}", "ship")
+    w.add("ship_legs", "ship")  # scripts/film.lua pulls them in
+    surfaces.dress(w, "ship_legs", "ship_legs")
     # There is no glass in the windows: nobody could see it, and it took as long to light as the whole hangar
     part("lights", look="light", casts_shadows=False)
     part("keys", look="keys", casts_shadows=False)
@@ -33,12 +36,13 @@ def make_ship(w):
     for kind, name in SCREENS:
         screen(name, kind, "ship", (0.72 * (kind - 1), 1.598, -2.781), [34.4, 0, 0], (0.585, 1, 0.325))
     for side, name, kind in ((-1, "body", 3), (1, "journey", 4)):
-        w.add(f"ship_arm_{name}", "ship", (side * 1.08, 1.93, -2.62), [60, side * -42, 0], mesh={"source": "meshes/ship_screen.glb"})
+        w.add(f"ship_arm_{name}", "ship", (side * 1.08, 1.93, -2.62), [60, side * -42, 0])
+        surfaces.dress(w, "ship_screen", f"ship_arm_{name}", f"ship_arm_{name}")
         screen(name, kind, f"ship_arm_{name}", (0, 0.004, 0), None, (0.45, 1, 0.262))
     w.add("ship_view", "ship", (0, 1.915, -2.90), [78, 0, 0], (0.56, 1, 0.30), mesh={"source": "plane", "material": "materials/ship_view.material.json", "casts_shadows": False})
 
     w.add("ship_ramp", "ship", (-2.02, 1.05, 0.70))
-    w.add("ship_ramp_plate", "ship_ramp", mesh={"source": "meshes/ship_ramp.glb"})
+    surfaces.dress(w, "ship_ramp", "ship_ramp")
     w.add("ship_lamp", "ship", (0, 3.05, 0.7), light={"type": "point", "color": [1, 0.94, 0.86], "intensity": 9, "range": 7, "radius": 0.25})
     # The light of the screens on the desk and on the hands of whoever sits there
     w.add("ship_desk_light", "ship", (0, 2.2, -2.45), light={"type": "point", "color": [0.45, 0.80, 1.0], "intensity": 0.25, "range": 2.5, "radius": 0.3, "shadows": False})

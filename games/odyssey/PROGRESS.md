@@ -248,3 +248,13 @@ The film spends 86 seconds in and at the car, and all of it was smooth shapes in
 * **Telescope:** leather with a grain and a seam, old brass with scratches and fingerprints, rings with a grip
 * **Torch:** weaker when it points at the ground before one's feet, where it was only white
 * **Time:** on an Iris Xe at 1920x1080, 5 % more at the cabin, and as before at the stream
+
+## 19. A ship that has flown, and a moon of dust, 2027-01-02
+
+![Eight pictures, before above and after below: the ship in the meadow, the landing, the passage, and the room with the window. Before, everything is smooth and in one color. After, the ship has seams, signs, and dirt, the walls have plates and pads, and sunlight falls across the room from a field of stones](progress/19_moon.jpg)
+
+* **Ship:** `shaders/ship_hull.glsl` draws plates with gaps and rivets, the name, a stripe that has lost paint, warnings, runs of dirt, and dark tiles below. All signs are on one sheet, `textures/ship_marks.png`. The hull is rounder, and has latches, covers, vents, grab rails, and a probe
+* **Inside the ship:** quilted pads, lockers, signs, and seats of leather with belts
+* **Base:** plates with hatches, pads between the frames, a floor with a grate, and steel, rubber, wood, and wool from photos. `shaders/painted.glsl` is for everything painted: chips at edges that hands and boots reach, and dust on top
+* **Moon:** dust, tracks of wheels, and footprints are scans, and so are its rocks. The sun is low, so each stone has a long shadow, and light falls into the room. The Earth in the window has the same day as in the telescope
+* **Time:** on an Iris Xe at 1920x1080, 3 to 5 % more at the ship, in the landing, and in the base. The graphics card needs 400 MB more

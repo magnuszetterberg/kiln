@@ -352,13 +352,16 @@ def make_space():
             if name == "moon_middle":
                 ground -= 250 * smooth(wide * 0.47, wide * 0.5, edge)
         low = float(ground.min())
-        look = {"shader": "shaders/moon.glsl", "parameters": place | ({"clean": 45} if name == "moon_land" else {})}
+        look = {"shader": "shaders/moon.glsl", "parameters": place | ({"clean": 45, "photo": 1} if name == "moon_land" else {})}
+        if name == "moon_land":
+            look |= {"normal_texture": "textures/moon_dust_normal.jpg", "metallic_roughness_texture": "textures/moon_dust_light.jpg", "tiling": round(wide / 3.1)}
+            the_base.make_ground(sys.modules[__name__], ground, wide)
         add(name, "moon", (0, low, 0), mesh=terrain(name, ground - low, wide, float(ground.max() - low), "textures/moon_map.jpg", look, **({} if name == "moon_land" else {"casts_shadows": False})))
     ball = lambda name, picture, **more: {"source": "meshes/globe.glb", "material": material(name, (1, 1, 1), 1, base_color_texture=f"textures/{picture}.jpg", **more), "casts_shadows": False}
     # scripts/film.lua turns it: seen from the Earth, it shows the side that everybody knows
     add("moon_ball", None, (0, MOON_AWAY, 0), [180, 0, 0], [MOON_RADIUS] * 3, mesh=ball("moon_ball", "moon_map", shader="shaders/moon.glsl", parameters={"globe": 1}))
     add("earth_ball", "moon", (-0.9 * MOON_AWAY, 0.40 * MOON_AWAY, 0), [0, 0, -114], [EARTH_RADIUS] * 3,
-        mesh=ball("earth_ball", "earth_globe", shader="shaders/earth.glsl", parameters={"globe": 1, "latitude": 46, "longitude": 4, "clouds_": 0.5}))
+        mesh=ball("earth_ball", "earth_globe", shader="shaders/earth.glsl", parameters={"globe": 1, "latitude": 46, "longitude": 4, "clouds_": 0.5}) | {"parameters": {"globe": 1, "latitude": 46, "longitude": 4, "clouds_": 0.5, "towns": 2.5}})  # with the same day as in the telescope
     # The same where the film is, for the last look through the telescope. A bit lower than the land
     add("earth_below", None, (0, -EARTH_RADIUS - 5000, 0), None, [EARTH_RADIUS] * 3, mesh={"visible": False, "source": "meshes/globe.glb", "material": "materials/earth_ball.material.json", "casts_shadows": False})
     material("eyepiece_moon", (1, 1, 1), 1, base_color_texture="textures/moon_map.jpg", shader="shaders/eyepiece.glsl")
