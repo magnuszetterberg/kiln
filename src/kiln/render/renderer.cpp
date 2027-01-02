@@ -500,6 +500,7 @@ struct Renderer::Impl {
                                               const std::vector<uint32_t>* pixel);
     void bind();
     FrameConstants frame_constants(const RenderScene& scene);
+    void choose_probes(const RenderScene& scene);
     void upload_scene(const RenderScene& scene, bool sky_changed);
     void make_shadow_maps(uint32_t count);
     void make_fragment_buffers(uint32_t count);
@@ -622,6 +623,9 @@ struct Renderer::Impl {
         std::shared_ptr<const ProbeField::Things> things;
     };
     std::optional<NearProbes> near_probes;
+    // Those of the scene that are in use.
+    std::vector<RenderScene::ProbeVolume> probe_volumes;
+    bool said_boxes_wait = false;
     GrowingBuffer instances{structured_buffer("instances", sizeof(GpuInstance)), {}};
     GrowingBuffer visible{structured_buffer("visible", sizeof(uint32_t)), {}};
     GrowingBuffer materials{structured_buffer("materials", sizeof(GpuMaterial)), {}};
@@ -1752,8 +1756,7 @@ FrameConstants Renderer::Impl::frame_constants(const RenderScene& scene) {
     frame.sky = {std::cos(rotation), std::sin(rotation), sky_maps.reflection_levels(), 0.0f};
     uint32_t first_probe = 0;
     static_assert(ProbeField::kMaxGrids <= 4);
-    const ProbeMaps maps =
-        share_probe_maps(options.probes ? scene.probes : decltype(scene.probes)());
+    const ProbeMaps maps = share_probe_maps(probe_volumes);
     for (size_t i = 0; i < probes->grids().size(); ++i) {
         frame.probe_maps[static_cast<int>(i)] = maps.of_volume[probes->volumes()[i]];
         const ProbeField::Grid& grid = probes->grids()[i];
@@ -1808,6 +1811,22 @@ void Renderer::Impl::run_deform(const std::vector<DeformJob>& jobs,
     for (const DeformJob& job : jobs)
         deform.run_groups(commands, bindings, (job.count + 63) / 64, job);
     commands->setEnableUavBarriersForBuffer(meshes.vertices(), true);
+}
+
+void Renderer::Impl::choose_probes(const RenderScene& scene) {
+    if (!options.probes) return;
+    // In a hurry, the result must not depend on what came before.
+    if (hurry) probe_volumes.clear();
+    const float picture_height = 2.0f * std::tan(glm::radians(scene.camera.fov) * 0.5f);
+    ProbeField::Choice choice = ProbeField::choose(scene.probes, glm::vec3(scene.camera_world[3]),
+                                                   picture_height, probe_volumes);
+    probe_volumes = std::move(choice.volumes);
+    if (choice.left_out > 0 && !std::exchange(said_boxes_wait, true)) {
+        std::fprintf(stderr,
+                     "note: the scene has %zu boxes of light_probes, and only the %zu nearest to "
+                     "the camera are used at a time\n",
+                     probe_volumes.size() + choice.left_out, probe_volumes.size());
+    }
 }
 
 void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
@@ -2070,7 +2089,6 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
         if (instance.casts_shadows) add_caster(extent.bounds);
     }
 
-    const auto probe_volumes = options.probes ? scene.probes : decltype(scene.probes)();
     for (size_t i = 0; i < scene.copies.size(); ++i) {
         const RenderScene::CopiedMesh& entry = scene.copies[i];
         Bounds bounds;
@@ -2755,7 +2773,7 @@ void Renderer::Impl::upload_scene(const RenderScene& scene, bool sky_changed) {
     shadows.lights.resize(scene.lights.size());
     if (casters.low.x <= casters.high.x) {
         shadows = plan_shadows(scene, aspect, casters, options.shadow_resolution,
-                               pixels_at_one_meter, options.probes);
+                               pixels_at_one_meter, probe_volumes);
     }
     shadow_atlas->place(shadows);
     if (shadow_atlas->layers() > shadow_framebuffers.size()) {
@@ -3816,6 +3834,7 @@ void Renderer::draw(const RenderScene& scene) {
     const bool sky_changed =
         scene.air ? r.sky_maps.show_painted(r.commands) : r.sky_maps.update(r.commands, scene.sky);
     r.new_sky = r.new_sky || (scene.air && sky_changed);
+    r.choose_probes(scene);
     r.upload_scene(scene, sky_changed);
     const FrameConstants frame = r.frame_constants(scene);
     r.commands->writeBuffer(r.frame_buffer, &frame, sizeof(frame));

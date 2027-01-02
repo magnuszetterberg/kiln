@@ -82,6 +82,7 @@ struct RenderScene {
         glm::vec3 center{0.0f};
         glm::vec3 size{1.0f};
         float spacing = 1.0f;
+        uint64_t id = 0;  // of its entity, which tells boxes of the same size apart
         bool operator==(const ProbeVolume&) const = default;
     };
 

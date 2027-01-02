@@ -569,7 +569,7 @@ Without help, the `environment` lights every surface, also inside closed rooms. 
 * Light needs seconds to settle. Look for leaks in a film of the real way through the rooms, not in the first frames
 * Walls keep light out best if they are at least 0.1 meters thick and made of closed meshes, not single planes
 * There are at most 4096 probes. A larger box gets a larger spacing
-* A scene can have 4 boxes. Where they overlap, the one with the smallest `spacing` counts, and they blend at their edges. Put a small, fine box where light changes over short distances, such as between shelves, and a large one around everything. A fine box alone in a larger room shows hard edges where none of its probes has a clear view
+* A scene can have any number of boxes, and the 4 that the camera is in or closest to are used at a time. The others light nothing, so rooms that one can see at the same time should not need more than 4. Boxes that are far too small to see, such as those on another planet, take no time. Where boxes overlap, the one with the smallest `spacing` counts, and they blend at their edges. Put a small, fine box where light changes over short distances, such as between shelves, and a large one around everything. A fine box alone in a larger room shows hard edges where none of its probes has a clear view
 * The rotation and scale of a box have no effect
 * Probes that would be inside something move out of it, by up to half the `spacing`
 * Bounced light follows moving objects and lights with a delay of up to a second near the camera, and a few seconds far away. It fades out over the last cell outside the box

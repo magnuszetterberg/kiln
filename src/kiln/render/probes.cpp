@@ -69,6 +69,15 @@ constexpr uint64_t kReadDelay = 3;
 constexpr float kCalm = 0.002f;
 // If more than this many things move past a grid at once, it is faster not to look at each.
 constexpr size_t kManyChanges = 512;
+// Boxes that are smaller than this share of the picture get no probes, such as a base on the moon
+// while the camera is on Earth. That is about a thousandth of a pixel: nobody can see what is in
+// them for a long time, so their light is there on arrival. A telescope makes them large enough.
+constexpr float kSmallestBox = 1e-6f;
+// A box takes the place of another one if its distance is less than this share of the other's.
+// Otherwise, a camera that stands still between them could change them all the time.
+constexpr float kClearlyCloser = 0.8f;
+// A probe that is gone.
+constexpr uint32_t kGone = std::numeric_limits<uint32_t>::max();
 
 struct CaptureConstants {
     glm::vec2 target_size;
@@ -95,6 +104,42 @@ ProbeField::Grid ProbeField::make_grid(const RenderScene::ProbeVolume& volume) {
         grid.origin = volume.center - steps * grid.spacing * 0.5f;
         return grid;
     }
+}
+
+ProbeField::Choice ProbeField::choose(const std::vector<RenderScene::ProbeVolume>& volumes,
+                                      glm::vec3 eye, float picture_height,
+                                      const std::vector<RenderScene::ProbeVolume>& used) {
+    struct Candidate {
+        float distance;
+        float size;
+        size_t volume;
+    };
+    std::vector<Candidate> found;
+    for (size_t i = 0; i < volumes.size(); ++i) {
+        const RenderScene::ProbeVolume& volume = volumes[i];
+        const glm::vec3 half_size = volume.size * 0.5f;
+        const float size = std::max({volume.size.x, volume.size.y, volume.size.z, volume.spacing});
+        float distance = glm::distance(
+            eye, glm::clamp(eye, volume.center - half_size, volume.center + half_size));
+        const bool is_used = std::any_of(used.begin(), used.end(), [&](const auto& other) {
+            return other.id == volume.id && (volume.id != 0 || other.center == volume.center);
+        });
+        if (is_used) distance *= kClearlyCloser;
+        if (size < kSmallestBox * picture_height * distance) continue;
+        found.push_back({distance, size, i});
+    }
+    const size_t count = std::min(found.size(), kMaxGrids);
+    // Without a large box around others, the sky would shine into all that is between them.
+    std::stable_sort(found.begin(), found.end(), [](const Candidate& a, const Candidate& b) {
+        return a.distance != b.distance ? a.distance < b.distance : a.size > b.size;
+    });
+    Choice choice;
+    choice.left_out = found.size() - count;
+    found.resize(count);
+    std::sort(found.begin(), found.end(),
+              [](const Candidate& a, const Candidate& b) { return a.volume < b.volume; });
+    for (const Candidate& one : found) choice.volumes.push_back(volumes[one.volume]);
+    return choice;
 }
 
 ProbeField::ProbeField(nvrhi::IDevice* device, nvrhi::IBindingLayout* material_images)
@@ -238,53 +283,142 @@ void ProbeField::make_textures(nvrhi::ICommandList* commands) {
     list.canHaveUAVs = false;
     list.initialState = nvrhi::ResourceStates::ShaderResource;
     list_ = create_buffer(device_, list);
-    states_.assign(total_, {});
-    stale_count_ = 0;
-    missing_count_ = total_;
-    places_changed_ = true;
-    again_.clear();
-    moves_.clear();
     // New light is mixed with the old one, which must not be garbage.
     commands->clearTextureFloat(irradiance_, nvrhi::AllSubresources, nvrhi::Color(0.0f));
     commands->clearTextureFloat(reflection_, nvrhi::AllSubresources, nvrhi::Color(0.0f));
+}
+
+void ProbeField::replace_grids(nvrhi::ICommandList* commands, std::vector<Grid> grids,
+                               const std::vector<std::optional<size_t>>& before) {
+    struct Kept {
+        nvrhi::TextureHandle from;
+        nvrhi::TextureHandle ProbeField::*to;
+        uint32_t tile_width;
+        uint32_t tile_height;
+    };
+    constexpr uint32_t kWidth = kFaceSize * 6;
+    const Kept kept[] = {{seen_color_, &ProbeField::seen_color_, kWidth, kFaceSize},
+                         {seen_normal_, &ProbeField::seen_normal_, kWidth, kFaceSize},
+                         {seen_emissive_, &ProbeField::seen_emissive_, kWidth, kFaceSize},
+                         {seen_distance_, &ProbeField::seen_distance_, kWidth, kFaceSize},
+                         {irradiance_, &ProbeField::irradiance_, kIrradianceTile, kIrradianceTile},
+                         {distance_, &ProbeField::distance_, kDetailTile, kDetailTile},
+                         {reflection_, &ProbeField::reflection_, kDetailTile, kDetailTile}};
+    std::vector<uint32_t> old_first;
+    uint32_t old_total = 0;
+    for (const Grid& grid : grids_) {
+        old_first.push_back(old_total);
+        old_total += grid.total();
+    }
+    grids_ = std::move(grids);
+    total_ = 0;
+    for (const Grid& grid : grids_) total_ += grid.total();
+    make_textures(commands);
+    // They were just cleared, and copies must come after that.
+    for (nvrhi::ITexture* const texture : {irradiance_.Get(), reflection_.Get()}) {
+        commands->setTextureState(texture, nvrhi::AllSubresources,
+                                  nvrhi::ResourceStates::ShaderResource);
+    }
+    commands->commitBarriers();
+
+    const std::vector<State> old_states = std::exchange(states_, std::vector<State>(total_));
+    std::vector<uint32_t> new_number(old_total, kGone);
+    uint32_t first = 0;
+    for (size_t i = 0; i < grids_.size(); first += grids_[i].total(), ++i) {
+        if (!before[i]) continue;
+        const uint32_t old = old_first[*before[i]];
+        const uint32_t total = grids_[i].total();
+        for (uint32_t n = 0; n < total; ++n) {
+            new_number[old + n] = first + n;
+            states_[first + n] = old_states[old + n];
+        }
+        // As many at once as are next to each other in both.
+        for (uint32_t n = 0; n < total;) {
+            const glm::uvec2 from((old + n) % kProbesPerRow, (old + n) / kProbesPerRow);
+            const glm::uvec2 to((first + n) % kProbesPerRow, (first + n) / kProbesPerRow);
+            const uint32_t count = std::min(total - n, kProbesPerRow - std::max(from.x, to.x));
+            for (const Kept& one : kept) {
+                const auto slice = [&](glm::uvec2 tile) {
+                    return nvrhi::TextureSlice()
+                        .setOrigin(tile.x * one.tile_width, tile.y * one.tile_height)
+                        .setSize(count * one.tile_width, one.tile_height);
+                };
+                commands->copyTexture(this->*one.to, slice(to), one.from, slice(from));
+            }
+            n += count;
+        }
+    }
+    for (uint32_t& probe : again_) probe = new_number[probe];
+    std::erase(again_, kGone);
+    for (Move& move : moves_) {
+        for (uint32_t& probe : move.probes) {
+            if (probe != kGone) probe = new_number[probe];
+        }
+    }
+    stale_count_ = 0;
+    missing_count_ = 0;
+    for (const State& state : states_) {
+        if (state.stale) ++stale_count_;
+        if (state.captured == 0) ++missing_count_;
+    }
+    places_changed_ = true;
+    next_update_ = 0;
 }
 
 bool ProbeField::update(nvrhi::ICommandList* commands,
                         const std::vector<RenderScene::ProbeVolume>& volumes, Things things,
                         std::shared_ptr<const Things> copies, std::string light, bool hurry) {
     std::vector<std::pair<Grid, size_t>> sorted;
-    for (size_t i = 0; i < std::min(volumes.size(), kMaxGrids); ++i) {
-        sorted.emplace_back(make_grid(volumes[i]), i);
-    }
+    for (size_t i = 0; i < volumes.size(); ++i) sorted.emplace_back(make_grid(volumes[i]), i);
     std::stable_sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b) {
         return a.first.spacing < b.first.spacing;
     });
     std::vector<Grid> wanted;
+    std::vector<uint64_t> ids;
     volumes_.clear();
     for (const auto& [grid, volume] : sorted) {
         wanted.push_back(grid);
+        ids.push_back(volumes[volume].id);
         volumes_.push_back(volume);
     }
-    const bool replaced =
-        !irradiance_ || !std::equal(wanted.begin(), wanted.end(), grids_.begin(), grids_.end(),
-                                    [](const Grid& a, const Grid& b) {
-                                        return a.spacing == b.spacing && a.counts == b.counts;
-                                    });
+    // Which of the grids until now each of them is. One in the same place is the same, even if its
+    // entity is another one, as after a scene was loaded again. Others can have moved.
+    std::vector<std::optional<size_t>> before(wanted.size());
+    std::vector<bool> taken(grids_.size(), false);
+    for (const bool can_move : {false, true}) {
+        for (size_t i = 0; i < wanted.size(); ++i) {
+            for (size_t k = 0; k < grids_.size() && !before[i]; ++k) {
+                if (taken[k] || wanted[i].spacing != grids_[k].spacing ||
+                    wanted[i].counts != grids_[k].counts) {
+                    continue;
+                }
+                if (can_move ? ids[i] != ids_[k] : wanted[i].origin != grids_[k].origin) continue;
+                before[i] = k;
+                taken[k] = true;
+            }
+        }
+    }
+    bool replaced = !irradiance_ || wanted.size() != grids_.size();
+    for (size_t i = 0; i < wanted.size(); ++i) replaced = replaced || before[i] != i;
+    // Something in a hurry must not depend on what came before.
+    if (replaced && hurry) std::fill(before.begin(), before.end(), std::nullopt);
     // A grid can move with all that is around it: a room in a ship, or everything, when a game
     // puts its origin somewhere else. Then the probes keep what they know.
-    std::vector<glm::vec3> moves(wanted.size(), glm::vec3(0.0f));
+    Moves moves(wanted.size());
     bool moved = false;
-    if (!replaced) {
-        for (size_t i = 0; i < wanted.size(); ++i) moves[i] = wanted[i].origin - grids_[i].origin;
-        moved = wanted != grids_;
-        grids_ = std::move(wanted);
+    bool any_stay = false;
+    for (size_t i = 0; i < wanted.size(); ++i) {
+        if (!before[i]) continue;
+        any_stay = true;
+        moves[i] = wanted[i].origin - grids_[*before[i]].origin;
+        moved = moved || *moves[i] != glm::vec3(0.0f);
+    }
+    if (replaced) {
+        replace_grids(commands, std::move(wanted), before);
     } else {
         grids_ = std::move(wanted);
-        total_ = 0;
-        for (const Grid& grid : grids_) total_ += grid.total();
-        make_textures(commands);
-        next_update_ = 0;
     }
+    ids_ = std::move(ids);
     ++frame_;
     if (total_ == 0) {
         updates_left_ = 0;
@@ -295,16 +429,21 @@ bool ProbeField::update(nvrhi::ICommandList* commands,
     // Something that is not in a hurry must not change what others get.
     const bool other_copies = copies != copies_ && *copies != *copies_;
     const bool changed = moved || other_copies || things != things_;
-    if (replaced || (hurry && (missed_changes_ || changed))) {
+    if ((replaced && !any_stay) || (hurry && (missed_changes_ || changed))) {
         mark_all_stale();
     } else if (changed) {
         missed_changes_ = true;
         find_changes(things_, things, moves);
         if (moved || other_copies) find_changes(*copies_, *copies, moves);
     }
+    if (replaced) {
+        for (uint32_t probe = 0; probe < total_; ++probe) {
+            if (states_[probe].captured == 0) mark_stale(probe);
+        }
+    }
     things_ = std::move(things);
     copies_ = std::move(copies);
-    if (stale_count_ > 0 || light != light_) {
+    if (replaced || stale_count_ > 0 || light != light_) {
         updates_left_ = total_ * (hurry ? kBounces : kSlowBounces);
         updates_began_ = frame_;
         calm_ = 0;
@@ -342,13 +481,13 @@ ProbeField::Things ProbeField::near(const Things& all, const Bounds& around, glm
     return found;
 }
 
-void ProbeField::find_changes(const Things& old, const Things& things,
-                              const std::vector<glm::vec3>& moves) {
+void ProbeField::find_changes(const Things& old, const Things& things, const Moves& moves) {
     constexpr float kEverything = std::numeric_limits<float>::infinity();
     // Things keep their order, unless some were added or removed.
     const bool same_things = things.size() == old.size();
-    const bool any_moved = std::any_of(moves.begin(), moves.end(),
-                                       [](glm::vec3 move) { return move != glm::vec3(0.0f); });
+    const bool any_moved = std::any_of(moves.begin(), moves.end(), [](const auto& move) {
+        return move && *move != glm::vec3(0.0f);
+    });
     std::vector<Thing> different;
     if (!same_things && !any_moved) {
         const auto less = [](const Thing& a, const Thing& b) {
@@ -370,7 +509,8 @@ void ProbeField::find_changes(const Things& old, const Things& things,
     uint32_t first = 0;
     for (size_t i = 0; i < grids_.size(); first += grids_[i].total(), ++i) {
         const Grid& grid = grids_[i];
-        const glm::vec3 move = moves[i];
+        if (!moves[i]) continue;
+        const glm::vec3 move = *moves[i];
         const bool moved = move != glm::vec3(0.0f);
         const Bounds around = reach_of(grid);
         changes.clear();
@@ -508,6 +648,7 @@ void ProbeField::read_moves() {
         if (mapped == nullptr) continue;
         const glm::vec4* const places = static_cast<const glm::vec4*>(mapped);
         for (size_t i = 0; i < move.probes.size(); ++i) {
+            if (move.probes[i] == kGone) continue;
             State& state = states_[move.probes[i]];
             // It may have moved since these pictures.
             if (state.waiting) continue;
@@ -553,21 +694,26 @@ float ProbeField::head_start(uint32_t probe, glm::vec3 eye) const {
 }
 
 void ProbeField::lend_light(std::vector<glm::vec4>& places) const {
-    // Probes in something solid are black, but that is only known a few frames after their
-    // pictures.
-    const bool some_are_checked =
-        std::any_of(states_.begin(), states_.end(),
-                    [](const State& state) { return state.checked && state.place.w != 0.0f; });
     // Spreads from the probes with light, one cell at a time.
     std::vector<uint32_t> source(total_, total_);
     std::vector<uint32_t> reached;
     reached.reserve(total_);
-    for (uint32_t probe = 0; probe < total_; ++probe) {
-        const State& state = states_[probe];
-        if (state.lit == 0 || places[probe].w == 0.0f) continue;
-        if (some_are_checked && !state.checked) continue;
-        source[probe] = probe;
-        reached.push_back(probe);
+    uint32_t start = 0;
+    for (const Grid& grid : grids_) {
+        const uint32_t end = start + grid.total();
+        // Probes in something solid are black, but that is only known a few frames after their
+        // pictures. A new grid does not wait for that, because others can be in brighter rooms.
+        const bool some_are_checked =
+            std::any_of(states_.begin() + start, states_.begin() + end,
+                        [](const State& state) { return state.checked && state.place.w != 0.0f; });
+        for (uint32_t probe = start; probe < end; ++probe) {
+            const State& state = states_[probe];
+            if (state.lit == 0 || places[probe].w == 0.0f) continue;
+            if (some_are_checked && !state.checked) continue;
+            source[probe] = probe;
+            reached.push_back(probe);
+        }
+        start = end;
     }
     if (reached.empty()) return;
     const uint32_t any = reached.front();

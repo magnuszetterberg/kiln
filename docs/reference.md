@@ -308,7 +308,7 @@ The sky of a day and a night: air that colors sunsets, clouds with volume whose 
 
 ### `light_probes`
 
-A box in which light bounces between surfaces, and the sky only lights what it can reach. Centered on the entity. Boxes with a smaller spacing count first where several overlap. At most 4 in a scene are used
+A box in which light bounces between surfaces, and the sky only lights what it can reach. Centered on the entity. Boxes with a smaller spacing count first where several overlap. The 4 that the camera is in or closest to are used
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|

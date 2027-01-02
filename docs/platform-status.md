@@ -72,6 +72,7 @@ macOS is a secondary target. Results from macOS 26.6 on an Apple M1, with Apple 
 | Sky images (.hdr) with reflections and a separate sun | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
 | Transparency: cutout, fade, and glass | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
 | Several boxes of light probes, moved out of walls | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | unverified |
+| The boxes of light probes around the camera, of more than 4 | passes (GCC 13, Clang 18; RTX 4070 Laptop, llvmpipe) | unverified |
 | Bounced light from light probes | passes (GCC 13, Clang 18; GTX 1080, UHD 770, llvmpipe) | passes (MSVC 14.44; Arc 140V) |
 | Light probes that keep their light when their surroundings move along, and that rest | passes (GCC 13, Clang 18; RTX 4070 Laptop, llvmpipe) | unverified |
 | Light from the nearest probes until all are ready | passes (GCC 13, Clang 18; GTX 1080, llvmpipe) | unverified |
