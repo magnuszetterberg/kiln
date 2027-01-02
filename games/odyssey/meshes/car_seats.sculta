@@ -1,8 +1,14 @@
 # Two seats and a bench, with fabric that has been sat on for decades
 # A car for one film: an old station wagon that nobody has built. It drives toward +Y and stands on Z 0
 units("m")
-def seat(x) = [box(0.50, 0.52, 0.15, at=(x, -0.13, 0.52)) | bevel("sharp", 0.045, segs=4), box(0.44, 0.11, 0.55) | bevel("sharp", 0.045, segs=4) | rot(16, 0, 0) | move(x, -0.45, 0.84), box(0.27, 0.07, 0.17) | bevel("sharp", 0.03, segs=4) | rot(12, 0, 0) | move(x, -0.55, 1.21)]
-left = seat(-0.40) | mat("fabric", color=(0.13, 0.095, 0.07), roughness=0.95) | smooth(50)
-right = seat(0.40) | mat("fabric", color=(0.13, 0.095, 0.07), roughness=0.95) | smooth(50)
-bench = [box(1.24, 0.42, 0.15, at=(0, -0.78, 0.52)) | bevel("sharp", 0.045, segs=4), box(0.92, 0.12, 0.50) | bevel("sharp", 0.045, segs=4) | rot(14, 0, 0) | move(0, -1.02, 0.84)] | mat("fabric", color=(0.13, 0.095, 0.07), roughness=0.95) | smooth(50)
-stems = [cyl(0.006, 0.16, segs=10) | rot(12, 0, 0) | move(x + d, -0.525, 1.10) for x in [-0.40, 0.40] for d in [-0.06, 0.06]] | mat("chrome", color=(0.6, 0.6, 0.6), metallic=1, roughness=0.25)
+def roll(x, n, wide, y, z, lean, i) = box(wide, 0.44 / n + 0.008, 0.10) | bevel("sharp", 0.022, segs=4) | move(0, -0.22 + 0.44 / n * (i + 0.5), 0.004 * sin(3.14 * (i + 0.5) / n)) | rot(lean, 0, 0) | move(x, y, z)
+def side(x, y, z, lean, s) = box(0.085, 0.50, 0.125) | bevel("sharp", 0.034, segs=5) | rot(0, -10 * s, 0) | rot(lean, 0, 0) | move(x + 0.212 * s, y, z)
+cushions = [roll(x, 5, 0.345, -0.13, 0.545, 4, i) for x in [-0.40, 0.40] for i in range(5)] | mat("fabric") | smooth(50)
+backs = [roll(x, 6, 0.315, -0.445, 0.845, 106, i) for x in [-0.40, 0.40] for i in range(6)] | mat("fabric") | smooth(50)
+bolsters = [side(x, -0.13, 0.552, 4, s) for x in [-0.40, 0.40] for s in [-1, 1]] + [box(0.075, 0.49, 0.125) | bevel("sharp", 0.034, segs=5) | rot(106, 0, 0) | move(x + 0.190 * s, -0.440, 0.845) for x in [-0.40, 0.40] for s in [-1, 1]] | mat("leather") | smooth(50)
+front = [box(0.46, 0.06, 0.13) | bevel("sharp", 0.028, segs=5) | move(x, 0.105, 0.540) for x in [-0.40, 0.40]] | mat("leather") | smooth(50)
+shells = [box(0.48, 0.50, 0.09) | bevel("sharp", 0.030, segs=3) | move(x, -0.13, 0.470) for x in [-0.40, 0.40]] + [box(0.43, 0.06, 0.53) | bevel("sharp", 0.026, segs=4) | rot(16, 0, 0) | move(x, -0.492, 0.832) for x in [-0.40, 0.40]] | mat("leather") | smooth(50)
+heads = [box(0.27, 0.085, 0.17) | bevel("sharp", 0.034, segs=6) | rot(12, 0, 0) | move(x, -0.55, 1.21) for x in [-0.40, 0.40]] | mat("leather") | smooth(50)
+piping = [tube([((x + 0.168 * s), 0.07, 0.606), ((x + 0.170 * s), -0.10, 0.603), ((x + 0.168 * s), -0.33, 0.588)], r=0.0035) for x in [-0.40, 0.40] for s in [-1, 1]] | mat("thread") | smooth(60)
+bench = [box(0.245, 0.42, 0.15) | bevel("sharp", 0.040, segs=5) | move(-0.49 + 0.245 * i, -0.78, 0.52) for i in range(5)] + [box(0.235, 0.12, 0.50) | bevel("sharp", 0.040, segs=5) | rot(14, 0, 0) | move(-0.47 + 0.235 * i, -1.02, 0.84) for i in range(5)] | mat("fabric") | smooth(50)
+stems = [cyl(0.006, 0.16, segs=16) | rot(12, 0, 0) | move(x + d, -0.525, 1.10) for x in [-0.40, 0.40] for d in [-0.06, 0.06]] | mat("chrome") | smooth(50)

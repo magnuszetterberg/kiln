@@ -15,6 +15,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE.parent / "forest" / "tools"))
 import kit  # noqa: E402
+import surfaces  # noqa: E402
 
 SHARES = {"spruce_a": 0.34, "spruce_b": 0.28, "spruce_c": 0.14, "birch_a": 0.14, "birch_b": 0.10}
 NEAR, MID, FAR, DISSOLVE = 12, 32, 85, 0.3  # meters where the levels change, and the share of them over which they do
@@ -212,36 +213,61 @@ def make_trees(w, places, woods):
 
 
 # --- The car ------------------------------------------------------------------------------------------------------------
+# What the inside of the car is made of
+def cabin():
+    plain = lambda color, gloss, dust=0.5, **more: {"base_color": list(color), "roughness": 0.5, "shader": "shaders/worn.glsl", "parameters": {"gloss": gloss, "dust": dust, "wear": 0.6}} | more
+    photo_ = lambda name, color, wide, dust=0.5, **more: surfaces.skin(name, color, wide, shader="shaders/worn.glsl", parameters={"dust": dust, "wear": 0.5}) | more
+    return {
+        "plastic": photo_("grain", (0.040, 0.037, 0.034), 0.17, 0.9), "gloss": plain((0.014, 0.0135, 0.013), 0.75), "shadow": plain((0.004, 0.004, 0.004), 0.05, 0.0), "print": plain((0.55, 0.55, 0.52), 0.2, 0.0),
+        "leather": photo_("leather", (0.034, 0.028, 0.024), 0.30, 0.3), "fabric": photo_("wool", (0.200, 0.150, 0.110), 0.20, 0.2), "carpet": photo_("carpet", (0.075, 0.068, 0.062), 0.50, 0.2),
+        "lining": photo_("linen", (0.42, 0.38, 0.32), 0.16, 0.0), "trim": photo_("grain", (0.075, 0.069, 0.062), 0.17, 0.2), "thread": plain((0.30, 0.25, 0.18), 0.1, 0.0), "belt": photo_("linen", (0.035, 0.033, 0.032), 0.035, 0.0),
+        "chrome": plain((0.62, 0.61, 0.59), 0.97, 0.3, metallic=1), "rubber": plain((0.017, 0.017, 0.017), 0.1, 0.6), "paper": plain((0.62, 0.59, 0.52), 0.05, 0.0), "map": plain((0.62, 0.62, 0.62), 0.25, 0.3, base_color_texture="textures/car_map.jpg", tiling=3.1), "pine": plain((0.020, 0.110, 0.045), 0.1, 0.0),
+        "wood": {"base_color": [0.42, 0.27, 0.17], "roughness": 0.55, "tiling": 2.4, "base_color_texture": "textures/wood_table_worn_color.jpg", "normal_texture": "textures/wood_table_worn_normal.jpg", "finish": "clear_coat"},
+        "tail": {"base_color": [0.42, 0.012, 0.008], "roughness": 0.12, "shader": "shaders/car_lens.glsl"}, "amber": {"base_color": [0.60, 0.20, 0.015], "roughness": 0.12, "shader": "shaders/car_lens.glsl"}, "clear": {"base_color": [0.75, 0.75, 0.72], "roughness": 0.12, "shader": "shaders/car_lens.glsl"},
+        "plate": plain((0.62, 0.62, 0.58), 0.6, 0.5), "ink": plain((0.01, 0.01, 0.01), 0.4, 0.0), "tire": plain((0.030, 0.028, 0.026), 0.02, 0.8), "rim": plain((0.42, 0.42, 0.41), 0.55, 0.3, metallic=0.9), "steel": plain((0.30, 0.25, 0.22), 0.5, 0.0, metallic=0.9),
+        "lens": {"base_color": [0.75, 0.72, 0.66], "roughness": 0.25}, "screen": {"base_color": [0.01, 0.02, 0.015], "roughness": 0.15, "emissive": [0.03, 0.12, 0.07]}}
+
+
+def worn(w, name, parent, which=""):
+    for kind in surfaces.split(HERE / "meshes" / f"{name}.glb"):
+        w.add(f"{name}_{kind}{which}", parent, mesh={"source": f"meshes/{name}__{kind}.glb", "material": f"materials/cabin_{kind}.material.json"})
+
+
 def make_car(w):
-    w.write("materials/car_paint.material.json", {"base_color": [0.30, 0.018, 0.012], "metallic": 0.35, "roughness": 0.5, "finish": "clear_coat"})
+    for kind, look in cabin().items():
+        w.write(f"materials/cabin_{kind}.material.json", look)
+    w.write("materials/car_paint.material.json", {"base_color": [0.26, 0.016, 0.012], "metallic": 0.35, "roughness": 0.5, "finish": "clear_coat", "shader": "shaders/car_paint.glsl"})
     w.write("materials/car_glass.material.json", {"base_color": [0.01, 0.03, 0.025], "roughness": 0.03, "transparency": "fade", "opacity": 0.05})
     w.write("materials/car_lamps.material.json", {"base_color": [0.8, 0.8, 0.8], "roughness": 0.1, "shader": "shaders/lamp.glsl"})
-    w.write("materials/car_gauges.material.json", {"base_color": [1, 1, 1], "shader": "shaders/gauges.glsl"})
+    w.write("materials/car_gauges.material.json", {"base_color": [1, 1, 1], "base_color_texture": "textures/car_instruments.png", "shader": "shaders/gauges.glsl", "finish": "clear_coat"})
     part = lambda name, parent, at=(0, 0, 0), turn=None, **mesh: w.add(name, parent, at, turn, mesh={"source": f"meshes/{name}.glb"} | mesh)
     paint = {"material": "materials/car_paint.material.json"}
     w.add("car", None)
     # It leans and nods on its springs, and the wheels do not
     w.add("car_body", "car")
     part("car_shell", "car_body", **paint)
-    for name in ("car_trim", "car_inside", "car_seats"):
-        part(name, "car_body")
+    worn(w, "car_trim", "car_body")
+    worn(w, "car_inside", "car_body")
+    worn(w, "car_seats", "car_body")
     part("car_glass", "car_body", material="materials/car_glass.material.json", casts_shadows=False)
     part("car_lamps", "car_body", material="materials/car_lamps.material.json")
     w.add("car_gauges", "car_body", (-0.40, 0.945, -0.428), [70, 0, 0], (0.40, 1, 0.108), mesh={"source": "plane", "material": "materials/car_gauges.material.json"})
     w.add("car_column", "car_body", (-0.40, 0.915, -0.30), [64, 0, 0])
-    part("car_steering", "car_column")
+    w.add("car_steering", "car_column")
+    worn(w, "car_steering", "car_steering")
     w.add("car_dome", "car_body", (0, 1.34, 0.35), light={"type": "point", "color": [1, 0.80, 0.55], "intensity": 0, "range": 3.5, "radius": 0.04})
     w.add("car_door", "car_body", (-0.90, 0, -0.55))
-    part("car_door_shell", "car_door", **paint)
-    part("car_door_trim", "car_door")
-    w.write("materials/car_mirror.material.json", {"base_color": [0.8, 0.8, 0.8], "shader": "shaders/mirror.glsl"})
+    part("car_door_shell", "car_door", **paint, parameters={"door": 1})
+    worn(w, "car_door_trim", "car_door")
+    w.write("materials/car_mirror.material.json", {"base_color": [0.8, 0.8, 0.8], "shader": "shaders/mirror.glsl", "transparency": "cutout"})
     mirror = {"source": "cube", "material": "materials/car_mirror.material.json"}
-    w.add("car_mirror_side", "car_door", (-0.07, 1.02, 0.067), [0, 4, 0], (0.135, 0.088, 0.004), mesh=mirror)
-    w.add("car_mirror_inside", "car_body", (0.02, 1.315, -0.139), [-3, 0, 0], (0.222, 0.048, 0.004), mesh=mirror)
+    w.add("car_mirror_side", "car_door", (-0.07, 1.02, 0.0725), [0, 0, 0], (0.128, 0.076, 0.004), mesh=mirror)
+    w.add("car_mirror_inside", "car_body", (0.02, 1.315, -0.139), [0, 0, 0], (0.224, 0.050, 0.004), mesh=mirror)
     for side, name in ((-1, "left"), (1, "right")):
         w.add(f"car_lamp_{name}", "car_body", (side * 0.69, 0.61, -2.14), [-3, side * -2, 0], light={"type": "spot", "color": [1, 0.90, 0.74], "intensity": 380, "range": 110, "inner_angle": 12, "outer_angle": 36, "radius": 0.05})
         for z, end in ((-1.275, "front"), (1.275, "rear")):
             w.add(f"car_hub_{name}_{end}", "car", (side * 0.79, 0.335, z))
-            w.add(f"car_wheel_{name}_{end}", f"car_hub_{name}_{end}", mesh={"source": "meshes/car_wheel.glb"})
+            w.add(f"car_wheel_{name}_{end}", f"car_hub_{name}_{end}")
+            worn(w, "car_wheel", f"car_wheel_{name}_{end}", f"_{name}_{end}")
     for name in ("engine_load", "engine_coast", "wind", "gravel"):
         w.add(f"car_{name}", "car", (0, 0.7, -1.2), audio_source={"clip": f"sounds/car_{name}.wav", "loop": True, "volume": 0})

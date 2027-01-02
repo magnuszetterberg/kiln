@@ -223,3 +223,16 @@ The film works, but it did not look real. From here on, each section makes one p
 * **The trees:** their leaves gave back twice as much light as real ones, in a green that is too strong. Now they are as leaves are measured, and no two trees have the same green. `tools/match_trees.py` and `tools/switches.py` ran again, and nobody sees a switch: 11 of 255 at most
 * **The ground:** tufts of grass with seeds, dandelions, sorrel, ferns, dry branches, and rocks with moss are scans of real ones, from [Poly Haven](https://polyhaven.com). `tools/scans.py` makes single plants and tufts of them. Blades of grass from the GPU stand between them
 * **Time:** on an Iris Xe at 1920x1080, the lake, the garden, and the flight take 2 to 6% longer. The drive takes 77 ms in place of 67, because a low sun makes long shadows
+
+## 17. A car that somebody has used for forty years, 2027-01-02
+
+![Six pictures, before above and after below: the open door at night, the instruments by headlight, and the drive by day. Before, everything is a smooth shape in one color. After, there are grained plastic, stitched leather, woven seats, numbers on the instruments, and a map on the dashboard](progress/17_car.jpg)
+
+The film spends 86 seconds in and at the car, and all of it was smooth shapes in one color.
+
+* **Surfaces:** Sculta gives a mesh materials, but no places for photos. `tools/surfaces.py` makes one mesh for each material, and lays photos on it in meters. So the plastic has a grain, the wheel and the seats leather, and the middle of the seats wool. `shaders/worn.glsl` adds dust where it can lie, and places that hands have made smooth
+* **Shapes:** new dashboard with a stitched edge, vents with slats and fins, switches, a radio for cassettes, heater dials, a glove box, seats with rolls and bolsters, belts, a key with a ring, a cup, a map, and a little tree below the mirror. The wheels have tires with lugs and letters, and rims with holes
+* **Instruments:** numbers, an odometer, rings, and needles that cast a shadow
+* **Mirrors:** the glass is flat in its housing, and the shader turns what it shows to the eyes of the driver: the road, the edge of the forest, and in the inner one the rear window and the seats. All of it moves as the car does. Before, the side mirror was a gray plate
+* **Paint:** gaps between the doors, dirt behind the wheels, dust, and rubber around the windows
+* **Time:** on an Iris Xe at 1920x1080, 77 ms at the open door in place of 73, and as before in the drive

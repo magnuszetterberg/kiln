@@ -1,0 +1,1 @@
+{"base_color": [0.62, 0.59, 0.52], "roughness": 0.5, "shader": "shaders/worn.glsl", "parameters": {"gloss": 0.05, "dust": 0.0, "wear": 0.6}}

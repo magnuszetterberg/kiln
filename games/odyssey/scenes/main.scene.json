@@ -4018,7 +4018,7 @@
     "material": "materials/car_paint.material.json"
    }
   },
-  "car_trim": {
+  "car_trim_amber": {
    "parent": "car_body",
    "transform": {
     "position": [
@@ -4028,10 +4028,11 @@
     ]
    },
    "mesh": {
-    "source": "meshes/car_trim.glb"
+    "source": "meshes/car_trim__amber.glb",
+    "material": "materials/cabin_amber.material.json"
    }
   },
-  "car_inside": {
+  "car_trim_chrome": {
    "parent": "car_body",
    "transform": {
     "position": [
@@ -4041,10 +4042,11 @@
     ]
    },
    "mesh": {
-    "source": "meshes/car_inside.glb"
+    "source": "meshes/car_trim__chrome.glb",
+    "material": "materials/cabin_chrome.material.json"
    }
   },
-  "car_seats": {
+  "car_trim_clear": {
    "parent": "car_body",
    "transform": {
     "position": [
@@ -4054,7 +4056,386 @@
     ]
    },
    "mesh": {
-    "source": "meshes/car_seats.glb"
+    "source": "meshes/car_trim__clear.glb",
+    "material": "materials/cabin_clear.material.json"
+   }
+  },
+  "car_trim_ink": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_trim__ink.glb",
+    "material": "materials/cabin_ink.material.json"
+   }
+  },
+  "car_trim_plate": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_trim__plate.glb",
+    "material": "materials/cabin_plate.material.json"
+   }
+  },
+  "car_trim_rubber": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_trim__rubber.glb",
+    "material": "materials/cabin_rubber.material.json"
+   }
+  },
+  "car_trim_tail": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_trim__tail.glb",
+    "material": "materials/cabin_tail.material.json"
+   }
+  },
+  "car_inside_belt": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_inside__belt.glb",
+    "material": "materials/cabin_belt.material.json"
+   }
+  },
+  "car_inside_carpet": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_inside__carpet.glb",
+    "material": "materials/cabin_carpet.material.json"
+   }
+  },
+  "car_inside_chrome": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_inside__chrome.glb",
+    "material": "materials/cabin_chrome.material.json"
+   }
+  },
+  "car_inside_fabric": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_inside__fabric.glb",
+    "material": "materials/cabin_fabric.material.json"
+   }
+  },
+  "car_inside_gloss": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_inside__gloss.glb",
+    "material": "materials/cabin_gloss.material.json"
+   }
+  },
+  "car_inside_leather": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_inside__leather.glb",
+    "material": "materials/cabin_leather.material.json"
+   }
+  },
+  "car_inside_lens": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_inside__lens.glb",
+    "material": "materials/cabin_lens.material.json"
+   }
+  },
+  "car_inside_lining": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_inside__lining.glb",
+    "material": "materials/cabin_lining.material.json"
+   }
+  },
+  "car_inside_map": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_inside__map.glb",
+    "material": "materials/cabin_map.material.json"
+   }
+  },
+  "car_inside_paper": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_inside__paper.glb",
+    "material": "materials/cabin_paper.material.json"
+   }
+  },
+  "car_inside_pine": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_inside__pine.glb",
+    "material": "materials/cabin_pine.material.json"
+   }
+  },
+  "car_inside_plastic": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_inside__plastic.glb",
+    "material": "materials/cabin_plastic.material.json"
+   }
+  },
+  "car_inside_print": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_inside__print.glb",
+    "material": "materials/cabin_print.material.json"
+   }
+  },
+  "car_inside_rubber": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_inside__rubber.glb",
+    "material": "materials/cabin_rubber.material.json"
+   }
+  },
+  "car_inside_screen": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_inside__screen.glb",
+    "material": "materials/cabin_screen.material.json"
+   }
+  },
+  "car_inside_shadow": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_inside__shadow.glb",
+    "material": "materials/cabin_shadow.material.json"
+   }
+  },
+  "car_inside_thread": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_inside__thread.glb",
+    "material": "materials/cabin_thread.material.json"
+   }
+  },
+  "car_inside_trim": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_inside__trim.glb",
+    "material": "materials/cabin_trim.material.json"
+   }
+  },
+  "car_inside_wood": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_inside__wood.glb",
+    "material": "materials/cabin_wood.material.json"
+   }
+  },
+  "car_seats_chrome": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_seats__chrome.glb",
+    "material": "materials/cabin_chrome.material.json"
+   }
+  },
+  "car_seats_fabric": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_seats__fabric.glb",
+    "material": "materials/cabin_fabric.material.json"
+   }
+  },
+  "car_seats_leather": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_seats__leather.glb",
+    "material": "materials/cabin_leather.material.json"
+   }
+  },
+  "car_seats_thread": {
+   "parent": "car_body",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_seats__thread.glb",
+    "material": "materials/cabin_thread.material.json"
    }
   },
   "car_glass": {
@@ -4133,9 +4514,104 @@
      0.0,
      0.0
     ]
+   }
+  },
+  "car_steering_chrome": {
+   "parent": "car_steering",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
    },
    "mesh": {
-    "source": "meshes/car_steering.glb"
+    "source": "meshes/car_steering__chrome.glb",
+    "material": "materials/cabin_chrome.material.json"
+   }
+  },
+  "car_steering_gloss": {
+   "parent": "car_steering",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_steering__gloss.glb",
+    "material": "materials/cabin_gloss.material.json"
+   }
+  },
+  "car_steering_leather": {
+   "parent": "car_steering",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_steering__leather.glb",
+    "material": "materials/cabin_leather.material.json"
+   }
+  },
+  "car_steering_plastic": {
+   "parent": "car_steering",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_steering__plastic.glb",
+    "material": "materials/cabin_plastic.material.json"
+   }
+  },
+  "car_steering_print": {
+   "parent": "car_steering",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_steering__print.glb",
+    "material": "materials/cabin_print.material.json"
+   }
+  },
+  "car_steering_shadow": {
+   "parent": "car_steering",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_steering__shadow.glb",
+    "material": "materials/cabin_shadow.material.json"
+   }
+  },
+  "car_steering_thread": {
+   "parent": "car_steering",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_steering__thread.glb",
+    "material": "materials/cabin_thread.material.json"
    }
   },
   "car_dome": {
@@ -4180,10 +4656,13 @@
    },
    "mesh": {
     "source": "meshes/car_door_shell.glb",
-    "material": "materials/car_paint.material.json"
+    "material": "materials/car_paint.material.json",
+    "parameters": {
+     "door": 1
+    }
    }
   },
-  "car_door_trim": {
+  "car_door_trim_chrome": {
    "parent": "car_door",
    "transform": {
     "position": [
@@ -4193,7 +4672,78 @@
     ]
    },
    "mesh": {
-    "source": "meshes/car_door_trim.glb"
+    "source": "meshes/car_door_trim__chrome.glb",
+    "material": "materials/cabin_chrome.material.json"
+   }
+  },
+  "car_door_trim_fabric": {
+   "parent": "car_door",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_door_trim__fabric.glb",
+    "material": "materials/cabin_fabric.material.json"
+   }
+  },
+  "car_door_trim_gloss": {
+   "parent": "car_door",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_door_trim__gloss.glb",
+    "material": "materials/cabin_gloss.material.json"
+   }
+  },
+  "car_door_trim_leather": {
+   "parent": "car_door",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_door_trim__leather.glb",
+    "material": "materials/cabin_leather.material.json"
+   }
+  },
+  "car_door_trim_plastic": {
+   "parent": "car_door",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_door_trim__plastic.glb",
+    "material": "materials/cabin_plastic.material.json"
+   }
+  },
+  "car_door_trim_rubber": {
+   "parent": "car_door",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_door_trim__rubber.glb",
+    "material": "materials/cabin_rubber.material.json"
    }
   },
   "car_mirror_side": {
@@ -4202,16 +4752,16 @@
     "position": [
      -0.07,
      1.02,
-     0.067
+     0.0725
     ],
     "rotation": [
      0,
-     4,
+     0,
      0
     ],
     "scale": [
-     0.135,
-     0.088,
+     0.128,
+     0.076,
      0.004
     ]
    },
@@ -4229,13 +4779,13 @@
      -0.139
     ],
     "rotation": [
-     -3,
+     0,
      0,
      0
     ],
     "scale": [
-     0.222,
-     0.048,
+     0.224,
+     0.05,
      0.004
     ]
    },
@@ -4290,9 +4840,62 @@
      0.0,
      0.0
     ]
+   }
+  },
+  "car_wheel_chrome_left_front": {
+   "parent": "car_wheel_left_front",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
    },
    "mesh": {
-    "source": "meshes/car_wheel.glb"
+    "source": "meshes/car_wheel__chrome.glb",
+    "material": "materials/cabin_chrome.material.json"
+   }
+  },
+  "car_wheel_rim_left_front": {
+   "parent": "car_wheel_left_front",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_wheel__rim.glb",
+    "material": "materials/cabin_rim.material.json"
+   }
+  },
+  "car_wheel_steel_left_front": {
+   "parent": "car_wheel_left_front",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_wheel__steel.glb",
+    "material": "materials/cabin_steel.material.json"
+   }
+  },
+  "car_wheel_tire_left_front": {
+   "parent": "car_wheel_left_front",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_wheel__tire.glb",
+    "material": "materials/cabin_tire.material.json"
    }
   },
   "car_hub_left_rear": {
@@ -4313,9 +4916,62 @@
      0.0,
      0.0
     ]
+   }
+  },
+  "car_wheel_chrome_left_rear": {
+   "parent": "car_wheel_left_rear",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
    },
    "mesh": {
-    "source": "meshes/car_wheel.glb"
+    "source": "meshes/car_wheel__chrome.glb",
+    "material": "materials/cabin_chrome.material.json"
+   }
+  },
+  "car_wheel_rim_left_rear": {
+   "parent": "car_wheel_left_rear",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_wheel__rim.glb",
+    "material": "materials/cabin_rim.material.json"
+   }
+  },
+  "car_wheel_steel_left_rear": {
+   "parent": "car_wheel_left_rear",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_wheel__steel.glb",
+    "material": "materials/cabin_steel.material.json"
+   }
+  },
+  "car_wheel_tire_left_rear": {
+   "parent": "car_wheel_left_rear",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_wheel__tire.glb",
+    "material": "materials/cabin_tire.material.json"
    }
   },
   "car_lamp_right": {
@@ -4364,9 +5020,62 @@
      0.0,
      0.0
     ]
+   }
+  },
+  "car_wheel_chrome_right_front": {
+   "parent": "car_wheel_right_front",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
    },
    "mesh": {
-    "source": "meshes/car_wheel.glb"
+    "source": "meshes/car_wheel__chrome.glb",
+    "material": "materials/cabin_chrome.material.json"
+   }
+  },
+  "car_wheel_rim_right_front": {
+   "parent": "car_wheel_right_front",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_wheel__rim.glb",
+    "material": "materials/cabin_rim.material.json"
+   }
+  },
+  "car_wheel_steel_right_front": {
+   "parent": "car_wheel_right_front",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_wheel__steel.glb",
+    "material": "materials/cabin_steel.material.json"
+   }
+  },
+  "car_wheel_tire_right_front": {
+   "parent": "car_wheel_right_front",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_wheel__tire.glb",
+    "material": "materials/cabin_tire.material.json"
    }
   },
   "car_hub_right_rear": {
@@ -4387,9 +5096,62 @@
      0.0,
      0.0
     ]
+   }
+  },
+  "car_wheel_chrome_right_rear": {
+   "parent": "car_wheel_right_rear",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
    },
    "mesh": {
-    "source": "meshes/car_wheel.glb"
+    "source": "meshes/car_wheel__chrome.glb",
+    "material": "materials/cabin_chrome.material.json"
+   }
+  },
+  "car_wheel_rim_right_rear": {
+   "parent": "car_wheel_right_rear",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_wheel__rim.glb",
+    "material": "materials/cabin_rim.material.json"
+   }
+  },
+  "car_wheel_steel_right_rear": {
+   "parent": "car_wheel_right_rear",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_wheel__steel.glb",
+    "material": "materials/cabin_steel.material.json"
+   }
+  },
+  "car_wheel_tire_right_rear": {
+   "parent": "car_wheel_right_rear",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/car_wheel__tire.glb",
+    "material": "materials/cabin_tire.material.json"
    }
   },
   "car_engine_load": {

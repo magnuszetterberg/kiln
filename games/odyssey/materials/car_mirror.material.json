@@ -1,1 +1,1 @@
-{"base_color": [0.8, 0.8, 0.8], "shader": "shaders/mirror.glsl"}
+{"base_color": [0.8, 0.8, 0.8], "shader": "shaders/mirror.glsl", "transparency": "cutout"}

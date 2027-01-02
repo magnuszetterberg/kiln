@@ -1,0 +1,1 @@
+{"base_color": [0.075, 0.068, 0.062], "roughness": 1.0, "tiling": 2.0, "base_color_texture": "textures/skin_carpet_color.jpg", "normal_texture": "textures/skin_carpet_normal.jpg", "metallic_roughness_texture": "textures/skin_carpet_rough.jpg", "shader": "shaders/worn.glsl", "parameters": {"dust": 0.2, "wear": 0.5}}

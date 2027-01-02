@@ -1,1 +1,1 @@
-{"base_color": [1, 1, 1], "shader": "shaders/gauges.glsl"}
+{"base_color": [1, 1, 1], "base_color_texture": "textures/car_instruments.png", "shader": "shaders/gauges.glsl", "finish": "clear_coat"}

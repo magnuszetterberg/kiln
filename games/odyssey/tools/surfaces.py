@@ -1,0 +1,160 @@
+"""Gives meshes of Sculta surfaces from photos.
+
+    python3 tools/surfaces.py <downloads>
+
+makes textures/skin_* from texture sets of Poly Haven (CC0), which have to be in <downloads>/tex/<name> as color.jpg, normal.jpg,
+and rough.jpg. Needs Pillow and numpy. tools/make_world.py uses split(), and needs none of these files.
+
+Sculta says which part is of which material, but not where a photo goes on it. split() makes one mesh of all parts of a material,
+and looks at each triangle from the side that it faces most, so that one meter on it is 1 in the texture.
+"""
+import json
+import math
+import struct
+import sys
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent.parent
+# The new name, the one of Poly Haven, and how much of its color stays. The rest comes from the material, so that one photo
+# of leather is enough for black plastic with a grain, and for a seat
+SKINS = {"grain": ("leather_white", 0.0), "leather": ("brown_leather", 0.0), "wool": ("poly_wool_herringbone", 0.3), "linen": ("rough_linen", 0.0), "carpet": ("dirty_carpet", 0.8)}
+
+
+def read(path):
+    data = path.read_bytes()
+    long = struct.unpack("<I", data[12:16])[0]
+    return json.loads(data[20:20 + long]), data[28 + long:]
+
+
+def split(path, folder=None):
+    """Writes <name>_<material>.glb for each material next to the mesh, and returns these materials."""
+    made = sorted(path.parent.glob(f"{path.stem}__*.glb"))
+    if made and all(one.stat().st_mtime >= path.stat().st_mtime for one in made):
+        return [one.stem.split("__")[1] for one in made]
+    for one in made:
+        one.unlink()
+    model, body = read(path)
+
+    def array(index):
+        at = model["accessors"][index]
+        view = model["bufferViews"][at["bufferView"]]
+        kind, wide = {5121: "u1", 5123: "<u2", 5125: "<u4", 5126: "<f4"}[at["componentType"]], {"SCALAR": 1, "VEC3": 3}[at["type"]]
+        start, step = view.get("byteOffset", 0) + at.get("byteOffset", 0), view.get("byteStride", wide * np.dtype(kind).itemsize)
+        return np.ndarray((at["count"], wide), kind, body, start, (step, np.dtype(kind).itemsize)).copy()
+
+    parts = {}
+    for node in model["nodes"]:
+        if "mesh" not in node:
+            continue
+        assert not {"matrix", "children"} & set(node), f"{path.name}: {node['name']} has a matrix"
+        size = np.array(node.get("scale", (1, 1, 1)))
+        x, y, z, w = node.get("rotation", (0, 0, 0, 1))
+        turn = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+        for piece in model["meshes"][node["mesh"]]["primitives"]:
+            p = array(piece["attributes"]["POSITION"]).astype("f8") * size @ turn.T + node.get("translation", (0, 0, 0))
+            rows = array(piece["indices"]).reshape(-1, 3)
+            normals = array(piece["attributes"]["NORMAL"]) / size
+            normals = normals / np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-9) @ turn.T
+            parts.setdefault(model["materials"][piece["material"]]["name"], []).append((p[rows], normals[rows]))
+    for name, pieces in parts.items():
+        p, n = (np.concatenate([x[i] for x in pieces]) for i in (0, 1))
+        facing = np.abs(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])).argmax(1)
+        uv = np.stack([np.where(facing[:, None] == 0, p[:, :, 2], p[:, :, 0]), np.where(facing[:, None] == 1, p[:, :, 2], -p[:, :, 1])], 2)
+        rows, index = np.unique(np.concatenate([p, n, uv], 2).reshape(-1, 8).astype("<f4"), axis=0, return_inverse=True)
+        write(path.with_name(f"{path.stem}__{name}.glb"), name, rows[:, :3], rows[:, 3:6], rows[:, 6:], index)
+    return sorted(parts)
+
+
+def write(path, name, p, n, uv, index):
+    body, views, accessors = b"", [], []
+    for data, kind, target in ((p, "VEC3", 34962), (n, "VEC3", 34962), (uv, "VEC2", 34962), (index.reshape(-1).astype("<u4"), "SCALAR", 34963)):
+        data = np.ascontiguousarray(data)
+        views.append({"buffer": 0, "byteOffset": len(body), "byteLength": data.nbytes, "target": target})
+        accessors.append({"bufferView": len(views) - 1, "componentType": 5125 if kind == "SCALAR" else 5126, "count": len(data), "type": kind})
+        body += data.tobytes()
+    accessors[0] |= {"min": p.min(0).tolist(), "max": p.max(0).tolist()}
+    text = json.dumps({"asset": {"version": "2.0", "generator": "tools/surfaces.py"}, "buffers": [{"byteLength": len(body)}], "bufferViews": views, "accessors": accessors, "scene": 0, "scenes": [{"nodes": [0]}],
+                       "nodes": [{"mesh": 0, "name": name}], "meshes": [{"name": name, "primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2}, "indices": 3}]}]}, separators=(",", ":")).encode()
+    text += b" " * (-len(text) % 4)
+    path.write_bytes(struct.pack("<III", 0x46546C67, 2, 28 + len(text) + len(body)) + struct.pack("<II", len(text), 0x4E4F534A) + text + struct.pack("<II", len(body), 0x004E4942) + body)
+
+
+def skin(name, color, wide, **more):
+    """A material with one of the photos. wide: how many meters it shows."""
+    return {"base_color": list(color), "roughness": 1.0, "tiling": round(1 / wide, 4), "base_color_texture": f"textures/skin_{name}_color.jpg", "normal_texture": f"textures/skin_{name}_normal.jpg",
+            "metallic_roughness_texture": f"textures/skin_{name}_rough.jpg"} | more
+
+
+def instruments():
+    """What is printed on the instruments of the car. shaders/gauges.glsl draws the marks and the needles."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    wide, high = 2960, 800
+    picture = Image.new("L", (wide, high), 0)
+    draw = ImageDraw.Draw(picture)
+    bold, plain = (lambda size, kind=kind: ImageFont.truetype(f"DejaVuSans{kind}.ttf", size) for kind in ("-Bold", ""))
+    place = lambda x, y: (wide / 2 + x * 400, high / 2 - y * 400)
+
+    def around(x, y, radius, words, size, last=1.0):
+        for i, word in enumerate(words):
+            a = (i / (len(words) - 1) * last * 2 - 1) * 2.3
+            draw.text(place(x + radius * np.sin(a), y + radius * np.cos(a)), word, 255, bold(size), "mm")
+
+    around(-1.85, 0, 0.53, [str(20 * i) for i in range(11)], 50)
+    around(1.85, 0, 0.53, [str(i) for i in range(8)], 62)
+    around(0, -0.15, 0.24, ["E", "", "F"], 44)
+    for x, y, word, size in ((-1.85, -0.20, "km/h", 38), (1.85, -0.20, "1/min x 1000", 26), (0, -0.53, "UNLEADED", 20), (-1.85, 0.24, "ODYSSEY", 22)):
+        draw.text(place(x, y), word, 190, plain(size), "mm")
+    left, top = place(-2.10, -0.48)
+    for i, digit in enumerate("187342"):  # the last one counts hundreds of meters, and is white
+        box = (left + 34 * i, top, left + 34 * i + 31, top + 50)
+        draw.rectangle(box, outline=90, fill=210 if i == 5 else 24)
+        draw.text((left + 34 * i + 15, top + 25), digit, 20 if i == 5 else 230, bold(38), "mm")
+    picture.save(HERE / "textures" / "car_instruments.png", optimize=True)
+
+
+def road_map():
+    """A map that lies on the dashboard, of a land that nobody knows."""
+    from PIL import Image, ImageDraw
+
+    random, size = np.random.default_rng(7), 1024
+    y, x = np.mgrid[0:size, 0:size] / size * 2 * np.pi
+    hills = sum(np.sin(a * x + b * y + c) / math.hypot(a, b) for a, b, c in zip(random.integers(1, 6, 14), random.integers(-5, 6, 14), random.random(14) * 7))
+    paper = np.ones((size, size, 3)) * [0.86, 0.83, 0.72]
+    paper[hills > 0.35] = [0.66, 0.74, 0.52]
+    paper[hills < -1.9] = [0.58, 0.70, 0.78]
+    paper[np.abs(hills * 4 % 1 - 0.5) > 0.47] *= 0.86
+    picture = Image.fromarray((paper * 255).astype("u1"))
+    draw = ImageDraw.Draw(picture)
+    for color, wide, count in (((196, 60, 40), 9, 3), ((214, 160, 60), 6, 6), ((120, 110, 100), 2, 14)):
+        for _ in range(count):
+            a, b, c, d = random.integers(-2, 3), random.random() * 7, random.integers(20, 130), random.random() * size
+            line = [(i, (d + a * i + c * math.sin(i / size * 4 * np.pi + b)) % size) for i in range(0, size + 1, 8)]
+            for one, two in zip(line, line[1:]):
+                if abs(one[1] - two[1]) < size / 2:
+                    draw.line([one, two], color, wide)
+    a = np.asarray(picture).astype("f4")
+    fold = 1 - 0.22 * np.exp(-((np.arange(size) % 256 - 128) / 3.0) ** 2)
+    Image.fromarray((a * fold[:, None, None] * fold[None, :, None]).astype("u1")).save(HERE / "textures" / "car_map.jpg", quality=90)
+
+
+def main():
+    from PIL import Image
+
+    instruments()
+    road_map()
+
+    for name, (source, color) in SKINS.items():
+        folder = Path(sys.argv[1]) / "tex" / source
+        a = np.asarray(Image.open(folder / "color.jpg").convert("RGB")).astype("f4") / 255
+        gray = a @ np.array([0.30, 0.59, 0.11], "f4")
+        gray = np.clip(gray / gray.mean() * 0.72, 0, 1)[..., None]
+        Image.fromarray((np.clip(gray + color * (a / a.mean() * 0.72 - gray), 0, 1) * 255).astype("u1")).save(HERE / "textures" / f"skin_{name}_color.jpg", quality=90, subsampling=0)
+        for end in ("normal", "rough"):
+            Image.open(folder / f"{end}.jpg").convert("RGB").save(HERE / "textures" / f"skin_{name}_{end}.jpg", quality=90, subsampling=0)
+
+
+if __name__ == "__main__":
+    main()

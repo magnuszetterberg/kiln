@@ -601,7 +601,8 @@ local function move_car(c, u, dt)
     local lit = (c == n - 1 or c == n) and runs * (c == n and 1 - ease((u - 0.44) / 0.02) or 1) or 0
     for _, lamp in ipairs(lamps) do lamp.light.intensity = 380 * lit end
     glass.mesh.parameters = {on = lit}
-    for _, name in ipairs({"side", "inside"}) do world.find("car_mirror_" .. name).mesh.parameters = {way = distance(v)} end
+    world.find("car_mirror_side").mesh.parameters = {way = distance(v), aside = 0.39, lift = 0.112}
+    world.find("car_mirror_inside").mesh.parameters = {way = distance(v), aside = -0.55, lift = -0.15, inside = 1}
     rpm = (rpm or 0) + (engine(pace) * runs - (rpm or 0)) * (leap and 1 or math.min(1, dt * 6))
     gauges.mesh.parameters = {speed = pace * 3.6, rpm = rpm, night = runs * (c == n and 1 - 0.85 * ease((u - 0.3) / 0.25) or 1)}
     local function sound(name, loud, pitch_)
