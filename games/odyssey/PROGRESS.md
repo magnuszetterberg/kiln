@@ -300,3 +300,10 @@ The film spends 86 seconds in and at the car, and all of it was smooth shapes in
 * **Meadow:** buttercups and ox-eye daisies (`meshes/meadow_daisy.sculta`) stand above the grass
 * **Clouds:** higher, smaller, and lighter, so they look like those of a summer day. The ship flies up through them
 * **Time:** on an Iris Xe at 1920x1080, 86 ms in place of 80 before the house, and 77 in place of 76 at the ship. The light probes of the house go as soon as one has left it, which pays for the trees
+
+## 24. A house that is eighty years old, 2027-01-02
+
+![Eight pictures, before above and after below: the house from outside, its front wall, the fireplace, and a door. Before, the paint is clean, the porch orange, and the bricks bright red. After, dirt has run down the walls, algae grow at their feet, the porch is gray, and the fireplace has soot](progress/24_house.jpg)
+
+* **Surfaces:** `shaders/old_house.glsl` adds what one sees up close: grain and cracks in painted wood, runs of dirt, algae where it stays wet, gray wood where the paint is gone, pits in bricks, soot above the fire, and burnt logs. `AGED` in `tools/old_house.py` says what gets which. The rooms of `games/house` stay as they were
+* **Time:** as before on an Iris Xe

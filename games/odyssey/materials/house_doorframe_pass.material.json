@@ -1,1 +1,1 @@
-{"base_color": [1, 1, 1], "roughness": 1, "metallic": 1, "base_color_texture": "images/house_doorframe_pass_color.jpg", "normal_texture": "images/house_doorframe_pass_normal.jpg", "metallic_roughness_texture": "images/house_doorframe_pass_rough.jpg"}
+{"base_color": [1, 1, 1], "roughness": 1, "metallic": 1, "base_color_texture": "images/house_doorframe_pass_color.jpg", "normal_texture": "images/house_doorframe_pass_normal.jpg", "metallic_roughness_texture": "images/house_doorframe_pass_rough.jpg", "shader": "shaders/old_house.glsl", "parameters": {"wood": 0.55, "upright": 1}}

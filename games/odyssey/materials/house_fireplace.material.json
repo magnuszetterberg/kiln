@@ -1,1 +1,1 @@
-{"base_color": [1, 1, 1], "roughness": 1, "metallic": 1, "base_color_texture": "images/house_fireplace_color.jpg", "normal_texture": "images/house_fireplace_normal.jpg", "metallic_roughness_texture": "images/house_fireplace_rough.jpg"}
+{"base_color": [1, 1, 1], "roughness": 1, "metallic": 1, "base_color_texture": "images/house_fireplace_color.jpg", "normal_texture": "images/house_fireplace_normal.jpg", "metallic_roughness_texture": "images/house_fireplace_rough.jpg", "shader": "shaders/old_house.glsl", "parameters": {"bricks": 1, "soot_x": 2.45, "soot_y": 0.55}}
