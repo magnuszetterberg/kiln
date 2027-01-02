@@ -53,7 +53,11 @@ ZONES = {
     {name = "house_bounce", prefab = "zones/house_bounce.prefab.json", from = {7, 0.60}, to = {10, 0.25}},
 }
 -- How thick the mist is, by chapter and share of it
-MIST = {{1, 0, 0.016}, {2, 0, 0.020}, {2, 0.3, 0.034}, {3, 0, 0.022}, {4, 0.12, 0.010}, {4, 0.34, 0.0016}, {4, 0.6, 0.00012}, {9, 0.02, 0.00012}, {9, 0.08, 0.0003}, {9, 0.9, 0.0003}, {9, 0.97, 0.00012}, {10, 1, 0.00012}, {11, 0.5, 0}}
+MIST = {{1, 0, 0.016}, {2, 0, 0.020}, {2, 0.3, 0.034}, {3, 0, 0.022}, {4, 0.12, 0.009}, {4, 0.22, 0.0040}, {4, 0.34, 0.0013}, {4, 0.6, 0.00012}, {9, 0.02, 0.00012}, {9, 0.08, 0.0003}, {9, 0.9, 0.0003}, {9, 0.97, 0.00012}, {10, 1, 0.00012}, {11, 0.5, 0}}
+
+-- Mist gets its color from the sun alone, which is deep red when it rises. The blue light of the sky is missing in it, so here
+-- it comes back: how much, by chapter and share of it
+MORNING = {{4, 0.07, 0}, {4, 0.16, 1}, {4, 0.26, 0.85}, {4, 0.55, 0}}
 
 -- The share of the sky with clouds. The first night is clear, because somebody wants to see the moon
 CLOUDS = {{1, 0, 0.06}, {4, 0.01, 0.06}, {4, 0.16, 0.3}}
@@ -909,6 +913,8 @@ function show(t, dt)
     -- In the house, it would shine through the walls. In the woods, nobody sees the difference, and it costs time
     spill.light.shadows = name == "The house"
     world.find("fog").fog.density = which and (which == "earth" and 0.0012 * ease((700 - far) / 600) or 0) or between(MIST, c, u)
+    local blue = which and 0 or between(MORNING, c, u)
+    world.find("fog").fog.color = vec3(1 - 0.52 * blue, 1 - 0.20 * blue, 1)
     -- Most of the picture is black in space, which would make the rest too bright. So would the dark inside of the car by day
     entity.auto_exposure.max = frame == "ground" and 4 - 3.1 * ease(((shared.hour or 0) - 4.2) / 1.6) or c >= number["The moon base"] and 1 - 0.5 * (c == #SECONDS and 1 or ease((u - 0.72) / 0.28)) or 0.15
     -- Through a telescope, somebody else has set the light. Nothing may get brighter and darker on the way down. While the eye

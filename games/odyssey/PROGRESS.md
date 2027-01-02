@@ -307,3 +307,10 @@ The film spends 86 seconds in and at the car, and all of it was smooth shapes in
 
 * **Surfaces:** `shaders/old_house.glsl` adds what one sees up close: grain and cracks in painted wood, runs of dirt, algae where it stays wet, gray wood where the paint is gone, pits in bricks, soot above the fire, and burnt logs. `AGED` in `tools/old_house.py` says what gets which. The rooms of `games/house` stay as they were
 * **Time:** as before on an Iris Xe
+
+## 25. Morning mist, and a path that feet made, 2027-01-02
+
+![Eight pictures, before above and after below: two moments of the sunrise, the stream at night, and the last look through the telescope. Before, the mist is a red wall, and the path a dark band with sharp edges. After, the mist is gray and rose, one sees trees in it, and the path is worn and uneven](progress/25_morning.jpg)
+
+* **Mist:** Kiln lights it with the sun alone, which is deep red when it rises. `MORNING` in `scripts/film.lua` gives it back the blue of the sky, and it thins out earlier
+* **Ground of the woods:** the path and the moss have ragged edges, with patches from 10 centimeters to a meter, and leaves lie on the path. The ground is lighter, so one sees the visitors walk on it

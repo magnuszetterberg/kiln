@@ -67,6 +67,19 @@ def to_way(x, z):
     return best
 
 
+def grains(x, z, sizes, seed):
+    """Patches of several sizes in meters, from 0 to 1."""
+    values, out, whole = np.random.default_rng(seed).random((64, 64)), 0.0, 0.0
+    for n, size in enumerate(sizes):
+        u, v = (x * 0.8 + z * 0.6) / size + 300 + 17 * n, (z * 0.8 - x * 0.6) / size + 300
+        i, k = np.floor(u).astype(int), np.floor(v).astype(int)
+        a, b = smooth(u - i), smooth(v - k)
+        get = lambda p, q: values[p % 64, q % 64]
+        out = out + 0.7**n * ((get(i, k) * (1 - a) + get(i + 1, k) * a) * (1 - b) + (get(i, k + 1) * (1 - a) + get(i + 1, k + 1) * a) * b)
+        whole += 0.7**n
+    return ((out / whole - 0.5) * 1.6 + 0.5).clip(0, 1)
+
+
 def hides_moon(x, z, tall, reach=2.0):
     """Whether a tree would stand between the telescope and the moon."""
     u, v = np.asarray(x) - TELESCOPE[0], np.asarray(z) - TELESCOPE[1]
@@ -92,7 +105,7 @@ def hut():
 
 
 # Looks that are made for this film, where the forest has its own
-OWN = ("shaders/moss.glsl", "shaders/overgrown.glsl", "shaders/rings.glsl", "materials/fern.material.json", "materials/ground.material.json")
+OWN = ("shaders/moss.glsl", "shaders/overgrown.glsl", "shaders/rings.glsl", "materials/fern.material.json", "materials/ground.material.json", "materials/ground_path.material.json")
 BOARDS = ("red", "white", "door", "wood", "firewood", "roomwood", "books")
 INSIDE = ("curtain", "roomwood", "books", "mug", "brasslamp", "shade", "wax", "bulb", "glass")
 
@@ -127,8 +140,10 @@ class Woods:
         pond = plan.POND
         wet = np.maximum(wet, 1 - smooth((np.hypot((x - pond[0]) / pond[2], (z - pond[1]) / pond[3]) - 0.98) / 0.16))
         rough = 0.5 + 0.5 * np.sin(x * 3.1 + 2 * np.sin(z * 2.3)) * np.cos(z * 2.7 + np.sin(x * 1.9))
-        path = (1 - smooth((to_way(x, z) - 0.26 - 0.14 * rough) / 0.30)) * (1 - wet)
-        moss = smooth((plan.waves(x * 1.7 + 5, z * 1.6) * 3 + 0.85 + 0.25 * rough - 0.03 * np.hypot(x, z)) / 0.7)
+        # Feet walk a path in the middle, and leaves and moss come in from its sides, so that it has no edge that one could draw
+        ragged, small = grains(x, z, (1.3, 0.55, 0.24, 0.12), 7), grains(x, z, (0.45, 0.17, 0.11), 8)
+        path = (1 - smooth((to_way(x, z) - 0.02 - 0.50 * ragged) / 0.45)) * (0.40 + 0.60 * smooth((small - 0.28) / 0.35)) * (1 - wet)
+        moss = smooth((plan.waves(x * 1.7 + 5, z * 1.6) * 3 + 0.85 + 0.25 * rough + 1.3 * (ragged - 0.5) + 0.8 * (small - 0.5) - 0.03 * np.hypot(x, z)) / 0.9)
         moss = np.maximum(moss, 1 - smooth((beside - 0.3) / 0.9)) * (1 - wet) * (1 - path)
         # Gravel beside the road, with a ragged edge
         verge = 1 - smooth((off_road(x + MIDDLE[0], z + MIDDLE[1]) + 1.1 * (rough - 0.5) + 0.7 * plan.waves(x * 2.3, z * 2.1) / 0.2 - 7.0) / 1.3)
