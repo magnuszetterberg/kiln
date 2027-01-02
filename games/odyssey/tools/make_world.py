@@ -364,7 +364,7 @@ def make_space():
         mesh=ball("earth_ball", "earth_globe", shader="shaders/earth.glsl", parameters={"globe": 1, "latitude": 46, "longitude": 4, "clouds_": 0.5}) | {"parameters": {"globe": 1, "latitude": 46, "longitude": 4, "clouds_": 0.5, "towns": 2.5}})  # with the same day as in the telescope
     # The same where the film is, for the last look through the telescope. A bit lower than the land
     add("earth_below", None, (0, -EARTH_RADIUS - 5000, 0), None, [EARTH_RADIUS] * 3, mesh={"visible": False, "source": "meshes/globe.glb", "material": "materials/earth_ball.material.json", "casts_shadows": False})
-    material("eyepiece_moon", (1, 1, 1), 1, base_color_texture="textures/moon_map.jpg", shader="shaders/eyepiece.glsl")
+    material("eyepiece_moon", (1, 1, 1), 1, base_color_texture="textures/moon_map.jpg", shader="shaders/eyepiece.glsl", transparency="cutout")
     # Around everything, for the time when there is no air
     write("materials/star_ball.material.json", {"base_color": [0, 0, 0], "roughness": 1, "shader": "shaders/stars.glsl", "double_sided": True, "transparency": "fade"})
     add("star_ball", None, scale=[9e8] * 3, mesh={"visible": False, "source": "meshes/globe.glb", "material": "materials/star_ball.material.json", "casts_shadows": False})

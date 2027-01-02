@@ -7696,6 +7696,305 @@
     ]
    }
   },
+  "moon_steps_57": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -46.2203,
+     -0.15,
+     9.2909
+    ],
+    "rotation": [
+     -90,
+     -106.18920625702687,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_steps.material.json",
+    "size": [
+     1.1,
+     2.2,
+     0.8
+    ]
+   }
+  },
+  "moon_steps_58": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -47.625,
+     -0.15,
+     8.7887
+    ],
+    "rotation": [
+     -90,
+     -120.32818535625456,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_steps.material.json",
+    "size": [
+     1.1,
+     2.2,
+     0.8
+    ]
+   }
+  },
+  "moon_steps_59": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -48.4221,
+     -0.15,
+     7.6084
+    ],
+    "rotation": [
+     -90,
+     -171.89202666842567,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_steps.material.json",
+    "size": [
+     1.1,
+     2.2,
+     0.8
+    ]
+   }
+  },
+  "moon_steps_60": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -48.3994,
+     -0.15,
+     6.1149
+    ],
+    "rotation": [
+     -90,
+     178.9157560565781,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_steps.material.json",
+    "size": [
+     1.1,
+     2.2,
+     0.8
+    ]
+   }
+  },
+  "moon_steps_61": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -48.4681,
+     -0.15,
+     4.6181
+    ],
+    "rotation": [
+     -90,
+     -173.66530473017073,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_steps.material.json",
+    "size": [
+     1.1,
+     2.2,
+     0.8
+    ]
+   }
+  },
+  "moon_steps_62": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -48.5113,
+     -0.15,
+     3.1369
+    ],
+    "rotation": [
+     -90,
+     165.9665342866894,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_steps.material.json",
+    "size": [
+     1.1,
+     2.2,
+     0.8
+    ]
+   }
+  },
+  "moon_steps_63": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -47.5591,
+     -0.15,
+     2.0801
+    ],
+    "rotation": [
+     -90,
+     113.8528898904241,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_steps.material.json",
+    "size": [
+     1.1,
+     2.2,
+     0.8
+    ]
+   }
+  },
+  "moon_steps_64": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -46.2189,
+     -0.15,
+     1.5782
+    ],
+    "rotation": [
+     -90,
+     109.65382405805325,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_steps.material.json",
+    "size": [
+     1.1,
+     2.2,
+     0.8
+    ]
+   }
+  },
+  "moon_steps_65": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -49.68,
+     -0.15,
+     7.2764
+    ],
+    "rotation": [
+     -90,
+     105.25511870305759,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_steps.material.json",
+    "size": [
+     1.1,
+     2.2,
+     0.8
+    ]
+   }
+  },
+  "moon_steps_66": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -48.0826,
+     -0.15,
+     6.7213
+    ],
+    "rotation": [
+     -90,
+     120.23099645278114,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_steps.material.json",
+    "size": [
+     1.1,
+     2.2,
+     0.8
+    ]
+   }
+  },
+  "moon_steps_67": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -47.0812,
+     -0.15,
+     5.4232
+    ],
+    "rotation": [
+     -90,
+     165.1496032259764,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_steps.material.json",
+    "size": [
+     1.1,
+     2.2,
+     0.8
+    ]
+   }
+  },
+  "moon_steps_68": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -47.3635,
+     -0.15,
+     3.8587
+    ],
+    "rotation": [
+     -90,
+     -134.2396590255355,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_steps.material.json",
+    "size": [
+     1.1,
+     2.2,
+     0.8
+    ]
+   }
+  },
+  "moon_steps_69": {
+   "parent": "moon",
+   "transform": {
+    "position": [
+     -48.9278,
+     -0.15,
+     3.334
+    ],
+    "rotation": [
+     -90,
+     -97.12501634890164,
+     0
+    ]
+   },
+   "decal": {
+    "material": "materials/moon_steps.material.json",
+    "size": [
+     1.1,
+     2.2,
+     0.8
+    ]
+   }
+  },
   "moon_land": {
    "parent": "moon",
    "transform": {
@@ -10347,9 +10646,62 @@
      70,
      0
     ]
+   }
+  },
+  "alien_probe_dark": {
+   "parent": "alien_probe",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
    },
    "mesh": {
-    "source": "meshes/alien_probe.glb"
+    "source": "meshes/alien_probe__dark.glb",
+    "material": "materials/alien_probe_dark.material.json"
+   }
+  },
+  "alien_probe_glow": {
+   "parent": "alien_probe",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/alien_probe__glow.glb",
+    "material": "materials/alien_probe_glow.material.json"
+   }
+  },
+  "alien_probe_steel": {
+   "parent": "alien_probe",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/alien_probe__steel.glb",
+    "material": "materials/alien_probe_steel.material.json"
+   }
+  },
+  "alien_probe_white": {
+   "parent": "alien_probe",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/alien_probe__white.glb",
+    "material": "materials/alien_probe_white.material.json"
    }
   },
   "alien_glow": {
@@ -10386,9 +10738,48 @@
      20,
      0
     ]
+   }
+  },
+  "alien_tripod_chrome": {
+   "parent": "alien_tripod",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
    },
    "mesh": {
-    "source": "meshes/alien_tripod.glb"
+    "source": "meshes/alien_tripod__chrome.glb",
+    "material": "materials/alien_tripod_chrome.material.json"
+   }
+  },
+  "alien_tripod_dark": {
+   "parent": "alien_tripod",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/alien_tripod__dark.glb",
+    "material": "materials/alien_tripod_dark.material.json"
+   }
+  },
+  "alien_tripod_steel": {
+   "parent": "alien_tripod",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/alien_tripod__steel.glb",
+    "material": "materials/alien_tripod_steel.material.json"
    }
   },
   "alien_left_recorder": {
@@ -10404,9 +10795,90 @@
      77,
      0
     ]
+   }
+  },
+  "alien_left_recorder_case": {
+   "parent": "alien_left_recorder",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
    },
    "mesh": {
-    "source": "meshes/alien_recorder.glb"
+    "source": "meshes/alien_recorder__case.glb",
+    "material": "materials/alien_recorder_case.material.json"
+   }
+  },
+  "alien_left_recorder_glass": {
+   "parent": "alien_left_recorder",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/alien_recorder__glass.glb",
+    "material": "materials/alien_recorder_glass.material.json"
+   }
+  },
+  "alien_left_recorder_red": {
+   "parent": "alien_left_recorder",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/alien_recorder__red.glb",
+    "material": "materials/alien_recorder_red.material.json"
+   }
+  },
+  "alien_left_recorder_rim": {
+   "parent": "alien_left_recorder",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/alien_recorder__rim.glb",
+    "material": "materials/alien_recorder_rim.material.json"
+   }
+  },
+  "alien_left_recorder_rubber": {
+   "parent": "alien_left_recorder",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/alien_recorder__rubber.glb",
+    "material": "materials/alien_recorder_rubber.material.json"
+   }
+  },
+  "alien_left_recorder_screen": {
+   "parent": "alien_left_recorder",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "mesh": {
+    "source": "meshes/alien_recorder__screen.glb",
+    "material": "materials/alien_recorder_screen.material.json"
    }
   }
  }

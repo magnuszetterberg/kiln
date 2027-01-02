@@ -438,6 +438,7 @@ LENS = {
 }
 -- Up from the cabin, over the creek, to where the moon is then
 HOME = {0.2636, 0.7660, 0.5857}
+RECORDER = {"case", "glass", "red", "rim", "rubber", "screen"}
 -- How far the eye has come after some seconds, what it sees at once, in degrees, where that is beside the goal, and how
 -- blurred. It also holds for the seconds before, when the picture is still small in the eyepiece
 local function sight(which, s)
@@ -825,7 +826,7 @@ function show(t, dt)
     sun.transform.rotation = frame == "lens" and vec3(-22, -29, 0) or c >= number["The moon base"] and vec3(-15, -46, 0) or vec3(-24, 60, 0)
     sun.light.shadow_distance = frame == "lens" and 300 or 220
     -- While they dance, one of them has the camera in its hands
-    world.find("alien_left_recorder").mesh.visible = which ~= "moon"
+    for _, part in ipairs(RECORDER) do world.find("alien_left_recorder_" .. part).mesh.visible = which ~= "moon" end
     if which == "moon" then moon.transform.position = vec3(0, far < 4e6 and HIGH or -4e8, 0) end
     if (which == "earth") ~= from_moon then
         from_moon = which == "earth"

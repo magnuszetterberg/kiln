@@ -258,3 +258,14 @@ The film spends 86 seconds in and at the car, and all of it was smooth shapes in
 * **Base:** plates with hatches, pads between the frames, a floor with a grate, and steel, rubber, wood, and wool from photos. `shaders/painted.glsl` is for everything painted: chips at edges that hands and boots reach, and dust on top
 * **Moon:** dust, tracks of wheels, and footprints are scans, and so are its rocks. The sun is low, so each stone has a long shadow, and light falls into the room. The Earth in the window has the same day as in the telescope
 * **Time:** on an Iris Xe at 1920x1080, 3 to 5 % more at the ship, in the landing, and in the base. The graphics card needs 400 MB more
+
+## 20. Aliens with skin, 2027-01-02
+
+![Four pictures of the dance on the moon, two before and two after. Before, the aliens are smooth like plastic dolls. After, they have ribs, knees, fingers, toes, and spotted skin, and their feet have left tracks](progress/20_aliens.jpg)
+
+* **Bodies:** the same parts and sizes, so they dance as before. Each part is now one skin, where muscles, ribs, collarbones, a spine, knees, and knuckles melt together (`smooth_add` in Sculta). The eyes lie in sockets
+* **Skin:** `shaders/alien_skin.glsl` has spots as on a toad, veins, pores, and folds, and light spreads below it. No two of them have the same spots
+* **Gear:** the camera, its tripod, and the mast with the lamp have joints, clamps, rubber feet, a cable, and a box for power
+* **Ground:** tracks of their feet, and pebbles
+* **Telescope:** the glass of the eyepiece is round. Since the new telescope, one saw the black corners of its picture when the eye left
+* **Time:** on an Iris Xe at 1920x1080, 34 ms in place of 31

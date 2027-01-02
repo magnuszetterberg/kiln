@@ -130,7 +130,7 @@ def make_base(w):
     for name, parent in (("telescope_stand", "base_telescope"), ("telescope_tube", "base_telescope_tube")):
         for kind in surfaces.split(w.HERE / "meshes" / f"{name}.glb", ("wood",)):
             w.add(f"base_{name}_{kind}", parent, mesh={"source": f"meshes/{name}__{kind}.glb", "material": f"materials/scope_{kind}.material.json"})
-    w.add("base_telescope_eye", "base_telescope_tube", EYEPIECE, [90, 0, 0], [0.068] * 3, mesh={"source": "plane", "material": w.material("eyepiece_earth", (1, 1, 1), 1, base_color_texture="textures/earth_globe.jpg", shader="shaders/eyepiece.glsl"), "casts_shadows": False})
+    w.add("base_telescope_eye", "base_telescope_tube", EYEPIECE, [90, 0, 0], [0.068] * 3, mesh={"source": "plane", "material": w.material("eyepiece_earth", (1, 1, 1), 1, base_color_texture="textures/earth_globe.jpg", shader="shaders/eyepiece.glsl", transparency="cutout"), "casts_shadows": False})
     make_aliens(w)
 
 
@@ -161,6 +161,11 @@ def make_ground(w, ground, wide):
             kind = 1 if size < 0.35 and dice.random() < 0.7 else int(dice.choice([2, 2, 3, 4, 6]))
             scale = size / wide_of[kind]
             rows[kind].append([x, height(x, z) - 0.10 * size, z, dice.uniform(0, 360), scale])
+    # Small ones where they dance, which one sees in the telescope
+    for x, z in dice.uniform((-53, -2), (-41, 12), (150, 2)):
+        size = min(0.035 * (1 - dice.random()) ** -0.5, 0.20)
+        if size < 0.07 or min(math.hypot(x + 48, z - at) for at in (3, 6, 9)) > 1.3:
+            rows[int(dice.choice([1, 2, 3, 4]))].append([x, height(x, z) - 0.12 * size, z, dice.uniform(0, 360), size / 1.8])
     for kind, places in rows.items():
         (w.HERE / "terrain" / f"moon_rocks_{kind}.copies.json").write_text('{"copies": [' + ",\n".join("[" + ", ".join(f"{v:.3f}" for v in p) + "]" for p in places) + "]}\n")
         w.add(f"moon_rocks_{kind}", "moon", mesh={"source": f"meshes/scan_moon_rock_0{kind}.glb", "material": f"materials/scan_moon_rock_0{kind}.material.json", "copies": f"terrain/moon_rocks_{kind}.copies.json"})
@@ -187,6 +192,9 @@ def make_ground(w, ground, wide):
     trail("track", [(-48, -34), (-56, -14), (-58.5, 4), (-54, 20), (-60, 44)], (2.3, 4.6), 4.3)
     trail("steps", [(-38.6, -9), (-41, -4), (-43, 2), (-45, 6)], (1.3, 2.6), 2.4)
     trail("steps", [(-43, 2), (-49, 1), (-56, -3)], (1.3, 2.6), 2.4)
+    # And where they danced
+    trail("steps", [(-45.5, 9.5), (-48.6, 8.6), (-48.3, 5.5), (-48.8, 2.5), (-46, 1.5)], (1.1, 2.2), 1.5)
+    trail("steps", [(-50.5, 7.5), (-47.2, 6.6), (-46.8, 3.6), (-50, 3.2)], (1.1, 2.2), 1.7)
 
 
 TELESCOPE, TO_EARTH = (-35.75, 1.62), (0.9, 0.40)  # X and height where it turns, and how far west and up the Earth is
@@ -195,8 +203,13 @@ EYEPIECE = (0, 0, 0.640)  # from there, along the tube. The glass has a radius o
 
 
 def bodies(root, children):
-    """Three of them, with the parts that scripts/aliens.lua moves."""
-    part = lambda name, parent, mesh: children.update({name: {"parent": parent, "transform": {"position": [0, 1, 0]}, "mesh": {"source": f"meshes/alien_{mesh}.glb"}}})
+    """Three of them, with the parts that scripts/aliens.lua moves. Each part is an entity of skin, and what it wears hangs on that."""
+    def part(name, parent, mesh):
+        look = {"material": "materials/alien_skin.material.json", "parameters": {"who": int(name.split("_")[1])}}
+        children[name] = {"parent": parent, "transform": {"position": [0, 1, 0]}, "mesh": {"source": f"meshes/alien_{mesh}__skin.glb"} | look}
+        for kind in surfaces.split(surfaces.HERE / "meshes" / f"alien_{mesh}.glb"):
+            if kind != "skin":
+                children[f"{name}_{kind}"] = {"parent": name, "mesh": {"source": f"meshes/alien_{mesh}__{kind}.glb", "material": f"materials/alien_{kind}.material.json"}}
     for i in range(1, 4):
         me = f"alien_{i}"
         children[me] = {"parent": root, "transform": {"position": [-48.0 if root == "aliens" else 0.0, -0.15, 3.0 * i]}}
@@ -211,13 +224,24 @@ def bodies(root, children):
 def make_aliens(w):
     """What they use stands outside of the window all the time. They are only there while somebody looks at them from the Earth."""
     ground = -0.15
-    w.add("alien_probe", "moon", (-44.6, ground, 4.0), [0, 70, 0], mesh={"source": "meshes/alien_probe.glb"})
+    w.material("alien_skin", (1, 1, 1), 1, finish="skin", finish_strength=0.8, spread=0.012, shader="shaders/alien_skin.glsl")
+    w.material("alien_eye", (0.003, 0.003, 0.005), 0.10, finish="clear_coat", finish_roughness=0.02)
+    w.material("alien_nail", (0.07, 0.075, 0.06), 0.30)
+    w.material("alien_glow", (0.1, 0.9, 1.0), 0.5, emissive=[0.4, 4.0, 5.0])
+    w.write("materials/alien_belt.material.json", surfaces.skin("leather", (0.060, 0.045, 0.034), 0.30))
+    w.write("materials/alien_dark.material.json", surfaces.skin("grain", (0.10, 0.10, 0.11), 0.10))
+    w.add("alien_probe", "moon", (-44.6, ground, 4.0), [0, 70, 0])
+    surfaces.dress(w, "alien_probe", "alien_probe")
     w.add("alien_glow", "alien_probe", (0, 1.80, 0), light={"type": "point", "color": [0.15, 0.85, 1.0], "intensity": 9, "range": 7, "shadows": False})
-    w.add("alien_tripod", "moon", (-45.3, ground, 6.0), [0, 20, 0], mesh={"source": "meshes/alien_tripod.glb"})
+    w.add("alien_tripod", "moon", (-45.3, ground, 6.0), [0, 20, 0])
+    surfaces.dress(w, "alien_tripod", "alien_tripod")
     # It still films the place where they danced. During the dance, one of them has it
-    w.add("alien_left_recorder", "moon", (-45.3, ground + 1.293, 6.0), [-4, 77, 0], mesh={"source": "meshes/alien_recorder.glb"})
+    w.add("alien_left_recorder", "moon", (-45.3, ground + 1.293, 6.0), [-4, 77, 0])
+    surfaces.dress(w, "alien_recorder", "alien_left_recorder", "alien_left_recorder")
     all_ = bodies("aliens", {"aliens": {"transform": {}, "script": {"source": "scripts/aliens.lua"}}})
-    all_["alien_recorder"] = {"parent": "alien_1", "transform": {"position": [0, 1.3, -0.4]}, "mesh": {"source": "meshes/alien_recorder.glb"}}
+    all_["alien_recorder"] = {"parent": "alien_1", "transform": {"position": [0, 1.3, -0.4]}}
+    for kind in surfaces.split(surfaces.HERE / "meshes" / "alien_recorder.glb"):
+        all_[f"alien_recorder_{kind}"] = {"parent": "alien_recorder", "mesh": {"source": f"meshes/alien_recorder__{kind}.glb", "material": f"materials/alien_recorder_{kind}.material.json"}}
     w.write("zones/aliens.prefab.json", {"entities": all_})
 
 

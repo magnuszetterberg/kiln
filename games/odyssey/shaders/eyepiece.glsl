@@ -62,7 +62,7 @@ void surface(inout Surface s, Place at) {
     } else {
         sum = gray * vec3(0.92, 1.0, 0.91);
     }
-    s.base_color.rgb = vec3(0.0);
+    s.base_color = vec4(vec3(0.0), r < 1.0 ? 1.0 : 0.0);  // round, so that one sees the brass around it
     s.metallic = 1.0;
     s.roughness = 1.0;
     // Less than in lens.glsl, because dark things get even darker when the picture is finished
