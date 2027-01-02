@@ -20,6 +20,7 @@ STANDING = (("spruce_b_near", 801.5, -54.0, 20, 85, 0.95), ("birch_b_near", 792.
 
 # Shoals: kind, number in shaders/lake_fish.glsl, how many, middle, size of the way in X and Z, height and width of the shoal, meters per second, chaos, and lengths
 PIKE_AT = 182.5  # the second of the film at which the pike crosses the way
+PIKE_SEEN = (811.0, 819.5, -47.0, -39.5)  # X and Z between which nothing large may lie, because it would hide the pike
 SHOALS = (("roach", 1, 190, (797.0, -5.0, -36.5), (4.2, 2.6), 1.0, 1.2, 0.55, 0.45, (0.17, 0.27)),
           ("perch", 0, 60, (806.0, -6.0, -46.2), (3.2, 2.0), 1.1, 1.4, 0.24, 0.8, (0.20, 0.36)),
           ("perch", 0, 46, (785.5, -5.2, -43.6), (2.8, 1.5), 0.7, 1.0, 0.30, 0.6, (0.18, 0.32)),
@@ -108,8 +109,8 @@ class Lake:
         for n, rows in pond.items():
             self.put(self.near, f"pondweed_{n}", mesh={"source": f"meshes/lake_pondweed_{n}.glb", "material": material, "copies": self.copies(f"pondweed_{n}", rows), "casts_shadows": False, "max_distance": 45})
         rows = []
-        for gx, gz in self.spots(190, 0.05, 0.93, 2.2) + [(x + rng.normal(0, 2.2), z + rng.normal(0, 2.2)) for x, z in self.way[::2]]:
-            rows += [turned(gx + rng.normal(0, 0.9), gz + rng.normal(0, 0.9), 0.5, 1.15) for _ in range(rng.integers(5, 13))]
+        for gx, gz in self.spots(190, 0.05, 0.93, 2.2) + [(x + rng.normal(0, 2.2), z + rng.normal(0, 2.2)) for x, z in np.concatenate([self.way] * 3)]:
+            rows += [turned(gx + rng.normal(0, 0.7), gz + rng.normal(0, 0.7), 0.35, 1.3) for _ in range(rng.integers(5, 15))]
         self.put(self.near, "eelgrass", mesh={"source": "meshes/lake_eelgrass.glb", "material": look("eelgrass", 1, sway=0.10), "copies": self.copies("eelgrass", [r for r in rows if level - r[1] > 0.9]), "casts_shadows": False, "max_distance": 35})
         # Lilies and reeds can be seen from the land and from the air, but not where the way goes in and out
         free = lambda x, z: self.off_way(x, z) > 2.6 and not (x < 772 and abs(z + 40) < 2.4) and not (x > 838 and abs(z + 40) < 3.4)
@@ -140,6 +141,8 @@ class Lake:
             self.put(self.always, f"lake_stones_{n}", mesh={"source": f"meshes/rock_{n}.glb", "material": "materials/stone_wet.material.json" if n == 1 else "materials/stone.material.json", "copies": self.copies(f"stones_{n}", rows), "max_distance": 90})
 
     def fish(self):
+        """Shoals have simple fish. A shader moves them, and `reach` says how far, so for Kiln each fish is as large as its whole way. It is then
+        always near and always in view, and with the fine mesh, they were 10 of the 12 million triangles of the lake."""
         w, rng = self.w, self.rng
         for i, (kind, number, count, (x, y, z), (wide_x, wide_z), high, across, speed, chaos, (small, large)) in enumerate(SHOALS):
             middle = (x, w.LEVEL + y, z)
@@ -147,11 +150,11 @@ class Lake:
             long = 2 * math.pi * 0.5 * (wide_x + wide_z) * 0.42
             for _ in range(count):
                 off = rng.normal(0, 0.33, 2).clip(-1, 1)
-                rows.append((x + off[0] * across, middle[1] + off[1] * high, z + rng.uniform(0, long), 0, large - (large - small) * rng.random() ** 0.6))
+                rows.append((x + off[0] * across, middle[1] + off[1] * high, z + (rng.uniform(0, long) if count > 1 else 0.575), 0, large - (large - small) * rng.random() ** 0.6))
             w.write(f"materials/lake_shoal_{i}.material.json", {"base_color": [1, 1, 1], "roughness": 0.35, "shader": "shaders/lake_fish.glsl", "double_sided": True, "transparency": "cutout", "reach": round(2.4 * (wide_x + wide_z) + long + 2, 1), "parameters": {
                 "species": number, "middle_x": x, "middle_y": middle[1], "middle_z": z, "wide_x": wide_x, "wide_z": wide_z, "hills": 0.35 if count > 1 else 0.12, "speed": speed * (-1) ** i, "chaos": chaos, "phase": 1.7 * i if count > 1 else round((math.pi - speed * PIKE_AT / (0.5 * (wide_x + wide_z))) % (2 * math.pi), 3),
                 "dart": 0.05 if count == 1 else 0.14, "wag": 3.0 if count == 1 else 8.0 if large > 0.1 else 16.0}})
-            self.put(self.near, f"shoal_{i}", mesh={"source": f"meshes/lake_{kind}.glb", "material": f"materials/lake_shoal_{i}.material.json", "copies": self.copies(f"shoal_{i}", rows), "casts_shadows": False, "max_distance": 45})
+            self.put(self.near, f"shoal_{i}", mesh={"source": f"meshes/lake_{kind}{'_shoal' if count > 1 else ''}.glb", "material": f"materials/lake_shoal_{i}.material.json", "copies": self.copies(f"shoal_{i}", rows), "casts_shadows": False, "max_distance": 45})
 
     def air(self):
         """Bubbles and dust. scripts/film.lua moves them to where the camera dives in."""
@@ -160,6 +163,46 @@ class Lake:
         self.put(self.near, "burst", (772, self.w.LEVEL - 1.2, -40), up, particles=bubble | {"life": 2.4, "speed": 1.5, "radius": 0.9, "size": 0.012, "end_size": 0.05})
         self.put(self.near, "burst_fine", (772, self.w.LEVEL - 1.0, -40), up, particles=bubble | {"life": 3.4, "speed": 0.9, "radius": 1.3, "size": 0.005, "end_size": 0.016, "gravity": -0.03})
         self.put(self.near, "motes", swarm={"look": "glow", "count": 0, "fill": True, "around_camera": True, "box": [13, 8, 13], "speed": 0.012, "wind": [0.02, 0.0, 0.015], "turbulence": 0.2, "turbulence_size": 1.4, "size": 0.0042, "color": [0.80, 0.95, 0.62], "brightness": 0.35})
+
+    def rays(self):
+        """Balls around the camera, see shaders/lake_rays.glsl. scripts/film.lua shows them below the water."""
+        last = 0.8
+        for i, far in enumerate((5.5, 17.0)):
+            look = self.w.material(f"lake_rays_{i}", (1, 1, 1), 1, shader="shaders/lake_rays.glsl", transparency="fade", double_sided=True, parameters={"level": self.w.LEVEL, "from_": last, "far_": far, "strong": 0.085}, reach=18)
+            self.always[f"lake_rays_{i}"] = {"parent": "camera", "transform": {"scale": [2 * far] * 3}, "mesh": {"source": "sphere", "material": look, "casts_shadows": False, "visible": False}}
+            last = far
+
+    def litter(self):
+        """What lies on the ground along the way of the camera: stones, pebbles in groups, branches, and trunks."""
+        w, rng = self.w, self.rng
+        beside = lambda low, high: self.way[rng.integers(len(self.way))] + (lambda a, r: np.array([math.cos(a), math.sin(a)]) * r)(rng.uniform(0, 2 * math.pi), rng.uniform(low, high))
+
+        def lie(name, count, low, high, small, large, sink, far, grow=2.0, room=0.9):
+            rows = []
+            while len(rows) < count:
+                x, z = beside(low, high)
+                size = small + (large - small) * rng.random() ** grow
+                hides = size > 0.5 and PIKE_SEEN[0] < x < PIKE_SEEN[1] and PIKE_SEEN[2] < z < PIKE_SEEN[3]
+                if not hides and self.share(x, z) < 0.93 and self.off_way(x, z) > room + 0.5 * size:
+                    rows.append((x, float(w.height(x, z)) - sink * size, z, rng.uniform(0, 360), size))
+            material = name.rstrip("0123456789").rstrip("_") if name[-2] == "_" else name
+            self.put(self.near, f"bed_{name}", mesh={"source": f"meshes/scan_{name}.glb", "material": f"materials/scan_{material}.material.json", "copies": self.copies(f"bed_{name}", rows), "max_distance": far})
+
+        for name in ("rock_moss_set_01_1", "rock_moss_set_01_4", "rock_moss_set_02_1", "rock_moss_set_02_3"):
+            lie(name, 26, 1.2, 11, 0.35, 1.7, 0.10, 50)
+        for n in (1, 2, 3):
+            lie(f"dry_branches_medium_01_{n}", 34, 0.6, 9, 0.7, 1.8, 0.01, 30, room=0.2)
+        lie("dead_tree_trunk", 5, 2.5, 9, 0.7, 1.1, 0.12, 50)
+        lie("dead_tree_trunk_02", 5, 2.5, 9, 0.7, 1.1, 0.12, 50)
+        lie("tree_stump_01", 4, 2.5, 8, 0.6, 1.0, 0.05, 50)
+        for n in (1, 2, 3):
+            rows = []
+            for gx, gz in [beside(0.0, 8.0) for _ in range(60)]:
+                for _ in range(rng.integers(6, 22)):
+                    x, z = gx + rng.normal(0, 0.55), gz + rng.normal(0, 0.55)
+                    size = 0.018 + 0.11 * rng.random() ** 4
+                    rows.append((x, float(w.height(x, z)) - 0.1 * size, z, rng.uniform(0, 360), size))
+            self.put(self.near, f"pebbles_{n}", mesh={"source": f"meshes/rock_{n}.glb", "material": "materials/stone.material.json", "copies": self.copies(f"pebbles_{n}", rows), "casts_shadows": False, "max_distance": 16})
 
     def sounds(self):
         """All are as loud as scripts/film.lua makes them."""
@@ -175,6 +218,8 @@ class Lake:
         self.stones()
         self.fish()
         self.air()
+        self.rays()
+        self.litter()
         self.sounds()
         self.w.things.update(self.always)
         self.w.write("zones/lake.prefab.json", {"entities": {"lake_near": {"transform": {}}, **self.near}})

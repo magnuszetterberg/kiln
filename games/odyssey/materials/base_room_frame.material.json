@@ -1,0 +1,1 @@
+{"base_color": [0.1789, 0.1789, 0.1626], "metallic": 0.2, "roughness": 0.5, "shader": "shaders/painted.glsl", "parameters": {"chips": 0.34, "dust": 0.3}}

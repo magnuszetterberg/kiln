@@ -81,7 +81,9 @@ function test_the_sun_rises_during_the_drive()
     at(from)
     expect(world.find("sky").atmosphere.time < 3.2, "it is not night at the start of the drive")
     at(to)
-    expect(math.abs(world.find("sky").atmosphere.time - 11) < 0.05, "it is not 11:00 at the end of the drive")
+    expect(math.abs(world.find("sky").atmosphere.time - 6.3) < 0.05, "the sun is not low at the end of the drive")
+    at(chapter("To the house"))
+    expect(math.abs(world.find("sky").atmosphere.time - 8.6) < 0.05, "the sun is not above the trees when the camera leaves the lake")
 end
 
 function test_chapters_join_without_a_jump()
@@ -277,6 +279,26 @@ function test_nothing_goes_black_on_the_way_into_a_telescope()
     end
 end
 
+function test_words_only_show_after_f1()
+    step(1)
+    local function shown()
+        local all = ""
+        for _, name in ipairs({"title", "clock", "keys"}) do all = all .. world.find(name).text.value end
+        return all
+    end
+    at(60)
+    expect(shown() == "", "there are words before somebody asks for them")
+    press("f1")
+    step(1)
+    release("f1")
+    step(1)
+    expect(shown():find("The woods") and shown():find("F1"), "F1 does not show the chapter and the keys")
+    press("f1")
+    step(1)
+    release("f1")
+    expect(shown() == "", "F1 does not take the words away")
+end
+
 function test_somebody_says_something_and_leaves_five_seconds_later()
     step(1)
     local off = shared.eye.moon_off * shared.begin[2]
@@ -295,7 +317,7 @@ function test_what_they_filmed_with_stays_and_they_come_to_visit()
     step(1)
     at(chapter("The moon base") + 20)
     expect(not world.find("aliens") and not world.find("visitors"), "somebody is still outside of the window")
-    expect(world.find("alien_probe") and world.find("alien_left_recorder").mesh.visible, "their lamp or their camera is gone")
+    expect(world.find("alien_probe") and world.find("alien_left_recorder_case").mesh.visible, "their lamp or their camera is gone")
     local from = shared.long - 9
     local before
     for t = from, shared.long - 2, 1 do
@@ -310,5 +332,17 @@ function test_what_they_filmed_with_stays_and_they_come_to_visit()
     end
     expect(before < 3, string.format("%.1f m from the telescope, the film is over", before))
     at(shared.eye.moon_on * shared.begin[2] + 12)
-    expect(not world.find("alien_left_recorder").mesh.visible, "there are two cameras while they dance")
+    expect(not world.find("alien_left_recorder_case").mesh.visible, "there are two cameras while they dance")
+end
+
+function test_plants_of_the_base_are_inside()
+    step(1)
+    local count = 0
+    for i = 0, 7 do
+        local tree = world.find("base_tree_" .. i)
+        local p = tree.transform.position
+        expect(p.x > -37 and p.x < -26.2 and math.abs(p.z) < 7, "tree " .. i .. " stands outside of the room")
+        count = count + 1
+    end
+    expect(count == 8 and not world.find("base_pachira_aquatica_01_0"), "there are other trees")
 end

@@ -1,0 +1,1 @@
+{"base_color": [1.0, 1.0, 1.0], "roughness": 1, "finish": "skin", "finish_strength": 0.8, "spread": 0.012, "shader": "shaders/alien_skin.glsl"}

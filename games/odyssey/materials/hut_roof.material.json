@@ -1,0 +1,1 @@
+{"base_color": [0.8, 0.78, 0.76], "roughness": 1.0, "tiling": 0.6667, "base_color_texture": "textures/skin_rust_color.jpg", "normal_texture": "textures/skin_rust_normal.jpg", "metallic_roughness_texture": "textures/skin_rust_rough.jpg", "shader": "shaders/overgrown.glsl", "parameters": {"moss": 0.16}}

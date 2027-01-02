@@ -1,8 +1,8 @@
 # The driver's door. Its hinge is at the origin
 # A car for one film: an old station wagon that nobody has built. It drives toward +Y and stands on Z 0
 units("m")
-def sec(w, zb, zt, r) = [(-w * 0.90, zb), (w * 0.90, zb), (w, zb + 0.10), (w * 1.01, (zb + zt) / 2), (w * 0.985, zt - 0.14), (w * 0.93, zt - 0.05), (w * r, zt), (-w * r, zt), (-w * 0.93, zt - 0.05), (-w * 0.985, zt - 0.14), (-w * 1.01, (zb + zt) / 2), (-w, zb + 0.10)]
+def sec(w, zb, zt, r) = fillet2d([(-w * 0.90, zb, 0.03), (w * 0.90, zb, 0.03), (w, zb + 0.10, 0.03), (w * 1.012, (zb + zt) / 2 - 0.02, 0.10), (w * 0.985, zt - 0.13, 0.03), (w * 0.94, zt - 0.045, 0.03), (w * r, zt, 0.08), (-w * r, zt, 0.08), (-w * 0.94, zt - 0.045, 0.03), (-w * 0.985, zt - 0.13, 0.03), (-w * 1.012, (zb + zt) / 2 - 0.02, 0.10), (-w, zb + 0.10, 0.03)], segs=4)
 _outside = loft([(-2.14, sec(0.72, 0.36, 0.64, 0.6)), (-2.06, sec(0.84, 0.27, 0.72, 0.7)), (-1.78, sec(0.89, 0.22, 0.80, 0.78)), (-1.25, sec(0.905, 0.20, 0.88, 0.8)), (-0.82, sec(0.91, 0.20, 0.94, 0.82)), (0.0, sec(0.905, 0.20, 0.97, 0.88)), (1.25, sec(0.915, 0.20, 0.99, 0.88)), (1.82, sec(0.90, 0.24, 0.98, 0.86)), (2.14, sec(0.85, 0.32, 0.92, 0.82)), (2.20, sec(0.76, 0.40, 0.84, 0.8))]) | rot(90, 0, 0)
-_arches = cyl(0.395, 0.60, segs=32, axis=x, at=[(0.78 * s, 1.275 * f, 0.34) for s in [-1, 1] for f in [-1, 1]])
+_arches = cyl(0.395, 0.60, segs=64, axis="x", at=[(0.78 * s, 1.275 * f, 0.34) for s in [-1, 1] for f in [-1, 1]])
 door = intersect(_outside, box(0.20, 0.965, 0.70, at=(-0.90, 0.065, 0.655))) | move(0.90, -0.55, 0) | mat("paint", color=(0.33, 0.02, 0.015)) | smooth(28)
-mirror = box(0.16, 0.09, 0.11, at=(-0.07, -0.02, 1.02)) | bevel("sharp", 0.025, segs=3) | mat("paint", color=(0.33, 0.02, 0.015)) | smooth(40)
+mirror = [box(0.168, 0.098, 0.116, at=(-0.07, -0.022, 1.02)) | bevel("sharp", 0.030, segs=6), box(0.06, 0.05, 0.03, at=(0.02, -0.02, 0.972)) | bevel("sharp", 0.008, segs=2)] | mat("paint", color=(0.33, 0.02, 0.015)) | smooth(40)

@@ -1,0 +1,14 @@
+# What the cabin in the woods stands on: field stones in rows, steps, and a stack of split firewood below a window. See hut.sculta
+units("m")
+def r(i) = sin(i * 127.1 + i * i * 3.71)
+def b(w, d, h, x, y, z, e) = box(w, d, h, at=(x, y, z)) | bevel("sharp", e)
+def stone(w, d, h, x, y, z, i) = box(w, d, h) | bevel("sharp", 0.055 + 0.014 * r(i + 5), segs=3) | rot(3.5 * r(i), 3.0 * r(i + 1), 2.5 * r(i + 2)) | move(x, y, z)
+stones_front = [stone(0.47 + 0.07 * r(20 * k + i), 0.30, 0.315 + 0.025 * r(i + 9 * k), -4.40 + 0.462 * i + 0.20 * (k % 2) + 0.03 * r(i + 31 * k), -2.985 + 0.025 * r(i * 3 + k), 0.235 - 0.30 * k + 0.014 * r(i + k), 20 * k + i) for k in range(6) for i in range(20)] | mat("stone") | smooth(60)
+stones_side = [stone(0.30, 0.47 + 0.07 * r(20 * k + i + 300), 0.315 + 0.025 * r(i + 9 * k), s * 4.475, -2.75 + 0.462 * i + 0.18 * (k % 2), 0.235 - 0.30 * k + 0.014 * r(i + k), 20 * k + i + 300) for s in [-1, 1] for k in range(6) for i in range(12)] | mat("stone") | smooth(60)
+# The ground falls away from the cabin, so the steps go along its wall, down to the left
+steps = [box(1.72, 1.02, 0.15, at=(0.03, -3.66, 0.360)) | bevel("sharp", 0.022, segs=3) | rot(0.4, 0.3, 0.4)] + [box(0.50, 0.98 + 0.05 * r(i), 0.17) | bevel("sharp", 0.026, segs=3) | rot(0.8 * r(i), 0.8 * r(i + 2), 1.6 * r(i + 4)) | move(-1.02 - 0.34 * i, -3.66 + 0.03 * r(i + 6), 0.175 - 0.175 * i) for i in range(7)] | mat("slab") | smooth(60)
+under_front = [stone(0.45 + 0.06 * r(9 * k + i), 0.34, 0.29 + 0.02 * r(i + k), 0.70 - 0.43 * i + 0.16 * (k % 2), -3.96 + 0.02 * r(i * 3 + k), 0.145 - 0.28 * k, 700 + 9 * k + i) for k in range(5) for i in range(9) if 0.70 - 0.43 * i > -0.9 - 0.56 * k] | mat("stone") | smooth(60)
+under_side = [stone(0.34, 0.45, 0.29, 0.74, -3.72 + 0.36 * i, 0.145 - 0.28 * k, 800 + 9 * k + i) for k in range(5) for i in range(2)] | mat("stone") | smooth(60)
+def log(x, z, i) = extrude2d(fillet2d([(-0.072, -0.045, 0.012), (0.070 + 0.014 * r(i), -0.050, 0.012), (0.045 + 0.018 * r(i + 2), 0.045 + 0.012 * r(i), 0.022), (-0.035 + 0.018 * r(i + 4), 0.062 + 0.010 * r(i + 1), 0.022)], segs=3), -0.18 - 0.018 * r(i + 6), 0.18, plane="xz") | rot(0, 90 * (i % 4) + 16 * r(i + 8), 0) | move(x, -3.40 + 0.022 * r(i + 9), z)
+firewood = [log(1.62 + 0.152 * i + 0.076 * (k % 2) + 0.012 * r(i + k), -1.02 + 0.112 * k + 0.010 * r(i + 5 * k), 15 * k + i) for k in range(17) for i in range(15)] | mat("firewood") | smooth(40)
+posts = [b(0.075, 0.075, 2.3, x, -3.40, -0.02, 0.006) for x in [1.45, 3.98]] + [b(2.80, 0.50, 0.022, 2.715, -3.42, 1.06, 0.004) | rot(0, 0, 0)] | mat("wood")

@@ -1,0 +1,1 @@
+{"base_color": [0.0021, 0.0021, 0.0024], "metallic": 0.0, "roughness": 1.0, "tiling": 10.0, "base_color_texture": "textures/skin_grain_color.jpg", "normal_texture": "textures/skin_grain_normal.jpg", "metallic_roughness_texture": "textures/skin_grain_rough.jpg", "shader": "shaders/worn.glsl", "parameters": {"dust": 0.5, "wear": 0.4}}

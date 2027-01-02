@@ -1,0 +1,1 @@
+{"base_color": [0.62, 0.62, 0.62], "roughness": 0.5, "shader": "shaders/worn.glsl", "parameters": {"gloss": 0.25, "dust": 0.3, "wear": 0.6}, "base_color_texture": "textures/car_map.jpg", "tiling": 3.1}

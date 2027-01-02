@@ -212,3 +212,117 @@ Real to the last second. Now no place is made of simple shapes any more.
 * Light probes measure the light that bounces. The screens of the parked ship changed in every frame, and that kept all 2570 probes at work. The screens stand still now, and Kiln only wakes the probes that can see a change (ticket #63). The ball of the moon below the base was half of what they drew, and is hidden near the ground
 * Measured on a slow chip, the Iris Xe in a laptop, at 1920x1080: 53 to 55 ms in place of 107 to 121 at the end of the landing, and 46 to 52 ms in place of 51 to 63 on the walk to the room. The GTX 1080 itself has not been measured yet
 * By day, the pictures of trees that cast the shadows only follow the sun. Kiln draws the shadows again only when that moves (ticket #58): 2.0 ms in place of 6.2 on the walk to the ship, on the same slow chip. Clouds have no stripes on the climb into space any more (ticket #52)
+
+## 16. Real plants and a low sun, 2027-01-02
+
+![Six pictures, before above and after below: the drive, the lake, and the meadow with the ship. Before, the light is flat and the trees are bright green. After, a low sun stands over the road and the water, and the meadow has tufts and herbs](progress/16_daylight.jpg)
+
+The film works, but it did not look real. From here on, each section makes one part of it look more like a photo, and starts with what is on the screen for the longest time.
+
+* **The light:** it was 11 o'clock for the whole day, with the flat light of noon. Now it is a quarter past six at the lake, and the sun stands over the road and glitters on the water. It climbs to half past eight while the camera is under water, where nobody sees shadows move, so that it reaches the meadow with the ship
+* **The trees:** their leaves gave back twice as much light as real ones, in a green that is too strong. Now they are as leaves are measured, and no two trees have the same green. `tools/match_trees.py` and `tools/switches.py` ran again, and nobody sees a switch: 11 of 255 at most
+* **The ground:** tufts of grass with seeds, dandelions, sorrel, ferns, dry branches, and rocks with moss are scans of real ones, from [Poly Haven](https://polyhaven.com). `tools/scans.py` makes single plants and tufts of them. Blades of grass from the GPU stand between them
+* **Time:** on an Iris Xe at 1920x1080, the lake, the garden, and the flight take 2 to 6% longer. The drive takes 77 ms in place of 67, because a low sun makes long shadows
+
+## 17. A car that somebody has used for forty years, 2027-01-02
+
+![Six pictures, before above and after below: the open door at night, the instruments by headlight, and the drive by day. Before, everything is a smooth shape in one color. After, there are grained plastic, stitched leather, woven seats, numbers on the instruments, and a map on the dashboard](progress/17_car.jpg)
+
+The film spends 86 seconds in and at the car, and all of it was smooth shapes in one color.
+
+* **Surfaces:** Sculta gives a mesh materials, but no places for photos. `tools/surfaces.py` makes one mesh for each material, and lays photos on it in meters. So the plastic has a grain, the wheel and the seats leather, and the middle of the seats wool. `shaders/worn.glsl` adds dust where it can lie, and places that hands have made smooth
+* **Shapes:** new dashboard with a stitched edge, vents with slats and fins, switches, a radio for cassettes, heater dials, a glove box, seats with rolls and bolsters, belts, a key with a ring, a cup, a map, and a little tree below the mirror. The wheels have tires with lugs and letters, and rims with holes
+* **Instruments:** numbers, an odometer, rings, and needles that cast a shadow
+* **Mirrors:** the glass is flat in its housing, and the shader turns what it shows to the eyes of the driver: the road, the edge of the forest, and in the inner one the rear window and the seats. All of it moves as the car does. Before, the side mirror was a gray plate
+* **Paint:** gaps between the doors, dirt behind the wheels, dust, and rubber around the windows
+* **Time:** on an Iris Xe at 1920x1080, 77 ms at the open door in place of 73, and as before in the drive
+
+## 18. A cabin that one can look into, 2027-01-02
+
+![Eight pictures, before above and after below: the cabin, the telescope, the path by the stream, and the pond. Before, the cabin is a box with glowing squares, and moss and ferns are neon green. After, it has boards, curtains, a lamp on a table, stones, and firewood, and the ground is that of a forest at night](progress/18_cabin.jpg)
+
+* **Cabin:** `meshes/hut.sculta` and `meshes/hut_stones.sculta`. Upright boards with narrow ones over the gaps, a door with iron bands, corrugated iron, a gutter, a chimney of single bricks, a foundation of single stones, steps, and 255 pieces of firewood
+* **Windows:** behind them is a room with curtains, a table with a lamp, books, and a candle. `shaders/hut_room.glsl` works out the light of these lamps itself. Real ones would shine through the walls, and cost more
+* **Boards:** `boards()` in `tools/surfaces.py` turns the photo along each board, and gives each its own part of it and its own number. So no two boards look the same, and paint comes off along the grain
+* **Ground:** moss in the colors of real moss. Ferns, stones, stumps, dead trunks, branches, and shoots of moss are scans. 18 layers of moss are gone, because the scanned stones have their own
+* **Telescope:** leather with a grain and a seam, old brass with scratches and fingerprints, rings with a grip
+* **Torch:** weaker when it points at the ground before one's feet, where it was only white
+* **Time:** on an Iris Xe at 1920x1080, 5 % more at the cabin, and as before at the stream
+
+## 19. A ship that has flown, and a moon of dust, 2027-01-02
+
+![Eight pictures, before above and after below: the ship in the meadow, the landing, the passage, and the room with the window. Before, everything is smooth and in one color. After, the ship has seams, signs, and dirt, the walls have plates and pads, and sunlight falls across the room from a field of stones](progress/19_moon.jpg)
+
+* **Ship:** `shaders/ship_hull.glsl` draws plates with gaps and rivets, the name, a stripe that has lost paint, warnings, runs of dirt, and dark tiles below. All signs are on one sheet, `textures/ship_marks.png`. The hull is rounder, and has latches, covers, vents, grab rails, and a probe
+* **Inside the ship:** quilted pads, lockers, signs, and seats of leather with belts
+* **Base:** plates with hatches, pads between the frames, a floor with a grate, and steel, rubber, wood, and wool from photos. `shaders/painted.glsl` is for everything painted: chips at edges that hands and boots reach, and dust on top
+* **Moon:** dust, tracks of wheels, and footprints are scans, and so are its rocks. The sun is low, so each stone has a long shadow, and light falls into the room. The Earth in the window has the same day as in the telescope
+* **Time:** on an Iris Xe at 1920x1080, 3 to 5 % more at the ship, in the landing, and in the base. The graphics card needs 400 MB more
+
+## 20. Aliens with skin, 2027-01-02
+
+![Four pictures of the dance on the moon, two before and two after. Before, the aliens are smooth like plastic dolls. After, they have ribs, knees, fingers, toes, and spotted skin, and their feet have left tracks](progress/20_aliens.jpg)
+
+* **Bodies:** the same parts and sizes, so they dance as before. Each part is now one skin, where muscles, ribs, collarbones, a spine, knees, and knuckles melt together (`smooth_add` in Sculta). The eyes lie in sockets
+* **Skin:** `shaders/alien_skin.glsl` has spots as on a toad, veins, pores, and folds, and light spreads below it. No two of them have the same spots
+* **Gear:** the camera, its tripod, and the mast with the lamp have joints, clamps, rubber feet, a cable, and a box for power
+* **Ground:** tracks of their feet, and pebbles
+* **Telescope:** the glass of the eyepiece is round. Since the new telescope, one saw the black corners of its picture when the eye left
+* **Time:** on an Iris Xe at 1920x1080, 34 ms in place of 31
+
+## 21. The Earth from above, 2027-01-02
+
+![Eight pictures, before above and after below: the plain from the ship, and three moments of the zoom onto the Earth. Before, the plain is smooth and green, and the maps are squares with hard edges. After, there are fields and lakes, and cities with streets that no edge cuts off](progress/21_earth.jpg)
+
+* **The zoom to the Earth at the end:** it went through four maps, and each was a square with its own light. Now all have the same night. Cities have streets and grow along their roads, and villages and single farms follow as the eye comes closer
+* **The edge of the real forest:** it is three kilometers wide. Painted woods, `woods_from_above`, lie over its edge, and over all of it from far away. They dissolve into the real trees in fine grains
+* **The land behind the forest:** woods with clearings, fields in rows, roads, and lakes, up to the mountains. Before, one saw a satellite picture there, far too close. What a pixel covers is now measured in both directions, because land that one sees from the side is stretched
+* **The real ground:** `shaders/land.glsl` changes its color from place to place, so its photos no longer repeat when one sees them from the air
+* **Faster:** two black plates stand beside the round picture of the telescope, where one sees nothing anyway. Leaves behind them cost nothing: on an Iris Xe at 1920x1080, the last look takes 97 ms in place of 130. The flight takes 60 in place of 54
+
+## 22. The lake, 2027-01-02
+
+![Eight pictures, before above and after below: under water. Before, the bottom is bare, and the water dark and the same everywhere. After, beams of sunlight come down through green water onto mossy stones, branches, and water plants, and the pike swims by](progress/22_lake.jpg)
+
+* **Light:** beams of sunlight come down from the waves (`shaders/lake_rays.glsl`), and move with them. They are two balls around the camera that only add light
+* **Bottom:** scanned stones with moss, branches, sunken trunks, a stump, and pebbles in groups. Mud and algae cover what lies below the water, and there is three times as much eelgrass
+* **Water:** green and a bit clearer, as in a small lake in summer
+* **Sun:** it no longer climbs during the whole dive, but jumps in the moment in which the camera goes through the surface. That saves 13 ms, because shadows stay as they are
+* **Pike:** it has a fixed place, and no large stone lies before it
+* **Time:** on an Iris Xe at 1920x1080, 125 ms in the densest plants in place of 94. Most of it is the eelgrass and the beams
+
+## 23. A real forest around the house, 2027-01-02
+
+![Eight pictures, before above and after below: the meadow with the house, the house behind its fence, the ship, and the sky during the climb. Before, smooth green walls with a flat top stand around the meadow, with few trees on them. After, a dense forest stands there, flowers grow in the grass, and the ship climbs toward a deck of clouds](progress/23_meadow.jpg)
+
+* **Land:** the lake and the house lay in a pit with walls of 45 degrees. Now they lie in a wide valley with soft slopes, where many more trees stand
+* **Spruces:** TreeGen makes simpler trees with larger sheets, and then a needle was 5 cm long, and a branch looked like one broad leaf. `tools/make_sprays.py` paints whole branches of many small twigs from TreeGen's own twigs, and spruces farther away than 32 meters use those. Needles that are thinner than a pixel no longer melt together: each pixel decides by chance, and antialiasing takes the average
+* **Meadow:** buttercups and ox-eye daisies (`meshes/meadow_daisy.sculta`) stand above the grass
+* **Clouds:** higher, smaller, and lighter, so they look like those of a summer day. The ship flies up through them
+* **Time:** on an Iris Xe at 1920x1080, 86 ms in place of 80 before the house, and 77 in place of 76 at the ship. The light probes of the house go as soon as one has left it, which pays for the trees
+
+## 24. A house that is eighty years old, 2027-01-02
+
+![Eight pictures, before above and after below: the house from outside, its front wall, the fireplace, and a door. Before, the paint is clean, the porch orange, and the bricks bright red. After, dirt has run down the walls, algae grow at their feet, the porch is gray, and the fireplace has soot](progress/24_house.jpg)
+
+* **Surfaces:** `shaders/old_house.glsl` adds what one sees up close: grain and cracks in painted wood, runs of dirt, algae where it stays wet, gray wood where the paint is gone, pits in bricks, soot above the fire, and burnt logs. `AGED` in `tools/old_house.py` says what gets which. The rooms of `games/house` stay as they were
+* **Time:** as before on an Iris Xe
+
+## 25. Morning mist, and a path that feet made, 2027-01-02
+
+![Eight pictures, before above and after below: two moments of the sunrise, the stream at night, and the last look through the telescope. Before, the mist is a red wall, and the path a dark band with sharp edges. After, the mist is gray and rose, one sees trees in it, and the path is worn and uneven](progress/25_morning.jpg)
+
+* **Mist:** Kiln lights it with the sun alone, which is deep red when it rises. `MORNING` in `scripts/film.lua` gives it back the blue of the sky, and it thins out earlier
+* **Ground of the woods:** the path and the moss have ragged edges, with patches from 10 centimeters to a meter, and leaves lie on the path. The ground is lighter, so one sees the visitors walk on it
+
+## 26. Nothing that nobody sees, 2027-01-02
+
+![Six pictures, before above and after below: the lake from below, the house behind its fence, and the stairs in the house. The lake looks the same. Before, the walls of the house are pale and the stairs are bright everywhere. After, the front of the house is darker, and on the stairs, there is only the light of the flashlight](progress/26_unseen.jpg)
+
+Each place was measured in the whole film, and alone with everything else taken out of the scene. The difference is what Kiln spends on things that nobody sees.
+
+* **Fish:** the 1050 fish of the shoals were 10 of the 12.6 million triangles of the lake. They swim up to 38 meters from where they stand in the file, so for Kiln each is always near. They now have simple meshes with 600 to 700 triangles, and the pike and its details stay
+* **Forest:** it is hidden under water, except when the view goes up steeply enough to see it through the surface
+* **Light in the house:** Kiln uses the first 4 boxes with light probes of a scene (ticket #66), and the moon base had 3 of them. So the upper floor and the front of the house had no bounced light, and shone. The boxes of the base now come and go with the camera
+* **Colors of the ground:** light probes see the photos of the ground without its shader, which gave the front an olive light. They are more neutral now, and `shaders/land.glsl` takes that back for the eye
+* **Time:** on an RTX 4070 Laptop at 1920x1080, in the lake 13.5 ms in place of 23.1 at 187 s, and 15.7 in place of 20.7 at 203 s. The view up through the surface at 212 s still takes 19.1 ms, in place of 20.4. The woods at night take 18.8 ms, and nearly all of that is for what one sees

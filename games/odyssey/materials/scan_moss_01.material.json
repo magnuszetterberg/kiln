@@ -1,0 +1,1 @@
+{"base_color": [0.45, 0.47, 0.50], "roughness": 1.0, "base_color_texture": "textures/scan_moss_01_color.png", "normal_texture": "textures/scan_moss_01_normal.jpg", "metallic_roughness_texture": "textures/scan_moss_01_rough.jpg", "finish": "leaf", "double_sided": true, "transparency": "cutout", "cutoff": 0.4}

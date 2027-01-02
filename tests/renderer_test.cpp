@@ -5037,6 +5037,28 @@ TEST_CASE_FIXTURE(Fixture, "from space, the sky is black, and clouds cover the l
     CHECK(color_at(still("hdr"), kCenter, kCenter).g > land + 0.1f);
 }
 
+TEST_CASE_FIXTURE(Fixture, "clouds cover a lake as they cover the land around it") {
+    kiln::Atmosphere sky;
+    sky.stars = 0.0f;
+    scene.camera.far_plane = 1e6f;
+    scene.materials[0].base_color = glm::vec3(0.0f);
+    scene.instances = {{glm::scale(glm::mat4(1.0f), glm::vec3(1e5f, 1, 1e5f)), kCube, 0}};
+    scene.camera_world = looking({0, -1, 0}, {0, 8'000, 0});
+    kiln::Water water;
+    water.width = water.length = 20'000.0f;
+    water.color = glm::vec3(0.0f);
+    const auto green = [&](float clouds, bool lake) {
+        sky.clouds = clouds;
+        show_sky(scene, sky);
+        scene.waters.clear();
+        if (lake) scene.waters = {{glm::translate(glm::mat4(1.0f), {0, 10, 0}), water}};
+        return color_at(still("hdr"), kCenter, kCenter).g;
+    };
+    const float land = green(1.0f, false);
+    CHECK(land > 3.0f * green(0.0f, true));
+    CHECK(green(1.0f, true) == doctest::Approx(land).epsilon(0.1));
+}
+
 TEST_CASE_FIXTURE(Fixture, "air turns distant land blue, but not what is near") {
     kiln::Atmosphere sky;
     sky.clouds = 0.0f;

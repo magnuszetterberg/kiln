@@ -1,4 +1,10 @@
 # What the camera stands on when nobody holds it. Its head is at Z 1.24
 units("m")
-legs = [sweep(circle2d(0.016, segs=12), [(0.03 * cos(a * pi / 180), 0.03 * sin(a * pi / 180), 1.16), (0.44 * cos(a * pi / 180), 0.44 * sin(a * pi / 180), 0.0)], cap="round") for a in [30, 150, 270]] | mat("dark", color=(0.10, 0.10, 0.11), metallic=1, roughness=0.35) | smooth(50)
-head = [cyl(0.045, 0.10, segs=28, at=(0, 0, 1.16)) | bevel("sharp", 0.008, segs=2), cyl(0.060, 0.024, segs=28, at=(0, 0, 1.228))] | mat("dark", color=(0.10, 0.10, 0.11), metallic=1, roughness=0.35) | smooth(50)
+legs = [sweep(circle2d(0.014, segs=14), [(0.03 * cos(a * pi / 180), 0.03 * sin(a * pi / 180), 1.14), (0.27 * cos(a * pi / 180), 0.27 * sin(a * pi / 180), 0.48)], cap="round") for a in [30, 150, 270]] | mat("steel", color=(0.16, 0.16, 0.17), metallic=1, roughness=0.35) | smooth(50)
+lower = [sweep(circle2d(0.0095, segs=12), [(0.25 * cos(a * pi / 180), 0.25 * sin(a * pi / 180), 0.535), (0.44 * cos(a * pi / 180), 0.44 * sin(a * pi / 180), 0.01)], cap="round") for a in [30, 150, 270]] | mat("chrome", color=(0.5, 0.5, 0.5), metallic=1, roughness=0.3) | smooth(50)
+clamps = [sphere(0.022, segs=20, rings=12, at=(0.27 * cos(a * pi / 180), 0.27 * sin(a * pi / 180), 0.48)) for a in [30, 150, 270]] | mat("dark", color=(0.06, 0.06, 0.065), roughness=0.5) | smooth(60)
+feet = [sphere(1, segs=20, rings=12) | scale(0.026, 0.026, 0.014) | translate((0.443 * cos(a * pi / 180), 0.443 * sin(a * pi / 180), 0.010)) for a in [30, 150, 270]] | mat("dark", color=(0.06, 0.06, 0.065), roughness=0.5) | smooth(60)
+braces = [cyl(0.005, 0.185, segs=10) | rot(0, 62, a) | translate((0.085 * cos(a * pi / 180), 0.085 * sin(a * pi / 180), 0.80)) for a in [30, 150, 270]] | mat("steel", color=(0.16, 0.16, 0.17), metallic=1, roughness=0.35) | smooth(50)
+column = cyl(0.014, 0.42, segs=20, at=(0, 0, 0.95)) | mat("chrome", color=(0.5, 0.5, 0.5), metallic=1, roughness=0.3) | smooth(50)
+head = [cyl(0.045, 0.09, segs=32, at=(0, 0, 1.16)) | bevel("sharp", 0.008, segs=2), cyl(0.060, 0.024, segs=32, at=(0, 0, 1.228)) | bevel("sharp", 0.005, segs=2)] | mat("dark", color=(0.06, 0.06, 0.065), roughness=0.5) | smooth(50)
+handle = sweep(circle2d(0.008, segs=12), [(0.03, 0, 1.17), (0.12, -0.05, 1.10), (0.20, -0.08, 1.04)], cap="round") | mat("dark", color=(0.06, 0.06, 0.065), roughness=0.5) | smooth(60)

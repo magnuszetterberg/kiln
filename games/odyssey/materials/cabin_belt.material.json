@@ -1,0 +1,1 @@
+{"base_color": [0.035, 0.033, 0.032], "roughness": 1.0, "tiling": 28.5714, "base_color_texture": "textures/skin_linen_color.jpg", "normal_texture": "textures/skin_linen_normal.jpg", "metallic_roughness_texture": "textures/skin_linen_rough.jpg", "shader": "shaders/worn.glsl", "parameters": {"dust": 0.0, "wear": 0.5}}

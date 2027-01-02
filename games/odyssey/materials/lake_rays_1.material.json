@@ -1,0 +1,1 @@
+{"base_color": [1.0, 1.0, 1.0], "roughness": 1, "shader": "shaders/lake_rays.glsl", "transparency": "fade", "double_sided": true, "parameters": {"level": 60.0, "from_": 5.5, "far_": 17.0, "strong": 0.085}, "reach": 18}

@@ -114,9 +114,12 @@ def make_heights():
     land = woods.shape(x, z, land, far)
     # The lake in its hollow, and level ground for the house and the ship
     r = np.hypot((x - LAKE[0]) / LAKE_SIZE[0], (z - LAKE[1]) / LAKE_SIZE[1])
-    land += (LEVEL + 2.0 - land) * (1 - smooth(1.25, 2.6, r)) * smooth(7, 22, far)
+    # Both lie in a wide valley. Its slopes are soft, or they would look like the walls of a pit
+    ragged = 0.35 * noise(x, z, 60, 31) + 0.15 * noise(x, z, 23, 32)
+    land += (LEVEL + 2.0 - land) * (1 - smooth(1.25, 3.3, r + ragged * smooth(1.25, 1.9, r))) * smooth(7, 22, far)
     yard = np.maximum(abs(x - 903) / 34, abs(z + 41) / 30)
-    land += (LEVEL + 2.4 - land) * (1 - smooth(1.0, 1.7, yard)) * smooth(1.05, 1.3, r)
+    beyond = np.hypot(np.maximum(abs(x - 903) - 34, 0), np.maximum(abs(z + 41) - 30, 0))
+    land += (LEVEL + 2.4 - land) * (1 - smooth(0, 125, beyond + 40 * ragged * smooth(4, 30, beyond))) * smooth(1.05, 1.3, r) * smooth(7, 22, far)
     land += np.where(r < 1.25, (LEVEL - 9.5 * (1 - np.minimum(r, 1) ** 2.2) + 2.0 * smooth(1.0, 1.25, r)) - land, 0)
     land += the_lake.ground(x, z, r, noise)
     return np.clip(land, 0, TALL), level, woods
@@ -228,6 +231,10 @@ def make_land():
     spread = []
     for count, x0, x1, z0, z1 in ((95000, -1480, 1480, -1480, 1480), (330, -985, -785, 75, 290)):
         spread.append(np.stack([rng.uniform(x0, x1, count), rng.uniform(z0, z1, count)], 1))
+    # The slopes around the lake and the house, which one sees for a long time
+    own = np.random.default_rng(41)
+    around = np.stack([own.uniform(690, 1090, 7000), own.uniform(-250, 170, 7000)], 1)
+    spread.append(around[own.random(7000) < 1 - smooth(140, 210, np.hypot(around[:, 0] - 870, around[:, 1] + 41))])
     places = np.concatenate(spread)
     for way, free in ((road[::2], 8.5), (np.array(WOODS_WAY), 2.2)):
         places = places[np.min([np.hypot(places[:, 0] - x, places[:, 1] - z) for x, z in way], 0) > free]
@@ -264,6 +271,8 @@ def make_land():
         mesh = terrain(name, up - low, wide, float(up.max() - low), f"textures/earth_{name}.jpg", look, casts_shadows=False)
         add(name, "earth", (0, low, 0), mesh=mesh)
 
+    # Painted woods above the edge of the real ones, which one sees from the moon
+    add("woods_from_above", "earth", (0, 30, 0), None, (1.05, 1, 1.05), mesh={"source": "terrain/land.terrain.json", "material": material("woods_from_above", (1, 1, 1), 0.95, base_color_texture="textures/earth_country.jpg", shader="shaders/far_land.glsl", transparency="cutout"), "casts_shadows": False, "visible": False})
     the_drive.make_trees(sys.modules[__name__], places, woods.trees)
 
     # Posts show the speed
@@ -286,7 +295,7 @@ SWIM = [(768, -40), (773.5, -40.2), (779, -42), (786, -41), (791, -39.5), (797, 
 
 
 def make_lake():
-    add("lake", "earth", (LAKE[0], LEVEL, LAKE[1]), water={"width": 2.5 * LAKE_SIZE[0], "length": 2.5 * LAKE_SIZE[1], "wind": 3, "clarity": 21, "color": [0.021, 0.038, 0.030]})
+    add("lake", "earth", (LAKE[0], LEVEL, LAKE[1]), water={"width": 2.5 * LAKE_SIZE[0], "length": 2.5 * LAKE_SIZE[1], "wind": 3, "clarity": 19, "color": [0.027, 0.039, 0.026]})
     the_lake.Lake(sys.modules[__name__]).make(even(np.array(SWIM, float), 0.5))
 
 
@@ -352,16 +361,19 @@ def make_space():
             if name == "moon_middle":
                 ground -= 250 * smooth(wide * 0.47, wide * 0.5, edge)
         low = float(ground.min())
-        look = {"shader": "shaders/moon.glsl", "parameters": place | ({"clean": 45} if name == "moon_land" else {})}
+        look = {"shader": "shaders/moon.glsl", "parameters": place | ({"clean": 45, "photo": 1} if name == "moon_land" else {})}
+        if name == "moon_land":
+            look |= {"normal_texture": "textures/moon_dust_normal.jpg", "metallic_roughness_texture": "textures/moon_dust_light.jpg", "tiling": round(wide / 3.1)}
+            the_base.make_ground(sys.modules[__name__], ground, wide)
         add(name, "moon", (0, low, 0), mesh=terrain(name, ground - low, wide, float(ground.max() - low), "textures/moon_map.jpg", look, **({} if name == "moon_land" else {"casts_shadows": False})))
     ball = lambda name, picture, **more: {"source": "meshes/globe.glb", "material": material(name, (1, 1, 1), 1, base_color_texture=f"textures/{picture}.jpg", **more), "casts_shadows": False}
     # scripts/film.lua turns it: seen from the Earth, it shows the side that everybody knows
     add("moon_ball", None, (0, MOON_AWAY, 0), [180, 0, 0], [MOON_RADIUS] * 3, mesh=ball("moon_ball", "moon_map", shader="shaders/moon.glsl", parameters={"globe": 1}))
     add("earth_ball", "moon", (-0.9 * MOON_AWAY, 0.40 * MOON_AWAY, 0), [0, 0, -114], [EARTH_RADIUS] * 3,
-        mesh=ball("earth_ball", "earth_globe", shader="shaders/earth.glsl", parameters={"globe": 1, "latitude": 46, "longitude": 4, "clouds_": 0.5}))
+        mesh=ball("earth_ball", "earth_globe", shader="shaders/earth.glsl", parameters={"globe": 1, "latitude": 46, "longitude": 4, "clouds_": 0.5}) | {"parameters": {"globe": 1, "latitude": 46, "longitude": 4, "clouds_": 0.5, "towns": 2.5}})  # with the same day as in the telescope
     # The same where the film is, for the last look through the telescope. A bit lower than the land
     add("earth_below", None, (0, -EARTH_RADIUS - 5000, 0), None, [EARTH_RADIUS] * 3, mesh={"visible": False, "source": "meshes/globe.glb", "material": "materials/earth_ball.material.json", "casts_shadows": False})
-    material("eyepiece_moon", (1, 1, 1), 1, base_color_texture="textures/moon_map.jpg", shader="shaders/eyepiece.glsl")
+    material("eyepiece_moon", (1, 1, 1), 1, base_color_texture="textures/moon_map.jpg", shader="shaders/eyepiece.glsl", transparency="cutout")
     # Around everything, for the time when there is no air
     write("materials/star_ball.material.json", {"base_color": [0, 0, 0], "roughness": 1, "shader": "shaders/stars.glsl", "double_sided": True, "transparency": "fade"})
     add("star_ball", None, scale=[9e8] * 3, mesh={"visible": False, "source": "meshes/globe.glb", "material": "materials/star_ball.material.json", "casts_shadows": False})
@@ -662,15 +674,17 @@ def main():
         "camera": {"transform": {"position": [0, 100, 0]}, "camera": {"fov": 62, "near": 0.05, "far": 1_000_000_000, "bloom": 0.05},
                    "auto_exposure": {"strength": 0.75, "min": -3, "max": 4, "to_dark": 2.5, "to_bright": 1},
                    "film": {"look": "film", "contrast": 1.05, "saturation": 0.96, "vignette": 0.22, "grain": 0.012, "shader": "shaders/lens.glsl"}, "audio_listener": {}, "script": {"source": "scripts/film.lua"}},
+        # In a telescope, one sees a round picture. What would be beside it is behind these, so that nobody has to draw it
+        **{f"beside_{side}": {"parent": "camera", "transform": {"position": [0, 0, -1]}, "mesh": {"source": "cube", "material": material("beside", (0, 0, 0), 1, metallic=1), "casts_shadows": False, "visible": False}} for side in ("left", "right")},
         # A narrow beam, and a faint ring of light around it that casts no shadows
         "torch": {"transform": {}, "light": {"type": "spot", "color": [1, 0.93, 0.80], "intensity": 0, "range": 24, "inner_angle": 4, "outer_angle": 21, "radius": 0.02}},
         "torch_spill": {"parent": "torch", "light": {"type": "spot", "color": [1, 0.93, 0.80], "intensity": 0, "range": 14, "inner_angle": 10, "outer_angle": 52, "shadows": False}},
         "fog": {"transform": {"position": [0, round(woods.level, 2), 0]}, "fog": {"density": 0.03, "falloff": 0.16, "shafts": 0.35}},
-        "sky": {"transform": {}, "atmosphere": {"time": 2.5, "clouds": 0.3, "haze": 0.9, "moonlight": 4, "shadow_distance": 45, "air_before_land": 1}},
-        "title": words("bottom", -60, 34), "clock": words("bottom", -28, 20), "keys": words("top", 24, 20), "subtitle": words("bottom", -118, 46), **things}
+        "sky": {"transform": {}, "atmosphere": {"time": 2.5, "clouds": 0.3, "cloud_height": 3500, "cloud_thickness": 900, "cloud_density": 0.5, "haze": 0.9, "moonlight": 4, "shadow_distance": 45, "air_before_land": 1}},
+        "title": words("bottom", -60, 34), "clock": words("bottom", -28, 20), "keys": words("top", 24, 20), "subtitle": words("bottom", -130, 96), **things}
     write("scenes/main.scene.json", {"entities": scene})
     write("project.json", {"name": "Odyssey", "main_scene": "scenes/main.scene.json", "width": 1920, "height": 1080, "render_scale": 0.85, "actions": {
-        "pause": ["space", "pad1_start"], "next": ["right", "pad1_right"], "back": ["left", "pad1_left"], "faster": ["up", "pad1_up"], "slower": ["down", "pad1_down"], "words": ["h"], "again": ["r"], "quit": ["escape"]}})
+        "pause": ["space", "pad1_start"], "next": ["right", "pad1_right"], "back": ["left", "pad1_left"], "faster": ["up", "pad1_up"], "slower": ["down", "pad1_down"], "words": ["f1"], "again": ["r"], "quit": ["escape"]}, "view_keys": {"help": ["f2"]}})
 
 
 if __name__ == "__main__":

@@ -1,6 +1,13 @@
-# What they came to put up: a mast on three thin legs, with a ring and a light
+# What they came to put up: a mast on three thin legs, with a ring, a light in it, a box for its power, and a cable
 units("m")
-mast = cyl(0.018, 1.25, segs=20, at=(0, 0, 0.925)) | mat("dark", color=(0.10, 0.10, 0.11), metallic=1, roughness=0.35) | smooth(50)
-legs = [sweep(circle2d(0.014, segs=10), [(0, 0, 0.62), (0.28 * cos(a * pi / 180), 0.28 * sin(a * pi / 180), 0.42), (0.52 * cos(a * pi / 180), 0.52 * sin(a * pi / 180), 0.0)]) for a in [30, 150, 270]] | mat("dark", color=(0.10, 0.10, 0.11), metallic=1, roughness=0.35) | smooth(50)
-ring = torus(0.27, 0.022, segs=56, rings=14) | rot(90, 0, 0) | translate((0, 0, 1.80)) | mat("dark", color=(0.10, 0.10, 0.11), metallic=1, roughness=0.35) | smooth(60)
-core = sphere(0.085, segs=28, rings=14, at=(0, 0, 1.80)) | mat("glow", color=(0.1, 0.9, 1.0), emissive=(0.08, 0.8, 1.0), emissive_strength=5) | smooth(60)
+mast = [cyl(0.018, 0.70, segs=24, at=(0, 0, 0.90)), cyl(0.013, 0.62, segs=24, at=(0, 0, 1.26)), cyl(0.026, 0.05, segs=24, at=(0, 0, 1.25)) | bevel("sharp", 0.006, segs=2), cyl(0.034, 0.07, segs=24, at=(0, 0, 0.62)) | bevel("sharp", 0.008, segs=2)] | mat("steel", color=(0.16, 0.16, 0.17), metallic=1, roughness=0.35) | smooth(50)
+legs = [sweep(circle2d(0.013, segs=12), [(0, 0, 0.62), (0.28 * cos(a * pi / 180), 0.28 * sin(a * pi / 180), 0.42), (0.52 * cos(a * pi / 180), 0.52 * sin(a * pi / 180), 0.02)]) for a in [30, 150, 270]] | mat("steel", color=(0.16, 0.16, 0.17), metallic=1, roughness=0.35) | smooth(50)
+knees = [sphere(0.021, segs=20, rings=12, at=(0.28 * cos(a * pi / 180), 0.28 * sin(a * pi / 180), 0.42)) for a in [30, 150, 270]] | mat("dark", color=(0.06, 0.06, 0.065), roughness=0.5) | smooth(60)
+feet = [cyl(0.050, 0.018, segs=28, at=(0.52 * cos(a * pi / 180), 0.52 * sin(a * pi / 180), 0.012)) | bevel("sharp", 0.006, segs=2) for a in [30, 150, 270]] | mat("dark", color=(0.06, 0.06, 0.065), roughness=0.5) | smooth(50)
+ring = torus(0.27, 0.020, segs=72, rings=18) | rot(90, 0, 0) | translate((0, 0, 1.80)) | mat("white", color=(0.55, 0.55, 0.53), roughness=0.4) | smooth(60)
+bands = [torus(0.0215, 0.006, segs=24, rings=10) | rot(0, 0, 0) | translate((0.27, 0, 0)) | rot(0, a, 0) | translate((0, 0, 1.80)) for a in [0, 45, 90, 135, 180, 225, 270, 315]] | mat("dark", color=(0.06, 0.06, 0.065), roughness=0.5) | smooth(60)
+spokes = [cyl(0.0035, 0.19, segs=10) | translate((0, 0, 0.170)) | rot(0, a, 0) | translate((0, 0, 1.80)) for a in [0, 60, 120, 180, 240, 300]] | mat("steel", color=(0.16, 0.16, 0.17), metallic=1, roughness=0.35) | smooth(60)
+core = sphere(0.085, segs=36, rings=20, at=(0, 0, 1.80)) | mat("glow", color=(0.1, 0.9, 1.0), emissive=(0.08, 0.8, 1.0), emissive_strength=5) | smooth(60)
+box_ = box(0.16, 0.10, 0.22, at=(0, -0.075, 0.78)) | bevel("sharp", 0.014, segs=3) | mat("white", color=(0.55, 0.55, 0.53), roughness=0.4) | smooth(50)
+fins = [box(0.13, 0.014, 0.008, at=(0, -0.130, 0.72 + 0.024 * i)) for i in range(6)] | mat("dark", color=(0.06, 0.06, 0.065), roughness=0.5)
+cable = sweep(circle2d(0.007, segs=10), [(0.05, -0.08, 0.68), (0.09, -0.12, 0.40), (0.16, -0.20, 0.06), (0.34, -0.34, 0.010), (0.62, -0.28, 0.010), (0.80, -0.46, 0.010)], cap="round") | mat("dark", color=(0.06, 0.06, 0.065), roughness=0.5) | smooth(60)

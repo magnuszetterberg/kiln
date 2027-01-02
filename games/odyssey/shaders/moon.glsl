@@ -5,6 +5,8 @@ uniform float globe = 0.0;      // 1 for the ball, 0 for ground around the base
 uniform float lit = 0.0;        // the ball: 1 gives it the light of the sun as it is at the base. The sky of the Earth has the sun elsewhere
 uniform float clean = 0.0;      // no small craters this close to the middle, in meters
 
+uniform float photo = 0.0;
+
 // Bends the ground as a crater does in some of the squares of a grid. The sum of their light and dark goes to `dust`
 void craters(vec2 p, float size, float pixel, float share, inout vec2 bend, inout float dust) {
     float seen_ = 1.0 - smoothstep(0.05, 0.22, pixel / size);
@@ -24,6 +26,8 @@ void craters(vec2 p, float size, float pixel, float share, inout vec2 bend, inou
 }
 
 void surface(inout Surface s, Place at) {
+    // Close to the base, there is a photo of dust: its bumps are in the normal, and how light it is in the roughness
+    float light = photo > 0.5 ? 2.0 * s.roughness : 1.0;
     vec3 way = globe > 0.5 ? normalize(at.local) : normalize(vec3(at.local.x, 1737400.0, at.local.z));
     float tilt = radians(latitude);
     float pole = -way.z * cos(tilt) + way.y * sin(tilt), outward = way.y * cos(tilt) + way.z * sin(tilt);
@@ -66,6 +70,12 @@ void surface(inout Surface s, Place at) {
         s2 = s2 * turn;
         rough += s2.xz * 0.16 * (1.0 - smoothstep(0.006, 0.05, pixel));
         dust += 0.18 * (grains - 0.5) * (1.0 - smoothstep(0.006, 0.05, pixel));
+    }
+    if (photo > 0.5) {
+        // In some places more than in others, so that nobody sees it repeat
+        float more = 0.45 + 0.95 * smoothstep(0.30, 0.72, noise(vec3(p.x, 2.0, p.y) * 0.37)) * (0.6 + 0.4 * noise(vec3(p.x, 5.0, p.y) * 0.071));
+        s.normal = normalize(mix(at.normal, s.normal, more));
+        dust += 0.55 * (light - 1.0) * more;
     }
     s.normal = normalize(s.normal + vec3(bend.x * 0.42 + rough.x * -1.0, 0.0, bend.y * 0.42 + rough.y * -1.0) * -1.0);
     float wide = clouds(vec3(p.x, 0.0, p.y) / 900.0 + 7.0, 4), patches = clouds(vec3(p.x, 0.0, p.y) / 21.0, 3);

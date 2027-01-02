@@ -1,1 +1,1 @@
-{"base_color": [1, 1, 1], "roughness": 1, "metallic": 1, "base_color_texture": "images/house_foundation_color.jpg", "normal_texture": "images/house_foundation_normal.jpg", "metallic_roughness_texture": "images/house_foundation_rough.jpg"}
+{"base_color": [1, 1, 1], "roughness": 1, "metallic": 1, "base_color_texture": "images/house_foundation_color.jpg", "normal_texture": "images/house_foundation_normal.jpg", "metallic_roughness_texture": "images/house_foundation_rough.jpg", "shader": "shaders/old_house.glsl", "parameters": {"bricks": 1, "wet": 0.1}}

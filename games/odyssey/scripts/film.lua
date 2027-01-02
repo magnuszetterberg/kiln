@@ -19,9 +19,11 @@ SECONDS = {
     {"The moon base", 24},
     {"Home", 27},
 }
--- Chapter, share of it that has gone by, and hour of the day. The sun rises while the car drives. Before and after that,
--- time stands still: when the sun or the moon moves, all their shadows have to be drawn again in every frame.
-HOURS = {{1, 0, 2.6}, {4, 0.09, 2.6}, {4, 0.17, 3.6}, {4, 1, 11}}
+-- Chapter, share of it that has gone by, and hour of the day. The sun rises while the car drives, and is still low at the lake,
+-- where it stands over the water. In the moment in which the camera dives, two hours go by, so that it comes over the trees and
+-- into the meadow with the ship. Else, time stands still: when the sun or the moon moves, all their shadows have to be drawn
+-- again in every frame.
+HOURS = {{1, 0, 2.6}, {4, 0.09, 2.6}, {4, 0.17, 3.6}, {4, 1, 6.3}, {6, 1, 6.3}, {7, 0.001, 8.6}}
 GLOOM = 1.5 -- how much brighter the picture can get in the house, in steps of two times
 -- What somebody says at the first telescope, how many seconds before the eye leaves it, and for how long one can read it
 SAYS = {"...wtf", 5, 3.5}
@@ -47,9 +49,19 @@ ZONES = {
     {name = "house_down", prefab = "zones/house_down.prefab.json", from = {7, 0.40}, to = {11, 0.35}},
     {name = "house_up", prefab = "zones/house_up.prefab.json", from = {7, 0.50}, to = {11, 0.35}},
     {name = "house_near", prefab = "zones/house_near.prefab.json", from = {7, 0.60}, to = {11, 0.35}},
+    -- The bounced light of the base, for the eye at the telescope and for who lands there. Kiln only uses the first 4 boxes with
+    -- light probes, so while these are there, the rooms of the house get none (#66)
+    {name = "base_bounce_seen", prefab = "zones/base_bounce.prefab.json", parent = "moon", from = {1, 0}, to = {1, "moon_off"}},
+    {name = "base_bounce", prefab = "zones/base_bounce.prefab.json", parent = "moon", from = {15, 0}, to = {17, "earth_on"}},
+    -- Light probes take a lot of time, and out in the meadow nobody sees what they do
+    {name = "house_bounce", prefab = "zones/house_bounce.prefab.json", from = {7, 0.60}, to = {10, 0.25}},
 }
 -- How thick the mist is, by chapter and share of it
-MIST = {{1, 0, 0.016}, {2, 0, 0.020}, {2, 0.3, 0.034}, {3, 0, 0.022}, {4, 0.12, 0.010}, {4, 0.34, 0.0016}, {4, 0.6, 0.00012}, {9, 0.02, 0.00012}, {9, 0.08, 0.0003}, {9, 0.9, 0.0003}, {9, 0.97, 0.00012}, {10, 1, 0.00012}, {11, 0.5, 0}}
+MIST = {{1, 0, 0.016}, {2, 0, 0.020}, {2, 0.3, 0.034}, {3, 0, 0.022}, {4, 0.12, 0.009}, {4, 0.22, 0.0040}, {4, 0.34, 0.0013}, {4, 0.6, 0.00012}, {9, 0.02, 0.00012}, {9, 0.08, 0.0003}, {9, 0.9, 0.0003}, {9, 0.97, 0.00012}, {10, 1, 0.00012}, {11, 0.5, 0}}
+
+-- Mist gets its color from the sun alone, which is deep red when it rises. The blue light of the sky is missing in it, so here
+-- it comes back: how much, by chapter and share of it
+MORNING = {{4, 0.07, 0}, {4, 0.16, 1}, {4, 0.26, 0.85}, {4, 0.55, 0}}
 
 -- The share of the sky with clouds. The first night is clear, because somebody wants to see the moon
 CLOUDS = {{1, 0, 0.06}, {4, 0.01, 0.06}, {4, 0.16, 0.3}}
@@ -90,13 +102,14 @@ local function ease(u) u = clamp(u, 0, 1) return u * u * (3 - 2 * u) end
 local function around(a) return (a + 180) % 360 - 180 end
 
 function start()
-    clock, speed, paused, words, leap = 0, 3, false, true, true
+    clock, speed, paused, words, leap = 0, 3, false, false, true
     earth, moon, ball, car, ship = world.find("earth"), world.find("moon"), world.find("moon_ball"), world.find("car"), world.find("ship")
     torch, spill, sun = world.find("torch"), world.find("torch_spill"), world.find("moon_sun")
-    day, by_night, by_day = nil, {}, {}
+    day, by_night, by_day, forest, deep = nil, {}, {}, {}, nil
     for _, tree in ipairs(TREES) do
         table.insert(by_night, world.find(tree .. "_shadow_leaf"))
         table.insert(by_day, world.find(tree .. "_shade"))
+        for _, part in ipairs({"close", "close_leaf", "near", "near_leaf", "mid", "mid_leaf", "far"}) do table.insert(forest, world.find(tree .. "_" .. part)) end
     end
     lamps = {world.find("car_lamp_left"), world.find("car_lamp_right")}
     door, ramp = world.find("car_door"), world.find("ship_ramp")
@@ -376,12 +389,13 @@ local function change_frame(to)
     -- Seen from the Earth, it shows the side that everybody knows. While it is still small, it turns to where the base is
     ball.transform.rotation = vec3(space and 0 or 180, 0, 0)
     for _, name in ipairs({"country", "region", "continent"}) do world.find(name).mesh.visible = to ~= "lens" end
+    world.find("woods_from_above").mesh.visible = false
     if space and world.find("sky") then
         world.find("sky"):destroy()
         world.spawn("stars", {environment = {image = "terrain/black.hdr", intensity = 0, sun = false}})
     elseif not space and world.find("stars") then
         world.find("stars"):destroy()
-        world.spawn("sky", {transform = {}, atmosphere = {time = 11, clouds = 0.3, haze = 0.9, moonlight = 4, shadow_distance = 450, air_before_land = 1}})
+        world.spawn("sky", {transform = {}, atmosphere = {time = 11, clouds = 0.3, cloud_height = 3500, cloud_thickness = 900, cloud_density = 0.5, haze = 0.9, moonlight = 4, shadow_distance = 450, air_before_land = 1}})
     end
     local sky = world.find("sky")
     if sky then sky.transform.position = vec3(0, -LIFT[to], 0) end
@@ -436,6 +450,7 @@ LENS = {
 }
 -- Up from the cabin, over the creek, to where the moon is then
 HOME = {0.2636, 0.7660, 0.5857}
+RECORDER = {"case", "glass", "red", "rim", "rubber", "screen"}
 -- How far the eye has come after some seconds, what it sees at once, in degrees, where that is beside the goal, and how
 -- blurred. It also holds for the seconds before, when the picture is still small in the eyepiece
 local function sight(which, s)
@@ -520,6 +535,10 @@ local function between(list, c, u)
     return list[1][3]
 end
 
+local function hour(c, u, height)
+    return c == number["Into the lake"] and height < shared.level and HOURS[#HOURS][3] or between(HOURS, c, u)
+end
+
 -- Brings what is needed here, and takes away what nobody sees any more
 local function stream(t)
     for _, zone in ipairs(ZONES) do
@@ -559,7 +578,9 @@ local function move_torch(x, y, z, yaw, pitch, feet, strong)
     torch.transform.rotation = vec3(hand_pitch + 0.9 * feet * math.sin(walked * 4.2 + 0.6) + 0.35 * math.sin(t * 1.9), hand_yaw + 1.3 * feet * math.sin(walked * 2.1) + 0.4 * math.sin(t * 1.3), 0)
     local a = math.rad(yaw)
     torch.transform.position = vec3(x + 0.24 * math.cos(a), y - 0.30, z - 0.24 * math.sin(a))
-    torch.light.intensity, spill.light.intensity = 48 * strong, 3 * strong
+    -- Who looks down at their feet sees the middle of the beam from two meters, and it would only be white there
+    local low = 1 - 0.62 * ease((-pitch - 12) / 38)
+    torch.light.intensity, spill.light.intensity = 42 * strong * low, 3 * strong
 end
 
 -- An engine with five gears, by the speed in meters per second
@@ -599,7 +620,8 @@ local function move_car(c, u, dt)
     local lit = (c == n - 1 or c == n) and runs * (c == n and 1 - ease((u - 0.44) / 0.02) or 1) or 0
     for _, lamp in ipairs(lamps) do lamp.light.intensity = 380 * lit end
     glass.mesh.parameters = {on = lit}
-    for _, name in ipairs({"side", "inside"}) do world.find("car_mirror_" .. name).mesh.parameters = {way = distance(v)} end
+    world.find("car_mirror_side").mesh.parameters = {way = distance(v), aside = 0.39, lift = 0.112}
+    world.find("car_mirror_inside").mesh.parameters = {way = distance(v), aside = -0.55, lift = -0.15, inside = 1}
     rpm = (rpm or 0) + (engine(pace) * runs - (rpm or 0)) * (leap and 1 or math.min(1, dt * 6))
     gauges.mesh.parameters = {speed = pace * 3.6, rpm = rpm, night = runs * (c == n and 1 - 0.85 * ease((u - 0.3) / 0.25) or 1)}
     local function sound(name, loud, pitch_)
@@ -697,6 +719,7 @@ local function dive(c, x, z, height, pace, dt)
     local near = world.find("lake_near")
     local first, last = number["Out of the car"], number["To the house"]
     local below = near and c > first and c <= last and height < shared.level
+    for i = 0, 1 do world.find("lake_rays_" .. i).mesh.visible = below and true or false end
     if near then
         local part = function(name) return world.find("lake_near/" .. name) end
         part("motes").swarm.count = below and 4500 or 0
@@ -808,6 +831,18 @@ function show(t, dt)
     entity.transform.position, entity.transform.rotation = vec3(x, y, z), vec3(pitch, yaw, 0)
     entity.camera.fov = zoom or name == "The drive" and 62 + 10 * ease(u / 0.5) * ease((1 - u) / 0.15) or 62
 
+    -- Black plates at both sides of the round picture. The lens bends its edge and blurs it, so it needs a little more than it shows
+    for side, one in pairs({[-1] = "beside_left", [1] = "beside_right"}) do
+        local plate = world.find(one)
+        plate.mesh.visible = which ~= nil
+        if which then
+            -- Far away from the Earth, places are only exact to some meters, so there they stand farther from the eye
+            local away = math.max(1, 0.02 * far)
+            local high = 2 * away * math.tan(math.rad(zoom) / 2)
+            plate.transform.position, plate.transform.scale = vec3(side * high * (0.52 + lens.blur + 1.5), 0, -away), vec3(3 * high, 3 * high, 0.001 * away)
+        end
+    end
+
     local stars = world.find("star_ball")
     -- On the way to the moon, these stars take over from those of the sky, and its sun goes out of sight, because the sky of the
     -- Earth ends with this chapter. The sun at the moon comes from the right, and the ball has its light already
@@ -815,11 +850,12 @@ function show(t, dt)
     stars.mesh.visible, stars.transform.position = leaving > 0.25, vec3(x, y, z)
     stars.mesh.parameters = {bright = ease((leaving - 0.25) / 0.25) * (which and 2 * ease(since / 1.5) or c >= number["The moon base"] and 0.4 or 0.7), turned = frame == "moon" and 0 or 1}
     local near = frame == "lens" and 1 or frame == "moon" and (c >= number["The moon base"] and 1 or ease(u * SECONDS[c][2] / 1.5)) or 0
-    -- From the Earth, one looks at the base when the sun is on the side with the window
-    sun.transform.rotation = frame == "lens" and vec3(-22, -29, 0) or vec3(-24, 60, 0)
+    -- From the Earth, one looks at the base when the sun is on the side with the window. Who walks through the base sees the land
+    -- from its window with long shadows that point toward them. The sun moves while the ship has landed, and only looks at a wall
+    sun.transform.rotation = frame == "lens" and vec3(-22, -29, 0) or c >= number["The moon base"] and vec3(-15, -46, 0) or vec3(-24, 60, 0)
     sun.light.shadow_distance = frame == "lens" and 300 or 220
     -- While they dance, one of them has the camera in its hands
-    world.find("alien_left_recorder").mesh.visible = which ~= "moon"
+    for _, part in ipairs(RECORDER) do world.find("alien_left_recorder_" .. part).mesh.visible = which ~= "moon" end
     if which == "moon" then moon.transform.position = vec3(0, far < 4e6 and HIGH or -4e8, 0) end
     if (which == "earth") ~= from_moon then
         from_moon = which == "earth"
@@ -833,6 +869,13 @@ function show(t, dt)
         below.mesh.parameters = {globe = 1, latitude = 46, longitude = 4, clouds_ = 0.5, towns = 2.5}
         for _, one in ipairs({"country", "region", "continent"}) do world.find(one).mesh.visible = far <= 1.5e7 end
         for _, one in ipairs({"region", "continent"}) do world.find(one).mesh.parameters = {towns = 2.5, clouds_ = white} end
+        local same = 1 - ease((math.log(far) - math.log(1.2e4)) / math.log(40))
+        world.find("country").mesh.parameters = {towns = 2.5, clouds_ = white, trees = shared.far_trees, close_ = same}
+        -- The real forest is a square of three kilometers. Woods that are only painted hide its edge
+        local woods = world.find("woods_from_above")
+        woods.mesh.visible, woods.mesh.parameters = far < 1.5e7 and far > 900, {towns = 2.5, clouds_ = white, over = 1, close_ = same, whole = ease((math.log(far) - math.log(7000)) / math.log(3))}
+        -- Under the painted woods, the tops of real trees would show
+        for _, tree in ipairs({"spruce_a", "spruce_b", "spruce_c", "birch_a", "birch_b"}) do world.find(tree .. "_far").mesh.visible = far < 2.2e4 end
         -- By moonlight, nobody sees much color. Here it is much brighter than the real one
         entity.film.saturation = 0.96 - 0.46 * ease((20000 - far) / 15000)
     end
@@ -846,7 +889,7 @@ function show(t, dt)
     move_sounds(t, dt, c, u, height, pace)
     local sky = world.find("sky")
     if sky then
-        sky.atmosphere.time = which and 2.6 or between(HOURS, c, u)
+        sky.atmosphere.time = which and 2.6 or hour(c, u, height)
         sky.atmosphere.shadow_distance = which and 150 or between(SHADOWS, c, u)
         -- In a night of summer, the moon is so low that trees hide it. At the telescope, it is where that looks to, and at the
         -- end, it is behind whoever looks down from there
@@ -855,28 +898,40 @@ function show(t, dt)
             moon_high = high
             sky.atmosphere.day, sky.atmosphere.north = high ~= 0 and 355 or 172, high
         end
-        sky.atmosphere.clouds = which and 0.06 or between(CLOUDS, c, u)
+        sky.atmosphere.clouds = which and (which == "earth" and far > 3000 and 0 or 0.06) or between(CLOUDS, c, u)
         -- From space, all the air of the Earth is in front of the land, which would hide it behind a blue veil
         local out = ease((height - 8000) / 90000)
         sky.atmosphere.haze, sky.atmosphere.air_before_land = 0.9 - 0.75 * out, 1 - 0.62 * out
         local left = name == "To the moon" and u or 0
         sky.atmosphere.stars, sky.atmosphere.moonlight = (1 + 5 * out) * (1 - ease((left - 0.25) / 0.25)), 4 * (1 - out)
-        if which then sky.atmosphere.haze, sky.atmosphere.air_before_land, sky.atmosphere.moonlight = 0.3, far > 20000 and 0.02 or 0.3, 5 * ease((7 - math.log(far) / math.log(10)) / 1.5) end
+        if which then sky.atmosphere.haze, sky.atmosphere.air_before_land, sky.atmosphere.moonlight = 0.3, 0.02 + 0.10 * ease((9.5 - math.log(far)) / 2), 5 * ease((7 - math.log(far) / math.log(10)) / 1.5) end
         sky.atmosphere.sunlight = 1 - ease((left - 0.5) / 0.45)
     end
-    local now = not which and between(HOURS, c, u) > SUNRISE
+    local now = not which and hour(c, u, height) > SUNRISE
     if now ~= day then
         day = now
         for _, one in ipairs(by_night) do one.mesh.visible = not day end
         for _, one in ipairs(by_day) do one.mesh.visible = day end
     end
+    -- Down in the lake, nobody sees the forest, except through the round window above, where the view goes up steeply enough. Its
+    -- shadows stay, because they fall on the water
+    local now_deep = name == "Under water" and height < shared.level - 1.2 and pitch < 4
+    if now_deep ~= deep then
+        deep = now_deep
+        for _, one in ipairs(forest) do one.mesh.visible = not deep end
+    end
     local lit = which and 0 or name == "The telescope" and 1 - ease((u - 0.17) / 0.06) or name == "The woods" and ease(u / 0.05) or name == "Into the car" and (1 - 0.6 * ease(u / 0.25)) * (1 - ease((u - 0.55) / 0.15)) or name == "Under water" and 0.5 or name == "The house" and u < 0.94 and 0.5 * (shared.flicker or 1) or 0
     move_torch(x, y, z, yaw, pitch, feet, lit)
     -- In the house, it would shine through the walls. In the woods, nobody sees the difference, and it costs time
     spill.light.shadows = name == "The house"
-    world.find("fog").fog.density = which and (which == "earth" and 0.0012 * ease((700 - far) / 600) or 0) or between(MIST, c, u)
+    -- From more than 50 / falloff meters above it, the engine draws any fog as a wall
+    world.find("fog").fog.density = which and (which == "earth" and 0.0012 * ease((280 - far) / 200) or 0) or between(MIST, c, u)
+    local blue = which and 0 or between(MORNING, c, u)
+    world.find("fog").fog.color = vec3(1 - 0.52 * blue, 1 - 0.20 * blue, 1)
     -- Most of the picture is black in space, which would make the rest too bright. So would the dark inside of the car by day
-    entity.auto_exposure.max = frame == "ground" and 4 - 3.9 * ease((shared.hour or 0) / 2.5 - 1.8) or c >= number["The moon base"] and 1 - 0.5 * (c == #SECONDS and 1 or ease((u - 0.72) / 0.28)) or 0.15
+    -- On the way up, it becomes the one for space little by little
+    local ground = 4 - 3.1 * ease(((shared.hour or 0) - 4.2) / 1.6)
+    entity.auto_exposure.max = frame == "ground" and ground + (0.15 - ground) * ease((height - 5000) / 90000) or c >= number["The moon base"] and 1 - 0.5 * (c == #SECONDS and 1 or ease((u - 0.72) / 0.28)) or 0.15
     -- Through a telescope, somebody else has set the light. Nothing may get brighter and darker on the way down. While the eye
     -- comes closer, the light stays as it was, and the glass is brighter or darker by what will change
     local eyes, light = entity.auto_exposure, which and light_in(which, far) or nil
@@ -891,13 +946,15 @@ function show(t, dt)
     end
     eyes.to_dark, eyes.to_bright = light and 0 or 2.5, light and 0 or 1
     -- The rooms of the house are dark, but by day one can see in them
-    if name == "The house" then entity.auto_exposure.max = 0.1 + GLOOM * ease(u / 0.06) * ease((1 - u) / 0.05) end
+    if name == "The house" then entity.auto_exposure.max = 0.1 + GLOOM * ease((1 - u) / 0.05) end
+    -- The eye gets used to the dark below the roof of the porch, before the door
+    if name == "To the house" then entity.auto_exposure.max = 0.1 + GLOOM * ease((u - 0.78) / 0.2) end
     -- It starts and ends in the dark
     entity.camera.exposure = math.max(-12, -12 * (1 - clamp(t / 2.5, 0, 1)) - 12 * clamp((t - shared.long + 2.5) / 2.5, 0, 1))
     shared.walked, shared.leap, shared.lens, shared.watched, shared.visited = walked, leap, which, which == "moon" and since or 0, which == "earth" and since or 0
-    shared.chapter, shared.time, shared.hour, shared.frame, shared.place = c, t, between(HOURS, c, u), frame, body
+    shared.chapter, shared.time, shared.hour, shared.frame, shared.place = c, t, hour(c, u, height), frame, body
 
-    -- It belongs to the film, so it also shows when the other words are off
+    -- It belongs to the film, so it always shows. The other words are for whoever presses F1
     local said = t - moment("moon_off") + SAYS[2]
     local subtitle = world.find("subtitle").text
     subtitle.value = said >= 0 and said < SAYS[3] and SAYS[1] or ""
@@ -908,7 +965,7 @@ function show(t, dt)
     title.text.value = words and string.format("%d  %s", c, name) or ""
     small.text.value = words and string.format("%d:%02d of %d:%02d     day time %02d:%02d     %gx%s", t // 60, math.floor(t % 60), shared.long // 60, math.floor(shared.long % 60),
         math.floor(h), math.floor(h % 1 * 60), SPEEDS[speed], paused and "  paused" or "") or ""
-    keys.text.value = words and time.seconds < 9 and "Left and right: chapters     Up and down: speed     Space: pause     R: again     H: words" or ""
+    keys.text.value = words and time.seconds - asked < 9 and "Left and right: chapters     Up and down: speed     Space: pause     R: again     F1: words" or ""
 end
 
 -- To a second of the film. Tests use it too
@@ -921,7 +978,7 @@ function update(dt)
     plan()
     if input.pressed("quit") then world.quit() end
     if input.pressed("pause") then paused = not paused end
-    if input.pressed("words") then words = not words end
+    if input.pressed("words") then words, asked = not words, time.seconds end
     if input.pressed("faster") then speed = math.min(#SPEEDS, speed + 1) end
     if input.pressed("slower") then speed = math.max(1, speed - 1) end
     local c = chapter_at(clock)

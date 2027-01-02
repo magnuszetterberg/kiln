@@ -26,6 +26,10 @@ LARGEST, SMALL = 2048, 640
 # What the film walks on and between. Collision shapes for the furniture too would take 50 ms in one frame when the rooms are loaded
 SOLID = re.compile(r"lining_|floor_|stair_|spandrel|doorframe_|door_|trim_|counter|fireplace")
 UPSTAIRS = 2.7  # meters
+# What shaders/old_house.glsl adds to which materials. The first that fits counts
+AGED = ((r"siding_", {"wood": 1, "wet": 0.9}), (r"porch_roof", {"wood": 0.6, "bare": 1}), (r"porch_deck", {"wood": 0.7, "bare": 1, "wet": 0.2}), (r"porch_rail|corners|doorframe_front", {"wood": 1, "upright": 1, "wet": 0.7}),
+        (r"roof_trim", {"wood": 1}), (r"fence_|gate", {"wood": 1, "upright": 1, "wet": 0.35}), (r"window_|boards_", {"wood": 0.8}), (r"foundation|chimney", {"bricks": 1, "wet": 0.1}),
+        (r"fireplace", {"bricks": 1, "soot_x": 2.45, "soot_y": 0.55}), (r"grate", {"burnt": 0.8}), (r"door_|doorframe_|trim_|stair_|spandrel|pantry", {"wood": 0.55, "upright": 1}))
 
 
 class OldHouse:
@@ -47,6 +51,10 @@ class OldHouse:
         for key, value in data.items():
             if isinstance(value, str) and "/" in value:
                 data[key] = self.own(value)
+        for pattern, numbers in AGED:
+            if "shader" not in data and re.match(pattern, Path(path).name):
+                data |= {"shader": "shaders/old_house.glsl", "parameters": numbers}
+                break
         (HERE / new).write_text(json.dumps(data) + "\n")
         del self.files[path]
         return new
@@ -106,13 +114,15 @@ class OldHouse:
         root = {"transform": w.things["house"]["transform"], "script": {"source": "scripts/haunt.lua"}}
         # In parts, which scripts/film.lua loads one after the other, so that no frame takes long: the walls and floors, what
         # is in the rooms on each floor, and last what scripts/haunt.lua moves
-        parts = {"walls_1": {}, "walls_2": {}, "walls_3": {}, "down": {}, "up": {}, "near": {}}
+        parts = {"walls_1": {}, "walls_2": {}, "walls_3": {}, "down": {}, "up": {}, "near": {}, "bounce": {}}
         for name, entity in inside.items():
             placed = "position" in entity.get("transform", {}) and "mesh" in entity and not name.startswith("door_") and name != "ghost"
             high = entity["transform"]["position"][1] > UPSTAIRS if placed else False
             part = ("up" if high else "down") if placed else "near"
             if re.match(r"(lining|floor|ceiling|trim|lath|stair|spandrel|curl|fireplace|grate|rubble|counter|sink|pantry|jars)", name) and not placed:
                 part = "walls_3" if not SOLID.match(name) or name.startswith(("trim", "stair", "spandrel", "counter", "fireplace")) else "walls_2" if name.endswith(("main", "small", "bath", "child", "landing")) else "walls_1"
+            if name.startswith("bounce_"):
+                part = "bounce"
             parts[part][name] = entity | {"parent": f"house_{part}"}
         for part, entities in parts.items():
             w.write(f"zones/house_{part}.prefab.json", {"entities": {f"house_{part}": root if part == "near" else {"transform": root["transform"]}, **entities}})

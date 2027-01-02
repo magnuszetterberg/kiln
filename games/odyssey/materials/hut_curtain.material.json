@@ -1,0 +1,1 @@
+{"base_color": [0.62, 0.55, 0.44], "roughness": 1.0, "tiling": 6.25, "base_color_texture": "textures/skin_linen_color.jpg", "normal_texture": "textures/skin_linen_normal.jpg", "metallic_roughness_texture": "textures/skin_linen_rough.jpg", "shader": "shaders/hut_room.glsl", "parameters": {"through": 1}}

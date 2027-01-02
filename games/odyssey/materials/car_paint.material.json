@@ -1,1 +1,1 @@
-{"base_color": [0.3, 0.018, 0.012], "metallic": 0.35, "roughness": 0.5, "finish": "clear_coat"}
+{"base_color": [0.26, 0.016, 0.012], "metallic": 0.35, "roughness": 0.5, "finish": "clear_coat", "shader": "shaders/car_paint.glsl"}

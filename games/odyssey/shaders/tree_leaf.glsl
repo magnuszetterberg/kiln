@@ -1,5 +1,7 @@
 // Leaves of TreeGen. The whole part of u is the shade of each leaf, see treegen.mjs.
 uniform float shades = 32.0;
+uniform float thick = 0.25;    // how much more needles cover when they are small, because there are fewer of them than on a real tree
+uniform float pixels = 1024.0;  // of the picture, in each direction
 // Makes this level as bright as the others, see match() in billboards.py
 uniform float red = 1.0;
 uniform float green = 1.0;
@@ -51,13 +53,24 @@ void light_crown(inout Surface s, vec3 p, vec3 tree) {
 }
 // --- To here
 
+// Leaves as they are measured: less light and less color than in the pictures, and no two trees are the same green
+vec3 real_leaf(vec3 c, vec3 tree, float ball_) {
+    float grey = dot(c, vec3(0.25, 0.65, 0.10)), own = fract(sin(dot(tree.xz, vec2(12.9898, 78.233))) * 43758.5453);
+    c = mix(vec3(grey), c, 0.62) * mix(1.15, 0.66, ball_);
+    return c * mix(vec3(0.88, 0.96, 1.06), vec3(1.16, 1.02, 0.84), own) * (0.85 + 0.3 * fract(own * 7.3));
+}
+
 void surface(inout Surface s, Place at) {
     // Kiln adds shadows of its own between leaves, so the inner ones only need a part of it
     float shade = pow(floor(at.uv.x) / shades, 0.8);
     s.base_color.rgb *= shade * vec3(red, green, blue);
-    // Leaves that are smaller than a pixel would vanish, since smaller images have less alpha
-    float small = log2(max(1.0, 1024.0 * max(length(dFdx(at.uv.yy)), length(dFdy(at.uv.yy)))));
-    s.base_color.a *= 1.0 + 0.25 * small;
+    s.base_color.rgb = real_leaf(s.base_color.rgb, at.middle, ball);
+    // Needles that are thinner than a pixel: each pixel decides by chance, as often as they cover it. Antialiasing takes the
+    // average of some frames, so a branch stays as fine as it is. With an edge at a fixed alpha, needles vanish, or they melt
+    // together into one broad leaf
+    float small = log2(max(1.0, pixels * max(length(dFdx(at.uv.yy)), length(dFdy(at.uv.yy)))));
+    float chance = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * floor(mod(at.time * 60.0, 64.0)), vec2(0.06711056, 0.00583715))));
+    s.base_color.a = s.base_color.a * (1.0 + thick * min(small, 2.0)) > mix(0.43, 0.16 + 0.56 * chance, clamp(small, 0.0, 1.0)) ? 1.0 : 0.0;
     s.roughness = 1.0;
     vec3 out_ = at.position - at.middle;
     light_crown(s, out_ / max(length(out_), 1e-4) * length(at.local) / tall, at.middle);
