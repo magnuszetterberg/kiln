@@ -9,7 +9,7 @@ It's written in C++20 and renders with Vulkan. Physics is handled by Jolt, and g
 | ![A fighter on a rainy street at night](docs/images/brawler.jpg) | ![A drone flying toward the Golden Gate Bridge](docs/images/drone.jpg) |
 | ![A rally car at the start of a forest stage](docs/images/rally.jpg) | ![Balls of different materials on shelves](docs/images/showcase.jpg) |
 
-To see it in motion, watch [a flight from a hangar to the Moon in one unbroken take](https://www.youtube.com/watch?v=k_bL6VUNnC0) on the [Kiln Engine YouTube channel](https://www.youtube.com/@kilnengine).
+To see it in motion, watch [a flight from a hangar to the Moon in one unbroken take](https://www.youtube.com/watch?v=H01tSsviJSs) on the [Kiln Engine YouTube channel](https://www.youtube.com/@kilnengine).
 
 **This is an early version.** File formats, commands and Lua functions can still change between releases. Linux with an NVIDIA or Intel GPU is the best tested. Windows has had much less testing, and we have no results from AMD cards yet, so [tell us how it goes](CONTRIBUTING.md) if you have one.
 
