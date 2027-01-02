@@ -19,9 +19,11 @@ SECONDS = {
     {"The moon base", 24},
     {"Home", 27},
 }
--- Chapter, share of it that has gone by, and hour of the day. The sun rises while the car drives. Before and after that,
--- time stands still: when the sun or the moon moves, all their shadows have to be drawn again in every frame.
-HOURS = {{1, 0, 2.6}, {4, 0.09, 2.6}, {4, 0.17, 3.6}, {4, 1, 11}}
+-- Chapter, share of it that has gone by, and hour of the day. The sun rises while the car drives, and is still low at the lake,
+-- where it stands over the water. It climbs on while the camera is under water, where nobody sees shadows that move, so that it
+-- comes over the trees and into the meadow with the ship. Else, time stands still: when the sun or the moon moves, all their
+-- shadows have to be drawn again in every frame.
+HOURS = {{1, 0, 2.6}, {4, 0.09, 2.6}, {4, 0.17, 3.6}, {4, 1, 6.3}, {7, 0.15, 6.3}, {7, 0.85, 8.6}}
 GLOOM = 1.5 -- how much brighter the picture can get in the house, in steps of two times
 -- What somebody says at the first telescope, how many seconds before the eye leaves it, and for how long one can read it
 SAYS = {"...wtf", 5, 3.5}
@@ -876,7 +878,7 @@ function show(t, dt)
     spill.light.shadows = name == "The house"
     world.find("fog").fog.density = which and (which == "earth" and 0.0012 * ease((700 - far) / 600) or 0) or between(MIST, c, u)
     -- Most of the picture is black in space, which would make the rest too bright. So would the dark inside of the car by day
-    entity.auto_exposure.max = frame == "ground" and 4 - 3.9 * ease((shared.hour or 0) / 2.5 - 1.8) or c >= number["The moon base"] and 1 - 0.5 * (c == #SECONDS and 1 or ease((u - 0.72) / 0.28)) or 0.15
+    entity.auto_exposure.max = frame == "ground" and 4 - 3.1 * ease(((shared.hour or 0) - 4.2) / 1.6) or c >= number["The moon base"] and 1 - 0.5 * (c == #SECONDS and 1 or ease((u - 0.72) / 0.28)) or 0.15
     -- Through a telescope, somebody else has set the light. Nothing may get brighter and darker on the way down. While the eye
     -- comes closer, the light stays as it was, and the glass is brighter or darker by what will change
     local eyes, light = entity.auto_exposure, which and light_in(which, far) or nil

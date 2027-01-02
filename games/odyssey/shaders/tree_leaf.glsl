@@ -51,10 +51,18 @@ void light_crown(inout Surface s, vec3 p, vec3 tree) {
 }
 // --- To here
 
+// Leaves as they are measured: less light and less color than in the pictures, and no two trees are the same green
+vec3 real_leaf(vec3 c, vec3 tree, float ball_) {
+    float grey = dot(c, vec3(0.25, 0.65, 0.10)), own = fract(sin(dot(tree.xz, vec2(12.9898, 78.233))) * 43758.5453);
+    c = mix(vec3(grey), c, 0.62) * mix(1.15, 0.66, ball_);
+    return c * mix(vec3(0.88, 0.96, 1.06), vec3(1.16, 1.02, 0.84), own) * (0.85 + 0.3 * fract(own * 7.3));
+}
+
 void surface(inout Surface s, Place at) {
     // Kiln adds shadows of its own between leaves, so the inner ones only need a part of it
     float shade = pow(floor(at.uv.x) / shades, 0.8);
     s.base_color.rgb *= shade * vec3(red, green, blue);
+    s.base_color.rgb = real_leaf(s.base_color.rgb, at.middle, ball);
     // Leaves that are smaller than a pixel would vanish, since smaller images have less alpha
     float small = log2(max(1.0, 1024.0 * max(length(dFdx(at.uv.yy)), length(dFdy(at.uv.yy)))));
     s.base_color.a *= 1.0 + 0.25 * small;

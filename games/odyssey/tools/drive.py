@@ -87,6 +87,12 @@ def photo(name, tiling, color=(1, 1, 1), ends=("color", "normal", "rough"), end=
     return value | ({"metallic_roughness_texture": f"textures/{name}_{ends[2]}.jpg"} if ends[2] else {}) | more
 
 
+PLANTS = [("meadow_1", "grass_medium_01", 4, 0.35, 30, 0.8, 1.5), ("meadow_2", "grass_medium_01", 4, 0.9, 30, 0.8, 1.5), ("meadow_3", "grass_medium_01", 4, 1.3, 34, 0.9, 1.7), ("blades_2", "grass_medium_02", 4, 0.5, 24, 0.7, 1.2),
+          ("dandelion_01_1", "dandelion_01", 4, 0.16, 18, 0.8, 1.3), ("dandelion_01_3", "dandelion_01", 4, 0.22, 18, 0.7, 1.3), ("weed_plant_02_1", "weed_plant_02", 4, 0.14, 22, 0.8, 1.5), ("weed_plant_02_2", "weed_plant_02", 4, 0.14, 22, 0.8, 1.5),
+          ("shrub_03_1", "shrub_03", 4, 0.07, 34, 0.9, 1.6), ("fern_02_1", "fern_02", 2, 0.45, 50, 0.9, 1.8), ("fern_02_3", "fern_02", 2, 0.5, 40, 0.9, 1.9), ("blades_1", "grass_medium_02", 1, 0.25, 22, 0.6, 1.1),
+          ("dry_branches_medium_01_1", "dry_branches_medium_01", 1, 0.05, 32, 0.6, 1.3), ("dry_branches_medium_01_2", "dry_branches_medium_01", 1, 0.10, 26, 0.5, 1.1)]
+
+
 def make_ground(w, trees):
     """Dark needles below the trees, moss and ferns around them, grass where it is open, and gravel beside the road and the lake."""
     count = 4096
@@ -117,12 +123,18 @@ def make_ground(w, trees):
     long = w.WIDE / 3
     diff = ("diff", "nor_gl", None)
     for name, image, tiling, color, ends in (("floor", "forrest_ground_01", long, (0.25, 0.22, 0.155), diff), ("moss", "forest_leaves_02", long * 0.94, (0.30, 0.38, 0.19), ("color", "normal", "rough")),
-                                             ("gravel", "gravel_floor", long * 0.91, (0.50, 0.53, 0.56), diff), ("verge", "forrest_ground_01", long, (0.25, 0.31, 0.13), diff)):
+                                             ("gravel", "gravel_floor", long * 0.91, (0.50, 0.53, 0.56), diff), ("verge", "forrest_ground_01", long, (0.27, 0.38, 0.165), diff)):
         w.write(f"materials/land_{name}.material.json", photo(image, tiling, color, ends))
     w.write("materials/land.material.json", {"base_color": [1, 1, 1], "roughness": 1.0, "layers": [f"materials/land_{n}.material.json" for n in ("floor", "moss", "gravel", "verge")], "layer_weights": "terrain/land_weights.png"})
-    w.add("land_grass", "land", grass={"layer": 4, "density": 240, "distance": 55, "height": 0.34, "width": 0.006, "clumping": 0.7, "color": [0.022, 0.034, 0.008], "tip_color": [0.13, 0.17, 0.045],
-                                       "dry": 0.2, "dry_color": [0.22, 0.17, 0.08], "wind": 2.5})
-    w.add("land_ferns", "land", ground_cover={"source": "meshes/fern_1.glb", "material": "materials/fern.material.json", "layer": 2, "density": 0.7, "distance": 50, "min_size": 0.9, "max_size": 1.8})
+    w.add("land_grass", "land", grass={"layer": 4, "density": 420, "distance": 55, "height": 0.27, "width": 0.0042, "clumping": 0.8, "clump_size": 0.9, "bend": 0.7, "color": [0.045, 0.072, 0.018], "tip_color": [0.140, 0.205, 0.055],
+                                       "dry": 0.18, "dry_color": [0.34, 0.27, 0.15], "translucency": 0.6, "wind": 2.5})
+    # Scanned plants stand between the blades, see tools/scans.py: what it is, its scan, layer, how many on a square meter, and how far they are seen
+    for seed, (name, scan, layer, density, distance, small, large) in enumerate(PLANTS):
+        w.add(f"land_{name}", "land", ground_cover={"source": f"meshes/scan_{name}.glb", "material": f"materials/scan_{scan}.material.json", "layer": layer, "density": density, "distance": distance, "min_size": small, "max_size": large, "seed": seed + 3})
+    # Rocks where the land is open or steep. They are seen from far away, so there are few of them
+    for seed, (name, layer, density, small, large) in enumerate((("01_1", 4, 0.0016, 0.25, 0.9), ("01_4", 1, 0.0030, 0.25, 0.8), ("02_1", 4, 0.0040, 0.25, 0.9), ("02_3", 1, 0.0050, 0.2, 0.9))):
+        w.add(f"land_rock_{name}", "land", ground_cover={"source": f"meshes/scan_rock_moss_set_{name}.glb", "material": f"materials/scan_rock_moss_set_{name[:2]}.material.json", "layer": layer, "density": density, "distance": 190, "min_size": small, "max_size": large,
+                                                        "max_slope": 75, "casts_shadows": True, "seed": seed + 40})
 
 
 # --- The trees ----------------------------------------------------------------------------------------------------------

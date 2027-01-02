@@ -184,31 +184,34 @@
    },
    "grass": {
     "layer": 4,
-    "density": 240,
+    "density": 420,
     "distance": 55,
-    "height": 0.34,
-    "width": 0.006,
-    "clumping": 0.7,
+    "height": 0.27,
+    "width": 0.0042,
+    "clumping": 0.8,
+    "clump_size": 0.9,
+    "bend": 0.7,
     "color": [
-     0.022,
-     0.034,
-     0.008
+     0.045,
+     0.072,
+     0.018
     ],
     "tip_color": [
-     0.13,
-     0.17,
-     0.045
+     0.14,
+     0.205,
+     0.055
     ],
-    "dry": 0.2,
+    "dry": 0.18,
     "dry_color": [
-     0.22,
-     0.17,
-     0.08
+     0.34,
+     0.27,
+     0.15
     ],
+    "translucency": 0.6,
     "wind": 2.5
    }
   },
-  "land_ferns": {
+  "land_meadow_1": {
    "parent": "land",
    "transform": {
     "position": [
@@ -218,13 +221,362 @@
     ]
    },
    "ground_cover": {
-    "source": "meshes/fern_1.glb",
-    "material": "materials/fern.material.json",
+    "source": "meshes/scan_meadow_1.glb",
+    "material": "materials/scan_grass_medium_01.material.json",
+    "layer": 4,
+    "density": 0.35,
+    "distance": 30,
+    "min_size": 0.8,
+    "max_size": 1.5,
+    "seed": 3
+   }
+  },
+  "land_meadow_2": {
+   "parent": "land",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "ground_cover": {
+    "source": "meshes/scan_meadow_2.glb",
+    "material": "materials/scan_grass_medium_01.material.json",
+    "layer": 4,
+    "density": 0.9,
+    "distance": 30,
+    "min_size": 0.8,
+    "max_size": 1.5,
+    "seed": 4
+   }
+  },
+  "land_meadow_3": {
+   "parent": "land",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "ground_cover": {
+    "source": "meshes/scan_meadow_3.glb",
+    "material": "materials/scan_grass_medium_01.material.json",
+    "layer": 4,
+    "density": 1.3,
+    "distance": 34,
+    "min_size": 0.9,
+    "max_size": 1.7,
+    "seed": 5
+   }
+  },
+  "land_blades_2": {
+   "parent": "land",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "ground_cover": {
+    "source": "meshes/scan_blades_2.glb",
+    "material": "materials/scan_grass_medium_02.material.json",
+    "layer": 4,
+    "density": 0.5,
+    "distance": 24,
+    "min_size": 0.7,
+    "max_size": 1.2,
+    "seed": 6
+   }
+  },
+  "land_dandelion_01_1": {
+   "parent": "land",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "ground_cover": {
+    "source": "meshes/scan_dandelion_01_1.glb",
+    "material": "materials/scan_dandelion_01.material.json",
+    "layer": 4,
+    "density": 0.16,
+    "distance": 18,
+    "min_size": 0.8,
+    "max_size": 1.3,
+    "seed": 7
+   }
+  },
+  "land_dandelion_01_3": {
+   "parent": "land",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "ground_cover": {
+    "source": "meshes/scan_dandelion_01_3.glb",
+    "material": "materials/scan_dandelion_01.material.json",
+    "layer": 4,
+    "density": 0.22,
+    "distance": 18,
+    "min_size": 0.7,
+    "max_size": 1.3,
+    "seed": 8
+   }
+  },
+  "land_weed_plant_02_1": {
+   "parent": "land",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "ground_cover": {
+    "source": "meshes/scan_weed_plant_02_1.glb",
+    "material": "materials/scan_weed_plant_02.material.json",
+    "layer": 4,
+    "density": 0.14,
+    "distance": 22,
+    "min_size": 0.8,
+    "max_size": 1.5,
+    "seed": 9
+   }
+  },
+  "land_weed_plant_02_2": {
+   "parent": "land",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "ground_cover": {
+    "source": "meshes/scan_weed_plant_02_2.glb",
+    "material": "materials/scan_weed_plant_02.material.json",
+    "layer": 4,
+    "density": 0.14,
+    "distance": 22,
+    "min_size": 0.8,
+    "max_size": 1.5,
+    "seed": 10
+   }
+  },
+  "land_shrub_03_1": {
+   "parent": "land",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "ground_cover": {
+    "source": "meshes/scan_shrub_03_1.glb",
+    "material": "materials/scan_shrub_03.material.json",
+    "layer": 4,
+    "density": 0.07,
+    "distance": 34,
+    "min_size": 0.9,
+    "max_size": 1.6,
+    "seed": 11
+   }
+  },
+  "land_fern_02_1": {
+   "parent": "land",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "ground_cover": {
+    "source": "meshes/scan_fern_02_1.glb",
+    "material": "materials/scan_fern_02.material.json",
     "layer": 2,
-    "density": 0.7,
+    "density": 0.45,
     "distance": 50,
     "min_size": 0.9,
-    "max_size": 1.8
+    "max_size": 1.8,
+    "seed": 12
+   }
+  },
+  "land_fern_02_3": {
+   "parent": "land",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "ground_cover": {
+    "source": "meshes/scan_fern_02_3.glb",
+    "material": "materials/scan_fern_02.material.json",
+    "layer": 2,
+    "density": 0.5,
+    "distance": 40,
+    "min_size": 0.9,
+    "max_size": 1.9,
+    "seed": 13
+   }
+  },
+  "land_blades_1": {
+   "parent": "land",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "ground_cover": {
+    "source": "meshes/scan_blades_1.glb",
+    "material": "materials/scan_grass_medium_02.material.json",
+    "layer": 1,
+    "density": 0.25,
+    "distance": 22,
+    "min_size": 0.6,
+    "max_size": 1.1,
+    "seed": 14
+   }
+  },
+  "land_dry_branches_medium_01_1": {
+   "parent": "land",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "ground_cover": {
+    "source": "meshes/scan_dry_branches_medium_01_1.glb",
+    "material": "materials/scan_dry_branches_medium_01.material.json",
+    "layer": 1,
+    "density": 0.05,
+    "distance": 32,
+    "min_size": 0.6,
+    "max_size": 1.3,
+    "seed": 15
+   }
+  },
+  "land_dry_branches_medium_01_2": {
+   "parent": "land",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "ground_cover": {
+    "source": "meshes/scan_dry_branches_medium_01_2.glb",
+    "material": "materials/scan_dry_branches_medium_01.material.json",
+    "layer": 1,
+    "density": 0.1,
+    "distance": 26,
+    "min_size": 0.5,
+    "max_size": 1.1,
+    "seed": 16
+   }
+  },
+  "land_rock_01_1": {
+   "parent": "land",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "ground_cover": {
+    "source": "meshes/scan_rock_moss_set_01_1.glb",
+    "material": "materials/scan_rock_moss_set_01.material.json",
+    "layer": 4,
+    "density": 0.0016,
+    "distance": 190,
+    "min_size": 0.25,
+    "max_size": 0.9,
+    "max_slope": 75,
+    "casts_shadows": true,
+    "seed": 40
+   }
+  },
+  "land_rock_01_4": {
+   "parent": "land",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "ground_cover": {
+    "source": "meshes/scan_rock_moss_set_01_4.glb",
+    "material": "materials/scan_rock_moss_set_01.material.json",
+    "layer": 1,
+    "density": 0.003,
+    "distance": 190,
+    "min_size": 0.25,
+    "max_size": 0.8,
+    "max_slope": 75,
+    "casts_shadows": true,
+    "seed": 41
+   }
+  },
+  "land_rock_02_1": {
+   "parent": "land",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "ground_cover": {
+    "source": "meshes/scan_rock_moss_set_02_1.glb",
+    "material": "materials/scan_rock_moss_set_02.material.json",
+    "layer": 4,
+    "density": 0.004,
+    "distance": 190,
+    "min_size": 0.25,
+    "max_size": 0.9,
+    "max_slope": 75,
+    "casts_shadows": true,
+    "seed": 42
+   }
+  },
+  "land_rock_02_3": {
+   "parent": "land",
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "ground_cover": {
+    "source": "meshes/scan_rock_moss_set_02_3.glb",
+    "material": "materials/scan_rock_moss_set_02.material.json",
+    "layer": 1,
+    "density": 0.005,
+    "distance": 190,
+    "min_size": 0.2,
+    "max_size": 0.9,
+    "max_slope": 75,
+    "casts_shadows": true,
+    "seed": 43
    }
   },
   "road_0": {
@@ -723,9 +1075,9 @@
     "source": "meshes/treegen_spruce_a_mid_leaf.glb",
     "material": "materials/treegen_spruce_a_leaf.material.json",
     "parameters": {
-     "red": 0.932,
-     "green": 0.991,
-     "blue": 0.882
+     "red": 0.931,
+     "green": 0.986,
+     "blue": 0.921
     },
     "copies": "terrain/spruce_a.copies.json",
     "casts_shadows": false,
@@ -886,9 +1238,9 @@
     "source": "meshes/treegen_spruce_b_near_leaf.glb",
     "material": "materials/treegen_spruce_b_leaf.material.json",
     "parameters": {
-     "red": 1.013,
-     "green": 0.996,
-     "blue": 1.017
+     "red": 0.994,
+     "green": 0.994,
+     "blue": 1.001
     },
     "copies": "terrain/spruce_b.copies.json",
     "casts_shadows": false,
@@ -929,9 +1281,9 @@
     "source": "meshes/treegen_spruce_b_mid_leaf.glb",
     "material": "materials/treegen_spruce_b_leaf.material.json",
     "parameters": {
-     "red": 0.91,
-     "green": 0.965,
-     "blue": 0.856
+     "red": 0.892,
+     "green": 0.958,
+     "blue": 0.89
     },
     "copies": "terrain/spruce_b.copies.json",
     "casts_shadows": false,
@@ -1092,9 +1444,9 @@
     "source": "meshes/treegen_spruce_c_near_leaf.glb",
     "material": "materials/treegen_spruce_c_leaf.material.json",
     "parameters": {
-     "red": 1.13,
-     "green": 1.055,
-     "blue": 1.174
+     "red": 1.106,
+     "green": 1.059,
+     "blue": 1.116
     },
     "copies": "terrain/spruce_c.copies.json",
     "casts_shadows": false,
@@ -1135,9 +1487,9 @@
     "source": "meshes/treegen_spruce_c_mid_leaf.glb",
     "material": "materials/treegen_spruce_c_leaf.material.json",
     "parameters": {
-     "red": 1.145,
-     "green": 1.118,
-     "blue": 1.087
+     "red": 1.081,
+     "green": 1.11,
+     "blue": 1.053
     },
     "copies": "terrain/spruce_c.copies.json",
     "casts_shadows": false,
@@ -1298,9 +1650,9 @@
     "source": "meshes/treegen_birch_a_mid_leaf.glb",
     "material": "materials/treegen_birch_a_leaf.material.json",
     "parameters": {
-     "red": 1.01,
-     "green": 1.013,
-     "blue": 0.969
+     "red": 0.988,
+     "green": 0.998,
+     "blue": 0.974
     },
     "copies": "terrain/birch_a.copies.json",
     "casts_shadows": false,
@@ -1461,9 +1813,9 @@
     "source": "meshes/treegen_birch_b_near_leaf.glb",
     "material": "materials/treegen_birch_b_leaf.material.json",
     "parameters": {
-     "red": 1.045,
-     "green": 1.036,
-     "blue": 1.032
+     "red": 1.005,
+     "green": 1.012,
+     "blue": 0.99
     },
     "copies": "terrain/birch_b.copies.json",
     "casts_shadows": false,
@@ -1504,9 +1856,9 @@
     "source": "meshes/treegen_birch_b_mid_leaf.glb",
     "material": "materials/treegen_birch_b_leaf.material.json",
     "parameters": {
-     "red": 1.055,
-     "green": 1.056,
-     "blue": 0.976
+     "red": 0.982,
+     "green": 1.008,
+     "blue": 0.968
     },
     "copies": "terrain/birch_b.copies.json",
     "casts_shadows": false,

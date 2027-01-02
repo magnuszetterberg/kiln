@@ -89,6 +89,13 @@ void light_crown(inout Surface s, vec3 p, vec3 tree) {
 }
 // --- To here
 
+// Leaves as they are measured: less light and less color than in the pictures, and no two trees are the same green
+vec3 real_leaf(vec3 c, vec3 tree, float ball_) {
+    float grey = dot(c, vec3(0.25, 0.65, 0.10)), own = fract(sin(dot(tree.xz, vec2(12.9898, 78.233))) * 43758.5453);
+    c = mix(vec3(grey), c, 0.62) * mix(1.15, 0.66, ball_);
+    return c * mix(vec3(0.88, 0.96, 1.06), vec3(1.16, 1.02, 0.84), own) * (0.85 + 0.3 * fract(own * 7.3));
+}
+
 void surface(inout Surface s, Place at) {
     float c = to_camera(at.middle);
     float turn = (length(at.normal.xz) / at.normal.y - 0.01) / 0.04;
@@ -104,6 +111,9 @@ void surface(inout Surface s, Place at) {
     vec3 bumps_a = image(in_a + vec2(0.5, 0.0)).rgb, bumps_b = image(in_b + vec2(0.5, 0.0)).rgb;
     vec4 color = next ? color_b : color_a;
     vec3 n = (next ? bumps_b : bumps_a) * 2.0 - 1.0;
+    // Only leaves, not the bark
+    float leaves = smoothstep(1.05, 1.35, color.g / max(color.r, 0.001));
+    color.rgb = mix(color.rgb, real_leaf(color.rgb, at.middle, ball), leaves);
     // Smaller images have thinner branches, so they need less to be solid
     float small = log2(max(1.0, 256.0 * max(length(dFdx(at.uv)), length(dFdy(at.uv)))));
     // Without shadows, it has to be darker at the ground by itself, where other trees stand in the light

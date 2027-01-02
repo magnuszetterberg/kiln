@@ -81,7 +81,9 @@ function test_the_sun_rises_during_the_drive()
     at(from)
     expect(world.find("sky").atmosphere.time < 3.2, "it is not night at the start of the drive")
     at(to)
-    expect(math.abs(world.find("sky").atmosphere.time - 11) < 0.05, "it is not 11:00 at the end of the drive")
+    expect(math.abs(world.find("sky").atmosphere.time - 6.3) < 0.05, "the sun is not low at the end of the drive")
+    at(chapter("To the house"))
+    expect(math.abs(world.find("sky").atmosphere.time - 8.6) < 0.05, "the sun is not above the trees when the camera leaves the lake")
 end
 
 function test_chapters_join_without_a_jump()

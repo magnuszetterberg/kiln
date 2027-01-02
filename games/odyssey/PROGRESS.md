@@ -212,3 +212,14 @@ Real to the last second. Now no place is made of simple shapes any more.
 * Light probes measure the light that bounces. The screens of the parked ship changed in every frame, and that kept all 2570 probes at work. The screens stand still now, and Kiln only wakes the probes that can see a change (ticket #63). The ball of the moon below the base was half of what they drew, and is hidden near the ground
 * Measured on a slow chip, the Iris Xe in a laptop, at 1920x1080: 53 to 55 ms in place of 107 to 121 at the end of the landing, and 46 to 52 ms in place of 51 to 63 on the walk to the room. The GTX 1080 itself has not been measured yet
 * By day, the pictures of trees that cast the shadows only follow the sun. Kiln draws the shadows again only when that moves (ticket #58): 2.0 ms in place of 6.2 on the walk to the ship, on the same slow chip. Clouds have no stripes on the climb into space any more (ticket #52)
+
+## 16. Real plants and a low sun, 2027-01-02
+
+![Six pictures, before above and after below: the drive, the lake, and the meadow with the ship. Before, the light is flat and the trees are bright green. After, a low sun stands over the road and the water, and the meadow has tufts and herbs](progress/16_daylight.jpg)
+
+The film works, but it did not look real. From here on, each section makes one part of it look more like a photo, and starts with what is on the screen for the longest time.
+
+* **The light:** it was 11 o'clock for the whole day, with the flat light of noon. Now it is a quarter past six at the lake, and the sun stands over the road and glitters on the water. It climbs to half past eight while the camera is under water, where nobody sees shadows move, so that it reaches the meadow with the ship
+* **The trees:** their leaves gave back twice as much light as real ones, in a green that is too strong. Now they are as leaves are measured, and no two trees have the same green. `tools/match_trees.py` and `tools/switches.py` ran again, and nobody sees a switch: 11 of 255 at most
+* **The ground:** tufts of grass with seeds, dandelions, sorrel, ferns, dry branches, and rocks with moss are scans of real ones, from [Poly Haven](https://polyhaven.com). `tools/scans.py` makes single plants and tufts of them. Blades of grass from the GPU stand between them
+* **Time:** on an Iris Xe at 1920x1080, the lake, the garden, and the flight take 2 to 6% longer. The drive takes 77 ms in place of 67, because a low sun makes long shadows
